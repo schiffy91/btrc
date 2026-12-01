@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.UI.Native;
 import Library.UI.Native.IView;
 import Library.UI.Native.MacOS.MacOSWindow;
@@ -8,7 +9,6 @@ import Library.Interop.Callback;
 import Library.Media.Image;
 
 import ./PointerEvents.btrc;
-#include <assert.h>
 
 class PointerReceiver implements IViewPointerHandler {
 	public bool consume = true;
@@ -44,10 +44,10 @@ class ScrollReceiver implements IViewScrollHandler {
 	public int calls = 0;
 	public bool scroll(AppScrollEvent event) {
 		self.calls++;
-		assert(event.logicalX == 15.0 && event.logicalY == 20.0);
-		assert(event.deltaX == -3.5 && event.deltaY == 8.25 && event.precise);
-		assert(event.phase == APP_SCROLL_CHANGED && event.momentumPhase == APP_SCROLL_BEGAN);
-		assert(event.modifiers.shift && !event.modifiers.command);
+		Expect.isTrue(event.logicalX == 15.0 && event.logicalY == 20.0);
+		Expect.isTrue(event.deltaX == -3.5 && event.deltaY == 8.25 && event.precise);
+		Expect.isTrue(event.phase == APP_SCROLL_CHANGED && event.momentumPhase == APP_SCROLL_BEGAN);
+		Expect.isTrue(event.modifiers.shift && !event.modifiers.command);
 		return true;
 	}
 }
@@ -77,7 +77,7 @@ int main() {
 	var scroll = ScrollReceiver();
 	view.onScroll(scroll, scope);
 	NativePointerEvents.scroll(native.nativeWindow(), 45.0, 60.0);
-	assert(scroll.calls == 1);
+	Expect.isTrue(scroll.calls == 1);
 	// Native descendants participate in a containing panel's hover hit region.
 	var panel = GUI.createPanel(RGBA(20, 30, 40, 255));
 	root.attach(panel);
@@ -91,45 +91,45 @@ int main() {
 	panel.onPointer(hover, hoverScope);
 	panel.onScroll(scroll, hoverScope);
 	sendPointer(native, NSEventTypeMouseMoved, 245.0, 60.0);
-	assert(hover.entered == 1 && hover.x == 15.0 && hover.y == 20.0);
+	Expect.isTrue(hover.entered == 1 && hover.x == 15.0 && hover.y == 20.0);
 	NativePointerEvents.scroll(native.nativeWindow(), 245.0, 60.0);
-	assert(scroll.calls == 2);
+	Expect.isTrue(scroll.calls == 2);
 	root.detach(panel);
 	while (context.dispatchOne()) {}
-	assert(hover.exited == 1);
-	assert(panel.close() == CALLBACK_CANCELLATION_COMPLETE && !button.isOpen());
-	assert(hoverScope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(hover.exited == 1);
+	Expect.isTrue(panel.close() == CALLBACK_CANCELLATION_COMPLETE && !button.isOpen());
+	Expect.isTrue(hoverScope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 	sendPointer(native, NSEventTypeLeftMouseDown, 45.0, 60.0);
-	assert(receiver.presses == 1 && receiver.entered == 1);
-	assert(NativePointerEvents.forwarded() == 0);
-	assert(receiver.x == 15.0 && receiver.y == 20.0);
+	Expect.isTrue(receiver.presses == 1 && receiver.entered == 1);
+	Expect.isTrue(NativePointerEvents.forwarded() == 0);
+	Expect.isTrue(receiver.x == 15.0 && receiver.y == 20.0);
 	sendPointer(native, NSEventTypeLeftMouseDragged, 200.0, 180.0);
-	assert(receiver.drags == 1 && receiver.exited == 1);
-	assert(receiver.x == 170.0 && receiver.y == 140.0);
+	Expect.isTrue(receiver.drags == 1 && receiver.exited == 1);
+	Expect.isTrue(receiver.x == 170.0 && receiver.y == 140.0);
 	sendPointer(native, NSEventTypeLeftMouseUp, 210.0, 190.0);
-	assert(receiver.releases == 1);
+	Expect.isTrue(receiver.releases == 1);
 	sendPointer(native, NSEventTypeLeftMouseDragged, 210.0, 190.0);
-	assert(receiver.drags == 1);
+	Expect.isTrue(receiver.drags == 1);
 	receiver.consume = false;
 	sendPointer(native, NSEventTypeLeftMouseDown, 50.0, 60.0);
-	assert(NativePointerEvents.forwarded() > 0);
+	Expect.isTrue(NativePointerEvents.forwarded() > 0);
 	sendPointer(native, NSEventTypeLeftMouseDragged, 210.0, 190.0);
-	assert(receiver.presses == 2 && receiver.drags == 1);
+	Expect.isTrue(receiver.presses == 2 && receiver.drags == 1);
 	receiver.consume = true;
 	sendPointer(native, NSEventTypeLeftMouseDown, 50.0, 60.0);
 	NativePointerEvents.loseFocus(native.nativeWindow());
-	assert(receiver.cancelled == 1);
+	Expect.isTrue(receiver.cancelled == 1);
 	sendPointer(native, NSEventTypeLeftMouseDown, 50.0, 60.0);
-	assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(receiver.cancelled == 2 && !registration.isOpen());
+	Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(receiver.cancelled == 2 && !registration.isOpen());
 	sendPointer(native, NSEventTypeLeftMouseDragged, 60.0, 70.0);
-	assert(receiver.drags == 1);
+	Expect.isTrue(receiver.drags == 1);
 	var next = CallbackScope();
 	view.onPointer(receiver, next);
 	sendPointer(native, NSEventTypeLeftMouseDown, 50.0, 60.0);
 	root.detach(view);
 	while (context.dispatchOne()) {}
-	assert(receiver.cancelled == 3 && next.isOpen());
+	Expect.isTrue(receiver.cancelled == 3 && next.isOpen());
 	var other = MacOSWindow("Moved pointer view", 360.0, 220.0, null, context);
 	var otherRoot = GUI.createContainer();
 	other.attachRoot(otherRoot);
@@ -138,30 +138,30 @@ int main() {
 	other.show();
 	sendPointer(other, NSEventTypeLeftMouseDown, 50.0, 60.0);
 	NativePointerEvents.loseFocus(native.nativeWindow());
-	assert(receiver.cancelled == 3);
+	Expect.isTrue(receiver.cancelled == 3);
 	NativePointerEvents.loseFocus(other.nativeWindow());
-	assert(receiver.cancelled == 4);
+	Expect.isTrue(receiver.cancelled == 4);
 	otherRoot.detach(view);
 	while (context.dispatchOne()) {}
 	root.attach(view);
 	view.arrange(30.0, 40.0, 100.0, 80.0);
-	assert(other.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(other.close() == CALLBACK_CANCELLATION_COMPLETE);
 	receiver.cancelOwner = next;
 	sendPointer(native, NSEventTypeLeftMouseDown, 50.0, 60.0);
 	sendPointer(native, NSEventTypeLeftMouseDragged, 60.0, 70.0);
-	assert(receiver.closeState == CALLBACK_CANCELLATION_PENDING);
-	assert(next.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && receiver.cancelled == 5);
+	Expect.isTrue(receiver.closeState == CALLBACK_CANCELLATION_PENDING);
+	Expect.isTrue(next.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && receiver.cancelled == 5);
 	receiver.cancelOwner = null;
 	var closing = CallbackScope();
 	view.onPointer(receiver, closing);
 	receiver.closeWindow = native;
 	sendPointer(native, NSEventTypeLeftMouseDown, 50.0, 60.0);
 	sendPointer(native, NSEventTypeLeftMouseDragged, 60.0, 70.0);
-	assert(receiver.closeState == CALLBACK_CANCELLATION_PENDING);
-	assert(native.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(!view.isOpen() && receiver.cancelled == 6);
-	assert(closing.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(receiver.closeState == CALLBACK_CANCELLATION_PENDING);
+	Expect.isTrue(native.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(!view.isOpen() && receiver.cancelled == 6);
+	Expect.isTrue(closing.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
 	print("PASS: view-local pointer routing, capture, forwarding and scoped native shutdown");
 	return 0;
 }

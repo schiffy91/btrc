@@ -1,10 +1,10 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.IButton;
 import Library.UI.Native.MacOS.MacOSButton;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 import Library.UI.Native.MacOS.MacOSActionQueue;
 
-#include <assert.h>
 #include <stdio.h>
 
 class ThrowingButtonAction implements IButtonAction {
@@ -21,13 +21,13 @@ int main() {
 	var registration = button.onAction(ThrowingButtonAction(), owner);
 	string failure = "";
 	try { button.close(); } catch (string error) { failure = error; }
-	assert(failure == "button receiver cleanup failed");
-	assert(registration.pollCompletion() == CALLBACK_CANCELLATION_FAILED);
-	assert(button.pollClose() == CALLBACK_CANCELLATION_FAILED && !button.isOpen());
-	assert(BTRCUI2ButtonProbe.exercise(native, 7) && actions.pendingCount() == 0);
+	Expect.isTrue(failure == "button receiver cleanup failed");
+	Expect.isTrue(registration.pollCompletion() == CALLBACK_CANCELLATION_FAILED);
+	Expect.isTrue(button.pollClose() == CALLBACK_CANCELLATION_FAILED && !button.isOpen());
+	Expect.isTrue(BTRCUI2ButtonProbe.exercise(native, 7) && actions.pendingCount() == 0);
 	/* A failed domain destructor stays failed. All native cancellation and view
 	 * shutdown must already have happened before the scope's fatal policy. */
 	printf("PASS: native button cleanup completed around %s\n", failure); fflush(stdout);
 	owner = null;
-	assert(false); return 1;
+	Expect.isTrue(false); return 1;
 }

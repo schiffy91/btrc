@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.System.FileSystem.IO;
 import Library.Core.Text.Strings;
 
@@ -5,7 +6,6 @@ import ../../../../src/compiler/btrc/generated/hosted_abi/Tables.btrc;
 import ../../../../src/compiler/btrc/syntax/Grammar.btrc;
 import ../../../../src/compiler/btrc/frontend/Models.btrc;
 import ../../../../src/compiler/btrc/frontend/Resolver.btrc;
-#include <assert.h>
 
 class RememberedDirectives implements FeDirectiveCache {
 	public int loads = 0;
@@ -63,11 +63,11 @@ int conditionedMode(GrammarInfo grammar, string source) {
 	string windows = conditioned(grammar, source, "windows");
 	var linuxCold = scanner.scan(linux);
 	var windowsCold = scanner.scan(windows);
-	assert(cache.entries.length == 2 && cache.hits == 0);
+	Expect.isTrue(cache.entries.length == 2 && cache.hits == 0);
 	var linuxWarm = scanner.scan(linux);
 	var windowsWarm = scanner.scan(windows);
-	assert(cache.hits == 2);
-	assert(linuxWarm.length == linuxCold.length && windowsWarm.length == windowsCold.length);
+	Expect.isTrue(cache.hits == 2);
+	Expect.isTrue(linuxWarm.length == linuxCold.length && windowsWarm.length == windowsCold.length);
 	printDirectives("linux", linuxWarm);
 	printDirectives("windows", windowsWarm);
 	print(f"entries={cache.entries.length} hits={cache.hits}");
@@ -84,13 +84,13 @@ int main(int argc, char** argv) {
 	var scanner = FeDirectiveScanner(grammar, cache);
 	var first = scanner.scan(source);
 	if (mode == "malformed") {
-		assert(cache.stores == 0);
+		Expect.isTrue(cache.stores == 0);
 		scanner.scan(source);
-		assert(cache.stores == 0);
+		Expect.isTrue(cache.stores == 0);
 		print("uncached lexical failure");
 		return 0;
 	}
-	assert(cache.stores == 1);
+	Expect.isTrue(cache.stores == 1);
 	if (mode == "grammar") {
 		grammar.vocabulary.addKeyword("unusedKeyword", "UNUSED");
 	} else if (mode == "grammar-keyword-replace") {
@@ -111,18 +111,18 @@ int main(int argc, char** argv) {
 		cache.ranges = invalid;
 	}
 	var second = scanner.scan(source);
-	assert(first.length == second.length);
+	Expect.isTrue(first.length == second.length);
 	for (int index = 0; index < second.length; index++) {
 		var item = second.get(index);
-		assert(first.get(index).kind == item.kind);
-		assert(first.get(index).payload == item.payload);
-		assert(first.get(index).start == item.start);
-		assert(first.get(index).end == item.end);
+		Expect.isTrue(first.get(index).kind == item.kind);
+		Expect.isTrue(first.get(index).payload == item.payload);
+		Expect.isTrue(first.get(index).start == item.start);
+		Expect.isTrue(first.get(index).end == item.end);
 		print(f"{item.kind}:{item.start}:{item.end}:{item.payload}");
 	}
-	if (mode == "warm") { assert(cache.stores == 1); }
-	else { assert(cache.stores == 2); }
-	assert(cache.loads == 2);
+	if (mode == "warm") { Expect.isTrue(cache.stores == 1); }
+	else { Expect.isTrue(cache.stores == 2); }
+	Expect.isTrue(cache.loads == 2);
 	print(f"loads={cache.loads} stores={cache.stores}");
 	return 0;
 }

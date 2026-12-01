@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Media.Image;
 import Library.UI.Native;
 import Library.UI.Native.IApplication;
@@ -6,7 +7,6 @@ import Library.UI.Native.IPanel;
 import Library.UI.Native.ILabel;
 import Library.UI.Native.GUICaptureLayer;
 
-#include <assert.h>
 
 Image labelPixels(IPanel root) {
 	Vector<GUICaptureLayer> layers = [];
@@ -44,7 +44,7 @@ int finalGlyphHeight(Image image) {
 		if (found && !ink) { break; }
 		if (ink) { found = true; }
 	}
-	assert(found);
+	Expect.isTrue(found);
 	return bottom - top + 1;
 }
 
@@ -62,26 +62,26 @@ class LabelLayout implements IApplicationWork {
 		label.setWrapping(false);
 		var single = labelPixels(self._background);
 		int scale = single.width / 240;
-		assert(scale > 0 && label.text() == self._text);
+		Expect.isTrue(scale > 0 && label.text() == self._text);
 		int singleRows = labelInkRows(single);
-		assert(singleRows > 8 * scale && singleRows < 24 * scale);
-		assert(finalGlyphHeight(single) <= 6 * scale);
+		Expect.isTrue(singleRows > 8 * scale && singleRows < 24 * scale);
+		Expect.isTrue(finalGlyphHeight(single) <= 6 * scale);
 		label.setWrapping(true);
 		var wrapped = labelPixels(self._background);
-		assert(label.text() == self._text && labelInkRows(wrapped) > singleRows * 2);
+		Expect.isTrue(label.text() == self._text && labelInkRows(wrapped) > singleRows * 2);
 		label.setWrapping(false);
 		var restored = labelPixels(self._background);
-		assert(labelInkRows(restored) == singleRows && finalGlyphHeight(restored) <= 6 * scale);
+		Expect.isTrue(labelInkRows(restored) == singleRows && finalGlyphHeight(restored) <= 6 * scale);
 		label.setText("MMMM");
 		var shortText = labelPixels(self._background);
-		assert(label.text() == "MMMM" && finalGlyphHeight(shortText) > 8 * scale);
-		assert(self._background.detach(label) == label);
+		Expect.isTrue(label.text() == "MMMM" && finalGlyphHeight(shortText) > 8 * scale);
+		Expect.isTrue(self._background.detach(label) == label);
 		label.close();
 		label.close();
 		bool rejected = false;
 		try { label.setWrapping(true); } catch (string error) { rejected = true; }
-		assert(rejected);
-		assert(self._window.detachRoot() == self._background);
+		Expect.isTrue(rejected);
+		Expect.isTrue(self._window.detachRoot() == self._background);
 		self._background.close();
 		self._window.close();
 		GUI.requestQuit();
@@ -101,14 +101,14 @@ int main() {
 	label.setFont(20.0);
 	background.attach(label);
 	label.arrange(20.0, 20.0, 200.0, 160.0);
-	assert(label.isVisible() && label.isOpen());
+	Expect.isTrue(label.isVisible() && label.isOpen());
 	label.setVisible(false);
-	assert(!label.isVisible());
+	Expect.isTrue(!label.isVisible());
 	label.setVisible(true);
 	window.show();
 	GUI.post(LabelLayout(window, background, label, text));
 	GUI.run();
-	assert(!window.isOpen() && !background.isOpen() && !label.isOpen());
+	Expect.isTrue(!window.isOpen() && !background.isOpen() && !label.isOpen());
 	print("PASS: native label ellipsis, wrapping, full text and teardown");
 	return 0;
 }

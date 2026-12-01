@@ -1,27 +1,27 @@
 /* An adopted descriptor keeps packet boundaries and remains pollable when
  * Classic channels use IOBluetooth. This check needs no radio or peer. */
+import Library.Testing.Expect;
 import Library.Core.Bytes;
 import Library.Hardware.Bluetooth.BluetoothAddress;
 import Library.Hardware.Bluetooth.L2CAP;
 
-#include <assert.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
 int main() {
 	int pair[2];
-	assert(socketpair((int)AF_UNIX, (int)SOCK_DGRAM, 0, pair) == 0);
+	Expect.isTrue(socketpair((int)AF_UNIX, (int)SOCK_DGRAM, 0, pair) == 0);
 	L2CAPChannel channel = L2CAPChannel.adopt(pair[0], BluetoothAddress.any());
-	assert(write(pair[1], "one", 3) == (ssize_t)3 && write(pair[1], "two", 3) == (ssize_t)3);
+	Expect.isTrue(write(pair[1], "one", 3) == (ssize_t)3 && write(pair[1], "two", 3) == (ssize_t)3);
 	Bytes packet = Bytes();
-	assert(channel.receive(packet, 1000) == 3 && packet.get(0) == 111);
+	Expect.isTrue(channel.receive(packet, 1000) == 3 && packet.get(0) == 111);
 	packet.clear();
-	assert(channel.receive(packet, 1000) == 3 && packet.get(0) == 116);
-	assert(channel.send(Bytes.fromString("yes"), 1000));
+	Expect.isTrue(channel.receive(packet, 1000) == 3 && packet.get(0) == 116);
+	Expect.isTrue(channel.send(Bytes.fromString("yes"), 1000));
 	char result[3];
-	assert(read(pair[1], result, 3) == (ssize_t)3 && result[0] == 'y');
+	Expect.isTrue(read(pair[1], result, 3) == (ssize_t)3 && result[0] == 'y');
 	channel.close();
-	assert(!channel.isOpen());
+	Expect.isTrue(!channel.isOpen());
 	close(pair[1]);
 	print("PASS: macOS L2CAP keeps adopted packets and closes its descriptor");
 	return 0;

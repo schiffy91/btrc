@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Media.Image;
 import Library.UI.Native;
 import Library.UI.Native.IApplication;
@@ -6,7 +7,6 @@ import Library.UI.Native.IPanel;
 import Library.UI.Native.ILevelIndicator;
 import Library.UI.Native.GUICaptureLayer;
 
-#include <assert.h>
 
 /* Runs on the native loop once the shown window has been dispatched. */
 class LevelTeardown implements IApplicationWork {
@@ -19,14 +19,14 @@ class LevelTeardown implements IApplicationWork {
 	public void run() {
 		Vector<GUICaptureLayer> layers = [];
 		var pixels = GUI.capture(self._panel, layers);
-		assert(pixels.width >= 400 && pixels.height >= 160);
+		Expect.isTrue(pixels.width >= 400 && pixels.height >= 160);
 		self._panel.detach(self._level);
 		self._level.close();
 		self._level.close();
 		bool rejected = false;
 		try { self._level.setValue(0.0); } catch (string error) { rejected = true; }
-		assert(rejected);
-		assert(self._window.detachRoot() == self._panel);
+		Expect.isTrue(rejected);
+		Expect.isTrue(self._window.detachRoot() == self._panel);
 		self._panel.close();
 		self._window.close();
 		GUI.requestQuit();
@@ -41,21 +41,21 @@ int main() {
 	var level = GUI.createLevelIndicator(0.8, 0.95);
 	panel.attach(level);
 	level.arrange(24.0, 72.0, 352.0, 24.0);
-	assert(level.value() == 0.0);
+	Expect.isTrue(level.value() == 0.0);
 	level.setValue(1.0);
-	assert(level.value() == 1.0);
+	Expect.isTrue(level.value() == 1.0);
 	level.setValue(0.45);
-	assert(level.value() == 0.45);
+	Expect.isTrue(level.value() == 0.45);
 	bool rejected = false;
 	try { level.setValue(1.1); } catch (string error) { rejected = true; }
-	assert(rejected && level.value() == 0.45);
+	Expect.isTrue(rejected && level.value() == 0.45);
 	rejected = false;
 	try { var invalid = GUI.createLevelIndicator(0.9, 0.8); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 	window.show();
 	GUI.post(LevelTeardown(window, panel, level));
 	GUI.run();
-	assert(!window.isOpen() && !panel.isOpen() && !level.isOpen());
+	Expect.isTrue(!window.isOpen() && !panel.isOpen() && !level.isOpen());
 	print("PASS: native level value, invalid input and teardown");
 	return 0;
 }

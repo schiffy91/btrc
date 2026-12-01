@@ -1,6 +1,6 @@
+import Library.Testing.Expect;
 import Library.System.Concurrency;
 
-#include <assert.h>
 
 /* job_probe_* and JobProbeBehavior come from background_job_probe.h,
  * which the harness binds through [[native.bindings]]. */
@@ -49,8 +49,8 @@ BackgroundJobCompletionKind retainCancellation(BackgroundJobWork work, Backgroun
 
 BackgroundJobExecutor openExecutor(int workers, int capacity) {
 	BackgroundJobsOpen opened = BackgroundJobExecutor.open(workers, capacity);
-	assert(opened.kind == BACKGROUND_JOBS_OPENED);
-	assert(opened.executor != null);
+	Expect.isTrue(opened.kind == BACKGROUND_JOBS_OPENED);
+	Expect.isTrue(opened.executor != null);
 	return opened.executor;
 }
 
@@ -74,10 +74,10 @@ BackgroundJobCompletion waitCompletion(BackgroundJobExecutor executor) {
 	for (int attempt = 0; attempt < 2000000; attempt++) {
 		BackgroundJobPoll polled = executor.poll();
 		if (polled.kind == BACKGROUND_JOB_POLL_READY) {
-			assert(polled.completion != null);
+			Expect.isTrue(polled.completion != null);
 			return polled.completion;
 		}
-		assert(polled.kind == BACKGROUND_JOB_POLL_EMPTY || polled.kind == BACKGROUND_JOB_POLL_BUSY);
+		Expect.isTrue(polled.kind == BACKGROUND_JOB_POLL_EMPTY || polled.kind == BACKGROUND_JOB_POLL_BUSY);
 		job_probe_yield();
 	}
 	throw "background job completion did not arrive";
@@ -91,8 +91,8 @@ BackgroundJobSubmit submitProbe(BackgroundJobExecutor executor, BackgroundJobGen
 /* The outcome is released on return, leaving the caller the sole owner. */
 BackgroundJobCompletion awaitReady(BackgroundJobExecutor executor) {
 	BackgroundJobPoll awaited = executor.awaitCompletion();
-	assert(awaited.kind == BACKGROUND_JOB_POLL_READY);
-	assert(awaited.completion != null);
+	Expect.isTrue(awaited.kind == BACKGROUND_JOB_POLL_READY);
+	Expect.isTrue(awaited.completion != null);
 	return awaited.completion;
 }
 
@@ -107,203 +107,203 @@ int main() {
 	BackgroundJobExecutor executor = openExecutor(1, 2);
 
 	BackgroundJobSubmit first = submitProbe(executor, firstGeneration, 1, JOB_PROBE_HOLD);
-	assert(first.kind == BACKGROUND_JOB_SUBMITTED);
-	assert(first.ticket != null);
+	Expect.isTrue(first.kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(first.ticket != null);
 	BackgroundJobTicket firstTicket = first.ticket;
 	waitStarted(1);
-	assert(job_probe_disposals(1) == 0);
+	Expect.isTrue(job_probe_disposals(1) == 0);
 
 	BackgroundJobSubmit queued = submitProbe(executor, firstGeneration, 2, JOB_PROBE_COMPLETE);
-	assert(queued.kind == BACKGROUND_JOB_SUBMITTED);
-	assert(queued.ticket != null);
+	Expect.isTrue(queued.kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(queued.ticket != null);
 	BackgroundJobTicket queuedTicket = queued.ticket;
-	assert(executor.outstanding() == 2);
+	Expect.isTrue(executor.outstanding() == 2);
 
 	/* Rejection retains no stdlib envelope or managed work reference. */
 	BackgroundJobSubmit rejected = submitProbe(executor, firstGeneration, 9, JOB_PROBE_COMPLETE);
-	assert(rejected.kind == BACKGROUND_JOB_SUBMIT_QUEUE_FULL);
-	assert(rejected.ticket == null);
-	assert(job_probe_disposals(9) == 1);
+	Expect.isTrue(rejected.kind == BACKGROUND_JOB_SUBMIT_QUEUE_FULL);
+	Expect.isTrue(rejected.ticket == null);
+	Expect.isTrue(job_probe_disposals(9) == 1);
 
 	BackgroundJobCancel cancelledQueued = executor.cancel(queuedTicket);
-	assert(cancelledQueued.kind == BACKGROUND_JOB_CANCEL_REQUESTED);
-	assert(cancelledQueued.requested == 1);
+	Expect.isTrue(cancelledQueued.kind == BACKGROUND_JOB_CANCEL_REQUESTED);
+	Expect.isTrue(cancelledQueued.requested == 1);
 
 	Thread<int> wrongSubmit = spawn(() => {
 			BackgroundJobSubmit outcome = submitProbe(
 			executor, firstGeneration, 14, JOB_PROBE_COMPLETE);
 			return outcome.kind == BACKGROUND_JOB_SUBMIT_NOT_OWNER ? 0 : 1;
 		});
-	assert(wrongSubmit.join() == 0);
-	assert(job_probe_disposals(14) == 1);
+	Expect.isTrue(wrongSubmit.join() == 0);
+	Expect.isTrue(job_probe_disposals(14) == 1);
 
 	Thread<int> wrongCancel = spawn(() => {
 			BackgroundJobCancel outcome = executor.cancel(firstTicket);
 			return outcome.kind == BACKGROUND_JOB_CANCEL_NOT_OWNER ? 0 : 1;
 		});
-	assert(wrongCancel.join() == 0);
+	Expect.isTrue(wrongCancel.join() == 0);
 
 	Thread<int> wrongOwner = spawn(() => {
 			BackgroundJobPoll outcome = executor.poll();
 			return outcome.kind == BACKGROUND_JOB_POLL_NOT_OWNER ? 0 : 1;
 		});
-	assert(wrongOwner.join() == 0);
+	Expect.isTrue(wrongOwner.join() == 0);
 	Thread<int> wrongClose = spawn(() => {
 			BackgroundJobsClose outcome = executor.close(
 			BACKGROUND_JOBS_DRAIN);
 			return outcome.kind == BACKGROUND_JOBS_CLOSE_NOT_OWNER ? 0 : 1;
 		});
-	assert(wrongClose.join() == 0);
-	assert(executor.isOpen());
+	Expect.isTrue(wrongClose.join() == 0);
+	Expect.isTrue(executor.isOpen());
 
 	job_probe_release();
 	BackgroundJobCompletion completed = waitCompletion(executor);
-	assert(completed.ticket.sequence() == firstTicket.sequence());
-	assert(completed.kind == BACKGROUND_JOB_COMPLETED);
-	assert(completionIdentity(completed) == 1);
-	assert(job_probe_disposals(1) == 0);
+	Expect.isTrue(completed.ticket.sequence() == firstTicket.sequence());
+	Expect.isTrue(completed.kind == BACKGROUND_JOB_COMPLETED);
+	Expect.isTrue(completionIdentity(completed) == 1);
+	Expect.isTrue(job_probe_disposals(1) == 0);
 	delete completed;
-	assert(job_probe_disposals(1) == 1);
+	Expect.isTrue(job_probe_disposals(1) == 1);
 
 	BackgroundJobCompletion skipped = waitCompletion(executor);
-	assert(skipped.ticket.sequence() == queuedTicket.sequence());
-	assert(skipped.kind == BACKGROUND_JOB_CANCELLED);
-	assert(completionIdentity(skipped) == 2);
-	assert(job_probe_runs(2) == 0);
+	Expect.isTrue(skipped.ticket.sequence() == queuedTicket.sequence());
+	Expect.isTrue(skipped.kind == BACKGROUND_JOB_CANCELLED);
+	Expect.isTrue(completionIdentity(skipped) == 2);
+	Expect.isTrue(job_probe_runs(2) == 0);
 	delete skipped;
-	assert(job_probe_disposals(2) == 1);
+	Expect.isTrue(job_probe_disposals(2) == 1);
 
 	/* A running job observes cooperative cancellation through the typed view. */
 	BackgroundJobSubmit running = submitProbe(executor, BackgroundJobGeneration(2ULL), 3, JOB_PROBE_CANCEL);
-	assert(running.kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(running.kind == BACKGROUND_JOB_SUBMITTED);
 	waitStarted(3);
 	BackgroundJobCancel cancelledRunning = executor.cancel(running.ticket);
-	assert(cancelledRunning.kind == BACKGROUND_JOB_CANCEL_REQUESTED);
+	Expect.isTrue(cancelledRunning.kind == BACKGROUND_JOB_CANCEL_REQUESTED);
 	BackgroundJobCompletion runningCompletion = waitCompletion(executor);
-	assert(runningCompletion.kind == BACKGROUND_JOB_CANCELLED);
+	Expect.isTrue(runningCompletion.kind == BACKGROUND_JOB_CANCELLED);
 	delete runningCompletion;
-	assert(job_probe_runs(3) == 1);
-	assert(job_probe_disposals(3) == 1);
+	Expect.isTrue(job_probe_runs(3) == 1);
+	Expect.isTrue(job_probe_disposals(3) == 1);
 
 	BackgroundJobGeneration groupedGeneration = BackgroundJobGeneration(7ULL);
-	assert(submitProbe(executor, groupedGeneration, 5, JOB_PROBE_CANCEL).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(submitProbe(executor, groupedGeneration, 5, JOB_PROBE_CANCEL).kind == BACKGROUND_JOB_SUBMITTED);
 	waitStarted(5);
-	assert(submitProbe(executor, groupedGeneration, 6, JOB_PROBE_COMPLETE).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(submitProbe(executor, groupedGeneration, 6, JOB_PROBE_COMPLETE).kind == BACKGROUND_JOB_SUBMITTED);
 	BackgroundJobCancel grouped = executor.cancelGeneration(groupedGeneration);
-	assert(grouped.kind == BACKGROUND_JOB_CANCEL_REQUESTED);
-	assert(grouped.requested == 2);
+	Expect.isTrue(grouped.kind == BACKGROUND_JOB_CANCEL_REQUESTED);
+	Expect.isTrue(grouped.requested == 2);
 	BackgroundJobCompletion groupedFirst = waitCompletion(executor);
 	BackgroundJobCompletion groupedSecond = waitCompletion(executor);
-	assert(groupedFirst.kind == BACKGROUND_JOB_CANCELLED);
-	assert(groupedSecond.kind == BACKGROUND_JOB_CANCELLED);
+	Expect.isTrue(groupedFirst.kind == BACKGROUND_JOB_CANCELLED);
+	Expect.isTrue(groupedSecond.kind == BACKGROUND_JOB_CANCELLED);
 	delete groupedFirst;
 	delete groupedSecond;
-	assert(job_probe_runs(5) == 1);
-	assert(job_probe_runs(6) == 0);
-	assert(job_probe_disposals(5) == 1);
-	assert(job_probe_disposals(6) == 1);
+	Expect.isTrue(job_probe_runs(5) == 1);
+	Expect.isTrue(job_probe_runs(6) == 0);
+	Expect.isTrue(job_probe_disposals(5) == 1);
+	Expect.isTrue(job_probe_disposals(6) == 1);
 
 	BackgroundJobSubmit failed = submitProbe(executor, BackgroundJobGeneration(3ULL), 4, JOB_PROBE_FAIL);
-	assert(failed.kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(failed.kind == BACKGROUND_JOB_SUBMITTED);
 	BackgroundJobCompletion failureCompletion = waitCompletion(executor);
-	assert(failureCompletion.kind == BACKGROUND_JOB_FAILED);
+	Expect.isTrue(failureCompletion.kind == BACKGROUND_JOB_FAILED);
 	delete failureCompletion;
-	assert(job_probe_disposals(4) == 1);
+	Expect.isTrue(job_probe_disposals(4) == 1);
 
 	/* Managed exceptions are normalized before reaching the C worker ABI. */
 	BackgroundJobSubmit throwing = submitProbe(executor, BackgroundJobGeneration(8ULL), 15, JOB_PROBE_THROW);
-	assert(throwing.kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(throwing.kind == BACKGROUND_JOB_SUBMITTED);
 	BackgroundJobCompletion thrownCompletion = waitCompletion(executor);
-	assert(thrownCompletion.kind == BACKGROUND_JOB_FAILED);
+	Expect.isTrue(thrownCompletion.kind == BACKGROUND_JOB_FAILED);
 	delete thrownCompletion;
-	assert(job_probe_disposals(15) == 1);
-	assert(submitProbe(executor, firstGeneration, 18, JOB_PROBE_COMPLETE).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(job_probe_disposals(15) == 1);
+	Expect.isTrue(submitProbe(executor, firstGeneration, 18, JOB_PROBE_COMPLETE).kind == BACKGROUND_JOB_SUBMITTED);
 	BackgroundJobCompletion recovered = waitCompletion(executor);
-	assert(recovered.kind == BACKGROUND_JOB_COMPLETED);
+	Expect.isTrue(recovered.kind == BACKGROUND_JOB_COMPLETED);
 	delete recovered;
-	assert(job_probe_disposals(18) == 1);
-	assert(executor.outstanding() == 0);
-	assert(executor.poll().kind == BACKGROUND_JOB_POLL_EMPTY);
+	Expect.isTrue(job_probe_disposals(18) == 1);
+	Expect.isTrue(executor.outstanding() == 0);
+	Expect.isTrue(executor.poll().kind == BACKGROUND_JOB_POLL_EMPTY);
 
 	BackgroundJobsClose emptyClose = executor.close(BACKGROUND_JOBS_DRAIN);
-	assert(emptyClose.kind == BACKGROUND_JOBS_CLOSED);
-	assert(emptyClose.disposed == 0);
-	assert(executor.close().kind == BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED);
+	Expect.isTrue(emptyClose.kind == BACKGROUND_JOBS_CLOSED);
+	Expect.isTrue(emptyClose.disposed == 0);
+	Expect.isTrue(executor.close().kind == BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED);
 
 	BackgroundJobExecutor unclaimed = openExecutor(1, 1);
 	BackgroundJobSubmit unclaimedJob = submitProbe(unclaimed, BackgroundJobGeneration(4ULL), 8, JOB_PROBE_COMPLETE);
-	assert(unclaimedJob.kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(unclaimedJob.kind == BACKGROUND_JOB_SUBMITTED);
 	waitFinished(8);
-	assert(unclaimed.outstanding() == 1);
+	Expect.isTrue(unclaimed.outstanding() == 1);
 	BackgroundJobsClose unclaimedClose = unclaimed.close(BACKGROUND_JOBS_DRAIN);
-	assert(unclaimedClose.kind == BACKGROUND_JOBS_CLOSED);
-	assert(unclaimedClose.completed == 1);
-	assert(unclaimedClose.disposed == 1);
-	assert(job_probe_disposals(8) == 1);
+	Expect.isTrue(unclaimedClose.kind == BACKGROUND_JOBS_CLOSED);
+	Expect.isTrue(unclaimedClose.completed == 1);
+	Expect.isTrue(unclaimedClose.disposed == 1);
+	Expect.isTrue(job_probe_disposals(8) == 1);
 
 	BackgroundJobExecutor cancelling = openExecutor(1, 2);
 	BackgroundJobGeneration cancelGeneration = BackgroundJobGeneration(5ULL);
-	assert(submitProbe(cancelling, cancelGeneration, 10, JOB_PROBE_CANCEL).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(submitProbe(cancelling, cancelGeneration, 10, JOB_PROBE_CANCEL).kind == BACKGROUND_JOB_SUBMITTED);
 	waitStarted(10);
-	assert(submitProbe(cancelling, cancelGeneration, 11, JOB_PROBE_COMPLETE).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(submitProbe(cancelling, cancelGeneration, 11, JOB_PROBE_COMPLETE).kind == BACKGROUND_JOB_SUBMITTED);
 	BackgroundJobsClose cancelledClose = cancelling.close(BACKGROUND_JOBS_CANCEL_PENDING);
-	assert(cancelledClose.kind == BACKGROUND_JOBS_CLOSED);
-	assert(cancelledClose.cancelled == 2);
-	assert(cancelledClose.disposed == 2);
-	assert(job_probe_runs(10) == 1);
-	assert(job_probe_runs(11) == 0);
-	assert(job_probe_disposals(10) == 1);
-	assert(job_probe_disposals(11) == 1);
+	Expect.isTrue(cancelledClose.kind == BACKGROUND_JOBS_CLOSED);
+	Expect.isTrue(cancelledClose.cancelled == 2);
+	Expect.isTrue(cancelledClose.disposed == 2);
+	Expect.isTrue(job_probe_runs(10) == 1);
+	Expect.isTrue(job_probe_runs(11) == 0);
+	Expect.isTrue(job_probe_disposals(10) == 1);
+	Expect.isTrue(job_probe_disposals(11) == 1);
 
 	BackgroundJobExecutor draining = openExecutor(2, 2);
 	BackgroundJobGeneration drainGeneration = BackgroundJobGeneration(6ULL);
-	assert(submitProbe(draining, drainGeneration, 12, JOB_PROBE_COMPLETE).kind == BACKGROUND_JOB_SUBMITTED);
-	assert(submitProbe(draining, drainGeneration, 13, JOB_PROBE_FAIL).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(submitProbe(draining, drainGeneration, 12, JOB_PROBE_COMPLETE).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(submitProbe(draining, drainGeneration, 13, JOB_PROBE_FAIL).kind == BACKGROUND_JOB_SUBMITTED);
 	BackgroundJobsClose drained = draining.close(BACKGROUND_JOBS_DRAIN);
-	assert(drained.kind == BACKGROUND_JOBS_CLOSED);
-	assert(drained.completed == 1);
-	assert(drained.failed == 1);
-	assert(drained.cancelled == 0);
-	assert(drained.disposed == 2);
-	assert(job_probe_disposals(12) == 1);
-	assert(job_probe_disposals(13) == 1);
+	Expect.isTrue(drained.kind == BACKGROUND_JOBS_CLOSED);
+	Expect.isTrue(drained.completed == 1);
+	Expect.isTrue(drained.failed == 1);
+	Expect.isTrue(drained.cancelled == 0);
+	Expect.isTrue(drained.disposed == 2);
+	Expect.isTrue(job_probe_disposals(12) == 1);
+	Expect.isTrue(job_probe_disposals(13) == 1);
 
 	/* Escaped cancellation remains valid after slot reuse and executor release.
 	 * Cancelling either generation must never mutate the other token. */
 	BackgroundJobExecutor reuse = openExecutor(1, 1);
 	RetainedCancellationWork earlier = RetainedCancellationWork();
-	assert(reuse.submit(firstGeneration, earlier, retainCancellation).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(reuse.submit(firstGeneration, earlier, retainCancellation).kind == BACKGROUND_JOB_SUBMITTED);
 	BackgroundJobCompletion earlierCompletion = waitCompletion(reuse);
 	delete earlierCompletion;
-	assert(earlier.token != null && !earlier.token.requested());
+	Expect.isTrue(earlier.token != null && !earlier.token.requested());
 	RetainedCancellationWork later = RetainedCancellationWork();
-	assert(reuse.submit(firstGeneration, later, retainCancellation).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(reuse.submit(firstGeneration, later, retainCancellation).kind == BACKGROUND_JOB_SUBMITTED);
 	BackgroundJobCompletion laterCompletion = waitCompletion(reuse);
 	delete laterCompletion;
-	assert(later.token != null && !later.token.requested());
+	Expect.isTrue(later.token != null && !later.token.requested());
 	BackgroundJobCancellation earlierToken = earlier.token;
 	BackgroundJobCancellation laterToken = later.token;
-	assert(reuse.close(BACKGROUND_JOBS_DRAIN).kind == BACKGROUND_JOBS_CLOSED);
+	Expect.isTrue(reuse.close(BACKGROUND_JOBS_DRAIN).kind == BACKGROUND_JOBS_CLOSED);
 	delete reuse;
 	earlierToken.request();
-	assert(earlierToken.requested());
-	assert(!laterToken.requested());
+	Expect.isTrue(earlierToken.requested());
+	Expect.isTrue(!laterToken.requested());
 	laterToken.request();
-	assert(laterToken.requested());
+	Expect.isTrue(laterToken.requested());
 
 	/* awaitCompletion blocks the owner until a completion is claimable, hands
 	 * each one over exactly once, and never waits with nothing outstanding. */
 	job_probe_reset();
 	BackgroundJobExecutor awaiting = openExecutor(2, 4);
 	BackgroundJobGeneration awaitGeneration = BackgroundJobGeneration(9ULL);
-	assert(awaiting.awaitCompletion().kind == BACKGROUND_JOB_POLL_EMPTY);
-	assert(submitProbe(awaiting, awaitGeneration, 20, JOB_PROBE_HOLD).kind == BACKGROUND_JOB_SUBMITTED);
-	assert(submitProbe(awaiting, awaitGeneration, 21, JOB_PROBE_COMPLETE).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(awaiting.awaitCompletion().kind == BACKGROUND_JOB_POLL_EMPTY);
+	Expect.isTrue(submitProbe(awaiting, awaitGeneration, 20, JOB_PROBE_HOLD).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(submitProbe(awaiting, awaitGeneration, 21, JOB_PROBE_COMPLETE).kind == BACKGROUND_JOB_SUBMITTED);
 	Thread<int> foreignWait = spawn(() => {
 			BackgroundJobPoll outcome = awaiting.awaitCompletion();
 			return outcome.kind == BACKGROUND_JOB_POLL_NOT_OWNER ? 0 : 1;
 		});
-	assert(foreignWait.join() == 0);
+	Expect.isTrue(foreignWait.join() == 0);
 	Thread<int> releaser = spawn(() => {
 			for (int attempt = 0; attempt < 2000000; attempt++) {
 				if (job_probe_started(20) != 0 && job_probe_finished(21) != 0) {
@@ -317,19 +317,19 @@ int main() {
 	int awaitedMask = 0;
 	for (int claimed = 0; claimed < 2; claimed++) {
 		BackgroundJobCompletion awaitedCompletion = awaitReady(awaiting);
-		assert(awaitedCompletion.kind == BACKGROUND_JOB_COMPLETED);
+		Expect.isTrue(awaitedCompletion.kind == BACKGROUND_JOB_COMPLETED);
 		int identity = completionIdentity(awaitedCompletion);
-		assert(identity == 20 || identity == 21);
+		Expect.isTrue(identity == 20 || identity == 21);
 		int bit = identity == 20 ? 1 : 2;
-		assert((awaitedMask & bit) == 0);
+		Expect.isTrue((awaitedMask & bit) == 0);
 		awaitedMask = awaitedMask | bit;
 		delete awaitedCompletion;
 	}
-	assert(releaser.join() == 0);
-	assert(awaitedMask == 3);
-	assert(job_probe_runs(20) == 1 && job_probe_runs(21) == 1);
-	assert(job_probe_disposals(20) == 1 && job_probe_disposals(21) == 1);
-	assert(awaiting.awaitCompletion().kind == BACKGROUND_JOB_POLL_EMPTY);
+	Expect.isTrue(releaser.join() == 0);
+	Expect.isTrue(awaitedMask == 3);
+	Expect.isTrue(job_probe_runs(20) == 1 && job_probe_runs(21) == 1);
+	Expect.isTrue(job_probe_disposals(20) == 1 && job_probe_disposals(21) == 1);
+	Expect.isTrue(awaiting.awaitCompletion().kind == BACKGROUND_JOB_POLL_EMPTY);
 
 	/* Contended producer/consumer traffic through a full queue: every job
 	 * completes once and its work is destroyed once, with no lost wakeup. */
@@ -340,22 +340,22 @@ int main() {
 		while (submitted < 256) {
 			BackgroundJobSubmit outcome = submitProbe(awaiting, awaitGeneration, 30, JOB_PROBE_COMPLETE);
 			if (outcome.kind == BACKGROUND_JOB_SUBMIT_QUEUE_FULL) { fullRejections++; break; }
-			assert(outcome.kind == BACKGROUND_JOB_SUBMITTED);
+			Expect.isTrue(outcome.kind == BACKGROUND_JOB_SUBMITTED);
 			submitted++;
 		}
 		BackgroundJobCompletion nextCompletion = awaitReady(awaiting);
-		assert(nextCompletion.kind == BACKGROUND_JOB_COMPLETED);
+		Expect.isTrue(nextCompletion.kind == BACKGROUND_JOB_COMPLETED);
 		delete nextCompletion;
 		claimedJobs++;
 	}
-	assert(submitted == 256);
-	assert(job_probe_runs(30) == 256);
+	Expect.isTrue(submitted == 256);
+	Expect.isTrue(job_probe_runs(30) == 256);
 	/* A rejected submission retains nothing, so its work is destroyed at once. */
-	assert(fullRejections > 0);
-	assert(job_probe_disposals(30) == 256 + fullRejections);
-	assert(awaiting.awaitCompletion().kind == BACKGROUND_JOB_POLL_EMPTY);
-	assert(awaiting.close(BACKGROUND_JOBS_DRAIN).kind == BACKGROUND_JOBS_CLOSED);
-	assert(awaiting.awaitCompletion().kind == BACKGROUND_JOB_POLL_CLOSED);
+	Expect.isTrue(fullRejections > 0);
+	Expect.isTrue(job_probe_disposals(30) == 256 + fullRejections);
+	Expect.isTrue(awaiting.awaitCompletion().kind == BACKGROUND_JOB_POLL_EMPTY);
+	Expect.isTrue(awaiting.close(BACKGROUND_JOBS_DRAIN).kind == BACKGROUND_JOBS_CLOSED);
+	Expect.isTrue(awaiting.awaitCompletion().kind == BACKGROUND_JOB_POLL_CLOSED);
 
 	/* Reject foreign control calls before reading owner-only shutdown state. */
 	BackgroundJobExecutor ownerGuard = openExecutor(1, 1);
@@ -368,8 +368,8 @@ int main() {
 			}
 			return 0;
 		});
-	assert(ownerGuard.close(BACKGROUND_JOBS_DRAIN).kind == BACKGROUND_JOBS_CLOSED);
-	assert(observer.join() == 0);
+	Expect.isTrue(ownerGuard.close(BACKGROUND_JOBS_DRAIN).kind == BACKGROUND_JOBS_CLOSED);
+	Expect.isTrue(observer.join() == 0);
 
 	print("PASS: bounded background job ownership");
 	return 0;

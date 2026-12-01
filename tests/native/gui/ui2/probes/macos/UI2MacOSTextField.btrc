@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.ControlEvents;
 import Library.UI.Native.ITextField;
@@ -6,7 +7,6 @@ import Library.UI.Native.MacOS.AppKitText;
 import Library.UI.Native.MacOS.MacOSViewState;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 
-#include <assert.h>
 
 class TextObservation implements ITextControlEventHandler {
 	public Vector<TextControlEvent> events = [];
@@ -14,7 +14,7 @@ class TextObservation implements ITextControlEventHandler {
 
 	public int count(ControlPhase phase) { int total = 0; for event in self.events { if (event.phase == phase) { total++; } } return total; }
 
-	public TextControlEvent last() { assert(!self.events.isEmpty()); return self.events.get(self.events.length - 1); }
+	public TextControlEvent last() { Expect.isTrue(!self.events.isEmpty()); return self.events.get(self.events.length - 1); }
 }
 
 void drainText(MacOSViewContext context) { while (context.dispatchOne()) {} }
@@ -27,75 +27,75 @@ int main() {
 	field.stateNode().attachWindow(context.createQueue(), true, WINDOW_EXPOSURE_EXPOSED);
 	var owner = CallbackScope(); var receiver = TextObservation();
 	field.onDraftChanged(receiver, owner); field.onCommit(receiver, owner); field.onCancel(receiver, owner);
-	assert(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.blur(native); drainText(context); assert(receiver.events.isEmpty());
-	assert(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("draft"));
-	assert(field.text() == "draft" && receiver.events.isEmpty());
+	Expect.isTrue(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.blur(native); drainText(context); Expect.isTrue(receiver.events.isEmpty());
+	Expect.isTrue(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("draft"));
+	Expect.isTrue(field.text() == "draft" && receiver.events.isEmpty());
 	BTRCUI2TextProbe.select(native, 1UL, 2UL); field.setText("accepted");
-	assert(BTRCUI2TextProbe.state(native, AppKitText.nativeValue("draft"), false, 1UL, 2UL));
-	drainText(context); assert(receiver.count(CONTROL_PHASE_DRAFT) == 1 && receiver.last().text == "draft" && !receiver.last().composing);
+	Expect.isTrue(BTRCUI2TextProbe.state(native, AppKitText.nativeValue("draft"), false, 1UL, 2UL));
+	drainText(context); Expect.isTrue(receiver.count(CONTROL_PHASE_DRAFT) == 1 && receiver.last().text == "draft" && !receiver.last().composing);
 	long long interaction = receiver.last().context.interaction; long long revision = receiver.last().context.modelRevision;
-	receiver.events.clear(); BTRCUI2TextProbe.accept(native); assert(field.text() == "draft"); BTRCUI2TextProbe.blur(native); drainText(context);
-	assert(receiver.count(CONTROL_PHASE_COMMIT) == 1 && receiver.last().text == "draft");
-	assert(receiver.last().context.interaction == interaction && receiver.last().context.modelRevision == revision && field.text() == "draft");
-	receiver.events.clear(); assert(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.accept(native); BTRCUI2TextProbe.blur(native); drainText(context); assert(receiver.events.isEmpty());
+	receiver.events.clear(); BTRCUI2TextProbe.accept(native); Expect.isTrue(field.text() == "draft"); BTRCUI2TextProbe.blur(native); drainText(context);
+	Expect.isTrue(receiver.count(CONTROL_PHASE_COMMIT) == 1 && receiver.last().text == "draft");
+	Expect.isTrue(receiver.last().context.interaction == interaction && receiver.last().context.modelRevision == revision && field.text() == "draft");
+	receiver.events.clear(); Expect.isTrue(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.accept(native); BTRCUI2TextProbe.blur(native); drainText(context); Expect.isTrue(receiver.events.isEmpty());
 
 	for (int cycle = 0; cycle < 20; cycle++) {
-		field.setText("accepted"); receiver.events.clear(); assert(BTRCUI2TextProbe.focus(native));
+		field.setText("accepted"); receiver.events.clear(); Expect.isTrue(BTRCUI2TextProbe.focus(native));
 		BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("A😀漢B")); drainText(context); receiver.events.clear();
 		BTRCUI2TextProbe.select(native, 1UL, 2UL); BTRCUI2TextProbe.mark(native, AppKitText.nativeValue("候補"));
 		BTRCUI2TextProbe.mark(native, AppKitText.nativeValue("候"));
-		assert(field.text() == "A候漢B"); field.setText("accepted");
-		assert(BTRCUI2TextProbe.state(native, AppKitText.nativeValue("A候漢B"), true, 2UL, 0UL));
-		drainText(context); assert(receiver.count(CONTROL_PHASE_DRAFT) == 1 && receiver.last().composing && receiver.last().text == "A候漢B");
+		Expect.isTrue(field.text() == "A候漢B"); field.setText("accepted");
+		Expect.isTrue(BTRCUI2TextProbe.state(native, AppKitText.nativeValue("A候漢B"), true, 2UL, 0UL));
+		drainText(context); Expect.isTrue(receiver.count(CONTROL_PHASE_DRAFT) == 1 && receiver.last().composing && receiver.last().text == "A候漢B");
 		long long compositionInteraction = receiver.last().context.interaction;
 		receiver.events.clear(); BTRCUI2TextProbe.escape(native);
-		assert(BTRCUI2TextProbe.state(native, AppKitText.nativeValue("A😀漢B"), false, 1UL, 2UL));
-		drainText(context); assert(receiver.count(CONTROL_PHASE_CANCEL) == 0 && receiver.count(CONTROL_PHASE_COMMIT) == 0 && receiver.count(CONTROL_PHASE_DRAFT) == 1);
-		assert(!receiver.last().composing && receiver.last().context.interaction == compositionInteraction);
-		BTRCUI2TextProbe.undo(native); assert(field.text() == "accepted"); drainText(context);
+		Expect.isTrue(BTRCUI2TextProbe.state(native, AppKitText.nativeValue("A😀漢B"), false, 1UL, 2UL));
+		drainText(context); Expect.isTrue(receiver.count(CONTROL_PHASE_CANCEL) == 0 && receiver.count(CONTROL_PHASE_COMMIT) == 0 && receiver.count(CONTROL_PHASE_DRAFT) == 1);
+		Expect.isTrue(!receiver.last().composing && receiver.last().context.interaction == compositionInteraction);
+		BTRCUI2TextProbe.undo(native); Expect.isTrue(field.text() == "accepted"); drainText(context);
 		receiver.events.clear(); BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("abandoned")); drainText(context); receiver.events.clear();
-		BTRCUI2TextProbe.escape(native); assert(field.text() == "accepted"); drainText(context);
-		assert(receiver.count(CONTROL_PHASE_CANCEL) == 1 && receiver.last().cancelReason == CONTROL_CANCEL_ESCAPE && receiver.last().text == "accepted" && !receiver.last().composing);
-		BTRCUI2TextProbe.blur(native); drainText(context); assert(receiver.count(CONTROL_PHASE_COMMIT) == 0);
+		BTRCUI2TextProbe.escape(native); Expect.isTrue(field.text() == "accepted"); drainText(context);
+		Expect.isTrue(receiver.count(CONTROL_PHASE_CANCEL) == 1 && receiver.last().cancelReason == CONTROL_CANCEL_ESCAPE && receiver.last().text == "accepted" && !receiver.last().composing);
+		BTRCUI2TextProbe.blur(native); drainText(context); Expect.isTrue(receiver.count(CONTROL_PHASE_COMMIT) == 0);
 	}
 
-	field.setText("accepted"); receiver.events.clear(); assert(BTRCUI2TextProbe.focus(native));
+	field.setText("accepted"); receiver.events.clear(); Expect.isTrue(BTRCUI2TextProbe.focus(native));
 	BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("compose")); BTRCUI2TextProbe.mark(native, AppKitText.nativeValue("候"));
-	drainText(context); assert(receiver.last().composing); long long acceptedComposition = receiver.last().context.interaction;
+	drainText(context); Expect.isTrue(receiver.last().composing); long long acceptedComposition = receiver.last().context.interaction;
 	receiver.events.clear(); BTRCUI2TextProbe.accept(native); BTRCUI2TextProbe.blur(native); drainText(context);
-	assert(receiver.count(CONTROL_PHASE_COMMIT) == 1 && receiver.last().text == "compose候" && !receiver.last().composing);
-	assert(receiver.last().context.interaction == acceptedComposition && field.text() == "compose候");
+	Expect.isTrue(receiver.count(CONTROL_PHASE_COMMIT) == 1 && receiver.last().text == "compose候" && !receiver.last().composing);
+	Expect.isTrue(receiver.last().context.interaction == acceptedComposition && field.text() == "compose候");
 
-	field.setText("base"); receiver.events.clear(); assert(BTRCUI2TextProbe.focus(native));
+	field.setText("base"); receiver.events.clear(); Expect.isTrue(BTRCUI2TextProbe.focus(native));
 	BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("retained😀")); BTRCUI2TextProbe.select(native, 8UL, 2UL);
 	BTRCUI2TextProbe.mark(native, AppKitText.nativeValue("候")); drainText(context); receiver.events.clear();
-	field.setEnabled(false); assert(field.text() == "retained😀"); field.setEnabled(true); drainText(context);
-	assert(receiver.count(CONTROL_PHASE_CANCEL) == 1 && receiver.last().context.origin == CONTROL_ORIGIN_SYSTEM && receiver.last().cancelReason == CONTROL_CANCEL_ELIGIBILITY_LOSS);
-	assert(receiver.last().text == "retained😀" && !receiver.last().composing);
+	field.setEnabled(false); Expect.isTrue(field.text() == "retained😀"); field.setEnabled(true); drainText(context);
+	Expect.isTrue(receiver.count(CONTROL_PHASE_CANCEL) == 1 && receiver.last().context.origin == CONTROL_ORIGIN_SYSTEM && receiver.last().cancelReason == CONTROL_CANCEL_ELIGIBILITY_LOSS);
+	Expect.isTrue(receiver.last().text == "retained😀" && !receiver.last().composing);
 	long long cancelledInteraction = receiver.last().context.interaction;
-	receiver.events.clear(); assert(BTRCUI2TextProbe.focus(native)); field.setEnabled(false); field.setEnabled(true); drainText(context);
-	assert(receiver.count(CONTROL_PHASE_CANCEL) == 1 && receiver.last().context.interaction > cancelledInteraction && receiver.last().text == "retained😀");
+	receiver.events.clear(); Expect.isTrue(BTRCUI2TextProbe.focus(native)); field.setEnabled(false); field.setEnabled(true); drainText(context);
+	Expect.isTrue(receiver.count(CONTROL_PHASE_CANCEL) == 1 && receiver.last().context.interaction > cancelledInteraction && receiver.last().text == "retained😀");
 	cancelledInteraction = receiver.last().context.interaction;
-	receiver.events.clear(); assert(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.accept(native); drainText(context);
-	assert(receiver.count(CONTROL_PHASE_COMMIT) == 1 && receiver.last().text == "retained😀" && receiver.last().context.interaction > cancelledInteraction);
-	BTRCUI2TextProbe.blur(native); drainText(context); assert(receiver.count(CONTROL_PHASE_COMMIT) == 1);
+	receiver.events.clear(); Expect.isTrue(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.accept(native); drainText(context);
+	Expect.isTrue(receiver.count(CONTROL_PHASE_COMMIT) == 1 && receiver.last().text == "retained😀" && receiver.last().context.interaction > cancelledInteraction);
+	BTRCUI2TextProbe.blur(native); drainText(context); Expect.isTrue(receiver.count(CONTROL_PHASE_COMMIT) == 1);
 	// A retained draft also commits when focus departs without another keystroke.
-	receiver.events.clear(); assert(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("retained blur"));
+	receiver.events.clear(); Expect.isTrue(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("retained blur"));
 	drainText(context); field.setEnabled(false); field.setEnabled(true); drainText(context); receiver.events.clear();
-	assert(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.blur(native); drainText(context);
-	assert(receiver.count(CONTROL_PHASE_COMMIT) == 1 && receiver.last().text == "retained blur" && field.text() == "retained blur");
+	Expect.isTrue(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.blur(native); drainText(context);
+	Expect.isTrue(receiver.count(CONTROL_PHASE_COMMIT) == 1 && receiver.last().text == "retained blur" && field.text() == "retained blur");
 
-	receiver.events.clear(); assert(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("old draft")); drainText(context); receiver.events.clear();
-	field.setText("replacement"); assert(field.text() == "replacement"); drainText(context);
-	assert(receiver.count(CONTROL_PHASE_CANCEL) == 1 && receiver.last().context.origin == CONTROL_ORIGIN_MODEL && receiver.last().text == "old draft");
+	receiver.events.clear(); Expect.isTrue(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("old draft")); drainText(context); receiver.events.clear();
+	field.setText("replacement"); Expect.isTrue(field.text() == "replacement"); drainText(context);
+	Expect.isTrue(receiver.count(CONTROL_PHASE_CANCEL) == 1 && receiver.last().context.origin == CONTROL_ORIGIN_MODEL && receiver.last().text == "old draft");
 	long long oldRevision = receiver.last().context.modelRevision;
-	receiver.events.clear(); assert(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("final")); BTRCUI2TextProbe.blur(native); drainText(context);
-	assert(receiver.count(CONTROL_PHASE_COMMIT) == 1 && receiver.last().text == "final" && receiver.last().context.modelRevision == oldRevision + 1LL);
+	receiver.events.clear(); Expect.isTrue(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("final")); BTRCUI2TextProbe.blur(native); drainText(context);
+	Expect.isTrue(receiver.count(CONTROL_PHASE_COMMIT) == 1 && receiver.last().text == "final" && receiver.last().context.modelRevision == oldRevision + 1LL);
 
-	assert(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("failure draft"));
+	Expect.isTrue(BTRCUI2TextProbe.focus(native)); BTRCUI2TextProbe.replace(native, AppKitText.nativeValue("failure draft"));
 	context.recordNativeFailure("injected text source failure"); field.setEnabled(false);
 	field.stateNode().detachWindow(); BTRCUI2TextProbe.finish(window);
-	assert(field.close() == CALLBACK_CANCELLATION_COMPLETE && owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-	context.close(); assert(signal.close());
+	Expect.isTrue(field.close() == CALLBACK_CANCELLATION_COMPLETE && owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	context.close(); Expect.isTrue(signal.close());
 	print("PASS: UI2 macOS text drafts composition cancellation and commit"); return 0;
 }

@@ -1,10 +1,10 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IWindow;
 
 #include "UI2Probe.btrc"
 #include "UI2Events.btrc"
-#include <assert.h>
 
 class UI2Work implements IApplicationWork {
 	public int calls = 0;
@@ -32,7 +32,7 @@ class UI2ExecutorChecks {
 	 * The driver records native-input/presentation service gaps and plain-build
 	 * latency budgets; this count oracle also runs with sanitizers. */
 	class void publications(IApplication application, IUI2Probe probe, int burst) {
-		assert(burst == 4095 || burst == 4096 || burst == 4097 || burst == 8193);
+		Expect.isTrue(burst == 4095 || burst == 4096 || burst == 4097 || burst == 8193);
 		var events = UI2Events(); var scope = CallbackScope();
 		var publisher = application.createPublisher(16, events, scope);
 		for (int index = 1; index <= burst; index++) {
@@ -42,16 +42,16 @@ class UI2ExecutorChecks {
 				probe.drain(); turns++;
 				result = publisher.tryPublish(1LL, (long long)index, WORK_SUSPENSION_DEFER, 0LL, (long long)index);
 			}
-			assert(result == PUBLISH_ACCEPTED);
+			Expect.isTrue(result == PUBLISH_ACCEPTED);
 		}
 		for (int turn = 0; turn < 10000 && events.publications.length < burst; turn++) { probe.drain(); }
-		assert(events.publications.length == burst);
+		Expect.isTrue(events.publications.length == burst);
 		for (int index = 0; index < burst; index++) {
-			assert(events.publications.get(index).sequence == (long long)index + 1LL);
-			assert(events.publications.get(index).payload == (long long)index + 1LL);
+			Expect.isTrue(events.publications.get(index).sequence == (long long)index + 1LL);
+			Expect.isTrue(events.publications.get(index).payload == (long long)index + 1LL);
 		}
-		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(publisher.tryPublish(1LL, (long long)burst + 1LL, WORK_SUSPENSION_DEFER, 0LL, 0LL) == PUBLISH_CLOSED);
+		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(publisher.tryPublish(1LL, (long long)burst + 1LL, WORK_SUSPENSION_DEFER, 0LL, 0LL) == PUBLISH_CLOSED);
 	}
 
 	/* E30 host-attached journey: no inline delivery, cancel/defer/replace while
@@ -61,19 +61,19 @@ class UI2ExecutorChecks {
 		var attachment = application.attachHost(host, scope);
 		attachment.transition(APPLICATION_ACTIVITY_SUSPENDED);
 		var cancelled = UI2Work(); var deferred = UI2Work(); var old = UI2Work(); var latest = UI2Work();
-		assert(application.schedule(cancelled, 0.0, WORK_SUSPENSION_CANCEL, 0LL) == null);
-		assert(application.schedule(deferred, 0.0, WORK_SUSPENSION_DEFER, 0LL) != null);
+		Expect.isTrue(application.schedule(cancelled, 0.0, WORK_SUSPENSION_CANCEL, 0LL) == null);
+		Expect.isTrue(application.schedule(deferred, 0.0, WORK_SUSPENSION_DEFER, 0LL) != null);
 		var oldReg = application.schedule(old, 0.0, WORK_SUSPENSION_REPLACE, 1LL);
-		assert(oldReg != null);
-		assert(application.schedule(latest, 0.0, WORK_SUSPENSION_REPLACE, 1LL) != null && oldReg != null && !oldReg.isOpen());
-		attachment.serviceTurn(); assert(cancelled.calls == 0 && deferred.calls == 0 && old.calls == 0 && latest.calls == 0);
+		Expect.isTrue(oldReg != null);
+		Expect.isTrue(application.schedule(latest, 0.0, WORK_SUSPENSION_REPLACE, 1LL) != null && oldReg != null && !oldReg.isOpen());
+		attachment.serviceTurn(); Expect.isTrue(cancelled.calls == 0 && deferred.calls == 0 && old.calls == 0 && latest.calls == 0);
 		attachment.transition(APPLICATION_ACTIVITY_ACTIVE);
 		for (int turn = 0; turn < 100 && latest.calls == 0; turn++) { attachment.serviceTurn(); }
-		assert(cancelled.calls == 0 && deferred.calls == 1 && old.calls == 0 && latest.calls == 1);
-		attachment.transition(APPLICATION_ACTIVITY_ACTIVE); attachment.serviceTurn(); assert(latest.calls == 1);
+		Expect.isTrue(cancelled.calls == 0 && deferred.calls == 1 && old.calls == 0 && latest.calls == 1);
+		attachment.transition(APPLICATION_ACTIVITY_ACTIVE); attachment.serviceTurn(); Expect.isTrue(latest.calls == 1);
 		attachment.cancel();
 		for (int turn = 0; turn < 100 && attachment.pollCompletion() == CALLBACK_CANCELLATION_PENDING; turn++) { attachment.serviceTurn(); }
-		assert(attachment.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-		host.close(); assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(attachment.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+		host.close(); Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 }

@@ -1,10 +1,10 @@
+import Library.Testing.Expect;
 import Library.Media.Audio;
 import Library.Media.Audio.AudioDevice;
 import Library.Media.Audio.RealtimeAudio;
 import Library.System.Terminal.Console;
 import Library.Core.Text.Strings;
 
-#include <assert.h>
 
 struct PulseLog { int blocks; int inputGaps; int outputGaps; };
 
@@ -18,30 +18,30 @@ struct PulseLog { int blocks; int inputGaps; int outputGaps; };
 int main() {
 	string fault = Strings.copy(getenv("BTRC_TEST_PULSE_FAULT"));
 	var opened = Audio.createDevice();
-	assert(opened.succeeded());
+	Expect.isTrue(opened.succeeded());
 	var provider = opened.provider();
 	var inventory = provider.inventory().inventory();
 	var channels = AudioChannelSelection.leading(2);
 	var request = DuplexAudioOpenRequest.duplex(inventory.generation(), "pulse", channels, "pulse", channels, AudioStreamRequest(48000, 128));
 	struct PulseLog log = {};
 	var opening = provider.openDuplex(request, RealtimeAudioProgram(pulseProcess, &log));
-	assert(opening.succeeded());
+	Expect.isTrue(opening.succeeded());
 	var session = opening.session();
-	assert(session.start().succeeded());
+	Expect.isTrue(session.start().succeeded());
 	Timer.sleepMillis(400);
-	assert(session.suspend().succeeded());
+	Expect.isTrue(session.suspend().succeeded());
 	var drained = session.drain();
 	if (fault == "underflow" || fault == "overflow") {
-		assert(drained.succeeded() && log.blocks > 12);
-		if (fault == "underflow") { assert(log.outputGaps > 1); }
-		else { assert(log.inputGaps > 1); }
+		Expect.isTrue(drained.succeeded() && log.blocks > 12);
+		if (fault == "underflow") { Expect.isTrue(log.outputGaps > 1); }
+		else { Expect.isTrue(log.inputGaps > 1); }
 	} else if (fault == "split-header" || fault == "split-body") {
-		assert(drained.succeeded() && log.blocks > 12);
+		Expect.isTrue(drained.succeeded() && log.blocks > 12);
 	} else {
-		assert(drained.status() == AUDIO_DEVICE_UNAVAILABLE && log.blocks > 0);
+		Expect.isTrue(drained.status() == AUDIO_DEVICE_UNAVAILABLE && log.blocks > 0);
 	}
-	assert(session.close().succeeded());
-	assert(provider.close().succeeded());
+	Expect.isTrue(session.close().succeeded());
+	Expect.isTrue(provider.close().succeeded());
 	Console.log("PASS: Pulse stream fault");
 	return 0;
 }

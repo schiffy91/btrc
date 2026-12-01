@@ -1,11 +1,11 @@
 /* The configured PCM writes raw floats to a file. The default PCM discards
  * its samples, so the verifier can distinguish routing from inventory alone. */
+import Library.Testing.Expect;
 import Library.Media.Audio;
 import Library.Media.Audio.AudioDevice;
 import Library.Media.Audio.RealtimeAudio;
 import Library.System.Terminal.Console;
 
-#include <assert.h>
 
 @realtime void savedPcmProcess(void* context, struct AudioBlockView block, RealtimeAudioInputSamples input, RealtimeAudioOutputSamples output) {
 	Atomic<uint>* blocks = (Atomic<uint>*)context;
@@ -28,40 +28,40 @@ import Library.System.Terminal.Console;
 int main(int argc, char** argv) {
 	var opened = Audio.createDevice();
 	if (argc > 1 && !opened.succeeded()) {
-		assert(opened.status() == AUDIO_DEVICE_UNAVAILABLE);
+		Expect.isTrue(opened.status() == AUDIO_DEVICE_UNAVAILABLE);
 		Console.log("PASS: rejected unsupported PCM");
 		return 0;
 	}
-	assert(opened.succeeded());
+	Expect.isTrue(opened.succeeded());
 	var provider = opened.provider();
 	var result = provider.inventory();
 	if (argc > 1) {
-		assert(result.status() == AUDIO_DEVICE_UNAVAILABLE || (result.succeeded() && result.inventory().find("plughw:CARD=SavedRoute,DEV=7") == null));
-		assert(provider.close().succeeded());
+		Expect.isTrue(result.status() == AUDIO_DEVICE_UNAVAILABLE || (result.succeeded() && result.inventory().find("plughw:CARD=SavedRoute,DEV=7") == null));
+		Expect.isTrue(provider.close().succeeded());
 		Console.log("PASS: rejected unsupported PCM");
 		return 0;
 	}
-	assert(result.succeeded());
+	Expect.isTrue(result.succeeded());
 	var inventory = result.inventory();
 	string saved = "plughw:CARD=SavedRoute,DEV=7";
 	var fallback = inventory.defaultOutput();
-	assert(fallback != null && fallback.id() == "default");
+	Expect.isTrue(fallback != null && fallback.id() == "default");
 	var selected = inventory.find(saved);
-	assert(selected != null && selected.name() == "My persisted stereo output");
-	assert(selected.outputChannels() == 256 && fallback.name() == "Independent default" && fallback.inputChannels() == 256);
-	assert(inventory.find("unlisted") == null);
+	Expect.isTrue(selected != null && selected.name() == "My persisted stereo output");
+	Expect.isTrue(selected.outputChannels() == 256 && fallback.name() == "Independent default" && fallback.inputChannels() == 256);
+	Expect.isTrue(inventory.find("unlisted") == null);
 	Atomic<uint> blocks;
 	blocks.store(0u, MemoryOrder.RELAXED);
 	var channels = AudioChannelSelection.leading(2);
 	var request = DuplexAudioOpenRequest.duplex(inventory.generation(), fallback.id(), channels, saved, channels, AudioStreamRequest(8000, 256));
 	var setup = provider.openDuplex(request, RealtimeAudioProgram(savedPcmProcess, &blocks));
-	assert(setup.succeeded());
+	Expect.isTrue(setup.succeeded());
 	var session = setup.session();
-	assert(session.start().succeeded());
+	Expect.isTrue(session.start().succeeded());
 	for (int wait = 0; wait < 1000 && blocks.load(MemoryOrder.RELAXED) < 128u; wait++) { Timer.sleepMillis(1); }
-	assert(session.suspend().succeeded() && session.drain().succeeded() && session.close().succeeded());
-	assert(blocks.load(MemoryOrder.RELAXED) >= 128u);
-	assert(provider.close().succeeded());
+	Expect.isTrue(session.suspend().succeeded() && session.drain().succeeded() && session.close().succeeded());
+	Expect.isTrue(blocks.load(MemoryOrder.RELAXED) >= 128u);
+	Expect.isTrue(provider.close().succeeded());
 	Console.log("PASS: persisted Linux PCM");
 	return 0;
 }

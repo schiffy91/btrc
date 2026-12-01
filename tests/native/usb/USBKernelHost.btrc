@@ -5,13 +5,13 @@
  *
  * It needs vhci_hcd and root, so a VM runs it (the usb-kernel-host check). */
 
+import Library.Testing.Expect;
 import Library.Net.Sockets.IPv4Address;
 import Library.Net.Sockets.TCPListener;
 import Library.Net.Sockets.TCPStream;
 import Library.Hardware.USB;
 
 import ./EchoPad.btrc;
-#include <assert.h>
 #include <errno.h>
 #include <poll.h>
 #include <sys/wait.h>
@@ -54,46 +54,46 @@ class USBKernelHost {
 
 	class void transfers(USBHostDevice device) {
 		Bytes descriptor = Bytes();
-		assert(device.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0100, 0, 18), descriptor, 2000) == 18);
-		assert(descriptor.get(8) == 0x09 && descriptor.get(9) == 0x12 && descriptor.get(10) == 0x01);
+		Expect.isTrue(device.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0100, 0, 18), descriptor, 2000) == 18);
+		Expect.isTrue(descriptor.get(8) == 0x09 && descriptor.get(9) == 0x12 && descriptor.get(10) == 0x01);
 		Bytes serial = Bytes();
-		assert(device.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0303, 0x0409, 255), serial, 2000) == 18 && serial.get(2) == 'E' && serial.get(16) == '1');
-		assert(device.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0309, 0x0409, 255), Bytes(), 2000) == -EPIPE);
+		Expect.isTrue(device.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0303, 0x0409, 255), serial, 2000) == 18 && serial.get(2) == 'E' && serial.get(16) == '1');
+		Expect.isTrue(device.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0309, 0x0409, 255), Bytes(), 2000) == -EPIPE);
 
 		/* The kernel's HID driver holds the interface until it is claimed. */
-		assert(device.claim(0));
-		assert(device.controlOut(USBSetup(0x21, 0x09, 0x0300, 0, 8), Bytes.fromString("feature!"), 2000) == 8);
+		Expect.isTrue(device.claim(0));
+		Expect.isTrue(device.controlOut(USBSetup(0x21, 0x09, 0x0300, 0, 8), Bytes.fromString("feature!"), 2000) == 8);
 		Bytes kept = Bytes();
-		assert(device.controlIn(USBSetup(0xA1, 0x01, 0x0300, 0, 64), kept, 2000) == 8 && kept.toString() == "feature!");
-		assert(device.transferIn(1, 64, Bytes(), 300) == -ETIMEDOUT);
-		assert(device.transferOut(1, Bytes.fromString("ab"), 2000) == 2);
+		Expect.isTrue(device.controlIn(USBSetup(0xA1, 0x01, 0x0300, 0, 64), kept, 2000) == 8 && kept.toString() == "feature!");
+		Expect.isTrue(device.transferIn(1, 64, Bytes(), 300) == -ETIMEDOUT);
+		Expect.isTrue(device.transferOut(1, Bytes.fromString("ab"), 2000) == 2);
 		Bytes echoed = Bytes();
-		assert(device.transferIn(1, 64, echoed, 2000) == 3 && echoed.get(0) == 1 && echoed.get(1) == 'a' && echoed.get(2) == 'b');
+		Expect.isTrue(device.transferIn(1, 64, echoed, 2000) == 3 && echoed.get(0) == 1 && echoed.get(1) == 'a' && echoed.get(2) == 'b');
 
 		/* A second program cannot take the interface while this one holds
 		 * it, and its attempt does not disturb this one's transfers. */
 		USBHostDevice other = USBHostDevice.open(0x1209, 0x0001);
-		assert(!other.claim(0));
-		assert(device.transferOut(1, Bytes.fromString("cd"), 2000) == 2);
+		Expect.isTrue(!other.claim(0));
+		Expect.isTrue(device.transferOut(1, Bytes.fromString("cd"), 2000) == 2);
 		Bytes again = Bytes();
-		assert(device.transferIn(1, 64, again, 2000) == 3 && again.get(1) == 'c' && again.get(2) == 'd');
-		assert(!other.unclaim(0));
-		assert(device.transferOut(1, Bytes.fromString("ef"), 2000) == 2);
-		assert(device.transferIn(1, 64, Bytes(), 2000) == 3);
-		assert(device.unclaim(0));
+		Expect.isTrue(device.transferIn(1, 64, again, 2000) == 3 && again.get(1) == 'c' && again.get(2) == 'd');
+		Expect.isTrue(!other.unclaim(0));
+		Expect.isTrue(device.transferOut(1, Bytes.fromString("ef"), 2000) == 2);
+		Expect.isTrue(device.transferIn(1, 64, Bytes(), 2000) == 3);
+		Expect.isTrue(device.unclaim(0));
 		/* Released, it is anyone's: the kernel's driver was let back, and
 		 * the second program takes it from that. */
-		assert(other.claim(0) && other.unclaim(0));
+		Expect.isTrue(other.claim(0) && other.unclaim(0));
 		other.close();
 	}
 
 	class void run() {
-		assert(USBHost.supported() && !USBHost.present(0x1209, 0x0001));
+		Expect.isTrue(USBHost.supported() && !USBHost.present(0x1209, 0x0001));
 		TCPListener listener = TCPListener.listen(IPv4Address.loopback(), 0);
 		int port = listener.port();
 		fflush(stdout);
 		pid_t child = fork();
-		assert(child >= (pid_t)0);
+		Expect.isTrue(child >= (pid_t)0);
 		if (child == (pid_t)0) {
 			int status = 9;
 			try { status = USBKernelHost.device(listener); } catch (string error) { status = 8; }
@@ -103,21 +103,19 @@ class USBKernelHost {
 		USBIPHost host = USBIPHost(TCPStream.connect(IPv4Address.loopback(), port, 5000), 5000);
 		USBIPDevice imported = host.importDevice("1-1");
 		USBIPAttachment attachment = USBIPAttachment.attach(host, imported);
-		assert(attachment.port() >= 0 && attachment.attached() && USBKernelHost.waitPresent(true, 20000));
-
+		Expect.isTrue(attachment.port() >= 0 && attachment.attached() && USBKernelHost.waitPresent(true, 20000));
 		USBHostDevice device = USBHostDevice.open(0x1209, 0x0001);
-		assert(device.isOpen() && !device.location().isEmpty());
+		Expect.isTrue(device.isOpen() && !device.location().isEmpty());
 		USBKernelHost.transfers(device);
 		device.close();
-		assert(!device.isOpen() && device.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0100, 0, 18), Bytes(), 100) == USB_HOST_CLOSED);
-		assert(device.transferIn(1, 64, Bytes(), 100) == USB_HOST_CLOSED && device.transferOut(1, Bytes(), 100) == USB_HOST_CLOSED);
-
-		assert(USBIPAttachment.detachDevice(imported.deviceId + 1LL) == 0 && attachment.attached());
-		assert(USBIPAttachment.detachDevice(imported.deviceId) == 1 && USBKernelHost.waitPresent(false, 20000) && USBKernelHost.waitReleased(attachment, 20000));
-		assert(!attachment.detach() || !attachment.attached());
+		Expect.isTrue(!device.isOpen() && device.controlIn(USBSetup(0x80, USB_REQUEST_GET_DESCRIPTOR, 0x0100, 0, 18), Bytes(), 100) == USB_HOST_CLOSED);
+		Expect.isTrue(device.transferIn(1, 64, Bytes(), 100) == USB_HOST_CLOSED && device.transferOut(1, Bytes(), 100) == USB_HOST_CLOSED);
+		Expect.isTrue(USBIPAttachment.detachDevice(imported.deviceId + 1LL) == 0 && attachment.attached());
+		Expect.isTrue(USBIPAttachment.detachDevice(imported.deviceId) == 1 && USBKernelHost.waitPresent(false, 20000) && USBKernelHost.waitReleased(attachment, 20000));
+		Expect.isTrue(!attachment.detach() || !attachment.attached());
 		host.connection().close();
 		int status = 0;
-		assert(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+		Expect.isTrue(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
 	}
 }
 

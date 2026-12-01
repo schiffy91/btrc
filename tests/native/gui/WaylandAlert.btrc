@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.System.Terminal.Console;
 import Library.UI.Native;
@@ -7,7 +8,6 @@ import Library.UI.Native.IButton;
 import Library.UI.Native.ITextField;
 import Library.Media.Image;
 
-#include <assert.h>
 
 class ParentAction implements IButtonAction {
 	public int count = 0;
@@ -20,17 +20,17 @@ class DisplayAlerts implements IApplicationWork {
 
 	public void run() {
 		self._owner.showAlert("Keyboard alert", "Press Escape to dismiss this message.");
-		assert(self._owner.isOpen() && self._owner.isVisible());
+		Expect.isTrue(self._owner.isOpen() && self._owner.isVisible());
 		Console.log("keyboard dismissed");
 		self._owner.showAlert("Pointer alert", "Click the Close button.");
-		assert(self._owner.isOpen() && self._owner.isVisible());
+		Expect.isTrue(self._owner.isOpen() && self._owner.isVisible());
 		Console.log("pointer dismissed");
 		string detail = "First";
 		for (int index = 0; index < 12; index++) { detail += "VeryLongUnbreakableWord"; }
 		for (int row = 0; row < 36; row++) { detail += f"\n{row}. Additional details for this window"; }
 		detail += "\nFinal line of the alert";
 		self._owner.showAlert("Long alert", detail);
-		assert(self._owner.isOpen() && self._owner.isVisible());
+		Expect.isTrue(self._owner.isOpen() && self._owner.isVisible());
 		Console.log("close requested");
 	}
 }
@@ -47,7 +47,7 @@ int main() {
 		panel.attach(field); field.arrange(12, 64, 160, 34);
 		button.onAction(action,scope);
 		window.show(); GUI.post(DisplayAlerts(window)); GUI.run();
-		assert(action.count == 1);
+		Expect.isTrue(action.count == 1);
 	} finally { scope.cancel(); GUI.close(); }
 	return 0;
 }

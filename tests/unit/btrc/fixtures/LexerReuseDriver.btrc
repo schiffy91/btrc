@@ -1,9 +1,9 @@
+import Library.Testing.Expect;
 import Library.System.FileSystem.IO;
 
 #include "../../../../src/compiler/btrc/syntax/Tokens.btrc"
 #include "../../../../src/compiler/btrc/syntax/Grammar.btrc"
 #include "../../../../src/compiler/btrc/lexer/Lexer.btrc"
-#include <assert.h>
 
 int main() {
 	string grammarText = Path.readAll("src/language/grammar.ebnf");
@@ -13,9 +13,9 @@ int main() {
 	Vector<Token> first = lexer.tokenize();
 	Vector<Token> second = lexer.tokenize();
 
-	assert(first.length == 6);
-	assert(second.length == 6);
-	assert(second.get(5).type == "EOF");
+	Expect.isTrue(first.length == 6);
+	Expect.isTrue(second.length == 6);
+	Expect.isTrue(second.get(5).type == "EOF");
 	print("PASS: lexer reuse is idempotent");
 	return 0;
 }

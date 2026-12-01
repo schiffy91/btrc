@@ -1,17 +1,17 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.System.Concurrency.NativeWorker;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 
 import ./Foundation.btrc;
-#include <assert.h>
 #include <time.h>
 
 class SignalReceiver implements IAppKitNotificationObserver {
 	public int calls = 0;
 	public MacOSRunLoopSignal? closeDuring;
 	public void invoke(NSNotification notification) {
-		assert(NSThread.isMainThread()); self.calls++;
-		if (self.closeDuring != null) { assert(self.closeDuring.close()); self.closeDuring = null; }
+		Expect.isTrue(NSThread.isMainThread()); self.calls++;
+		if (self.closeDuring != null) { Expect.isTrue(self.closeDuring.close()); self.closeDuring = null; }
 	}
 }
 class SignalWorker implements INativeWorkerBody {
@@ -47,8 +47,8 @@ class SignalRearm implements IAppKitNotificationObserver {
 
 	public void invoke(NSNotification notification) {
 		self.calls++;
-		for (int index = 0; index < 100; index++) { assert(self.signal.requestTurn()); }
-		if (self.calls == 3) { assert(self.signal.close()); }
+		for (int index = 0; index < 100; index++) { Expect.isTrue(self.signal.requestTurn()); }
+		if (self.calls == 3) { Expect.isTrue(self.signal.close()); }
 	}
 }
 class SignalCoolingWorker implements INativeWorkerBody {
@@ -71,7 +71,7 @@ class SignalCloseRace implements IAppKitNotificationObserver {
 		self.calls++; self._signal.close();
 		/* A worker already inside requestTurn may defer native retirement,
 		 * but callback-close must seal every subsequent request immediately. */
-		assert(!self._signal.requestTurn());
+		Expect.isTrue(!self._signal.requestTurn());
 	}
 }
 
@@ -80,37 +80,37 @@ void verifyContinuation(CFStringRef mode) {
 	signal.subscribe(receiver, scope); signal.wake();
 	for (int expected = 1; expected <= 3; expected++) {
 		CFRunLoopRunInMode(mode, 1.0, (Boolean)1);
-		assert(receiver.calls == expected);
+		Expect.isTrue(receiver.calls == expected);
 	}
-	assert(!signal.requestTurn() && signal.close());
-	assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-	CFRunLoopRunInMode(mode, 0.01, (Boolean)0); assert(receiver.calls == 3);
+	Expect.isTrue(!signal.requestTurn() && signal.close());
+	Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	CFRunLoopRunInMode(mode, 0.01, (Boolean)0); Expect.isTrue(receiver.calls == 3);
 
 	for (int iteration = 0; iteration < 100; iteration++) {
 		var raced = MacOSRunLoopSignal(); var racedScope = CallbackScope(); var closing = SignalCloseRace(raced);
 		raced.subscribe(closing, racedScope); var body = SignalRace(raced); var worker = NativeWorker();
-		assert(worker.start(body) == NATIVE_WORKER_STARTED);
+		Expect.isTrue(worker.start(body) == NATIVE_WORKER_STARTED);
 		while (!body.started.load(MemoryOrder.ACQUIRE)) { usleep(100); }
 		CFRunLoopRunInMode(mode, 1.0, (Boolean)1);
-		assert(closing.calls == 1 && worker.join() && !worker.workerFailed());
-		assert(raced.close() && !raced.requestTurn() && racedScope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(closing.calls == 1 && worker.join() && !worker.workerFailed());
+		Expect.isTrue(raced.close() && !raced.requestTurn() && racedScope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 
 	var cooled = MacOSRunLoopSignal(); var cooledScope = CallbackScope(); var cooledReceiver = SignalReceiver();
 	cooled.subscribe(cooledReceiver, cooledScope); cooled.wake();
-	CFRunLoopRunInMode(mode, 1.0, (Boolean)1); assert(cooledReceiver.calls == 1);
+	CFRunLoopRunInMode(mode, 1.0, (Boolean)1); Expect.isTrue(cooledReceiver.calls == 1);
 	/* The main loop is stopped while this worker joins, so the first
 	 * delivery's continuation cannot fire until all worker requests arrive. */
 	var body = SignalCoolingWorker(cooled); var worker = NativeWorker();
-	assert(worker.start(body) == NATIVE_WORKER_STARTED);
-	assert(worker.join() && !worker.workerFailed() && body.accepted == 100);
-	assert(cooledReceiver.calls == 1);
-	CFRunLoopRunInMode(mode, 1.0, (Boolean)1); assert(cooledReceiver.calls == 2);
-	CFRunLoopRunInMode(mode, 0.01, (Boolean)0); assert(cooledReceiver.calls == 2);
-	cooled.wake(); CFRunLoopRunInMode(mode, 1.0, (Boolean)1); assert(cooledReceiver.calls == 3);
-	assert(cooled.requestTurn());
-	assert(cooledScope.cancel() == CALLBACK_CANCELLATION_COMPLETE && cooled.close());
-	CFRunLoopRunInMode(mode, 0.01, (Boolean)0); assert(cooledReceiver.calls == 3);
+	Expect.isTrue(worker.start(body) == NATIVE_WORKER_STARTED);
+	Expect.isTrue(worker.join() && !worker.workerFailed() && body.accepted == 100);
+	Expect.isTrue(cooledReceiver.calls == 1);
+	CFRunLoopRunInMode(mode, 1.0, (Boolean)1); Expect.isTrue(cooledReceiver.calls == 2);
+	CFRunLoopRunInMode(mode, 0.01, (Boolean)0); Expect.isTrue(cooledReceiver.calls == 2);
+	cooled.wake(); CFRunLoopRunInMode(mode, 1.0, (Boolean)1); Expect.isTrue(cooledReceiver.calls == 3);
+	Expect.isTrue(cooled.requestTurn());
+	Expect.isTrue(cooledScope.cancel() == CALLBACK_CANCELLATION_COMPLETE && cooled.close());
+	CFRunLoopRunInMode(mode, 0.01, (Boolean)0); Expect.isTrue(cooledReceiver.calls == 3);
 }
 
 int main() {
@@ -121,32 +121,32 @@ int main() {
 		var signal = MacOSRunLoopSignal(); var other = MacOSRunLoopSignal();
 		var scope = CallbackScope(); var receiver = SignalReceiver(); var unrelated = SignalReceiver();
 		signal.subscribe(receiver, scope); other.subscribe(unrelated, scope);
-		assert(receiver.calls == 0 && unrelated.calls == 0);
+		Expect.isTrue(receiver.calls == 0 && unrelated.calls == 0);
 		signal.wake(); signal.wake();
 		CFRunLoopRunInMode(mode, 1.0, (Boolean)1);
-		assert(receiver.calls == 1 && unrelated.calls == 0);
+		Expect.isTrue(receiver.calls == 1 && unrelated.calls == 0);
 		receiver.closeDuring = signal; signal.wake();
 		CFRunLoopRunInMode(kCFRunLoopDefaultMode, 1.0, (Boolean)1);
-		assert(receiver.calls == 2 && !signal.requestTurn() && signal.close());
-		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(receiver.calls == 2 && !signal.requestTurn() && signal.close());
+		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		other.wake(); CFRunLoopRunInMode(mode, 1.0, (Boolean)1);
-		assert(unrelated.calls == 0 && other.close());
+		Expect.isTrue(unrelated.calls == 0 && other.close());
 	}
 	var signal = MacOSRunLoopSignal(); var receiver = SignalReceiver(); var scope = CallbackScope();
 	signal.subscribe(receiver, scope);
 	var producer = SignalWorker(signal); var worker = NativeWorker();
-	assert(worker.start(producer) == NATIVE_WORKER_STARTED);
+	Expect.isTrue(worker.start(producer) == NATIVE_WORKER_STARTED);
 	/* No timer or application polling is armed: the worker wakes this wait. */
 	CFRunLoopRunInMode(mode, 2.0, (Boolean)1);
-	assert(worker.join() && !worker.workerFailed() && producer.accepted && receiver.calls == 1);
-	assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && signal.close());
+	Expect.isTrue(worker.join() && !worker.workerFailed() && producer.accepted && receiver.calls == 1);
+	Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && signal.close());
 	for (int iteration = 0; iteration < 100; iteration++) {
 		var raced = MacOSRunLoopSignal(); var body = SignalRace(raced); var racing = NativeWorker();
-		assert(racing.start(body) == NATIVE_WORKER_STARTED);
+		Expect.isTrue(racing.start(body) == NATIVE_WORKER_STARTED);
 		while (!body.started.load(MemoryOrder.ACQUIRE)) { usleep(100); }
 		raced.close();
-		assert(racing.join() && !racing.workerFailed() && body.wrongThreadRejected);
-		assert(raced.close() && !raced.requestTurn());
+		Expect.isTrue(racing.join() && !racing.workerFailed() && body.wrongThreadRejected);
+		Expect.isTrue(raced.close() && !raced.requestTurn());
 	}
 	var timed = MacOSRunLoopSignal(); var timedScope = CallbackScope(); var timedReceiver = SignalReceiver();
 	timed.subscribe(timedReceiver, timedScope);
@@ -154,17 +154,17 @@ int main() {
 	timed.scheduleDeadline((unsigned long long)began + 3000000000ULL);
 	timed.scheduleDeadline((unsigned long long)began + 40000000ULL);
 	while (timedReceiver.calls == 0) { CFRunLoopRunInMode(mode, 1.0, (Boolean)1); }
-	assert(timedReceiver.calls == 1 && MacOSRunLoopSignal.now() - began >= 30000000ULL);
-	CFRunLoopRunInMode(mode, 0.01, (Boolean)0); assert(timedReceiver.calls == 1);
+	Expect.isTrue(timedReceiver.calls == 1 && MacOSRunLoopSignal.now() - began >= 30000000ULL);
+	CFRunLoopRunInMode(mode, 0.01, (Boolean)0); Expect.isTrue(timedReceiver.calls == 1);
 	timed.scheduleDeadline((unsigned long long)MacOSRunLoopSignal.now() + 10000000ULL);
 	timed.scheduleDeadline(0ULL);
-	CFRunLoopRunInMode(mode, 0.03, (Boolean)0); assert(timedReceiver.calls == 1);
+	CFRunLoopRunInMode(mode, 0.03, (Boolean)0); Expect.isTrue(timedReceiver.calls == 1);
 	timed.scheduleDeadline((unsigned long long)MacOSRunLoopSignal.now() + 10000000ULL);
-	assert(timed.close() && timedScope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-	CFRunLoopRunInMode(mode, 0.03, (Boolean)0); assert(timedReceiver.calls == 1);
+	Expect.isTrue(timed.close() && timedScope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	CFRunLoopRunInMode(mode, 0.03, (Boolean)0); Expect.isTrue(timedReceiver.calls == 1);
 	bool closedTimerRejected = false;
 	try { timed.scheduleDeadline(0ULL); } catch (string error) { closedTimerRejected = true; }
-	assert(closedTimerRejected);
+	Expect.isTrue(closedTimerRejected);
 
 	print("PASS: UI2 macOS scoped common-mode wake and worker signal");
 	return 0;

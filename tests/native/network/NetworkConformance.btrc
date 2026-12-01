@@ -2,9 +2,9 @@
  * port, connections in both directions, deadlines, a peer that goes away, and
  * a megabyte through a forked echo peer so partial reads and writes happen. */
 
+import Library.Testing.Expect;
 import Library.Net.Sockets;
 
-#include <assert.h>
 #include <signal.h>
 #include <string.h>
 #include <sys/wait.h>
@@ -29,24 +29,21 @@ class NetworkConformance {
 	class void listener() {
 		TCPListener listener = TCPListener.listen(IPv4Address.loopback(), 0);
 		int port = listener.port();
-		assert(listener.isOpen() && listener.handle() >= 0 && port > 0 && port <= 65535);
-		assert(NetworkConformance.listenError(IPv4Address.loopback(), port).startsWith("Cannot listen on 127.0.0.1:"));
-		assert(NetworkConformance.listenError(IPv4Address.loopback(), 70000).contains("a port from 0 to 65535"));
-
+		Expect.isTrue(listener.isOpen() && listener.handle() >= 0 && port > 0 && port <= 65535);
+		Expect.isTrue(NetworkConformance.listenError(IPv4Address.loopback(), port).startsWith("Cannot listen on 127.0.0.1:"));
+		Expect.isTrue(NetworkConformance.listenError(IPv4Address.loopback(), 70000).contains("a port from 0 to 65535"));
 		Timer waited = Timer();
 		waited.start();
-		assert(listener.accept(300) == null);
+		Expect.isTrue(listener.accept(300) == null);
 		waited.stop();
-		assert(waited.elapsedMillis() >= 200.0f && waited.elapsedMillis() < 3000.0f);
-		assert(listener.accept(0) == null);
-
+		Expect.isTrue(waited.elapsedMillis() >= 200.0f && waited.elapsedMillis() < 3000.0f);
+		Expect.isTrue(listener.accept(0) == null);
 		listener.close();
 		listener.close();
-		assert(!listener.isOpen() && listener.port() == -1 && listener.accept(10) == null);
-		assert(NetworkConformance.refusesConnect(IPv4Address.loopback(), port));
-
+		Expect.isTrue(!listener.isOpen() && listener.port() == -1 && listener.accept(10) == null);
+		Expect.isTrue(NetworkConformance.refusesConnect(IPv4Address.loopback(), port));
 		TCPListener again = TCPListener.listen(IPv4Address.loopback(), port);
-		assert(again.port() == port);
+		Expect.isTrue(again.port() == port);
 	}
 
 	class void exchange() {
@@ -55,48 +52,45 @@ class NetworkConformance {
 		TCPStream? accepted = listener.accept(2000);
 		if (accepted == null) { throw "no connection was accepted"; }
 		TCPStream server = accepted;
-		assert(client.isOpen() && server.isOpen() && client.peer().isLoopback() && server.peer().isLoopback());
-		assert(client.setNoDelay(true) && server.setNoDelay(true) && client.setKeepAlive(true));
-
+		Expect.isTrue(client.isOpen() && server.isOpen() && client.peer().isLoopback() && server.peer().isLoopback());
+		Expect.isTrue(client.setNoDelay(true) && server.setNoDelay(true) && client.setKeepAlive(true));
 		unsigned char buffer[64];
 		memset(buffer, 0, sizeof(buffer));
-		assert(server.read(buffer, 64, 0) == TCP_STREAM_READ_TIMED_OUT);
+		Expect.isTrue(server.read(buffer, 64, 0) == TCP_STREAM_READ_TIMED_OUT);
 		Timer waited = Timer();
 		waited.start();
-		assert(server.read(buffer, 64, 250) == TCP_STREAM_READ_TIMED_OUT);
+		Expect.isTrue(server.read(buffer, 64, 250) == TCP_STREAM_READ_TIMED_OUT);
 		waited.stop();
-		assert(waited.elapsedMillis() >= 150.0f && waited.elapsedMillis() < 3000.0f);
-
+		Expect.isTrue(waited.elapsedMillis() >= 150.0f && waited.elapsedMillis() < 3000.0f);
 		unsigned char hello[5] = {'h', 'e', 'l', 'l', 'o'};
-		assert(client.write(hello, 5, 1000));
-		assert(server.readExactly(buffer, 5, 1000) && memcmp(buffer, hello, (size_t)5) == 0);
-		assert(!server.readExactly(buffer, 5, 100));
-
-		assert(server.writeBytes(Bytes.fromString("pong"), 1000));
+		Expect.isTrue(client.write(hello, 5, 1000));
+		Expect.isTrue(server.readExactly(buffer, 5, 1000) && memcmp(buffer, hello, (size_t)5) == 0);
+		Expect.isTrue(!server.readExactly(buffer, 5, 100));
+		Expect.isTrue(server.writeBytes(Bytes.fromString("pong"), 1000));
 		Bytes reply = client.readBytes(64, 1000);
-		assert(reply.toString() == "pong");
-		assert(client.readBytes(64, 0).isEmpty() && client.readBytes(0, 1000).isEmpty());
+		Expect.isTrue(reply.toString() == "pong");
+		Expect.isTrue(client.readBytes(64, 0).isEmpty() && client.readBytes(0, 1000).isEmpty());
 
 		/* Half-close: the reader sees what was sent, then end of input. */
-		assert(client.write(hello, 5, 1000) && client.finishWriting());
-		assert(server.readExactly(buffer, 5, 1000));
-		assert(server.read(buffer, 64, 1000) == TCP_STREAM_READ_CLOSED);
-		assert(server.writeBytes(Bytes.fromString("late"), 1000));
-		assert(client.readBytes(64, 1000).toString() == "late");
+		Expect.isTrue(client.write(hello, 5, 1000) && client.finishWriting());
+		Expect.isTrue(server.readExactly(buffer, 5, 1000));
+		Expect.isTrue(server.read(buffer, 64, 1000) == TCP_STREAM_READ_CLOSED);
+		Expect.isTrue(server.writeBytes(Bytes.fromString("late"), 1000));
+		Expect.isTrue(client.readBytes(64, 1000).toString() == "late");
 
 		/* A peer that went away is a failed write, never SIGPIPE. */
 		server.close();
 		server.close();
-		assert(!server.isOpen() && server.handle() == -1);
-		assert(server.read(buffer, 64, 10) == TCP_STREAM_READ_FAILED && !server.write(hello, 5, 10) && !server.setNoDelay(true));
-		assert(!server.setKeepAliveTiming(1, 1, 3) && !server.setUnacknowledgedTimeout(5000));
-		assert(client.read(buffer, 64, 1000) == TCP_STREAM_READ_CLOSED);
+		Expect.isTrue(!server.isOpen() && server.handle() == -1);
+		Expect.isTrue(server.read(buffer, 64, 10) == TCP_STREAM_READ_FAILED && !server.write(hello, 5, 10) && !server.setNoDelay(true));
+		Expect.isTrue(!server.setKeepAliveTiming(1, 1, 3) && !server.setUnacknowledgedTimeout(5000));
+		Expect.isTrue(client.read(buffer, 64, 1000) == TCP_STREAM_READ_CLOSED);
 		bool failed = false;
 		for (int attempt = 0; attempt < 50 && !failed; attempt++) {
 			failed = !client.write(hello, 5, 100);
 			Timer.sleepMillis(10);
 		}
-		assert(failed);
+		Expect.isTrue(failed);
 	}
 
 	class void handoff() {
@@ -106,28 +100,27 @@ class NetworkConformance {
 		if (accepted == null) { throw "no connection was accepted"; }
 		TCPStream server = accepted;
 		int descriptor = server.detach();
-		assert(descriptor >= 0 && !server.isOpen() && server.detach() == -1);
+		Expect.isTrue(descriptor >= 0 && !server.isOpen() && server.detach() == -1);
 		TCPStream adopted = TCPStream.adopt(descriptor, IPv4Address.loopback());
 		unsigned char byte[1] = {'x'};
 		unsigned char seen[1] = {0};
-		assert(client.write(byte, 1, 1000) && adopted.readExactly(seen, 1, 1000) && seen[0] == 'x');
+		Expect.isTrue(client.write(byte, 1, 1000) && adopted.readExactly(seen, 1, 1000) && seen[0] == 'x');
 	}
 
 	class void resolve() {
 		IPv4Address? local = TCPStream.resolve("localhost");
 		if (local == null) { throw "localhost did not resolve"; }
 		IPv4Address address = local;
-		assert(address.isLoopback());
+		Expect.isTrue(address.isLoopback());
 		IPv4Address? dotted = TCPStream.resolve("127.0.0.2");
 		if (dotted == null) { throw "a dotted address did not resolve"; }
 		IPv4Address second = dotted;
-		assert(second.toString() == "127.0.0.2");
-		assert(TCPStream.resolve("") == null && TCPStream.resolve("no such host.invalid") == null);
-		assert(NetworkConformance.refusesHost("no such host.invalid"));
-
+		Expect.isTrue(second.toString() == "127.0.0.2");
+		Expect.isTrue(TCPStream.resolve("") == null && TCPStream.resolve("no such host.invalid") == null);
+		Expect.isTrue(NetworkConformance.refusesHost("no such host.invalid"));
 		TCPListener listener = TCPListener.listen(IPv4Address.loopback(), 0);
 		TCPStream client = TCPStream.connectHost("localhost", listener.port(), 2000);
-		assert(client.isOpen() && listener.accept(2000) != null);
+		Expect.isTrue(client.isOpen() && listener.accept(2000) != null);
 	}
 
 	/* Send back whatever arrives until the peer finishes writing. */
@@ -155,7 +148,7 @@ class NetworkConformance {
 		int port = listener.port();
 		fflush(stdout);
 		pid_t child = fork();
-		assert(child >= (pid_t)0);
+		Expect.isTrue(child >= (pid_t)0);
 		if (child == (pid_t)0) {
 			listener.close();
 			_exit(NetworkConformance.echoChild(port));
@@ -171,33 +164,33 @@ class NetworkConformance {
 		while (received < total) {
 			if (sent < total && sent - received < 262144) {
 				for (int index = 0; index < 8192; index++) { block[index] = (unsigned char)((sent + index) * 31 + 7); }
-				assert(stream.write(block, 8192, 5000));
+				Expect.isTrue(stream.write(block, 8192, 5000));
 				sent += 8192;
-				if (sent == total) { assert(stream.finishWriting()); }
+				if (sent == total) { Expect.isTrue(stream.finishWriting()); }
 				continue;
 			}
 			int count = stream.read(back, 8192, 5000);
-			assert(count > 0);
-			for (int index = 0; index < count; index++) { assert(back[index] == (unsigned char)((received + index) * 31 + 7)); }
+			Expect.isTrue(count > 0);
+			for (int index = 0; index < count; index++) { Expect.isTrue(back[index] == (unsigned char)((received + index) * 31 + 7)); }
 			received += count;
 		}
-		assert(stream.read(back, 8192, 5000) == TCP_STREAM_READ_CLOSED);
+		Expect.isTrue(stream.read(back, 8192, 5000) == TCP_STREAM_READ_CLOSED);
 		int status = 0;
-		assert(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+		Expect.isTrue(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
 	}
 
 	class void pollSetAndLocalPair() {
 		TCPStreamPair pair = TCPStream.localPair();
 		PollSet polls = PollSet();
 		polls.addReadable(pair.second.handle());
-		assert(polls.length == (size_t)1 && polls.wait(0) == 0);
-		assert(pair.first.writeBytes(Bytes.fromString("hello-pair"), 1000));
+		Expect.isTrue(polls.length == (size_t)1 && polls.wait(0) == 0);
+		Expect.isTrue(pair.first.writeBytes(Bytes.fromString("hello-pair"), 1000));
 		polls.clear();
 		polls.addReadable(pair.second.handle());
-		assert(polls.wait(1000) == 1 && PollSet.waitReadable(pair.second.handle(), 1000));
+		Expect.isTrue(polls.wait(1000) == 1 && PollSet.waitReadable(pair.second.handle(), 1000));
 		Bytes received = Bytes();
-		assert(pair.second.readInto(received, 64, 1000) == 10);
-		assert(received.toString() == "hello-pair");
+		Expect.isTrue(pair.second.readInto(received, 64, 1000) == 10);
+		Expect.isTrue(received.toString() == "hello-pair");
 		pair.first.close();
 		pair.second.close();
 	}

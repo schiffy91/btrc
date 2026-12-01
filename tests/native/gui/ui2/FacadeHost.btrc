@@ -1,9 +1,9 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native;
 import Library.UI.Native.IApplication;
 
 #include "Executor.btrc"
-#include <assert.h>
 
 class UI2FacadeChecks {
 	/* The host path must release the facade slot just as GUI.run does. This
@@ -14,14 +14,14 @@ class UI2FacadeChecks {
 		var attachment = GUI.attachHost(host, scope);
 		bool secondHostThrew = false;
 		try { GUI.attachHost(host, scope); } catch (string error) { secondHostThrew = !error.isEmpty(); }
-		assert(secondHostThrew);
+		Expect.isTrue(secondHostThrew);
 		attachment.cancel();
 		for (int turn = 0; turn < 100 && attachment.pollCompletion() == CALLBACK_CANCELLATION_PENDING; turn++) { attachment.serviceTurn(); }
-		assert(attachment.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(attachment.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		host.close();
 		/* Reinitialization proves that detach cleared the old application slot. */
 		GUI.initialize(4);
-		assert(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 }

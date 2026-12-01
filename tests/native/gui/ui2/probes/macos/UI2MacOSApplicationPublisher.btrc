@@ -1,9 +1,9 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.System.Concurrency.NativeWorker;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.MacOS.MacOSApplication;
 
-#include <assert.h>
 #include <time.h>
 
 class ApplicationPublisherWorker implements INativeWorkerBody {
@@ -25,8 +25,8 @@ class ApplicationPublisherReceiver implements IApplicationPublicationHandler {
 	public ApplicationPublisherReceiver(MacOSApplication application) { self.application = application; }
 
 	public void deliver(ApplicationPublication publication) {
-		assert(NSThread.isMainThread()); self.calls++;
-		assert(publication.generation == 1LL && publication.sequence == 1LL && publication.payload == 73LL);
+		Expect.isTrue(NSThread.isMainThread()); self.calls++;
+		Expect.isTrue(publication.generation == 1LL && publication.sequence == 1LL && publication.payload == 73LL);
 		self.application.requestQuit();
 	}
 }
@@ -36,12 +36,12 @@ int main() {
 	var receiver = ApplicationPublisherReceiver(application);
 	var publisher = application.createPublisher(2, receiver, scope);
 	var body = ApplicationPublisherWorker(publisher); var worker = NativeWorker();
-	assert(worker.start(body) == NATIVE_WORKER_STARTED);
+	Expect.isTrue(worker.start(body) == NATIVE_WORKER_STARTED);
 	application.run();
-	assert(worker.join() && !worker.workerFailed() && body.outcome == PUBLISH_ACCEPTED && receiver.calls == 1);
-	assert(publisher.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(publisher.tryPublish(1LL, 2LL, WORK_SUSPENSION_DEFER, 0LL, 74LL) == PUBLISH_CLOSED);
-	assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && application.close() == CALLBACK_CANCELLATION_COMPLETE);
-	bool closedThrew = false; try { application.createPublisher(2, receiver, scope); } catch (string error) { closedThrew = !error.isEmpty(); } assert(closedThrew);
+	Expect.isTrue(worker.join() && !worker.workerFailed() && body.outcome == PUBLISH_ACCEPTED && receiver.calls == 1);
+	Expect.isTrue(publisher.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(publisher.tryPublish(1LL, 2LL, WORK_SUSPENSION_DEFER, 0LL, 74LL) == PUBLISH_CLOSED);
+	Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && application.close() == CALLBACK_CANCELLATION_COMPLETE);
+	bool closedThrew = false; try { application.createPublisher(2, receiver, scope); } catch (string error) { closedThrew = !error.isEmpty(); } Expect.isTrue(closedThrew);
 	print("PASS: UI2 macOS application worker publication and shutdown"); return 0;
 }

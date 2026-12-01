@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 import Library.UI.Native.MacOS.MacOSSystemText;
 import Library.UI.Fonts.TextRun;
@@ -5,7 +6,6 @@ import Library.Interop.Callback;
 import Library.Media.Realtime.OwnedBuffer;
 
 import ./Foundation.btrc;
-#include <assert.h>
 
 class ClosingSignalReceiver implements IAppKitNotificationObserver {
 	public MacOSRunLoopSignal? signal;
@@ -13,13 +13,13 @@ class ClosingSignalReceiver implements IAppKitNotificationObserver {
 	public void invoke(NSNotification notification) {
 		self.calls++;
 		var signal = self.signal;
-		assert(signal != null && signal.close() && !signal.requestTurn());
+		Expect.isTrue(signal != null && signal.close() && !signal.requestTurn());
 		self.signal = null;
 		/* Reuse freed context storage before notification delivery returns. The
 		 * source callback must already own its NSString and never read raw again. */
 		for (int i = 0; i < 64; i++) {
 			var bytes = new OwnedBuffer<char>((size_t)37);
-			assert(bytes.opened());
+			Expect.isTrue(bytes.opened());
 			memset(bytes.borrow(), 'x', (size_t)36);
 		}
 	}
@@ -29,7 +29,7 @@ int main() {
 	/* CoreText creates managed CF strings beside manually owned run-loop
 	 * sources and timers in this same program. */
 	var image = MacOSSystemText.raster(TextRun("run-loop ownership", 14, 20));
-	assert(image.width > 0 && image.height > 0);
+	Expect.isTrue(image.width > 0 && image.height > 0);
 	for (int cycle = 0; cycle < 20; cycle++) {
 		var signal = MacOSRunLoopSignal();
 		var scope = CallbackScope();
@@ -45,10 +45,10 @@ int main() {
 		while (receiver.calls == 0 && MacOSRunLoopSignal.now() < deadline) {
 			CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.1, (Boolean)1);
 		}
-		assert(receiver.calls == 1 && signal.close());
-		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(receiver.calls == 1 && signal.close());
+		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.001, (Boolean)0);
-		assert(receiver.calls == 1);
+		Expect.isTrue(receiver.calls == 1);
 	}
 	print("PASS: UI2 run-loop contexts compose with managed CoreText and close during delivery");
 	return 0;

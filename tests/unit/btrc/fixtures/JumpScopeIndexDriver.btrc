@@ -1,9 +1,10 @@
 /* Synthetic ASTs exercise jump scopes before source syntax is enabled. */
 
+import Library.Testing.Expect;
+
 import ../../../../src/compiler/btrc/generated/ast/Node.btrc;
 import ../../../../src/compiler/btrc/syntax/Identity.btrc;
 import ../../../../src/compiler/btrc/analyzer/validation/ControlFlow.btrc;
-#include <assert.h>
 
 class JumpScopeProbe {
 	class Node node(int kind) {
@@ -53,26 +54,26 @@ class JumpScopeProbe {
 		loop.bodyNode = JumpScopeProbe.block([inner]);
 		Node root = JumpScopeProbe.block([jump, direct, region, label, loop, duplicate, missing]);
 		JumpScopeIndex index = JumpScopeIndex.build(root);
-		assert(index.target(jump)?.node == label);
-		assert(index.target(backward)?.node == label);
-		assert(!index.isBackward(jump));
-		assert(index.isBackward(backward));
-		assert(index.target(missing) == null);
-		assert(index.enclosing(missing) == null);
-		assert(index.leftLists(missing).length == 0);
-		assert(index.enteredLists(missing).length == 0);
-		assert(index.targeted("missing") && index.targeted("done") && !index.targeted("unused"));
+		Expect.isTrue(index.target(jump)?.node == label);
+		Expect.isTrue(index.target(backward)?.node == label);
+		Expect.isTrue(!index.isBackward(jump));
+		Expect.isTrue(index.isBackward(backward));
+		Expect.isTrue(index.target(missing) == null);
+		Expect.isTrue(index.enclosing(missing) == null);
+		Expect.isTrue(index.leftLists(missing).length == 0);
+		Expect.isTrue(index.enteredLists(missing).length == 0);
+		Expect.isTrue(index.targeted("missing") && index.targeted("done") && !index.targeted("unused"));
 		Vector<Node> declarations = index.enteredDeclarations(jump);
-		assert(declarations.length == 3);
-		assert(declarations.get(0) == direct && declarations.get(1) == final && declarations.get(2) == recursive);
-		assert(index.enteredDeclarations(backward).length == 0);
+		Expect.isTrue(declarations.length == 3);
+		Expect.isTrue(declarations.get(0) == direct && declarations.get(1) == final && declarations.get(2) == recursive);
+		Expect.isTrue(index.enteredDeclarations(backward).length == 0);
 		Vector<JumpList> left = index.leftLists(backward);
-		assert(left.length == 2 && left.get(0).node == inner && left.get(1).node == loop.bodyNode);
-		assert(left.get(0).kind == "block" && left.get(1).kind == "loop");
-		assert(index.enteredLists(backward).length == 0);
+		Expect.isTrue(left.length == 2 && left.get(0).node == inner && left.get(1).node == loop.bodyNode);
+		Expect.isTrue(left.get(0).kind == "block" && left.get(1).kind == "loop");
+		Expect.isTrue(index.enteredLists(backward).length == 0);
 		JumpEnclosure? enclosure = index.enclosing(backward);
-		assert(enclosure != null && enclosure.scope.node == root && enclosure.start == 4 && enclosure.end == 3);
-		assert(index.sites.get(AstIdentity.key(duplicate)).ordinal == 3);
+		Expect.isTrue(enclosure != null && enclosure.scope.node == root && enclosure.start == 4 && enclosure.end == 3);
+		Expect.isTrue(index.sites.get(AstIdentity.key(duplicate)).ordinal == 3);
 	}
 
 	class void siblings() {
@@ -85,10 +86,10 @@ class JumpScopeProbe {
 		branch.thenBlock = JumpScopeProbe.block([jump]);
 		branch.elseBlock = other;
 		JumpScopeIndex index = JumpScopeIndex.build(JumpScopeProbe.block([branch]));
-		assert(index.enclosing(jump) == null);
-		assert(index.leftLists(jump).get(0).kind == "if");
-		assert(index.enteredLists(jump).get(0).kind == "else");
-		assert(index.enteredDeclarations(jump).length == 0);
+		Expect.isTrue(index.enclosing(jump) == null);
+		Expect.isTrue(index.leftLists(jump).get(0).kind == "if");
+		Expect.isTrue(index.enteredLists(jump).get(0).kind == "else");
+		Expect.isTrue(index.enteredDeclarations(jump).length == 0);
 	}
 
 	class void lambdas() {
@@ -103,11 +104,11 @@ class JumpScopeProbe {
 		loop.bodyNode = JumpScopeProbe.block([expression]);
 		Node jump = JumpScopeProbe.named(NK_GOTO_STMT, "inner");
 		JumpScopeIndex index = JumpScopeIndex.build(JumpScopeProbe.block([loop, jump]));
-		assert(index.target(jump) == null);
-		assert(index.nestedLambdaLabel("inner") == first);
-		assert(index.nestedLambdaLabel("absent") == null);
-		assert(!index.targeted("outside"));
-		assert(index.gotos.length == 1);
+		Expect.isTrue(index.target(jump) == null);
+		Expect.isTrue(index.nestedLambdaLabel("inner") == first);
+		Expect.isTrue(index.nestedLambdaLabel("absent") == null);
+		Expect.isTrue(!index.targeted("outside"));
+		Expect.isTrue(index.gotos.length == 1);
 	}
 
 	class void reachability() {
@@ -123,8 +124,8 @@ class JumpScopeProbe {
 		]);
 		JumpScopeIndex index = JumpScopeIndex.build(root);
 		JumpList scope = index.lists.get(AstIdentity.key(root));
-		assert(index.reachStart(scope, 1, 6) == 2);
-		assert(index.reachStart(scope, 4, 6) == 6);
+		Expect.isTrue(index.reachStart(scope, 1, 6) == 2);
+		Expect.isTrue(index.reachStart(scope, 4, 6) == 6);
 	}
 }
 

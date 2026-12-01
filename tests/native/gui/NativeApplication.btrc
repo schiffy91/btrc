@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.UI.Native.MacOS.MacOSViewState;
 import Library.Interop.Callback;
 import Library.UI.Native.IApplication;
@@ -7,7 +8,6 @@ import Library.UI.Native.MacOS.MacOSApplication;
 import Library.UI.Native.MacOS.MacOSContainer;
 import Library.UI.Native.MacOS.MacOSView;
 
-#include <assert.h>
 #include <string.h>
 
 int deliveries = 0;
@@ -23,13 +23,13 @@ class ScheduledWork implements IApplicationWork {
 	public ScheduledWork(IApplication application, IWindow window, int target) { self._application = application; self._window = window; self._target = target; }
 
 	public void run() {
-		assert(self._application.isRunning() && self._window.isOpen());
+		Expect.isTrue(self._application.isRunning() && self._window.isOpen());
 		workDelivered++;
 		if (self._target == -2) { throw ""; }
 		if (self._target < 0) { throw "Expected application work failure"; }
 		if (workDelivered < self._target) { self._application.post(ScheduledWork(self._application, self._window, self._target)); }
 		else { self._application.requestQuit(); }
-		assert(self._window.isOpen());
+		Expect.isTrue(self._window.isOpen());
 	}
 
 	public void __del__() { workDestroyed++; }
@@ -38,7 +38,7 @@ class ScheduledWork implements IApplicationWork {
 void verifyQuitAdmission(IApplication application) {
 	bool rejected = false;
 	try { application.createWindow("After quit request", 100.0, 100.0); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 }
 
 class QuitOnTimer implements IAppKitDelayedWork {
@@ -57,31 +57,31 @@ class QuitOnTimer implements IAppKitDelayedWork {
 	}
 
 	public void invoke(NSTimer timer) {
-		assert(self._application.isRunning() && ApplicationProbe.hasDelegate() && timer.isValid());
+		Expect.isTrue(self._application.isRunning() && ApplicationProbe.hasDelegate() && timer.isValid());
 		bool rejected = false;
 		try { self._application.run(); } catch (string error) { rejected = true; }
-		assert(rejected);
+		Expect.isTrue(rejected);
 		rejected = false;
 		try { var duplicate = MacOSApplication(); duplicate.run(); } catch (string error) { rejected = error == "Native delegate slot is already occupied"; }
-		assert(rejected && ApplicationProbe.hasDelegate());
+		Expect.isTrue(rejected && ApplicationProbe.hasDelegate());
 		rejected = false;
 		try { self._application.close(); } catch (string error) { rejected = true; }
-		assert(rejected);
+		Expect.isTrue(rejected);
 		deliveries++;
 		if (self._pending) {
 			int beforeWork = workDelivered;
 			int beforeDestroyed = workDestroyed;
 			self._application.post(ScheduledWork(self._application, self._window, 0));
 			self._application.post(ScheduledWork(self._application, self._window, 0));
-			assert(workDelivered == beforeWork && workDestroyed == beforeDestroyed);
+			Expect.isTrue(workDelivered == beforeWork && workDestroyed == beforeDestroyed);
 		}
 		if (self._native) { NSApplication.sharedApplication().terminate(null); }
 		else { self._application.requestQuit(); }
 		self._application.requestQuit();
 		verifyQuitAdmission(self._application);
 		// Shutdown must happen after this callback and NSApplication.run return.
-		assert(self._window.isOpen() && self._child.isOpen());
-		assert(ApplicationProbe.liveViews() == 1L);
+		Expect.isTrue(self._window.isOpen() && self._child.isOpen());
+		Expect.isTrue(ApplicationProbe.liveViews() == 1L);
 	}
 
 	public void __del__() { receiversDestroyed++; }
@@ -101,9 +101,9 @@ class ModalWork implements IApplicationWork {
 		ApplicationProbe.modalTimer(QuitOnTimer(self._application, self._window, self._child, self._native, true), scope);
 		var response = ApplicationProbe.runAlert();
 		fprintf(stderr, "modal response=%ld delivered=%d pending-work-delivered=%d\n", (long)response, deliveries, workDelivered);
-		assert(response == NSModalResponseAbort);
-		assert(self._window.isOpen() && self._child.isOpen());
-		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(response == NSModalResponseAbort);
+		Expect.isTrue(self._window.isOpen() && self._child.isOpen());
+		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 
 	public void __del__() { workDestroyed++; }
@@ -174,12 +174,12 @@ void verifyStuckShutdown() {
 	application.requestQuit();
 	string failure = "";
 	try { application.run(); } catch (string error) { failure = error; }
-	assert(failure == "Native subtree shutdown did not complete");
-	assert(!application.isRunning() && !child.isOpen() && ApplicationProbe.liveViews() == 1L);
-	assert(application.pollClose() == CALLBACK_CANCELLATION_PENDING && ApplicationProbe.liveViews() == 1L);
+	Expect.isTrue(failure == "Native subtree shutdown did not complete");
+	Expect.isTrue(!application.isRunning() && !child.isOpen() && ApplicationProbe.liveViews() == 1L);
+	Expect.isTrue(application.pollClose() == CALLBACK_CANCELLATION_PENDING && ApplicationProbe.liveViews() == 1L);
 	holdClose = false;
-	assert(application.close() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(!window.isOpen() && !root.isOpen() && ApplicationProbe.liveViews() == 0L && !ApplicationProbe.hasDelegate());
+	Expect.isTrue(application.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(!window.isOpen() && !root.isOpen() && ApplicationProbe.liveViews() == 0L && !ApplicationProbe.hasDelegate());
 }
 
 IView abandonedApplicationView() {
@@ -191,7 +191,7 @@ IView abandonedApplicationView() {
 }
 
 int main(int argc, char** argv) {
-	assert(argc == 2);
+	Expect.isTrue(argc == 2);
 	if (strcmp(argv[1], "stuck-subtree") == 0) {
 		verifyStuckShutdown();
 		print("native application loop, deferred quit and owned subtree shutdown");
@@ -199,7 +199,7 @@ int main(int argc, char** argv) {
 	}
 	if (strcmp(argv[1], "scope-exit") == 0) {
 		var child = abandonedApplicationView();
-		assert(!child.isOpen() && !ApplicationProbe.hasDelegate());
+		Expect.isTrue(!child.isOpen() && !ApplicationProbe.hasDelegate());
 		print("native application loop, deferred quit and owned subtree shutdown");
 		return 0;
 	}
@@ -212,30 +212,30 @@ int main(int argc, char** argv) {
 	bool nativePending = strcmp(argv[1], "native-pending") == 0;
 	bool modal = strcmp(argv[1], "modal-native") == 0 || strcmp(argv[1], "modal-portable") == 0;
 	IApplication application = MacOSApplication(4);
-	assert(!application.isRunning() && !ApplicationProbe.hasDelegate());
+	Expect.isTrue(!application.isRunning() && !ApplicationProbe.hasDelegate());
 	bool rejected = false;
 	var window = application.createWindow("Native application lifecycle", 480.0, 240.0);
 	var root = MacOSContainer();
 	var child = MacOSView(ApplicationProbe.newView());
 	root.attach(child);
 	window.attachRoot(root);
-	assert(ApplicationProbe.liveViews() == 1L);
+	Expect.isTrue(ApplicationProbe.liveViews() == 1L);
 	var timers = CallbackScope();
 	if (modal) { application.post(ModalWork(application, window, child, strcmp(argv[1], "modal-native") == 0)); }
-	else if (scheduled) { application.post(ScheduledWork(application, window, 2048)); assert(workDelivered == 0); }
+	else if (scheduled) { application.post(ScheduledWork(application, window, 2048)); Expect.isTrue(workDelivered == 0); }
 	else if (failedWork) { application.post(ScheduledWork(application, window, emptyFailure ? -2 : -1)); application.post(ScheduledWork(application, window, 0)); }
 	else if (cancelledWork) {
 		for (int index = 0; index < 4; index++) { application.post(ScheduledWork(application, window, 0)); }
 		rejected = false;
 		try { application.post(ScheduledWork(application, window, 0)); } catch (string error) { rejected = error == "Application work capacity exceeded"; }
-		assert(rejected && workDestroyed == 1 && workDelivered == 0);
+		Expect.isTrue(rejected && workDestroyed == 1 && workDelivered == 0);
 		rejected = false;
 		try { application.close(); } catch (string error) { rejected = true; }
-		assert(rejected && window.isOpen());
+		Expect.isTrue(rejected && window.isOpen());
 		application.requestQuit();
 		rejected = false;
 		try { application.post(ScheduledWork(application, window, 0)); } catch (string error) { rejected = true; }
-		assert(rejected && workDestroyed == 6);
+		Expect.isTrue(rejected && workDestroyed == 6);
 	}
 	else if (beforeRun) { application.requestQuit(); application.requestQuit(); verifyQuitAdmission(application); }
 	else { NSTimer.scheduledTimerWithTimeInterval(0.02, false, QuitOnTimer(application, window, child, strcmp(argv[1], "native") == 0 || nativePending, nativePending), timers); }
@@ -244,23 +244,23 @@ int main(int argc, char** argv) {
 		if (!failedWork || error != (emptyFailure ? "" : "Expected application work failure")) { throw error; }
 		workFailure = true;
 	}
-	assert(workFailure == failedWork);
-	assert(!application.isRunning() && !ApplicationProbe.hasDelegate());
-	assert(!window.isOpen() && !root.isOpen() && !child.isOpen());
-	assert(window.root() == null && ApplicationProbe.liveViews() == 0L);
-	assert(deliveries == (beforeRun || scheduled || cancelledWork || failedWork ? 0 : 1));
-	assert(workDelivered == (scheduled ? 2048 : (failedWork || modal ? 1 : 0)));
-	assert(workDestroyed == (scheduled ? 2048 : (cancelledWork ? 6 : (modal ? 3 : (failedWork || nativePending ? 2 : 0)))));
-	assert(timers.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(receiversDestroyed == deliveries);
+	Expect.isTrue(workFailure == failedWork);
+	Expect.isTrue(!application.isRunning() && !ApplicationProbe.hasDelegate());
+	Expect.isTrue(!window.isOpen() && !root.isOpen() && !child.isOpen());
+	Expect.isTrue(window.root() == null && ApplicationProbe.liveViews() == 0L);
+	Expect.isTrue(deliveries == (beforeRun || scheduled || cancelledWork || failedWork ? 0 : 1));
+	Expect.isTrue(workDelivered == (scheduled ? 2048 : (failedWork || modal ? 1 : 0)));
+	Expect.isTrue(workDestroyed == (scheduled ? 2048 : (cancelledWork ? 6 : (modal ? 3 : (failedWork || nativePending ? 2 : 0)))));
+	Expect.isTrue(timers.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(receiversDestroyed == deliveries);
 	application.requestQuit();
 	application.close();
 	rejected = false;
 	try { application.run(); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 	rejected = false;
 	try { application.createWindow("Too late", 100.0, 100.0); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 	print("native application loop, deferred quit and owned subtree shutdown");
 	return 0;
 }

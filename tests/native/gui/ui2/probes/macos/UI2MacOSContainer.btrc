@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.IContainer;
 import Library.UI.Native.ControlEventQueue;
@@ -13,7 +14,6 @@ import Library.UI.Native.MacOS.MacOSImageHandle;
 import Library.Media.Image;
 
 #include "../../PendingImageGate.btrc"
-#include <assert.h>
 
 class ContainerWake implements IControlEventWake { public bool accept = true; public bool requestTurn() { return self.accept; } }
 class ContainerObservation implements IViewInteractionStateHandler {
@@ -50,7 +50,7 @@ class ContainerFaultView implements IMacOSView {
 	public ICallbackRegistration onInteractionStateChanged(IViewInteractionStateHandler receiver, CallbackScope owner) { return self._view.onInteractionStateChanged(receiver, owner); }
 
 	public void attachTo(NSView parent) {
-		if (self.observer != null) { bool rejected = false; try { self.observer.attach(self); } catch (string error) { rejected = true; } assert(rejected); }
+		if (self.observer != null) { bool rejected = false; try { self.observer.attach(self); } catch (string error) { rejected = true; } Expect.isTrue(rejected); }
 		if (self.failAttach && !self.attachAfter) { throw "forward-before"; }
 		self._view.attachTo(parent);
 		var foreign = self.foreign; if (foreign != null) { self._view.detachFrom(parent); self._view.attachTo(foreign); }
@@ -95,18 +95,18 @@ void verifyOrder() {
 	long long stateRevision = root.interactionState().stateRevision; long long revision = root.treeRevision(); long long generation = first.stateNode().generation();
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_INSERT, third, 1), edit(CONTAINER_EDIT_MOVE, first, 2), edit(CONTAINER_EDIT_DETACH, second, -1)];
 	var result = root.applyBatch(revision, edits);
-	assert(result.kind == CONTAINER_BATCH_COMMITTED && result.treeRevision == revision + 1LL && result.detached.length == 1 && result.detached.get(0) == second);
-	assert(root.childCount() == 2 && root.childAt(0) == third && root.childAt(1) == first && result.retained.length == 2);
-	assert(first.stateNode().generation() == generation && observer.calls == 0 && root.interactionState().stateRevision == stateRevision + 1LL);
-	assert(context.dispatchOne() && observer.calls == 1 && !context.dispatchOne());
-	var stale = root.applyBatch(revision, edits); assert(stale.kind == CONTAINER_BATCH_REJECTED && root.childCount() == 2);
+	Expect.isTrue(result.kind == CONTAINER_BATCH_COMMITTED && result.treeRevision == revision + 1LL && result.detached.length == 1 && result.detached.get(0) == second);
+	Expect.isTrue(root.childCount() == 2 && root.childAt(0) == third && root.childAt(1) == first && result.retained.length == 2);
+	Expect.isTrue(first.stateNode().generation() == generation && observer.calls == 0 && root.interactionState().stateRevision == stateRevision + 1LL);
+	Expect.isTrue(context.dispatchOne() && observer.calls == 1 && !context.dispatchOne());
+	var stale = root.applyBatch(revision, edits); Expect.isTrue(stale.kind == CONTAINER_BATCH_REJECTED && root.childCount() == 2);
 	Vector<ContainerEdit> invalid = [edit(CONTAINER_EDIT_INSERT, second, 0), edit(CONTAINER_EDIT_MOVE, third, 3)];
-	var rejected = root.applyBatch(root.treeRevision(), invalid); assert(rejected.kind == CONTAINER_BATCH_REJECTED && second.nativeView().superview() == null && root.childAt(0) == third);
-	root.move(first, 1); assert(root.childAt(1) == first && first.stateNode().generation() == generation);
-	Vector<ContainerEdit> empty = []; assert(root.applyBatch(root.treeRevision(), empty).kind == CONTAINER_BATCH_COMMITTED);
+	var rejected = root.applyBatch(root.treeRevision(), invalid); Expect.isTrue(rejected.kind == CONTAINER_BATCH_REJECTED && second.nativeView().superview() == null && root.childAt(0) == third);
+	root.move(first, 1); Expect.isTrue(root.childAt(1) == first && first.stateNode().generation() == generation);
+	Vector<ContainerEdit> empty = []; Expect.isTrue(root.applyBatch(root.treeRevision(), empty).kind == CONTAINER_BATCH_COMMITTED);
 	Vector<ContainerEdit> reinsert = [edit(CONTAINER_EDIT_DETACH, third, -1), edit(CONTAINER_EDIT_INSERT, third, 1)];
-	assert(root.applyBatch(root.treeRevision(), reinsert).kind == CONTAINER_BATCH_COMMITTED && root.childAt(1) == third);
-	assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE && root.close() == CALLBACK_CANCELLATION_COMPLETE && second.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
+	Expect.isTrue(root.applyBatch(root.treeRevision(), reinsert).kind == CONTAINER_BATCH_COMMITTED && root.childAt(1) == third);
+	Expect.isTrue(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE && root.close() == CALLBACK_CANCELLATION_COMPLETE && second.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
 }
 
 void verifyRollback(bool after) {
@@ -114,10 +114,10 @@ void verifyRollback(bool after) {
 	var child = ContainerFaultView(); child.failAttach = true; child.attachAfter = after; child.observer = root;
 	long long revision = root.treeRevision(); Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_INSERT, child, 0)];
 	var result = root.applyBatch(revision, edits);
-	assert(result.kind == CONTAINER_BATCH_ROLLED_BACK && result.treeRevision == revision && result.failedStep == 0);
-	assert(root.childCount() == 1 && root.childAt(0) == first && child.nativeView().superview() == null && child.isOpen());
-	assert(result.retained.length == 1 && result.detached.length == 1 && result.detached.get(0) == child);
-	assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && child.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(result.kind == CONTAINER_BATCH_ROLLED_BACK && result.treeRevision == revision && result.failedStep == 0);
+	Expect.isTrue(root.childCount() == 1 && root.childAt(0) == first && child.nativeView().superview() == null && child.isOpen());
+	Expect.isTrue(result.retained.length == 1 && result.detached.length == 1 && result.detached.get(0) == child);
+	Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE && child.close() == CALLBACK_CANCELLATION_COMPLETE);
 }
 
 void verifyFailedConsistent() {
@@ -125,11 +125,11 @@ void verifyFailedConsistent() {
 	var child = ContainerFaultView(); child.failAttach = true; child.attachAfter = true; child.failDetach = true;
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_INSERT, child, 0)]; long long revision = root.treeRevision();
 	var result = root.applyBatch(revision, edits);
-	assert(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && result.treeRevision == revision + 1LL && root.interactionState().faulted);
-	assert(root.childCount() == 2 && result.retained.length == 2 && result.detached.isEmpty());
-	bool refused = false; try { root.move(first, 0); } catch (string error) { refused = true; } assert(refused);
-	bool retry = false; try { root.close(); } catch (string error) { retry = true; } assert(retry && child.isOpen());
-	child.failDetach = false; assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && !child.isOpen());
+	Expect.isTrue(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && result.treeRevision == revision + 1LL && root.interactionState().faulted);
+	Expect.isTrue(root.childCount() == 2 && result.retained.length == 2 && result.detached.isEmpty());
+	bool refused = false; try { root.move(first, 0); } catch (string error) { refused = true; } Expect.isTrue(refused);
+	bool retry = false; try { root.close(); } catch (string error) { retry = true; } Expect.isTrue(retry && child.isOpen());
+	child.failDetach = false; Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE && !child.isOpen());
 }
 
 void verifyQuarantine() {
@@ -137,19 +137,19 @@ void verifyQuarantine() {
 	var child = ContainerFaultView(); child.failAttach = true; child.attachAfter = true; child.foreign = foreign.nativeView(); var untouched = MacOSView();
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_INSERT, child, 0), edit(CONTAINER_EDIT_INSERT, untouched, 0)];
 	var result = root.applyBatch(root.treeRevision(), edits);
-	assert(result.kind == CONTAINER_BATCH_FAILED_QUARANTINED && root.interactionState().faulted && root.childCount() == 1 && root.childAt(0) == original);
-	assert(result.retained.length == 2 && result.detached.length == 1 && result.detached.get(0) == untouched && untouched.isOpen());
-	bool unresolved = false; try { root.close(); } catch (string error) { unresolved = true; } assert(unresolved && child.isOpen());
-	child.detachFrom(foreign.nativeView()); assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && !child.isOpen());
-	assert(foreign.close() == CALLBACK_CANCELLATION_COMPLETE && untouched.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(result.kind == CONTAINER_BATCH_FAILED_QUARANTINED && root.interactionState().faulted && root.childCount() == 1 && root.childAt(0) == original);
+	Expect.isTrue(result.retained.length == 2 && result.detached.length == 1 && result.detached.get(0) == untouched && untouched.isOpen());
+	bool unresolved = false; try { root.close(); } catch (string error) { unresolved = true; } Expect.isTrue(unresolved && child.isOpen());
+	child.detachFrom(foreign.nativeView()); Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE && !child.isOpen());
+	Expect.isTrue(foreign.close() == CALLBACK_CANCELLATION_COMPLETE && untouched.close() == CALLBACK_CANCELLATION_COMPLETE);
 }
 
 void verifyWakeFailure() {
 	var wake = ContainerWake(); var context = MacOSViewContext(wake, 8); var root = MacOSContainer(); root.stateNode().configure(context);
 	var child = MacOSView(); wake.accept = false; Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_INSERT, child, 0)];
 	var result = root.applyBatch(root.treeRevision(), edits);
-	assert(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && result.retained.length == 1 && result.retained.get(0) == child && result.detached.isEmpty());
-	assert(root.interactionState().faulted && context.nativeFailed() && root.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
+	Expect.isTrue(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && result.retained.length == 1 && result.retained.get(0) == child && result.detached.isEmpty());
+	Expect.isTrue(root.interactionState().faulted && context.nativeFailed() && root.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
 }
 
 class ContainerFailingPlacement implements IMacOSContainerLayout {
@@ -181,14 +181,14 @@ void verifyLayoutRollback(bool grid) {
 	if (grid) { cells.prepareCell(0, 0); }
 	layout.armed = true; Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_DETACH, first, -1), edit(CONTAINER_EDIT_INSERT, incoming, 0)];
 	var result = root.applyBatch(root.treeRevision(), edits);
-	assert(result.kind == CONTAINER_BATCH_ROLLED_BACK && root.childAt(0) == first && root.childAt(1) == second && incoming.nativeView().superview() == null);
-	var restored = first.nativeView().frame(); assert(restored.origin.x == original.origin.x && restored.origin.y == original.origin.y && restored.size.width == original.size.width && restored.size.height == original.size.height);
-	assert(first.nativeView().translatesAutoresizingMaskIntoConstraints() == translates && first.nativeView().autoresizingMask() == mask);
+	Expect.isTrue(result.kind == CONTAINER_BATCH_ROLLED_BACK && root.childAt(0) == first && root.childAt(1) == second && incoming.nativeView().superview() == null);
+	var restored = first.nativeView().frame(); Expect.isTrue(restored.origin.x == original.origin.x && restored.origin.y == original.origin.y && restored.size.width == original.size.width && restored.size.height == original.size.height);
+	Expect.isTrue(first.nativeView().translatesAutoresizingMaskIntoConstraints() == translates && first.nativeView().autoresizingMask() == mask);
 	var firstPlacement = native.captureChild(first.nativeView()); var secondPlacement = native.captureChild(second.nativeView());
-	assert(firstPlacement.present && secondPlacement.present);
-	if (grid) { assert(firstPlacement.column == 0 && secondPlacement.column == 1 && firstPlacement.row == 0 && secondPlacement.row == 0); }
-	else { assert(firstPlacement.index == 0 && secondPlacement.index == 1); }
-	assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && incoming.close() == CALLBACK_CANCELLATION_COMPLETE); stack.close(); cells.close();
+	Expect.isTrue(firstPlacement.present && secondPlacement.present);
+	if (grid) { Expect.isTrue(firstPlacement.column == 0 && secondPlacement.column == 1 && firstPlacement.row == 0 && secondPlacement.row == 0); }
+	else { Expect.isTrue(firstPlacement.index == 0 && secondPlacement.index == 1); }
+	Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE && incoming.close() == CALLBACK_CANCELLATION_COMPLETE); stack.close(); cells.close();
 }
 
 class ContainerFailingEligibility implements IMacOSViewEligibility {
@@ -203,30 +203,30 @@ void verifySettlementFailure() {
 	// Inject window eligibility for the throwing provider-hook case.
 	root.stateNode().attachWindow(queue, true, WINDOW_EXPOSURE_EXPOSED);
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_DETACH, first, -1)]; var result = root.applyBatch(root.treeRevision(), edits);
-	assert(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && root.childCount() == 1 && root.childAt(0) == second);
-	assert(result.retained.length == 1 && result.retained.get(0) == second && result.detached.length == 1 && result.detached.get(0) == first);
-	assert(failure.calls == 2 && root.interactionState().faulted && context.nativeFailed()); root.stateNode().detachWindow();
-	assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && first.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
+	Expect.isTrue(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && root.childCount() == 1 && root.childAt(0) == second);
+	Expect.isTrue(result.retained.length == 1 && result.retained.get(0) == second && result.detached.length == 1 && result.detached.get(0) == first);
+	Expect.isTrue(failure.calls == 2 && root.interactionState().faulted && context.nativeFailed()); root.stateNode().detachWindow();
+	Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE && first.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
 }
 
 void verifyLayouts() {
 	var stack = MacOSStack(false, 0.0); var first = MacOSView(); var second = MacOSView(); stack.attach(first); stack.insert(second, 0); stack.move(first, 0);
 	/* A stack's native view hosts one NSStackView, which holds the children. */
 	var arranged = first.nativeView().superview(); if (arranged == null) { throw "Stack child has no native parent"; }
-	assert(stack.childAt(0) == first && second.nativeView().superview() == arranged && arranged.subviews().count() == 2UL);
-	assert(arranged.superview() == stack.nativeView() && stack.nativeView().subviews().count() == 1UL); assert(stack.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(stack.childAt(0) == first && second.nativeView().superview() == arranged && arranged.subviews().count() == 2UL);
+	Expect.isTrue(arranged.superview() == stack.nativeView() && stack.nativeView().subviews().count() == 1UL); Expect.isTrue(stack.close() == CALLBACK_CANCELLATION_COMPLETE);
 	var fill = RGBA(0, 0, 0);
 	var panel = MacOSPanel(fill); panel.attach(MacOSView());
-	assert(panel.treeRevision() == 2LL && panel.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(panel.treeRevision() == 2LL && panel.close() == CALLBACK_CANCELLATION_COMPLETE);
 	var grid = MacOSGrid(2, 1); grid.setChild(0, 0, MacOSView()); grid.setChild(1, 0, MacOSView());
-	assert(grid.childAt(0, 0) != null && grid.childAt(1, 0) != null && grid.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(grid.childAt(0, 0) != null && grid.childAt(1, 0) != null && grid.close() == CALLBACK_CANCELLATION_COMPLETE);
 }
 
 void verifyMarkedMove(bool stack) {
 	var probe = BTRCUI2ContainerProbe.new(); if (probe == null) { throw "Cannot allocate native container probe"; } var layout = MacOSStackLayout(false, 0.0); var root = MacOSContainer(stack ? (IMacOSContainerLayout)layout : null); var field = MacOSView(probe.field()); var sibling = MacOSView();
 	root.attach(field); root.attach(sibling); probe.begin(root.nativeView());
-	root.move(field, 1); assert(probe.verifyFieldFirst(false)); root.move(field, 0); assert(probe.verifyFieldFirst(true));
-	probe.finish(); assert(root.close() == CALLBACK_CANCELLATION_COMPLETE);
+	root.move(field, 1); Expect.isTrue(probe.verifyFieldFirst(false)); root.move(field, 0); Expect.isTrue(probe.verifyFieldFirst(true));
+	probe.finish(); Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE);
 }
 
 void verifyMarkedDetachFailure() {
@@ -234,28 +234,28 @@ void verifyMarkedDetachFailure() {
 	root.attach(field); root.attach(sibling); probe.begin(root.nativeView()); var failing = ContainerFaultView(); failing.failAttach = true;
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_DETACH, field, -1), edit(CONTAINER_EDIT_INSERT, failing, 0)];
 	var result = root.applyBatch(root.treeRevision(), edits);
-	assert(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && root.interactionState().faulted && root.childAt(0) == field);
-	assert(result.retained.length == 2 && result.detached.length == 1 && result.detached.get(0) == failing);
-	assert(!probe.verifyFieldFirst(true)); probe.finish(); assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && failing.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && root.interactionState().faulted && root.childAt(0) == field);
+	Expect.isTrue(result.retained.length == 2 && result.detached.length == 1 && result.detached.get(0) == failing);
+	Expect.isTrue(!probe.verifyFieldFirst(true)); probe.finish(); Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE && failing.close() == CALLBACK_CANCELLATION_COMPLETE);
 }
 
 void verifyCaptureRoutes() {
 	var context = MacOSViewContext(ContainerWake(), 1, null, 4); var queue = context.createQueue(); var root = MacOSContainer(); root.stateNode().configure(context); root.stateNode().attachWindow(queue, true, WINDOW_EXPOSURE_EXPOSED);
 	var first = MacOSView(); var second = MacOSView(); first.stateNode().configure(context); second.stateNode().configure(context);
 	var owner = CallbackScope(); var observer = ContainerObservation(); first.onInteractionStateChanged(observer, owner); second.onInteractionStateChanged(observer, owner);
-	long long generation = first.stateNode().generation(); first.stateNode().setLayoutParticipating(false); assert(context.detachedEvents.pendingCount() == 1);
+	long long generation = first.stateNode().generation(); first.stateNode().setLayoutParticipating(false); Expect.isTrue(context.detachedEvents.pendingCount() == 1);
 	var blocker1 = queue.captureOwner().reserveRegistration(true, false); var blocker2 = queue.captureOwner().reserveRegistration(true, false); var blocker3 = queue.captureOwner().reserveRegistration(true, false);
-	assert(blocker1 != null && blocker2 != null && blocker3 != null);
+	Expect.isTrue(blocker1 != null && blocker2 != null && blocker3 != null);
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_INSERT, first, 0), edit(CONTAINER_EDIT_INSERT, second, 1)];
 	var result = root.applyBatch(root.treeRevision(), edits);
-	assert(result.kind == CONTAINER_BATCH_REJECTED && root.childCount() == 0 && first.nativeView().superview() == null && second.nativeView().superview() == null);
-	assert(first.stateNode().generation() == generation && queue.captureOwner().used() == 3 && context.detachedEvents.pendingCount() == 1);
+	Expect.isTrue(result.kind == CONTAINER_BATCH_REJECTED && root.childCount() == 0 && first.nativeView().superview() == null && second.nativeView().superview() == null);
+	Expect.isTrue(first.stateNode().generation() == generation && queue.captureOwner().used() == 3 && context.detachedEvents.pendingCount() == 1);
 	blocker1.cancel(); blocker2.cancel(); blocker3.cancel();
-	result = root.applyBatch(root.treeRevision(), edits); assert(result.kind == CONTAINER_BATCH_COMMITTED && root.childCount() == 2);
-	assert(first.stateNode().generation() == generation + 1LL && context.detachedEvents.pendingCount() == 0 && queue.pendingCount() == 2);
-	while (context.dispatchOne()) {} assert(observer.calls == 2);
-	generation = first.stateNode().generation(); root.move(first, 1); assert(first.stateNode().generation() == generation);
-	root.stateNode().detachWindow(); assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE); assert(root.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
+	result = root.applyBatch(root.treeRevision(), edits); Expect.isTrue(result.kind == CONTAINER_BATCH_COMMITTED && root.childCount() == 2);
+	Expect.isTrue(first.stateNode().generation() == generation + 1LL && context.detachedEvents.pendingCount() == 0 && queue.pendingCount() == 2);
+	while (context.dispatchOne()) {} Expect.isTrue(observer.calls == 2);
+	generation = first.stateNode().generation(); root.move(first, 1); Expect.isTrue(first.stateNode().generation() == generation);
+	root.stateNode().detachWindow(); Expect.isTrue(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE); Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
 }
 
 void verifyCapturedFailedConsistent() {
@@ -263,17 +263,17 @@ void verifyCapturedFailedConsistent() {
 	var child = ContainerFaultView(); child.stateNode().configure(context); var scope = CallbackScope(); child.onInteractionStateChanged(ContainerObservation(), scope);
 	long long generation = child.stateNode().generation(); child.failAttach = true; child.attachAfter = true; child.failDetach = true;
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_INSERT, child, 0)]; var result = root.applyBatch(root.treeRevision(), edits);
-	assert(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && root.childCount() == 1 && root.childAt(0) == child);
-	assert(child.stateNode().generation() == generation + 1LL && child.stateNode().events() == queue);
-	child.failDetach = false; assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE); root.stateNode().detachWindow(); assert(root.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
+	Expect.isTrue(result.kind == CONTAINER_BATCH_FAILED_CONSISTENT && root.childCount() == 1 && root.childAt(0) == child);
+	Expect.isTrue(child.stateNode().generation() == generation + 1LL && child.stateNode().events() == queue);
+	child.failDetach = false; Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE); root.stateNode().detachWindow(); Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
 }
 
 void verifyCapturedCloseWithoutDestination() {
 	var context = MacOSViewContext(ContainerWake(), 1, null, 1); var queue = context.createQueue(); var root = MacOSContainer(); root.stateNode().configure(context); root.stateNode().attachWindow(queue, true, WINDOW_EXPOSURE_EXPOSED);
 	var child = MacOSView(); root.attach(child); var scope = CallbackScope(); child.onInteractionStateChanged(ContainerObservation(), scope);
-	var blocker = context.detachedEvents.captureOwner().reserveRegistration(true, false); assert(blocker != null);
-	assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && !child.isOpen());
-	assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && queue.captureOwner().used() == 0 && context.detachedEvents.captureOwner().used() == 1);
+	var blocker = context.detachedEvents.captureOwner().reserveRegistration(true, false); Expect.isTrue(blocker != null);
+	Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE && !child.isOpen());
+	Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && queue.captureOwner().used() == 0 && context.detachedEvents.captureOwner().used() == 1);
 	blocker.cancel(); context.close();
 }
 
@@ -287,8 +287,8 @@ class ContainerLateObserver implements IMacOSViewEligibility {
 void verifyLateSubscriptionRefusal() {
 	var context = MacOSViewContext(ContainerWake(), 1, null, 4); var queue = context.createQueue(); var root = MacOSContainer(); root.stateNode().configure(context); root.stateNode().attachWindow(queue, true, WINDOW_EXPOSURE_EXPOSED);
 	var child = MacOSView(); var late = ContainerLateObserver(); late.state = child.stateNode(); child.bindEligibility(late); root.attach(child);
-	assert(root.detach(child) == child && late.rejected && queue.captureOwner().used() == 0 && context.detachedEvents.captureOwner().used() == 0);
-	late.state = null; late.owner.cancel(); root.stateNode().detachWindow(); assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && child.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
+	Expect.isTrue(root.detach(child) == child && late.rejected && queue.captureOwner().used() == 0 && context.detachedEvents.captureOwner().used() == 0);
+	late.state = null; late.owner.cancel(); root.stateNode().detachWindow(); Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE && child.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
 }
 
 void verifyPreflightSubscriptionRefusal() {
@@ -296,15 +296,15 @@ void verifyPreflightSubscriptionRefusal() {
 	var first = MacOSContainer(); first.stateNode().configure(context); var nested = MacOSView(); first.attach(nested); var owner = CallbackScope(); nested.onInteractionStateChanged(ContainerObservation(), owner);
 	var second = ContainerFaultView(); second.preparedQueue = queue; second.lateTarget = first.stateNode();
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_INSERT, first, 0), edit(CONTAINER_EDIT_INSERT, second, 1)];
-	var result = root.applyBatch(root.treeRevision(), edits); assert(result.kind == CONTAINER_BATCH_COMMITTED && second.lateAttempted && second.lateRejected);
+	var result = root.applyBatch(root.treeRevision(), edits); Expect.isTrue(result.kind == CONTAINER_BATCH_COMMITTED && second.lateAttempted && second.lateRejected);
 	// The scoped barrier retires on return; the same registration is now legal.
 	first.onInteractionStateChanged(ContainerObservation(), second.lateOwner);
 	second.preparedQueue = null; second.lateTarget = null; owner.cancel(); second.lateOwner.cancel(); root.stateNode().detachWindow();
-	assert(root.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
+	Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE); context.close();
 }
 
 void verifyPendingImageMutation(int cycle) {
-	var probe = BTRCUI2ContainerProbe.new(); assert(probe != null);
+	var probe = BTRCUI2ContainerProbe.new(); Expect.isTrue(probe != null);
 	var root = MacOSContainer(); var field = MacOSView(probe.field()); var image = MacOSImageView();
 	root.attach(field); root.attach(image); probe.begin(root.nativeView());
 	var previous = MacOSImageHandle.create(PendingImageGate.pixels(31), 4); image.setImageHandle(previous); previous.close();
@@ -312,42 +312,42 @@ void verifyPendingImageMutation(int cycle) {
 	Thread<MacOSImageHandle> worker = spawn(() => { var handle = MacOSImageHandle.create(PendingImageGate.pixels(red), 4); gate.hold(); return handle; });
 	MacOSImageHandle? completed = null;
 	try {
-		gate.waitReady(); assert(!gate.proceed.load(MemoryOrder.ACQUIRE) && probe.verifyFieldFirst(true));
+		gate.waitReady(); Expect.isTrue(!gate.proceed.load(MemoryOrder.ACQUIRE) && probe.verifyFieldFirst(true));
 		long long revision = root.treeRevision();
 		var incoming = ContainerFaultView();
 		incoming.failAttach = cycle % 3 != 0; incoming.attachAfter = cycle % 3 == 2;
 		Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_MOVE, image, 0), edit(CONTAINER_EDIT_INSERT, incoming, 1), edit(CONTAINER_EDIT_DETACH, incoming, -1)];
 		var result = root.applyBatch(revision, edits);
 		if (incoming.failAttach) {
-			assert(result.kind == CONTAINER_BATCH_ROLLED_BACK && result.failedStep == 1 && root.treeRevision() == revision);
-			assert(root.childAt(0) == field && root.childAt(1) == retained && probe.verifyFieldFirst(true));
+			Expect.isTrue(result.kind == CONTAINER_BATCH_ROLLED_BACK && result.failedStep == 1 && root.treeRevision() == revision);
+			Expect.isTrue(root.childAt(0) == field && root.childAt(1) == retained && probe.verifyFieldFirst(true));
 			incoming.failAttach = false;
 			result = root.applyBatch(revision, edits);
-			assert(result.kind == CONTAINER_BATCH_COMMITTED && root.childCount() == 2 && root.childAt(0) == retained && probe.verifyFieldFirst(false));
+			Expect.isTrue(result.kind == CONTAINER_BATCH_COMMITTED && root.childCount() == 2 && root.childAt(0) == retained && probe.verifyFieldFirst(false));
 		} else {
-			assert(result.kind == CONTAINER_BATCH_COMMITTED && root.treeRevision() == revision + 1LL);
-			assert(root.childAt(0) == retained && root.childAt(1) == field && probe.verifyFieldFirst(false));
+			Expect.isTrue(result.kind == CONTAINER_BATCH_COMMITTED && root.treeRevision() == revision + 1LL);
+			Expect.isTrue(root.childAt(0) == retained && root.childAt(1) == field && probe.verifyFieldFirst(false));
 		}
-		assert(result.retained.contains(retained) && incoming.nativeView().superview() == null && incoming.isOpen());
-		assert(BTRCUI2ContainerProbe.imageView(retained.nativeView(), 31L));
-		assert(incoming.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(result.retained.contains(retained) && incoming.nativeView().superview() == null && incoming.isOpen());
+		Expect.isTrue(BTRCUI2ContainerProbe.imageView(retained.nativeView(), 31L));
+		Expect.isTrue(incoming.close() == CALLBACK_CANCELLATION_COMPLETE);
 	} finally {
 		gate.proceed.store(true, MemoryOrder.RELEASE); completed = worker.join();
 	}
-	assert(!gate.expired.load(MemoryOrder.ACQUIRE) && completed != null && completed.isOpen());
+	Expect.isTrue(!gate.expired.load(MemoryOrder.ACQUIRE) && completed != null && completed.isOpen());
 	retained.setImageHandle(completed); completed.close();
-	assert(BTRCUI2ContainerProbe.imageView(retained.nativeView(), (long)red));
-	assert(root.childCount() == 2 && probe.verifyFieldFirst(false));
+	Expect.isTrue(BTRCUI2ContainerProbe.imageView(retained.nativeView(), (long)red));
+	Expect.isTrue(root.childCount() == 2 && probe.verifyFieldFirst(false));
 	// A later completion still owns its original target alias; it cannot publish
 	// through that closed target or change a replacement view.
 	var lateGate = PendingImageGate();
 	Thread<MacOSImageHandle> late = spawn(() => { var handle = MacOSImageHandle.create(PendingImageGate.pixels(240), 4); lateGate.hold(); return handle; });
 	MacOSImageHandle? lateImage = null;
-	try { lateGate.waitReady(); probe.finish(); assert(root.close() == CALLBACK_CANCELLATION_COMPLETE && !retained.isOpen()); }
+	try { lateGate.waitReady(); probe.finish(); Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE && !retained.isOpen()); }
 	finally { lateGate.proceed.store(true, MemoryOrder.RELEASE); lateImage = late.join(); }
-	assert(lateImage != null);
+	Expect.isTrue(lateImage != null);
 	bool rejected = false; try { retained.setImageHandle(lateImage); } catch (string error) { rejected = true; }
-	lateImage.close(); assert(rejected && !lateImage.isOpen() && !lateGate.expired.load(MemoryOrder.ACQUIRE));
+	lateImage.close(); Expect.isTrue(rejected && !lateImage.isOpen() && !lateGate.expired.load(MemoryOrder.ACQUIRE));
 }
 
 void verifyAcceptanceCycle(int cycle) {
@@ -359,7 +359,7 @@ int main() {
 	BTRCUI2ContainerProbe.prepare();
 	int completed = 0;
 	for (int cycle = 0; cycle < 100; cycle++) { verifyAcceptanceCycle(cycle); completed++; }
-	assert(completed == 100);
+	Expect.isTrue(completed == 100);
 	print("UI2 acceptance UI2MacOSContainer cycles=100");
 	print("UI2_E29 pending_image cycles=100 commit=34 rollback_before=33 rollback_after=33 late_closed=100");
 	print("PASS: UI2 macOS container batches preserve order ownership and marked editing"); return 0;

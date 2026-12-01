@@ -1,7 +1,7 @@
+import Library.Testing.Expect;
 import Library.System.FileSystem;
 import Library.Net.IPC;
 
-#include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/socket.h>
@@ -20,16 +20,16 @@ class ServerPeer {
 
 	class int connectTo(string path) {
 		int descriptor = socket(AF_UNIX, SOCK_STREAM, 0);
-		assert(descriptor >= 0);
+		Expect.isTrue(descriptor >= 0);
 		struct timeval timeout;
 		timeout.tv_sec = 2;
 		timeout.tv_usec = 0;
-		assert(setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == 0);
+		Expect.isTrue(setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == 0);
 		struct sockaddr_un address;
 		memset(&address, 0, sizeof(address));
 		address.sun_family = AF_UNIX;
 		memcpy(address.sun_path, path, (size_t)path.length + (size_t)1);
-		assert(connect(descriptor, (struct sockaddr*)&address, sizeof(address)) == 0);
+		Expect.isTrue(connect(descriptor, (struct sockaddr*)&address, sizeof(address)) == 0);
 		return descriptor;
 	}
 
@@ -38,13 +38,13 @@ class ServerPeer {
 		while (offset < length) {
 			ssize_t count = send(descriptor, bytes + offset, (size_t)(length - offset), MSG_NOSIGNAL);
 			if (count < (ssize_t)0 && errno == EINTR) { continue; }
-			assert(count > (ssize_t)0);
+			Expect.isTrue(count > (ssize_t)0);
 			offset += (int)count;
 		}
 	}
 
 	class void sendText(int descriptor, string text) {
-		assert(text.length < 256);
+		Expect.isTrue(text.length < 256);
 		unsigned char header[4];
 		memset(header, 0, sizeof(header));
 		header[3] = (unsigned char)text.length;
@@ -57,7 +57,7 @@ class ServerPeer {
 			var outcome = server.poll();
 			var req = outcome.request;
 			if (outcome.ready() && req != null) { return req; }
-			assert(outcome.kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE || outcome.kind == LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS);
+			Expect.isTrue(outcome.kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE || outcome.kind == LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS);
 			ServerPeer.pause(1);
 		}
 		throw "server failed to deliver a frame";
@@ -66,7 +66,7 @@ class ServerPeer {
 	class void flush(LocalApplicationChannelServer server) {
 		for (int attempt = 0; attempt < 5000; attempt++) {
 			var outcome = server.poll();
-			assert(outcome.kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE || outcome.kind == LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS);
+			Expect.isTrue(outcome.kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE || outcome.kind == LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS);
 			if (outcome.kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE) { return; }
 		}
 		throw "server failed to flush a response";
@@ -74,13 +74,13 @@ class ServerPeer {
 
 	class void receive(int descriptor, string expected) {
 		unsigned char header[4];
-		assert(recv(descriptor, header, (size_t)4, MSG_WAITALL) == (ssize_t)4);
-		assert(header[0] == 0 && header[1] == 0 && header[2] == 0 && (int)header[3] == expected.length);
+		Expect.isTrue(recv(descriptor, header, (size_t)4, MSG_WAITALL) == (ssize_t)4);
+		Expect.isTrue(header[0] == 0 && header[1] == 0 && header[2] == 0 && (int)header[3] == expected.length);
 		unsigned char body[128];
-		assert(expected.length < 128);
+		Expect.isTrue(expected.length < 128);
 		if (expected.length > 0) {
-			assert(recv(descriptor, body, (size_t)expected.length, MSG_WAITALL) == (ssize_t)expected.length);
-			assert(memcmp(body, expected, (size_t)expected.length) == 0);
+			Expect.isTrue(recv(descriptor, body, (size_t)expected.length, MSG_WAITALL) == (ssize_t)expected.length);
+			Expect.isTrue(memcmp(body, expected, (size_t)expected.length) == 0);
 		}
 	}
 
@@ -94,22 +94,22 @@ class ServerPeer {
 int main() {
 	int acceptError = 0;
 	var closedSocket = LocalChannelSocket();
-	assert(closedSocket.acceptPeer(&acceptError) == null);
-	assert(acceptError == EBADF);
+	Expect.isTrue(closedSocket.acceptPeer(&acceptError) == null);
+	Expect.isTrue(acceptError == EBADF);
 	var invalidRead = closedSocket.readChunk(0, -1LL);
-	assert(invalidRead.kind == LOCAL_CHANNEL_READ_FAILED && invalidRead.nativeError == EINVAL && invalidRead.bytes == null);
+	Expect.isTrue(invalidRead.kind == LOCAL_CHANNEL_READ_FAILED && invalidRead.nativeError == EINVAL && invalidRead.bytes == null);
 	var closedRead = closedSocket.readChunk(1, -1LL);
-	assert(closedRead.kind == LOCAL_CHANNEL_READ_FAILED && closedRead.nativeError == EBADF && closedRead.bytes == null);
+	Expect.isTrue(closedRead.kind == LOCAL_CHANNEL_READ_FAILED && closedRead.nativeError == EBADF && closedRead.bytes == null);
 
 	/* A pipe without a writer reports a bare POLLHUP on systems where a local
 	 * stream also sets POLLIN. The read path must let recv classify the wake. */
 	int pipeEnds[2];
-	assert(pipe(pipeEnds) == 0);
-	assert(close(pipeEnds[1]) == 0);
+	Expect.isTrue(pipe(pipeEnds) == 0);
+	Expect.isTrue(close(pipeEnds[1]) == 0);
 	int pollError = 0;
-	assert(btrcIpcPollOne(pipeEnds[0], 0, 0, &pollError) == 1);
-	assert(close(pipeEnds[0]) == 0);
-	assert(btrcIpcPollOne(pipeEnds[0], 0, 0, &pollError) == -1 && pollError == EBADF);
+	Expect.isTrue(btrcIpcPollOne(pipeEnds[0], 0, 0, &pollError) == 1);
+	Expect.isTrue(close(pipeEnds[0]) == 0);
+	Expect.isTrue(btrcIpcPollOne(pipeEnds[0], 0, 0, &pollError) == -1 && pollError == EBADF);
 
 	int before = ServerPeer.descriptorCount();
 	string directory = FileSystem.tempDir("btrc-channel-server");
@@ -124,55 +124,55 @@ int main() {
 			}
 		}
 	}
-	assert(!directory.isEmpty());
+	Expect.isTrue(!directory.isEmpty());
 	string endpoint = f"{directory}/application.sock";
 	var configuration = LocalApplicationChannelConfiguration(4, 64, 100, 4);
-	assert(chmod(directory, (mode_t)0o755) == 0);
-	assert(LocalApplicationChannelServer.open(endpoint, configuration).kind == LOCAL_APPLICATION_CHANNEL_OPEN_INSECURE_PARENT);
-	assert(chmod(directory, (mode_t)0o700) == 0);
-	assert(FileSystem.writeText(endpoint, "sentinel"));
-	assert(LocalApplicationChannelServer.open(endpoint, configuration).kind == LOCAL_APPLICATION_CHANNEL_OPEN_PATH_CONFLICT);
-	assert(unlink(endpoint) == 0);
-	assert(symlink("missing", endpoint) == 0);
-	assert(LocalApplicationChannelServer.open(endpoint, configuration).kind == LOCAL_APPLICATION_CHANNEL_OPEN_PATH_CONFLICT);
-	assert(unlink(endpoint) == 0);
+	Expect.isTrue(chmod(directory, (mode_t)0o755) == 0);
+	Expect.isTrue(LocalApplicationChannelServer.open(endpoint, configuration).kind == LOCAL_APPLICATION_CHANNEL_OPEN_INSECURE_PARENT);
+	Expect.isTrue(chmod(directory, (mode_t)0o700) == 0);
+	Expect.isTrue(FileSystem.writeText(endpoint, "sentinel"));
+	Expect.isTrue(LocalApplicationChannelServer.open(endpoint, configuration).kind == LOCAL_APPLICATION_CHANNEL_OPEN_PATH_CONFLICT);
+	Expect.isTrue(unlink(endpoint) == 0);
+	Expect.isTrue(symlink("missing", endpoint) == 0);
+	Expect.isTrue(LocalApplicationChannelServer.open(endpoint, configuration).kind == LOCAL_APPLICATION_CHANNEL_OPEN_PATH_CONFLICT);
+	Expect.isTrue(unlink(endpoint) == 0);
 	var opened = LocalApplicationChannelServer.open(endpoint, configuration);
 	var openedServer = opened.server;
-	assert(opened.opened() && openedServer != null);
+	Expect.isTrue(opened.opened() && openedServer != null);
 	LocalApplicationChannelServer server = openedServer;
-	assert(LocalApplicationChannelServer.open(endpoint, configuration).kind == LOCAL_APPLICATION_CHANNEL_OPEN_ALREADY_RUNNING);
+	Expect.isTrue(LocalApplicationChannelServer.open(endpoint, configuration).kind == LOCAL_APPLICATION_CHANNEL_OPEN_ALREADY_RUNNING);
 
 	int partial = ServerPeer.connectTo(endpoint);
 	unsigned char header[4];
 	memset(header, 0, sizeof(header));
 	header[3] = 7;
 	ServerPeer.sendBytes(partial, header, 2);
-	assert(server.poll().kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE);
+	Expect.isTrue(server.poll().kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE);
 	ServerPeer.sendBytes(partial, header + 2, 2);
 	ServerPeer.sendBytes(partial, (const unsigned char*)"partial", 7);
 	var request = ServerPeer.request(server);
-	assert(request.payload().toStringLossy() == "partial");
+	Expect.isTrue(request.payload().toStringLossy() == "partial");
 	unsigned char oversized[65];
 	memset(oversized, 'x', sizeof(oversized));
-	assert(server.respond(request, Bytes.fromRaw((char*)oversized, 65)).tag == LocalApplicationChannelResponseResult.TooLarge);
-	assert(server.respond(request, Bytes.fromString("ok")).tag == LocalApplicationChannelResponseResult.Queued);
+	Expect.isTrue(server.respond(request, Bytes.fromRaw((char*)oversized, 65)).tag == LocalApplicationChannelResponseResult.TooLarge);
+	Expect.isTrue(server.respond(request, Bytes.fromString("ok")).tag == LocalApplicationChannelResponseResult.Queued);
 	ServerPeer.flush(server);
 	ServerPeer.receive(partial, "ok");
 	close(partial);
-	assert(server.respond(request, Bytes()).tag == LocalApplicationChannelResponseResult.Stale);
+	Expect.isTrue(server.respond(request, Bytes()).tag == LocalApplicationChannelResponseResult.Stale);
 
 	int excessive = ServerPeer.connectTo(endpoint);
 	header[3] = 65;
 	ServerPeer.sendBytes(excessive, header, 4);
-	for (int attempt = 0; attempt < 100; attempt++) { assert(server.poll().kind != LOCAL_APPLICATION_CHANNEL_POLL_FAILED); }
-	assert(recv(excessive, header, (size_t)1, 0) <= (ssize_t)0);
+	for (int attempt = 0; attempt < 100; attempt++) { Expect.isTrue(server.poll().kind != LOCAL_APPLICATION_CHANNEL_POLL_FAILED); }
+	Expect.isTrue(recv(excessive, header, (size_t)1, 0) <= (ssize_t)0);
 	close(excessive);
 	int idle = ServerPeer.connectTo(endpoint);
 	ServerPeer.sendBytes(idle, header, 1);
-	assert(server.poll().kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE);
+	Expect.isTrue(server.poll().kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE);
 	ServerPeer.pause(150);
-	assert(server.poll().kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE);
-	assert(recv(idle, header, (size_t)1, 0) <= (ssize_t)0);
+	Expect.isTrue(server.poll().kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE);
+	Expect.isTrue(recv(idle, header, (size_t)1, 0) <= (ssize_t)0);
 	close(idle);
 
 	int first = ServerPeer.connectTo(endpoint);
@@ -181,10 +181,10 @@ int main() {
 	ServerPeer.sendText(second, "two");
 	var firstRequest = ServerPeer.request(server);
 	var secondRequest = ServerPeer.request(server);
-	assert(firstRequest.identity() != secondRequest.identity());
-	assert(firstRequest.payload().toStringLossy() != secondRequest.payload().toStringLossy());
-	assert(server.respond(firstRequest, firstRequest.payload()).tag == LocalApplicationChannelResponseResult.Queued);
-	assert(server.respond(secondRequest, secondRequest.payload()).tag == LocalApplicationChannelResponseResult.Queued);
+	Expect.isTrue(firstRequest.identity() != secondRequest.identity());
+	Expect.isTrue(firstRequest.payload().toStringLossy() != secondRequest.payload().toStringLossy());
+	Expect.isTrue(server.respond(firstRequest, firstRequest.payload()).tag == LocalApplicationChannelResponseResult.Queued);
+	Expect.isTrue(server.respond(secondRequest, secondRequest.payload()).tag == LocalApplicationChannelResponseResult.Queued);
 	ServerPeer.flush(server);
 	ServerPeer.receive(first, "one");
 	ServerPeer.receive(second, "two");
@@ -192,8 +192,8 @@ int main() {
 	int empty = ServerPeer.connectTo(endpoint);
 	ServerPeer.sendText(empty, "");
 	var emptyRequest = ServerPeer.request(server);
-	assert(emptyRequest.payload().length == 0);
-	assert(server.respond(emptyRequest, Bytes()).tag == LocalApplicationChannelResponseResult.Queued);
+	Expect.isTrue(emptyRequest.payload().length == 0);
+	Expect.isTrue(server.respond(emptyRequest, Bytes()).tag == LocalApplicationChannelResponseResult.Queued);
 	ServerPeer.flush(server);
 	ServerPeer.receive(empty, "");
 	close(empty);
@@ -201,24 +201,24 @@ int main() {
 	ServerPeer.sendText(abandoned, "late");
 	close(abandoned);
 	var abandonedRequest = ServerPeer.request(server);
-	assert(server.respond(abandonedRequest, Bytes.fromString("ignored")).tag == LocalApplicationChannelResponseResult.Queued);
+	Expect.isTrue(server.respond(abandonedRequest, Bytes.fromString("ignored")).tag == LocalApplicationChannelResponseResult.Queued);
 	ServerPeer.flush(server);
 	server.close();
-	assert(access(endpoint, F_OK) != 0);
-	assert(server.poll().kind == LOCAL_APPLICATION_CHANNEL_POLL_CLOSED);
-	assert(server.respond(request, Bytes()).tag == LocalApplicationChannelResponseResult.Closed);
+	Expect.isTrue(access(endpoint, F_OK) != 0);
+	Expect.isTrue(server.poll().kind == LOCAL_APPLICATION_CHANNEL_POLL_CLOSED);
+	Expect.isTrue(server.respond(request, Bytes()).tag == LocalApplicationChannelResponseResult.Closed);
 
 	var reopened = LocalApplicationChannelServer.open(endpoint, configuration);
 	var reopenedServer = reopened.server;
-	assert(reopened.opened() && reopenedServer != null);
+	Expect.isTrue(reopened.opened() && reopenedServer != null);
 	LocalApplicationChannelServer replacement = reopenedServer;
-	assert(replacement.respond(request, Bytes()).tag == LocalApplicationChannelResponseResult.Invalid);
-	assert(unlink(endpoint) == 0);
-	assert(FileSystem.writeText(endpoint, "replacement"));
+	Expect.isTrue(replacement.respond(request, Bytes()).tag == LocalApplicationChannelResponseResult.Invalid);
+	Expect.isTrue(unlink(endpoint) == 0);
+	Expect.isTrue(FileSystem.writeText(endpoint, "replacement"));
 	replacement.close();
 	var status = FileSystem.stat(endpoint);
-	assert(status.isFile() && !status.isSymlink());
-	assert(unlink(endpoint) == 0);
+	Expect.isTrue(status.isFile() && !status.isSymlink());
+	Expect.isTrue(unlink(endpoint) == 0);
 
 	/* Reproduce a collision between preparation and bind using the actual
 	 * endpoint owner. A failed bind must never delete the interloper. */
@@ -226,49 +226,49 @@ int main() {
 	unsigned long long dev = 0ULL;
 	unsigned long long ino = 0ULL;
 	var collision = LocalChannelEndpoint(endpoint);
-	assert(collision.prepare(&err) == LOCAL_CHANNEL_INTERNAL_OPENED);
-	assert(FileSystem.writeText(endpoint, "interloper"));
+	Expect.isTrue(collision.prepare(&err) == LOCAL_CHANNEL_INTERNAL_OPENED);
+	Expect.isTrue(FileSystem.writeText(endpoint, "interloper"));
 	var listener = LocalChannelSocket();
-	assert(listener.create(&err));
-	assert(!collision.bindListener(listener, 4, &err));
+	Expect.isTrue(listener.create(&err));
+	Expect.isTrue(!collision.bindListener(listener, 4, &err));
 	collision.close(); listener.close();
 	var interloperStatus = FileSystem.inspectExact(endpoint);
-	assert(interloperStatus.ok() && interloperStatus.value().kind() == FILE_REGULAR);
-	assert(unlink(endpoint) == 0);
+	Expect.isTrue(interloperStatus.ok() && interloperStatus.value().kind() == FILE_REGULAR);
+	Expect.isTrue(unlink(endpoint) == 0);
 	var stale = LocalChannelSocket();
-	assert(stale.create(&err) && stale.bindAndSecure(endpoint, 1, btrcIpcCurrentUser(), &dev, &ino, &err));
+	Expect.isTrue(stale.create(&err) && stale.bindAndSecure(endpoint, 1, btrcIpcCurrentUser(), &dev, &ino, &err));
 	stale.close();
 	var recovered = LocalApplicationChannelServer.open(endpoint, configuration);
 	var recoveredServer = recovered.server;
-	assert(recovered.opened() && recoveredServer != null);
+	Expect.isTrue(recovered.opened() && recoveredServer != null);
 	LocalApplicationChannelServer recoveredChecked = recoveredServer;
 	recoveredChecked.close();
-	assert(access(endpoint, F_OK) != 0);
+	Expect.isTrue(access(endpoint, F_OK) != 0);
 	var rawListener = LocalChannelSocket();
-	assert(rawListener.create(&err) && rawListener.bindAndSecure(endpoint, 1, btrcIpcCurrentUser(), &dev, &ino, &err));
+	Expect.isTrue(rawListener.create(&err) && rawListener.bindAndSecure(endpoint, 1, btrcIpcCurrentUser(), &dev, &ino, &err));
 	var writer = LocalChannelSocket();
-	assert(writer.connectTo(endpoint, MonotonicClock.deadlineAfter(1000), &err));
+	Expect.isTrue(writer.connectTo(endpoint, MonotonicClock.deadlineAfter(1000), &err));
 	var accepted = rawListener.acceptPeer(&err);
 	if (accepted == null) { throw "missing raw socket peer"; }
 	LocalChannelSocket reader = accepted;
 	var idleRead = reader.readAvailable();
-	assert(idleRead != null && idleRead.isEmpty());
+	Expect.isTrue(idleRead != null && idleRead.isEmpty());
 	var binary = Bytes();
 	binary.append(0); binary.append(255); binary.append(128);
-	assert(writer.writeBytes(binary, MonotonicClock.deadlineAfter(1000), &err));
+	Expect.isTrue(writer.writeBytes(binary, MonotonicClock.deadlineAfter(1000), &err));
 	var firstByte = reader.readAvailable(1);
 	var rest = reader.readAvailable();
-	assert(firstByte != null && firstByte == binary.slice(0, 1));
-	assert(rest != null && rest == binary.slice(1, 3));
+	Expect.isTrue(firstByte != null && firstByte == binary.slice(0, 1));
+	Expect.isTrue(rest != null && rest == binary.slice(1, 3));
 	var expired = reader.readChunk(64, MonotonicClock.deadlineAfter(5));
-	assert(expired.kind == LOCAL_CHANNEL_READ_TIMED_OUT && expired.nativeError == ETIMEDOUT && expired.bytes == null);
+	Expect.isTrue(expired.kind == LOCAL_CHANNEL_READ_TIMED_OUT && expired.nativeError == ETIMEDOUT && expired.bytes == null);
 	Thread<bool> sender = spawn(() => {
 			ServerPeer.pause(10);
 			return writer.writeBytes(Bytes.fromString("Q"), MonotonicClock.deadlineAfter(2000));
 		});
 	var late = reader.readChunk(16384, MonotonicClock.deadlineAfter(2000));
-	assert(sender.join());
-	assert(late.kind == LOCAL_CHANNEL_READ_DATA && late.nativeError == 0 && late.bytes == Bytes.fromString("Q"));
+	Expect.isTrue(sender.join());
+	Expect.isTrue(late.kind == LOCAL_CHANNEL_READ_DATA && late.nativeError == 0 && late.bytes == Bytes.fromString("Q"));
 
 	Thread<bool> largeSender = spawn(() => {
 			return writer.writeBytes(Bytes.zeros(16385), MonotonicClock.deadlineAfter(2000));
@@ -277,29 +277,29 @@ int main() {
 	while (received < 16385) {
 		var part = reader.readChunk(1000000, MonotonicClock.deadlineAfter(1000));
 		var bytes = part.bytes;
-		assert(part.kind == LOCAL_CHANNEL_READ_DATA && bytes != null);
+		Expect.isTrue(part.kind == LOCAL_CHANNEL_READ_DATA && bytes != null);
 		if (bytes == null || bytes.length < 1 || bytes.length > 16384) { throw "socket chunk exceeded its byte bound"; }
 		received += bytes.length;
 	}
-	assert(received == 16385 && largeSender.join());
+	Expect.isTrue(received == 16385 && largeSender.join());
 
-	assert(writer.writeBytes(binary, MonotonicClock.deadlineAfter(1000)));
+	Expect.isTrue(writer.writeBytes(binary, MonotonicClock.deadlineAfter(1000)));
 	writer.close();
 	var queued = reader.readChunk(1, -1LL);
-	assert(queued.kind == LOCAL_CHANNEL_READ_TIMED_OUT && queued.bytes == null);
+	Expect.isTrue(queued.kind == LOCAL_CHANNEL_READ_TIMED_OUT && queued.bytes == null);
 	var head = reader.readChunk(1, MonotonicClock.deadlineAfter(1000));
-	assert(head.kind == LOCAL_CHANNEL_READ_DATA && head.bytes == binary.slice(0, 1) && head.nativeError == 0);
+	Expect.isTrue(head.kind == LOCAL_CHANNEL_READ_DATA && head.bytes == binary.slice(0, 1) && head.nativeError == 0);
 	for index in range(1, 3) {
 		var tail = reader.readChunk(1, MonotonicClock.deadlineAfter(1000));
-		assert(tail.kind == LOCAL_CHANNEL_READ_DATA && tail.bytes == binary.slice(index, index + 1) && tail.nativeError == 0);
+		Expect.isTrue(tail.kind == LOCAL_CHANNEL_READ_DATA && tail.bytes == binary.slice(index, index + 1) && tail.nativeError == 0);
 	}
 	var end = reader.readChunk(64, MonotonicClock.deadlineAfter(1000));
-	assert(end.kind == LOCAL_CHANNEL_READ_EOF && end.bytes == null && end.nativeError == 0);
-	assert(reader.readAvailable() == null);
-	assert(head.bytes == binary.slice(0, 1));
+	Expect.isTrue(end.kind == LOCAL_CHANNEL_READ_EOF && end.bytes == null && end.nativeError == 0);
+	Expect.isTrue(reader.readAvailable() == null);
+	Expect.isTrue(head.bytes == binary.slice(0, 1));
 	reader.close(); rawListener.close();
-	assert(FileSystem.removeRecursive(directory) == 0);
-	assert(ServerPeer.descriptorCount() == before);
+	Expect.isTrue(FileSystem.removeRecursive(directory) == 0);
+	Expect.isTrue(ServerPeer.descriptorCount() == before);
 	print("PASS: local channel server ownership and framing");
 	return 0;
 }

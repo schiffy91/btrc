@@ -1,22 +1,22 @@
+import Library.Testing.Expect;
 import Library.Hardware.USB;
 
 import ./EchoPad.btrc;
-#include <assert.h>
 
 int main() {
 #if TARGET_OS_OSX || defined(_WIN32)
-	assert(USBHost.supported());
+	Expect.isTrue(USBHost.supported());
 #elif TARGET_OS_IOS
-	assert(!USBHost.supported());
+	Expect.isTrue(!USBHost.supported());
 #endif
-	assert(!USBGadget.supported());
-	assert(!USBHost.present(-1, 0) && USBGadget.controllers().length == 0);
+	Expect.isTrue(!USBGadget.supported());
+	Expect.isTrue(!USBHost.present(-1, 0) && USBGadget.controllers().length == 0);
 	string host = "";
 	try { USBHostDevice.open(-1, 0); } catch (string error) { host = error; }
-	assert(host == "No such USB device");
+	Expect.isTrue(host == "No such USB device");
 	string gadget = "";
 	try { USBGadget.open(USBVirtualDevice(EchoPad.description(), EchoPad()), "btrc-none"); } catch (string error) { gadget = error; }
-	assert(gadget == "This machine has no USB device controller (is the port in device mode?)");
+	Expect.isTrue(gadget == "This machine has no USB device controller (is the port in device mode?)");
 	print("PASS: USB host capabilities and unavailable gadget controller");
 	return 0;
 }

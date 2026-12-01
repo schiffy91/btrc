@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.UI.Native;
 import Library.Interop.Callback;
 import Library.UI.Native.IView;
@@ -6,7 +7,6 @@ import Library.UI.Native.MacOS.MacOSViewInput;
 import Library.UI.Native.MacOS.MacOSViewState;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 
-#include <assert.h>
 
 class InputObservation implements IViewPointerHandler {
 	public MacOSViewState state;
@@ -19,7 +19,7 @@ class InputObservation implements IViewPointerHandler {
 
 	public bool pointer(AppPointerEvent event) {
 		var ctx = self.state.context();
-		assert(ctx != null && !ctx.treeMutationActive());
+		Expect.isTrue(ctx != null && !ctx.treeMutationActive());
 		if (event.action == APP_POINTER_ENTERED && self.hideOnEntry) { self.state.setVisible(false); }
 		if (event.action == APP_POINTER_PRESSED) { self.presses++; return true; }
 		if (event.action == APP_POINTER_CANCELLED) { self.cancels++; if (self.throwTerminal) { throw "pointer cancel failure"; } }
@@ -41,35 +41,35 @@ int main() {
 	var input = MacOSViewInput(view.nativeView(), receiver, null, null, view.stateNode());
 	var location = frame.origin; location.x = 50.0; location.y = 50.0;
 	var down = NSEvent.mouseEventWithType(NSEventTypeLeftMouseDown, location, 0UL, 0.0, window.windowNumber(), null, 1L, 1L, 1.0);
-	assert(down != null);
-	view.stateNode().setEnabled(false); assert(input.invoke(down) == down && receiver.presses == 0);
-	view.stateNode().setEnabled(true); assert(input.invoke(down) == null && receiver.presses == 1);
-	view.stateNode().setEnabled(false); input.detach(); assert(receiver.cancels == 1);
-	assert(input.invoke(down) == down && receiver.presses == 1);
+	Expect.isTrue(down != null);
+	view.stateNode().setEnabled(false); Expect.isTrue(input.invoke(down) == down && receiver.presses == 0);
+	view.stateNode().setEnabled(true); Expect.isTrue(input.invoke(down) == null && receiver.presses == 1);
+	view.stateNode().setEnabled(false); input.detach(); Expect.isTrue(receiver.cancels == 1);
+	Expect.isTrue(input.invoke(down) == down && receiver.presses == 1);
 	view.stateNode().setEnabled(true); receiver.hideOnEntry = true;
-	assert(input.invoke(down) == down && receiver.presses == 1 && !view.interactionState().effectiveEligible);
-	assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE && input.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(input.invoke(down) == down && receiver.presses == 1 && !view.interactionState().effectiveEligible);
+	Expect.isTrue(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE && input.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 	view.stateNode().setVisible(true); receiver.hideOnEntry = false;
 	var deferred = MacOSViewInput(view.nativeView(), receiver, null, null, view.stateNode());
-	assert(deferred.invoke(down) == null);
+	Expect.isTrue(deferred.invoke(down) == null);
 	int cancelled = receiver.cancels; int exited = receiver.exits;
 	context.beginTreeMutation(); deferred.detach();
-	assert(receiver.cancels == cancelled && receiver.exits == exited && !context.dispatchOne());
-	assert(deferred.cancel() == CALLBACK_CANCELLATION_PENDING);
-	context.endTreeMutation(); assert(context.dispatchOne());
-	assert(receiver.cancels == cancelled + 1 && receiver.exits == exited + 1);
-	assert(deferred.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(receiver.cancels == cancelled && receiver.exits == exited && !context.dispatchOne());
+	Expect.isTrue(deferred.cancel() == CALLBACK_CANCELLATION_PENDING);
+	context.endTreeMutation(); Expect.isTrue(context.dispatchOne());
+	Expect.isTrue(receiver.cancels == cancelled + 1 && receiver.exits == exited + 1);
+	Expect.isTrue(deferred.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
 	var failedInput = MacOSViewInput(view.nativeView(), receiver, null, null, view.stateNode());
-	assert(failedInput.invoke(down) == null); cancelled = receiver.cancels; exited = receiver.exits;
-	context.beginTreeMutation(); assert(failedInput.cancel() == CALLBACK_CANCELLATION_PENDING);
+	Expect.isTrue(failedInput.invoke(down) == null); cancelled = receiver.cancels; exited = receiver.exits;
+	context.beginTreeMutation(); Expect.isTrue(failedInput.cancel() == CALLBACK_CANCELLATION_PENDING);
 	context.recordNativeFailure("first input failure"); context.endTreeMutation();
 	receiver.throwTerminal = true;
 	bool terminalFailed = false; try { failedInput.pollCompletion(); } catch (string error) { terminalFailed = error == "pointer cancel failure"; }
-	assert(terminalFailed && receiver.cancels == cancelled + 1 && receiver.exits == exited + 1);
-	assert(failedInput.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(terminalFailed && receiver.cancels == cancelled + 1 && receiver.exits == exited + 1);
+	Expect.isTrue(failedInput.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
 	bool firstFailure = false; try { context.checkNativeFailure(); } catch (string error) { firstFailure = error == "first input failure"; }
-	assert(firstFailure && failedInput.invoke(down) == null);
-	view.stateNode().detachWindow(); window.setContentView(null); assert(view.close() == CALLBACK_CANCELLATION_COMPLETE);
-	window.close(); context.close(); assert(signal.close());
+	Expect.isTrue(firstFailure && failedInput.invoke(down) == null);
+	view.stateNode().detachWindow(); window.setContentView(null); Expect.isTrue(view.close() == CALLBACK_CANCELLATION_COMPLETE);
+	window.close(); context.close(); Expect.isTrue(signal.close());
 	print("PASS: UI2 macOS pointer admission follows effective eligibility"); return 0;
 }

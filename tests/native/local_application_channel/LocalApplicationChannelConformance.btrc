@@ -1,7 +1,7 @@
+import Library.Testing.Expect;
 import Library.System.FileSystem;
 import Library.Net.IPC;
 
-#include <assert.h>
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -20,17 +20,17 @@ int main() {
 			}
 		}
 	}
-	assert(!directory.isEmpty());
+	Expect.isTrue(!directory.isEmpty());
 	string endpoint = f"{directory}/application.sock";
 	LocalApplicationChannelConfiguration configuration = LocalApplicationChannelConfiguration(4, 4096, 5000, 16);
 	LocalApplicationChannelOpenResult opened = LocalApplicationChannelServer.open(endpoint, configuration);
-	assert(opened.opened());
+	Expect.isTrue(opened.opened());
 	LocalApplicationChannelServer server = opened.server;
 	LocalApplicationChannelOpenResult duplicate = LocalApplicationChannelServer.open(endpoint, configuration);
-	assert(duplicate.kind == LOCAL_APPLICATION_CHANNEL_OPEN_ALREADY_RUNNING);
+	Expect.isTrue(duplicate.kind == LOCAL_APPLICATION_CHANNEL_OPEN_ALREADY_RUNNING);
 
 	pid_t child = fork();
-	assert(child >= (pid_t)0);
+	Expect.isTrue(child >= (pid_t)0);
 	if (child == (pid_t)0) {
 		Bytes request = Bytes.fromString("agent-command");
 		LocalApplicationChannelClientResult response = LocalApplicationChannelClient.request(endpoint, request, configuration, 5000);
@@ -43,26 +43,26 @@ int main() {
 	while (delivered == null && polls < 10000) {
 		LocalApplicationChannelPollResult polled = server.poll();
 		if (polled.ready()) { delivered = polled.request; }
-		else { assert(polled.kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE || polled.kind == LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS); }
+		else { Expect.isTrue(polled.kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE || polled.kind == LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS); }
 		polls++;
 	}
-	assert(delivered != null);
+	Expect.isTrue(delivered != null);
 	LocalApplicationChannelRequest request = delivered;
-	assert(request.payload().toStringLossy() == "agent-command");
-	assert(server.respond(request, Bytes.fromString("application-state")).tag == LocalApplicationChannelResponseResult.Queued);
+	Expect.isTrue(request.payload().toStringLossy() == "agent-command");
+	Expect.isTrue(server.respond(request, Bytes.fromString("application-state")).tag == LocalApplicationChannelResponseResult.Queued);
 
 	int childStatus = 0;
 	int waited = 0;
 	while (waitpid(child, &childStatus, WNOHANG) == (pid_t)0 && waited < 10000) {
 		LocalApplicationChannelPollResult flushed = server.poll();
-		assert(flushed.kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE || flushed.kind == LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS);
+		Expect.isTrue(flushed.kind == LOCAL_APPLICATION_CHANNEL_POLL_IDLE || flushed.kind == LOCAL_APPLICATION_CHANNEL_POLL_WORK_REMAINS);
 		waited++;
 	}
-	assert(WIFEXITED(childStatus) && WEXITSTATUS(childStatus) == 0);
-	assert(server.respond(request, Bytes.fromString("duplicate")).tag == LocalApplicationChannelResponseResult.Stale);
+	Expect.isTrue(WIFEXITED(childStatus) && WEXITSTATUS(childStatus) == 0);
+	Expect.isTrue(server.respond(request, Bytes.fromString("duplicate")).tag == LocalApplicationChannelResponseResult.Stale);
 	server.close();
-	assert(access(endpoint, F_OK) != 0);
-	assert(FileSystem.removeRecursive(directory) == 0);
+	Expect.isTrue(access(endpoint, F_OK) != 0);
+	Expect.isTrue(FileSystem.removeRecursive(directory) == 0);
 	print("PASS: local application channel conformance");
 	return 0;
 }

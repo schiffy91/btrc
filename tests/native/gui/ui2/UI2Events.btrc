@@ -8,8 +8,6 @@ import Library.UI.Native.IScrollView;
 import Library.UI.Native.IView;
 import Library.UI.Native.IWindow;
 
-#include <assert.h>
-
 /* Owning event snapshots remain observable after native callback storage dies. */
 class UI2Events implements ITextControlEventHandler, ISelectionControlEventHandler, ISliderControlEventHandler, IScrollControlEventHandler, IApplicationPublicationHandler, IViewInteractionStateHandler, IWindowStateHandler, IWindowCloseRequestHandler {
 	public Vector<TextControlEvent> text = [];

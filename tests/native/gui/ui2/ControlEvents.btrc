@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.ControlEvents;
 import Library.UI.Native.IApplication;
@@ -9,7 +10,6 @@ import Library.UI.Native.ISlider;
 
 #include "UI2Probe.btrc"
 #include "UI2Events.btrc"
-#include <assert.h>
 
 class UI2ControlChecks {
 	/* E01/E39: no initial event, draft/commit, model cancel and eligibility loss.
@@ -26,40 +26,40 @@ class UI2ControlChecks {
 		field.onCancel(events, scope);
 		field.onInteractionStateChanged(events, scope);
 		probe.drain();
-		assert(events.text.length == 0 && events.interaction.length == 0);
+		Expect.isTrue(events.text.length == 0 && events.interaction.length == 0);
 		field.setText("baseline");
 		probe.drain();
-		assert(events.text.length == 0);
+		Expect.isTrue(events.text.length == 0);
 		probe.editText(field, "draft", false);
 		probe.drain();
-		assert(field.text() == "draft");
-		assert(events.textCount(CONTROL_PHASE_DRAFT) > 0);
+		Expect.isTrue(field.text() == "draft");
+		Expect.isTrue(events.textCount(CONTROL_PHASE_DRAFT) > 0);
 		probe.commitText(field);
 		probe.drain();
-		assert(events.textCount(CONTROL_PHASE_COMMIT) == 1);
-		assert(events.text.get(events.text.length - 1).context.origin == CONTROL_ORIGIN_USER);
+		Expect.isTrue(events.textCount(CONTROL_PHASE_COMMIT) == 1);
+		Expect.isTrue(events.text.get(events.text.length - 1).context.origin == CONTROL_ORIGIN_USER);
 		probe.editText(field, "replacement draft", false);
 		field.setText("model");
 		probe.drain();
-		assert(events.textCount(CONTROL_PHASE_CANCEL) == 1);
-		assert(events.text.get(events.text.length - 1).context.origin == CONTROL_ORIGIN_MODEL);
-		assert(field.text() == "model");
+		Expect.isTrue(events.textCount(CONTROL_PHASE_CANCEL) == 1);
+		Expect.isTrue(events.text.get(events.text.length - 1).context.origin == CONTROL_ORIGIN_MODEL);
+		Expect.isTrue(field.text() == "model");
 		probe.editText(field, "retained draft", false);
 		probe.drain();
 		field.setEnabled(false);
 		probe.drain();
-		assert(field.text() == "retained draft");
-		assert(!field.interactionState().effectiveEligible);
+		Expect.isTrue(field.text() == "retained draft");
+		Expect.isTrue(!field.interactionState().effectiveEligible);
 		/* The terminal snapshot may be disposed as ineligible; provider trace
 		 * must account for that disposition rather than report a lost event. */
 		field.setEnabled(true);
 		probe.commitText(field);
 		probe.drain();
-		assert(events.textCount(CONTROL_PHASE_COMMIT) == 2);
-		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(events.textCount(CONTROL_PHASE_COMMIT) == 2);
+		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		window.close();
 		probe.drain();
-		assert(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 
 	/* E02/E33: keys distinguish duplicate titles and survive reorder. */
@@ -75,17 +75,17 @@ class UI2ControlChecks {
 		select.setOptions(model);
 		var events = UI2Events(); var scope = CallbackScope();
 		select.onChanged(events, scope); select.onCommit(events, scope); select.onCancel(events, scope);
-		probe.drain(); assert(events.selection.length == 0);
+		probe.drain(); Expect.isTrue(events.selection.length == 0);
 		probe.chooseKey(select, "second"); probe.drain();
-		assert(select.selectedKey() == "second"); assert(select.selectedIndex() == 1);
-		assert(events.selection.length > 0);
-		assert(events.selection.get(events.selection.length - 1).phase == CONTROL_PHASE_COMMIT);
+		Expect.isTrue(select.selectedKey() == "second"); Expect.isTrue(select.selectedIndex() == 1);
+		Expect.isTrue(events.selection.length > 0);
+		Expect.isTrue(events.selection.get(events.selection.length - 1).phase == CONTROL_PHASE_COMMIT);
 		var reordered = SelectModel(); reordered.options = [second, first]; reordered.selectedKey = "second";
 		reordered.availability = SELECT_AVAILABILITY_READY; reordered.statusText = "";
 		select.setOptions(reordered); probe.drain();
-		assert(select.selectedKey() == "second" && select.selectedIndex() == 0);
-		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-		window.close(); probe.drain(); assert(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(select.selectedKey() == "second" && select.selectedIndex() == 0);
+		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		window.close(); probe.drain(); Expect.isTrue(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 
 	/* E03/E34: authoritative double, snapped preview and terminal count. */
@@ -95,17 +95,17 @@ class UI2ControlChecks {
 		window.attachRoot(slider); window.show(); slider.setValue(5.0);
 		var events = UI2Events(); var scope = CallbackScope();
 		slider.onPreview(events, scope); slider.onCommit(events, scope); slider.onCancel(events, scope);
-		probe.drain(); assert(events.slider.length == 0);
+		probe.drain(); Expect.isTrue(events.slider.length == 0);
 		probe.sliderPreview(slider, 7.0); probe.sliderCommit(slider); probe.drain();
-		assert(slider.value() == 7.0);
+		Expect.isTrue(slider.value() == 7.0);
 		int commits = 0; int cancels = 0;
 		for event in events.slider { if (event.phase == CONTROL_PHASE_COMMIT) { commits++; } }
-		assert(commits == 1);
+		Expect.isTrue(commits == 1);
 		probe.sliderPreview(slider, 9.0); probe.sliderCancel(slider); probe.drain();
 		for event in events.slider { if (event.phase == CONTROL_PHASE_CANCEL) { cancels++; } }
-		assert(cancels == 1 && slider.value() == 7.0);
-		slider.setRange(3.0, 3.0, 0.0); assert(slider.value() == 3.0 && slider.range().minimum == slider.range().maximum);
-		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-		window.close(); probe.drain(); assert(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(cancels == 1 && slider.value() == 7.0);
+		slider.setRange(3.0, 3.0, 0.0); Expect.isTrue(slider.value() == 3.0 && slider.range().minimum == slider.range().maximum);
+		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		window.close(); probe.drain(); Expect.isTrue(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 }

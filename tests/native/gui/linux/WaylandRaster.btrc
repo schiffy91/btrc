@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.UI.Native;
 import Library.UI.Fonts.TextRun;
 import Library.Media.Image;
@@ -11,15 +12,15 @@ Image raster(string text, int size, int lineHeight, int weight) {
 int main() {
 	GUI.initialize();
 	try {
-		assert(raster("", 16, 20, 400).isEmpty());
+		Expect.isTrue(raster("", 16, 20, 400).isEmpty());
 		int ordinal = 0;
 		for text in [" ", "j", "Ágjpq", "fi AV", "Hello, conformance", "X\tY", "A  "] {
 			for weight in [400, 700] {
 				for size in [13, 24] {
 					int lineHeight = size == 13 ? 17 : 41;
 					var image = raster(text, size, lineHeight, weight);
-					assert(image.width >= 1 && image.height >= lineHeight);
-					assert(ImageIO.saveBmp(image, f"raster-{ordinal}.bmp", 32, true));
+					Expect.isTrue(image.width >= 1 && image.height >= lineHeight);
+					Expect.isTrue(ImageIO.saveBmp(image, f"raster-{ordinal}.bmp", 32, true));
 					ordinal++;
 				}
 			}

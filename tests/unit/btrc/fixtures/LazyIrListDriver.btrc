@@ -1,6 +1,7 @@
 
+import Library.Testing.Expect;
+
 import ../../../../src/compiler/btrc/ir/Model.btrc;
-#include <assert.h>
 
 /* Drives the IR node's lazy list storage. With no argument it checks correct
  * use and prints "ok". With an argument it mutates a list that a reader
@@ -11,26 +12,26 @@ int main(int argc, char** argv) {
 	IRNode second = IRNode();
 
 	/* Unwritten fields read as empty and allocate nothing. */
-	assert(first.args().length == 0);
-	assert(first.argsStorage == null);
-	assert(first.stmts().length == 0);
-	assert(((IRControlPayload)first.payload).stmtsStorage == null);
-	assert(first.fieldNames().length == 0);
-	assert(second.args().length == 0);
-	assert(second.stmts().length == 0);
-	assert(second.fieldNames().length == 0);
-	assert(second.payload == null);
+	Expect.isTrue(first.args().length == 0);
+	Expect.isTrue(first.argsStorage == null);
+	Expect.isTrue(first.stmts().length == 0);
+	Expect.isTrue(((IRControlPayload)first.payload).stmtsStorage == null);
+	Expect.isTrue(first.fieldNames().length == 0);
+	Expect.isTrue(second.args().length == 0);
+	Expect.isTrue(second.stmts().length == 0);
+	Expect.isTrue(second.fieldNames().length == 0);
+	Expect.isTrue(second.payload == null);
 
 	/* A write allocates on the written node only. */
 	first.argsMut().push(second);
 	first.stmtsMut().push(second);
 	first.stmtsMut().push(second);
-	assert(first.args().length == 1);
-	assert(first.stmts().length == 2);
-	assert(second.args().length == 0);
-	assert(second.stmts().length == 0);
-	assert(second.argsStorage == null);
-	assert(second.payload == null);
+	Expect.isTrue(first.args().length == 1);
+	Expect.isTrue(first.stmts().length == 2);
+	Expect.isTrue(second.args().length == 0);
+	Expect.isTrue(second.stmts().length == 0);
+	Expect.isTrue(second.argsStorage == null);
+	Expect.isTrue(second.payload == null);
 
 	if (argc > 1 && argv[1] != NULL) {
 		second.stmts().push(first);

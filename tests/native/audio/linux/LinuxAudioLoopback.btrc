@@ -1,11 +1,11 @@
 /* snd-aloop connects device 0 playback to device 1 capture. Signs and
  * amplitudes differ by channel so silence and channel swaps both fail. */
+import Library.Testing.Expect;
 import Library.Media.Audio;
 import Library.Media.Audio.AudioDevice;
 import Library.Media.Audio.RealtimeAudio;
 import Library.System.Terminal.Console;
 
-#include <assert.h>
 
 struct LoopbackLog { Atomic<uint>* complete; unsigned long long blocks; unsigned long long matched; unsigned long long incorrect; int badFrames; };
 
@@ -29,34 +29,34 @@ struct LoopbackLog { Atomic<uint>* complete; unsigned long long blocks; unsigned
 
 int main() {
 	var opened = Audio.createDevice();
-	assert(opened.succeeded());
+	Expect.isTrue(opened.succeeded());
 	var provider = opened.provider();
 	var result = provider.inventory();
-	assert(result.succeeded());
+	Expect.isTrue(result.succeeded());
 	var inventory = result.inventory();
 	bool server = getenv("BTRC_TEST_PULSE_MONITOR") != null;
 	string playback = server ? "pulse" : "plughw:CARD=Loopback,DEV=0";
 	string capture = server ? "pulse" : "plughw:CARD=Loopback,DEV=1";
-	assert(inventory.find(playback) != null && inventory.find(capture) != null);
+	Expect.isTrue(inventory.find(playback) != null && inventory.find(capture) != null);
 	var channels = AudioChannelSelection.leading(2);
 	var request = DuplexAudioOpenRequest.duplex(inventory.generation(), capture, channels, playback, channels, AudioStreamRequest(48000, 2048));
 	Atomic<uint> complete; complete.store(0u, MemoryOrder.RELAXED);
 	struct LoopbackLog log = {}; log.complete = &complete;
 	var opening = provider.openDuplex(request, RealtimeAudioProgram(loopbackProcess, &log));
 	if (!opening.succeeded()) { Console.error(opening.message()); }
-	assert(opening.succeeded());
+	Expect.isTrue(opening.succeeded());
 	var session = opening.session();
-	assert(session.start().succeeded());
+	Expect.isTrue(session.start().succeeded());
 	Timer.sleepMillis(1600);
 	// An idle desktop sink can spend the initial interval waking up. Wait
 	// for observed capture samples before judging the round trip.
 	for (int wait = 0; wait < 48 && complete.load(MemoryOrder.RELAXED) == 0u; wait++) { Timer.sleepMillis(50); }
-	assert(session.suspend().succeeded());
-	assert(session.drain().succeeded());
-	assert(session.close().succeeded());
-	assert(provider.close().succeeded());
+	Expect.isTrue(session.suspend().succeeded());
+	Expect.isTrue(session.drain().succeeded());
+	Expect.isTrue(session.close().succeeded());
+	Expect.isTrue(provider.close().succeeded());
 	Console.log(f"loopback received {log.matched} matching samples, {log.incorrect} incorrect, {log.blocks} blocks");
-	assert(log.badFrames == 0 && log.blocks > 8ULL && log.matched > 2048ULL && log.incorrect == 0ULL);
+	Expect.isTrue(log.badFrames == 0 && log.blocks > 8ULL && log.matched > 2048ULL && log.incorrect == 0ULL);
 	Console.log("PASS: Linux audio loopback");
 	return 0;
 }

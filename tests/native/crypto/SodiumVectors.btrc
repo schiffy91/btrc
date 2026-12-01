@@ -2,6 +2,7 @@
  * key exchange and message stream as libsodium 1.0.22 computes them for fixed
  * keys, RFC 8032 signatures, and the operating system's random bytes. */
 
+import Library.Testing.Expect;
 import Library.Core.Bytes;
 import Library.Crypto.Hash.SHA256;
 import Library.Crypto.Primitives.BLAKE2b;
@@ -12,7 +13,6 @@ import Library.Crypto.Primitives.SecretStreamSession;
 import Library.Crypto.Primitives.SystemRandom;
 import Library.Crypto.Primitives.X25519;
 
-#include <assert.h>
 
 class SodiumVectors {
 	class Bytes hex(string text) {
@@ -50,14 +50,13 @@ class SodiumVectors {
 		Bytes twoBlocks = Bytes.fromString("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq");
 		Bytes million = Bytes();
 		for (int index = 0; index < 1000000; index++) { million.append(97); }
-		assert(SHA256.digestBytes(Bytes()) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
-		assert(SHA256.digestBytes(abc) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-		assert(SHA256.digestBytes(twoBlocks) == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
-		assert(SHA256.digestBytes(million) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
-
-		assert(BLAKE2b.digestBytes(32, Bytes()) == SodiumVectors.hex("0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8"));
-		assert(BLAKE2b.digestBytes(32, abc) == SodiumVectors.hex("bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319"));
-		assert(BLAKE2b.digestBytes(32, million) == SodiumVectors.hex("0741850f36cba4259628355d1073e24ddb9ca0e1bfac36fd39ae5dc2101e23a4"));
+		Expect.isTrue(SHA256.digestBytes(Bytes()) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+		Expect.isTrue(SHA256.digestBytes(abc) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+		Expect.isTrue(SHA256.digestBytes(twoBlocks) == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+		Expect.isTrue(SHA256.digestBytes(million) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+		Expect.isTrue(BLAKE2b.digestBytes(32, Bytes()) == SodiumVectors.hex("0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8"));
+		Expect.isTrue(BLAKE2b.digestBytes(32, abc) == SodiumVectors.hex("bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319"));
+		Expect.isTrue(BLAKE2b.digestBytes(32, million) == SodiumVectors.hex("0741850f36cba4259628355d1073e24ddb9ca0e1bfac36fd39ae5dc2101e23a4"));
 	}
 
 	/* Exchange secrets 00..1f (the initiator) and 20..3f (the responder). */
@@ -66,32 +65,32 @@ class SodiumVectors {
 		Bytes responderSecret = SodiumVectors.counting(32, 32);
 		Bytes initiatorKey = SodiumVectors.hex("8f40c5adb68f25624ae5b214ea767a6ec94d829d3d7b5e1ad1ba6f3e2138285f");
 		Bytes responderKey = SodiumVectors.hex("358072d6365880d1aeea329adf9121383851ed21a28e3b75e965d0d2cd166254");
-		assert(X25519.publicKeyBytes(initiatorSecret) == initiatorKey);
-		assert(X25519.publicKeyBytes(responderSecret) == responderKey);
+		Expect.isTrue(X25519.publicKeyBytes(initiatorSecret) == initiatorKey);
+		Expect.isTrue(X25519.publicKeyBytes(responderSecret) == responderKey);
 		Bytes receiving = Bytes();
 		Bytes sending = Bytes();
-		assert(SodiumVectors.sessionKeys(true, receiving, sending, initiatorKey, initiatorSecret, responderKey));
-		assert(receiving == SodiumVectors.hex("09fcadb630f490a255a9461619a3a32586c5ec11be9a584832de0aad99099e02"));
-		assert(sending == SodiumVectors.hex("a1c994d365e824f318de66626a225b70a6f3be5b0febe8638882fd8a20d0bf0c"));
-		assert(SodiumVectors.sessionKeys(false, receiving, sending, responderKey, responderSecret, initiatorKey));
-		assert(sending == SodiumVectors.hex("09fcadb630f490a255a9461619a3a32586c5ec11be9a584832de0aad99099e02"));
-		assert(receiving == SodiumVectors.hex("a1c994d365e824f318de66626a225b70a6f3be5b0febe8638882fd8a20d0bf0c"));
+		Expect.isTrue(SodiumVectors.sessionKeys(true, receiving, sending, initiatorKey, initiatorSecret, responderKey));
+		Expect.isTrue(receiving == SodiumVectors.hex("09fcadb630f490a255a9461619a3a32586c5ec11be9a584832de0aad99099e02"));
+		Expect.isTrue(sending == SodiumVectors.hex("a1c994d365e824f318de66626a225b70a6f3be5b0febe8638882fd8a20d0bf0c"));
+		Expect.isTrue(SodiumVectors.sessionKeys(false, receiving, sending, responderKey, responderSecret, initiatorKey));
+		Expect.isTrue(sending == SodiumVectors.hex("09fcadb630f490a255a9461619a3a32586c5ec11be9a584832de0aad99099e02"));
+		Expect.isTrue(receiving == SodiumVectors.hex("a1c994d365e824f318de66626a225b70a6f3be5b0febe8638882fd8a20d0bf0c"));
 
 		/* The hash both sides of a SecureChannel sign for these keys. */
 		Bytes transcript = Bytes.fromString("BTRCSC01");
 		transcript.appendBytes(initiatorKey);
 		transcript.appendBytes(responderKey);
-		assert(BLAKE2b.digestBytes(32, transcript) == SodiumVectors.hex("4c2c4693f049561edb2e2f846728278ebe62b4eef880e927760b6c15432471ca"));
+		Expect.isTrue(BLAKE2b.digestBytes(32, transcript) == SodiumVectors.hex("4c2c4693f049561edb2e2f846728278ebe62b4eef880e927760b6c15432471ca"));
 
 		/* A peer key of small order gives no secret the peer contributed to. */
 		Bytes zero = SodiumVectors.hex("0000000000000000000000000000000000000000000000000000000000000000");
 		Bytes one = SodiumVectors.hex("0100000000000000000000000000000000000000000000000000000000000000");
 		Bytes eighth = SodiumVectors.hex("e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800");
 		Bytes prime = SodiumVectors.hex("edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f");
-		assert(!SodiumVectors.sessionKeys(true, receiving, sending, initiatorKey, initiatorSecret, zero));
-		assert(!SodiumVectors.sessionKeys(true, receiving, sending, initiatorKey, initiatorSecret, one));
-		assert(!SodiumVectors.sessionKeys(false, receiving, sending, responderKey, responderSecret, eighth));
-		assert(!SodiumVectors.sessionKeys(false, receiving, sending, responderKey, responderSecret, prime));
+		Expect.isTrue(!SodiumVectors.sessionKeys(true, receiving, sending, initiatorKey, initiatorSecret, zero));
+		Expect.isTrue(!SodiumVectors.sessionKeys(true, receiving, sending, initiatorKey, initiatorSecret, one));
+		Expect.isTrue(!SodiumVectors.sessionKeys(false, receiving, sending, responderKey, responderSecret, eighth));
+		Expect.isTrue(!SodiumVectors.sessionKeys(false, receiving, sending, responderKey, responderSecret, prime));
 
 		/* Fresh pairs differ, and two of them agree on both directions. */
 		Bytes firstSecret = SystemRandom.bytes(32);
@@ -100,10 +99,10 @@ class SodiumVectors {
 		Bytes secondKey = X25519.publicKeyBytes(secondSecret);
 		Bytes firstReceiving = Bytes();
 		Bytes firstSending = Bytes();
-		assert(firstKey != secondKey);
-		assert(SodiumVectors.sessionKeys(true, firstReceiving, firstSending, firstKey, firstSecret, secondKey));
-		assert(SodiumVectors.sessionKeys(false, receiving, sending, secondKey, secondSecret, firstKey));
-		assert(firstReceiving == sending && firstSending == receiving && firstSending != firstReceiving);
+		Expect.isTrue(firstKey != secondKey);
+		Expect.isTrue(SodiumVectors.sessionKeys(true, firstReceiving, firstSending, firstKey, firstSecret, secondKey));
+		Expect.isTrue(SodiumVectors.sessionKeys(false, receiving, sending, secondKey, secondSecret, firstKey));
+		Expect.isTrue(firstReceiving == sending && firstSending == receiving && firstSending != firstReceiving);
 	}
 
 	/* RFC 8032 section 7.1, test 3, and what the primitives refuse. */
@@ -112,21 +111,21 @@ class SodiumVectors {
 		Bytes message = SodiumVectors.hex("af82");
 		Bytes secretKey = Ed25519.keysFromSeedBytes(seed);
 		Bytes publicKey = secretKey.slice(32, 64);
-		assert(publicKey == SodiumVectors.hex("fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025"));
-		assert(secretKey == SodiumVectors.hex("c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025"));
+		Expect.isTrue(publicKey == SodiumVectors.hex("fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025"));
+		Expect.isTrue(secretKey == SodiumVectors.hex("c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025"));
 		Bytes signature = Ed25519.signBytes(message, secretKey);
-		assert(signature == SodiumVectors.hex("6291d657deec24024827e69c3abe01a30ce548a284743a445e3680d7db5ac3ac18ff9b538d16f290ae67f760984dc6594a7c15e9716ed28dc027beceea1ec40a"));
-		assert(Ed25519.verifyBytes(signature, message, publicKey));
-		assert(!Ed25519.verifyBytes(signature, message.slice(0, 1), publicKey));
+		Expect.isTrue(signature == SodiumVectors.hex("6291d657deec24024827e69c3abe01a30ce548a284743a445e3680d7db5ac3ac18ff9b538d16f290ae67f760984dc6594a7c15e9716ed28dc027beceea1ec40a"));
+		Expect.isTrue(Ed25519.verifyBytes(signature, message, publicKey));
+		Expect.isTrue(!Ed25519.verifyBytes(signature, message.slice(0, 1), publicKey));
 
 		/* The same point with the group order added to the scalar. */
 		Bytes malleated = SodiumVectors.hex("6291d657deec24024827e69c3abe01a30ce548a284743a445e3680d7db5ac3ac05d391b0a77904e98404ef037747a56e4a7c15e9716ed28dc027beceea1ec41a");
-		assert(!Ed25519.verifyBytes(malleated, message, publicKey));
+		Expect.isTrue(!Ed25519.verifyBytes(malleated, message, publicKey));
 		/* The identity as the key, under which the base point with scalar 1
 		 * would be every message's signature. */
 		Bytes identity = SodiumVectors.hex("0100000000000000000000000000000000000000000000000000000000000000");
 		Bytes forged = SodiumVectors.hex("58666666666666666666666666666666666666666666666666666666666666660100000000000000000000000000000000000000000000000000000000000000");
-		assert(!Ed25519.verifyBytes(forged, message, identity));
+		Expect.isTrue(!Ed25519.verifyBytes(forged, message, identity));
 	}
 
 	/* The stream for key 00..1f and header 40..57: its first two frames. */
@@ -138,81 +137,81 @@ class SodiumVectors {
 		Bytes frame2 = SodiumVectors.hex("296d379956219b8fb33877456333ce376c1ac51c4e870a8ab6e5f7cc");
 		SecretStreamSession sending = SecretStreamSession();
 		SecretStreamSession receiving = SecretStreamSession();
-		assert(sending.beginPull(header, key));
-		assert(receiving.beginPull(header, key));
-		assert(sending.sealBytes(Bytes()) == frame1);
-		assert(sending.sealBytes(text) == frame2);
+		Expect.isTrue(sending.beginPull(header, key));
+		Expect.isTrue(receiving.beginPull(header, key));
+		Expect.isTrue(sending.sealBytes(Bytes()) == frame1);
+		Expect.isTrue(sending.sealBytes(text) == frame2);
 
 		/* Out of turn, altered and short frames are refused; in turn they open once. */
-		assert(receiving.lastTag() == -1);
-		assert(receiving.openBytes(frame2) == null);
+		Expect.isTrue(receiving.lastTag() == -1);
+		Expect.isTrue(receiving.openBytes(frame2) == null);
 		Bytes? opened1 = receiving.openBytes(frame1);
-		assert(opened1 != null && opened1 == Bytes() && receiving.lastTag() == SECRET_STREAM_MESSAGE);
-		assert(receiving.openBytes(frame1) == null);
+		Expect.isTrue(opened1 != null && opened1 == Bytes() && receiving.lastTag() == SECRET_STREAM_MESSAGE);
+		Expect.isTrue(receiving.openBytes(frame1) == null);
 		Bytes altered = frame2.slice(0, 28);
 		altered.set(5, altered.get(5) ^ 1);
-		assert(receiving.openBytes(altered) == null);
-		assert(receiving.openBytes(frame2.slice(0, 27)) == null && receiving.openBytes(frame2.slice(0, 16)) == null);
+		Expect.isTrue(receiving.openBytes(altered) == null);
+		Expect.isTrue(receiving.openBytes(frame2.slice(0, 27)) == null && receiving.openBytes(frame2.slice(0, 16)) == null);
 		Bytes? opened2 = receiving.openBytes(frame2);
-		assert(opened2 != null && opened2 == text);
-		assert(receiving.openBytes(frame2) == null);
+		Expect.isTrue(opened2 != null && opened2 == text);
+		Expect.isTrue(receiving.openBytes(frame2) == null);
 
 		/* The receiver sees the tag each frame was sealed with: libsodium's
 		 * third and fourth frames, the fourth a rekey, then the end. */
 		Bytes rekey = Bytes.fromString("rekey after this");
 		Bytes? frame3 = sending.sealBytes(SodiumVectors.counting(0, 64));
 		Bytes? frame4 = sending.sealBytes(rekey, SECRET_STREAM_REKEY);
-		assert(frame4 != null && frame4 == SodiumVectors.hex("58d89f0e4326d1f8b89104f1f2dfde6d15c30bfb84b04336483158186456d7b5f7"));
+		Expect.isTrue(frame4 != null && frame4 == SodiumVectors.hex("58d89f0e4326d1f8b89104f1f2dfde6d15c30bfb84b04336483158186456d7b5f7"));
 		if (frame3 == null || frame4 == null) { return; }
-		assert(receiving.openBytes(frame3) != null && receiving.lastTag() == SECRET_STREAM_MESSAGE);
+		Expect.isTrue(receiving.openBytes(frame3) != null && receiving.lastTag() == SECRET_STREAM_MESSAGE);
 		Bytes? opened4 = receiving.openBytes(frame4);
-		assert(opened4 != null && opened4 == rekey && receiving.lastTag() == SECRET_STREAM_REKEY);
-		assert(receiving.openBytes(frame4) == null && receiving.lastTag() == SECRET_STREAM_REKEY);
+		Expect.isTrue(opened4 != null && opened4 == rekey && receiving.lastTag() == SECRET_STREAM_REKEY);
+		Expect.isTrue(receiving.openBytes(frame4) == null && receiving.lastTag() == SECRET_STREAM_REKEY);
 		Bytes? last = sending.sealBytes(text, SECRET_STREAM_FINAL);
 		if (last == null) { return; }
 		Bytes? openedLast = receiving.openBytes(last);
-		assert(openedLast != null && openedLast == text && receiving.lastTag() == SECRET_STREAM_FINAL);
+		Expect.isTrue(openedLast != null && openedLast == text && receiving.lastTag() == SECRET_STREAM_FINAL);
 		receiving.wipe();
-		assert(receiving.lastTag() == -1);
+		Expect.isTrue(receiving.lastTag() == -1);
 
 		/* A sender picks a fresh header each time; its receiver follows it. */
 		Bytes firstHeader = sending.beginPush(key);
 		Bytes secondHeader = receiving.beginPush(key);
-		assert(firstHeader != secondHeader);
-		assert(receiving.beginPull(firstHeader, key));
+		Expect.isTrue(firstHeader != secondHeader);
+		Expect.isTrue(receiving.beginPull(firstHeader, key));
 		for (int turn = 0; turn < 20; turn++) {
 			Bytes? sealed = sending.sealBytes(text);
 			if (sealed == null) {
-				assert(false);
+				Expect.isTrue(false);
 				return;
 			}
 			Bytes? opened = receiving.openBytes(sealed);
-			assert(opened != null && opened == text);
+			Expect.isTrue(opened != null && opened == text);
 		}
 		sending.wipe();
 	}
 
 	class void random() {
-		assert(SystemRandom.bytes(0).length == 0 && SystemRandom.bytes(-1).length == 0);
+		Expect.isTrue(SystemRandom.bytes(0).length == 0 && SystemRandom.bytes(-1).length == 0);
 		int lengths[6] = {1, 31, 255, 256, 257, 5000};
-		for (int turn = 0; turn < 6; turn++) { assert(SystemRandom.bytes(lengths[turn]).length == lengths[turn]); }
+		for (int turn = 0; turn < 6; turn++) { Expect.isTrue(SystemRandom.bytes(lengths[turn]).length == lengths[turn]); }
 		/* Two draws differ, and every byte value turns up in 5000 bytes. */
 		Bytes first = SystemRandom.bytes(5000);
 		Bytes second = SystemRandom.bytes(5000);
-		assert(first != second && first.slice(0, 32) != first.slice(32, 64));
+		Expect.isTrue(first != second && first.slice(0, 32) != first.slice(32, 64));
 		int seen[256];
 		for (int value = 0; value < 256; value++) { seen[value] = 0; }
 		for (int index = 0; index < 5000; index++) { seen[first.get(index)] = 1; }
 		int distinct = 0;
 		for (int value = 0; value < 256; value++) { distinct += seen[value]; }
-		assert(distinct > 250);
+		Expect.isTrue(distinct > 250);
 		/* The raw form fills exactly the bytes it is asked for. */
 		unsigned char guarded[40];
 		for (int index = 0; index < 40; index++) { guarded[index] = (unsigned char)0; }
 		SystemRandom.fill(guarded + 4, 32);
 		SystemRandom.fill(guarded + 4, 0);
-		assert((int)guarded[0] == 0 && (int)guarded[3] == 0 && (int)guarded[36] == 0 && (int)guarded[39] == 0);
-		assert(Bytes.fromRaw((char*)guarded + 4, 16) != Bytes.zeros(16));
+		Expect.isTrue((int)guarded[0] == 0 && (int)guarded[3] == 0 && (int)guarded[36] == 0 && (int)guarded[39] == 0);
+		Expect.isTrue(Bytes.fromRaw((char*)guarded + 4, 16) != Bytes.zeros(16));
 		ConstantTime.wipe(guarded, 40);
 	}
 }

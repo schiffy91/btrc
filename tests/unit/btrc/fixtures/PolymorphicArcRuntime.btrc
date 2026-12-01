@@ -1,5 +1,6 @@
 
-#include <assert.h>
+
+import Library.Testing.Expect;
 
 int baseDestroyed = 0;
 int derivedAlive = 0;
@@ -54,31 +55,31 @@ class Holder {
 }
 
 void assertReleased(int expected) {
-	assert(baseDestroyed == 0);
-	assert(derivedAlive == 0);
-	assert(payloadAlive == 0);
-	assert(derivedDestroyed == expected);
-	assert(payloadDestroyed == expected);
+	Expect.isTrue(baseDestroyed == 0);
+	Expect.isTrue(derivedAlive == 0);
+	Expect.isTrue(payloadAlive == 0);
+	Expect.isTrue(derivedDestroyed == expected);
+	Expect.isTrue(payloadDestroyed == expected);
 }
 
 void localPath() {
 	Base value = new Derived(1);
-	assert(value.tag() == 10);
+	Expect.isTrue(value.tag() == 10);
 }
 
 void fieldPath() {
 	Holder holder = new Holder(2);
-	assert(holder.readTag() == 10);
-	assert(holder.value.tag() == 10);
+	Expect.isTrue(holder.readTag() == 10);
+	Expect.isTrue(holder.value.tag() == 10);
 }
 
 void collectionPath() {
 	Vector<Base> values = [];
 	values.push(new Derived(3));
 	values.push(new Derived(4));
-	assert(values.length == 2);
+	Expect.isTrue(values.length == 2);
 	for value in values {
-		assert(value.tag() == 10);
+		Expect.isTrue(value.tag() == 10);
 	}
 }
 
@@ -86,18 +87,18 @@ Base makeDerived(int id) { return new Derived(id); }
 
 void returnPath() {
 	Base value = makeDerived(5);
-	assert(value.tag() == 10);
+	Expect.isTrue(value.tag() == 10);
 }
 
 void throwPath() {
 	Base value = new Derived(6);
-	assert(value.tag() == 10);
+	Expect.isTrue(value.tag() == 10);
 	throw "polymorphic throw";
 }
 
 void deletePath() {
 	Base value = new Derived(7);
-	assert(value.tag() == 10);
+	Expect.isTrue(value.tag() == 10);
 	delete value;
 }
 
@@ -111,7 +112,7 @@ Base makeCycleRoot(int id) {
 
 void cyclePath() {
 	Base root = makeCycleRoot(8);
-	assert(root.tag() == 10);
+	Expect.isTrue(root.tag() == 10);
 }
 
 int main() {
@@ -129,7 +130,7 @@ int main() {
 
 	try { throwPath(); }
 	catch (string error) {
-		assert(error == "polymorphic throw");
+		Expect.isTrue(error == "polymorphic throw");
 	}
 	assertReleased(6);
 

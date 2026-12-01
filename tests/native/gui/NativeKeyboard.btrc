@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.UI.Native;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.ITextField;
@@ -6,7 +7,6 @@ import Library.UI.Native.MacOS.AppKitEvents;
 import Library.UI.Native.MacOS.AppKitText;
 import Library.Interop.Callback;
 
-#include <assert.h>
 
 class KeyboardReceiver implements IWindowKeyHandler {
 	public int calls = 0;
@@ -42,32 +42,32 @@ int main() {
 	var scope = CallbackScope();
 	var registration = window.onKey(receiver, scope);
 	sendKey(native, kVK_ANSI_A, "a");
-	assert(receiver.calls == 1 && receiver.last == APP_KEY_A);
+	Expect.isTrue(receiver.calls == 1 && receiver.last == APP_KEY_A);
 	sendKey(otherNative, kVK_ANSI_A, "a");
-	assert(receiver.calls == 1);
+	Expect.isTrue(receiver.calls == 1);
 	receiver.consume = false;
 	sendKey(native, kVK_ANSI_D, "d");
-	assert(receiver.calls == 2 && receiver.last == APP_KEY_D);
+	Expect.isTrue(receiver.calls == 2 && receiver.last == APP_KEY_D);
 	var physical = receiver.physical;
-	assert(physical != null && physical.set == APP_SCAN_MAC_VIRTUAL && physical.code == (int)kVK_ANSI_D);
+	Expect.isTrue(physical != null && physical.set == APP_SCAN_MAC_VIRTUAL && physical.code == (int)kVK_ANSI_D);
 	// The B key sits at virtual keycode 11, even when the layout types another character.
 	sendKey(native, 11, "x");
 	physical = receiver.physical;
-	assert(receiver.calls == 3 && receiver.last == APP_KEY_B && physical != null && physical.code == 11);
+	Expect.isTrue(receiver.calls == 3 && receiver.last == APP_KEY_B && physical != null && physical.code == 11);
 	sendKey(native, 11, "x", NSEventTypeKeyUp);
-	assert(receiver.calls == 4 && receiver.action == APP_KEY_RELEASED);
+	Expect.isTrue(receiver.calls == 4 && receiver.action == APP_KEY_RELEASED);
 	sendKey(native, kVK_RightControl, "", NSEventTypeFlagsChanged, (unsigned long)NX_DEVICERCTLKEYMASK | (unsigned long)NSEventModifierFlagControl);
-	assert(receiver.calls == 5 && receiver.action == APP_KEY_PRESSED);
+	Expect.isTrue(receiver.calls == 5 && receiver.action == APP_KEY_PRESSED);
 	sendKey(native, kVK_RightControl, "", NSEventTypeFlagsChanged);
-	assert(receiver.calls == 6 && receiver.action == APP_KEY_RELEASED);
-	assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(receiver.calls == 6 && receiver.action == APP_KEY_RELEASED);
+	Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 	sendKey(native, kVK_ANSI_A, "a");
-	assert(receiver.calls == 6);
+	Expect.isTrue(receiver.calls == 6);
 	var next = CallbackScope();
 	window.onKey(receiver, next);
-	assert(window.close() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(next.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(window.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(next.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 	other.close();
-	assert(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
 	return 0;
 }

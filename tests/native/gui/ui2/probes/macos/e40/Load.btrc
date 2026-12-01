@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.UI.Native;
 import Library.Interop.Callback;
 import Library.System.Concurrency.NativeWorker;
@@ -14,7 +15,6 @@ import Library.GPU.GPUSurfaceRenderer;
 import Library.UI.Native.MacOS.MacOSApplication;
 
 import ./Host.btrc;
-#include <assert.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -51,14 +51,14 @@ class E40LoadProducer implements INativeWorkerBody {
 class E40LoadReceiver implements IApplicationPublicationHandler, IWindowKeyHandler, IWindowCloseRequestHandler, ISliderControlEventHandler, ISelectionControlEventHandler, IViewPointerHandler {
 	public E40LoadProducer? producer;
 	public int closes = 0;
-	public void sliderEvent(SliderControlEvent event) { assert(event.context.origin == CONTROL_ORIGIN_USER && event.input == SLIDER_INPUT_ABSOLUTE_POINTER); e40TrackingSemantic((int)event.phase, event.context.generation, event.context.interaction, event.context.sequence, event.context.modelRevision, event.value); }
+	public void sliderEvent(SliderControlEvent event) { Expect.isTrue(event.context.origin == CONTROL_ORIGIN_USER && event.input == SLIDER_INPUT_ABSOLUTE_POINTER); e40TrackingSemantic((int)event.phase, event.context.generation, event.context.interaction, event.context.sequence, event.context.modelRevision, event.value); }
 
 	public void selectionEvent(SelectionControlEvent event) {
-		assert(event.context.origin == CONTROL_ORIGIN_USER);
+		Expect.isTrue(event.context.origin == CONTROL_ORIGIN_USER);
 		string? key = event.phase == CONTROL_PHASE_COMMIT ? event.acceptedKey : event.candidateKey;
 		int candidate = -1;
 		for (int index = 0; index <= 20; index++) { if (key == f"item-{index}") { candidate = index; break; } }
-		assert(candidate >= 0);
+		Expect.isTrue(candidate >= 0);
 		e40TrackingSemantic((int)event.phase, event.context.generation, event.context.interaction, event.context.sequence, event.context.modelRevision, (double)candidate);
 	}
 
@@ -66,7 +66,7 @@ class E40LoadReceiver implements IApplicationPublicationHandler, IWindowKeyHandl
 
 	public void deliver(ApplicationPublication publication) {
 		unsigned long long began = e40LoadNow();
-		assert(publication.generation == 1LL && publication.sequence == publication.payload);
+		Expect.isTrue(publication.generation == 1LL && publication.sequence == publication.payload);
 		e40LoadDeliver(1, publication.sequence);
 		var producer = self.producer; if (producer == null) { throw "Load producer is absent"; }
 		producer.ready.store(true, MemoryOrder.RELEASE); e40LoadHandler(1, began);
@@ -78,7 +78,7 @@ class E40LoadReceiver implements IApplicationPublicationHandler, IWindowKeyHandl
 
 	public void closeRequested(IWindowCloseTransaction transaction) {
 		unsigned long long began = e40LoadNow(); e40LoadDeliver(7, 1LL); self.closes++;
-		assert(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 1LL).data.Applied.state == WINDOW_CLOSE_CANCELLED); e40LoadHandler(7, began);
+		Expect.isTrue(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 1LL).data.Applied.state == WINDOW_CLOSE_CANCELLED); e40LoadHandler(7, began);
 	}
 }
 class E40LoadWork implements IApplicationWork {
@@ -95,7 +95,7 @@ class E40LoadWork implements IApplicationWork {
 		try {
 			if (self._kind == 3) { self._application.post(self); }
 			else if (self._kind == 4) { self._application.postAfter(delay, self); }
-			else { assert(self._application.schedule(self, delay, WORK_SUSPENSION_DEFER, 0LL) != null); }
+			else { Expect.isTrue(self._application.schedule(self, delay, WORK_SUSPENSION_DEFER, 0LL) != null); }
 		} catch (string error) { e40LoadReject(self._kind, next); throw error; }
 		self._sequence = next;
 	}
@@ -139,19 +139,19 @@ class E40LoadRun implements IApplicationWork {
 		if (self._stage == 0) {
 			if (now >= self._deadline) { e40LoadDeadline("setup-or-close"); }
 			bool first = self._first.poll(); bool second = self._second.poll();
-			assert(self._first.error().isEmpty() && self._second.error().isEmpty());
+			Expect.isTrue(self._first.error().isEmpty() && self._second.error().isEmpty());
 			if (first && second && e40LoadReady()) {
 				GPUDevice firstDevice = self._first.frameRenderer().device();
 				GPUDevice secondDevice = self._second.frameRenderer().device();
 				e40LoadObserveSurfaces(firstDevice.backend().toString(), firstDevice.name(), secondDevice.backend().toString(), secondDevice.name());
 				self._deadline = e40LoadBegin() + (self._trial == 0 ? 600000000000ULL : 10000000000ULL);
 				self._timer.arm(); self._immediate.arm(); self._delayed.arm();
-				assert(self._worker.start(self._producer) == NATIVE_WORKER_STARTED); self._stage = 1; e40TrackingStart();
+				Expect.isTrue(self._worker.start(self._producer) == NATIVE_WORKER_STARTED); self._stage = 1; e40TrackingStart();
 			}
 		}
 		if (self._stage == 1 || self._stage == 2) {
 			self.frame(self._first, 0, true); self.frame(self._second, 1, true);
-			if (self._stage == 1 && now >= self._deadline) { assert(e40TrackingDone()); e40LoadPushClose(); self._stage = 2; self._deadline = now + 5000000000ULL; }
+			if (self._stage == 1 && now >= self._deadline) { Expect.isTrue(e40TrackingDone()); e40LoadPushClose(); self._stage = 2; self._deadline = now + 5000000000ULL; }
 			if (self._stage == 2) {
 				if (now >= self._deadline) { e40LoadDeadline("setup-or-close"); }
 				if (self._receiver.closes == 1) {
@@ -164,16 +164,16 @@ class E40LoadRun implements IApplicationWork {
 			if (now >= self._deadline) { e40LoadDeadline("drain"); }
 			self.frame(self._first, 0, false); self.frame(self._second, 1, false);
 			if (self._producer.done.load(MemoryOrder.ACQUIRE) && !self.pending()) {
-				assert(self._worker.join() && !self._worker.workerFailed() && self._producer.failure == 0);
+				Expect.isTrue(self._worker.join() && !self._worker.workerFailed() && self._producer.failure == 0);
 				e40LoadReport(self._hosted); self._receiver.producer = null; self._application.requestQuit(); return;
 			}
 		}
-		assert(self._application.schedule(self, 0.005, WORK_SUSPENSION_DEFER, 0LL) != null);
+		Expect.isTrue(self._application.schedule(self, 0.005, WORK_SUSPENSION_DEFER, 0LL) != null);
 	}
 }
 int main(int argc, char** argv) {
-	assert(argc == 4); e40LoadRequireHosted(); int trial = e40LoadTrial(argv[2]);
-	bool hosted = strcmp(argv[1], "host") == 0; assert(hosted || strcmp(argv[1], "desktop") == 0);
+	Expect.isTrue(argc == 4); e40LoadRequireHosted(); int trial = e40LoadTrial(argv[2]);
+	bool hosted = strcmp(argv[1], "host") == 0; Expect.isTrue(hosted || strcmp(argv[1], "desktop") == 0);
 	var application = MacOSApplication(256); var first = application.createWindow("E40 load first", 320.0, 200.0); var second = application.createWindow("E40 load second", 320.0, 200.0);
 	var firstView = application.createGPUView(false); var secondView = application.createGPUView(false);
 	var root = application.createContainer(); root.attach(firstView); firstView.arrange(0.0, 50.0, 320.0, 140.0);
@@ -196,8 +196,8 @@ int main(int argc, char** argv) {
 	if (hosted) {
 		var host = E40ApplicationHost(); var hostOwner = CallbackScope(); var attachment = application.attachHost(host, hostOwner);
 		host.attachment = attachment;
-		e40LoadRunHost(); assert(application.close() == CALLBACK_CANCELLATION_COMPLETE); assert(hostOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE); host.close();
+		e40LoadRunHost(); Expect.isTrue(application.close() == CALLBACK_CANCELLATION_COMPLETE); Expect.isTrue(hostOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE); host.close();
 	} else { application.run(); }
-	assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE && application.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE && application.close() == CALLBACK_CANCELLATION_COMPLETE);
 	e40LoadCleanup(); print(trial == 0 ? "PASS: E40 macOS 600-second declared load" : "PASS: E40 macOS native tracking load"); return 0;
 }

@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.UI.Native;
 import Library.UI.Native.IGPUView;
 import Library.UI.Native.IApplication;
@@ -11,7 +12,6 @@ import Library.GPU.GPUTexture;
 import Library.Interop.Callback;
 
 import ./ChildShaders.btrc;
-#include <assert.h>
 
 /* The product-facing path has no AppKit/Metal imports or manual event pump.
  * Stage 0 clears, resizes and draws through a view pipeline; stage 1 closes
@@ -35,26 +35,26 @@ class PortableGPUJourney implements IApplicationWork {
 	}
 
 	public void run() {
-		assert(self._deadline.elapsed() < 10.0f);
+		Expect.isTrue(self._deadline.elapsed() < 10.0f);
 		if (self._step == 3) {
 			var closing = self.view.pollClose();
-			assert(closing == CALLBACK_CANCELLATION_PENDING || closing == CALLBACK_CANCELLATION_COMPLETE);
+			Expect.isTrue(closing == CALLBACK_CANCELLATION_PENDING || closing == CALLBACK_CANCELLATION_COMPLETE);
 			GUI.requestQuit();
 			self.done = true;
 			return;
 		}
 		bool ready = self.view.poll();
-		assert(self.view.error().isEmpty());
+		Expect.isTrue(self.view.error().isEmpty());
 		if (ready) {
 			if (self._readback == null) {
 				self.view.setVisible(false);
-				assert(self.view.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_EMPTY);
+				Expect.isTrue(self.view.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_EMPTY);
 				self.view.setVisible(true);
-				assert(self.view.beginFrame(0.0, 0.5, 1.0) == GPU_SURFACE_FRAME_READY);
+				Expect.isTrue(self.view.beginFrame(0.0, 0.5, 1.0) == GPU_SURFACE_FRAME_READY);
 				if (self._step == 2) { self.drawQuads(); }
 				var readback = self.view.readback();
 				self._readback = readback;
-				assert(readback.submit());
+				Expect.isTrue(readback.submit());
 				if (self.stage == 1) { self.beginClose(); return; }
 			}
 			var readback = self._readback;
@@ -63,24 +63,24 @@ class PortableGPUJourney implements IApplicationWork {
 			if (readback.state() == GPU_READBACK_READY) {
 				var pixels = readback.takeImage();
 				var renderer = self.view.frameRenderer();
-				assert(pixels.width == renderer.width() && pixels.height == renderer.height());
-				assert(pixels.width >= (self._step == 0 ? 320 : 440));
+				Expect.isTrue(pixels.width == renderer.width() && pixels.height == renderer.height());
+				Expect.isTrue(pixels.width >= (self._step == 0 ? 320 : 440));
 				var corner = pixels.pixel(0, 0);
 				bool cleared = corner.red == 0 && corner.green >= 127 && corner.green <= 128 && corner.blue == 255 && corner.alpha == 255;
 				if (self._step == 0) {
-					assert(cleared);
+					Expect.isTrue(cleared);
 					self.window.setContentSize(480.0, 300.0);
 					self.view.arrange(20.0, 60.0, 440.0, 220.0);
 					self._readback = null;
 					self._step = 1;
 				} else if (self._step == 1) {
-					assert(cleared);
+					Expect.isTrue(cleared);
 					self._readback = null;
 					self._step = 2;
 				} else {
 					var left = pixels.pixel(pixels.width / 4, pixels.height / 2);
 					var right = pixels.pixel(pixels.width * 3 / 4, pixels.height / 2);
-					assert(left == RGBA(255, 0, 0) && right == RGBA(0, 255, 0));
+					Expect.isTrue(left == RGBA(255, 0, 0) && right == RGBA(0, 255, 0));
 					/* The texture is the program's: it closes before the view closes its device. */
 					self.close();
 					GUI.requestQuit(); self.done = true; return;
@@ -109,11 +109,11 @@ class PortableGPUJourney implements IApplicationWork {
 
 	private void beginClose() {
 		var closing = self.window.close();
-		assert(closing == CALLBACK_CANCELLATION_PENDING || closing == CALLBACK_CANCELLATION_COMPLETE);
-		assert(!self.window.isOpen() && !self.root.isOpen() && !self.view.isOpen());
+		Expect.isTrue(closing == CALLBACK_CANCELLATION_PENDING || closing == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(!self.window.isOpen() && !self.root.isOpen() && !self.view.isOpen());
 		bool rejected = false;
 		try { self.view.frameRenderer(); } catch (string error) { rejected = true; }
-		assert(rejected);
+		Expect.isTrue(rejected);
 		self._step = 3;
 		GUI.postAfter(0.001, self);
 	}
@@ -135,17 +135,17 @@ int main() {
 		window.attachRoot(root);
 		field.arrange(20.0, 12.0, 320.0, 28.0);
 		view.arrange(20.0, 60.0, 320.0, 160.0);
-		assert(view.pollClose() == CALLBACK_CANCELLATION_NOT_REQUESTED);
+		Expect.isTrue(view.pollClose() == CALLBACK_CANCELLATION_NOT_REQUESTED);
 		bool rejected = false;
 		try { view.close(); } catch (string error) { rejected = true; }
-		assert(rejected && view.isOpen());
+		Expect.isTrue(rejected && view.isOpen());
 		window.show();
 		var journey = PortableGPUJourney(view, window, root, stage);
 		GUI.post(journey);
 		GUI.run();
-		assert(journey.done && view.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(!field.isOpen() && root.childCount() == 0);
-		assert(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(journey.done && view.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(!field.isOpen() && root.childCount() == 0);
+		Expect.isTrue(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 	print("PASS: portable GPU view renders, resizes, draws and drains through native application shutdown");
 	return 0;

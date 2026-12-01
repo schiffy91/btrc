@@ -1,4 +1,5 @@
-#include <assert.h>
+
+import Library.Testing.Expect;
 
 int main(int argc, char** argv) {
 	if (argc != 2) { return 2; }
@@ -10,17 +11,17 @@ int main(int argc, char** argv) {
 	int cases = 0;
 	while (fread(header, (size_t)1, (size_t)2, file) == (size_t)2) {
 		int length = (int)header[0] * 256 + (int)header[1];
-		assert(length <= 4096);
-		assert(fread(text, (size_t)1, (size_t)length, file) == (size_t)length);
-		assert(fread(expected, (size_t)1, (size_t)(length + 1), file) == (size_t)(length + 1));
+		Expect.isTrue(length <= 4096);
+		Expect.isTrue(fread(text, (size_t)1, (size_t)length, file) == (size_t)length);
+		Expect.isTrue(fread(expected, (size_t)1, (size_t)(length + 1), file) == (size_t)(length + 1));
 		BtrcGraphemes clusters = {};
-		assert((int)btrcGraphemeBoundaries((char*)text, (size_t)length, &clusters) == 0);
+		Expect.isTrue((int)btrcGraphemeBoundaries((char*)text, (size_t)length, &clusters) == 0);
 		int index = 0;
 		int previous = 0;
 		int next = 0;
 		for (int at = 0; at <= length; at++) {
 			if (expected[at] != 0) {
-				assert((size_t)index <= clusters.count && clusters.byteOffsets[index] == (uint)at);
+				Expect.isTrue((size_t)index <= clusters.count && clusters.byteOffsets[index] == (uint)at);
 				index++;
 				previous = at;
 			}
@@ -28,20 +29,20 @@ int main(int argc, char** argv) {
 				next = at;
 				while (next < length && expected[next] == 0) { next++; }
 			}
-			assert(btrcGraphemeFloor(&clusters, (size_t)at) == (uint)previous);
-			assert(btrcGraphemeCeil(&clusters, (size_t)at) == (uint)next);
+			Expect.isTrue(btrcGraphemeFloor(&clusters, (size_t)at) == (uint)previous);
+			Expect.isTrue(btrcGraphemeCeil(&clusters, (size_t)at) == (uint)next);
 		}
-		assert((size_t)(index - 1) == clusters.count);
-		assert(btrcGraphemeFloor(&clusters, (size_t)(length + 9)) == (uint)length);
+		Expect.isTrue((size_t)(index - 1) == clusters.count);
+		Expect.isTrue(btrcGraphemeFloor(&clusters, (size_t)(length + 9)) == (uint)length);
 		btrcGraphemeDestroy(&clusters);
 		cases++;
 	}
-	assert(!ferror(file));
+	Expect.isTrue(!ferror(file));
 	fclose(file);
-	assert(cases == 767);
+	Expect.isTrue(cases == 767);
 	BtrcGraphemes denied = {};
 	char invalid[3] = {(char)0xed, (char)0xa0, (char)0x80};
-	assert((int)btrcGraphemeBoundaries(invalid, (size_t)3, &denied) == 1);
+	Expect.isTrue((int)btrcGraphemeBoundaries(invalid, (size_t)3, &denied) == 1);
 	btrcGraphemeDestroy(&denied);
 	return 0;
 }

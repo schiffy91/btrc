@@ -1,9 +1,9 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.MacOS.MacOSApplication;
 
-#include <assert.h>
 
 class ExistingApplicationDelegate implements IAppKitApplicationEvents {
 	public unsigned long applicationShouldTerminate(NSApplication application) { return NSTerminateCancel; }
@@ -15,7 +15,7 @@ class AttachedApplicationHost implements IApplicationHost {
 
 	public bool requestTurn() { self.wakes.fetchAdd(1, MemoryOrder.ACQ_REL); return true; }
 
-	public void scheduleTurn(unsigned long long deadline) { assert(NSThread.isMainThread()); self.deadline = deadline; }
+	public void scheduleTurn(unsigned long long deadline) { Expect.isTrue(NSThread.isMainThread()); self.deadline = deadline; }
 }
 class HostedApplicationWork implements IApplicationWork {
 	public MacOSApplication application;
@@ -23,44 +23,44 @@ class HostedApplicationWork implements IApplicationWork {
 	public int value;
 	public HostedApplicationWork(MacOSApplication application, Vector<int> trace, int value) { self.application = application; self.trace = trace; self.value = value; }
 
-	public void run() { assert(NSThread.isMainThread()); self.trace.push(self.value); if (self.value == 4) { self.application.requestQuit(); } }
+	public void run() { Expect.isTrue(NSThread.isMainThread()); self.trace.push(self.value); if (self.value == 4) { self.application.requestQuit(); } }
 }
 void verifyAcceptanceCycle() {
 	var native = NSApplication.sharedApplication(); var delegateScope = CallbackScope();
-	native.setDelegate(ExistingApplicationDelegate(), delegateScope); var original = btrcUI2ApplicationDelegate(); assert(original != (uintptr_t)0);
-	var application = MacOSApplication(4); assert(btrcUI2ApplicationDelegate() == original);
+	native.setDelegate(ExistingApplicationDelegate(), delegateScope); var original = btrcUI2ApplicationDelegate(); Expect.isTrue(original != (uintptr_t)0);
+	var application = MacOSApplication(4); Expect.isTrue(btrcUI2ApplicationDelegate() == original);
 	var host = AttachedApplicationHost(); var owner = CallbackScope(); var attachment = application.attachHost(host, owner);
-	assert(application.isRunning());
-	assert(btrcUI2ApplicationDelegate() == original);
-	bool secondThrew = false; try { application.attachHost(host, owner); } catch (string error) { secondThrew = !error.isEmpty(); } assert(secondThrew);
-	bool nested = false; try { application.run(); } catch (string error) { nested = true; } assert(nested);
+	Expect.isTrue(application.isRunning());
+	Expect.isTrue(btrcUI2ApplicationDelegate() == original);
+	bool secondThrew = false; try { application.attachHost(host, owner); } catch (string error) { secondThrew = !error.isEmpty(); } Expect.isTrue(secondThrew);
+	bool nested = false; try { application.run(); } catch (string error) { nested = true; } Expect.isTrue(nested);
 	Vector<int> trace = [];
 	var cancelled = application.schedule(HostedApplicationWork(application, trace, 1), 0.0, WORK_SUSPENSION_CANCEL, 0LL);
 	var deferred = application.schedule(HostedApplicationWork(application, trace, 2), 0.0, WORK_SUSPENSION_DEFER, 0LL);
 	var replaced = application.schedule(HostedApplicationWork(application, trace, 3), 0.0, WORK_SUSPENSION_REPLACE, 7LL);
 	attachment.transition(APPLICATION_ACTIVITY_SUSPENDED);
 	var suspendedWindow = application.createWindow("created while suspended", 100.0, 100.0);
-	assert(suspendedWindow.state().applicationActivity == APPLICATION_ACTIVITY_SUSPENDED && !suspendedWindow.state().presentable);
-	assert(application.schedule(HostedApplicationWork(application, trace, 4), 0.0, WORK_SUSPENSION_REPLACE, 7LL) != null && replaced != null && !replaced.isOpen());
-	attachment.serviceTurn(); assert(trace.isEmpty() && host.deadline == 0ULL);
-	assert(cancelled != null && cancelled.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && replaced != null && replaced.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(suspendedWindow.state().applicationActivity == APPLICATION_ACTIVITY_SUSPENDED && !suspendedWindow.state().presentable);
+	Expect.isTrue(application.schedule(HostedApplicationWork(application, trace, 4), 0.0, WORK_SUSPENSION_REPLACE, 7LL) != null && replaced != null && !replaced.isOpen());
+	attachment.serviceTurn(); Expect.isTrue(trace.isEmpty() && host.deadline == 0ULL);
+	Expect.isTrue(cancelled != null && cancelled.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && replaced != null && replaced.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
 	attachment.transition(APPLICATION_ACTIVITY_ACTIVE);
-	assert(suspendedWindow.state().applicationActivity == APPLICATION_ACTIVITY_ACTIVE); attachment.serviceTurn();
-	assert(trace.length == 2 && trace.get(0) == 2 && trace.get(1) == 4);
-	assert(attachment.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && !application.isRunning());
-	assert(deferred != null && deferred.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(btrcUI2ApplicationDelegate() == original);
+	Expect.isTrue(suspendedWindow.state().applicationActivity == APPLICATION_ACTIVITY_ACTIVE); attachment.serviceTurn();
+	Expect.isTrue(trace.length == 2 && trace.get(0) == 2 && trace.get(1) == 4);
+	Expect.isTrue(attachment.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && !application.isRunning());
+	Expect.isTrue(deferred != null && deferred.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(btrcUI2ApplicationDelegate() == original);
 	var direct = MacOSApplication(1); var directOwner = CallbackScope(); var directAttachment = direct.attachHost(host, directOwner);
-	assert(direct.close() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(!direct.isRunning() && directAttachment.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(directOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && btrcUI2ApplicationDelegate() == original);
-	assert(delegateScope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(direct.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(!direct.isRunning() && directAttachment.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(directOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && btrcUI2ApplicationDelegate() == original);
+	Expect.isTrue(delegateScope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 }
 
 int main() {
 	int completed = 0;
 	for (int cycle = 0; cycle < 100; cycle++) { verifyAcceptanceCycle(); completed++; }
-	assert(completed == 100);
+	Expect.isTrue(completed == 100);
 	print("UI2 acceptance UI2MacOSApplicationHost cycles=100");
 	print("PASS: UI2 macOS host attachment preserves delegate and drains application work"); return 0;
 }

@@ -1,9 +1,9 @@
+import Library.Testing.Expect;
 import Library.Core.Time.Timer;
 import Library.Media.Audio;
 import Library.Media.Audio.AudioDevice;
 import Library.Media.Audio.RealtimeAudio;
 
-#include <assert.h>
 
 struct NativeAudioProbe {
 	Atomic<uint>* calls;
@@ -31,14 +31,14 @@ int main(int argc, char** argv) {
 	if (!opened.succeeded()) { print(opened.message()); return 1; }
 	var provider = opened.provider();
 	var listed = provider.inventory();
-	assert(listed.succeeded());
+	Expect.isTrue(listed.succeeded());
 	var inventory = listed.inventory();
 	AudioDeviceDescriptor? output = inventory.defaultOutput();
 	AudioDeviceDescriptor? input = inventory.defaultInput();
 	for (int i = 0; i < inventory.length; i++) {
 		var row = inventory.at(i);
-		assert(!row.name().isEmpty() && !row.id().isEmpty());
-		if (i > 0) { assert(inventory.at(i - 1).id() < row.id()); }
+		Expect.isTrue(!row.name().isEmpty() && !row.id().isEmpty());
+		if (i > 0) { Expect.isTrue(inventory.at(i - 1).id() < row.id()); }
 		if (output == null && row.hasOutput()) { output = row; }
 		if (input == null && row.hasInput()) { input = row; }
 	}
@@ -58,18 +58,18 @@ int main(int argc, char** argv) {
 	struct NativeAudioProbe context = {&calls, &failed, duplex ? 1 : 0, frames};
 	var program = RealtimeAudioProgram(inspectNativePeriod, &context);
 	var stale = DuplexAudioOpenRequest.outputOnly(inventory.generation() + 1ULL, output.id(), channels, stream);
-	assert(provider.openDuplex(stale, program).status() == AUDIO_DEVICE_STALE_INVENTORY);
+	Expect.isTrue(provider.openDuplex(stale, program).status() == AUDIO_DEVICE_STALE_INVENTORY);
 	var result = provider.openDuplex(request, program);
 	if (!result.succeeded()) { print(result.message()); return 1; }
 	var session = result.session();
-	assert(provider.close() == AUDIO_DEVICE_BUSY);
-	assert(session.start() == AUDIO_DEVICE_OK && session.streamEpoch() != 0ULL);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_BUSY);
+	Expect.isTrue(session.start() == AUDIO_DEVICE_OK && session.streamEpoch() != 0ULL);
 	for (int i = 0; i < 200 && calls.load(MemoryOrder.ACQUIRE) < 3u; i++) { Timer.sleepMillis(10); }
-	assert(session.suspend() == AUDIO_DEVICE_OK && session.drain() == AUDIO_DEVICE_OK);
+	Expect.isTrue(session.suspend() == AUDIO_DEVICE_OK && session.drain() == AUDIO_DEVICE_OK);
 	uint drained = calls.load(MemoryOrder.ACQUIRE);
 	Timer.sleepMillis(20);
-	assert(drained >= 3u && calls.load(MemoryOrder.ACQUIRE) == drained && failed.load(MemoryOrder.ACQUIRE) == 0u);
-	assert(session.close() == AUDIO_DEVICE_OK && provider.close() == AUDIO_DEVICE_OK);
+	Expect.isTrue(drained >= 3u && calls.load(MemoryOrder.ACQUIRE) == drained && failed.load(MemoryOrder.ACQUIRE) == 0u);
+	Expect.isTrue(session.close() == AUDIO_DEVICE_OK && provider.close() == AUDIO_DEVICE_OK);
 	print("PASS native audio callbacks and drain");
 	return 0;
 }

@@ -1,6 +1,6 @@
+import Library.Testing.Expect;
 import Library.System.Concurrency;
 
-#include <assert.h>
 
 class FailingWork extends BackgroundJobWork {
 	public FailingWork() {}
@@ -12,9 +12,9 @@ BackgroundJobCompletionKind finish(BackgroundJobWork work, BackgroundJobCancella
 
 int main() {
 	BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 1);
-	assert(opened.executor != null);
+	Expect.isTrue(opened.executor != null);
 	BackgroundJobExecutor executor = opened.executor;
-	assert(executor.submit(BackgroundJobGeneration(1ULL), FailingWork(), finish).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(executor.submit(BackgroundJobGeneration(1ULL), FailingWork(), finish).kind == BACKGROUND_JOB_SUBMITTED);
 	executor.close(BACKGROUND_JOBS_DRAIN);
 	return 2;
 }

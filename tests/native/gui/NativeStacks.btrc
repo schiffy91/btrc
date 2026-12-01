@@ -1,15 +1,15 @@
+import Library.Testing.Expect;
 import Library.UI.Native;
 import Library.UI.Native.IStack;
 import Library.UI.Native.IView;
 import Library.UI.Native.GUICaptureLayer;
 
-#include <assert.h>
 
 int main() {
 	GUI.initialize();
 	bool rejected = false;
 	try { GUI.createRow(-1.0); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 	var window = GUI.createWindow("Recursive native layout", 480.0, 280.0);
 	var column = GUI.createColumn(12.0);
 	var row = GUI.createRow(8.0);
@@ -35,37 +35,37 @@ int main() {
 		column.layout();
 		StackProbe.verifyLayout(width);
 		StackProbe.verifyEditing();
-		assert(column.childAt(0) == field && row.childAt(0) == apply);
+		Expect.isTrue(column.childAt(0) == field && row.childAt(0) == apply);
 	}
 	StackProbe.undoEditing();
 	Vector<GUICaptureLayer> layers = [];
 	var capture = GUI.capture(column, layers);
-	assert(capture.width >= 480 && capture.width % 480 == 0 && capture.width / 480 == capture.height / 320);
+	Expect.isTrue(capture.width >= 480 && capture.width % 480 == 0 && capture.width / 480 == capture.height / 320);
 	row.setAlignment(STACK_ALIGN_CENTER);
-	assert(row.alignment() == STACK_ALIGN_CENTER);
+	Expect.isTrue(row.alignment() == STACK_ALIGN_CENTER);
 	row.setAlignment(STACK_ALIGN_END);
-	assert(row.alignment() == STACK_ALIGN_END);
+	Expect.isTrue(row.alignment() == STACK_ALIGN_END);
 	row.setAlignment(STACK_ALIGN_START);
 	cancel.setVisible(false);
 	column.layout();
 	StackProbe.verifyHiddenButton();
 	cancel.setVisible(true);
 	var detached = row.detach(cancel);
-	assert(detached == cancel && detached.isOpen() && row.childCount() == 1);
+	Expect.isTrue(detached == cancel && detached.isOpen() && row.childCount() == 1);
 	StackProbe.verifyDetachedButton();
 	row.attach(detached);
 	column.layout();
 	StackProbe.verifyLayout(480.0);
 	rejected = false;
 	try { row.attach(column); } catch (string error) { rejected = true; }
-	assert(rejected && row.childCount() == 2);
+	Expect.isTrue(rejected && row.childCount() == 2);
 	rejected = false;
 	try { column.setPadding(0.0, -1.0, 0.0, 0.0); } catch (string error) { rejected = true; }
-	assert(rejected && column.isOpen());
+	Expect.isTrue(rejected && column.isOpen());
 	window.close();
-	assert(!column.isOpen() && !row.isOpen() && !field.isOpen() && !apply.isOpen());
-	assert(column.childCount() == 0 && row.childCount() == 0);
-	assert(StackProbe.remainingViews() == 0L);
+	Expect.isTrue(!column.isOpen() && !row.isOpen() && !field.isOpen() && !apply.isOpen());
+	Expect.isTrue(column.childCount() == 0 && row.childCount() == 0);
+	Expect.isTrue(StackProbe.remainingViews() == 0L);
 	GUI.close();
 	StackProbe.reset();
 	print("PASS: recursive native layout preserves editing and undo across resize");

@@ -1,10 +1,10 @@
+import Library.Testing.Expect;
 import Library.System.FileSystem.IO;
 import Library.Core.Text.Strings;
 
 import ../../../../src/compiler/btrc/syntax/Tokens.btrc;
 import ../../../../src/compiler/btrc/syntax/Grammar.btrc;
 import ../../../../src/compiler/btrc/lexer/Lexer.btrc;
-#include <assert.h>
 
 int main(int argc, char** argv) {
 	if (argc == 1) {
@@ -13,35 +13,35 @@ int main(int argc, char** argv) {
 		vocabulary.addOperator("<", "SHORT");
 		var grammar = GrammarInfo(vocabulary);
 		var first = Lexer("<=<", grammar).tokenize();
-		assert(first.length == 3);
-		assert(first.get(0).type == "FIRST");
-		assert(first.get(1).type == "SHORT");
+		Expect.isTrue(first.length == 3);
+		Expect.isTrue(first.get(0).type == "FIRST");
+		Expect.isTrue(first.get(1).type == "SHORT");
 		string identity = vocabulary.cacheIdentity();
 		vocabulary.addOperator("<=", "REPLACED");
 		vocabulary.addOperator("<<<", "LATER");
-		assert(identity != vocabulary.cacheIdentity());
+		Expect.isTrue(identity != vocabulary.cacheIdentity());
 		var second = Lexer("<= <<<", grammar).tokenize();
-		assert(second.length == 5);
-		assert(second.get(0).type == "REPLACED");
+		Expect.isTrue(second.length == 5);
+		Expect.isTrue(second.get(0).type == "REPLACED");
 		for (int index = 1; index < 4; index++) {
-			assert(second.get(index).type == "SHORT");
+			Expect.isTrue(second.get(index).type == "SHORT");
 		}
 		var other = TokenVocabulary();
 		other.addOperator("<<<", "INDEPENDENT");
 		var third = Lexer("<<<", GrammarInfo(other)).tokenize();
-		assert(third.length == 2);
-		assert(third.get(0).type == "INDEPENDENT");
+		Expect.isTrue(third.length == 2);
+		Expect.isTrue(third.get(0).type == "INDEPENDENT");
 		/* Returned identities remain valid across mutations and owner teardown. */
 		string oldIdentity = vocabulary.cacheIdentity();
-		assert(oldIdentity == vocabulary.cacheIdentity());
+		Expect.isTrue(oldIdentity == vocabulary.cacheIdentity());
 		vocabulary.addKeyword("word", "KEYWORD");
 		string keywordIdentity = vocabulary.cacheIdentity();
-		assert(oldIdentity != keywordIdentity);
+		Expect.isTrue(oldIdentity != keywordIdentity);
 		vocabulary.addAnnotation("tag", "ANNOTATION");
 		string annotationIdentity = vocabulary.cacheIdentity();
-		assert(keywordIdentity != annotationIdentity);
+		Expect.isTrue(keywordIdentity != annotationIdentity);
 		vocabulary.addAnnotation("tag", "REPLACED");
-		assert(annotationIdentity != vocabulary.cacheIdentity());
+		Expect.isTrue(annotationIdentity != vocabulary.cacheIdentity());
 		string retainedIdentity = "";
 		{
 			var temporary = TokenVocabulary();
@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
 		}
 		var equivalent = TokenVocabulary();
 		equivalent.addKeyword("word", "KEYWORD");
-		assert(retainedIdentity == equivalent.cacheIdentity());
+		Expect.isTrue(retainedIdentity == equivalent.cacheIdentity());
 		print("PASS: mutable vocabulary preserves priority and isolation");
 		return 0;
 	}

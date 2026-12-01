@@ -1,3 +1,5 @@
+import Library.Testing.Expect;
+
 import ../../../../src/compiler/btrc/ir/gpu/Catalog.btrc;
 
 class GpuCatalogProbe {
@@ -12,26 +14,26 @@ class GpuCatalogProbe {
 int main() {
 	var first = GpuType.arrayOf(GpuType.arrayOf(GpuType.vectorOf("f32", 3), 4), 2);
 	var equal = GpuType.arrayOf(GpuType.arrayOf(GpuType.vectorOf("f32", 3), 4), 2);
-	assert(first == equal);
-	assert(!(first != equal));
-	assert(first != GpuType.arrayOf(GpuType.arrayOf(GpuType.vectorOf("f32", 4), 4), 2));
-	assert(first != GpuType.arrayOf(GpuType.arrayOf(GpuType.vectorOf("f32", 3), 5), 2));
-	assert(GpuType.structOf("Vertex") == GpuType.structOf("Vertex"));
-	assert(GpuType.structOf("Vertex") != GpuType.structOf("Uniform"));
-	assert(GpuType.atomicOf("u32") != GpuType.uintType());
-	assert(GpuType.matrixOf(4) != GpuType("matrix", "f32", 4, 3));
+	Expect.isTrue(first == equal);
+	Expect.isTrue(!(first != equal));
+	Expect.isTrue(first != GpuType.arrayOf(GpuType.arrayOf(GpuType.vectorOf("f32", 4), 4), 2));
+	Expect.isTrue(first != GpuType.arrayOf(GpuType.arrayOf(GpuType.vectorOf("f32", 3), 5), 2));
+	Expect.isTrue(GpuType.structOf("Vertex") == GpuType.structOf("Vertex"));
+	Expect.isTrue(GpuType.structOf("Vertex") != GpuType.structOf("Uniform"));
+	Expect.isTrue(GpuType.atomicOf("u32") != GpuType.uintType());
+	Expect.isTrue(GpuType.matrixOf(4) != GpuType("matrix", "f32", 4, 3));
 
 	GpuType? absent = null;
 	GpuType? present = equal;
-	assert(absent == null && present != null);
-	assert(absent != present && present != absent);
-	assert(absent == absent && present == first);
+	Expect.isTrue(absent == null && present != null);
+	Expect.isTrue(absent != present && present != absent);
+	Expect.isTrue(absent == absent && present == first);
 	first.element = null;
-	assert(first != equal);
+	Expect.isTrue(first != equal);
 
 	var provider = GpuCatalogProbe();
-	assert(provider.matrix() == provider.matrix() && provider.calls == 2);
-	assert(provider.matrix() != GpuType.matrixOf(3) && provider.calls == 3);
+	Expect.isTrue(provider.matrix() == provider.matrix() && provider.calls == 2);
+	Expect.isTrue(provider.matrix() != GpuType.matrixOf(3) && provider.calls == 3);
 	print("PASS: GPU catalog equality");
 	return 0;
 }

@@ -1,7 +1,7 @@
+import Library.Testing.Expect;
 import Library.System.Concurrency.NativeWorker;
 import Library.UI.Native.MacOS.MacOSStack;
 
-#include <assert.h>
 #include <stdio.h>
 
 /* The body is retained through join. Only its native owner is released by the
@@ -10,10 +10,10 @@ class FinalReleaseWorker implements INativeWorkerBody {
 	private MacOSStack? _owner;
 	public FinalReleaseWorker(MacOSStack owner) { self._owner = owner; }
 
-	public void releaseOnMain() { assert(NSThread.isMainThread()); self._owner = null; }
+	public void releaseOnMain() { Expect.isTrue(NSThread.isMainThread()); self._owner = null; }
 
 	public int workLoop() {
-		assert(!NSThread.isMainThread());
+		Expect.isTrue(!NSThread.isMainThread());
 		if (self._owner != null) {
 			printf("UI2 final release worker entered\n"); fflush(stdout);
 			self._owner = null;
@@ -32,11 +32,11 @@ int main() {
 	/* Prove ordinary final release and the native worker itself before the
 	 * fatal subprocess case. No explicit close or synthetic abort on that path. */
 	var control = makeOwner(); control.releaseOnMain();
-	var controlWorker = NativeWorker(); assert(controlWorker.start(control) == NATIVE_WORKER_STARTED);
-	assert(controlWorker.join() && !controlWorker.workerFailed());
+	var controlWorker = NativeWorker(); Expect.isTrue(controlWorker.start(control) == NATIVE_WORKER_STARTED);
+	Expect.isTrue(controlWorker.join() && !controlWorker.workerFailed());
 	var body = makeOwner(); var worker = NativeWorker();
-	assert(worker.start(body) == NATIVE_WORKER_STARTED);
-	assert(worker.join());
+	Expect.isTrue(worker.start(body) == NATIVE_WORKER_STARTED);
+	Expect.isTrue(worker.join());
 	/* A contained destructor exception is also a failed fatal-policy oracle. */
 	return worker.workerFailed() ? 2 : 3;
 }

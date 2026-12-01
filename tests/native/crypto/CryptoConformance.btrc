@@ -4,6 +4,7 @@
  * over TCP, including a tampered frame, an unexpected identity and a peer
  * that speaks another protocol. */
 
+import Library.Testing.Expect;
 import Library.Core.Bytes.Base64;
 import Library.Crypto.Channel;
 import Library.Crypto.Keys.SigningKey;
@@ -14,7 +15,6 @@ import Library.Net.Sockets.IPv4Address;
 import Library.Net.Sockets.TCPListener;
 import Library.Net.Sockets.TCPStream;
 
-#include <assert.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -36,32 +36,30 @@ class CryptoConformance {
 	/* RFC 8032 section 7.1, tests 1 and 2. */
 	class void signatures() {
 		SigningKey first = SigningKey.fromSeed(CryptoConformance.hex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60"));
-		assert(first.publicKey().bytes() == CryptoConformance.hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"));
+		Expect.isTrue(first.publicKey().bytes() == CryptoConformance.hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"));
 		Bytes empty = Bytes();
 		Bytes signature = first.sign(empty);
-		assert(signature == CryptoConformance.hex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"));
-		assert(first.publicKey().verify(empty, signature));
-
+		Expect.isTrue(signature == CryptoConformance.hex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"));
+		Expect.isTrue(first.publicKey().verify(empty, signature));
 		SigningKey second = SigningKey.fromSeed(CryptoConformance.hex("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb"));
-		assert(second.publicKey().bytes() == CryptoConformance.hex("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"));
+		Expect.isTrue(second.publicKey().bytes() == CryptoConformance.hex("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"));
 		Bytes message = CryptoConformance.hex("72");
 		Bytes signedOnce = second.sign(message);
-		assert(signedOnce == CryptoConformance.hex("92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00"));
-		assert(second.publicKey().verify(message, signedOnce));
+		Expect.isTrue(signedOnce == CryptoConformance.hex("92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00"));
+		Expect.isTrue(second.publicKey().verify(message, signedOnce));
 
 		/* A changed message, a changed signature, another key, a short signature. */
-		assert(!second.publicKey().verify(CryptoConformance.hex("73"), signedOnce));
+		Expect.isTrue(!second.publicKey().verify(CryptoConformance.hex("73"), signedOnce));
 		Bytes altered = signedOnce.slice(0, 64);
 		altered.set(10, altered.get(10) ^ 1);
-		assert(!second.publicKey().verify(message, altered));
-		assert(!first.publicKey().verify(message, signedOnce) && !second.publicKey().verify(message, signedOnce.slice(0, 63)));
-		assert(second.seed() == CryptoConformance.hex("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb"));
-		assert(CryptoConformance.refusesSeed(CryptoConformance.hex("00")));
-
+		Expect.isTrue(!second.publicKey().verify(message, altered));
+		Expect.isTrue(!first.publicKey().verify(message, signedOnce) && !second.publicKey().verify(message, signedOnce.slice(0, 63)));
+		Expect.isTrue(second.seed() == CryptoConformance.hex("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb"));
+		Expect.isTrue(CryptoConformance.refusesSeed(CryptoConformance.hex("00")));
 		SigningKey fresh = SigningKey.generate();
 		SigningKey other = SigningKey.generate();
-		assert(fresh.publicKey() != other.publicKey() && fresh.publicKey() == SigningKey.fromSeed(fresh.seed()).publicKey());
-		assert(fresh.publicKey().verify(message, fresh.sign(message)) && !other.publicKey().verify(message, fresh.sign(message)));
+		Expect.isTrue(fresh.publicKey() != other.publicKey() && fresh.publicKey() == SigningKey.fromSeed(fresh.seed()).publicKey());
+		Expect.isTrue(fresh.publicKey().verify(message, fresh.sign(message)) && !other.publicKey().verify(message, fresh.sign(message)));
 	}
 
 	/* An OpenSSH private key file for a seed, as ssh-keygen lays one out. */
@@ -99,36 +97,35 @@ class CryptoConformance {
 		PublicKey? parsed = PublicKey.fromOpenSSH(line);
 		if (parsed == null) { throw "the ssh-keygen public key line did not parse"; }
 		PublicKey fixture = parsed;
-		assert(fixture.fingerprint() == "SHA256:lYvZO5GbLeyscYFmwqAsLv6/GZzd/KpQJuoo0qIGqBo");
-		assert(fixture.bytes() == CryptoConformance.hex("6a85a93031a8ca8e112e1d84d4174548e657c795bbfacded7303fbf5fdf1b071"));
-		assert(fixture.toOpenSSH("btrc test fixture, not a real key") == line);
-		assert(fixture.toOpenSSH() == "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGqFqTAxqMqOES4dhNQXRUjmV8eVu/rN7XMD+/X98bBx");
-		assert(fixture.toOpenSSH(null) == fixture.toOpenSSH());
+		Expect.isTrue(fixture.fingerprint() == "SHA256:lYvZO5GbLeyscYFmwqAsLv6/GZzd/KpQJuoo0qIGqBo");
+		Expect.isTrue(fixture.bytes() == CryptoConformance.hex("6a85a93031a8ca8e112e1d84d4174548e657c795bbfacded7303fbf5fdf1b071"));
+		Expect.isTrue(fixture.toOpenSSH("btrc test fixture, not a real key") == line);
+		Expect.isTrue(fixture.toOpenSSH() == "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGqFqTAxqMqOES4dhNQXRUjmV8eVu/rN7XMD+/X98bBx");
+		Expect.isTrue(fixture.toOpenSSH(null) == fixture.toOpenSSH());
 		PublicKey? known = PublicKey.fromOpenSSH("deck.local,192.168.50.23 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGqFqTAxqMqOES4dhNQXRUjmV8eVu/rN7XMD+/X98bBx");
 		if (known == null) { throw "a known_hosts line did not parse"; }
-		assert(known == fixture);
-		assert(PublicKey.fromOpenSSH("ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAgQ== someone") == null);
-		assert(PublicKey.fromOpenSSH("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGqFqTAx") == null);
-		assert(PublicKey.fromOpenSSH("ssh-ed25519 not/base64!") == null && PublicKey.fromOpenSSH("") == null && PublicKey.fromOpenSSH("ssh-ed25519") == null);
-
+		Expect.isTrue(known == fixture);
+		Expect.isTrue(PublicKey.fromOpenSSH("ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAgQ== someone") == null);
+		Expect.isTrue(PublicKey.fromOpenSSH("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGqFqTAx") == null);
+		Expect.isTrue(PublicKey.fromOpenSSH("ssh-ed25519 not/base64!") == null && PublicKey.fromOpenSSH("") == null && PublicKey.fromOpenSSH("ssh-ed25519") == null);
 		Bytes seed = CryptoConformance.hex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60");
 		Bytes publicKey = CryptoConformance.hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a");
 		SigningKey? loaded = SigningKey.fromOpenSSH(CryptoConformance.privateFile(seed, publicKey, "none"));
 		if (loaded == null) { throw "an OpenSSH private key did not load"; }
-		assert(loaded.seed() == seed && loaded.publicKey().bytes() == publicKey);
-		assert(SigningKey.fromOpenSSH(CryptoConformance.privateFile(seed, publicKey, "aes256-ctr")) == null);
-		assert(SigningKey.fromOpenSSH(CryptoConformance.privateFile(seed, fixture.bytes(), "none")) == null);
-		assert(SigningKey.fromOpenSSH("-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----\n") == null);
-		assert(SigningKey.fromOpenSSH("not a key") == null);
+		Expect.isTrue(loaded.seed() == seed && loaded.publicKey().bytes() == publicKey);
+		Expect.isTrue(SigningKey.fromOpenSSH(CryptoConformance.privateFile(seed, publicKey, "aes256-ctr")) == null);
+		Expect.isTrue(SigningKey.fromOpenSSH(CryptoConformance.privateFile(seed, fixture.bytes(), "none")) == null);
+		Expect.isTrue(SigningKey.fromOpenSSH("-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----\n") == null);
+		Expect.isTrue(SigningKey.fromOpenSSH("not a key") == null);
 
 		/* A key written out reads back as itself, comment or not. */
 		SigningKey fresh = SigningKey.generate();
 		string written = fresh.toOpenSSH("a comment");
-		assert(written.startsWith("-----BEGIN OPENSSH PRIVATE KEY-----\n") && written.endsWith("-----END OPENSSH PRIVATE KEY-----\n"));
+		Expect.isTrue(written.startsWith("-----BEGIN OPENSSH PRIVATE KEY-----\n") && written.endsWith("-----END OPENSSH PRIVATE KEY-----\n"));
 		SigningKey? reread = SigningKey.fromOpenSSH(written);
 		SigningKey? bare = SigningKey.fromOpenSSH(fresh.toOpenSSH());
 		if (reread == null || bare == null) { throw "a written key did not read back"; }
-		assert(reread.seed() == fresh.seed() && reread.publicKey() == fresh.publicKey() && bare.publicKey() == fresh.publicKey());
+		Expect.isTrue(reread.seed() == fresh.seed() && reread.publicKey() == fresh.publicKey() && bare.publicKey() == fresh.publicKey());
 	}
 
 	/* A label is one line of the file. A newline in it would start a second
@@ -141,17 +138,16 @@ class CryptoConformance {
 		PublicKey smuggled = SigningKey.fromSeed(CryptoConformance.hex("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb")).publicKey();
 		TrustedKeys keys = TrustedKeys(path);
 		keys.add(named, "the desk\n" + smuggled.toOpenSSH("smuggled"));
-		assert(keys.length == 1 && !keys.labelOf(named).contains("\n"));
-
+		Expect.isTrue(keys.length == 1 && !keys.labelOf(named).contains("\n"));
 		TrustedKeys reloaded = TrustedKeys(path);
-		assert(reloaded.length == 1 && reloaded.contains(named) && !reloaded.contains(smuggled));
-		assert(reloaded.labelOf(named).startsWith("the desk "));
+		Expect.isTrue(reloaded.length == 1 && reloaded.contains(named) && !reloaded.contains(smuggled));
+		Expect.isTrue(reloaded.labelOf(named).startsWith("the desk "));
 
 		/* A line added as it is gets the same treatment, carriage returns too. */
-		assert(reloaded.addLine(smuggled.toOpenSSH("pasted\n" + named.toOpenSSH("over")) + "\r" + named.toOpenSSH("again")));
-		assert(!reloaded.labelOf(smuggled).contains("\n") && !reloaded.labelOf(smuggled).contains("\r"));
+		Expect.isTrue(reloaded.addLine(smuggled.toOpenSSH("pasted\n" + named.toOpenSSH("over")) + "\r" + named.toOpenSSH("again")));
+		Expect.isTrue(!reloaded.labelOf(smuggled).contains("\n") && !reloaded.labelOf(smuggled).contains("\r"));
 		TrustedKeys pasted = TrustedKeys(path);
-		assert(pasted.length == 2 && pasted.labelOf(named).startsWith("the desk ") && pasted.labelOf(smuggled).startsWith("pasted "));
+		Expect.isTrue(pasted.length == 2 && pasted.labelOf(named).startsWith("the desk ") && pasted.labelOf(smuggled).startsWith("pasted "));
 		FileSystem.removeRecursive(directory);
 	}
 
@@ -161,25 +157,24 @@ class CryptoConformance {
 	class void keptLines() {
 		string directory = FileSystem.tempDir("btrc-trusted-kept");
 		string unreadable = directory + "/a-directory";
-		assert(FileSystem.mkdir(unreadable, 0o700) == 0);
+		Expect.isTrue(FileSystem.mkdir(unreadable, 0o700) == 0);
 		bool refused = false;
 		try { TrustedKeys(unreadable); } catch (string error) { refused = error.contains(unreadable); }
-		assert(refused && FileSystem.isDir(unreadable));
-
+		Expect.isTrue(refused && FileSystem.isDir(unreadable));
 		string path = directory + "/authorized_keys";
 		PublicKey first = SigningKey.fromSeed(CryptoConformance.hex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")).publicKey();
 		PublicKey second = SigningKey.fromSeed(CryptoConformance.hex("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb")).publicKey();
 		string original = "# the desk and the deck\n" + first.toOpenSSH("desk") + "\n\nssh-rsa AAAAB3NzaC1yc2E= someone else\ncommand=\"true\" garbage\n";
-		assert(Path.writeAll(path, original) && FileSystem.chmod(path, 0o644) == 0);
+		Expect.isTrue(Path.writeAll(path, original) && FileSystem.chmod(path, 0o644) == 0);
 		TrustedKeys keys = TrustedKeys(path);
-		assert(keys.length == 1 && keys.labelOf(first) == "desk");
+		Expect.isTrue(keys.length == 1 && keys.labelOf(first) == "desk");
 		keys.add(second, "deck");
-		assert(Path.readAll(path) == original + second.toOpenSSH("deck") + "\n");
-		assert(FileSystem.stat(path).permissions() == 0o600);
-		assert(keys.remove(first));
-		assert(Path.readAll(path) == "# the desk and the deck\n\nssh-rsa AAAAB3NzaC1yc2E= someone else\ncommand=\"true\" garbage\n" + second.toOpenSSH("deck") + "\n");
+		Expect.isTrue(Path.readAll(path) == original + second.toOpenSSH("deck") + "\n");
+		Expect.isTrue(FileSystem.stat(path).permissions() == 0o600);
+		Expect.isTrue(keys.remove(first));
+		Expect.isTrue(Path.readAll(path) == "# the desk and the deck\n\nssh-rsa AAAAB3NzaC1yc2E= someone else\ncommand=\"true\" garbage\n" + second.toOpenSSH("deck") + "\n");
 		TrustedKeys reread = TrustedKeys(path);
-		assert(reread.length == 1 && reread.list().get(0).label == "deck" && !reread.contains(first));
+		Expect.isTrue(reread.length == 1 && reread.list().get(0).label == "deck" && !reread.contains(first));
 		FileSystem.removeRecursive(directory);
 	}
 
@@ -189,24 +184,22 @@ class CryptoConformance {
 		PublicKey first = SigningKey.fromSeed(CryptoConformance.hex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")).publicKey();
 		PublicKey second = SigningKey.fromSeed(CryptoConformance.hex("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb")).publicKey();
 		TrustedKeys keys = TrustedKeys(path);
-		assert(keys.length == 0 && !keys.contains(first) && keys.labelOf(first).isEmpty());
+		Expect.isTrue(keys.length == 0 && !keys.contains(first) && keys.labelOf(first).isEmpty());
 		keys.add(first, "the desk");
-		assert(keys.addLine("deck.local ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGqFqTAxqMqOES4dhNQXRUjmV8eVu/rN7XMD+/X98bBx"));
-		assert(!keys.addLine("ssh-rsa AAAAB3NzaC1yc2E= nobody") && keys.length == 2);
+		Expect.isTrue(keys.addLine("deck.local ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGqFqTAxqMqOES4dhNQXRUjmV8eVu/rN7XMD+/X98bBx"));
+		Expect.isTrue(!keys.addLine("ssh-rsa AAAAB3NzaC1yc2E= nobody") && keys.length == 2);
 		var status = FileSystem.stat(path);
-		assert(status.exists() && status.permissions() == 0o600);
-
+		Expect.isTrue(status.exists() && status.permissions() == 0o600);
 		TrustedKeys reloaded = TrustedKeys(path);
-		assert(reloaded.length == 2 && reloaded.contains(first) && !reloaded.contains(second));
-		assert(reloaded.labelOf(first) == "the desk" && reloaded.list().get(1).label == "deck.local");
+		Expect.isTrue(reloaded.length == 2 && reloaded.contains(first) && !reloaded.contains(second));
+		Expect.isTrue(reloaded.labelOf(first) == "the desk" && reloaded.list().get(1).label == "deck.local");
 		reloaded.add(first, "renamed");
-		assert(reloaded.length == 2 && reloaded.remove(first) && !reloaded.remove(first));
+		Expect.isTrue(reloaded.length == 2 && reloaded.remove(first) && !reloaded.remove(first));
 		TrustedKeys last = TrustedKeys(path);
-		assert(last.length == 1 && !last.contains(first));
-
+		Expect.isTrue(last.length == 1 && !last.contains(first));
 		TrustedKeys memory = TrustedKeys("");
 		memory.add(second, "kept in memory");
-		assert(memory.contains(second) && TrustedKeys(directory + "/absent").length == 0);
+		Expect.isTrue(memory.contains(second) && TrustedKeys(directory + "/absent").length == 0);
 		FileSystem.removeRecursive(directory);
 	}
 
@@ -235,10 +228,10 @@ class CryptoConformance {
 	/* A responder in a child process at the far end of a socket pair. */
 	class TCPStream peer(pid_t* child, Bytes seed, Bytes expected) {
 		int pair[2];
-		assert(socketpair((int)AF_UNIX, (int)SOCK_STREAM, 0, pair) == 0);
+		Expect.isTrue(socketpair((int)AF_UNIX, (int)SOCK_STREAM, 0, pair) == 0);
 		fflush(stdout);
 		*child = fork();
-		assert(*child >= (pid_t)0);
+		Expect.isTrue(*child >= (pid_t)0);
 		if (*child == (pid_t)0) {
 			close(pair[0]);
 			_exit(CryptoConformance.respondSafely(TCPStream.adopt(pair[1], IPv4Address.loopback()), false, seed, expected));
@@ -249,7 +242,7 @@ class CryptoConformance {
 
 	class int reap(pid_t child) {
 		int status = 0;
-		assert(waitpid(child, &status, 0) == child && WIFEXITED(status));
+		Expect.isTrue(waitpid(child, &status, 0) == child && WIFEXITED(status));
 		return WEXITSTATUS(status);
 	}
 
@@ -266,9 +259,9 @@ class CryptoConformance {
 		pid_t child = (pid_t)0;
 		TCPStream stream = CryptoConformance.peer(&child, deckSeed, desk.publicKey().bytes());
 		SecureChannel channel = SecureChannel.connect(stream, desk, 3000);
-		assert(channel.isOpen() && channel.peer() == deck && channel.pairingCode().length == 6 && channel.pairingCode().isDigit());
+		Expect.isTrue(channel.isOpen() && channel.peer() == deck && channel.pairingCode().length == 6 && channel.pairingCode().isDigit());
 		Bytes said = Bytes();
-		assert(channel.receive(said, 3000) == 6 && said.toString() == channel.pairingCode());
+		Expect.isTrue(channel.receive(said, 3000) == 6 && said.toString() == channel.pairingCode());
 
 		/* One byte, a typical report, and the largest message, each echoed. */
 		int sizes[3] = {1, 54, 16384};
@@ -276,38 +269,38 @@ class CryptoConformance {
 			Bytes message = Bytes();
 			for (int index = 0; index < sizes[turn]; index++) { message.append((index * 7 + turn) & 0xFF); }
 			Bytes echoed = Bytes();
-			assert(channel.send(message, 3000) && channel.receive(echoed, 3000) == sizes[turn] && echoed == message);
+			Expect.isTrue(channel.send(message, 3000) && channel.receive(echoed, 3000) == sizes[turn] && echoed == message);
 		}
 		Bytes tooLong = Bytes();
 		for (int index = 0; index < 16385; index++) { tooLong.append(1); }
-		assert(!channel.send(tooLong, 1000) && !channel.send(Bytes(), 1000) && channel.isOpen());
-		assert(channel.receive(Bytes(), 0) == SECURE_CHANNEL_TIMED_OUT && channel.receive(Bytes(), 150) == SECURE_CHANNEL_TIMED_OUT);
+		Expect.isTrue(!channel.send(tooLong, 1000) && !channel.send(Bytes(), 1000) && channel.isOpen());
+		Expect.isTrue(channel.receive(Bytes(), 0) == SECURE_CHANNEL_TIMED_OUT && channel.receive(Bytes(), 150) == SECURE_CHANNEL_TIMED_OUT);
 		channel.close();
-		assert(!channel.isOpen() && channel.receive(Bytes(), 10) == SECURE_CHANNEL_FAILED && CryptoConformance.reap(child) == 0);
+		Expect.isTrue(!channel.isOpen() && channel.receive(Bytes(), 10) == SECURE_CHANNEL_FAILED && CryptoConformance.reap(child) == 0);
 
 		/* A frame altered on the way ends the channel on the side that reads it. */
 		TCPStream second = CryptoConformance.peer(&child, deckSeed, desk.publicKey().bytes());
 		SecureChannel tampered = SecureChannel.connect(second, desk, 3000);
-		assert(tampered.receive(Bytes(), 3000) == 6);
+		Expect.isTrue(tampered.receive(Bytes(), 3000) == 6);
 		unsigned char forged[34];
 		forged[0] = (unsigned char)0;
 		forged[1] = (unsigned char)32;
 		for (int index = 2; index < 34; index++) { forged[index] = (unsigned char)index; }
-		assert(second.write(forged, 34, 1000) && CryptoConformance.reap(child) == 7);
+		Expect.isTrue(second.write(forged, 34, 1000) && CryptoConformance.reap(child) == 7);
 
 		/* The peer expects another identity: it hangs up after the handshake. */
 		TCPStream third = CryptoConformance.peer(&child, deckSeed, deck.bytes());
 		SecureChannel unwelcome = SecureChannel.connect(third, desk, 3000);
-		assert(unwelcome.peer() == deck && unwelcome.receive(Bytes(), 3000) == SECURE_CHANNEL_CLOSED && CryptoConformance.reap(child) == 2);
+		Expect.isTrue(unwelcome.peer() == deck && unwelcome.receive(Bytes(), 3000) == SECURE_CHANNEL_CLOSED && CryptoConformance.reap(child) == 2);
 
 		/* A peer that is not speaking the protocol is refused, and the stream closed. */
 		int pair[2];
-		assert(socketpair((int)AF_UNIX, (int)SOCK_STREAM, 0, pair) == 0);
+		Expect.isTrue(socketpair((int)AF_UNIX, (int)SOCK_STREAM, 0, pair) == 0);
 		TCPStream stranger = TCPStream.adopt(pair[0], IPv4Address.loopback());
 		TCPStream noise = TCPStream.adopt(pair[1], IPv4Address.loopback());
 		unsigned char junk[128];
 		memset(junk, 0x41, sizeof(junk));
-		assert(noise.write(junk, 128, 1000) && CryptoConformance.refusesChannel(stranger, desk));
+		Expect.isTrue(noise.write(junk, 128, 1000) && CryptoConformance.refusesChannel(stranger, desk));
 	}
 	/* The same exchange over a real TCP connection: the child connects and
 	 * opens the channel; this side accepts both. */
@@ -320,7 +313,7 @@ class CryptoConformance {
 		int port = listener.port();
 		fflush(stdout);
 		pid_t child = fork();
-		assert(child >= (pid_t)0);
+		Expect.isTrue(child >= (pid_t)0);
 		if (child == (pid_t)0) {
 			listener.close();
 			int status = 5;
@@ -330,21 +323,21 @@ class CryptoConformance {
 		TCPStream? accepted = listener.accept(3000);
 		if (accepted == null) { throw "the peer did not connect"; }
 		TCPStream stream = accepted;
-		assert(stream.setNoDelay(true));
+		Expect.isTrue(stream.setNoDelay(true));
 		SecureChannel channel = SecureChannel.accept(stream, deck, 3000);
-		assert(channel.peer() == desk);
+		Expect.isTrue(channel.peer() == desk);
 		Bytes said = Bytes();
-		assert(channel.receive(said, 3000) == 6 && said.toString() == channel.pairingCode());
+		Expect.isTrue(channel.receive(said, 3000) == 6 && said.toString() == channel.pairingCode());
 		/* Many small messages in each direction, as a controller link sends. */
 		for (int turn = 0; turn < 500; turn++) {
 			Bytes report = Bytes();
 			for (int index = 0; index < 54; index++) { report.append((turn + index) & 0xFF); }
 			Bytes echoed = Bytes();
-			assert(channel.send(report, 3000) && channel.receive(echoed, 3000) == 54 && echoed == report);
+			Expect.isTrue(channel.send(report, 3000) && channel.receive(echoed, 3000) == 54 && echoed == report);
 		}
 		channel.close();
 		listener.close();
-		assert(CryptoConformance.reap(child) == 0);
+		Expect.isTrue(CryptoConformance.reap(child) == 0);
 	}
 
 	/* A process that accepted a channel hands it to another and lets go of
@@ -357,7 +350,7 @@ class CryptoConformance {
 		int port = listener.port();
 		fflush(stdout);
 		pid_t child = fork();
-		assert(child >= (pid_t)0);
+		Expect.isTrue(child >= (pid_t)0);
 		if (child == (pid_t)0) {
 			listener.close();
 			int status = 5;
@@ -370,7 +363,7 @@ class CryptoConformance {
 		listener.close();
 		fflush(stdout);
 		pid_t worker = fork();
-		assert(worker >= (pid_t)0);
+		Expect.isTrue(worker >= (pid_t)0);
 		if (worker == (pid_t)0) {
 			int status = 0;
 			Bytes said = Bytes();
@@ -384,12 +377,12 @@ class CryptoConformance {
 			_exit(status);
 		}
 		channel.abandon();
-		assert(!channel.isOpen() && CryptoConformance.reap(worker) == 0 && CryptoConformance.reap(child) == 0);
+		Expect.isTrue(!channel.isOpen() && CryptoConformance.reap(worker) == 0 && CryptoConformance.reap(child) == 0);
 	}
 }
 
 int main() {
-	assert(SystemRandom.bytes(16).length == 16);
+	Expect.isTrue(SystemRandom.bytes(16).length == 16);
 	CryptoConformance.signatures();
 	CryptoConformance.openSSH();
 	CryptoConformance.trusted();

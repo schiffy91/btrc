@@ -1,6 +1,6 @@
+import Library.Testing.Expect;
 import Library.System.Concurrency;
 
-#include <assert.h>
 
 /* job_fault_* and ThreadFault come from NativeThreadFaultControl.h,
  * which the harness binds through [[native.bindings]]. */
@@ -17,7 +17,7 @@ class ReentrantCloseWork extends BackgroundJobWork {
 	public ReentrantCloseWork(BackgroundJobExecutor executor) { self.executor = executor; }
 
 	public void __del__() {
-		assert(self.executor.close(BACKGROUND_JOBS_DRAIN).kind == BACKGROUND_JOBS_CLOSE_SYNC_FAILED);
+		Expect.isTrue(self.executor.close(BACKGROUND_JOBS_DRAIN).kind == BACKGROUND_JOBS_CLOSE_SYNC_FAILED);
 		job_fault_dispose();
 	}
 }
@@ -28,39 +28,39 @@ void startupFailure(int operation, int occurrence) {
 	job_fault_reset();
 	job_fault_at(operation, occurrence);
 	BackgroundJobsOpen opened = BackgroundJobExecutor.open(3, 4);
-	assert(opened.kind == BACKGROUND_JOBS_OPEN_THREAD_FAILED);
-	assert(opened.executor == null);
-	assert(job_fault_live_threads() == 0);
+	Expect.isTrue(opened.kind == BACKGROUND_JOBS_OPEN_THREAD_FAILED);
+	Expect.isTrue(opened.executor == null);
+	Expect.isTrue(job_fault_live_threads() == 0);
 	job_fault_reset();
 }
 
 void shutdownRetry(int operation) {
 	job_fault_reset();
 	BackgroundJobsOpen opened = BackgroundJobExecutor.open(3, 4);
-	assert(opened.kind == BACKGROUND_JOBS_OPENED && opened.executor != null);
+	Expect.isTrue(opened.kind == BACKGROUND_JOBS_OPENED && opened.executor != null);
 	BackgroundJobExecutor executor = opened.executor;
 	for (int index = 0; index < 4; index++) {
-		assert(executor.submit(BackgroundJobGeneration(1ULL), FaultProbeWork(), completeFaultProbe).kind == BACKGROUND_JOB_SUBMITTED);
+		Expect.isTrue(executor.submit(BackgroundJobGeneration(1ULL), FaultProbeWork(), completeFaultProbe).kind == BACKGROUND_JOB_SUBMITTED);
 	}
 	job_fault_at(operation, 1);
 	BackgroundJobsClose first = executor.close(BACKGROUND_JOBS_DRAIN);
-	assert(first.kind == (operation == FAULT_JOIN ? BACKGROUND_JOBS_CLOSE_JOIN_FAILED : BACKGROUND_JOBS_CLOSE_SYNC_FAILED));
-	assert(!executor.isOpen());
-	assert(executor.close(BACKGROUND_JOBS_CANCEL_PENDING).kind == BACKGROUND_JOBS_CLOSE_INVALID_MODE);
+	Expect.isTrue(first.kind == (operation == FAULT_JOIN ? BACKGROUND_JOBS_CLOSE_JOIN_FAILED : BACKGROUND_JOBS_CLOSE_SYNC_FAILED));
+	Expect.isTrue(!executor.isOpen());
+	Expect.isTrue(executor.close(BACKGROUND_JOBS_CANCEL_PENDING).kind == BACKGROUND_JOBS_CLOSE_INVALID_MODE);
 	if (operation == FAULT_JOIN) {
-		assert(job_fault_live_threads() == 1);
-		assert(job_fault_disposals() == 0);
+		Expect.isTrue(job_fault_live_threads() == 1);
+		Expect.isTrue(job_fault_disposals() == 0);
 	} else {
-		assert(job_fault_live_threads() == 0);
-		assert(job_fault_disposals() == 4);
+		Expect.isTrue(job_fault_live_threads() == 0);
+		Expect.isTrue(job_fault_disposals() == 4);
 	}
 	BackgroundJobsClose retried = executor.close(BACKGROUND_JOBS_DRAIN);
-	assert(retried.kind == BACKGROUND_JOBS_CLOSED);
-	assert(retried.completed == 4 && retried.disposed == 4);
-	assert(job_fault_disposals() == 4);
-	assert(job_fault_live_threads() == 0);
-	assert(job_fault_calls(FAULT_JOIN) == (operation == FAULT_JOIN ? 4 : 3));
-	assert(executor.close().kind == BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED);
+	Expect.isTrue(retried.kind == BACKGROUND_JOBS_CLOSED);
+	Expect.isTrue(retried.completed == 4 && retried.disposed == 4);
+	Expect.isTrue(job_fault_disposals() == 4);
+	Expect.isTrue(job_fault_live_threads() == 0);
+	Expect.isTrue(job_fault_calls(FAULT_JOIN) == (operation == FAULT_JOIN ? 4 : 3));
+	Expect.isTrue(executor.close().kind == BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED);
 	job_fault_reset();
 }
 
@@ -78,28 +78,28 @@ int main() {
 	job_fault_at(FAULT_CREATE, 3);
 	job_fault_at(FAULT_JOIN, 1);
 	BackgroundJobsOpen partial = BackgroundJobExecutor.open(3, 4);
-	assert(partial.kind == BACKGROUND_JOBS_OPEN_THREAD_FAILED && partial.executor != null);
+	Expect.isTrue(partial.kind == BACKGROUND_JOBS_OPEN_THREAD_FAILED && partial.executor != null);
 	BackgroundJobExecutor partialExecutor = partial.executor;
-	assert(!partialExecutor.isOpen());
-	assert(job_fault_live_threads() == 1);
-	assert(partialExecutor.close(BACKGROUND_JOBS_CANCEL_PENDING).kind == BACKGROUND_JOBS_CLOSED);
-	assert(job_fault_live_threads() == 0);
-	assert(job_fault_calls(FAULT_JOIN) == 3);
+	Expect.isTrue(!partialExecutor.isOpen());
+	Expect.isTrue(job_fault_live_threads() == 1);
+	Expect.isTrue(partialExecutor.close(BACKGROUND_JOBS_CANCEL_PENDING).kind == BACKGROUND_JOBS_CLOSED);
+	Expect.isTrue(job_fault_live_threads() == 0);
+	Expect.isTrue(job_fault_calls(FAULT_JOIN) == 3);
 	job_fault_reset();
 
 	/* Work destructors cannot strand later work or recursively free the queue. */
 	BackgroundJobsOpen cleanup = BackgroundJobExecutor.open(1, 4);
-	assert(cleanup.executor != null);
+	Expect.isTrue(cleanup.executor != null);
 	BackgroundJobExecutor cleanupExecutor = cleanup.executor;
-	assert(cleanupExecutor.submit(BackgroundJobGeneration(1ULL), ReentrantCloseWork(cleanupExecutor), completeFaultProbe).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(cleanupExecutor.submit(BackgroundJobGeneration(1ULL), ReentrantCloseWork(cleanupExecutor), completeFaultProbe).kind == BACKGROUND_JOB_SUBMITTED);
 	for (int index = 0; index < 3; index++) {
-		assert(cleanupExecutor.submit(BackgroundJobGeneration(1ULL), FaultProbeWork(), completeFaultProbe).kind == BACKGROUND_JOB_SUBMITTED);
+		Expect.isTrue(cleanupExecutor.submit(BackgroundJobGeneration(1ULL), FaultProbeWork(), completeFaultProbe).kind == BACKGROUND_JOB_SUBMITTED);
 	}
 	BackgroundJobsClose disposed = cleanupExecutor.close(BACKGROUND_JOBS_DRAIN);
-	assert(disposed.kind == BACKGROUND_JOBS_CLOSED);
-	assert(disposed.completed == 4 && disposed.disposed == 4);
-	assert(job_fault_disposals() == 4);
-	assert(cleanupExecutor.close().kind == BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED);
+	Expect.isTrue(disposed.kind == BACKGROUND_JOBS_CLOSED);
+	Expect.isTrue(disposed.completed == 4 && disposed.disposed == 4);
+	Expect.isTrue(job_fault_disposals() == 4);
+	Expect.isTrue(cleanupExecutor.close().kind == BACKGROUND_JOBS_CLOSE_ALREADY_CLOSED);
 	job_fault_reset();
 	print("PASS: background jobs failure recovery");
 	return 0;

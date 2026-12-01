@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.ApplicationPublisher;
 import Library.UI.Native.IApplication;
@@ -17,11 +18,11 @@ int main() {
 	UI2PublisherFailureChecks.throwingHost(wake, false); UI2PublisherFailureChecks.throwingHost(wake, true);
 	var publisher = ApplicationPublisher(2, wake, null); var scope = CallbackScope(); var receiver = UI2PublicationReceiver();
 	publisher.activate(receiver, scope); wake.succeeds = false;
-	assert(publisher.tryPublish(1LL, 1LL, WORK_SUSPENSION_DEFER, 0LL, 1LL) == PUBLISH_WAKE_FAILED);
-	assert(publisher.acceptedCount() == 0LL && publisher.pendingCount() == 0 && receiver.calls == 0);
-	assert(publisher.tryPublish(1LL, 2LL, WORK_SUSPENSION_DEFER, 0LL, 2LL) == PUBLISH_CLOSED);
-	assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(publisher.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(publisher.tryPublish(1LL, 1LL, WORK_SUSPENSION_DEFER, 0LL, 1LL) == PUBLISH_WAKE_FAILED);
+	Expect.isTrue(publisher.acceptedCount() == 0LL && publisher.pendingCount() == 0 && receiver.calls == 0);
+	Expect.isTrue(publisher.tryPublish(1LL, 2LL, WORK_SUSPENSION_DEFER, 0LL, 2LL) == PUBLISH_CLOSED);
+	Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(publisher.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
 	print("PASS: UI2 publisher receipts cancellation and wake failure");
 	return 0;
 }

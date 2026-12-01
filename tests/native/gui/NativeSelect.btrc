@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Media.Image;
 import Library.UI.Native;
 import Library.UI.Native.IApplication;
@@ -6,7 +7,6 @@ import Library.UI.Native.IPanel;
 import Library.UI.Native.ISelect;
 import Library.UI.Native.GUICaptureLayer;
 
-#include <assert.h>
 
 /* Runs on the native loop once the shown window has been dispatched. */
 class SelectTeardown implements IApplicationWork {
@@ -19,14 +19,14 @@ class SelectTeardown implements IApplicationWork {
 	public void run() {
 		Vector<GUICaptureLayer> layers = [];
 		var pixels = GUI.capture(self._background, layers);
-		assert(pixels.width >= 360 && pixels.height >= 160);
+		Expect.isTrue(pixels.width >= 360 && pixels.height >= 160);
 		self._background.detach(self._select);
 		self._select.close();
 		self._select.close();
 		bool rejected = false;
 		try { self._select.selectedIndex(); } catch (string error) { rejected = true; }
-		assert(rejected);
-		assert(self._window.detachRoot() == self._background);
+		Expect.isTrue(rejected);
+		Expect.isTrue(self._window.detachRoot() == self._background);
 		self._background.close();
 		self._window.close();
 		GUI.requestQuit();
@@ -41,38 +41,38 @@ int main() {
 	var select = GUI.createSelect();
 	background.attach(select);
 	select.arrange(30.0, 65.0, 300.0, 30.0);
-	assert(select.itemCount() == 0 && select.selectedIndex() == -1 && select.selectedTitle().isEmpty());
+	Expect.isTrue(select.itemCount() == 0 && select.selectedIndex() == -1 && select.selectedTitle().isEmpty());
 	select.setItems(["Song Effects", "Raw Signal", "Song Effects"], 2);
-	assert(select.itemCount() == 3 && select.selectedIndex() == 2 && select.selectedTitle() == "Song Effects");
+	Expect.isTrue(select.itemCount() == 3 && select.selectedIndex() == 2 && select.selectedTitle() == "Song Effects");
 	select.setItemEnabled(2, false);
-	assert(!select.isItemEnabled(2) && select.isItemEnabled(0));
+	Expect.isTrue(!select.isItemEnabled(2) && select.isItemEnabled(0));
 	select.setItemEnabled(2, true);
 	select.setSelectedIndex(1);
-	assert(select.selectedIndex() == 1 && select.selectedTitle() == "Raw Signal");
+	Expect.isTrue(select.selectedIndex() == 1 && select.selectedTitle() == "Raw Signal");
 	bool rejected = false;
 	try { select.setSelectedIndex(3); } catch (string error) { rejected = true; }
-	assert(rejected && select.selectedIndex() == 1);
+	Expect.isTrue(rejected && select.selectedIndex() == 1);
 	rejected = false;
 	try { select.setItems(["Replacement"], 1); } catch (string error) { rejected = true; }
-	assert(rejected && select.itemCount() == 3 && select.selectedTitle() == "Raw Signal");
+	Expect.isTrue(rejected && select.itemCount() == 3 && select.selectedTitle() == "Raw Signal");
 	select.setEnabled(false);
-	assert(!select.isEnabled());
+	Expect.isTrue(!select.isEnabled());
 	select.setEnabled(true);
 	Vector<string> many = [];
 	for (int index = 0; index < 100; index++) { many.push(f"Device {index}"); }
 	select.setItems(many, 99);
-	assert(select.itemCount() == 100 && select.selectedTitle() == "Device 99");
+	Expect.isTrue(select.itemCount() == 100 && select.selectedTitle() == "Device 99");
 	select.setItems([], -1);
-	assert(select.itemCount() == 0 && select.selectedIndex() == -1);
+	Expect.isTrue(select.itemCount() == 0 && select.selectedIndex() == -1);
 	select.setItems(["Raw Signal", "Song Effects"], 1);
 	select.setFont(20.0);
 	rejected = false;
 	try { select.setFont(-1.0); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 	window.show();
 	GUI.post(SelectTeardown(window, background, select));
 	GUI.run();
-	assert(!window.isOpen() && !background.isOpen() && !select.isOpen());
+	Expect.isTrue(!window.isOpen() && !background.isOpen() && !select.isOpen());
 	print("PASS: native selection, duplicate titles, replacement, bounds and teardown");
 	return 0;
 }

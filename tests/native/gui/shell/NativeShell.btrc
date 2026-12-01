@@ -1,6 +1,7 @@
 /* One portable application; only test injection/observation uses ShellProbe.
  * E01 Enter has no commit subscription yet. E46 dirty close is deliberately
  * observed as missing, not implemented by the fixture. */
+import Library.Testing.Expect;
 import Library.UI.Native;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IButton;
@@ -13,7 +14,6 @@ import Library.GPU.GPUReadback;
 import Library.Interop.Callback;
 import Library.UI.Native.IView;
 
-#include <assert.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -77,15 +77,15 @@ class ShellJourney implements IApplicationWork {
 	}
 
 	public void run() {
-		assert(self._stepClock.elapsed() < 20.0f);
+		Expect.isTrue(self._stepClock.elapsed() < 20.0f);
 		if (self._restore) {
 			if (self._step < 2) {
 				if (self._step == 0) { shellProbeObserve(); }
 				/* Read the live controls on two event-loop turns, with the
 				 * real button action registered against the side-effect journal. */
-				assert(self._field.text() == (string)shellStateDraft());
-				assert(self._scroll.scrollOffset() == shellStateAnchor());
-				assert(self._action.count == 0);
+				Expect.isTrue(self._field.text() == (string)shellStateDraft());
+				Expect.isTrue(self._scroll.scrollOffset() == shellStateAnchor());
+				Expect.isTrue(self._action.count == 0);
 				self.draft = self._field.text();
 				self.anchor = self._scroll.scrollOffset();
 				if (self._step == 1) { shellProbeClose(); }
@@ -94,7 +94,7 @@ class ShellJourney implements IApplicationWork {
 				/* A posted native close may be consumed after a scheduled
 				 * application callback. The step's deadline bounds teardown. */
 				if (self._window.isOpen()) { GUI.postAfter(0.01, self); return; }
-				assert(self._action.count == 0);
+				Expect.isTrue(self._action.count == 0);
 				self.done = true;
 				GUI.requestQuit();
 			}
@@ -105,17 +105,17 @@ class ShellJourney implements IApplicationWork {
 			shellProbeClick(70.0, 30.0);
 		} else if (self._step == 1) {
 			if (self.pending(shellProbeFocus() == 1)) { return; }
-			assert(shellProbeFocus() == 1);
+			Expect.isTrue(shellProbeFocus() == 1);
 #if defined(__APPLE__)
 			if (self._caretPhase == 0) {
 				bool ready = shellProbeCaretBegin() == 1;
 				if (self.pending(ready)) { return; }
-				assert(ready); self._caretPhase = 1; self._stepClock.start();
+				Expect.isTrue(ready); self._caretPhase = 1; self._stepClock.start();
 				GUI.postAfter(0.01, self); return;
 			}
 			bool ready = shellProbeCaretFinish() == 1;
 			if (self.pending(ready)) { return; }
-			assert(ready);
+			Expect.isTrue(ready);
 #endif
 			shellProbeTab();
 		} else if (self._step == 2) {
@@ -125,22 +125,22 @@ class ShellJourney implements IApplicationWork {
 			shellProbeClick(70.0, 30.0);
 		} else if (self._step == 3) {
 			if (self.pending(shellProbeFocus() == 1)) { return; }
-			assert(shellProbeFocus() == 1);
+			Expect.isTrue(shellProbeFocus() == 1);
 			shellProbeText();
 			shellProbeEnter();
 		} else if (self._step == 4) {
 			if (self.pending(self._field.text() == "draft")) { return; }
-			assert(self._field.text() == "draft");
+			Expect.isTrue(self._field.text() == "draft");
 			shellProbeClick(320.0, 30.0);
 		} else if (self._step == 5) {
 			/* Wait for the click, then require exactly one action. */
 			if (self.pending(self._action.count >= 1)) { return; }
-			assert(self._action.count == 1);
+			Expect.isTrue(self._action.count == 1);
 			if (getenv("BTRC_UI_SHELL_NO_SCROLL") != null) { self._scroll.scrollTo(120.0); }
 			else { shellProbeScroll(); }
 		} else if (self._step == 6) {
 			if (self.pending(self._scroll.scrollOffset() > 0.0)) { return; }
-			assert(self._scroll.scrollOffset() > 0.0);
+			Expect.isTrue(self._scroll.scrollOffset() > 0.0);
 			self.anchor = self._scroll.scrollOffset();
 			self.draft = self._field.text();
 		} else if (self._step == 7) {
@@ -156,7 +156,7 @@ class ShellJourney implements IApplicationWork {
 				if (self._readback == null) {
 					self._readback = self._gpu.readback();
 					var submitted = self._readback;
-					assert(submitted != null && submitted.submit());
+					Expect.isTrue(submitted != null && submitted.submit());
 				}
 				var readback = self._readback;
 				if (readback == null) { throw "Missing GPU readback"; }
@@ -166,7 +166,7 @@ class ShellJourney implements IApplicationWork {
 				} else {
 					var pixels = readback.takeImage();
 					var pixel = pixels.pixel(0, 0);
-					assert(pixel.red == 0 && pixel.green >= 127 && pixel.green <= 128 && pixel.blue == 255);
+					Expect.isTrue(pixel.red == 0 && pixel.green >= 127 && pixel.green <= 128 && pixel.blue == 255);
 					self.frame = true;
 				}
 			}
@@ -177,13 +177,13 @@ class ShellJourney implements IApplicationWork {
 			}
 		} else if (self._step == 8) {
 			/* Dirty draft remains present when the native close arrives. */
-			assert(self._field.text() == "draft");
+			Expect.isTrue(self._field.text() == "draft");
 			shellProbeClose();
 		} else {
 			/* The native close, like injected input, can land after the next
 			 * tick (a Wayland session under the sanitizers); wait within the budget. */
 			if (self.pending(!self._window.isOpen())) { return; }
-			assert(!self._window.isOpen());
+			Expect.isTrue(!self._window.isOpen());
 			self.done = true;
 			GUI.requestQuit();
 			return;
@@ -197,7 +197,7 @@ int main(int argc, char** argv) {
 	if (restore) { shellStateLoad(argv[1]); }
 	int cycles = restore ? 1 : (argc > 1 ? atoi(argv[1]) : 100);
 	/* Windows adds two initialization cycles before its 100-cycle census. */
-	assert(cycles > 0 && cycles <= 102);
+	Expect.isTrue(cycles > 0 && cycles <= 102);
 	int frames = 0;
 	int nativeHandles = 0;
 	int privateHandles = 0;
@@ -235,19 +235,19 @@ int main(int argc, char** argv) {
 		var journey = ShellJourney(window, field, scroll, gpu, action, restore);
 		GUI.post(journey);
 		GUI.run();
-		assert(journey.done && !window.isOpen() && !root.isOpen() && !field.isOpen() && !gpu.isOpen());
-		for label in labels { assert(!label.isOpen()); }
-		assert(!button.isOpen() && !scroll.isOpen());
+		Expect.isTrue(journey.done && !window.isOpen() && !root.isOpen() && !field.isOpen() && !gpu.isOpen());
+		for label in labels { Expect.isTrue(!label.isOpen()); }
+		Expect.isTrue(!button.isOpen() && !scroll.isOpen());
 		liveRegistrations = registration.isOpen() ? 1 : 0;
-		assert(liveRegistrations == 0);
-		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(liveRegistrations == 0);
+		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
 		shellProbeDrain();
 		nativeHandles = shellProbeNativeCount();
 		privateHandles = shellProbePrivateCount();
 		printf("SHELL teardown provider=%d private=%d registrations=%d\n", nativeHandles, privateHandles, liveRegistrations);
 		fflush(stdout);
-		assert(nativeHandles == 0);
+		Expect.isTrue(nativeHandles == 0);
 		if (journey.frame) { frames++; }
 		if (!restore && argc == 3) { shellStateCheckpoint(argv[2], (char*)journey.draft, journey.anchor, cycle + 1); }
 		if (restore) {

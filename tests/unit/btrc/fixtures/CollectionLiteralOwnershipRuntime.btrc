@@ -1,5 +1,6 @@
 
-#include <assert.h>
+
+import Library.Testing.Expect;
 
 int itemsAlive = 0;
 int boxesAlive = 0;
@@ -32,8 +33,8 @@ void exerciseVectorLiteral(int base) {
 		new Item(base + 1),
 		new Item(base + 2),
 	];
-	assert(values.length == 3);
-	assert(itemsAlive == 3);
+	Expect.isTrue(values.length == 3);
+	Expect.isTrue(itemsAlive == 3);
 }
 
 void exerciseMapLiteral(int base) {
@@ -41,8 +42,8 @@ void exerciseMapLiteral(int base) {
 		new Item(base): new Item(base + 1),
 		new Item(base + 2): new Item(base + 3),
 	};
-	assert(values.length == 2);
-	assert(itemsAlive == 4);
+	Expect.isTrue(values.length == 2);
+	Expect.isTrue(itemsAlive == 4);
 }
 
 void exerciseNestedGenericLiteral(int base) {
@@ -50,9 +51,9 @@ void exerciseNestedGenericLiteral(int base) {
 		new Box<Item>(new Item(base)),
 		new Box<Item>(new Item(base + 1)),
 	];
-	assert(values.length == 2);
-	assert(boxesAlive == 2);
-	assert(itemsAlive == 2);
+	Expect.isTrue(values.length == 2);
+	Expect.isTrue(boxesAlive == 2);
+	Expect.isTrue(itemsAlive == 2);
 }
 
 void exerciseNestedVectorLiteral(int base) {
@@ -61,8 +62,8 @@ void exerciseNestedVectorLiteral(int base) {
 		[new Item(base)],
 		[new Item(base + 1), new Item(base + 2)],
 	];
-	assert(values.length == 3);
-	assert(itemsAlive == 3);
+	Expect.isTrue(values.length == 3);
+	Expect.isTrue(itemsAlive == 3);
 }
 
 void exerciseNestedMapLiteral(int base) {
@@ -70,28 +71,28 @@ void exerciseNestedMapLiteral(int base) {
 		{},
 		{new Item(base): new Item(base + 1)},
 	];
-	assert(values.length == 2);
-	assert(itemsAlive == 2);
+	Expect.isTrue(values.length == 2);
+	Expect.isTrue(itemsAlive == 2);
 }
 
 int main() {
 	for (int iteration = 0; iteration < 32; iteration++) {
 		int base = iteration * 100;
 		exerciseVectorLiteral(base);
-		assert(itemsAlive == 0);
+		Expect.isTrue(itemsAlive == 0);
 
 		exerciseMapLiteral(base + 10);
-		assert(itemsAlive == 0);
+		Expect.isTrue(itemsAlive == 0);
 
 		exerciseNestedGenericLiteral(base + 20);
-		assert(itemsAlive == 0);
-		assert(boxesAlive == 0);
+		Expect.isTrue(itemsAlive == 0);
+		Expect.isTrue(boxesAlive == 0);
 
 		exerciseNestedVectorLiteral(base + 30);
-		assert(itemsAlive == 0);
+		Expect.isTrue(itemsAlive == 0);
 
 		exerciseNestedMapLiteral(base + 40);
-		assert(itemsAlive == 0);
+		Expect.isTrue(itemsAlive == 0);
 	}
 	return 0;
 }

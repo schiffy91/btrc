@@ -1,5 +1,6 @@
 
-#include <assert.h>
+
+import Library.Testing.Expect;
 
 int destroyed = 0;
 int firstCalls = 0;
@@ -41,17 +42,17 @@ int main() {
 			caughtFirst = error == "vector-first";
 		}
 
-		assert(caughtFirst);
-		assert(values.isEmpty());
-		assert(values.length == 0);
-		assert(destroyed == 3);
-		assert(firstCalls == 1 && secondCalls == 1 && thirdCalls == 1);
-		assert(trace == 123);
+		Expect.isTrue(caughtFirst);
+		Expect.isTrue(values.isEmpty());
+		Expect.isTrue(values.length == 0);
+		Expect.isTrue(destroyed == 3);
+		Expect.isTrue(firstCalls == 1 && secondCalls == 1 && thirdCalls == 1);
+		Expect.isTrue(trace == 123);
 
 		values.free();
-		assert(destroyed == 3 && trace == 123);
+		Expect.isTrue(destroyed == 3 && trace == 123);
 	}
 
-	assert(destroyed == 3 && trace == 123);
+	Expect.isTrue(destroyed == 3 && trace == 123);
 	return 0;
 }

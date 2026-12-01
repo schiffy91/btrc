@@ -1,13 +1,13 @@
+import Library.Testing.Expect;
 import Library.UI.Native.MacOS.MacOSApplication;
 import Library.UI.Native.MacOS.MacOSButton;
 
-#include <assert.h>
 
-void verifyAlignment(MacOSButton button, bool centered) { assert(ButtonAlignmentProbe.alignment(button.nativeView()) == (centered ? NSTextAlignmentCenter : NSTextAlignmentLeft)); }
+void verifyAlignment(MacOSButton button, bool centered) { Expect.isTrue(ButtonAlignmentProbe.alignment(button.nativeView()) == (centered ? NSTextAlignmentCenter : NSTextAlignmentLeft)); }
 
 void verifySymbol(MacOSButton button, bool centered, bool titled) {
 	verifyAlignment(button, centered);
-	assert(ButtonAlignmentProbe.symbolMatches(button.nativeView(), titled));
+	Expect.isTrue(ButtonAlignmentProbe.symbolMatches(button.nativeView(), titled));
 }
 
 void verifyExplicitAlignment(bool centered, bool symbolFirst) {
@@ -34,14 +34,14 @@ void verifyExplicitAlignment(bool centered, bool symbolFirst) {
 	button.setTitle("Changed alignment");
 	verifySymbol(button, !centered, true);
 	button.close();
-	assert(!button.isOpen());
+	Expect.isTrue(!button.isOpen());
 }
 
 void verifyDefaultAlignment() {
 	var button = MacOSButton("Library");
 	var nativeDefault = ButtonAlignmentProbe.alignment(button.nativeView());
 	button.setTitle("Library renamed");
-	assert(ButtonAlignmentProbe.alignment(button.nativeView()) == nativeDefault);
+	Expect.isTrue(ButtonAlignmentProbe.alignment(button.nativeView()) == nativeDefault);
 	button.setSystemSymbol("folder");
 	verifySymbol(button, false, true);
 	button.setTitle("");
@@ -51,7 +51,7 @@ void verifyDefaultAlignment() {
 	button.setTitle("Library restored");
 	verifySymbol(button, false, true);
 	button.close();
-	assert(!button.isOpen());
+	Expect.isTrue(!button.isOpen());
 }
 
 int main() {

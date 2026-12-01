@@ -1,49 +1,49 @@
+import Library.Testing.Expect;
 import Library.Media.Image.Apple.AppleEncodedImageDecoder;
 import Library.Media.Image.EncodedImage;
 import Library.Media.Image;
 import Library.System.FileSystem.IO;
 
 import ./ImageIoSamples.btrc;
-#include <assert.h>
 
 int main(int argc, char** argv) {
-	assert(argc == 2);
+	Expect.isTrue(argc == 2);
 	AppleEncodedImageDecoder decoder = AppleEncodedImageDecoder();
 	EncodedImageDecodeLimits limits = EncodedImageDecodeLimits(1024, 4, 4, 16LL);
 	Bytes png = pngFixture();
 	EncodedImageDecodeResult decodedPng = decoder.decode(png, limits);
-	assert(decodedPng.succeeded() && decodedPng.inputBytes() == 78 && decodedPng.decodedBytes() == 16ULL && png.get(0) == 137);
+	Expect.isTrue(decodedPng.succeeded() && decodedPng.inputBytes() == 78 && decodedPng.decodedBytes() == 16ULL && png.get(0) == 137);
 	Image image = decodedPng.image();
-	assert(image.width == 2 && image.height == 2);
-	assert(image.pixel(0, 0) == RGBA(255, 0, 0, 255));
-	assert(image.pixel(1, 0) == RGBA(0, 255, 0, 128));
-	assert(image.pixel(0, 1).alpha == 0);
-	assert(image.pixel(1, 1) == RGBA(255, 255, 255, 64));
+	Expect.isTrue(image.width == 2 && image.height == 2);
+	Expect.isTrue(image.pixel(0, 0) == RGBA(255, 0, 0, 255));
+	Expect.isTrue(image.pixel(1, 0) == RGBA(0, 255, 0, 128));
+	Expect.isTrue(image.pixel(0, 1).alpha == 0);
+	Expect.isTrue(image.pixel(1, 1) == RGBA(255, 255, 255, 64));
 	File tiffFile = File(argv[1], "rb");
-	assert(tiffFile.ok());
+	Expect.isTrue(tiffFile.ok());
 	Bytes tiff = tiffFile.readBytes();
-	assert(tiffFile.close());
+	Expect.isTrue(tiffFile.close());
 	var tiffLimits = EncodedImageDecodeLimits(tiff.length, 2, 2, 4LL);
 	Image tiffImage = decoder.decode(tiff, tiffLimits).image();
-	assert(tiffImage.diff(image).exact());
-	assert(decoder.decode(tiff, EncodedImageDecodeLimits(tiff.length, 1, 2, 4LL)).status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED);
-	assert(decoder.decode(tiff.slice(0, 8), tiffLimits).status() == ENCODED_IMAGE_DECODE_CORRUPT);
+	Expect.isTrue(tiffImage.diff(image).exact());
+	Expect.isTrue(decoder.decode(tiff, EncodedImageDecodeLimits(tiff.length, 1, 2, 4LL)).status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED);
+	Expect.isTrue(decoder.decode(tiff.slice(0, 8), tiffLimits).status() == ENCODED_IMAGE_DECODE_CORRUPT);
 
 	EncodedImageDecodeResult decodedJpeg = decoder.decode(jpegFixture(), limits);
-	assert(decodedJpeg.succeeded() && decodedJpeg.image().width == 2 && decodedJpeg.image().height == 2);
+	Expect.isTrue(decodedJpeg.succeeded() && decodedJpeg.image().width == 2 && decodedJpeg.image().height == 2);
 	EncodedImageDecodeResult decodedGif = decoder.decode(gifFixture(), limits);
-	assert(decodedGif.succeeded() && decodedGif.image().width == 1 && decodedGif.image().height == 1);
+	Expect.isTrue(decodedGif.succeeded() && decodedGif.image().width == 1 && decodedGif.image().height == 1);
 	EncodedImageDecodeResult decodedDds = decoder.decode(dxt1Fixture(), limits);
-	assert(decodedDds.succeeded() && decodedDds.image().pixel(3, 3) == RGBA(255, 0, 0, 255));
+	Expect.isTrue(decodedDds.succeeded() && decodedDds.image().pixel(3, 3) == RGBA(255, 0, 0, 255));
 
-	assert(decoder.decode(png, EncodedImageDecodeLimits(1024, 1, 2, 2LL)).status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED);
-	assert(decoder.decode(png, EncodedImageDecodeLimits(77, 4, 4, 16LL)).status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED);
-	assert(decoder.decode(png.slice(0, 24), limits).status() == ENCODED_IMAGE_DECODE_CORRUPT);
-	assert(decoder.decode(Bytes.fromString("not an image"), limits).status() == ENCODED_IMAGE_DECODE_UNSUPPORTED);
-	assert(decoder.decode(null, limits).status() == ENCODED_IMAGE_DECODE_INVALID_ARGUMENT);
-	assert(decoder.decode(Bytes(), limits).status() == ENCODED_IMAGE_DECODE_INVALID_ARGUMENT);
-	assert(decoder.decode(png, null).status() == ENCODED_IMAGE_DECODE_INVALID_ARGUMENT);
-	for (int iteration = 0; iteration < 64; iteration++) { assert(decoder.decode(png, limits).succeeded()); }
+	Expect.isTrue(decoder.decode(png, EncodedImageDecodeLimits(1024, 1, 2, 2LL)).status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED);
+	Expect.isTrue(decoder.decode(png, EncodedImageDecodeLimits(77, 4, 4, 16LL)).status() == ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED);
+	Expect.isTrue(decoder.decode(png.slice(0, 24), limits).status() == ENCODED_IMAGE_DECODE_CORRUPT);
+	Expect.isTrue(decoder.decode(Bytes.fromString("not an image"), limits).status() == ENCODED_IMAGE_DECODE_UNSUPPORTED);
+	Expect.isTrue(decoder.decode(null, limits).status() == ENCODED_IMAGE_DECODE_INVALID_ARGUMENT);
+	Expect.isTrue(decoder.decode(Bytes(), limits).status() == ENCODED_IMAGE_DECODE_INVALID_ARGUMENT);
+	Expect.isTrue(decoder.decode(png, null).status() == ENCODED_IMAGE_DECODE_INVALID_ARGUMENT);
+	for (int iteration = 0; iteration < 64; iteration++) { Expect.isTrue(decoder.decode(png, limits).succeeded()); }
 	print("PASS AppleEncodedImageDecoderConformance");
 	return 0;
 }

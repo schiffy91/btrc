@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Media.Image;
 import Library.Interop.Callback;
 import Library.UI.Native;
@@ -11,7 +12,6 @@ import Library.UI.Native.ISelect;
 import Library.UI.Native.GUICaptureLayer;
 import Library.UI.Native.MacOS.MacOSView;
 
-#include <assert.h>
 
 /* Cell frames are AppKit's own layout result, read through the provider. */
 NSView nativeOf(IView view) {
@@ -47,50 +47,50 @@ class GridLayout implements IApplicationWork {
 		form.layout();
 		var inputFrame = nativeOf(input).frame();
 		var monitorFrame = nativeOf(monitor).frame();
-		assert(inputFrame.size.width > 400.0 && inputFrame.size.height > 20.0);
-		assert(Math.absDouble(inputFrame.origin.x - monitorFrame.origin.x) < 0.5);
-		assert(inputFrame.origin.y > monitorFrame.origin.y);
+		Expect.isTrue(inputFrame.size.width > 400.0 && inputFrame.size.height > 20.0);
+		Expect.isTrue(Math.absDouble(inputFrame.origin.x - monitorFrame.origin.x) < 0.5);
+		Expect.isTrue(inputFrame.origin.y > monitorFrame.origin.y);
 		double fullWidth = nativeOf(form).fittingSize().width;
 		form.setColumnHidden(1, true);
 		form.layout();
-		assert(nativeOf(form).fittingSize().width < fullWidth);
+		Expect.isTrue(nativeOf(form).fittingSize().width < fullWidth);
 		form.setColumnHidden(1, false);
 		form.layout();
-		assert(Math.absDouble(nativeOf(form).fittingSize().width - fullWidth) < 0.5);
+		Expect.isTrue(Math.absDouble(nativeOf(form).fittingSize().width - fullWidth) < 0.5);
 		Vector<GUICaptureLayer> layers = [];
 		var pixels = GUI.capture(self._background, layers);
-		assert(pixels.width >= 660 && pixels.height >= 260);
+		Expect.isTrue(pixels.width >= 660 && pixels.height >= 260);
 		form.setColumnWidth(1, 220.0);
 		// Native frame (30, 45, 400, 130) from the bottom of the 260-point background.
 		form.arrange(30.0, 85.0, 400.0, 130.0);
 		form.layout();
-		assert(nativeOf(input).frame().size.width < inputFrame.size.width - 150.0);
+		Expect.isTrue(nativeOf(input).frame().size.width < inputFrame.size.width - 150.0);
 		bool rejected = false;
 		try { form.setChild(2, 0, null); } catch (string error) { rejected = true; }
-		assert(rejected);
+		Expect.isTrue(rejected);
 		rejected = false;
 		try { form.setChild(0, 0, self._background); } catch (string error) { rejected = true; }
-		assert(rejected);
+		Expect.isTrue(rejected);
 		rejected = false;
 		try { form.setChild(0, 0, monitor); } catch (string error) { rejected = true; }
-		assert(rejected);
+		Expect.isTrue(rejected);
 		form.setChild(1, 1, null);
-		assert(monitor.isOpen() && form.childAt(1, 1) == null);
+		Expect.isTrue(monitor.isOpen() && form.childAt(1, 1) == null);
 		var nested = GUI.createGrid(1, 1);
 		nested.setChild(0, 0, monitor);
 		form.setChild(1, 1, nested);
 		form.layout();
-		assert(nativeOf(monitor).frame().size.width > 100.0);
+		Expect.isTrue(nativeOf(monitor).frame().size.width > 100.0);
 		self._background.detach(form);
-		assert(form.close() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(form.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(form.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(form.close() == CALLBACK_CANCELLATION_COMPLETE);
 		nested.close();
-		assert(!input.isOpen() && !monitor.isOpen() && !nested.isOpen());
+		Expect.isTrue(!input.isOpen() && !monitor.isOpen() && !nested.isOpen());
 		input.close();
 		monitor.close();
 		self._inputLabel.close();
 		self._monitorLabel.close();
-		assert(self._window.detachRoot() == self._background);
+		Expect.isTrue(self._window.detachRoot() == self._background);
 		self._background.close();
 		self._window.close();
 		GUI.requestQuit();
@@ -120,14 +120,14 @@ int main() {
 	form.setChild(1, 0, input);
 	form.setChild(0, 1, monitorLabel);
 	form.setChild(1, 1, monitor);
-	assert(form.childAt(1, 0) == input);
+	Expect.isTrue(form.childAt(1, 0) == input);
 	bool attachedClose = false;
 	try { input.close(); } catch (string error) { attachedClose = true; }
-	assert(attachedClose && input.isOpen());
+	Expect.isTrue(attachedClose && input.isOpen());
 	window.show();
 	GUI.post(GridLayout(window, background, form, inputLabel, monitorLabel, input, monitor));
 	GUI.run();
-	assert(!window.isOpen() && !background.isOpen() && !form.isOpen());
+	Expect.isTrue(!window.isOpen() && !background.isOpen() && !form.isOpen());
 	print("PASS: native grid layout, resizing, recursive cells and ownership");
 	return 0;
 }

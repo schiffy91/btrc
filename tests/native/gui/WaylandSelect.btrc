@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.System.Terminal.Console;
 import Library.UI.Native;
@@ -5,7 +6,6 @@ import Library.UI.Native.ISelect;
 import Library.UI.Native.ControlEvents;
 import Library.Media.Image;
 
-#include <assert.h>
 
 class MenuObservation implements ISelectionControlEventHandler {
 	public ISelect select;
@@ -16,10 +16,10 @@ class MenuObservation implements ISelectionControlEventHandler {
 	public MenuObservation(ISelect select) { self.select = select; }
 
 	public void selectionEvent(SelectionControlEvent event) {
-		assert(event.context.sequence > self.sequence);
+		Expect.isTrue(event.context.sequence > self.sequence);
 		self.sequence = event.context.sequence;
 		if (event.phase == CONTROL_PHASE_CHANGE) {
-			assert(event.context.origin == CONTROL_ORIGIN_USER && event.acceptedKey == self.select.selectedKey());
+			Expect.isTrue(event.context.origin == CONTROL_ORIGIN_USER && event.acceptedKey == self.select.selectedKey());
 			self.changes++;
 			if (self.commits == 0 && event.candidateKey == "k2") {
 				// Shrink and reorder the list while preserving both stable keys.
@@ -31,18 +31,18 @@ class MenuObservation implements ISelectionControlEventHandler {
 				self.select.setItems(["New"], 0);
 			}
 		} else if (event.phase == CONTROL_PHASE_COMMIT) {
-			assert(event.context.origin == CONTROL_ORIGIN_USER && event.previousKey == "k0");
-			assert(event.candidateKey == "k2" && event.acceptedKey == "k2" && self.select.selectedIndex() == 0);
-			assert(self.select.selectedTitle() == "Duplicate");
+			Expect.isTrue(event.context.origin == CONTROL_ORIGIN_USER && event.previousKey == "k0");
+			Expect.isTrue(event.candidateKey == "k2" && event.acceptedKey == "k2" && self.select.selectedIndex() == 0);
+			Expect.isTrue(self.select.selectedTitle() == "Duplicate");
 			self.commits++;
 			Console.log("committed");
 		} else {
-			assert(event.phase == CONTROL_PHASE_CANCEL && self.commits == 1 && event.previousKey == "k2");
-			if (self.cancels == 0) { assert(event.cancelReason == CONTROL_CANCEL_ESCAPE); }
-			if (self.cancels == 1) { assert(event.cancelReason == CONTROL_CANCEL_CAPTURE_LOSS); }
+			Expect.isTrue(event.phase == CONTROL_PHASE_CANCEL && self.commits == 1 && event.previousKey == "k2");
+			if (self.cancels == 0) { Expect.isTrue(event.cancelReason == CONTROL_CANCEL_ESCAPE); }
+			if (self.cancels == 1) { Expect.isTrue(event.cancelReason == CONTROL_CANCEL_CAPTURE_LOSS); }
 			if (self.cancels == 2) {
-				assert(event.cancelReason == CONTROL_CANCEL_MODEL_REPLACEMENT && event.context.origin == CONTROL_ORIGIN_MODEL);
-				assert(self.select.selectedTitle() == "New");
+				Expect.isTrue(event.cancelReason == CONTROL_CANCEL_MODEL_REPLACEMENT && event.context.origin == CONTROL_ORIGIN_MODEL);
+				Expect.isTrue(self.select.selectedTitle() == "New");
 			}
 			self.cancels++;
 			Console.log("cancelled");
@@ -68,11 +68,11 @@ int main() {
 			option.enabled=index!=1; model.options.push(option);
 		}
 		choice.setOptions(model);
-		assert(choice.fittingWidth() > 80 && choice.fittingHeight() >= 34);
+		Expect.isTrue(choice.fittingWidth() > 80 && choice.fittingHeight() >= 34);
 		var receiver = MenuObservation(choice);
 		choice.onChanged(receiver,owner); choice.onCommit(receiver,owner); choice.onCancel(receiver,owner);
 		window.show(); GUI.run();
-		assert(receiver.changes >= 2 && receiver.commits == 1 && receiver.cancels == 3);
+		Expect.isTrue(receiver.changes >= 2 && receiver.commits == 1 && receiver.cancels == 3);
 	} finally { owner.cancel(); GUI.close(); }
 	return 0;
 }

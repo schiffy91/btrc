@@ -1,10 +1,10 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.ApplicationScheduler;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 
 import ./Foundation.btrc;
-#include <assert.h>
 
 /* The real source/timer drives the shared queue. This probe does not stand in
  * for the application's remaining input, presentation or host integration. */
@@ -16,7 +16,7 @@ class SchedulerTurn implements IAppKitNotificationObserver {
 	public SchedulerTurn(MacOSRunLoopSignal signal) { self.signal = signal; }
 
 	public void invoke(NSNotification notification) {
-		assert(NSThread.isMainThread()); if (self.active) { return; }
+		Expect.isTrue(NSThread.isMainThread()); if (self.active) { return; }
 		self.active = true; self.turns++; self.queue.beginRound();
 		try {
 			for (int count = 0; count < 64; count++) {
@@ -40,15 +40,15 @@ class ScheduledNativeWork implements IApplicationWork {
 		unsigned long long now = MacOSRunLoopSignal.now();
 		self.expected = ApplicationScheduler.deadlineAfter((unsigned long long)now, delay);
 		var result = self.owner.queue.schedule(self, (unsigned long long)now, delay, WORK_SUSPENSION_DEFER, 0LL);
-		assert(result != null); self.registration = result;
+		Expect.isTrue(result != null); self.registration = result;
 		self.owner.signal.scheduleDeadline(self.owner.queue.nextDeadline());
 		self.owner.signal.wake();
 	}
 
 	public void run() {
-		assert(NSThread.isMainThread() && (unsigned long long)MacOSRunLoopSignal.now() >= self.expected);
-		assert(self.owner.turns > self.previousTurn); self.previousTurn = self.owner.turns; self.calls++;
-		assert(self.registration.cancel() == CALLBACK_CANCELLATION_PENDING);
+		Expect.isTrue(NSThread.isMainThread() && (unsigned long long)MacOSRunLoopSignal.now() >= self.expected);
+		Expect.isTrue(self.owner.turns > self.previousTurn); self.previousTurn = self.owner.turns; self.calls++;
+		Expect.isTrue(self.registration.cancel() == CALLBACK_CANCELLATION_PENDING);
 		if (self.calls < 3) { self.submit(self.calls == 1 ? 0.0 : 0.02); }
 	}
 }
@@ -58,7 +58,7 @@ int main() {
 	var signal = MacOSRunLoopSignal(); var owner = SchedulerTurn(signal); var scope = CallbackScope();
 	signal.subscribe(owner, scope); var work = ScheduledNativeWork(owner); work.submit(0.04);
 	while (work.calls < 3) { CFRunLoopRunInMode(mode, 2.0, (Boolean)1); }
-	assert(work.registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && owner.queue.pendingCount() == 0);
-	assert(owner.queue.close() == CALLBACK_CANCELLATION_COMPLETE && scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && signal.close());
+	Expect.isTrue(work.registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && owner.queue.pendingCount() == 0);
+	Expect.isTrue(owner.queue.close() == CALLBACK_CANCELLATION_COMPLETE && scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && signal.close());
 	print("PASS: UI2 macOS scheduled work uses common-mode deadlines and later turns"); return 0;
 }

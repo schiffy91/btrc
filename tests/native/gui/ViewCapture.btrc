@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.System.FileSystem.IO;
 import Library.UI.Native;
 import Library.UI.Native.IApplication;
@@ -9,7 +10,6 @@ import Library.UI.Native.IScrollView;
 import Library.UI.Native.MacOS.MacOSView;
 import Library.UI.Native.MacOS.MacOSViewCapture;
 
-#include <assert.h>
 
 NSView nativeOf(IView view) {
 	IMacOSView? native = (IMacOSView?)view;
@@ -41,18 +41,18 @@ class CaptureWork implements IApplicationWork {
 		var content = nativeOf(self._root);
 		bool pixelLimit = false;
 		try { MacOSViewCapture.captureTiff(content, 1); } catch (string error) { pixelLimit = true; }
-		assert(pixelLimit);
+		Expect.isTrue(pixelLimit);
 		bool byteLimit = false;
 		try { MacOSViewCapture.captureTiff(content, 4000000, 1); } catch (string error) { byteLimit = true; }
-		assert(byteLimit);
+		Expect.isTrue(byteLimit);
 		self.initial = MacOSViewCapture.captureTiff(content);
 		self._field.setText("Changed native text");
 		self.changed = MacOSViewCapture.captureTiff(content);
-		assert(self.initial != self.changed);
+		Expect.isTrue(self.initial != self.changed);
 		self._scroll.scrollTo(510.0);
 		self.scrolled = MacOSViewCapture.captureTiff(content);
-		assert(self.changed != self.scrolled);
-		assert(self._field.text() == "Changed native text");
+		Expect.isTrue(self.changed != self.scrolled);
+		Expect.isTrue(self._field.text() == "Changed native text");
 		self._scroll.detach(self._child);
 		self._child.close();
 		self._root.detach(self._field);
@@ -73,7 +73,7 @@ int main() {
 	field.setFont(18.0);
 	bool invalidFont = false;
 	try { field.setFont(0.0); } catch (string error) { invalidFont = true; }
-	assert(invalidFont);
+	Expect.isTrue(invalidFont);
 	// Native frames (20, 430, 600, 30) and (20, 20, 600, 390) from the bottom
 	// of the 480-point content area.
 	root.attach(field);
@@ -93,12 +93,12 @@ int main() {
 	var changed = work.changed;
 	var scrolled = work.scrolled;
 	File before = File("Initial.tiff", "wb");
-	assert(before.ok() && before.writeBytes(initial) && before.close());
+	Expect.isTrue(before.ok() && before.writeBytes(initial) && before.close());
 	File after = File("Scrolled.tiff", "wb");
-	assert(after.ok() && after.writeBytes(scrolled) && after.close());
+	Expect.isTrue(after.ok() && after.writeBytes(scrolled) && after.close());
 	File updated = File("Changed.tiff", "wb");
-	assert(updated.ok() && updated.writeBytes(changed) && updated.close());
-	assert(initial.length > 1024 && scrolled.length > 1024);
+	Expect.isTrue(updated.ok() && updated.writeBytes(changed) && updated.close());
+	Expect.isTrue(initial.length > 1024 && scrolled.length > 1024);
 	print("PASS: native capture owns pixels after teardown");
 	return 0;
 }

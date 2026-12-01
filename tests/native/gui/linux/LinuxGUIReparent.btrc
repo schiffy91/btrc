@@ -1,6 +1,7 @@
 /* A GPU view moved between two windows, each with its own Vulkan device: the
  * new window composes nothing for it until poll() rebuilds the offscreen
  * target on the new device, and never samples the old window's texture. */
+import Library.Testing.Expect;
 import Library.UI.Native;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IContainer;
@@ -13,7 +14,6 @@ import Library.Media.Image;
 import Library.System.Terminal.Console;
 import Library.Interop.Callback;
 
-#include <assert.h>
 
 class ReparentJourney implements IApplicationWork {
 	public IGPUView view;
@@ -30,24 +30,24 @@ class ReparentJourney implements IApplicationWork {
 
 	/* Draws one solid frame into the view's current target. */
 	private void present(double red, double green, double blue) {
-		assert(self.view.beginFrame(red, green, blue) == GPU_SURFACE_FRAME_READY);
-		assert(self.view.frameRenderer().present());
+		Expect.isTrue(self.view.beginFrame(red, green, blue) == GPU_SURFACE_FRAME_READY);
+		Expect.isTrue(self.view.frameRenderer().present());
 	}
 
 	private RGBA centre(IContainer root) {
 		var image = GUI.capture(root, []);
-		assert(image.width > 0 && image.height > 0);
+		Expect.isTrue(image.width > 0 && image.height > 0);
 		return image.pixel(image.width / 2, image.height / 2);
 	}
 
 	public void run() {
-		assert(self._deadline.elapsed() < 20.0f);
+		Expect.isTrue(self._deadline.elapsed() < 20.0f);
 		bool ready = self.view.poll();
-		assert(self.view.error().isEmpty());
+		Expect.isTrue(self.view.error().isEmpty());
 		if (self._step == 0 && ready) {
 			self.present(0.0, 0.0, 1.0);
 			var shown = self.centre(self.first);
-			assert(shown.blue > 200 && shown.red < 60 && shown.green < 60);
+			Expect.isTrue(shown.blue > 200 && shown.red < 60 && shown.green < 60);
 			/* Reparent: the target still belongs to the first window's device. */
 			self.first.detach(self.view);
 			self.second.attach(self.view);
@@ -57,13 +57,13 @@ class ReparentJourney implements IApplicationWork {
 			/* The second window composes before any poll: its panel shows, and the
 			 * first device's texture is never sampled on the second device. */
 			var stale = self.centre(self.second);
-			assert(stale.red > 200 && stale.blue < 60);
+			Expect.isTrue(stale.red > 200 && stale.blue < 60);
 			self._step = 2;
 		} else if (self._step == 2 && ready) {
 			/* poll() rebuilt the target on the second window's device. */
 			self.present(0.0, 1.0, 0.0);
 			var rebuilt = self.centre(self.second);
-			assert(rebuilt.green > 200 && rebuilt.red < 60 && rebuilt.blue < 60);
+			Expect.isTrue(rebuilt.green > 200 && rebuilt.red < 60 && rebuilt.blue < 60);
 			self.passed = true;
 			GUI.requestQuit();
 			return;
@@ -88,8 +88,8 @@ int main() {
 	var journey = ReparentJourney(view, first, second);
 	GUI.post(journey);
 	GUI.run();
-	assert(journey.passed);
-	assert(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(journey.passed);
+	Expect.isTrue(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
 	Console.log("PASS: linux gui reparent");
 	return 0;
 }

@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.System.Terminal.Console;
 import Library.Media.Image;
@@ -10,7 +11,6 @@ import Library.UI.Native.MacOS.MacOSTextField;
 import Library.UI.Native.MacOS.MacOSScrollView;
 import Library.UI.Native.MacOS.MacOSView;
 
-#include <assert.h>
 
 void prepareCancelStateHost() { BTRCUI2CancelState.prepareHost(); }
 
@@ -18,7 +18,7 @@ class CancelStateEvents implements ITextControlEventHandler, IScrollControlEvent
 	public int drafts = 0;
 	public string latest = "";
 	public int nativeScrolls = 0;
-	public void textEvent(TextControlEvent event) { assert(event.phase == CONTROL_PHASE_DRAFT && event.context.origin == CONTROL_ORIGIN_USER); self.drafts++; self.latest = event.text; }
+	public void textEvent(TextControlEvent event) { Expect.isTrue(event.phase == CONTROL_PHASE_DRAFT && event.context.origin == CONTROL_ORIGIN_USER); self.drafts++; self.latest = event.text; }
 
 	public void scrollEvent(ScrollControlEvent event) { if (event.context.origin == CONTROL_ORIGIN_USER) { self.nativeScrolls++; } }
 }
@@ -53,24 +53,24 @@ class CancelStateContent {
 	}
 
 	private void verifyIdentity() {
-		assert(self._window.isOpen() && self._window.root() == self.root && self.root.isOpen());
-		assert(self.root.treeRevision() == self._rootRevision && self.root.childCount() == 2 && self.root.childAt(0) == self._field && self.root.childAt(1) == self._scroll);
-		assert(self._scroll.treeRevision() == self._scrollRevision && self._scroll.childCount() == 1 && self._scroll.childAt(0) == self._child);
+		Expect.isTrue(self._window.isOpen() && self._window.root() == self.root && self.root.isOpen());
+		Expect.isTrue(self.root.treeRevision() == self._rootRevision && self.root.childCount() == 2 && self.root.childAt(0) == self._field && self.root.childAt(1) == self._scroll);
+		Expect.isTrue(self._scroll.treeRevision() == self._scrollRevision && self._scroll.childCount() == 1 && self._scroll.childAt(0) == self._child);
 	}
 
 	public void verifyUnchanged() {
 		self.verifyIdentity();
 		var text = self._field.text(); var offset = self._scroll.offset();
 		if (text != "draft" || offset.x != 50.0 || offset.y != 60.0) { Console.error(f"UI2 cancel state changed: text={text} offset=({offset.x}, {offset.y})"); }
-		assert(text == "draft" && offset.x == 50.0 && offset.y == 60.0); assert(self._native.unchanged());
+		Expect.isTrue(text == "draft" && offset.x == 50.0 && offset.y == 60.0); Expect.isTrue(self._native.unchanged());
 	}
 
 	public void continueInput() {
 		self.verifyUnchanged(); self._native.continueInput(); self.verifyIdentity();
-		assert(self._field.text() == "dZt" && self._scroll.offset().x == 50.0 && self._scroll.offset().y == 70.0 && self._native.continued());
+		Expect.isTrue(self._field.text() == "dZt" && self._scroll.offset().x == 50.0 && self._scroll.offset().y == 70.0 && self._native.continued());
 	}
 
-	public void verifyDelivered() { assert(self._events.drafts > 0 && self._events.latest == "dZt" && self._events.nativeScrolls == 1); }
+	public void verifyDelivered() { Expect.isTrue(self._events.drafts > 0 && self._events.latest == "dZt" && self._events.nativeScrolls == 1); }
 
-	public void finish() { self._native.finish(); assert(self._owner.cancel() == CALLBACK_CANCELLATION_COMPLETE); }
+	public void finish() { self._native.finish(); Expect.isTrue(self._owner.cancel() == CALLBACK_CANCELLATION_COMPLETE); }
 }

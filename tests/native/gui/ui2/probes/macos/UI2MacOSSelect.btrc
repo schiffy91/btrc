@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.ControlEvents;
 import Library.UI.Native.ISelect;
@@ -6,7 +7,6 @@ import Library.UI.Native.MacOS.AppKitText;
 import Library.UI.Native.MacOS.MacOSViewState;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 
-#include <assert.h>
 
 class SelectionObservation implements ISelectionControlEventHandler {
 	public Vector<SelectionControlEvent> events = [];
@@ -29,20 +29,20 @@ int main() {
 	var owner = CallbackScope(); var receiver = SelectionObservation();
 	select.onChanged(receiver, owner); select.onCommit(receiver, owner); select.onCancel(receiver, owner);
 	var model = SelectionFixture.model(); select.setOptions(model); model.options.get(0).title = "Foreign edit";
-	assert(select.selectedKey() == "one" && select.selectedTitle() == "Duplicate");
+	Expect.isTrue(select.selectedKey() == "one" && select.selectedTitle() == "Duplicate");
 	var snapshot = select.optionsState(); snapshot.options.get(0).key = "changed";
-	assert(select.optionsState().options.get(0).key == "one");
+	Expect.isTrue(select.optionsState().options.get(0).key == "one");
 	bool invalid = false; var duplicate = SelectionFixture.model(); duplicate.options.get(1).key = "one";
 	try { select.setOptions(duplicate); } catch (string error) { invalid = true; }
-	assert(invalid && select.itemCount() == 3 && select.selectedKey() == "one");
-	select.setSelectedIndex(-1); assert(select.selectedKey() == null);
-	select.setSelectedKey("disabled"); assert(select.selectedIndex() == 2 && !select.isItemEnabled(2));
-	select.setSelectedKey("one"); assert(!context.dispatchOne() && receiver.events.isEmpty());
-	var native = (NSPopUpButton?)select.nativeView(); assert(native != null);
+	Expect.isTrue(invalid && select.itemCount() == 3 && select.selectedKey() == "one");
+	select.setSelectedIndex(-1); Expect.isTrue(select.selectedKey() == null);
+	select.setSelectedKey("disabled"); Expect.isTrue(select.selectedIndex() == 2 && !select.isItemEnabled(2));
+	select.setSelectedKey("one"); Expect.isTrue(!context.dispatchOne() && receiver.events.isEmpty());
+	var native = (NSPopUpButton?)select.nativeView(); Expect.isTrue(native != null);
 	var loading = SelectionFixture.model(); loading.selectedKey = null; loading.availability = SELECT_AVAILABILITY_LOADING; loading.statusText = "Loading";
-	select.setOptions(loading); assert(BTRCUI2SelectProbe.presentation(native, AppKitText.nativeValue("Loading"), 3L, -1L));
-	assert(select.selectedKey() == null && select.itemCount() == 3);
-	select.setOptions(SelectionFixture.model()); assert(BTRCUI2SelectProbe.presentation(native, AppKitText.nativeValue("Duplicate"), 3L, 0L));
+	select.setOptions(loading); Expect.isTrue(BTRCUI2SelectProbe.presentation(native, AppKitText.nativeValue("Loading"), 3L, -1L));
+	Expect.isTrue(select.selectedKey() == null && select.itemCount() == 3);
+	select.setOptions(SelectionFixture.model()); Expect.isTrue(BTRCUI2SelectProbe.presentation(native, AppKitText.nativeValue("Duplicate"), 3L, 0L));
 	var window = NSWindow.new(); window.setReleasedWhenClosed(false); window.setContentView(select.nativeView());
 	select.stateNode().attachWindow(context.createQueue(), true, WINDOW_EXPOSURE_EXPOSED);
 	for (int cycle = 0; cycle < 100; cycle++) {
@@ -52,34 +52,34 @@ int main() {
 		if (cycle % 2 == 0) { BTRCUI2SelectProbe.end(native); }
 		BTRCUI2SelectProbe.choose(native, 1L);
 		if (cycle % 2 != 0) { BTRCUI2SelectProbe.end(native); }
-		assert(receiver.events.isEmpty() && select.selectedKey() == "two");
-		assert(BTRCUI2SelectProbe.presentation(native, AppKitText.nativeValue("Duplicate"), 3L, 1L));
+		Expect.isTrue(receiver.events.isEmpty() && select.selectedKey() == "two");
+		Expect.isTrue(BTRCUI2SelectProbe.presentation(native, AppKitText.nativeValue("Duplicate"), 3L, 1L));
 		while (context.dispatchOne()) {}
-		assert(receiver.events.length == 2 && receiver.events.get(0).phase == CONTROL_PHASE_CHANGE && receiver.events.get(1).phase == CONTROL_PHASE_COMMIT);
-		assert(receiver.events.get(1).previousKey == "one" && receiver.events.get(1).acceptedKey == "two");
-		assert(receiver.events.get(0).context.interaction == receiver.events.get(1).context.interaction);
+		Expect.isTrue(receiver.events.length == 2 && receiver.events.get(0).phase == CONTROL_PHASE_CHANGE && receiver.events.get(1).phase == CONTROL_PHASE_COMMIT);
+		Expect.isTrue(receiver.events.get(1).previousKey == "one" && receiver.events.get(1).acceptedKey == "two");
+		Expect.isTrue(receiver.events.get(0).context.interaction == receiver.events.get(1).context.interaction);
 		receiver.events.clear();
 		BTRCUI2SelectProbe.begin(native); BTRCUI2SelectProbe.highlight(native, 0L); BTRCUI2SelectProbe.end(native);
 		while (context.dispatchOne()) {}
-		assert(receiver.events.length == 2 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL && select.selectedKey() == "two");
-		assert(receiver.events.get(1).cancelReason == CONTROL_CANCEL_PLATFORM_INTERRUPTION);
+		Expect.isTrue(receiver.events.length == 2 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL && select.selectedKey() == "two");
+		Expect.isTrue(receiver.events.get(1).cancelReason == CONTROL_CANCEL_PLATFORM_INTERRUPTION);
 		receiver.events.clear();
 		BTRCUI2SelectProbe.begin(native); BTRCUI2SelectProbe.highlight(native, 0L);
 		var oldItem = BTRCUI2SelectProbe.item(native, 1L);
 		var replacement = SelectionFixture.model(); select.setOptions(replacement);
 		BTRCUI2SelectProbe.dispatchOld(oldItem, native); BTRCUI2SelectProbe.end(native);
 		while (context.dispatchOne()) {}
-		assert(receiver.events.length == 2 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL);
-		assert(receiver.events.get(1).context.origin == CONTROL_ORIGIN_MODEL && select.selectedKey() == "one");
+		Expect.isTrue(receiver.events.length == 2 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL);
+		Expect.isTrue(receiver.events.get(1).context.origin == CONTROL_ORIGIN_MODEL && select.selectedKey() == "one");
 		receiver.events.clear(); BTRCUI2SelectProbe.choose(native, 1L);
 		while (context.dispatchOne()) {}
-		assert(receiver.events.length == 1 && receiver.events.get(0).phase == CONTROL_PHASE_COMMIT && select.selectedKey() == "two");
+		Expect.isTrue(receiver.events.length == 1 && receiver.events.get(0).phase == CONTROL_PHASE_COMMIT && select.selectedKey() == "two");
 	}
 	receiver.events.clear(); BTRCUI2SelectProbe.begin(native); BTRCUI2SelectProbe.highlight(native, 0L);
 	context.recordNativeFailure("injected selection source failure");
-	select.setEnabled(false); assert(!select.isEnabled());
+	select.setEnabled(false); Expect.isTrue(!select.isEnabled());
 	select.stateNode().detachWindow(); window.setContentView(null); window.close();
-	assert(select.close() == CALLBACK_CANCELLATION_COMPLETE && owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-	context.close(); assert(signal.close());
+	Expect.isTrue(select.close() == CALLBACK_CANCELLATION_COMPLETE && owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	context.close(); Expect.isTrue(signal.close());
 	print("PASS: UI2 macOS keyed selection and native callback settlement"); return 0;
 }

@@ -1,12 +1,12 @@
 /* The ALSA provider against the machine's default PCM: inventory, a duplex
  * or output-only session, realtime blocks with monotonic clocks, and the
  * suspend/drain/close barrier before the provider closes. */
+import Library.Testing.Expect;
 import Library.Media.Audio;
 import Library.Media.Audio.AudioDevice;
 import Library.Media.Audio.RealtimeAudio;
 import Library.System.Terminal.Console;
 
-#include <assert.h>
 
 struct BlockLog { unsigned long long blocks; unsigned long long lastOutputFrame; unsigned long long epoch; int badFrames; int inputBlocks; int framesPerBlock; int flaggedBlocks; };
 
@@ -26,20 +26,20 @@ int main() {
 	var opened = Audio.createDevice();
 	/* Name the provider's reason; CI saw only an anonymous assertion here when its container had no PCM. */
 	if (!opened.succeeded()) { Console.error("audio provider: " + opened.message()); }
-	assert(opened.succeeded());
+	Expect.isTrue(opened.succeeded());
 	var provider = opened.provider();
 	var inventoried = provider.inventory();
-	assert(inventoried.succeeded());
+	Expect.isTrue(inventoried.succeeded());
 	var inventory = inventoried.inventory();
-	assert(inventory.length > 0);
+	Expect.isTrue(inventory.length > 0);
 	var output = inventory.defaultOutput();
-	assert(output != null);
-	assert(output.streamCapability().isKnown());
+	Expect.isTrue(output != null);
+	Expect.isTrue(output.streamCapability().isKnown());
 	var input = inventory.defaultInput();
 	if (getenv("BTRC_TEST_AUDIO_JACK") != null) {
-		assert(output.id() == "default");
+		Expect.isTrue(output.id() == "default");
 		input = inventory.find("jack"); output = inventory.find("jack");
-		assert(input != null && output != null);
+		Expect.isTrue(input != null && output != null);
 	}
 	struct BlockLog state = {0ULL, 0ULL, 0ULL, 0, 0, 128, 0};
 	var program = RealtimeAudioProgram(logProcess, &state);
@@ -47,28 +47,28 @@ int main() {
 	var request = input == null ? DuplexAudioOpenRequest.outputOnly(inventory.generation(), output.id(), AudioChannelSelection.leading(2), stream) : DuplexAudioOpenRequest.duplex(inventory.generation(), input.id(), AudioChannelSelection.leading(1), output.id(), AudioChannelSelection.leading(2), stream);
 	var session = provider.openDuplex(request, program);
 	if (!session.succeeded()) { Console.error("audio session: " + session.message()); }
-	assert(session.succeeded());
+	Expect.isTrue(session.succeeded());
 	var duplex = session.session();
-	assert(duplex.format().bufferFrames() == 128);
-	assert(duplex.format().outputFormat().sampleRate() == 48000);
-	assert(provider.openDuplex(request, program).status() == AUDIO_DEVICE_BUSY);
-	assert(duplex.start().succeeded());
-	assert(duplex.streamEpoch() != 0ULL);
+	Expect.isTrue(duplex.format().bufferFrames() == 128);
+	Expect.isTrue(duplex.format().outputFormat().sampleRate() == 48000);
+	Expect.isTrue(provider.openDuplex(request, program).status() == AUDIO_DEVICE_BUSY);
+	Expect.isTrue(duplex.start().succeeded());
+	Expect.isTrue(duplex.streamEpoch() != 0ULL);
 	Timer.sleepMillis(600);
-	assert(duplex.suspend().succeeded());
-	assert(duplex.drain().succeeded());
-	assert(duplex.close().succeeded());
-	assert(!duplex.isOpen());
-	assert(state.blocks > 100ULL);
-	assert(state.badFrames == 0);
+	Expect.isTrue(duplex.suspend().succeeded());
+	Expect.isTrue(duplex.drain().succeeded());
+	Expect.isTrue(duplex.close().succeeded());
+	Expect.isTrue(!duplex.isOpen());
+	Expect.isTrue(state.blocks > 100ULL);
+	Expect.isTrue(state.badFrames == 0);
 	/* Only the first block after start is a discontinuity; a steady stream has no xruns. */
-	assert(state.flaggedBlocks == 1);
-	assert(state.epoch == duplex.streamEpoch());
-	if (input != null) { assert(state.inputBlocks > 100); }
+	Expect.isTrue(state.flaggedBlocks == 1);
+	Expect.isTrue(state.epoch == duplex.streamEpoch());
+	if (input != null) { Expect.isTrue(state.inputBlocks > 100); }
 	var stale = DuplexAudioOpenRequest.outputOnly(inventory.generation() + 5ULL, output.id(), AudioChannelSelection.leading(2), stream);
-	assert(provider.openDuplex(stale, program).status() == AUDIO_DEVICE_STALE_INVENTORY);
-	assert(provider.close().succeeded());
-	assert(!provider.isOpen());
+	Expect.isTrue(provider.openDuplex(stale, program).status() == AUDIO_DEVICE_STALE_INVENTORY);
+	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(!provider.isOpen());
 	Console.log("PASS: linux audio session");
 	return 0;
 }

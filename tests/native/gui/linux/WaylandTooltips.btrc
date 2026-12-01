@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.UI.Native.IButton;
 import Library.UI.Native.ISlider;
 import Library.UI.Fonts.Linux.Fonts.SystemTextABI;
@@ -14,25 +15,25 @@ extern void tooltipBackground(BtrcShimWindow* window);
 
 int main() {
 	SystemTextABI.install();
-	assert(btrcShimInit());
+	Expect.isTrue(btrcShimInit());
 	var window = btrcShimWindowCreate("btrc input and pixels", 180, 100);
-	assert(window != null);
+	Expect.isTrue(window != null);
 	var context = ShimContext(16);
 	var nativeSlider = ShimSlider(context, 0.0, 10.0, 10);
 	ISlider slider = nativeSlider;
 	slider.setValue(4.0);
-	assert(slider.value() == 4.0 && slider.fittingHeight() == 40.0);
+	Expect.isTrue(slider.value() == 4.0 && slider.fittingHeight() == 40.0);
 	slider.setRange(2.0, 6.0, 2.0);
 	slider.setValue(3.1);
-	assert(slider.value() == 4.0);
+	Expect.isTrue(slider.value() == 4.0);
 	slider.setToolTip("AVfi\nfi");
-	assert(slider.toolTip() == "AVfi\nfi");
+	Expect.isTrue(slider.toolTip() == "AVfi\nfi");
 	var nativeButton = ShimButton(context, "A");
 	IButton button = nativeButton;
 	button.setTitle("AV");
-	assert(button.title() == "AV");
+	Expect.isTrue(button.title() == "AV");
 	button.setToolTip("AVfi");
-	assert(button.toolTip() == "AVfi");
+	Expect.isTrue(button.toolTip() == "AVfi");
 	nativeSlider.arrange(0.0, 0.0, 100.0, 40.0);
 	nativeButton.arrange(0.0, 0.0, 44.0, 34.0);
 	var placer = ShimPlacer(180.0, 100.0, null);
@@ -45,15 +46,15 @@ int main() {
 	}
 	btrcShimWindowEndPlacement(window);
 	tooltipBackground(window);
-	assert(btrcShimWindowShow(window));
+	Expect.isTrue(btrcShimWindowShow(window));
 	bool done = false;
 	while (!done) {
 		BtrcShimEvent event;
 		btrcShimWaitEvent(&event, 15);
 		int command = tooltipCommand();
-		if (command == (int)'d') { slider.setEnabled(false); assert(!slider.isEnabled()); }
+		if (command == (int)'d') { slider.setEnabled(false); Expect.isTrue(!slider.isEnabled()); }
 		else if (command == (int)'e') { slider.setEnabled(true); }
-		else if (command == (int)'c') { button.setToolTip(""); assert(button.toolTip().isEmpty()); }
+		else if (command == (int)'c') { button.setToolTip(""); Expect.isTrue(button.toolTip().isEmpty()); }
 		else if (command == (int)'r') { button.setToolTip("AVfi\nfi"); }
 		else if (command == (int)'q') { done = true; }
 		if (command > 0) { tooltipReady(); }

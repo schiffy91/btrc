@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IWindow;
@@ -8,7 +9,6 @@ import Library.UI.Native.ControlEvents;
 
 #include "UI2Probe.btrc"
 #include "UI2Events.btrc"
-#include <assert.h>
 
 class UI2LifecycleChecks {
 	/* E29/E39: ordered mutation preserves identity and active editing. Native
@@ -22,24 +22,24 @@ class UI2LifecycleChecks {
 		var events = UI2Events(); var scope = CallbackScope();
 		first.onCommit(events, scope); first.onCancel(events, scope);
 		probe.editText(first, "marked", true); probe.drain();
-		assert(probe.isComposing(first));
+		Expect.isTrue(probe.isComposing(first));
 		long long revision = container.treeRevision();
 		container.move(first, 1); probe.drain();
-		assert(container.childAt(1) == first && container.childAt(0) == second);
-		assert(container.treeRevision() > revision);
-		assert(probe.isComposing(first) && events.text.length == 0);
+		Expect.isTrue(container.childAt(1) == first && container.childAt(0) == second);
+		Expect.isTrue(container.treeRevision() > revision);
+		Expect.isTrue(probe.isComposing(first) && events.text.length == 0);
 		var edit = ContainerEdit(); edit.kind = CONTAINER_EDIT_MOVE; edit.child = first; edit.index = 0;
 		Vector<ContainerEdit> edits = [edit];
 		var stale = container.applyBatch(revision, edits);
-		assert(stale.kind == CONTAINER_BATCH_REJECTED && container.childAt(1) == first);
+		Expect.isTrue(stale.kind == CONTAINER_BATCH_REJECTED && container.childAt(1) == first);
 		var moved = container.applyBatch(container.treeRevision(), edits);
-		assert(moved.kind == CONTAINER_BATCH_COMMITTED && container.childAt(0) == first);
+		Expect.isTrue(moved.kind == CONTAINER_BATCH_COMMITTED && container.childAt(0) == first);
 		IView detached = container.detach(first);
-		assert(detached == first && detached.isOpen() && !detached.interactionState().effectiveEligible);
-		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(detached == first && detached.isOpen() && !detached.interactionState().effectiveEligible);
+		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		detached.close(); window.close(); probe.drain();
-		assert(detached.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(detached.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 
 	/* E31: aliases observe complete subtree teardown; native resource counts,
@@ -51,10 +51,10 @@ class UI2LifecycleChecks {
 		var events = UI2Events(); var scope = CallbackScope();
 		field.onCommit(events, scope);
 		window.close(); probe.drain();
-		assert(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(!window.isOpen() && !root.isOpen() && !field.isOpen());
-		int delivered = events.text.length; probe.drain(); assert(events.text.length == delivered);
-		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(!window.isOpen() && !root.isOpen() && !field.isOpen());
+		int delivered = events.text.length; probe.drain(); Expect.isTrue(events.text.length == delivered);
+		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 
 	/* E35: closing a published handle never revokes retained presentation. */
@@ -62,12 +62,12 @@ class UI2LifecycleChecks {
 		var window = application.createWindow("UI2 retained image", 100.0, 100.0);
 		var view = application.createImageView(); window.attachRoot(view); window.show();
 		var image = probe.image(); view.setImageHandle(image); probe.drain();
-		long long stamp = probe.imageStamp(view); assert(stamp != 0LL);
-		image.close(); probe.drain(); assert(probe.imageStamp(view) == stamp);
+		long long stamp = probe.imageStamp(view); Expect.isTrue(stamp != 0LL);
+		image.close(); probe.drain(); Expect.isTrue(probe.imageStamp(view) == stamp);
 		bool rejected = false; try { view.setImageHandle(image); } catch (string error) { rejected = true; }
-		assert(rejected && probe.imageStamp(view) == stamp);
-		view.setImageHandle(null); probe.drain(); assert(probe.imageStamp(view) != stamp);
-		window.close(); probe.drain(); assert(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(rejected && probe.imageStamp(view) == stamp);
+		view.setImageHandle(null); probe.drain(); Expect.isTrue(probe.imageStamp(view) != stamp);
+		window.close(); probe.drain(); Expect.isTrue(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 
 	/* UI2 two-axis scroll, not a claim of the later E09 focus contract. */
@@ -77,15 +77,15 @@ class UI2LifecycleChecks {
 		scroll.setContentSize(800.0, 600.0);
 		var offset = ScrollOffset(); offset.x = 120.0; offset.y = 80.0;
 		scroll.scrollToOffset(offset); probe.drain();
-		assert(scroll.offset().x == 120.0 && scroll.offset().y == 80.0);
+		Expect.isTrue(scroll.offset().x == 120.0 && scroll.offset().y == 80.0);
 		scroll.scrollTo(95.0); probe.drain();
-		assert(scroll.offset().x == 120.0 && scroll.offset().y == 95.0);
-		var rect = scroll.visibleRect(); assert(rect.x == 120.0 && rect.y == 95.0);
-		assert(rect.width > 0.0 && rect.height > 0.0);
+		Expect.isTrue(scroll.offset().x == 120.0 && scroll.offset().y == 95.0);
+		var rect = scroll.visibleRect(); Expect.isTrue(rect.x == 120.0 && rect.y == 95.0);
+		Expect.isTrue(rect.width > 0.0 && rect.height > 0.0);
 		scroll.setContentSize(20.0, 20.0); probe.drain();
-		assert(scroll.offset().x == 0.0 && scroll.offset().y == 0.0);
-		assert(scroll.visibleRect().width <= 20.0 && scroll.visibleRect().height <= 20.0);
-		window.close(); probe.drain(); assert(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(scroll.offset().x == 0.0 && scroll.offset().y == 0.0);
+		Expect.isTrue(scroll.visibleRect().width <= 20.0 && scroll.visibleRect().height <= 20.0);
+		window.close(); probe.drain(); Expect.isTrue(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 
 	/* E46: revision/attempt guards preserve a dirty document and cancellation.
@@ -94,19 +94,19 @@ class UI2LifecycleChecks {
 		var window = application.createWindow("UI2 close", 240.0, 120.0); window.show();
 		var events = UI2Events(); var scope = CallbackScope(); window.onCloseRequested(events, scope);
 		var transaction = window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST); probe.drain();
-		assert(transaction != null);
-		assert(window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST) == transaction);
+		Expect.isTrue(transaction != null);
+		Expect.isTrue(window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST) == transaction);
 		var saving = transaction.decide(WINDOW_CLOSE_DECISION_SAVE, 1LL);
-		assert(saving.tag == WindowCloseResult.Applied && saving.data.Applied.state == WINDOW_CLOSE_SAVING && saving.data.Applied.attempt > 0LL);
+		Expect.isTrue(saving.tag == WindowCloseResult.Applied && saving.data.Applied.state == WINDOW_CLOSE_SAVING && saving.data.Applied.attempt > 0LL);
 		transaction.decide(WINDOW_CLOSE_DECISION_SAVE, 2LL);
-		assert(transaction.completeSave(saving.data.Applied.attempt + 1LL, 2LL, true, "").tag == WindowCloseResult.StaleAttempt);
-		assert(transaction.completeSave(saving.data.Applied.attempt, 1LL, true, "").tag == WindowCloseResult.StaleRevision);
-		assert(transaction.state() == WINDOW_CLOSE_AWAITING_DECISION && window.isOpen());
-		assert(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 2LL).data.Applied.state == WINDOW_CLOSE_CANCELLED);
-		assert(transaction.completeSave(saving.data.Applied.attempt, 2LL, true, "").tag == WindowCloseResult.NotPending);
-		assert(window.isOpen());
-		assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST) == null);
-		probe.drain(); assert(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(transaction.completeSave(saving.data.Applied.attempt + 1LL, 2LL, true, "").tag == WindowCloseResult.StaleAttempt);
+		Expect.isTrue(transaction.completeSave(saving.data.Applied.attempt, 1LL, true, "").tag == WindowCloseResult.StaleRevision);
+		Expect.isTrue(transaction.state() == WINDOW_CLOSE_AWAITING_DECISION && window.isOpen());
+		Expect.isTrue(transaction.decide(WINDOW_CLOSE_DECISION_CANCEL, 2LL).data.Applied.state == WINDOW_CLOSE_CANCELLED);
+		Expect.isTrue(transaction.completeSave(saving.data.Applied.attempt, 2LL, true, "").tag == WindowCloseResult.NotPending);
+		Expect.isTrue(window.isOpen());
+		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(window.requestClose(WINDOW_CLOSE_PROGRAM_REQUEST) == null);
+		probe.drain(); Expect.isTrue(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 }

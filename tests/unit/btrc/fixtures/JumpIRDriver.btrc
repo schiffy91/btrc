@@ -1,17 +1,17 @@
+import Library.Testing.Expect;
 import Library.Core.Text.Strings;
 
 import ../../../../src/compiler/btrc/ir/Model.btrc;
 import ../../../../src/compiler/btrc/ir/Emitter.btrc;
 import ../../../../src/compiler/btrc/ir/lowering/ControlFlow.btrc;
 import ../../../../src/compiler/btrc/ir/optimization/Realtime.btrc;
-#include <assert.h>
 
 int main(int argc, char** argv) {
-	assert(argc == 2);
+	Expect.isTrue(argc == 2);
 	string mode = Strings.copy(argv[1]);
 	Vector<IRNode> statements = [IRNode.gotoStatement("done"), IRNode.labelStatement("done", false), IRNode.returnStatement(IRNode.literal("0"))];
-	assert(!IRStatementSequence([IRNode.gotoStatement("done")]).mayFallThrough());
-	assert(IRStatementSequence([IRNode.gotoStatement("done"), IRNode.labelStatement("done", false)]).mayFallThrough());
+	Expect.isTrue(!IRStatementSequence([IRNode.gotoStatement("done")]).mayFallThrough());
+	Expect.isTrue(IRStatementSequence([IRNode.gotoStatement("done"), IRNode.labelStatement("done", false)]).mayFallThrough());
 	if (mode == "missing") { statements = [IRNode.gotoStatement("missing")]; }
 	if (mode == "unused") { statements = [IRNode.labelStatement("unused", false)]; }
 	if (mode == "duplicate") { statements.push(IRNode.labelStatement("done", false)); }

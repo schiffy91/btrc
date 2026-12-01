@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.ControlEvents;
 import Library.UI.Native.ControlEventQueue;
@@ -7,7 +8,6 @@ import Library.UI.Native.MacOS.MacOSSelect;
 import Library.UI.Native.MacOS.MacOSSlider;
 import Library.UI.Native.MacOS.MacOSViewState;
 
-#include <assert.h>
 #include <stdio.h>
 
 class ControlLifetimeWake implements IControlEventWake {
@@ -15,11 +15,11 @@ class ControlLifetimeWake implements IControlEventWake {
 }
 class ControlLifetimeSelection implements ISelectionControlEventHandler {
 	public int commits = 0;
-	public void selectionEvent(SelectionControlEvent event) { assert(event.phase == CONTROL_PHASE_COMMIT); self.commits++; }
+	public void selectionEvent(SelectionControlEvent event) { Expect.isTrue(event.phase == CONTROL_PHASE_COMMIT); self.commits++; }
 }
 class ControlLifetimeSlider implements ISliderControlEventHandler {
 	public int commits = 0;
-	public void sliderEvent(SliderControlEvent event) { assert(event.phase == CONTROL_PHASE_COMMIT); self.commits++; }
+	public void sliderEvent(SliderControlEvent event) { Expect.isTrue(event.phase == CONTROL_PHASE_COMMIT); self.commits++; }
 }
 class ControlLifetimeCycle implements IControlLifetimeCycle {
 	private SelectModel model(string title) {
@@ -40,27 +40,27 @@ class ControlLifetimeCycle implements IControlLifetimeCycle {
 		var owner = CallbackScope(); var selection = ControlLifetimeSelection(); var adjustment = ControlLifetimeSlider();
 		Vector<ICallbackRegistration> registrations = [select.onChanged(selection, owner), select.onCommit(selection, owner), select.onCancel(selection, owner), slider.onPreview(adjustment, owner), slider.onCommit(adjustment, owner), slider.onCancel(adjustment, owner)];
 		// Two keyed slots plus two continuation slots for each of four terminal promises.
-		assert(capture.used() == 10);
+		Expect.isTrue(capture.used() == 10);
 		// Observe both populated generations, including their retired menu adapters.
 		for (int generation = 1; generation <= 2; generation++) {
 			select.setOptions(self.model(generation == 1 ? "First" : "Replacement"));
 			BTRCUI2ControlLifetimeProbe.observe(select.nativeView(), slider.nativeView(), (long)generation);
 			BTRCUI2ControlLifetimeProbe.choose(select.nativeView());
-			assert(select.selectedKey() == "second" && !context.nativeFailed());
+			Expect.isTrue(select.selectedKey() == "second" && !context.nativeFailed());
 			while (context.dispatchOne()) {}
-			assert(selection.commits == generation);
+			Expect.isTrue(selection.commits == generation);
 		}
-		assert(BTRCUI2ControlLifetimeProbe.increment(slider.nativeView()));
+		Expect.isTrue(BTRCUI2ControlLifetimeProbe.increment(slider.nativeView()));
 		while (context.dispatchOne()) {}
-		assert(adjustment.commits == 1 && slider.value() == 1.0 && !context.nativeFailed());
+		Expect.isTrue(adjustment.commits == 1 && slider.value() == 1.0 && !context.nativeFailed());
 		select.stateNode().detachWindow(); slider.stateNode().detachWindow();
-		assert(select.close() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(slider.close() == CALLBACK_CANCELLATION_COMPLETE);
-		for registration in registrations { assert(!registration.isOpen() && registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE); }
-		assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(queue.pendingCount() == 0 && capture.used() == 0);
-		assert(context.detachedEvents.captureOwner().used() == 0 && queue.terminalPool().available() == 65536);
-		context.close(); assert(capture.available() == 64);
+		Expect.isTrue(select.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(slider.close() == CALLBACK_CANCELLATION_COMPLETE);
+		for registration in registrations { Expect.isTrue(!registration.isOpen() && registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE); }
+		Expect.isTrue(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(queue.pendingCount() == 0 && capture.used() == 0);
+		Expect.isTrue(context.detachedEvents.captureOwner().used() == 0 && queue.terminalPool().available() == 65536);
+		context.close(); Expect.isTrue(capture.available() == 64);
 		BTRCUI2ControlLifetimeProbe.finish();
 		// All handles leave this callback before its native autorelease pool drains.
 	}

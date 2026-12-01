@@ -1,4 +1,5 @@
-#include <assert.h>
+
+import Library.Testing.Expect;
 
 int main(int argc, char** argv) {
 	if (argc != 2) { return 2; }
@@ -10,30 +11,30 @@ int main(int argc, char** argv) {
 	int cases = 0;
 	while (fread(header, (size_t)1, (size_t)2, file) == (size_t)2) {
 		int length = (int)header[0] * 256 + (int)header[1];
-		assert(length <= 8192);
-		assert(fread(text, (size_t)1, (size_t)length, file) == (size_t)length);
-		assert(fread(expected, (size_t)1, (size_t)(length + 1), file) == (size_t)(length + 1));
+		Expect.isTrue(length <= 8192);
+		Expect.isTrue(fread(text, (size_t)1, (size_t)length, file) == (size_t)length);
+		Expect.isTrue(fread(expected, (size_t)1, (size_t)(length + 1), file) == (size_t)(length + 1));
 		BtrcLineBreaks breaks = {};
-		assert((int)btrcLineBreaks((char*)text, (size_t)length, &breaks) == 0);
+		Expect.isTrue((int)btrcLineBreaks((char*)text, (size_t)length, &breaks) == 0);
 		int index = 0;
 		for (int at = 0; at <= length; at++) {
 			if (expected[at] == 0) { continue; }
-			assert((size_t)index < breaks.count);
-			assert(breaks.items[index].byteOffset == (uint)at);
-			assert(breaks.items[index].mandatory == (expected[at] == 2));
+			Expect.isTrue((size_t)index < breaks.count);
+			Expect.isTrue(breaks.items[index].byteOffset == (uint)at);
+			Expect.isTrue(breaks.items[index].mandatory == (expected[at] == 2));
 			index++;
 		}
-		assert((size_t)index == breaks.count);
+		Expect.isTrue((size_t)index == breaks.count);
 		btrcLineBreakDestroy(&breaks);
 		cases++;
 	}
-	assert(!ferror(file));
+	Expect.isTrue(!ferror(file));
 	fclose(file);
-	assert(cases == 19339);
+	Expect.isTrue(cases == 19339);
 	BtrcLineBreaks invalid = {};
 	char malformed[2] = {(char)0xc0, (char)0x80};
-	assert((int)btrcLineBreaks(malformed, (size_t)2, &invalid) == 1);
-	assert(invalid.count == (size_t)0 && invalid.items == null);
+	Expect.isTrue((int)btrcLineBreaks(malformed, (size_t)2, &invalid) == 1);
+	Expect.isTrue(invalid.count == (size_t)0 && invalid.items == null);
 	btrcLineBreakDestroy(&invalid);
 	return 0;
 }

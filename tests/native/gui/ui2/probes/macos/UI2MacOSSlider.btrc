@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Canvas.Element;
 import Library.UI.Native.MacOS.AppKitEvents;
@@ -9,7 +10,6 @@ import Library.UI.Native.MacOS.MacOSSlider;
 import Library.UI.Native.MacOS.MacOSViewState;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 
-#include <assert.h>
 
 class SliderObservation implements ISliderControlEventHandler {
 	public Vector<SliderControlEvent> events = [];
@@ -42,31 +42,31 @@ class PressureSliderChecks {
 		var owner = CallbackScope(); var receiver = SliderObservation();
 		slider.onPreview(receiver, owner); slider.onCommit(receiver, owner); slider.onCancel(receiver, owner);
 		var native = (NSSlider?)slider.nativeView(); if (native == null) { throw "Missing pressure slider projection"; }
-		assert(queue.captureOwner().used() == 3 && queue.pendingCount() == 0);
-		if (mode == 1) { assert(window.makeFirstResponder(native)); }
+		Expect.isTrue(queue.captureOwner().used() == 3 && queue.pendingCount() == 0);
+		if (mode == 1) { Expect.isTrue(window.makeFirstResponder(native)); }
 		double previous = 4.0; int pending = 0;
 		if (mode == 5) {
 			BTRCUI2SliderProbe.send(SliderInput.pointer(slider, window, NSEventTypeLeftMouseDown, 20.0));
-			previous = slider.value(); pending = queue.pendingCount(); assert(previous != 4.0 && pending == 1 && !context.nativeFailed());
+			previous = slider.value(); pending = queue.pendingCount(); Expect.isTrue(previous != 4.0 && pending == 1 && !context.nativeFailed());
 			/* A duplicate down is a no-op, not a failed reservation. */
 			BTRCUI2SliderProbe.send(SliderInput.pointer(slider, window, NSEventTypeLeftMouseDown, 100.0));
-			assert(slider.value() == previous && !context.nativeFailed());
+			Expect.isTrue(slider.value() == previous && !context.nativeFailed());
 		}
 		if (mode == 0) { BTRCUI2SliderProbe.send(SliderInput.pointer(slider, window, NSEventTypeLeftMouseDown, 190.0)); }
 		else if (mode == 1) { BTRCUI2SliderProbe.send(SliderInput.key(slider, window, kVK_RightArrow)); }
 		else if (mode == 2 || mode == 5) { BTRCUI2SliderProbe.choose(native, inert ? 4.0 : 8.0); }
-		else if (mode == 3) { assert(!BTRCUI2SliderProbe.increment(native)); }
-		else { assert(!BTRCUI2SliderProbe.decrement(native)); }
-		assert(slider.value() == previous && native.doubleValue() == previous && receiver.events.isEmpty());
-		assert(queue.pendingCount() == pending && context.nativeFailed() == !inert);
+		else if (mode == 3) { Expect.isTrue(!BTRCUI2SliderProbe.increment(native)); }
+		else { Expect.isTrue(!BTRCUI2SliderProbe.decrement(native)); }
+		Expect.isTrue(slider.value() == previous && native.doubleValue() == previous && receiver.events.isEmpty());
+		Expect.isTrue(queue.pendingCount() == pending && context.nativeFailed() == !inert);
 		if (!inert) {
-			assert(context.nativeFailure() == "Native slider capture capacity exceeded");
-			BTRCUI2SliderProbe.choose(native, 2.0); assert(!BTRCUI2SliderProbe.increment(native));
-			assert(slider.value() == previous && native.doubleValue() == previous);
+			Expect.isTrue(context.nativeFailure() == "Native slider capture capacity exceeded");
+			BTRCUI2SliderProbe.choose(native, 2.0); Expect.isTrue(!BTRCUI2SliderProbe.increment(native));
+			Expect.isTrue(slider.value() == previous && native.doubleValue() == previous);
 		}
-		assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE); slider.stateNode().detachWindow(); window.setContentView(null);
-		assert(slider.close() == CALLBACK_CANCELLATION_COMPLETE);
-		window.close(); context.close(); assert(signal.close());
+		Expect.isTrue(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE); slider.stateNode().detachWindow(); window.setContentView(null);
+		Expect.isTrue(slider.close() == CALLBACK_CANCELLATION_COMPLETE);
+		window.close(); context.close(); Expect.isTrue(signal.close());
 	}
 }
 
@@ -76,16 +76,16 @@ int main() {
 	var slider = MacOSSlider(0.0, 10.0, 10000); slider.stateNode().configure(context);
 	var owner = CallbackScope(); var receiver = SliderObservation();
 	slider.onPreview(receiver, owner); slider.onCommit(receiver, owner); slider.onCancel(receiver, owner);
-	assert(slider.value() == 0.0 && slider.range().step == 0.001);
-	slider.setRange(0.0, 10.0, 2.0); slider.setValue(3.0); assert(slider.value() == 4.0);
-	var snapshot = slider.range(); snapshot.maximum = 999.0; assert(slider.range().maximum == 10.0);
+	Expect.isTrue(slider.value() == 0.0 && slider.range().step == 0.001);
+	slider.setRange(0.0, 10.0, 2.0); slider.setValue(3.0); Expect.isTrue(slider.value() == 4.0);
+	var snapshot = slider.range(); snapshot.maximum = 999.0; Expect.isTrue(slider.range().maximum == 10.0);
 	var native = (NSSlider?)slider.nativeView(); if (native == null) { throw "Missing native slider"; }
-	assert(native.doubleValue() == 4.0); native.setDoubleValue(8.0); assert(slider.value() == 4.0);
+	Expect.isTrue(native.doubleValue() == 4.0); native.setDoubleValue(8.0); Expect.isTrue(slider.value() == 4.0);
 	var range = SliderRange(); range.minimum = 3.0; range.maximum = 3.0; range.step = 0.0;
-	slider.setRangeValue(range, 3.0); assert(slider.value() == 3.0 && native.doubleValue() == 3.0);
+	slider.setRangeValue(range, 3.0); Expect.isTrue(slider.value() == 3.0 && native.doubleValue() == 3.0);
 	bool invalid = false; try { slider.setRange(8.0, 7.0, 0.0); } catch (string error) { invalid = true; }
-	assert(invalid && slider.range().minimum == 3.0 && slider.range().maximum == 3.0);
-	assert(!context.dispatchOne() && receiver.events.isEmpty());
+	Expect.isTrue(invalid && slider.range().minimum == 3.0 && slider.range().maximum == 3.0);
+	Expect.isTrue(!context.dispatchOne() && receiver.events.isEmpty());
 	var window = NSWindow.new(); if (window == null) { throw "Cannot create slider test window"; } window.setReleasedWhenClosed(false);
 	var frame = slider.nativeView().frame(); frame.size.width = 200.0; frame.size.height = 40.0;
 	window.setContentSize(frame.size); window.setContentView(slider.nativeView());
@@ -94,14 +94,14 @@ int main() {
 	var down = SliderInput.pointer(slider, window, NSEventTypeLeftMouseDown, 20.0);
 	var drag = SliderInput.pointer(slider, window, NSEventTypeLeftMouseDragged, 100.0);
 	var up = SliderInput.pointer(slider, window, NSEventTypeLeftMouseUp, 190.0);
-	BTRCUI2SliderProbe.send(down); assert(receiver.events.isEmpty());
-	BTRCUI2SliderProbe.send(drag); assert(slider.value() == 5.0 && native.doubleValue() == 5.0);
-	BTRCUI2SliderProbe.send(up); assert(slider.value() == 10.0);
-	assert(slider.invoke(up) == up);
+	BTRCUI2SliderProbe.send(down); Expect.isTrue(receiver.events.isEmpty());
+	BTRCUI2SliderProbe.send(drag); Expect.isTrue(slider.value() == 5.0 && native.doubleValue() == 5.0);
+	BTRCUI2SliderProbe.send(up); Expect.isTrue(slider.value() == 10.0);
+	Expect.isTrue(slider.invoke(up) == up);
 	while (context.dispatchOne()) {}
-	assert(receiver.events.length == 2 && receiver.events.get(0).phase == CONTROL_PHASE_PREVIEW);
-	assert(receiver.events.get(1).phase == CONTROL_PHASE_COMMIT && receiver.events.get(1).value == 10.0);
-	assert(receiver.events.get(0).context.interaction == receiver.events.get(1).context.interaction);
+	Expect.isTrue(receiver.events.length == 2 && receiver.events.get(0).phase == CONTROL_PHASE_PREVIEW);
+	Expect.isTrue(receiver.events.get(1).phase == CONTROL_PHASE_COMMIT && receiver.events.get(1).value == 10.0);
+	Expect.isTrue(receiver.events.get(0).context.interaction == receiver.events.get(1).context.interaction);
 	receiver.events.clear();
 	for (int order = 0; order < 3; order++) {
 		slider.setValue(7.0); BTRCUI2SliderProbe.send(down); double tracking = slider.value();
@@ -110,113 +110,113 @@ int main() {
 		if (order == 2) { BTRCUI2SliderProbe.send(SliderInput.key(slider, window, kVK_Escape)); }
 		else { NSNotificationCenter.defaultCenter().postNotificationName(NSWindowDidResignKeyNotification, window); }
 		if (order != 0) { BTRCUI2SliderProbe.send(up); }
-		assert(slider.value() == tracking && !context.dispatchOne()); context.endTreeMutation();
+		Expect.isTrue(slider.value() == tracking && !context.dispatchOne()); context.endTreeMutation();
 		while (context.dispatchOne()) {}
-		assert(receiver.events.length == 2 && receiver.events.get(0).phase == CONTROL_PHASE_PREVIEW);
-		assert(receiver.events.get(1).phase == (order == 0 ? CONTROL_PHASE_COMMIT : CONTROL_PHASE_CANCEL));
-		assert(slider.value() == (order == 0 ? 10.0 : 7.0));
-		if (order != 0) { assert(receiver.events.get(1).cancelReason == (order == 1 ? CONTROL_CANCEL_CAPTURE_LOSS : CONTROL_CANCEL_ESCAPE)); }
+		Expect.isTrue(receiver.events.length == 2 && receiver.events.get(0).phase == CONTROL_PHASE_PREVIEW);
+		Expect.isTrue(receiver.events.get(1).phase == (order == 0 ? CONTROL_PHASE_COMMIT : CONTROL_PHASE_CANCEL));
+		Expect.isTrue(slider.value() == (order == 0 ? 10.0 : 7.0));
+		if (order != 0) { Expect.isTrue(receiver.events.get(1).cancelReason == (order == 1 ? CONTROL_CANCEL_CAPTURE_LOSS : CONTROL_CANCEL_ESCAPE)); }
 		receiver.events.clear();
 	}
 	slider.setValue(10.0);
-	assert(slider.invoke(down) == null);
-	assert(slider.invoke(SliderInput.key(slider, window, kVK_Escape)) == null && slider.value() == 10.0);
+	Expect.isTrue(slider.invoke(down) == null);
+	Expect.isTrue(slider.invoke(SliderInput.key(slider, window, kVK_Escape)) == null && slider.value() == 10.0);
 	while (context.dispatchOne()) {}
-	assert(receiver.events.length == 2 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL);
-	assert(receiver.events.get(1).cancelReason == CONTROL_CANCEL_ESCAPE && receiver.events.get(1).context.origin == CONTROL_ORIGIN_USER);
+	Expect.isTrue(receiver.events.length == 2 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL);
+	Expect.isTrue(receiver.events.get(1).cancelReason == CONTROL_CANCEL_ESCAPE && receiver.events.get(1).context.origin == CONTROL_ORIGIN_USER);
 	receiver.events.clear();
-	assert(slider.invoke(down) == null); slider.setValue(7.0);
-	assert(slider.invoke(up) == up && slider.value() == 7.0);
+	Expect.isTrue(slider.invoke(down) == null); slider.setValue(7.0);
+	Expect.isTrue(slider.invoke(up) == up && slider.value() == 7.0);
 	while (context.dispatchOne()) {}
-	assert(receiver.events.length == 2 && receiver.events.get(1).context.origin == CONTROL_ORIGIN_MODEL);
-	assert(receiver.events.get(1).cancelReason == CONTROL_CANCEL_MODEL_REPLACEMENT);
+	Expect.isTrue(receiver.events.length == 2 && receiver.events.get(1).context.origin == CONTROL_ORIGIN_MODEL);
+	Expect.isTrue(receiver.events.get(1).cancelReason == CONTROL_CANCEL_MODEL_REPLACEMENT);
 	receiver.events.clear();
-	assert(slider.invoke(down) == null); slider.setEnabled(false);
-	assert(slider.value() == 7.0 && slider.invoke(up) == up);
+	Expect.isTrue(slider.invoke(down) == null); slider.setEnabled(false);
+	Expect.isTrue(slider.value() == 7.0 && slider.invoke(up) == up);
 	while (context.dispatchOne()) {}
-	assert(receiver.events.isEmpty()); // accepted events recheck eligibility
-	slider.setEnabled(true); assert(window.makeFirstResponder(native));
-	BTRCUI2SliderProbe.send(SliderInput.key(slider, window, kVK_LeftArrow)); assert(slider.value() == 6.0);
-	BTRCUI2SliderProbe.send(SliderInput.key(slider, window, kVK_PageUp)); assert(slider.value() == 10.0);
+	Expect.isTrue(receiver.events.isEmpty()); // accepted events recheck eligibility
+	slider.setEnabled(true); Expect.isTrue(window.makeFirstResponder(native));
+	BTRCUI2SliderProbe.send(SliderInput.key(slider, window, kVK_LeftArrow)); Expect.isTrue(slider.value() == 6.0);
+	BTRCUI2SliderProbe.send(SliderInput.key(slider, window, kVK_PageUp)); Expect.isTrue(slider.value() == 10.0);
 	while (context.dispatchOne()) {}
-	assert(receiver.events.length == 2);
-	assert(receiver.events.get(0).adjustment == UI_RANGE_ADJUST_SMALL_DECREMENT);
-	assert(receiver.events.get(1).adjustment == UI_RANGE_ADJUST_LARGE_INCREMENT);
-	assert(receiver.events.get(0).input == SLIDER_INPUT_RELATIVE_ADJUSTMENT && receiver.events.get(0).count == 1);
+	Expect.isTrue(receiver.events.length == 2);
+	Expect.isTrue(receiver.events.get(0).adjustment == UI_RANGE_ADJUST_SMALL_DECREMENT);
+	Expect.isTrue(receiver.events.get(1).adjustment == UI_RANGE_ADJUST_LARGE_INCREMENT);
+	Expect.isTrue(receiver.events.get(0).input == SLIDER_INPUT_RELATIVE_ADJUSTMENT && receiver.events.get(0).count == 1);
 	receiver.events.clear();
 	BTRCUI2SliderProbe.choose(native, 4.5);
-	assert(slider.value() == 5.0 && receiver.events.isEmpty());
+	Expect.isTrue(slider.value() == 5.0 && receiver.events.isEmpty());
 	while (context.dispatchOne()) {}
-	assert(receiver.events.length == 1 && receiver.events.get(0).phase == CONTROL_PHASE_COMMIT);
-	assert(receiver.events.get(0).input == SLIDER_INPUT_ABSOLUTE_ASSISTIVE && receiver.events.get(0).value == 5.0);
+	Expect.isTrue(receiver.events.length == 1 && receiver.events.get(0).phase == CONTROL_PHASE_COMMIT);
+	Expect.isTrue(receiver.events.get(0).input == SLIDER_INPUT_ABSOLUTE_ASSISTIVE && receiver.events.get(0).value == 5.0);
 	receiver.events.clear(); BTRCUI2SliderProbe.rejectInvalid(native);
-	assert(slider.value() == 5.0 && native.doubleValue() == 5.0 && !context.dispatchOne());
-	assert(BTRCUI2SliderProbe.increment(native) && BTRCUI2SliderProbe.increment(native) && BTRCUI2SliderProbe.decrement(native));
-	assert(slider.value() == 6.0 && receiver.events.isEmpty());
+	Expect.isTrue(slider.value() == 5.0 && native.doubleValue() == 5.0 && !context.dispatchOne());
+	Expect.isTrue(BTRCUI2SliderProbe.increment(native) && BTRCUI2SliderProbe.increment(native) && BTRCUI2SliderProbe.decrement(native));
+	Expect.isTrue(slider.value() == 6.0 && receiver.events.isEmpty());
 	while (context.dispatchOne()) {}
-	assert(receiver.events.length == 3);
+	Expect.isTrue(receiver.events.length == 3);
 	for (int index = 0; index < 3; index++) {
-		var event = receiver.events.get(index); assert(event.phase == CONTROL_PHASE_COMMIT && event.input == SLIDER_INPUT_RELATIVE_ADJUSTMENT && event.count == 1);
-		assert(event.adjustment == (index == 2 ? UI_RANGE_ADJUST_SMALL_DECREMENT : UI_RANGE_ADJUST_SMALL_INCREMENT));
+		var event = receiver.events.get(index); Expect.isTrue(event.phase == CONTROL_PHASE_COMMIT && event.input == SLIDER_INPUT_RELATIVE_ADJUSTMENT && event.count == 1);
+		Expect.isTrue(event.adjustment == (index == 2 ? UI_RANGE_ADJUST_SMALL_DECREMENT : UI_RANGE_ADJUST_SMALL_INCREMENT));
 	}
 	receiver.events.clear(); slider.setValue(10.0);
-	assert(BTRCUI2SliderProbe.increment(native) && slider.value() == 10.0 && BTRCUI2SliderProbe.decrement(native) && slider.value() == 9.0);
-	while (context.dispatchOne()) {} assert(receiver.events.length == 2 && receiver.events.get(0).value == 10.0 && receiver.events.get(1).value == 9.0);
-	receiver.events.clear(); context.beginTreeMutation(); BTRCUI2SliderProbe.choose(native, 2.0); assert(!BTRCUI2SliderProbe.increment(native) && slider.value() == 9.0); context.endTreeMutation();
-	slider.setEnabled(false); BTRCUI2SliderProbe.choose(native, 2.0); assert(!BTRCUI2SliderProbe.decrement(native) && slider.value() == 9.0); slider.setEnabled(true);
-	while (context.dispatchOne()) {} assert(receiver.events.isEmpty());
-	receiver.events.clear(); slider.setValue(7.0); assert(slider.invoke(down) == null);
+	Expect.isTrue(BTRCUI2SliderProbe.increment(native) && slider.value() == 10.0 && BTRCUI2SliderProbe.decrement(native) && slider.value() == 9.0);
+	while (context.dispatchOne()) {} Expect.isTrue(receiver.events.length == 2 && receiver.events.get(0).value == 10.0 && receiver.events.get(1).value == 9.0);
+	receiver.events.clear(); context.beginTreeMutation(); BTRCUI2SliderProbe.choose(native, 2.0); Expect.isTrue(!BTRCUI2SliderProbe.increment(native) && slider.value() == 9.0); context.endTreeMutation();
+	slider.setEnabled(false); BTRCUI2SliderProbe.choose(native, 2.0); Expect.isTrue(!BTRCUI2SliderProbe.decrement(native) && slider.value() == 9.0); slider.setEnabled(true);
+	while (context.dispatchOne()) {} Expect.isTrue(receiver.events.isEmpty());
+	receiver.events.clear(); slider.setValue(7.0); Expect.isTrue(slider.invoke(down) == null);
 	context.beginTreeMutation();
 	NSNotificationCenter.defaultCenter().postNotificationName(NSWindowDidResignKeyNotification, window);
-	assert(slider.value() != 7.0 && !context.dispatchOne());
+	Expect.isTrue(slider.value() != 7.0 && !context.dispatchOne());
 	context.endTreeMutation();
 	while (context.dispatchOne()) {}
-	assert(slider.value() == 7.0 && receiver.events.length == 2);
-	assert(receiver.events.get(1).phase == CONTROL_PHASE_CANCEL && receiver.events.get(1).cancelReason == CONTROL_CANCEL_CAPTURE_LOSS);
-	receiver.events.clear(); assert(slider.invoke(down) == null);
+	Expect.isTrue(slider.value() == 7.0 && receiver.events.length == 2);
+	Expect.isTrue(receiver.events.get(1).phase == CONTROL_PHASE_CANCEL && receiver.events.get(1).cancelReason == CONTROL_CANCEL_CAPTURE_LOSS);
+	receiver.events.clear(); Expect.isTrue(slider.invoke(down) == null);
 	context.beginTreeMutation();
 	NSNotificationCenter.defaultCenter().postNotificationName(NSWindowDidResignKeyNotification, window);
 	context.endTreeMutation();
-	assert(slider.invoke(up) == up && slider.value() == 7.0); assert(slider.invoke(down) == null);
+	Expect.isTrue(slider.invoke(up) == up && slider.value() == 7.0); Expect.isTrue(slider.invoke(down) == null);
 	while (context.dispatchOne()) {}
-	assert(slider.value() != 10.0);
-	assert(slider.invoke(up) == null && slider.value() == 10.0);
+	Expect.isTrue(slider.value() != 10.0);
+	Expect.isTrue(slider.invoke(up) == null && slider.value() == 10.0);
 	while (context.dispatchOne()) {}
-	assert(receiver.events.length == 4 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL && receiver.events.get(1).cancelReason == CONTROL_CANCEL_CAPTURE_LOSS);
-	assert(receiver.events.get(3).phase == CONTROL_PHASE_COMMIT && receiver.events.get(1).context.interaction < receiver.events.get(3).context.interaction);
+	Expect.isTrue(receiver.events.length == 4 && receiver.events.get(1).phase == CONTROL_PHASE_CANCEL && receiver.events.get(1).cancelReason == CONTROL_CANCEL_CAPTURE_LOSS);
+	Expect.isTrue(receiver.events.get(3).phase == CONTROL_PHASE_COMMIT && receiver.events.get(1).context.interaction < receiver.events.get(3).context.interaction);
 	slider.stateNode().detachWindow(); window.setContentView(null);
-	assert(slider.close() == CALLBACK_CANCELLATION_COMPLETE); assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(slider.close() == CALLBACK_CANCELLATION_COMPLETE); Expect.isTrue(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 	for (int cycle = 0; cycle < 100; cycle++) {
 		var next = MacOSSlider(0.0, 10.0, 10); next.stateNode().configure(context);
 		var queue = context.createQueue(); var lifetime = CallbackScope(); var observed = SliderObservation();
 		next.onPreview(observed, lifetime); next.onCommit(observed, lifetime); next.onCancel(observed, lifetime);
 		window.setContentView(next.nativeView()); next.stateNode().attachWindow(queue, true, WINDOW_EXPOSURE_EXPOSED);
-		assert(next.invoke(SliderInput.pointer(next, window, NSEventTypeLeftMouseDown, 20.0)) == null);
-		assert(next.invoke(SliderInput.pointer(next, window, NSEventTypeLeftMouseUp, 190.0)) == null);
+		Expect.isTrue(next.invoke(SliderInput.pointer(next, window, NSEventTypeLeftMouseDown, 20.0)) == null);
+		Expect.isTrue(next.invoke(SliderInput.pointer(next, window, NSEventTypeLeftMouseUp, 190.0)) == null);
 		while (context.dispatchOne()) {}
-		assert(observed.events.length == 2 && observed.events.get(1).phase == CONTROL_PHASE_COMMIT && next.value() == 10.0);
+		Expect.isTrue(observed.events.length == 2 && observed.events.get(1).phase == CONTROL_PHASE_COMMIT && next.value() == 10.0);
 		observed.events.clear();
-		assert(next.invoke(SliderInput.pointer(next, window, NSEventTypeLeftMouseDown, 20.0)) == null);
-		assert(next.invoke(SliderInput.key(next, window, kVK_Escape)) == null);
+		Expect.isTrue(next.invoke(SliderInput.pointer(next, window, NSEventTypeLeftMouseDown, 20.0)) == null);
+		Expect.isTrue(next.invoke(SliderInput.key(next, window, kVK_Escape)) == null);
 		while (context.dispatchOne()) {}
-		assert(observed.events.length == 2 && observed.events.get(1).phase == CONTROL_PHASE_CANCEL && next.value() == 10.0);
+		Expect.isTrue(observed.events.length == 2 && observed.events.get(1).phase == CONTROL_PHASE_CANCEL && next.value() == 10.0);
 		var retainedNative = (NSSlider?)next.nativeView(); if (retainedNative == null) { throw "Missing retained native slider"; }
 		next.stateNode().detachWindow(); window.setContentView(null);
-		assert(next.close() == CALLBACK_CANCELLATION_COMPLETE && next.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
-		BTRCUI2SliderProbe.choose(retainedNative, 2.0); assert(retainedNative.doubleValue() == 10.0);
-		assert(!BTRCUI2SliderProbe.increment(retainedNative) && !BTRCUI2SliderProbe.decrement(retainedNative));
-		assert(lifetime.cancel() == CALLBACK_CANCELLATION_COMPLETE); context.retireQueue(queue);
+		Expect.isTrue(next.close() == CALLBACK_CANCELLATION_COMPLETE && next.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+		BTRCUI2SliderProbe.choose(retainedNative, 2.0); Expect.isTrue(retainedNative.doubleValue() == 10.0);
+		Expect.isTrue(!BTRCUI2SliderProbe.increment(retainedNative) && !BTRCUI2SliderProbe.decrement(retainedNative));
+		Expect.isTrue(lifetime.cancel() == CALLBACK_CANCELLATION_COMPLETE); context.retireQueue(queue);
 	}
 	var failed = MacOSSlider(0.0, 10.0, 10); failed.stateNode().configure(context);
 	var failedOwner = CallbackScope(); failed.onCancel(SliderObservation(), failedOwner);
 	window.setContentView(failed.nativeView()); failed.stateNode().attachWindow(context.createQueue(), true, WINDOW_EXPOSURE_EXPOSED);
-	assert(failed.invoke(SliderInput.pointer(failed, window, NSEventTypeLeftMouseDown, 20.0)) == null);
+	Expect.isTrue(failed.invoke(SliderInput.pointer(failed, window, NSEventTypeLeftMouseDown, 20.0)) == null);
 	context.recordNativeFailure("injected slider source failure");
-	failed.setEnabled(false); assert(!failed.isEnabled());
-	assert(failedOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE); failed.stateNode().detachWindow(); window.setContentView(null);
-	assert(failed.close() == CALLBACK_CANCELLATION_COMPLETE && failedOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	failed.setEnabled(false); Expect.isTrue(!failed.isEnabled());
+	Expect.isTrue(failedOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE); failed.stateNode().detachWindow(); window.setContentView(null);
+	Expect.isTrue(failed.close() == CALLBACK_CANCELLATION_COMPLETE && failedOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 	window.close();
-	context.close(); assert(signal.close());
+	context.close(); Expect.isTrue(signal.close());
 	for (int mode = 0; mode < 5; mode++) { PressureSliderChecks.run(mode, false); PressureSliderChecks.run(mode, true); } PressureSliderChecks.run(5, false);
 	print("PASS: UI2 macOS slider model and semantic controls"); return 0;
 }

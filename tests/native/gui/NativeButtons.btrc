@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Media.Image;
 import Library.UI.Native;
 import Library.UI.Native.IApplication;
@@ -11,7 +12,6 @@ import Library.UI.Native.MacOS.MacOSActionQueue;
 import Library.UI.Native.MacOS.MacOSButton;
 import Library.UI.Native.MacOS.MacOSView;
 
-#include <assert.h>
 
 bool takesButton(MacOSActionQueue actions, MacOSButton button) {
 	var sender = actions.take();
@@ -19,24 +19,24 @@ bool takesButton(MacOSActionQueue actions, MacOSButton button) {
 }
 
 void verifyPortableButton(IButton button) {
-	assert(button.isOpen() && button.isEnabled() && button.title() == "Library");
+	Expect.isTrue(button.isOpen() && button.isEnabled() && button.title() == "Library");
 	double width = button.fittingWidth();
-	assert(width > 0.0 && button.fittingHeight() > 0.0);
+	Expect.isTrue(width > 0.0 && button.fittingHeight() > 0.0);
 	button.setTitle("A much longer native button title — 音楽");
-	assert(button.title() == "A much longer native button title — 音楽");
-	assert(button.fittingWidth() > width);
+	Expect.isTrue(button.title() == "A much longer native button title — 音楽");
+	Expect.isTrue(button.fittingWidth() > width);
 	button.setTitle("Library");
 	button.setVisible(false);
-	assert(!button.isVisible());
+	Expect.isTrue(!button.isVisible());
 	button.setVisible(true);
-	assert(button.isVisible());
+	Expect.isTrue(button.isVisible());
 	button.setEnabled(false);
-	assert(!button.activate());
+	Expect.isTrue(!button.activate());
 	button.setEnabled(true);
 }
 
 void verifyCoordinates(NSView parent, bool flipped) {
-	assert(parent.isFlipped() == flipped);
+	Expect.isTrue(parent.isFlipped() == flipped);
 	var parentFrame = parent.frame();
 	parentFrame.size.width = 220.0;
 	parentFrame.size.height = 130.0;
@@ -50,11 +50,11 @@ void verifyCoordinates(NSView parent, bool flipped) {
 	child.attachTo(parent);
 	view.arrange(3.0, 5.0, 31.0, 23.0);
 	var frame = child.nativeView().frame();
-	assert(frame.origin.x == 14.0 && frame.origin.y == (flipped ? 22.0 : 119.0));
-	assert(frame.size.width == 31.0 && frame.size.height == 23.0);
+	Expect.isTrue(frame.origin.x == 14.0 && frame.origin.y == (flipped ? 22.0 : 119.0));
+	Expect.isTrue(frame.size.width == 31.0 && frame.size.height == 23.0);
 	child.detachFrom(parent);
 	view.close();
-	assert(!child.isOpen());
+	Expect.isTrue(!child.isOpen());
 }
 
 NSView nativeOf(IView view) {
@@ -68,12 +68,12 @@ void clickNativeButton(IContainer root, MacOSButton button) {
 	var point = button.nativeView().frame().origin;
 	point.x += 30.0;
 	point.y += 16.0;
-	assert(nativeOf(root).hitTest(point) == button.nativeView());
+	Expect.isTrue(nativeOf(root).hitTest(point) == button.nativeView());
 	var window = button.nativeView().window();
 	if (window == null) { throw "Button is not in a window"; }
 	var down = NSEvent.mouseEventWithType(NSEventTypeLeftMouseDown, point, 0UL, 0.0, window.windowNumber(), null, 1L, 1L, 1.0f);
 	var up = NSEvent.mouseEventWithType(NSEventTypeLeftMouseUp, point, 0UL, 0.0, window.windowNumber(), null, 2L, 1L, 0.0f);
-	assert(down != null && up != null);
+	Expect.isTrue(down != null && up != null);
 	NSApplication.sharedApplication().postEvent(up, false);
 	// Synthetic events have no WindowServer activation. Deliver the down event
 	// through NSWindow routing; native button tracking consumes the queued up.
@@ -99,27 +99,27 @@ bool hasButtonText(Image image, int left) {
 void verifyBoundedActions() {
 	bool rejected = false;
 	try { var invalid = MacOSActionQueue(0); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 	var actions = MacOSActionQueue(2);
 	var first = MacOSButton("First", actions);
 	var second = MacOSButton("Second", actions);
 	for (int index = 0; index < 4; index++) {
-		assert(first.activate() && second.activate());
+		Expect.isTrue(first.activate() && second.activate());
 		first.cancelPendingActions();
-		assert(first.activate());
-		assert(takesButton(actions, second) && takesButton(actions, first));
-		assert(actions.take() == null);
+		Expect.isTrue(first.activate());
+		Expect.isTrue(takesButton(actions, second) && takesButton(actions, first));
+		Expect.isTrue(actions.take() == null);
 	}
-	assert(first.activate() && takesButton(actions, first));
-	assert(first.activate() && second.activate());
+	Expect.isTrue(first.activate() && takesButton(actions, first));
+	Expect.isTrue(first.activate() && second.activate());
 	first.cancelPendingActions();
-	assert(first.activate());
-	assert(takesButton(actions, second) && takesButton(actions, first));
-	assert(first.activate() && second.activate() && first.activate());
+	Expect.isTrue(first.activate());
+	Expect.isTrue(takesButton(actions, second) && takesButton(actions, first));
+	Expect.isTrue(first.activate() && second.activate() && first.activate());
 	for (int attempt = 0; attempt < 2; attempt++) {
 		rejected = false;
 		try { actions.take(); } catch (string error) { rejected = error.contains("capacity"); }
-		assert(rejected);
+		Expect.isTrue(rejected);
 	}
 	first.close();
 	second.close();
@@ -130,34 +130,34 @@ void abandonActionQueue(NSButton control) {
 	var actions = MacOSActionQueue(2);
 	var action = actions.bind(control);
 	control.performClick(null);
-	assert(actions.take() == action);
+	Expect.isTrue(actions.take() == action);
 	control.performClick(null);
 }
 
 void verifyActionLifetime() {
-	assert(ActionButtonProbe.liveCount() == 0L);
+	Expect.isTrue(ActionButtonProbe.liveCount() == 0L);
 	IMacOSAction? retired = null;
 	{
 		var control = ActionButtonProbe.new();
-		assert(control != null && ActionButtonProbe.liveCount() == 1L);
+		Expect.isTrue(control != null && ActionButtonProbe.liveCount() == 1L);
 		abandonActionQueue(control);
-		assert(!control.hasAction());
+		Expect.isTrue(!control.hasAction());
 		var actions = MacOSActionQueue(3);
 		var action = actions.bind(control);
 		retired = action;
 		for (int index = 0; index < 1000; index++) {
 			control.fire();
 			control.fire();
-			assert(actions.take() == action);
+			Expect.isTrue(actions.take() == action);
 			control.fire();
-			assert(actions.take() == action && actions.take() == action);
+			Expect.isTrue(actions.take() == action && actions.take() == action);
 		}
 		control.fire();
 		actions.unbind(control);
-		assert(actions.take() == null && !control.hasAction());
+		Expect.isTrue(actions.take() == null && !control.hasAction());
 		actions.close();
 	}
-	assert(retired != null && ActionButtonProbe.liveCount() == 0L);
+	Expect.isTrue(retired != null && ActionButtonProbe.liveCount() == 0L);
 }
 
 Image captureButtons(IContainer root) {
@@ -196,40 +196,40 @@ class ButtonInput implements IApplicationWork {
 		var actions = self._actions;
 		var first = self._first;
 		var second = self._second;
-		assert(actions.take() == null);
+		Expect.isTrue(actions.take() == null);
 		var otherActions = MacOSActionQueue();
 		var unowned = NSButton.new();
-		assert(unowned != null);
+		Expect.isTrue(unowned != null);
 		var expectedAction = actions.bind(unowned);
 		bool duplicateRejected = false;
 		try { otherActions.bind(unowned); } catch (string error) { duplicateRejected = true; }
-		assert(duplicateRejected);
+		Expect.isTrue(duplicateRejected);
 		unowned.performClick(null);
-		assert(actions.take() == expectedAction && otherActions.take() == null);
+		Expect.isTrue(actions.take() == expectedAction && otherActions.take() == null);
 		actions.unbind(unowned);
 		var reboundAction = otherActions.bind(unowned);
-		assert(reboundAction != expectedAction);
+		Expect.isTrue(reboundAction != expectedAction);
 		unowned.performClick(null);
-		assert(otherActions.take() == reboundAction && actions.take() == null);
+		Expect.isTrue(otherActions.take() == reboundAction && actions.take() == null);
 		otherActions.unbind(unowned);
 		otherActions.close();
-		assert(first.activate() && second.activate() && first.activate());
-		assert(takesButton(actions, first) && takesButton(actions, second) && takesButton(actions, first));
-		assert(actions.take() == null);
+		Expect.isTrue(first.activate() && second.activate() && first.activate());
+		Expect.isTrue(takesButton(actions, first) && takesButton(actions, second) && takesButton(actions, first));
+		Expect.isTrue(actions.take() == null);
 		second.setEnabled(false);
-		assert(!second.isEnabled() && !second.activate() && actions.take() == null);
+		Expect.isTrue(!second.isEnabled() && !second.activate() && actions.take() == null);
 		second.setEnabled(true);
-		for (int index = 0; index < 8; index++) { assert(first.activate() && second.activate()); }
-		for (int index = 0; index < 8; index++) { assert(takesButton(actions, first) && takesButton(actions, second)); }
-		assert(actions.take() == null);
+		for (int index = 0; index < 8; index++) { Expect.isTrue(first.activate() && second.activate()); }
+		for (int index = 0; index < 8; index++) { Expect.isTrue(takesButton(actions, first) && takesButton(actions, second)); }
+		Expect.isTrue(actions.take() == null);
 		bool rejected = false;
 		try { actions.close(); } catch (string error) { rejected = true; }
-		assert(rejected && second.activate() && takesButton(actions, second));
+		Expect.isTrue(rejected && second.activate() && takesButton(actions, second));
 		var decoded = captureButtons(self._root);
-		assert(hasButtonText(decoded, 20) && hasButtonText(decoded, 220));
+		Expect.isTrue(hasButtonText(decoded, 20) && hasButtonText(decoded, 220));
 		first.setTransparent(true);
 		var transparent = captureButtons(self._root);
-		assert(!hasButtonText(transparent, 20) && hasButtonText(transparent, 220));
+		Expect.isTrue(!hasButtonText(transparent, 20) && hasButtonText(transparent, 220));
 		clickNativeButton(self._root, first);
 		self._inputDeadline.start();
 	}
@@ -246,28 +246,28 @@ class ButtonInput implements IApplicationWork {
 			return;
 		}
 		fprintf(stderr, "Native button deferred action polls=%d\n", self._deferredPolls);
-		assert(action != null && first.matches(action) && actions.take() == null);
-		assert(first.activate() && second.activate() && first.activate());
+		Expect.isTrue(action != null && first.matches(action) && actions.take() == null);
+		Expect.isTrue(first.activate() && second.activate() && first.activate());
 		first.cancelPendingActions();
-		assert(takesButton(actions, second) && actions.take() == null);
-		assert(first.activate() && takesButton(actions, first));
+		Expect.isTrue(takesButton(actions, second) && actions.take() == null);
+		Expect.isTrue(first.activate() && takesButton(actions, first));
 		first.setTransparent(false);
-		assert(first.activate() && second.activate() && first.activate());
+		Expect.isTrue(first.activate() && second.activate() && first.activate());
 		self._root.detach(view);
 		view.close();
-		assert(!view.isOpen() && !first.isOpen());
+		Expect.isTrue(!view.isOpen() && !first.isOpen());
 		first.close();
-		assert(takesButton(actions, second) && actions.take() == null);
+		Expect.isTrue(takesButton(actions, second) && actions.take() == null);
 		bool rejected = false;
 		try { first.activate(); } catch (string error) { rejected = true; }
-		assert(rejected);
+		Expect.isTrue(rejected);
 		self._root.detach(second);
 		second.close();
 		actions.close();
 		actions.close();
 		rejected = false;
 		try { actions.take(); } catch (string error) { rejected = true; }
-		assert(rejected);
+		Expect.isTrue(rejected);
 		self._root.detach(self._background);
 		self._background.close();
 		self._window.close();
@@ -295,38 +295,38 @@ int main() {
 	IButton portable = first;
 	IView view = portable;
 	IMacOSView? native = (IMacOSView?)view;
-	assert(native != null && native.nativeView() == first.nativeView());
+	Expect.isTrue(native != null && native.nativeView() == first.nativeView());
 	IButton? projectedButton = (IButton?)native;
-	assert(projectedButton != null && projectedButton.title() == "Library");
+	Expect.isTrue(projectedButton != null && projectedButton.title() == "Library");
 	verifyPortableButton(portable);
-	assert(actions.take() == null);
+	Expect.isTrue(actions.take() == null);
 	bool unattachedRejected = false;
 	try { view.arrange(20.0, 58.0, 150.0, 32.0); } catch (string error) { unattachedRejected = true; }
-	assert(unattachedRejected);
+	Expect.isTrue(unattachedRejected);
 	first.setFont(18.0);
 	second.setFont(18.0);
 	first.setSystemSymbol("folder");
 	first.setSelected(true);
-	assert(first.isSelected());
-	assert(first.activate() && !first.isSelected() && takesButton(actions, first));
+	Expect.isTrue(first.isSelected());
+	Expect.isTrue(first.activate() && !first.isSelected() && takesButton(actions, first));
 	first.setSelected(false);
 	bool invalidFont = false;
 	try { first.setFont(0.0); } catch (string error) { invalidFont = true; }
-	assert(invalidFont);
+	Expect.isTrue(invalidFont);
 	root.attach(first);
 	root.attach(second);
 	first.arrange(20.0, 58.0, 150.0, 32.0);
 	second.arrange(220.0, 58.0, 150.0, 32.0);
 	view.arrange(20.0, 58.0, 150.0, 32.0);
-	assert(first.nativeView().frame().origin.x == 20.0 && first.nativeView().frame().origin.y == 50.0);
+	Expect.isTrue(first.nativeView().frame().origin.x == 20.0 && first.nativeView().frame().origin.y == 50.0);
 	bool invalidBounds = false;
 	try { view.arrange(20.0, 58.0, -1.0, 32.0); } catch (string error) { invalidBounds = true; }
-	assert(invalidBounds && first.nativeView().frame().size.width == 150.0);
-	for button in [first, second] { assert(button.isEnabled()); }
+	Expect.isTrue(invalidBounds && first.nativeView().frame().size.width == 150.0);
+	for button in [first, second] { Expect.isTrue(button.isEnabled()); }
 	window.show();
 	GUI.post(ButtonInput(window, root, background, actions, first, second));
 	GUI.run();
-	assert(!window.isOpen() && !root.isOpen());
+	Expect.isTrue(!window.isOpen() && !root.isOpen());
 	print("PASS: ordered native button actions, disabled state, cancellation and teardown");
 	return 0;
 }

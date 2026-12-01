@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.System.FileSystem.IO;
 import Library.Core.Text.Strings;
 
@@ -14,7 +15,6 @@ import ../../../../src/compiler/btrc/pipeline/ModuleUnits.btrc;
 import ../../../../src/compiler/btrc/syntax/Grammar.btrc;
 import ../../../../src/compiler/btrc/syntax/Identity.btrc;
 import ../../../../src/compiler/btrc/syntax/Tokens.btrc;
-#include <assert.h>
 #include <limits.h>
 
 /* Use the production codec and analyzer replay with a fresh AST. The store
@@ -36,7 +36,7 @@ class DesignatorRecords implements IValidationRecords {
 	public Vector<ValidationFact>? recorded(int phase, Node declaration) {
 		if (phase != RECORD_PHASE_VALIDATE || self.encoded.isEmpty()) { return null; }
 		Vector<ValidationFact>? facts = self.codec.decode(self.encoded);
-		assert(facts != null);
+		Expect.isTrue(facts != null);
 		self.replayed++;
 		return facts;
 	}
@@ -47,8 +47,8 @@ class DesignatorRecords implements IValidationRecords {
 		if (phase != RECORD_PHASE_VALIDATE) { return true; }
 		Map<string, bool> foreign = {};
 		string? encoded = self.codec.encode(declaration, journal, foreign);
-		if (encoded == null) { assert(false); return false; }
-		assert(!encoded.isEmpty());
+		if (encoded == null) { Expect.isTrue(false); return false; }
+		Expect.isTrue(!encoded.isEmpty());
 		self.encoded = encoded;
 		/* Signed transport remains independent of the array-range refusal.
 		 * A real source index journals its AST identity; substitute only the
@@ -61,9 +61,9 @@ class DesignatorRecords implements IValidationRecords {
 				replacement.integerValue = number;
 				probe.facts.push(replacement);
 				string? text = self.codec.encode(declaration, probe, foreign);
-				assert(text != null);
+				Expect.isTrue(text != null);
 				Vector<ValidationFact>? restored = self.codec.decode(text);
-				assert(restored != null && restored.length == 1 && restored.get(0).integerValue == number);
+				Expect.isTrue(restored != null && restored.length == 1 && restored.get(0).integerValue == number);
 			}
 		}
 		/* A corrupt full-width value must invalidate the record, not truncate
@@ -76,18 +76,18 @@ class DesignatorRecords implements IValidationRecords {
 			if (kind == VALIDATION_ARRAY_BOUND_VALUE) {
 				for invalid in ["0", "-1"] {
 					fields.set(5, invalid);
-					assert(self.codec.decode(Strings.join(fields, "\t") + "\n") == null);
+					Expect.isTrue(self.codec.decode(Strings.join(fields, "\t") + "\n") == null);
 				}
 			}
 			for invalid in ["9223372036854775808", "-9223372036854775809", "7LL", "0x7", "", "-0", "junk"] {
 				fields.set(5, invalid);
-				assert(self.codec.decode(Strings.join(fields, "\t") + "\n") == null);
+				Expect.isTrue(self.codec.decode(Strings.join(fields, "\t") + "\n") == null);
 			}
 		}
 		return true;
 	}
 
-	public void abandon(Node declaration) { assert(false); }
+	public void abandon(Node declaration) { Expect.isTrue(false); }
 
 	public bool reusable(Node declaration) { return !self.encoded.isEmpty(); }
 
@@ -102,10 +102,10 @@ class DesignatorFixture {
 	class Node program(GrammarInfo grammar, string expression) {
 		var parser = Parser(Lexer("int main() { int index = 0; int values[] = {0}; int capacity[(1LL << 40) + 7]; return 0; }", grammar).tokenize(), grammar);
 		Node program = parser.parseProgram();
-		assert(!parser.failed);
+		Expect.isTrue(!parser.failed);
 		var indexParser = Parser(Lexer(expression, grammar).tokenize(), grammar);
 		Node indexValue = indexParser.parseExpression();
-		assert(!indexParser.failed);
+		Expect.isTrue(!indexParser.failed);
 		Node index = Node();
 		index.kind = NK_INDEX_DESIGNATOR;
 		index.index = indexValue;
@@ -134,7 +134,7 @@ class DesignatorFixture {
 }
 
 int main(int argc, char** argv) {
-	assert(argc == 3);
+	Expect.isTrue(argc == 3);
 	var grammar = EbnfGrammarParser(Path.readAll(Strings.copy(argv[1]))).parse();
 	string expression = Strings.copy(argv[2]);
 	Node first = DesignatorFixture.program(grammar, expression);
@@ -145,22 +145,22 @@ int main(int argc, char** argv) {
 	Analyzed cached = DesignatorFixture.analyze(second, replayed);
 	string oldKey = AstIdentity.key(DesignatorFixture.index(first));
 	string newKey = AstIdentity.key(DesignatorFixture.index(second));
-	assert(oldKey != newKey && replayed.replayed == 1);
-	assert(live.designatorIndexValues.length == 1 && live.designatorIndexValues.has(oldKey));
-	assert(cached.designatorIndexValues.length == 1 && cached.designatorIndexValues.has(newKey));
-	assert(!cached.designatorIndexValues.has(oldKey));
-	assert(live.designatorIndexValues.get(oldKey) == cached.designatorIndexValues.get(newKey));
+	Expect.isTrue(oldKey != newKey && replayed.replayed == 1);
+	Expect.isTrue(live.designatorIndexValues.length == 1 && live.designatorIndexValues.has(oldKey));
+	Expect.isTrue(cached.designatorIndexValues.length == 1 && cached.designatorIndexValues.has(newKey));
+	Expect.isTrue(!cached.designatorIndexValues.has(oldKey));
+	Expect.isTrue(live.designatorIndexValues.get(oldKey) == cached.designatorIndexValues.get(newKey));
 	Node oldBound = first.declarations().get(0).bodyNode.statements().get(2).type.arraySize;
 	Node newBound = second.declarations().get(0).bodyNode.statements().get(2).type.arraySize;
 	string oldBoundKey = AstIdentity.key(oldBound);
 	string newBoundKey = AstIdentity.key(newBound);
-	assert(oldBoundKey != newBoundKey);
-	assert(live.arrayBoundValues.length == 1 && live.arrayBoundValues.has(oldBoundKey));
-	assert(cached.arrayBoundValues.length == 1 && cached.arrayBoundValues.has(newBoundKey));
-	assert(!cached.arrayBoundValues.has(oldBoundKey));
-	assert(live.arrayBoundValues.get(oldBoundKey) == 1099511627783LL);
-	assert(cached.arrayBoundValues.get(newBoundKey) == 1099511627783LL);
-	assert(cached.constantArrayBoundKeys.has(newBoundKey));
+	Expect.isTrue(oldBoundKey != newBoundKey);
+	Expect.isTrue(live.arrayBoundValues.length == 1 && live.arrayBoundValues.has(oldBoundKey));
+	Expect.isTrue(cached.arrayBoundValues.length == 1 && cached.arrayBoundValues.has(newBoundKey));
+	Expect.isTrue(!cached.arrayBoundValues.has(oldBoundKey));
+	Expect.isTrue(live.arrayBoundValues.get(oldBoundKey) == 1099511627783LL);
+	Expect.isTrue(cached.arrayBoundValues.get(newBoundKey) == 1099511627783LL);
+	Expect.isTrue(cached.constantArrayBoundKeys.has(newBoundKey));
 	printf("%lld\n", cached.designatorIndexValues.get(newKey));
 	return 0;
 }

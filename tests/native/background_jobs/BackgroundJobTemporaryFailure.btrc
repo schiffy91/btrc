@@ -1,6 +1,6 @@
+import Library.Testing.Expect;
 import Library.System.Concurrency;
 
-#include <assert.h>
 
 class Temporary {
 	public Temporary() {}
@@ -14,15 +14,15 @@ class FailingWork extends BackgroundJobWork {
 
 BackgroundJobCompletionKind finish(BackgroundJobWork work, BackgroundJobCancellation cancellation) {
 	Temporary temporary = Temporary();
-	assert(temporary != null);
+	Expect.isTrue(temporary != null);
 	return BACKGROUND_JOB_COMPLETED;
 }
 
 int main() {
 	BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 1);
-	assert(opened.executor != null);
+	Expect.isTrue(opened.executor != null);
 	BackgroundJobExecutor executor = opened.executor;
-	assert(executor.submit(BackgroundJobGeneration(1ULL), FailingWork(), finish).kind == BACKGROUND_JOB_SUBMITTED);
+	Expect.isTrue(executor.submit(BackgroundJobGeneration(1ULL), FailingWork(), finish).kind == BACKGROUND_JOB_SUBMITTED);
 	executor.close(BACKGROUND_JOBS_DRAIN);
 	return 2;
 }

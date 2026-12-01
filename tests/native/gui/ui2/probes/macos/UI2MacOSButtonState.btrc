@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.IButton;
 import Library.UI.Native.IView;
@@ -6,7 +7,6 @@ import Library.UI.Native.MacOS.MacOSViewState;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 import Library.UI.Native.MacOS.MacOSActionQueue;
 
-#include <assert.h>
 
 class StateButtonAction implements IButtonAction {
 	public int calls = 0;
@@ -22,17 +22,17 @@ class PressureButtonChecks {
 		button.stateNode().attachWindow(events, true, WINDOW_EXPOSURE_EXPOSED);
 		var receiver = StateButtonAction(); var owner = CallbackScope(); button.onAction(receiver, owner);
 		button.setSelected(false);
-		assert(button.activate() && button.isSelected() && actions.pendingCount() == 1);
+		Expect.isTrue(button.activate() && button.isSelected() && actions.pendingCount() == 1);
 		button.activate();
-		assert(button.isSelected());
-		assert(actions.pendingCount() == 1 && receiver.calls == 0);
-		string failure = context.nativeFailure(); assert(failure != "");
+		Expect.isTrue(button.isSelected());
+		Expect.isTrue(actions.pendingCount() == 1 && receiver.calls == 0);
+		string failure = context.nativeFailure(); Expect.isTrue(failure != "");
 		bool reported = false;
 		try { context.checkNativeFailure(); } catch (string error) { reported = error == failure; }
-		assert(reported);
-		button.stateNode().detachWindow(); assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(button.close() == CALLBACK_CANCELLATION_COMPLETE);
-		actions.close(); context.close(); assert(signal.close());
+		Expect.isTrue(reported);
+		button.stateNode().detachWindow(); Expect.isTrue(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(button.close() == CALLBACK_CANCELLATION_COMPLETE);
+		actions.close(); context.close(); Expect.isTrue(signal.close());
 	}
 }
 class TrackingButtonClose implements IAppKitNotificationObserver {
@@ -50,10 +50,10 @@ class TrackingButtonClose implements IAppKitNotificationObserver {
 class NativeButtonAdmissionChecks {
 	class void accepted(int mode) {
 		var actions = MacOSActionQueue(1); var button = MacOSButton("Native accepted", actions); button.setSelected(false);
-		assert(BTRCUI2ButtonProbe.exercise(button.nativeView(), mode));
-		assert(button.isSelected() && actions.pendingCount() == 1);
-		assert(button.matches(actions.take()) && actions.take() == null);
-		assert(button.close() == CALLBACK_CANCELLATION_COMPLETE); actions.close();
+		Expect.isTrue(BTRCUI2ButtonProbe.exercise(button.nativeView(), mode));
+		Expect.isTrue(button.isSelected() && actions.pendingCount() == 1);
+		Expect.isTrue(button.matches(actions.take()) && actions.take() == null);
+		Expect.isTrue(button.close() == CALLBACK_CANCELLATION_COMPLETE); actions.close();
 	}
 
 	class void pressure(int mode) {
@@ -62,34 +62,34 @@ class NativeButtonAdmissionChecks {
 		var button = MacOSButton("Native pressure", actions); button.stateNode().configure(context);
 		button.stateNode().attachWindow(events, true, WINDOW_EXPOSURE_EXPOSED);
 		var owner = CallbackScope(); button.onAction(StateButtonAction(), owner); button.setSelected(false);
-		assert(button.activate() && button.isSelected() && actions.pendingCount() == 1);
-		assert(BTRCUI2ButtonProbe.exercise(button.nativeView(), mode));
-		assert(button.isSelected() && actions.pendingCount() == 1);
+		Expect.isTrue(button.activate() && button.isSelected() && actions.pendingCount() == 1);
+		Expect.isTrue(BTRCUI2ButtonProbe.exercise(button.nativeView(), mode));
+		Expect.isTrue(button.isSelected() && actions.pendingCount() == 1);
 		if (mode == 4) {
 			/* An unrelated key must not consume capacity or poison admission. */
-			assert(!context.nativeFailed()); actions.dispatchOne(); assert(actions.pendingCount() == 0);
-			assert(button.activate() && !button.isSelected() && actions.pendingCount() == 1);
-		} else { assert(context.nativeFailed()); }
-		button.stateNode().detachWindow(); owner.cancel(); assert(button.close() == CALLBACK_CANCELLATION_COMPLETE);
-		actions.close(); context.close(); assert(signal.close());
+			Expect.isTrue(!context.nativeFailed()); actions.dispatchOne(); Expect.isTrue(actions.pendingCount() == 0);
+			Expect.isTrue(button.activate() && !button.isSelected() && actions.pendingCount() == 1);
+		} else { Expect.isTrue(context.nativeFailed()); }
+		button.stateNode().detachWindow(); owner.cancel(); Expect.isTrue(button.close() == CALLBACK_CANCELLATION_COMPLETE);
+		actions.close(); context.close(); Expect.isTrue(signal.close());
 	}
 
 	class void nested() {
 		var actions = MacOSActionQueue(2); var button = MacOSButton("Nested", actions); button.setSelected(false);
-		assert(BTRCUI2ButtonProbe.exercise(button.nativeView(), 5));
-		assert(!button.isSelected() && actions.pendingCount() == 2);
-		assert(button.matches(actions.take()) && button.matches(actions.take()) && actions.take() == null);
-		assert(button.close() == CALLBACK_CANCELLATION_COMPLETE); actions.close();
+		Expect.isTrue(BTRCUI2ButtonProbe.exercise(button.nativeView(), 5));
+		Expect.isTrue(!button.isSelected() && actions.pendingCount() == 2);
+		Expect.isTrue(button.matches(actions.take()) && button.matches(actions.take()) && actions.take() == null);
+		Expect.isTrue(button.close() == CALLBACK_CANCELLATION_COMPLETE); actions.close();
 	}
 
 	class void closeDuringTracking() {
 		var signal = MacOSRunLoopSignal(); var actions = MacOSActionQueue(1);
 		var button = MacOSButton("Close tracking", actions); var receiver = TrackingButtonClose(button); var owner = CallbackScope();
 		signal.subscribe(receiver, owner); signal.wake();
-		assert(BTRCUI2ButtonProbe.exercise(button.nativeView(), 6));
-		assert(receiver.entered && receiver.closed == CALLBACK_CANCELLATION_PENDING && !button.isOpen());
-		assert(button.pollClose() == CALLBACK_CANCELLATION_COMPLETE && actions.pendingCount() == 0);
-		owner.cancel(); actions.close(); assert(signal.close());
+		Expect.isTrue(BTRCUI2ButtonProbe.exercise(button.nativeView(), 6));
+		Expect.isTrue(receiver.entered && receiver.closed == CALLBACK_CANCELLATION_PENDING && !button.isOpen());
+		Expect.isTrue(button.pollClose() == CALLBACK_CANCELLATION_COMPLETE && actions.pendingCount() == 0);
+		owner.cancel(); actions.close(); Expect.isTrue(signal.close());
 	}
 
 	class void run() { NativeButtonAdmissionChecks.accepted(0); NativeButtonAdmissionChecks.accepted(1); NativeButtonAdmissionChecks.accepted(8); NativeButtonAdmissionChecks.accepted(3); for (int mode = 0; mode <= 4; mode++) { NativeButtonAdmissionChecks.pressure(mode); } NativeButtonAdmissionChecks.nested(); NativeButtonAdmissionChecks.closeDuringTracking(); }
@@ -100,29 +100,29 @@ class NativeButtonAdmissionChecks {
 class ManualButtonChecks {
 	class void abandon(NSButton control) {
 		var actions = MacOSActionQueue(2); var action = actions.bind(control);
-		BTRCUI2ButtonProbe.fire(control); assert(actions.take() == action);
+		BTRCUI2ButtonProbe.fire(control); Expect.isTrue(actions.take() == action);
 		BTRCUI2ButtonProbe.fire(control);
 	}
 
 	class void run() {
-		assert(BTRCUI2ButtonProbe.manualLiveCount() == 0L); IMacOSAction? retired = null;
+		Expect.isTrue(BTRCUI2ButtonProbe.manualLiveCount() == 0L); IMacOSAction? retired = null;
 		{
-			var control = BTRCUI2ButtonProbe.newManualButton(); assert(BTRCUI2ButtonProbe.manualLiveCount() == 1L);
-			ManualButtonChecks.abandon(control); assert(!BTRCUI2ButtonProbe.hasTarget(control));
+			var control = BTRCUI2ButtonProbe.newManualButton(); Expect.isTrue(BTRCUI2ButtonProbe.manualLiveCount() == 1L);
+			ManualButtonChecks.abandon(control); Expect.isTrue(!BTRCUI2ButtonProbe.hasTarget(control));
 			var actions = MacOSActionQueue(3); var other = MacOSActionQueue(3); var action = actions.bind(control); retired = action;
 			bool duplicate = false; try { other.bind(control); } catch (string error) { duplicate = true; }
-			assert(duplicate);
+			Expect.isTrue(duplicate);
 			for (int index = 0; index < 1000; index++) {
-				BTRCUI2ButtonProbe.fire(control); BTRCUI2ButtonProbe.fire(control); assert(actions.take() == action);
-				BTRCUI2ButtonProbe.fire(control); assert(actions.take() == action && actions.take() == action);
+				BTRCUI2ButtonProbe.fire(control); BTRCUI2ButtonProbe.fire(control); Expect.isTrue(actions.take() == action);
+				BTRCUI2ButtonProbe.fire(control); Expect.isTrue(actions.take() == action && actions.take() == action);
 			}
 			BTRCUI2ButtonProbe.fire(control); actions.unbind(control);
-			assert(actions.take() == null && !BTRCUI2ButtonProbe.hasTarget(control));
-			var rebound = other.bind(control); assert(rebound != action);
-			BTRCUI2ButtonProbe.fire(control); assert(other.take() == rebound && actions.take() == null);
-			other.unbind(control); assert(!BTRCUI2ButtonProbe.hasTarget(control)); actions.close(); other.close();
+			Expect.isTrue(actions.take() == null && !BTRCUI2ButtonProbe.hasTarget(control));
+			var rebound = other.bind(control); Expect.isTrue(rebound != action);
+			BTRCUI2ButtonProbe.fire(control); Expect.isTrue(other.take() == rebound && actions.take() == null);
+			other.unbind(control); Expect.isTrue(!BTRCUI2ButtonProbe.hasTarget(control)); actions.close(); other.close();
 		}
-		assert(retired != null && BTRCUI2ButtonProbe.manualLiveCount() == 0L);
+		Expect.isTrue(retired != null && BTRCUI2ButtonProbe.manualLiveCount() == 0L);
 	}
 }
 
@@ -133,19 +133,19 @@ int main() {
 	var button = MacOSButton("State", actions); button.stateNode().configure(context);
 	button.stateNode().attachWindow(events, true, WINDOW_EXPOSURE_EXPOSED);
 	var receiver = StateButtonAction(); var owner = CallbackScope(); button.onAction(receiver, owner);
-	assert(button.activate() && actions.pendingCount() == 1);
-	button.setVisible(false); assert(actions.pendingCount() == 0 && receiver.calls == 0);
-	assert(button.activate()); actions.dispatchOne(); assert(receiver.calls == 0);
-	button.setVisible(true); assert(button.activate()); actions.dispatchOne(); assert(receiver.calls == 1);
-	assert(button.activate()); var taken = actions.take(); assert(taken != null);
-	button.setVisible(false); taken.deliver(); assert(receiver.calls == 1 && taken.ineligibleCount() == 3LL);
+	Expect.isTrue(button.activate() && actions.pendingCount() == 1);
+	button.setVisible(false); Expect.isTrue(actions.pendingCount() == 0 && receiver.calls == 0);
+	Expect.isTrue(button.activate()); actions.dispatchOne(); Expect.isTrue(receiver.calls == 0);
+	button.setVisible(true); Expect.isTrue(button.activate()); actions.dispatchOne(); Expect.isTrue(receiver.calls == 1);
+	Expect.isTrue(button.activate()); var taken = actions.take(); Expect.isTrue(taken != null);
+	button.setVisible(false); taken.deliver(); Expect.isTrue(receiver.calls == 1 && taken.ineligibleCount() == 3LL);
 	button.setVisible(true);
-	assert(button.activate() && actions.pendingCount() == 1);
-	button.setEnabled(false); assert(actions.pendingCount() == 0 && !button.interactionState().localEnabled && !button.interactionState().effectiveEligible);
-	button.setEnabled(true); assert(button.activate());
-	button.stateNode().windowChanged(false, WINDOW_EXPOSURE_NOT_EXPOSED); assert(actions.pendingCount() == 0 && receiver.calls == 1);
-	button.stateNode().detachWindow(); assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(button.close() == CALLBACK_CANCELLATION_COMPLETE); actions.close(); context.close(); assert(signal.close());
+	Expect.isTrue(button.activate() && actions.pendingCount() == 1);
+	button.setEnabled(false); Expect.isTrue(actions.pendingCount() == 0 && !button.interactionState().localEnabled && !button.interactionState().effectiveEligible);
+	button.setEnabled(true); Expect.isTrue(button.activate());
+	button.stateNode().windowChanged(false, WINDOW_EXPOSURE_NOT_EXPOSED); Expect.isTrue(actions.pendingCount() == 0 && receiver.calls == 1);
+	button.stateNode().detachWindow(); Expect.isTrue(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(button.close() == CALLBACK_CANCELLATION_COMPLETE); actions.close(); context.close(); Expect.isTrue(signal.close());
 	PressureButtonChecks.run(); NativeButtonAdmissionChecks.run(); ManualButtonChecks.run();
 	print("PASS: UI2 macOS eligibility loss retires pending native button actions"); return 0;
 }

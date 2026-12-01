@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.IView;
 import Library.UI.Native.ControlEventQueue;
@@ -5,11 +6,10 @@ import Library.UI.Native.MacOS.MacOSView;
 import Library.UI.Native.MacOS.MacOSViewState;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 
-#include <assert.h>
 
 class ViewObservation implements IViewInteractionStateHandler {
 	public Vector<ViewInteractionState> states = [];
-	public void interactionChanged(ViewInteractionState state) { assert(NSThread.isMainThread()); self.states.push(state); }
+	public void interactionChanged(ViewInteractionState state) { Expect.isTrue(NSThread.isMainThread()); self.states.push(state); }
 }
 class TreeSettlement implements IMacOSViewEligibility {
 	public MacOSViewState? parent;
@@ -20,8 +20,8 @@ class TreeSettlement implements IMacOSViewEligibility {
 	public void eligibilityLost() {
 		if (self.parent == null) { return; }
 		self.calls++;
-		assert(!self.parent.hasChild(self.first) && !self.parent.hasChild(self.second));
-		assert(!self.first.effectiveEligible() && !self.second.effectiveEligible());
+		Expect.isTrue(!self.parent.hasChild(self.first) && !self.parent.hasChild(self.second));
+		Expect.isTrue(!self.first.effectiveEligible() && !self.second.effectiveEligible());
 		if (self.fail) { throw "injected settlement failure"; }
 	}
 }
@@ -33,9 +33,9 @@ class ClosingViewObservation implements IViewInteractionStateHandler {
 	public ClosingViewObservation(MacOSView view, MacOSViewContext context) { self.view = view; self.context = context; }
 
 	public void interactionChanged(ViewInteractionState state) {
-		bool rejected = false; try { self.context.dispatchOne(); } catch (string error) { rejected = true; } assert(rejected);
-		self.calls++; assert(self.view.close() == CALLBACK_CANCELLATION_PENDING);
-		assert(self.registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
+		bool rejected = false; try { self.context.dispatchOne(); } catch (string error) { rejected = true; } Expect.isTrue(rejected);
+		self.calls++; Expect.isTrue(self.view.close() == CALLBACK_CANCELLATION_PENDING);
+		Expect.isTrue(self.registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
 	}
 }
 class FailedViewSettlement implements IMacOSViewEligibility {
@@ -49,16 +49,16 @@ void verifyFailedSourceCleanup(IControlEventWake wake) {
 		var failedContext = MacOSViewContext(wake, 2, null, mode < 2 ? 0 : 32); var queue = failedContext.createQueue();
 		var settlement = FailedViewSettlement(); var state = MacOSViewState(settlement); state.configure(failedContext);
 		state.attachWindow(queue, true, WINDOW_EXPOSURE_EXPOSED); var scope = CallbackScope(); var observer = ViewObservation();
-		var registration = state.observe(observer, scope); state.setLayoutParticipating(false); assert(queue.pendingCount() == 1);
-		failedContext.recordNativeFailure("native input failure"); assert(!state.effectiveEligible());
-		if (mode % 2 == 0) { state.detachWindow(); assert(state.close() == CALLBACK_CANCELLATION_COMPLETE); }
+		var registration = state.observe(observer, scope); state.setLayoutParticipating(false); Expect.isTrue(queue.pendingCount() == 1);
+		failedContext.recordNativeFailure("native input failure"); Expect.isTrue(!state.effectiveEligible());
+		if (mode % 2 == 0) { state.detachWindow(); Expect.isTrue(state.close() == CALLBACK_CANCELLATION_COMPLETE); }
 		else {
 			settlement.raises = true; bool raised = false;
 			try { state.close(); } catch (string error) { raised = error == "failed-source terminal settlement"; }
-			assert(raised && state.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+			Expect.isTrue(raised && state.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
 		}
-		assert(registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(queue.pendingCount() == 0 && queue.retired(CONTROL_EVENT_CANCELLED) == 1LL && observer.states.isEmpty()); failedContext.close();
+		Expect.isTrue(registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(queue.pendingCount() == 0 && queue.retired(CONTROL_EVENT_CANCELLED) == 1LL && observer.states.isEmpty()); failedContext.close();
 	}
 }
 
@@ -70,100 +70,100 @@ void verifyFailedForestCleanup(IControlEventWake wake) {
 		root.configure(context); root.addChild(child); child.addChild(leaf); root.attachWindow(queue, true, WINDOW_EXPOSURE_EXPOSED);
 		var owner = CallbackScope(); var receiver = ViewObservation();
 		var rootRegistration = root.observe(receiver, owner); var childRegistration = child.observe(receiver, owner); var leafRegistration = leaf.observe(receiver, owner);
-		root.setLayoutParticipating(false); child.setLayoutParticipating(false); leaf.setLayoutParticipating(false); assert(queue.pendingCount() == 3);
+		root.setLayoutParticipating(false); child.setLayoutParticipating(false); leaf.setLayoutParticipating(false); Expect.isTrue(queue.pendingCount() == 3);
 		context.recordNativeFailure("first native forest failure"); childSettlement.raises = mode >= 2;
 		bool raised = false;
 		try { if (mode % 2 == 0) { root.detachWindow(); } else { root.removeChild(child); } }
 		catch (string error) { raised = error == "failed-source terminal settlement"; }
-		assert(raised == (mode >= 2));
-		assert(!child.effectiveEligible() && !leaf.effectiveEligible() && childSettlement.calls == 1 && leafSettlement.calls == 1);
-		assert(childRegistration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && leafRegistration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-		if (mode % 2 == 0) { assert(rootRegistration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && queue.pendingCount() == 0); }
-		else { assert(!root.hasChild(child) && rootRegistration.isOpen() && queue.pendingCount() == 1); }
-		assert(context.nativeFailure() == "first native forest failure" && receiver.states.isEmpty());
-		assert(leaf.close() == CALLBACK_CANCELLATION_COMPLETE && child.close() == CALLBACK_CANCELLATION_COMPLETE && root.close() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE && queue.pendingCount() == 0 && queue.retired(CONTROL_EVENT_CANCELLED) == 3LL);
-		assert(queue.captureOwner().used() == 0 && context.detachedEvents.captureOwner().used() == 0); context.close();
+		Expect.isTrue(raised == (mode >= 2));
+		Expect.isTrue(!child.effectiveEligible() && !leaf.effectiveEligible() && childSettlement.calls == 1 && leafSettlement.calls == 1);
+		Expect.isTrue(childRegistration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && leafRegistration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+		if (mode % 2 == 0) { Expect.isTrue(rootRegistration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && queue.pendingCount() == 0); }
+		else { Expect.isTrue(!root.hasChild(child) && rootRegistration.isOpen() && queue.pendingCount() == 1); }
+		Expect.isTrue(context.nativeFailure() == "first native forest failure" && receiver.states.isEmpty());
+		Expect.isTrue(leaf.close() == CALLBACK_CANCELLATION_COMPLETE && child.close() == CALLBACK_CANCELLATION_COMPLETE && root.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE && queue.pendingCount() == 0 && queue.retired(CONTROL_EVENT_CANCELLED) == 3LL);
+		Expect.isTrue(queue.captureOwner().used() == 0 && context.detachedEvents.captureOwner().used() == 0); context.close();
 	}
 }
 
 int main() {
 	var signal = MacOSRunLoopSignal(); var context = MacOSViewContext(MacOSSemanticWake(signal), 8); var windowEvents = context.createQueue();
 	var root = MacOSView(); var child = MacOSView(); root.stateNode().configure(context);
-	root.stateNode().validateChild(child.stateNode()); assert(child.stateNode().context() == null);
+	root.stateNode().validateChild(child.stateNode()); Expect.isTrue(child.stateNode().context() == null);
 	child.attachTo(root.nativeView()); root.stateNode().addChild(child.stateNode());
-	assert(child.stateNode().context() == context);
+	Expect.isTrue(child.stateNode().context() == context);
 	// Window facts are injected here; native window observation is not qualified.
 	root.stateNode().attachWindow(windowEvents, true, WINDOW_EXPOSURE_EXPOSED);
-	assert(root.interactionState().effectiveEligible && child.interactionState().effectiveEligible);
+	Expect.isTrue(root.interactionState().effectiveEligible && child.interactionState().effectiveEligible);
 	var rootObserver = ViewObservation(); var childObserver = ViewObservation(); var owner = CallbackScope();
 	var rootRegistration = root.onInteractionStateChanged(rootObserver, owner); var childRegistration = child.onInteractionStateChanged(childObserver, owner);
-	assert(!context.pending() && rootObserver.states.isEmpty() && childObserver.states.isEmpty());
-	bool duplicate = false; try { root.onInteractionStateChanged(rootObserver, owner); } catch (string error) { duplicate = true; } assert(duplicate);
+	Expect.isTrue(!context.pending() && rootObserver.states.isEmpty() && childObserver.states.isEmpty());
+	bool duplicate = false; try { root.onInteractionStateChanged(rootObserver, owner); } catch (string error) { duplicate = true; } Expect.isTrue(duplicate);
 	root.setVisible(false);
-	assert(root.nativeView().isHidden() && !child.interactionState().effectiveEligible && child.interactionState().localVisible);
-	assert(rootObserver.states.isEmpty() && childObserver.states.isEmpty());
+	Expect.isTrue(root.nativeView().isHidden() && !child.interactionState().effectiveEligible && child.interactionState().localVisible);
+	Expect.isTrue(rootObserver.states.isEmpty() && childObserver.states.isEmpty());
 	while (context.dispatchOne()) {}
-	assert(rootObserver.states.length == 1 && childObserver.states.length == 1);
-	assert(!rootObserver.states.get(0).effectiveEligible && !childObserver.states.get(0).inheritedEligible);
+	Expect.isTrue(rootObserver.states.length == 1 && childObserver.states.length == 1);
+	Expect.isTrue(!rootObserver.states.get(0).effectiveEligible && !childObserver.states.get(0).inheritedEligible);
 	var alias = child.interactionState(); alias.localVisible = false; alias.stateRevision = 0LL;
-	assert(child.interactionState().localVisible && child.interactionState().stateRevision > 0LL);
+	Expect.isTrue(child.interactionState().localVisible && child.interactionState().stateRevision > 0LL);
 	child.stateNode().setEnabled(false); root.setVisible(true);
-	assert(root.interactionState().effectiveEligible && !child.interactionState().effectiveEligible && !child.interactionState().localEnabled);
-	child.stateNode().setEnabled(true); assert(child.interactionState().effectiveEligible);
+	Expect.isTrue(root.interactionState().effectiveEligible && !child.interactionState().effectiveEligible && !child.interactionState().localEnabled);
+	child.stateNode().setEnabled(true); Expect.isTrue(child.interactionState().effectiveEligible);
 	root.stateNode().windowChanged(true, WINDOW_EXPOSURE_NOT_EXPOSED);
-	assert(child.interactionState().effectiveEligible); // Occlusion alone preserves editing eligibility.
+	Expect.isTrue(child.interactionState().effectiveEligible); // Occlusion alone preserves editing eligibility.
 	root.stateNode().windowChanged(false, WINDOW_EXPOSURE_NOT_EXPOSED);
-	assert(!root.interactionState().effectiveEligible && !child.interactionState().effectiveEligible);
+	Expect.isTrue(!root.interactionState().effectiveEligible && !child.interactionState().effectiveEligible);
 	root.stateNode().detachWindow(); root.stateNode().attachWindow(windowEvents, true, WINDOW_EXPOSURE_EXPOSED);
 	while (context.dispatchOne()) {}
-	assert(rootObserver.states.get(rootObserver.states.length - 1).stateRevision == root.interactionState().stateRevision);
-	assert(childObserver.states.get(childObserver.states.length - 1).stateRevision == child.interactionState().stateRevision);
-	assert(rootRegistration.cancel() == CALLBACK_CANCELLATION_COMPLETE && childRegistration.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(rootObserver.states.get(rootObserver.states.length - 1).stateRevision == root.interactionState().stateRevision);
+	Expect.isTrue(childObserver.states.get(childObserver.states.length - 1).stateRevision == child.interactionState().stateRevision);
+	Expect.isTrue(rootRegistration.cancel() == CALLBACK_CANCELLATION_COMPLETE && childRegistration.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 	root.stateNode().detachWindow(); root.stateNode().removeChild(child.stateNode()); child.detachFrom(root.nativeView());
-	assert(child.close() == CALLBACK_CANCELLATION_COMPLETE && root.close() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE); context.retireQueue(windowEvents);
+	Expect.isTrue(child.close() == CALLBACK_CANCELLATION_COMPLETE && root.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE); context.retireQueue(windowEvents);
 	var closing = MacOSView(); closing.stateNode().configure(context); var closer = ClosingViewObservation(closing, context); var closingOwner = CallbackScope();
 	closer.registration = closing.onInteractionStateChanged(closer, closingOwner); closing.setVisible(false);
-	assert(context.dispatchOne() && closer.calls == 1);
-	assert(closing.pollClose() == CALLBACK_CANCELLATION_COMPLETE && closer.registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(closingOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && !context.pending());
+	Expect.isTrue(context.dispatchOne() && closer.calls == 1);
+	Expect.isTrue(closing.pollClose() == CALLBACK_CANCELLATION_COMPLETE && closer.registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(closingOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && !context.pending());
 	var settlement = TreeSettlement(); var parent = MacOSViewState(settlement);
 	var first = MacOSViewState(settlement); var second = MacOSViewState(settlement);
 	settlement.parent = parent; settlement.first = first; settlement.second = second;
 	parent.configure(context); var treeEvents = context.createQueue(); parent.attachWindow(treeEvents, true, WINDOW_EXPOSURE_EXPOSED);
 	Vector<MacOSViewState> children = [first, second]; parent.replaceChildren(children);
-	assert(first.effectiveEligible() && second.effectiveEligible());
+	Expect.isTrue(first.effectiveEligible() && second.effectiveEligible());
 	long long firstGeneration = first.generation(); long long firstRevision = first.snapshot().stateRevision;
 	Vector<MacOSViewState> reordered = [second, first]; parent.replaceChildren(reordered);
-	assert(settlement.calls == 0 && first.generation() == firstGeneration && first.snapshot().stateRevision == firstRevision);
+	Expect.isTrue(settlement.calls == 0 && first.generation() == firstGeneration && first.snapshot().stateRevision == firstRevision);
 	Vector<MacOSViewState> duplicateChildren = [first, first]; bool duplicateTree = false;
 	try { parent.replaceChildren(duplicateChildren); } catch (string error) { duplicateTree = true; }
-	assert(duplicateTree && parent.hasChild(first) && parent.hasChild(second) && settlement.calls == 0);
+	Expect.isTrue(duplicateTree && parent.hasChild(first) && parent.hasChild(second) && settlement.calls == 0);
 	// The caller's vector is not the parent's mutable membership store.
-	reordered.clear(); assert(parent.hasChild(first) && parent.hasChild(second));
+	reordered.clear(); Expect.isTrue(parent.hasChild(first) && parent.hasChild(second));
 	Vector<MacOSViewState> emptyChildren = []; parent.replaceChildren(emptyChildren);
-	assert(settlement.calls == 2 && !parent.hasChild(first) && !parent.hasChild(second));
+	Expect.isTrue(settlement.calls == 2 && !parent.hasChild(first) && !parent.hasChild(second));
 	parent.replaceChildren(children); settlement.fail = true; bool settlementFailed = false;
 	try { parent.replaceChildren(emptyChildren); } catch (string error) { settlementFailed = error == "injected settlement failure"; }
-	assert(settlementFailed && settlement.calls == 4 && !parent.hasChild(first) && !parent.hasChild(second));
-	assert(first.events() == context.detachedEvents && second.events() == context.detachedEvents);
+	Expect.isTrue(settlementFailed && settlement.calls == 4 && !parent.hasChild(first) && !parent.hasChild(second));
+	Expect.isTrue(first.events() == context.detachedEvents && second.events() == context.detachedEvents);
 	settlement.parent = null; settlement.first = null; settlement.second = null;
-	parent.detachWindow(); assert(first.close() == CALLBACK_CANCELLATION_COMPLETE && second.close() == CALLBACK_CANCELLATION_COMPLETE && parent.close() == CALLBACK_CANCELLATION_COMPLETE);
+	parent.detachWindow(); Expect.isTrue(first.close() == CALLBACK_CANCELLATION_COMPLETE && second.close() == CALLBACK_CANCELLATION_COMPLETE && parent.close() == CALLBACK_CANCELLATION_COMPLETE);
 	context.retireQueue(treeEvents);
 	var held = MacOSView(); held.stateNode().configure(context); var heldOwner = CallbackScope(); var heldObserver = ViewObservation();
 	var heldRegistration = held.onInteractionStateChanged(heldObserver, heldOwner);
-	context.beginTreeMutation(); assert(context.treeMutationActive()); held.setVisible(false);
-	bool nested = false; try { context.beginTreeMutation(); } catch (string error) { nested = true; } assert(nested);
-	assert(context.pending() && !context.dispatchOne() && heldObserver.states.isEmpty());
-	context.endTreeMutation(); assert(!context.treeMutationActive() && context.dispatchOne() && heldObserver.states.length == 1);
+	context.beginTreeMutation(); Expect.isTrue(context.treeMutationActive()); held.setVisible(false);
+	bool nested = false; try { context.beginTreeMutation(); } catch (string error) { nested = true; } Expect.isTrue(nested);
+	Expect.isTrue(context.pending() && !context.dispatchOne() && heldObserver.states.isEmpty());
+	context.endTreeMutation(); Expect.isTrue(!context.treeMutationActive() && context.dispatchOne() && heldObserver.states.length == 1);
 	long long beforeTreeRevision = held.interactionState().stateRevision;
 	context.beginTreeMutation(); held.stateNode().treeChanged();
-	assert(held.interactionState().stateRevision == beforeTreeRevision + 1LL && heldObserver.states.length == 1 && !context.dispatchOne());
-	context.endTreeMutation(); assert(context.dispatchOne() && heldObserver.states.length == 2 && !context.pending());
-	assert(heldObserver.states.get(1).stateRevision == beforeTreeRevision + 1LL);
-	assert(heldRegistration.cancel() == CALLBACK_CANCELLATION_COMPLETE && heldOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && held.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(held.interactionState().stateRevision == beforeTreeRevision + 1LL && heldObserver.states.length == 1 && !context.dispatchOne());
+	context.endTreeMutation(); Expect.isTrue(context.dispatchOne() && heldObserver.states.length == 2 && !context.pending());
+	Expect.isTrue(heldObserver.states.get(1).stateRevision == beforeTreeRevision + 1LL);
+	Expect.isTrue(heldRegistration.cancel() == CALLBACK_CANCELLATION_COMPLETE && heldOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && held.close() == CALLBACK_CANCELLATION_COMPLETE);
 	verifyFailedSourceCleanup(MacOSSemanticWake(signal)); verifyFailedForestCleanup(MacOSSemanticWake(signal));
-	context.close(); assert(signal.close());
+	context.close(); Expect.isTrue(signal.close());
 	print("PASS: UI2 macOS native view state subtree eligibility and deferred observations"); return 0;
 }

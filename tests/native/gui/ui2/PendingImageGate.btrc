@@ -1,6 +1,6 @@
+import Library.Testing.Expect;
 import Library.Media.Image;
 
-#include <assert.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -12,7 +12,7 @@ class PendingImageGate {
 	public Atomic<bool> expired;
 	public PendingImageGate() { self.ready.init(false); self.proceed.init(false); self.expired.init(false); }
 
-	class long long now() { struct timespec value; assert(clock_gettime(CLOCK_MONOTONIC, &value) == 0); return (long long)value.tv_sec * 1000000000LL + (long long)value.tv_nsec; }
+	class long long now() { struct timespec value; Expect.isTrue(clock_gettime(CLOCK_MONOTONIC, &value) == 0); return (long long)value.tv_sec * 1000000000LL + (long long)value.tv_nsec; }
 
 	class Image pixels(int red) {
 		var pixels = Image(2, 2);
@@ -30,6 +30,6 @@ class PendingImageGate {
 	public void waitReady() {
 		long long deadline = PendingImageGate.now() + 30000000000LL;
 		while (!self.ready.load(MemoryOrder.ACQUIRE) && PendingImageGate.now() < deadline) { usleep(100); }
-		assert(self.ready.load(MemoryOrder.ACQUIRE));
+		Expect.isTrue(self.ready.load(MemoryOrder.ACQUIRE));
 	}
 }

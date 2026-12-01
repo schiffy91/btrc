@@ -11,11 +11,11 @@
  * bluetooth-hid-loopback check). `BluetoothHIDLoopback DEVICE HOST` names
  * the two adapters. */
 
+import Library.Testing.Expect;
 import Library.Hardware.Bluetooth;
 import Library.Hardware.HID;
 
 import ./CounterPad.btrc;
-#include <assert.h>
 #include <poll.h>
 #include <signal.h>
 #include <sys/wait.h>
@@ -71,11 +71,11 @@ class BluetoothHIDLoopback {
 	/* Start the device in a process of its own and wait until it serves. */
 	class pid_t start(string name, BluetoothAddress host, int pairingSeconds) {
 		int ready[2];
-		assert(pipe(ready) == 0);
+		Expect.isTrue(pipe(ready) == 0);
 		fflush(stdout);
 		pid_t parent = getpid();
 		pid_t child = fork();
-		assert(child >= (pid_t)0);
+		Expect.isTrue(child >= (pid_t)0);
 		if (child == (pid_t)0) {
 			close(ready[0]);
 			int status = 9;
@@ -91,7 +91,7 @@ class BluetoothHIDLoopback {
 		waiting.events = POLLIN;
 		waiting.revents = 0;
 		char up[1];
-		assert(poll(&waiting, (nfds_t)1, 60000) == 1 && (int)read(ready[0], up, (size_t)1) == 1);
+		Expect.isTrue(poll(&waiting, (nfds_t)1, 60000) == 1 && (int)read(ready[0], up, (size_t)1) == 1);
 		close(ready[0]);
 		return child;
 	}
@@ -108,80 +108,80 @@ class BluetoothHIDLoopback {
 
 	class Bytes ask(L2CAPChannel control, Bytes request) {
 		Bytes reply = Bytes();
-		assert(control.send(request, 2000) && control.receive(reply, 5000) > 0);
+		Expect.isTrue(control.send(request, 2000) && control.receive(reply, 5000) > 0);
 		return reply;
 	}
 
 	/* The HID protocol from the host's side, on a connected pair of channels. */
 	class void exchange(L2CAPChannel control, L2CAPChannel interrupt, int rounds) {
 		Bytes feature = BluetoothHIDLoopback.ask(control, BluetoothHIDLoopback.of(0x43, 2, -1));
-		assert(feature.length == 6 && feature.get(0) == 0xA3 && feature.get(1) == 2);
+		Expect.isTrue(feature.length == 6 && feature.get(0) == 0xA3 && feature.get(1) == 2);
 		Bytes set = BluetoothHIDLoopback.of(0x53, 2, -1);
 		set.appendBytes(Bytes.fromString("keep"));
-		assert(BluetoothHIDLoopback.ask(control, set).get(0) == HIDP_SUCCESSFUL);
+		Expect.isTrue(BluetoothHIDLoopback.ask(control, set).get(0) == HIDP_SUCCESSFUL);
 		Bytes kept = BluetoothHIDLoopback.ask(control, BluetoothHIDLoopback.of(0x43, 2, -1));
-		assert(kept.length == 6 && kept.slice(2, 6).toString() == "keep");
-		assert(BluetoothHIDLoopback.ask(control, BluetoothHIDLoopback.of(0x43, 9, -1)).get(0) == HIDP_INVALID_REPORT_ID);
-		assert(BluetoothHIDLoopback.ask(control, BluetoothHIDLoopback.of(0xB0, -1, -1)).get(0) == HIDP_UNSUPPORTED_REQUEST);
+		Expect.isTrue(kept.length == 6 && kept.slice(2, 6).toString() == "keep");
+		Expect.isTrue(BluetoothHIDLoopback.ask(control, BluetoothHIDLoopback.of(0x43, 9, -1)).get(0) == HIDP_INVALID_REPORT_ID);
+		Expect.isTrue(BluetoothHIDLoopback.ask(control, BluetoothHIDLoopback.of(0xB0, -1, -1)).get(0) == HIDP_UNSUPPORTED_REQUEST);
 
 		/* Output reports on the interrupt channel come back as input reports. */
-		assert(interrupt.receive(Bytes(), 300) == L2CAP_TIMED_OUT);
+		Expect.isTrue(interrupt.receive(Bytes(), 300) == L2CAP_TIMED_OUT);
 		for (int turn = 1; turn <= rounds; turn++) {
-			assert(interrupt.send(BluetoothHIDLoopback.of(0xA2, 3, turn), 2000));
+			Expect.isTrue(interrupt.send(BluetoothHIDLoopback.of(0xA2, 3, turn), 2000));
 			Bytes input = Bytes();
-			assert(interrupt.receive(input, 5000) == 3 && input.get(0) == 0xA1 && input.get(1) == 1 && input.get(2) == turn);
+			Expect.isTrue(interrupt.receive(input, 5000) == 3 && input.get(0) == 0xA1 && input.get(1) == 1 && input.get(2) == turn);
 		}
 		/* And as SET_REPORT on the control channel. */
-		assert(BluetoothHIDLoopback.ask(control, BluetoothHIDLoopback.of(0x52, 3, 200)).get(0) == HIDP_SUCCESSFUL);
+		Expect.isTrue(BluetoothHIDLoopback.ask(control, BluetoothHIDLoopback.of(0x52, 3, 200)).get(0) == HIDP_SUCCESSFUL);
 		Bytes last = Bytes();
-		assert(interrupt.receive(last, 5000) == 3 && last.get(2) == 200);
+		Expect.isTrue(interrupt.receive(last, 5000) == 3 && last.get(2) == 200);
 	}
 
 	class void run(string deviceName, string hostName) {
-		assert(L2CAP.supported() && BluetoothAdapter.supported());
+		Expect.isTrue(L2CAP.supported() && BluetoothAdapter.supported());
 		BluetoothPairingWindow unused = BluetoothPairingWindow();
 		BluetoothAdapter host = BluetoothAdapter.open(hostName, unused);
 		BluetoothAdapter probe = BluetoothAdapter.open(deviceName, unused);
 		BluetoothAddress deviceAddress = probe.address();
 		BluetoothAddress hostAddress = host.address();
 		probe.close();
-		assert(host.setPowered(true) && deviceAddress != hostAddress && !deviceAddress.isAny());
+		Expect.isTrue(host.setPowered(true) && deviceAddress != hostAddress && !deviceAddress.isAny());
 
 		/* Both controllers share one daemon here, and the daemon lets every
 		 * adapter pair while any program is its pairing agent. So the host
 		 * becomes the agent first, and the device then turns pairing off for
 		 * its own adapter, as it would on a machine of its own. */
-		assert(host.allowPairing(true) && host.pairable());
+		Expect.isTrue(host.allowPairing(true) && host.pairable());
 
 		/* With the pairing window shut, a host that has never paired cannot
 		 * pair: the link it asks for is refused. */
 		pid_t shut = BluetoothHIDLoopback.start(deviceName, hostAddress, 0);
 		BluetoothAdapter watched = BluetoothAdapter.open(deviceName, unused);
-		assert(!watched.pairable() && host.pairable());
+		Expect.isTrue(!watched.pairable() && host.pairable());
 		watched.close();
 		bool refused = false;
 		try { L2CAPChannel.connect(hostAddress, deviceAddress, BLUETOOTH_HID_CONTROL, L2CAP_SECURITY_ENCRYPTED, 20000); } catch (string error) { refused = true; }
-		assert(refused);
+		Expect.isTrue(refused);
 
 		/* A host can also encrypt a link without pairing for good. Such a
 		 * link comes up, but the device serves bonded hosts only: it hangs
 		 * up without answering. */
-		assert(host.allowPairing(false) && !host.pairable());
+		Expect.isTrue(host.allowPairing(false) && !host.pairable());
 		L2CAPChannel stranger = L2CAPChannel.connect(hostAddress, deviceAddress, BLUETOOTH_HID_CONTROL, L2CAP_SECURITY_ENCRYPTED, 20000);
-		assert(stranger.send(BluetoothHIDLoopback.of(0x43, 2, -1), 2000) && stranger.receive(Bytes(), 10000) == L2CAP_CLOSED);
-		assert(kill(shut, (int)SIGKILL) == 0);
+		Expect.isTrue(stranger.send(BluetoothHIDLoopback.of(0x43, 2, -1), 2000) && stranger.receive(Bytes(), 10000) == L2CAP_CLOSED);
+		Expect.isTrue(kill(shut, (int)SIGKILL) == 0);
 		int status = 0;
-		assert(waitpid(shut, &status, 0) == shut);
+		Expect.isTrue(waitpid(shut, &status, 0) == shut);
 		/* Drop what is left of that link, so the next one starts from nothing. */
 		host.forget(deviceAddress);
-		assert(BluetoothHIDLoopback.waitGone(host, deviceAddress, 30000));
+		Expect.isTrue(BluetoothHIDLoopback.waitGone(host, deviceAddress, 30000));
 
 		/* With it open, connecting pairs the two and the channels come up. */
-		assert(host.allowPairing(true));
+		Expect.isTrue(host.allowPairing(true));
 		pid_t child = BluetoothHIDLoopback.start(deviceName, hostAddress, 120);
 		L2CAPChannel control = L2CAPChannel.connect(hostAddress, deviceAddress, BLUETOOTH_HID_CONTROL, L2CAP_SECURITY_ENCRYPTED, 30000);
 		L2CAPChannel interrupt = L2CAPChannel.connect(hostAddress, deviceAddress, BLUETOOTH_HID_INTERRUPT, L2CAP_SECURITY_ENCRYPTED, 30000);
-		assert(control.peer() == deviceAddress);
+		Expect.isTrue(control.peer() == deviceAddress);
 		BluetoothHIDLoopback.exchange(control, interrupt, 40);
 
 		/* The host drops the link; the device comes back by itself. */
@@ -193,12 +193,12 @@ class BluetoothHIDLoopback {
 		if (returned == null) { throw "the device did not reconnect its control channel"; }
 		L2CAPChannel? reports = interruptListener.accept(30000);
 		if (reports == null) { throw "the device did not reconnect its interrupt channel"; }
-		assert(returned.peer() == deviceAddress && reports.peer() == deviceAddress);
+		Expect.isTrue(returned.peer() == deviceAddress && reports.peer() == deviceAddress);
 		BluetoothHIDLoopback.exchange(returned, reports, 20);
 
 		/* The host unplugs the virtual cable: the device stops for good. */
-		assert(returned.send(HIDPDevice.unplug(), 2000));
-		assert(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+		Expect.isTrue(returned.send(HIDPDevice.unplug(), 2000));
+		Expect.isTrue(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
 		host.close();
 	}
 }

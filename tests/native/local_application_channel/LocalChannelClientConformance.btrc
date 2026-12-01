@@ -1,7 +1,7 @@
+import Library.Testing.Expect;
 import Library.System.FileSystem;
 import Library.Net.IPC;
 
-#include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/socket.h>
@@ -21,14 +21,14 @@ class ChannelPeer {
 
 	class int listenAt(string path) {
 		int descriptor = socket(AF_UNIX, SOCK_STREAM, 0);
-		assert(descriptor >= 0);
+		Expect.isTrue(descriptor >= 0);
 		struct sockaddr_un address;
 		memset(&address, 0, sizeof(address));
 		address.sun_family = AF_UNIX;
 		memcpy(address.sun_path, path, (size_t)path.length + (size_t)1);
-		assert(bind(descriptor, (struct sockaddr*)&address, sizeof(address)) == 0);
-		assert(chmod(path, (mode_t)0o600) == 0);
-		assert(listen(descriptor, 4) == 0);
+		Expect.isTrue(bind(descriptor, (struct sockaddr*)&address, sizeof(address)) == 0);
+		Expect.isTrue(chmod(path, (mode_t)0o600) == 0);
+		Expect.isTrue(listen(descriptor, 4) == 0);
 		return descriptor;
 	}
 
@@ -79,53 +79,53 @@ int main() {
 			}
 		}
 	}
-	assert(!directory.isEmpty());
+	Expect.isTrue(!directory.isEmpty());
 	string endpoint = f"{directory}/peer.sock";
 	var configuration = LocalApplicationChannelConfiguration(4, 64, 1000, 4);
 	unsigned char message[3];
 	message[0] = 'a'; message[1] = 0; message[2] = 'b';
 	Bytes payload = Bytes.fromRaw((char*)message, 3);
 	int before = ChannelPeer.descriptorCount();
-	assert(LocalApplicationChannelClient.request("relative", payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_INVALID);
-	assert(LocalApplicationChannelClient.request(endpoint, payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_UNAVAILABLE);
-	assert(chmod(directory, (mode_t)0o755) == 0);
-	assert(LocalApplicationChannelClient.request(endpoint, payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_SECURITY_REJECTED);
-	assert(chmod(directory, (mode_t)0o700) == 0);
+	Expect.isTrue(LocalApplicationChannelClient.request("relative", payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_INVALID);
+	Expect.isTrue(LocalApplicationChannelClient.request(endpoint, payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_UNAVAILABLE);
+	Expect.isTrue(chmod(directory, (mode_t)0o755) == 0);
+	Expect.isTrue(LocalApplicationChannelClient.request(endpoint, payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_SECURITY_REJECTED);
+	Expect.isTrue(chmod(directory, (mode_t)0o700) == 0);
 	int insecure = ChannelPeer.listenAt(endpoint);
-	assert(chmod(endpoint, (mode_t)0o666) == 0);
-	assert(LocalApplicationChannelClient.request(endpoint, payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_SECURITY_REJECTED);
+	Expect.isTrue(chmod(endpoint, (mode_t)0o666) == 0);
+	Expect.isTrue(LocalApplicationChannelClient.request(endpoint, payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_SECURITY_REJECTED);
 	close(insecure);
-	assert(unlink(endpoint) == 0);
+	Expect.isTrue(unlink(endpoint) == 0);
 
 	for (int mode = 0; mode <= 5; mode++) {
 		int listener = ChannelPeer.listenAt(endpoint);
 		pid_t child = fork();
-		assert(child >= (pid_t)0);
+		Expect.isTrue(child >= (pid_t)0);
 		if (child == (pid_t)0) { ChannelPeer.respond(listener, mode); }
 		close(listener);
 		var outcome = LocalApplicationChannelClient.request(endpoint, payload, configuration, mode == 5 ? 50 : 2000);
 		if (mode == 0) {
 			var resp = outcome.response;
-			assert(outcome.completed() && resp != null && resp.length == 3 && resp.get(0) == 'x' && resp.get(1) == 0 && resp.get(2) == 'y');
+			Expect.isTrue(outcome.completed() && resp != null && resp.length == 3 && resp.get(0) == 'x' && resp.get(1) == 0 && resp.get(2) == 'y');
 		} else if (mode == 1) {
 			var resp = outcome.response;
-			assert(outcome.completed() && resp != null && resp.length == 0);
+			Expect.isTrue(outcome.completed() && resp != null && resp.length == 0);
 		}
-		else if (mode == 2) { assert(outcome.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_RESPONSE_TOO_LARGE); }
-		else if (mode == 5) { assert(outcome.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_TIMED_OUT && outcome.nativeError == ETIMEDOUT); }
-		else { assert(outcome.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_PROTOCOL_FAILED); }
+		else if (mode == 2) { Expect.isTrue(outcome.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_RESPONSE_TOO_LARGE); }
+		else if (mode == 5) { Expect.isTrue(outcome.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_TIMED_OUT && outcome.nativeError == ETIMEDOUT); }
+		else { Expect.isTrue(outcome.kind == LOCAL_APPLICATION_CHANNEL_REQUEST_PROTOCOL_FAILED); }
 		int status = 0;
-		assert(waitpid(child, &status, 0) == child);
-		assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
-		assert(ChannelPeer.descriptorCount() == before);
-		assert(unlink(endpoint) == 0);
+		Expect.isTrue(waitpid(child, &status, 0) == child);
+		Expect.isTrue(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+		Expect.isTrue(ChannelPeer.descriptorCount() == before);
+		Expect.isTrue(unlink(endpoint) == 0);
 	}
 	int stale = ChannelPeer.listenAt(endpoint);
 	close(stale);
-	for (int attempt = 0; attempt < 16; attempt++) { assert(LocalApplicationChannelClient.request(endpoint, payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_UNAVAILABLE); }
-	assert(ChannelPeer.descriptorCount() == before);
-	assert(unlink(endpoint) == 0);
-	assert(FileSystem.removeRecursive(directory) == 0);
+	for (int attempt = 0; attempt < 16; attempt++) { Expect.isTrue(LocalApplicationChannelClient.request(endpoint, payload, configuration, 100).kind == LOCAL_APPLICATION_CHANNEL_REQUEST_UNAVAILABLE); }
+	Expect.isTrue(ChannelPeer.descriptorCount() == before);
+	Expect.isTrue(unlink(endpoint) == 0);
+	Expect.isTrue(FileSystem.removeRecursive(directory) == 0);
 	print("PASS: local channel client wire and lifetime");
 	return 0;
 }

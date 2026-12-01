@@ -1,9 +1,9 @@
+import Library.Testing.Expect;
 import Library.Media.Audio;
 import Library.Media.Audio.AudioDevice;
 import Library.Media.Audio.RealtimeAudio;
 import Library.System.Terminal.Console;
 
-#include <assert.h>
 
 /* AlsaRatePeer.c holds both opposite snd-aloop endpoints at 48 kHz. The
  * public stream requests 44.1 kHz, emits 500 Hz and measures the host's
@@ -32,7 +32,7 @@ struct RateLog { unsigned long long blocks; unsigned long long lastFrame; int ph
 }
 
 int main() {
-	var opened = Audio.createDevice(); assert(opened.succeeded());
+	var opened = Audio.createDevice(); Expect.isTrue(opened.succeeded());
 	var provider = opened.provider(); var inventory = provider.inventory().inventory();
 	string id = "plughw:CARD=Loopback,DEV=0";
 	var channels = AudioChannelSelection.leading(2);
@@ -43,17 +43,17 @@ int main() {
 	string raw = "hw:CARD=Loopback,DEV=0";
 	var rawSpec = DuplexAudioOpenRequest.duplex(inventory.generation(), raw, channels, raw, channels, AudioStreamRequest(44100, 1763));
 	var rejected = provider.openDuplex(rawSpec, RealtimeAudioProgram(rateProcess, &log));
-	assert(rejected.status() == AUDIO_DEVICE_UNSUPPORTED_FORMAT);
+	Expect.isTrue(rejected.status() == AUDIO_DEVICE_UNSUPPORTED_FORMAT);
 	var setup = provider.openDuplex(spec, RealtimeAudioProgram(rateProcess, &log));
 	if (!setup.succeeded()) { Console.error(setup.message()); }
-	assert(setup.succeeded());
+	Expect.isTrue(setup.succeeded());
 	var session = setup.session();
-	assert(session.format().inputFormat().sampleRate() == 44100 && session.format().outputFormat().sampleRate() == 44100);
-	assert(session.start().succeeded());
+	Expect.isTrue(session.format().inputFormat().sampleRate() == 44100 && session.format().outputFormat().sampleRate() == 44100);
+	Expect.isTrue(session.start().succeeded());
 	Timer.sleepMillis(2000);
-	assert(session.suspend().succeeded() && session.drain().succeeded() && session.close().succeeded());
-	assert(provider.close().succeeded());
+	Expect.isTrue(session.suspend().succeeded() && session.drain().succeeded() && session.close().succeeded());
+	Expect.isTrue(provider.close().succeeded());
 	Console.log(f"44.1 kHz callback measured {log.intervals} cycles in {log.total} frames and {log.blocks} blocks");
-	assert(!log.bad && log.blocks > 8ULL && log.intervals > 60 && log.total > (long long)log.intervals * 43LL && log.total < (long long)log.intervals * 45LL);
+	Expect.isTrue(!log.bad && log.blocks > 8ULL && log.intervals > 60 && log.total > (long long)log.intervals * 43LL && log.total < (long long)log.intervals * 45LL);
 	return 0;
 }

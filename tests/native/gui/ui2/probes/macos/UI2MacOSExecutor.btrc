@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.System.Concurrency.NativeWorker;
 import Library.UI.Native.IApplication;
@@ -6,7 +7,6 @@ import Library.UI.Native.MacOS.MacOSRunLoop;
 import Library.UI.Native.MacOS.MacOSViewState;
 
 import ./Foundation.btrc;
-#include <assert.h>
 
 class ExecutorHost implements IApplicationHost {
 	public Atomic<int> wakes;
@@ -15,7 +15,7 @@ class ExecutorHost implements IApplicationHost {
 
 	public bool requestTurn() { self.wakes.fetchAdd(1, MemoryOrder.ACQ_REL); return true; }
 
-	public void scheduleTurn(unsigned long long deadline) { assert(NSThread.isMainThread()); self.deadline = deadline; }
+	public void scheduleTurn(unsigned long long deadline) { Expect.isTrue(NSThread.isMainThread()); self.deadline = deadline; }
 }
 class ExecutorReceiver implements IApplicationPublicationHandler, IApplicationWork {
 	public MacOSApplicationExecutor executor;
@@ -26,20 +26,20 @@ class ExecutorReceiver implements IApplicationPublicationHandler, IApplicationWo
 
 	private void finish() {
 		if (self.publications == 16 && self.scheduled == 4) {
-			assert(self.executor.close() == CALLBACK_CANCELLATION_PENDING); self.closedInside = true;
+			Expect.isTrue(self.executor.close() == CALLBACK_CANCELLATION_PENDING); self.closedInside = true;
 		}
 	}
 
 	public void deliver(ApplicationPublication publication) {
-		assert(NSThread.isMainThread()); self.publications++;
-		assert(publication.sequence == (long long)self.publications && publication.payload == 100LL + publication.sequence);
+		Expect.isTrue(NSThread.isMainThread()); self.publications++;
+		Expect.isTrue(publication.sequence == (long long)self.publications && publication.payload == 100LL + publication.sequence);
 		self.finish();
 	}
 
 	public void run() {
-		assert(NSThread.isMainThread()); self.scheduled++;
-		bool rejected = false; try { self.executor.serviceTurn(); } catch (string error) { rejected = true; } assert(rejected);
-		if (self.scheduled < 4) { assert(self.executor.schedule(self, 0.01, WORK_SUSPENSION_DEFER, 0LL) != null); }
+		Expect.isTrue(NSThread.isMainThread()); self.scheduled++;
+		bool rejected = false; try { self.executor.serviceTurn(); } catch (string error) { rejected = true; } Expect.isTrue(rejected);
+		if (self.scheduled < 4) { Expect.isTrue(self.executor.schedule(self, 0.01, WORK_SUSPENSION_DEFER, 0LL) != null); }
 		self.finish();
 	}
 }
@@ -49,7 +49,7 @@ class ExecutorWorker implements INativeWorkerBody {
 
 	public int workLoop() {
 		for (long long sequence = 1LL; sequence <= 16LL; sequence++) {
-			assert(self.publisher.tryPublish(1LL, sequence, WORK_SUSPENSION_DEFER, 0LL, 100LL + sequence) == PUBLISH_ACCEPTED);
+			Expect.isTrue(self.publisher.tryPublish(1LL, sequence, WORK_SUSPENSION_DEFER, 0LL, 100LL + sequence) == PUBLISH_ACCEPTED);
 		}
 		return 0;
 	}
@@ -71,8 +71,8 @@ class ExecutorClosingReceiver implements IApplicationPublicationHandler {
 
 	public void deliver(ApplicationPublication publication) {
 		self.calls++;
-		assert(self.executor.close() == CALLBACK_CANCELLATION_PENDING);
-		assert(self.registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
+		Expect.isTrue(self.executor.close() == CALLBACK_CANCELLATION_PENDING);
+		Expect.isTrue(self.registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
 	}
 }
 class ExecutorNativeFailure implements IApplicationWork, IApplicationPublicationHandler {
@@ -91,36 +91,36 @@ void verifyAcceptanceCycle() {
 	var sourceScope = CallbackScope(); signal.subscribe(ExecutorTurn(executor), sourceScope);
 	var receiver = ExecutorReceiver(executor); var owner = CallbackScope();
 	var publisher = executor.createPublisher(16, receiver, owner);
-	var host = ExecutorHost(); assert(executor.installHost(host)); assert(!executor.installHost(host));
+	var host = ExecutorHost(); Expect.isTrue(executor.installHost(host)); Expect.isTrue(!executor.installHost(host));
 	executor.suspend(true);
-	var scheduled = executor.schedule(receiver, 0.01, WORK_SUSPENSION_DEFER, 0LL); assert(scheduled != null);
-	assert(host.deadline == 0ULL);
-	var worker = NativeWorker(); assert(worker.start(ExecutorWorker(publisher)) == NATIVE_WORKER_STARTED);
-	assert(worker.join() && !worker.workerFailed());
-	executor.serviceTurn(); assert(receiver.scheduled == 0 && receiver.publications == 0);
-	executor.suspend(false); assert(host.deadline != 0ULL);
+	var scheduled = executor.schedule(receiver, 0.01, WORK_SUSPENSION_DEFER, 0LL); Expect.isTrue(scheduled != null);
+	Expect.isTrue(host.deadline == 0ULL);
+	var worker = NativeWorker(); Expect.isTrue(worker.start(ExecutorWorker(publisher)) == NATIVE_WORKER_STARTED);
+	Expect.isTrue(worker.join() && !worker.workerFailed());
+	executor.serviceTurn(); Expect.isTrue(receiver.scheduled == 0 && receiver.publications == 0);
+	executor.suspend(false); Expect.isTrue(host.deadline != 0ULL);
 	while (!receiver.closedInside) { CFRunLoopRunInMode(mode, 2.0, (Boolean)1); }
-	assert(executor.pollClose() == CALLBACK_CANCELLATION_COMPLETE && !executor.servicing());
-	assert(publisher.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && host.deadline == 0ULL);
-	assert(host.wakes.load(MemoryOrder.ACQUIRE) > 0 && scheduled != null && scheduled.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-	bool closedSchedThrew = false; try { executor.schedule(receiver, 0.0, WORK_SUSPENSION_DEFER, 0LL); } catch (string error) { closedSchedThrew = !error.isEmpty(); } assert(closedSchedThrew);
-	bool closedPubThrew = false; try { executor.createPublisher(1, receiver, owner); } catch (string error) { closedPubThrew = !error.isEmpty(); } assert(closedPubThrew);
-	assert(publisher.tryPublish(1LL, 17LL, WORK_SUSPENSION_DEFER, 0LL, 117LL) == PUBLISH_CLOSED);
-	assert(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE && sourceScope.cancel() == CALLBACK_CANCELLATION_COMPLETE && signal.close());
+	Expect.isTrue(executor.pollClose() == CALLBACK_CANCELLATION_COMPLETE && !executor.servicing());
+	Expect.isTrue(publisher.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && host.deadline == 0ULL);
+	Expect.isTrue(host.wakes.load(MemoryOrder.ACQUIRE) > 0 && scheduled != null && scheduled.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	bool closedSchedThrew = false; try { executor.schedule(receiver, 0.0, WORK_SUSPENSION_DEFER, 0LL); } catch (string error) { closedSchedThrew = !error.isEmpty(); } Expect.isTrue(closedSchedThrew);
+	bool closedPubThrew = false; try { executor.createPublisher(1, receiver, owner); } catch (string error) { closedPubThrew = !error.isEmpty(); } Expect.isTrue(closedPubThrew);
+	Expect.isTrue(publisher.tryPublish(1LL, 17LL, WORK_SUSPENSION_DEFER, 0LL, 117LL) == PUBLISH_CLOSED);
+	Expect.isTrue(owner.cancel() == CALLBACK_CANCELLATION_COMPLETE && sourceScope.cancel() == CALLBACK_CANCELLATION_COMPLETE && signal.close());
 	var failureSignal = MacOSRunLoopSignal(); var failureExecutor = MacOSApplicationExecutor(1, failureSignal);
 	var failedWork = failureExecutor.schedule(ExecutorFailure(), 0.0, WORK_SUSPENSION_DEFER, 0LL);
 	bool failed = false; try { failureExecutor.serviceTurn(); } catch (string error) { failed = error == "executor callback failure"; }
-	assert(failed && !failureExecutor.servicing() && failureExecutor.pendingWork() == 0);
-	assert(failedWork != null && failedWork.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(failureExecutor.close() == CALLBACK_CANCELLATION_COMPLETE && failureSignal.close());
+	Expect.isTrue(failed && !failureExecutor.servicing() && failureExecutor.pendingWork() == 0);
+	Expect.isTrue(failedWork != null && failedWork.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(failureExecutor.close() == CALLBACK_CANCELLATION_COMPLETE && failureSignal.close());
 	var closeSignal = MacOSRunLoopSignal(); var closeExecutor = MacOSApplicationExecutor(1, closeSignal); var closeOwner = CallbackScope();
 	var closeReceiver = ExecutorClosingReceiver(closeExecutor);
 	var closePublisher = closeExecutor.createPublisher(65536, closeReceiver, closeOwner);
 	closeReceiver.registration = closePublisher;
-	bool budgetThrew = false; try { closeExecutor.createPublisher(1, closeReceiver, closeOwner); } catch (string error) { budgetThrew = !error.isEmpty(); } assert(budgetThrew);
-	assert(closePublisher.tryPublish(1LL, 1LL, WORK_SUSPENSION_DEFER, 0LL, 1LL) == PUBLISH_ACCEPTED);
-	closeExecutor.serviceTurn(); assert(closeReceiver.calls == 1 && closeExecutor.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(closeOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && closeSignal.close());
+	bool budgetThrew = false; try { closeExecutor.createPublisher(1, closeReceiver, closeOwner); } catch (string error) { budgetThrew = !error.isEmpty(); } Expect.isTrue(budgetThrew);
+	Expect.isTrue(closePublisher.tryPublish(1LL, 1LL, WORK_SUSPENSION_DEFER, 0LL, 1LL) == PUBLISH_ACCEPTED);
+	closeExecutor.serviceTurn(); Expect.isTrue(closeReceiver.calls == 1 && closeExecutor.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(closeOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && closeSignal.close());
 	// A native callback may latch failure and return normally to entered work.
 	// That receipt finishes, but the next callback must remain unentered.
 	var nativeSignal = MacOSRunLoopSignal(); var nativeFailure = MacOSNativeFailure();
@@ -130,35 +130,35 @@ void verifyAcceptanceCycle() {
 	var nativeFirst = nativeExecutor.schedule(nativeReceiver, 0.0, WORK_SUSPENSION_DEFER, 0LL);
 	var nativeSecond = nativeExecutor.schedule(nativeReceiver, 0.0, WORK_SUSPENSION_DEFER, 0LL);
 	failed = false; try { nativeExecutor.serviceTurn(); } catch (string error) { failed = error == "nested native failure"; }
-	assert(failed && nativeReceiver.calls == 1 && !nativeExecutor.servicing() && nativeExecutor.pendingWork() == 0);
-	assert(nativeSecond != null && nativeSecond.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(nativeFirst != null && nativeFirst.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-	bool nativeSchedThrew = false; try { nativeExecutor.schedule(nativeReceiver, 0.0, WORK_SUSPENSION_DEFER, 0LL); } catch (string error) { nativeSchedThrew = !error.isEmpty(); } assert(nativeSchedThrew);
-	bool nativePubThrew = false; try { nativeExecutor.createPublisher(1, nativeReceiver, nativeOwner); } catch (string error) { nativePubThrew = !error.isEmpty(); } assert(nativePubThrew);
-	assert(nativeExecutor.close() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(nativeSecond != null && nativeSecond.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-	nativeContext.close(); assert(nativeOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && nativeSignal.close());
+	Expect.isTrue(failed && nativeReceiver.calls == 1 && !nativeExecutor.servicing() && nativeExecutor.pendingWork() == 0);
+	Expect.isTrue(nativeSecond != null && nativeSecond.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(nativeFirst != null && nativeFirst.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	bool nativeSchedThrew = false; try { nativeExecutor.schedule(nativeReceiver, 0.0, WORK_SUSPENSION_DEFER, 0LL); } catch (string error) { nativeSchedThrew = !error.isEmpty(); } Expect.isTrue(nativeSchedThrew);
+	bool nativePubThrew = false; try { nativeExecutor.createPublisher(1, nativeReceiver, nativeOwner); } catch (string error) { nativePubThrew = !error.isEmpty(); } Expect.isTrue(nativePubThrew);
+	Expect.isTrue(nativeExecutor.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(nativeSecond != null && nativeSecond.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	nativeContext.close(); Expect.isTrue(nativeOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && nativeSignal.close());
 	var publishSignal = MacOSRunLoopSignal(); var publishFailure = MacOSNativeFailure();
 	var publishExecutor = MacOSApplicationExecutor(2, publishSignal, publishFailure);
 	var publishContext = MacOSViewContext(publishExecutor, 2, publishFailure);
 	var publishReceiver = ExecutorNativeFailure(publishContext); var publishOwner = CallbackScope();
 	var publishFirst = publishExecutor.createPublisher(1, publishReceiver, publishOwner);
 	var publishSecond = publishExecutor.createPublisher(1, publishReceiver, publishOwner);
-	assert(publishFirst.tryPublish(1LL, 1LL, WORK_SUSPENSION_DEFER, 0LL, 1LL) == PUBLISH_ACCEPTED);
-	assert(publishSecond.tryPublish(1LL, 2LL, WORK_SUSPENSION_DEFER, 0LL, 2LL) == PUBLISH_ACCEPTED);
+	Expect.isTrue(publishFirst.tryPublish(1LL, 1LL, WORK_SUSPENSION_DEFER, 0LL, 1LL) == PUBLISH_ACCEPTED);
+	Expect.isTrue(publishSecond.tryPublish(1LL, 2LL, WORK_SUSPENSION_DEFER, 0LL, 2LL) == PUBLISH_ACCEPTED);
 	failed = false; try { publishExecutor.serviceTurn(); } catch (string error) { failed = error == "nested native failure"; }
-	assert(failed && publishReceiver.calls == 1 && !publishExecutor.servicing());
-	assert(publishFirst.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && publishSecond.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(publishExecutor.close() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(publishFirst.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && publishSecond.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-	publishContext.close(); assert(publishOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && publishSignal.close());
+	Expect.isTrue(failed && publishReceiver.calls == 1 && !publishExecutor.servicing());
+	Expect.isTrue(publishFirst.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && publishSecond.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(publishExecutor.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(publishFirst.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && publishSecond.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	publishContext.close(); Expect.isTrue(publishOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && publishSignal.close());
 }
 
 int main() {
 
 	int completed = 0;
 	for (int cycle = 0; cycle < 100; cycle++) { verifyAcceptanceCycle(); completed++; }
-	assert(completed == 100);
+	Expect.isTrue(completed == 100);
 	print("UI2 acceptance UI2MacOSExecutor cycles=100");
 	print("PASS: UI2 macOS executor worker delivery timers suspension and callback drain"); return 0;
 }

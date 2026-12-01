@@ -1,7 +1,7 @@
+import Library.Testing.Expect;
 import Library.Crypto.Hash.NativeSHA256;
 import Library.Crypto.Hash.SHA256;
 
-#include <assert.h>
 #include <stdio.h>
 
 /* Keep a temporary provider past construction; interface returns retain their
@@ -19,30 +19,30 @@ int main(int argc, char** argv) {
 	if (argc != 2) { return 2; }
 	var owner = DigestOwner(NativeSHA256());
 	string empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-	assert(owner.text(null) == empty);
-	assert(owner.bytes(null) == empty);
-	assert(owner.bytes(Bytes()) == empty);
-	assert(owner.text("é漢🙂") == "9f9ce7bf6e75b055897605db83193fd11935acde9785cbc5cf2093c20125c4e7");
+	Expect.isTrue(owner.text(null) == empty);
+	Expect.isTrue(owner.bytes(null) == empty);
+	Expect.isTrue(owner.bytes(Bytes()) == empty);
+	Expect.isTrue(owner.text("é漢🙂") == "9f9ce7bf6e75b055897605db83193fd11935acde9785cbc5cf2093c20125c4e7");
 	var borrowed = Bytes.fromString("abc");
 	string retained = owner.bytes(borrowed);
 	borrowed.set(0, 'z');
 	borrowed.free();
-	assert(retained == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+	Expect.isTrue(retained == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
 	/* Read the test vector through standard C so this portable SHA probe does
 	 * not pull another target's native filesystem provider into the host. */
 	FILE* input = fopen(argv[1], "rb");
-	assert(input != NULL);
+	Expect.isTrue(input != NULL);
 	var source = Bytes();
 	int byte = fgetc(input);
 	while (byte != EOF) {
 		source.append(byte);
 		byte = fgetc(input);
 	}
-	assert(ferror(input) == 0);
-	assert(fclose(input) == 0);
+	Expect.isTrue(ferror(input) == 0);
+	Expect.isTrue(fclose(input) == 0);
 	string digest = owner.bytes(source);
-	if (source.isNulFreeUtf8()) { assert(owner.text(source.toString()) == digest); }
-	assert(SHA256.digestBytes(source) == digest);
+	if (source.isNulFreeUtf8()) { Expect.isTrue(owner.text(source.toString()) == digest); }
+	Expect.isTrue(SHA256.digestBytes(source) == digest);
 	print(digest);
 	return 0;
 }

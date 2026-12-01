@@ -1,5 +1,6 @@
 
-#include <assert.h>
+
+import Library.Testing.Expect;
 
 extern void arc_test_allocation_checkpoint();
 extern long arc_test_allocation_delta();
@@ -39,8 +40,8 @@ CollectionToken replaceProjectedKey(ProjectedStringOwner owner, int replacement,
 }
 
 void assertCollectionText(string value, int expected) {
-	assert(value != null);
-	assert(value.toInt() == expected);
+	Expect.isTrue(value != null);
+	Expect.isTrue(value.toInt() == expected);
 }
 
 class GenericCollectionHarness<T> {
@@ -83,11 +84,11 @@ void exerciseVectorTargets(int base) {
 		assertCollectionText(values.get(2), base + 2);
 		string joined = values.join(new CollectionToken(9));
 		string expected = f"{base + 3}9{base + 4}9{base + 2}";
-		assert(joined == expected);
-		assert(collectionRenderCalls == calls + 6);
+		Expect.isTrue(joined == expected);
+		Expect.isTrue(collectionRenderCalls == calls + 6);
 	}
-	assert(collectionTokensAlive == 0);
-	assert(collectionTokensDestroyed == destroyed + 6);
+	Expect.isTrue(collectionTokensAlive == 0);
+	Expect.isTrue(collectionTokensDestroyed == destroyed + 6);
 }
 
 void exerciseMapTargets(int base) {
@@ -101,11 +102,11 @@ void exerciseMapTargets(int base) {
 		values[new CollectionToken(base + 4)] = new CollectionToken(base + 5);
 		assertCollectionText(values.get(base.toString()), base + 1);
 		assertCollectionText(values.get(new CollectionToken(base + 2)), base + 3);
-		assert(values.has(new CollectionToken(base + 4)));
-		assert(collectionRenderCalls == calls + 8);
+		Expect.isTrue(values.has(new CollectionToken(base + 4)));
+		Expect.isTrue(collectionRenderCalls == calls + 8);
 	}
-	assert(collectionTokensAlive == 0);
-	assert(collectionTokensDestroyed == destroyed + 8);
+	Expect.isTrue(collectionTokensAlive == 0);
+	Expect.isTrue(collectionTokensDestroyed == destroyed + 8);
 }
 
 void exerciseOrderedMapTargets(int base) {
@@ -116,13 +117,13 @@ void exerciseOrderedMapTargets(int base) {
 		Map<string, string> values = {
 			owner.text: replaceProjectedKey(owner, base + 1, base + 2),
 		};
-		assert(values.has(base.toString()));
+		Expect.isTrue(values.has(base.toString()));
 		assertCollectionText(values.get(base.toString()), base + 2);
 		assertCollectionText(owner.text, base + 1);
-		assert(collectionRenderCalls == calls + 1);
+		Expect.isTrue(collectionRenderCalls == calls + 1);
 	}
-	assert(collectionTokensAlive == 0);
-	assert(collectionTokensDestroyed == destroyed + 1);
+	Expect.isTrue(collectionTokensAlive == 0);
+	Expect.isTrue(collectionTokensDestroyed == destroyed + 1);
 }
 
 void exerciseMutexTargets(int base) {
@@ -134,10 +135,10 @@ void exerciseMutexTargets(int base) {
 		value.set(new CollectionToken(base + 1));
 		assertCollectionText(value.get(), base + 1);
 		value.destroy();
-		assert(collectionRenderCalls == calls + 2);
+		Expect.isTrue(collectionRenderCalls == calls + 2);
 	}
-	assert(collectionTokensAlive == 0);
-	assert(collectionTokensDestroyed == destroyed + 2);
+	Expect.isTrue(collectionTokensAlive == 0);
+	Expect.isTrue(collectionTokensDestroyed == destroyed + 2);
 }
 
 void exerciseGenericCollectionTargets(int base) {
@@ -155,13 +156,13 @@ void exerciseGenericCollectionTargets(int base) {
 		assertCollectionText(vector.get(1), base + 1);
 		assertCollectionText(vector.get(2), base);
 		assertCollectionText(map.get(base.toString()), base + 1);
-		assert(ordered.has((base + 2).toString()));
+		Expect.isTrue(ordered.has((base + 2).toString()));
 		assertCollectionText(ordered.get((base + 2).toString()), base + 4);
 		assertCollectionText(owner.text, base + 3);
-		assert(collectionRenderCalls == calls + 6);
+		Expect.isTrue(collectionRenderCalls == calls + 6);
 	}
-	assert(collectionTokensAlive == 0);
-	assert(collectionTokensDestroyed == destroyed + 3);
+	Expect.isTrue(collectionTokensAlive == 0);
+	Expect.isTrue(collectionTokensDestroyed == destroyed + 3);
 }
 
 void exerciseCollectionTargets(int base) {
@@ -174,15 +175,15 @@ void exerciseCollectionTargets(int base) {
 
 int main() {
 	exerciseCollectionTargets(1000);
-	assert(collectionTokensAlive == 0);
-	assert(collectionRenderCalls == 23);
-	assert(collectionTokensDestroyed == 20);
+	Expect.isTrue(collectionTokensAlive == 0);
+	Expect.isTrue(collectionRenderCalls == 23);
+	Expect.isTrue(collectionTokensDestroyed == 20);
 
 	arc_test_allocation_checkpoint();
 	exerciseCollectionTargets(2000);
-	assert(collectionTokensAlive == 0);
-	assert(collectionRenderCalls == 46);
-	assert(collectionTokensDestroyed == 40);
-	assert(arc_test_allocation_delta() == 0);
+	Expect.isTrue(collectionTokensAlive == 0);
+	Expect.isTrue(collectionRenderCalls == 46);
+	Expect.isTrue(collectionTokensDestroyed == 40);
+	Expect.isTrue(arc_test_allocation_delta() == 0);
 	return 0;
 }

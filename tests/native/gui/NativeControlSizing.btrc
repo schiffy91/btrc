@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Media.Image;
 import Library.UI.Native;
 import Library.UI.Native.IApplication;
@@ -7,7 +8,6 @@ import Library.UI.Native.IButton;
 import Library.UI.Native.ISelect;
 import Library.UI.Native.GUICaptureLayer;
 
-#include <assert.h>
 
 Image sizingPixels(IPanel root) {
 	Vector<GUICaptureLayer> layers = [];
@@ -37,8 +37,8 @@ void containedTitle(Image labeled, Image blank, int left, int top) {
 			inkBottom = y;
 		}
 	}
-	assert(inkBottom - inkTop > 12 * scale);
-	assert(inkTop >= bezelTop + scale && inkBottom <= bezelBottom - scale);
+	Expect.isTrue(inkBottom - inkTop > 12 * scale);
+	Expect.isTrue(inkTop >= bezelTop + scale && inkBottom <= bezelBottom - scale);
 }
 
 /* Runs on the native loop once the shown window has been dispatched. */
@@ -63,18 +63,18 @@ class SizingScenario implements IApplicationWork {
 		var button = self._button;
 		var select = self._select;
 		var labeled = sizingPixels(self._root);
-		assert(labeled.width >= 600 && labeled.height * 6 == labeled.width);
+		Expect.isTrue(labeled.width >= 600 && labeled.height * 6 == labeled.width);
 		bool rejected = false;
 		try { button.setFont(24.0); } catch (string error) { rejected = true; }
-		assert(rejected);
+		Expect.isTrue(rejected);
 		rejected = false;
 		try { select.setFont(24.0); } catch (string error) { rejected = true; }
-		assert(rejected);
+		Expect.isTrue(rejected);
 		button.setBordered(false);
 		button.setFont(24.0);
 		rejected = false;
 		try { button.setBordered(true); } catch (string error) { rejected = true; }
-		assert(rejected);
+		Expect.isTrue(rejected);
 		button.setFont(20.0);
 		button.setBordered(true);
 		var restored = sizingPixels(self._root);
@@ -87,7 +87,7 @@ class SizingScenario implements IApplicationWork {
 		containedTitle(restored, blank, 315, 20);
 		button.setFont(13.0);
 		select.setFont(13.0);
-		assert(button.fittingHeight() == self._regularButton && select.fittingHeight() == self._regularSelect);
+		Expect.isTrue(button.fittingHeight() == self._regularButton && select.fittingHeight() == self._regularSelect);
 		self._window.close();
 		GUI.requestQuit();
 	}
@@ -116,11 +116,11 @@ void sizingScenario(bool dark) {
 	double regularSelect = select.fittingHeight();
 	button.setFont(20.0);
 	select.setFont(20.0);
-	assert(button.fittingHeight() > regularButton && select.fittingHeight() > regularSelect);
+	Expect.isTrue(button.fittingHeight() > regularButton && select.fittingHeight() > regularSelect);
 	window.show();
 	GUI.post(SizingScenario(window, root, button, select, regularButton, regularSelect));
 	GUI.run();
-	assert(!window.isOpen() && !root.isOpen() && !button.isOpen() && !select.isOpen());
+	Expect.isTrue(!window.isOpen() && !root.isOpen() && !button.isOpen() && !select.isOpen());
 }
 
 int main() {

@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.UI.Native;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IView;
@@ -8,7 +9,6 @@ import Library.UI.Native.GUICaptureLayer;
 import Library.Media.Image;
 import Library.Interop.Callback;
 
-#include <assert.h>
 
 class QuitWork implements IApplicationWork {
 	private IView _view;
@@ -17,15 +17,15 @@ class QuitWork implements IApplicationWork {
 	public QuitWork(IView view, bool fail) { self._view = view; self._fail = fail; }
 
 	public void run() {
-		assert(self._view.isOpen());
+		Expect.isTrue(self._view.isOpen());
 		bool rejected = false;
 		try { GUI.run(); } catch (string error) { rejected = true; }
-		assert(rejected && self._view.isOpen());
+		Expect.isTrue(rejected && self._view.isOpen());
 		if (self._fail) { throw "factory work failed"; }
 		GUI.requestQuit();
 		rejected = false;
 		try { GUI.createButton("Too late"); } catch (string error) { rejected = true; }
-		assert(rejected && self._view.isOpen());
+		Expect.isTrue(rejected && self._view.isOpen());
 	}
 }
 
@@ -33,7 +33,7 @@ int verifyFactory(bool fail) {
 	GUI.initialize(4);
 	bool rejected = false;
 	try { GUI.initialize(); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 	var window = GUI.createWindow("Portable native controls", 480.0, 320.0);
 	var root = GUI.createContainer();
 	var nested = GUI.createContainer();
@@ -44,35 +44,35 @@ int verifyFactory(bool fail) {
 	nested.arrange(16.0, 16.0, 440.0, 200.0);
 	nested.attach(button);
 	nested.attach(field);
-	assert(button.fittingWidth() > 0.0 && button.fittingHeight() > 0.0);
+	Expect.isTrue(button.fittingWidth() > 0.0 && button.fittingHeight() > 0.0);
 	button.arrange(0.0, 0.0, button.fittingWidth(), button.fittingHeight());
 	field.arrange(0.0, 48.0, 300.0, field.fittingHeight());
-	assert(field.text() == "音楽 🎸");
+	Expect.isTrue(field.text() == "音楽 🎸");
 	field.setText("Owned value");
 	var text = field.text();
 	field.setText("Changed");
-	assert(text == "Owned value");
+	Expect.isTrue(text == "Owned value");
 	button.setEnabled(false);
-	assert(!button.activate());
+	Expect.isTrue(!button.activate());
 	button.setEnabled(true);
-	assert(button.title() == "Library");
+	Expect.isTrue(button.title() == "Library");
 	// Detached roots and children created before their parent are also owned.
 	var detachedChild = GUI.createButton("Detached");
 	var detachedRoot = GUI.createContainer();
 	detachedRoot.attach(detachedChild);
 	var loose = GUI.createTextField();
 	window.show();
-	assert(FactoryProbe.observeViews() == 4);
+	Expect.isTrue(FactoryProbe.observeViews() == 4);
 	GUI.post(QuitWork(button, fail));
 	rejected = false;
 	try { GUI.close(); } catch (string error) { rejected = true; }
-	assert(rejected && window.isOpen());
+	Expect.isTrue(rejected && window.isOpen());
 	bool failed = false;
-	try { GUI.run(); } catch (string error) { assert(error == "factory work failed"); failed = true; }
-	assert(failed == fail);
-	assert(!window.isOpen() && !root.isOpen() && !nested.isOpen());
-	assert(!button.isOpen() && !field.isOpen());
-	assert(!detachedRoot.isOpen() && !detachedChild.isOpen() && !loose.isOpen());
+	try { GUI.run(); } catch (string error) { Expect.isTrue(error == "factory work failed"); failed = true; }
+	Expect.isTrue(failed == fail);
+	Expect.isTrue(!window.isOpen() && !root.isOpen() && !nested.isOpen());
+	Expect.isTrue(!button.isOpen() && !field.isOpen());
+	Expect.isTrue(!detachedRoot.isOpen() && !detachedChild.isOpen() && !loose.isOpen());
 	int remaining = (int)FactoryProbe.remainingViews();
 	FactoryProbe.reset();
 	GUI.close();
@@ -104,10 +104,10 @@ class ButtonAction implements IButtonAction {
 	public ButtonAction(ActionLog log, int value) { self._log = log; self._value = value; }
 
 	public void invoke() {
-		assert(!self._log.activating);
+		Expect.isTrue(!self._log.activating);
 		self._log.values.push(self._value);
-		if (self._log.cancellation != null) { assert(self._log.cancellation.cancel() == CALLBACK_CANCELLATION_PENDING); }
-		if (self._log.closing != null) { assert(self._log.closing.close() == CALLBACK_CANCELLATION_PENDING); }
+		if (self._log.cancellation != null) { Expect.isTrue(self._log.cancellation.cancel() == CALLBACK_CANCELLATION_PENDING); }
+		if (self._log.closing != null) { Expect.isTrue(self._log.closing.close() == CALLBACK_CANCELLATION_PENDING); }
 		if (self._log.fail) { throw "button work failed"; }
 		if (self._log.values.length == self._log.limit) { GUI.requestQuit(); }
 	}
@@ -117,9 +117,9 @@ class ButtonAction implements IButtonAction {
 
 void activateButton(IButton button, ActionLog log) {
 	log.activating = true;
-	assert(button.activate());
+	Expect.isTrue(button.activate());
 	log.activating = false;
-	assert(log.values.length == 0);
+	Expect.isTrue(log.values.length == 0);
 }
 
 void abandonAction(IButton button, ActionLog log) {
@@ -139,25 +139,25 @@ void verifyActions() {
 	root.attach(first); root.attach(second); window.attachRoot(root); window.show();
 	log.closing = window;
 	abandonAction(first, log);
-	assert(log.destroyed == 1);
+	Expect.isTrue(log.destroyed == 1);
 	log.closing = null;
 	activateButton(first, log);
 	var cancelled = first.onAction(ButtonAction(log, 99), scope);
 	activateButton(first, log);
-	assert(cancelled.cancel() == CALLBACK_CANCELLATION_COMPLETE && log.destroyed == 2);
+	Expect.isTrue(cancelled.cancel() == CALLBACK_CANCELLATION_COMPLETE && log.destroyed == 2);
 	first.onAction(ButtonAction(log, 1), scope);
 	second.onAction(ButtonAction(log, 2), scope);
 	first.setTitle("Changed without an action");
 	first.setEnabled(false);
-	assert(!first.activate());
+	Expect.isTrue(!first.activate());
 	first.setEnabled(true);
 	activateButton(first, log);
 	activateButton(second, log);
 	activateButton(first, log);
 	GUI.run();
-	assert(log.values.length == 3 && log.values.get(0) == 1 && log.values.get(1) == 2 && log.values.get(2) == 1);
-	assert(!first.isOpen() && !second.isOpen());
-	assert(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && log.destroyed == 4);
+	Expect.isTrue(log.values.length == 3 && log.values.get(0) == 1 && log.values.get(1) == 2 && log.values.get(2) == 1);
+	Expect.isTrue(!first.isOpen() && !second.isOpen());
+	Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && log.destroyed == 4);
 
 	for (int mode = 0; mode < 3; mode++) {
 		GUI.initialize(4);
@@ -174,10 +174,10 @@ void verifyActions() {
 		activateButton(button, state);
 		activateButton(button, state);
 		bool failed = false;
-		try { GUI.run(); } catch (string error) { assert(error == "button work failed"); failed = true; }
-		assert(failed == state.fail && state.values.length == 1);
-		assert(registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(actionScope.cancel() == CALLBACK_CANCELLATION_COMPLETE && state.destroyed == 1);
+		try { GUI.run(); } catch (string error) { Expect.isTrue(error == "button work failed"); failed = true; }
+		Expect.isTrue(failed == state.fail && state.values.length == 1);
+		Expect.isTrue(registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(actionScope.cancel() == CALLBACK_CANCELLATION_COMPLETE && state.destroyed == 1);
 	}
 
 	for (int mode = 0; mode < 2; mode++) {
@@ -193,11 +193,11 @@ void verifyActions() {
 		if (mode == 1) { registration.cancel(); }
 		bool rejected = false;
 		try { GUI.run(); } catch (string error) {
-			assert(error == "Native action capacity exceeded before button activation");
+			Expect.isTrue(error == "Native action capacity exceeded before button activation");
 			rejected = true;
 		}
-		assert(rejected && state.values.length == 0 && !button.isOpen());
-		assert(overflowScope.cancel() == CALLBACK_CANCELLATION_COMPLETE && state.destroyed == 1);
+		Expect.isTrue(rejected && state.values.length == 0 && !button.isOpen());
+		Expect.isTrue(overflowScope.cancel() == CALLBACK_CANCELLATION_COMPLETE && state.destroyed == 1);
 	}
 }
 
@@ -256,12 +256,12 @@ void verifyCapture() {
 	window.show();
 	Vector<GUICaptureLayer> layers = [];
 	var image = GUI.capture(root, layers);
-	assert(image.width >= 240 && image.height >= 120 && image.width % 240 == 0 && image.width / 240 == image.height / 120);
+	Expect.isTrue(image.width >= 240 && image.height >= 120 && image.width % 240 == 0 && image.width / 240 == image.height / 120);
 	bool rejected = false;
 	try { GUI.capture(ForeignView(), layers); } catch (string error) { rejected = error == "Capture root belongs to another GUI provider"; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 	window.close();
-	assert(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(GUI.close() == CALLBACK_CANCELLATION_COMPLETE);
 }
 
 /* Image handles convert on a worker, present on the UI thread, and stay
@@ -271,20 +271,20 @@ void verifyImageHandles() {
 	var artwork = Image(8, 4);
 	Thread<IImageHandle> worker = spawn(() => GUI.createImageHandle(artwork));
 	var handle = worker.join();
-	assert(handle.isOpen() && handle.width() == 8 && handle.height() == 4);
+	Expect.isTrue(handle.isOpen() && handle.width() == 8 && handle.height() == 4);
 	bool rejected = false;
 	try { GUI.createImageHandle(artwork, 16); } catch (string error) { rejected = error == "Native artwork exceeds image limits"; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 	var view = GUI.createImageView();
 	view.setImageHandle(handle);
 	handle.close();
 	handle.close();
-	assert(!handle.isOpen());
+	Expect.isTrue(!handle.isOpen());
 	rejected = false;
 	try { view.setImageHandle(handle); } catch (string error) { rejected = error == "Native image handle is closed"; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 	view.setImageHandle(null);
-	assert(GUI.close() == CALLBACK_CANCELLATION_COMPLETE && !view.isOpen());
+	Expect.isTrue(GUI.close() == CALLBACK_CANCELLATION_COMPLETE && !view.isOpen());
 }
 
 int main(int argc, char** argv) {
@@ -296,17 +296,17 @@ int main(int argc, char** argv) {
 	}
 	bool rejected = false;
 	try { GUI.createButton("Before initialization"); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 	GUI.close();
 	Thread<int> worker = spawn(() => verifyWrongThread());
-	assert(worker.join() == 3);
+	Expect.isTrue(worker.join() == 3);
 	print(f"Factory retained fields: {verifyFactory(false)}");
-	assert(verifyFactory(true) == 0);
-	for (int iteration = 0; iteration < 4; iteration++) { assert(verifyFactory(false) == 0); }
+	Expect.isTrue(verifyFactory(true) == 0);
+	for (int iteration = 0; iteration < 4; iteration++) { Expect.isTrue(verifyFactory(false) == 0); }
 	GUI.initialize();
 	var button = GUI.createButton("No loop required");
 	GUI.close();
-	assert(!button.isOpen());
+	Expect.isTrue(!button.isOpen());
 	verifyActions();
 	verifyCapture();
 	verifyImageHandles();

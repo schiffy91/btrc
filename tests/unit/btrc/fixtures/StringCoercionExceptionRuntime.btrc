@@ -1,5 +1,6 @@
 
-#include <assert.h>
+
+import Library.Testing.Expect;
 
 extern void arc_test_allocation_checkpoint();
 extern long arc_test_allocation_delta();
@@ -60,22 +61,22 @@ void exercisePrintFailure(int base) {
 	bool caught = false;
 	try {
 		print(new ExceptionToken(base), throwLaterToken());
-		assert(false);
+		Expect.isTrue(false);
 	} catch (string error) {
 		caught = error == "later operand";
 	}
-	assert(caught);
+	Expect.isTrue(caught);
 }
 
 void exerciseFStringFailure(int base) {
 	bool caught = false;
 	try {
 		string value = f"{new ExceptionToken(base)}-{throwLaterToken()}";
-		assert(value == "unreachable");
+		Expect.isTrue(value == "unreachable");
 	} catch (string error) {
 		caught = error == "later operand";
 	}
-	assert(caught);
+	Expect.isTrue(caught);
 }
 
 void exerciseCollectionFailure(int base) {
@@ -85,31 +86,31 @@ void exerciseCollectionFailure(int base) {
 			new ExceptionToken(base),
 			throwLaterToken(),
 		];
-		assert(values.length == 2);
+		Expect.isTrue(values.length == 2);
 	} catch (string error) {
 		caught = error == "later operand";
 	}
-	assert(caught);
+	Expect.isTrue(caught);
 }
 
 void exerciseReturnCleanupFailures(int base) {
 	bool caughtReturn = false;
 	try {
 		string value = returnConvertedBeforeCleanupFailure(base);
-		assert(value == "unreachable");
+		Expect.isTrue(value == "unreachable");
 	} catch (string error) {
 		caughtReturn = error == "return cleanup";
 	}
-	assert(caughtReturn);
+	Expect.isTrue(caughtReturn);
 
 	bool caughtFString = false;
 	try {
 		string value = returnFStringBeforeCleanupFailure(base + 1);
-		assert(value == "unreachable");
+		Expect.isTrue(value == "unreachable");
 	} catch (string error) {
 		caughtFString = error == "fstring cleanup";
 	}
-	assert(caughtFString);
+	Expect.isTrue(caughtFString);
 }
 
 void exerciseStringExceptionTargets(int base) {
@@ -122,24 +123,24 @@ void exerciseStringExceptionTargets(int base) {
 	exerciseCollectionFailure(base + 2);
 	exerciseReturnCleanupFailures(base + 3);
 
-	assert(exceptionRenderCalls == calls + 4);
-	assert(exceptionTokensAlive == 0);
-	assert(exceptionTokensDestroyed == tokensDestroyed + 4);
-	assert(cleanupBombsAlive == 0);
-	assert(cleanupBombsDestroyed == bombsDestroyed + 2);
+	Expect.isTrue(exceptionRenderCalls == calls + 4);
+	Expect.isTrue(exceptionTokensAlive == 0);
+	Expect.isTrue(exceptionTokensDestroyed == tokensDestroyed + 4);
+	Expect.isTrue(cleanupBombsAlive == 0);
+	Expect.isTrue(cleanupBombsDestroyed == bombsDestroyed + 2);
 }
 
 int main() {
 	exerciseStringExceptionTargets(1000);
-	assert(exceptionRenderCalls == 4);
-	assert(exceptionTokensDestroyed == 4);
-	assert(cleanupBombsDestroyed == 2);
+	Expect.isTrue(exceptionRenderCalls == 4);
+	Expect.isTrue(exceptionTokensDestroyed == 4);
+	Expect.isTrue(cleanupBombsDestroyed == 2);
 
 	arc_test_allocation_checkpoint();
 	exerciseStringExceptionTargets(2000);
-	assert(exceptionRenderCalls == 8);
-	assert(exceptionTokensDestroyed == 8);
-	assert(cleanupBombsDestroyed == 4);
-	assert(arc_test_allocation_delta() == 0);
+	Expect.isTrue(exceptionRenderCalls == 8);
+	Expect.isTrue(exceptionTokensDestroyed == 8);
+	Expect.isTrue(cleanupBombsDestroyed == 4);
+	Expect.isTrue(arc_test_allocation_delta() == 0);
 	return 0;
 }

@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.UI.Native.MacOS.MacOSViewState;
 import Library.Interop.Callback;
 import Library.UI.Native.IApplication;
@@ -14,7 +15,6 @@ import Library.UI.Native.MacOS.MacOSButton;
 import Library.UI.Native.MacOS.MacOSTextField;
 import Library.UI.Native.MacOS.AppKitText;
 
-#include <assert.h>
 
 int closeAttempts = 0;
 
@@ -46,14 +46,14 @@ void verifyLayoutRollback() {
 		child.nativeView().setTranslatesAutoresizingMaskIntoConstraints(original);
 		bool rejected = false;
 		try { container.attach(child); } catch (string error) { rejected = error == "Injected native layout failure"; }
-		assert(rejected && container.isOpen() && container.childCount() == 0 && child.isOpen());
-		assert(child.nativeView().superview() == null);
-		assert(child.nativeView().translatesAutoresizingMaskIntoConstraints() == original);
-		assert(layout.forgets == index + 1);
+		Expect.isTrue(rejected && container.isOpen() && container.childCount() == 0 && child.isOpen());
+		Expect.isTrue(child.nativeView().superview() == null);
+		Expect.isTrue(child.nativeView().translatesAutoresizingMaskIntoConstraints() == original);
+		Expect.isTrue(layout.forgets == index + 1);
 	}
 	container.close();
 	child.close();
-	assert(OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(OwnedViewProbe.liveCount() == 0L);
 }
 
 /* Failure injection around a real native view, not a production adapter. */
@@ -93,26 +93,26 @@ class FailingView implements IMacOSView {
 		if (window != null) {
 			bool rejected = false;
 			try { window.attachRoot(self); } catch (string error) { rejected = true; }
-			assert(rejected);
+			Expect.isTrue(rejected);
 			rejected = false;
 			try { window.detachRoot(); } catch (string error) { rejected = true; }
-			assert(rejected);
+			Expect.isTrue(rejected);
 			rejected = false;
 			try { window.close(); } catch (string error) { rejected = true; }
-			assert(rejected);
+			Expect.isTrue(rejected);
 		}
 		var observer = self._observer;
 		self._observer = null;
 		if (observer != null) {
 			bool rejected = false;
 			try { observer.attach(self); } catch (string error) { rejected = true; }
-			assert(rejected);
+			Expect.isTrue(rejected);
 			rejected = false;
 			try { observer.detach(self); } catch (string error) { rejected = true; }
-			assert(rejected);
+			Expect.isTrue(rejected);
 			rejected = false;
 			try { observer.close(); } catch (string error) { rejected = true; }
-			assert(rejected);
+			Expect.isTrue(rejected);
 		}
 	}
 
@@ -174,15 +174,15 @@ void verifyPendingSubtree() {
 	root.attach(pending);
 	window.attachRoot(root);
 	int previous = closeAttempts;
-	assert(window.pollClose() == CALLBACK_CANCELLATION_NOT_REQUESTED);
-	assert(window.close() == CALLBACK_CANCELLATION_PENDING);
-	assert(!root.isOpen() && !pending.isOpen() && !immediate.isOpen());
-	assert(root.childCount() == 1 && window.root() == root && OwnedViewProbe.liveCount() == 1L);
-	assert(window.close() == CALLBACK_CANCELLATION_PENDING && closeAttempts == previous + 1);
-	assert(window.pollClose() == CALLBACK_CANCELLATION_PENDING && OwnedViewProbe.liveCount() == 1L);
-	assert(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(root.childCount() == 0 && window.root() == null && OwnedViewProbe.liveCount() == 0L);
-	assert(window.close() == CALLBACK_CANCELLATION_COMPLETE && closeAttempts == previous + 1);
+	Expect.isTrue(window.pollClose() == CALLBACK_CANCELLATION_NOT_REQUESTED);
+	Expect.isTrue(window.close() == CALLBACK_CANCELLATION_PENDING);
+	Expect.isTrue(!root.isOpen() && !pending.isOpen() && !immediate.isOpen());
+	Expect.isTrue(root.childCount() == 1 && window.root() == root && OwnedViewProbe.liveCount() == 1L);
+	Expect.isTrue(window.close() == CALLBACK_CANCELLATION_PENDING && closeAttempts == previous + 1);
+	Expect.isTrue(window.pollClose() == CALLBACK_CANCELLATION_PENDING && OwnedViewProbe.liveCount() == 1L);
+	Expect.isTrue(window.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(root.childCount() == 0 && window.root() == null && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(window.close() == CALLBACK_CANCELLATION_COMPLETE && closeAttempts == previous + 1);
 }
 
 class QuitWithPendingView implements IApplicationWork {
@@ -192,9 +192,9 @@ class QuitWithPendingView implements IApplicationWork {
 	public QuitWithPendingView(IApplication application, IView view) { self._application = application; self._view = view; }
 
 	public void run() {
-		assert(self._application.isRunning() && self._view.isOpen());
+		Expect.isTrue(self._application.isRunning() && self._view.isOpen());
 		self._application.requestQuit();
-		assert(self._view.isOpen());
+		Expect.isTrue(self._view.isOpen());
 	}
 }
 
@@ -210,9 +210,9 @@ void verifyPendingApplication(bool quitBeforeRun) {
 	if (quitBeforeRun) { app.requestQuit(); }
 	else { app.post(QuitWithPendingView(app, pending)); }
 	app.run();
-	assert(!app.isRunning() && app.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(window.root() == null && pending.remainingPolls == 0);
-	assert(closeAttempts == previous + 1 && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(!app.isRunning() && app.pollClose() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(window.root() == null && pending.remainingPolls == 0);
+	Expect.isTrue(closeAttempts == previous + 1 && OwnedViewProbe.liveCount() == 0L);
 }
 
 class ObservePendingWindow implements IApplicationWork {
@@ -227,17 +227,17 @@ class ObservePendingWindow implements IApplicationWork {
 	public void run() {
 		if (self._observations == 0) {
 			if (self._nativeClose) { OwnedViewProbe.closeWindowNamed(AppKitText.nativeValue("Pending first window")); }
-			else { assert(self._first.close() == CALLBACK_CANCELLATION_PENDING); }
+			else { Expect.isTrue(self._first.close() == CALLBACK_CANCELLATION_PENDING); }
 		}
 		self._observations++;
 		if (self._first.root() != null) {
-			assert(self._observations < 200);
+			Expect.isTrue(self._observations < 200);
 			self._application.postAfter(0.01, self);
 			return;
 		}
 		// Observation does not poll the first window: the application alone
 		// must have advanced its closure without quitting or losing its peer.
-		assert(!self._first.isOpen() && self._second.isOpen() && OwnedViewProbe.liveCount() == 1L);
+		Expect.isTrue(!self._first.isOpen() && self._second.isOpen() && OwnedViewProbe.liveCount() == 1L);
 		self._application.requestQuit();
 	}
 }
@@ -253,7 +253,7 @@ void verifyPendingWindow(bool nativeClose) {
 	first.show(); second.show();
 	app.post(ObservePendingWindow(app, first, second, nativeClose));
 	app.run();
-	assert(app.pollClose() == CALLBACK_CANCELLATION_COMPLETE && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(app.pollClose() == CALLBACK_CANCELLATION_COMPLETE && OwnedViewProbe.liveCount() == 0L);
 }
 
 void prepareDetachedRoot(MacOSApplication app) {
@@ -261,17 +261,17 @@ void prepareDetachedRoot(MacOSApplication app) {
 	var pending = FailingView(null, false);
 	pending.remainingPolls = 10;
 	root.attach(pending);
-	assert(root.close() == CALLBACK_CANCELLATION_PENDING);
+	Expect.isTrue(root.close() == CALLBACK_CANCELLATION_PENDING);
 	app.createButton("Creation retains unfinished roots");
 }
 
 void verifyPendingDetachedRoot() {
 	var app = MacOSApplication();
 	prepareDetachedRoot(app);
-	assert(OwnedViewProbe.liveCount() == 1L);
-	assert(app.close() == CALLBACK_CANCELLATION_PENDING);
+	Expect.isTrue(OwnedViewProbe.liveCount() == 1L);
+	Expect.isTrue(app.close() == CALLBACK_CANCELLATION_PENDING);
 	app.run();
-	assert(app.pollClose() == CALLBACK_CANCELLATION_COMPLETE && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(app.pollClose() == CALLBACK_CANCELLATION_COMPLETE && OwnedViewProbe.liveCount() == 0L);
 }
 
 bool rejectsClose(IView view) {
@@ -292,12 +292,12 @@ void verifyCloseFailure() {
 	for (int attempt = 0; attempt < 2; attempt++) {
 		bool rejected = false;
 		try { owner.close(); } catch (string error) { rejected = error == "Injected container child close failure"; }
-		assert(rejected && !owner.isOpen() && owner.childCount() == 1);
-		assert(closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
+		Expect.isTrue(rejected && !owner.isOpen() && owner.childCount() == 1);
+		Expect.isTrue(closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
 	}
 	bool rejected = false;
 	try { owner.setVisible(true); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 	// Scope cleanup reports the sticky failure; it must not call the failed
 	// child again or pretend that shutdown completed successfully.
 }
@@ -310,45 +310,45 @@ void verifyWindowRoots() {
 	var child = MacOSView(OwnedViewProbe.new());
 	root.attach(child);
 	root.nativeView().setAutoresizingMask(NSViewWidthSizable);
-	assert(first.isOpen() && first.root() == null && first.detachRoot() == null);
+	Expect.isTrue(first.isOpen() && first.root() == null && first.detachRoot() == null);
 	first.setTitle("Library — 音楽");
-	assert(first.title() == "Library — 音楽");
+	Expect.isTrue(first.title() == "Library — 音楽");
 	first.attachRoot(root);
-	assert(first.root() == root && rejectsClose(root));
+	Expect.isTrue(first.root() == root && rejectsClose(root));
 	var frame = root.nativeView().frame();
-	assert(frame.origin.x == 0.0 && frame.origin.y == 0.0 && frame.size.width == 480.0 && frame.size.height == 240.0);
+	Expect.isTrue(frame.origin.x == 0.0 && frame.origin.y == 0.0 && frame.size.width == 480.0 && frame.size.height == 240.0);
 	first.setContentSize(720.0, 400.0);
 	frame = root.nativeView().frame();
-	assert(first.contentWidth() == 720.0 && first.contentHeight() == 400.0);
-	assert(frame.size.width == 720.0 && frame.size.height == 400.0);
+	Expect.isTrue(first.contentWidth() == 720.0 && first.contentHeight() == 400.0);
+	Expect.isTrue(frame.size.width == 720.0 && frame.size.height == 400.0);
 	// Exercise a native resize too, not only the portable setter.
 	var nativeSize = firstOwner.contentView().bounds().size;
 	nativeSize.width = 600.0;
 	nativeSize.height = 320.0;
 	firstOwner.nativeWindow().setContentSize(nativeSize);
 	frame = root.nativeView().frame();
-	assert(frame.size.width == 600.0 && frame.size.height == 320.0);
+	Expect.isTrue(frame.size.width == 600.0 && frame.size.height == 320.0);
 	bool rejected = false;
 	try { second.attachRoot(root); } catch (string error) { rejected = true; }
-	assert(rejected && second.root() == null && first.root() == root);
+	Expect.isTrue(rejected && second.root() == null && first.root() == root);
 	var other = MacOSContainer();
 	rejected = false;
 	try { first.attachRoot(other); } catch (string error) { rejected = true; }
-	assert(rejected && first.root() == root && other.isOpen());
+	Expect.isTrue(rejected && first.root() == root && other.isOpen());
 	Thread<int> worker = spawn(() => {
 			try { first.close(); } catch (string error) { return 0; }
 			return 1;
 		});
-	assert(worker.join() == 0 && first.isOpen() && root.isOpen());
+	Expect.isTrue(worker.join() == 0 && first.isOpen() && root.isOpen());
 	var detached = first.detachRoot();
-	assert(detached == root && first.root() == null && root.isOpen());
-	assert(root.nativeView().superview() == null && root.nativeView().autoresizingMask() == NSViewWidthSizable);
+	Expect.isTrue(detached == root && first.root() == null && root.isOpen());
+	Expect.isTrue(root.nativeView().superview() == null && root.nativeView().autoresizingMask() == NSViewWidthSizable);
 	second.attachRoot(root);
 	first.close();
-	assert(root.isOpen() && child.isOpen());
+	Expect.isTrue(root.isOpen() && child.isOpen());
 	second.close();
-	assert(!root.isOpen() && !child.isOpen() && OwnedViewProbe.liveCount() == 0L);
-	assert(!second.isOpen() && second.root() == null);
+	Expect.isTrue(!root.isOpen() && !child.isOpen() && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(!second.isOpen() && second.root() == null);
 	second.close();
 	other.close();
 }
@@ -365,46 +365,46 @@ void verifyWindowRollback() {
 	OwnedViewProbe.failNextAttachment();
 	bool rejected = false;
 	try { window.attachRoot(root); } catch (string error) { rejected = true; }
-	assert(rejected && window.isOpen() && window.root() == null && root.isOpen());
-	assert(root.nativeView().superview() == null && root.nativeView().frame().origin.x == 11.0);
-	assert(root.nativeView().autoresizingMask() == 0UL);
+	Expect.isTrue(rejected && window.isOpen() && window.root() == null && root.isOpen());
+	Expect.isTrue(root.nativeView().superview() == null && root.nativeView().frame().origin.x == 11.0);
+	Expect.isTrue(root.nativeView().autoresizingMask() == 0UL);
 	window.attachRoot(root);
 	window.close();
-	assert(!root.isOpen() && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(!root.isOpen() && OwnedViewProbe.liveCount() == 0L);
 	IWindow failingWindow = MacOSWindow("Arrangement rollback", 480.0, 240.0);
 	rejected = false;
 	try { failingWindow.attachRoot(root); } catch (string error) { rejected = true; }
-	assert(rejected && failingWindow.isOpen() && failingWindow.root() == null);
+	Expect.isTrue(rejected && failingWindow.isOpen() && failingWindow.root() == null);
 	var failingRoot = FailingView(null, false);
 	failingRoot.failArrangement();
 	rejected = false;
 	try { failingWindow.attachRoot(failingRoot); } catch (string error) { rejected = error == "Injected root arrangement failure"; }
-	assert(rejected && failingWindow.isOpen() && failingWindow.root() == null && failingRoot.isOpen());
-	assert(failingRoot.nativeView().superview() == null && failingRoot.nativeView().autoresizingMask() == 0UL);
+	Expect.isTrue(rejected && failingWindow.isOpen() && failingWindow.root() == null && failingRoot.isOpen());
+	Expect.isTrue(failingRoot.nativeView().superview() == null && failingRoot.nativeView().autoresizingMask() == 0UL);
 	failingRoot.close();
 	failingWindow.close();
 	IWindow reentrantWindow = MacOSWindow("Root reentry", 480.0, 240.0);
 	var reentrantRoot = FailingView(null, false);
 	reentrantRoot.watchWindow(reentrantWindow);
 	reentrantWindow.attachRoot(reentrantRoot);
-	assert(reentrantWindow.root() == reentrantRoot && reentrantRoot.isOpen());
+	Expect.isTrue(reentrantWindow.root() == reentrantRoot && reentrantRoot.isOpen());
 	var detached = reentrantWindow.detachRoot();
-	assert(detached == reentrantRoot);
+	Expect.isTrue(detached == reentrantRoot);
 	reentrantRoot.close();
 	var queriedRoot = FailingView(null, false);
 	queriedRoot.watchWindow(reentrantWindow);
 	queriedRoot.watchQuery();
 	reentrantWindow.attachRoot(queriedRoot);
-	assert(reentrantWindow.root() == queriedRoot && queriedRoot.isOpen());
+	Expect.isTrue(reentrantWindow.root() == queriedRoot && queriedRoot.isOpen());
 	reentrantWindow.close();
-	assert(!queriedRoot.isOpen() && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(!queriedRoot.isOpen() && OwnedViewProbe.liveCount() == 0L);
 }
 
 NSWindow escapedWindow(IView root) {
 	var owner = MacOSWindow("Scope cleanup", 480.0, 240.0);
 	owner.attachRoot(root);
 	owner.show();
-	assert(owner.isVisible());
+	Expect.isTrue(owner.isVisible());
 	return owner.nativeWindow();
 }
 
@@ -414,12 +414,12 @@ void verifyWindowCloseFailure() {
 	for (int attempt = 0; attempt < 2; attempt++) {
 		bool rejected = false;
 		try { window.close(); } catch (string error) { rejected = error == "Injected container child close failure"; }
-		assert(rejected && !window.isOpen() && window.root() != null);
-		assert(closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
+		Expect.isTrue(rejected && !window.isOpen() && window.root() != null);
+		Expect.isTrue(closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
 	}
 	bool rejected = false;
 	try { window.show(); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 }
 
 /* The running application, not the test, observes a native close and
@@ -445,16 +445,16 @@ class ObserveNativeClose implements IApplicationWork {
 	public void run() {
 		if (self._observations == 0) {
 			OwnedViewProbe.closeWindowNamed(AppKitText.nativeValue("Native close delivery"));
-			assert(!self._first.isOpen() && self._root.isOpen() && self._child.isOpen());
+			Expect.isTrue(!self._first.isOpen() && self._root.isOpen() && self._child.isOpen());
 		}
 		self._observations++;
 		if (self._first.root() != null) {
-			assert(self._observations < 200);
+			Expect.isTrue(self._observations < 200);
 			self._application.postAfter(0.01, self);
 			return;
 		}
-		assert(!self._root.isOpen() && !self._child.isOpen());
-		assert(OwnedViewProbe.liveCount() == 0L && self._second.isOpen());
+		Expect.isTrue(!self._root.isOpen() && !self._child.isOpen());
+		Expect.isTrue(OwnedViewProbe.liveCount() == 0L && self._second.isOpen());
 		var root = MacOSContainer();
 		var child = MacOSView(OwnedViewProbe.new());
 		root.attach(child);
@@ -476,16 +476,16 @@ void verifyApplicationWindows(MacOSApplication app) {
 	var observer = ObserveNativeClose(app, first, second, root, child);
 	app.post(observer);
 	app.run();
-	assert(first.root() == null && !root.isOpen() && !child.isOpen());
+	Expect.isTrue(first.root() == null && !root.isOpen() && !child.isOpen());
 	var secondRoot = observer.secondRoot;
 	var secondChild = observer.secondChild;
 	if (secondRoot == null || secondChild == null) { throw "The application stopped before observing the native close"; }
-	assert(!second.isOpen() && !secondRoot.isOpen() && !secondChild.isOpen());
-	assert(OwnedViewProbe.liveCount() == 0L);
-	assert(app.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(!second.isOpen() && !secondRoot.isOpen() && !secondChild.isOpen());
+	Expect.isTrue(OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(app.close() == CALLBACK_CANCELLATION_COMPLETE);
 	bool rejected = false;
 	try { app.createWindow("After shutdown", 100.0, 100.0); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 }
 
 /* btrc-D008: arrange converts the top-left contract to an AppKit origin once.
@@ -505,7 +505,7 @@ void verifyResizeKeepsTopLayout() {
 	var leaf = MacOSView(OwnedViewProbe.new());
 	nested.attach(leaf);
 	leaf.arrange(6.0, 8.0, 50.0, 24.0);
-	assert(!root.nativeView().isFlipped() && !nested.nativeView().isFlipped());
+	Expect.isTrue(!root.nativeView().isFlipped() && !nested.nativeView().isFlipped());
 	double heights[4] = {400.0, 300.0, 600.0, 240.0};
 	for (int index = 0; index < 4; index++) {
 		window.setContentSize(480.0, heights[index]);
@@ -513,18 +513,18 @@ void verifyResizeKeepsTopLayout() {
 		var frame = child.nativeView().frame();
 		var group = nested.nativeView().frame();
 		var inner = leaf.nativeView().frame();
-		assert(bounds.size.height == heights[index]);
-		assert(frame.origin.x == 10.0 && frame.size.width == 100.0 && frame.size.height == 30.0);
-		assert(bounds.size.height - frame.origin.y - frame.size.height == 20.0);
-		assert(group.size.height == 120.0 && bounds.size.height - group.origin.y - group.size.height == 30.0);
+		Expect.isTrue(bounds.size.height == heights[index]);
+		Expect.isTrue(frame.origin.x == 10.0 && frame.size.width == 100.0 && frame.size.height == 30.0);
+		Expect.isTrue(bounds.size.height - frame.origin.y - frame.size.height == 20.0);
+		Expect.isTrue(group.size.height == 120.0 && bounds.size.height - group.origin.y - group.size.height == 30.0);
 		// The nested parent keeps its size, so its child stays where arrange put it.
-		assert(inner.origin.x == 6.0 && inner.origin.y == 120.0 - 8.0 - 24.0);
+		Expect.isTrue(inner.origin.x == 6.0 && inner.origin.y == 120.0 - 8.0 - 24.0);
 	}
 	var detached = root.detach(child);
-	assert(detached == child && child.nativeView().superview() == null && child.nativeView().autoresizingMask() == mask);
+	Expect.isTrue(detached == child && child.nativeView().superview() == null && child.nativeView().autoresizingMask() == mask);
 	child.close();
 	window.close();
-	assert(!root.isOpen() && !nested.isOpen() && !leaf.isOpen() && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(!root.isOpen() && !nested.isOpen() && !leaf.isOpen() && OwnedViewProbe.liveCount() == 0L);
 }
 
 void verifyApplicationCloseFailure() {
@@ -537,13 +537,13 @@ void verifyApplicationCloseFailure() {
 	for (int attempt = 0; attempt < 2; attempt++) {
 		bool rejected = false;
 		try { app.close(); } catch (string error) { rejected = error == "Injected container child close failure"; }
-		assert(rejected && closeAttempts == 1);
-		assert(!healthy.isOpen() && !healthyRoot.isOpen() && healthy.root() == null);
-		assert(!failing.isOpen() && failing.root() != null && OwnedViewProbe.liveCount() == 0L);
+		Expect.isTrue(rejected && closeAttempts == 1);
+		Expect.isTrue(!healthy.isOpen() && !healthyRoot.isOpen() && healthy.root() == null);
+		Expect.isTrue(!failing.isOpen() && failing.root() != null && OwnedViewProbe.liveCount() == 0L);
 	}
 	bool rejected = false;
 	try { app.createWindow("After failed shutdown", 100.0, 100.0); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 }
 
 int verifyContainers() {
@@ -564,40 +564,40 @@ int verifyContainers() {
 	IButton button = buttonOwner;
 	ITextField field = MacOSTextField("Search library");
 	var observed = MacOSView(OwnedViewProbe.new());
-	assert(OwnedViewProbe.liveCount() == 1L);
+	Expect.isTrue(OwnedViewProbe.liveCount() == 1L);
 	root.attach(button);
 	nested.attach(field);
 	nested.attach(observed);
 	button.arrange(10.0, 130.0, 120.0, button.fittingHeight());
 	field.arrange(8.0, 10.0, 280.0, field.fittingHeight());
-	assert(root.childCount() == 2 && nested.childCount() == 2);
-	assert(root.childAt(0) == nested && nested.childAt(0) == field);
-	assert(rejectsClose(button) && rejectsClose(field) && rejectsClose(nested));
-	assert(button.activate());
-	assert(buttonOwner.matches(actions.take()));
-	assert(field.text() == "Search library");
+	Expect.isTrue(root.childCount() == 2 && nested.childCount() == 2);
+	Expect.isTrue(root.childAt(0) == nested && nested.childAt(0) == field);
+	Expect.isTrue(rejectsClose(button) && rejectsClose(field) && rejectsClose(nested));
+	Expect.isTrue(button.activate());
+	Expect.isTrue(buttonOwner.matches(actions.take()));
+	Expect.isTrue(field.text() == "Search library");
 	bool rejected = false;
 	try { root.attach(field); } catch (string error) { rejected = true; }
-	assert(rejected && root.childCount() == 2 && nested.childCount() == 2);
+	Expect.isTrue(rejected && root.childCount() == 2 && nested.childCount() == 2);
 	rejected = false;
 	try { root.attach(root); } catch (string error) { rejected = true; }
-	assert(rejected && root.childCount() == 2);
+	Expect.isTrue(rejected && root.childCount() == 2);
 	rejected = false;
 	try { nested.attach(root); } catch (string error) { rejected = true; }
-	assert(rejected && nested.childCount() == 2);
+	Expect.isTrue(rejected && nested.childCount() == 2);
 	rejected = false;
 	try { root.detach(field); } catch (string error) { rejected = true; }
-	assert(rejected && root.childCount() == 2 && field.isOpen());
+	Expect.isTrue(rejected && root.childCount() == 2 && field.isOpen());
 	rejected = false;
 	try { root.childAt(-1); } catch (string error) { rejected = true; }
-	assert(rejected);
+	Expect.isTrue(rejected);
 	var detached = nested.detach(field);
-	assert(detached == field && detached.isOpen() && nested.childCount() == 1);
+	Expect.isTrue(detached == field && detached.isOpen() && nested.childCount() == 1);
 	ITextField? editable = (ITextField?)detached;
-	assert(editable != null);
+	Expect.isTrue(editable != null);
 	editable.setText("Still the same native field");
 	root.attach(detached);
-	assert(root.childCount() == 3 && field.text() == "Still the same native field");
+	Expect.isTrue(root.childCount() == 3 && field.text() == "Still the same native field");
 	field.arrange(10.0, 170.0, 420.0, field.fittingHeight());
 	var retained = MacOSTextField("Detached lifetime");
 	nested.attach(retained);
@@ -606,43 +606,43 @@ int verifyContainers() {
 			try { root.close(); } catch (string error) { return 0; }
 			return 1;
 		});
-	assert(worker.join() == 0 && root.isOpen());
+	Expect.isTrue(worker.join() == 0 && root.isOpen());
 	window.show();
 	window.close();
-	assert(!root.isOpen() && !nested.isOpen() && !field.isOpen() && !button.isOpen());
-	assert(!observed.isOpen() && OwnedViewProbe.liveCount() == 0L);
-	assert(root.childCount() == 0 && nested.childCount() == 0);
-	assert(independent.isOpen() && retained.text() == "Detached lifetime");
+	Expect.isTrue(!root.isOpen() && !nested.isOpen() && !field.isOpen() && !button.isOpen());
+	Expect.isTrue(!observed.isOpen() && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(root.childCount() == 0 && nested.childCount() == 0);
+	Expect.isTrue(independent.isOpen() && retained.text() == "Detached lifetime");
 	independent.close();
-	assert(!retained.isOpen());
+	Expect.isTrue(!retained.isOpen());
 	root.close();
 	nested.close();
 	actions.close();
 	var escaped = escapedField();
-	assert(!escaped.isOpen());
+	Expect.isTrue(!escaped.isOpen());
 	var rollbackOwner = MacOSContainer();
 	var rollbackChild = MacOSView(OwnedViewProbe.new());
 	OwnedViewProbe.failNextAttachment();
 	rejected = false;
 	try { rollbackOwner.attach(rollbackChild); } catch (string error) { rejected = true; }
-	assert(rejected && rollbackOwner.isOpen() && rollbackOwner.childCount() == 0);
-	assert(rollbackChild.isOpen() && rollbackChild.nativeView().superview() == null);
+	Expect.isTrue(rejected && rollbackOwner.isOpen() && rollbackOwner.childCount() == 0);
+	Expect.isTrue(rollbackChild.isOpen() && rollbackChild.nativeView().superview() == null);
 	rollbackOwner.attach(rollbackChild);
-	assert(rollbackOwner.childCount() == 1);
+	Expect.isTrue(rollbackOwner.childCount() == 1);
 	rollbackOwner.close();
-	assert(!rollbackChild.isOpen() && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(!rollbackChild.isOpen() && OwnedViewProbe.liveCount() == 0L);
 	var reentrantOwner = MacOSContainer();
 	reentrantOwner.attach(FailingView(reentrantOwner, false));
 	var queriedChild = FailingView(reentrantOwner, false);
 	queriedChild.watchQuery();
 	reentrantOwner.attach(queriedChild);
-	assert(reentrantOwner.childCount() == 2);
+	Expect.isTrue(reentrantOwner.childCount() == 2);
 	reentrantOwner.close();
-	assert(closeAttempts == 2 && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(closeAttempts == 2 && OwnedViewProbe.liveCount() == 0L);
 	closeAttempts = 0;
 	rejected = false;
 	try { verifyCloseFailure(); } catch (string error) { rejected = error == "Injected container child close failure"; }
-	assert(rejected && closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(rejected && closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
 	window.close();
 	verifyWindowRoots();
 	verifyResizeKeepsTopLayout();
@@ -651,12 +651,12 @@ int verifyContainers() {
 	var escapedChild = MacOSView(OwnedViewProbe.new());
 	escapedRoot.attach(escapedChild);
 	var nativeWindow = escapedWindow(escapedRoot);
-	assert(!nativeWindow.isVisible() && !escapedRoot.isOpen() && !escapedChild.isOpen());
-	assert(OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(!nativeWindow.isVisible() && !escapedRoot.isOpen() && !escapedChild.isOpen());
+	Expect.isTrue(OwnedViewProbe.liveCount() == 0L);
 	closeAttempts = 0;
 	rejected = false;
 	try { verifyWindowCloseFailure(); } catch (string error) { rejected = error == "Injected container child close failure"; }
-	assert(rejected && closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(rejected && closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
 	verifyApplicationWindows(app);
 	verifyPendingSubtree();
 	verifyPendingApplication(false);
@@ -672,7 +672,7 @@ int main(int argc, char** argv) {
 	if (argc == 1) { return verifyContainers(); }
 	bool rejected = false;
 	try { verifyApplicationCloseFailure(); } catch (string error) { rejected = error == "Injected container child close failure"; }
-	assert(rejected && closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
+	Expect.isTrue(rejected && closeAttempts == 1 && OwnedViewProbe.liveCount() == 0L);
 	print("PASS: application shutdown failure closes siblings without retry");
 	return 0;
 }

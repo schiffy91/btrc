@@ -1,7 +1,7 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 
 import ./Foundation.btrc;
-#include <assert.h>
 
 class RunLoopProbe {
 	class void perform(void* raw) { int* calls = (int*)raw; (*calls)++; }
@@ -10,7 +10,7 @@ class RunLoopProbe {
 int main() {
 	var loop = CFRunLoopGetMain();
 	var mode = CFStringCreateWithCString(null, "BTRC.UI2.CommonModeProbe", kCFStringEncodingUTF8);
-	assert(loop != null && mode != null);
+	Expect.isTrue(loop != null && mode != null);
 	CFRunLoopAddCommonMode(loop, mode);
 	for (int iteration = 0; iteration < 100; iteration++) {
 		int calls = 0;
@@ -19,17 +19,17 @@ int main() {
 		context.info = &calls;
 		context.perform = RunLoopProbe.perform;
 		var source = CFRunLoopSourceCreate(null, 0, &context);
-		assert(source != null);
+		Expect.isTrue(source != null);
 		CFRunLoopAddSource(loop, source, kCFRunLoopCommonModes);
 		CFRunLoopSourceSignal(source); CFRunLoopWakeUp(loop);
-		assert(calls == 0);
+		Expect.isTrue(calls == 0);
 		CFRunLoopRunInMode(mode, 1.0, (Boolean)1);
-		assert(calls == 1);
+		Expect.isTrue(calls == 1);
 		CFRunLoopSourceSignal(source); CFRunLoopSourceSignal(source);
 		CFRunLoopRunInMode(kCFRunLoopDefaultMode, 1.0, (Boolean)1);
-		assert(calls == 2);
+		Expect.isTrue(calls == 2);
 		CFRunLoopSourceInvalidate(source);
-		assert(!CFRunLoopSourceIsValid(source));
+		Expect.isTrue(!CFRunLoopSourceIsValid(source));
 		CFRelease(source);
 	}
 	CFRelease(mode);

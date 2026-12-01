@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Media.Image;
 import Library.Interop.Callback;
 import Library.UI.Native;
@@ -11,7 +12,6 @@ import Library.UI.Native.MacOS.AppKitText;
 import Library.UI.Native.MacOS.MacOSView;
 import Library.UI.Native.MacOS.MacOSPanel;
 
-#include <assert.h>
 
 Image panelPixels(IContainer root) {
 	Vector<GUICaptureLayer> layers = [];
@@ -38,26 +38,26 @@ class PanelRendering implements IApplicationWork {
 		var panel = self._panel;
 		var rounded = panelPixels(self._root);
 		int scale = rounded.width / 200;
-		assert(scale > 0 && rounded.pixel(21 * scale, 21 * scale).alpha < 10);
-		assert(rounded.pixel(100 * scale, 35 * scale).red > 180);
-		assert(rounded.pixel(100 * scale, 150 * scale).blue > 60);
+		Expect.isTrue(scale > 0 && rounded.pixel(21 * scale, 21 * scale).alpha < 10);
+		Expect.isTrue(rounded.pixel(100 * scale, 35 * scale).red > 180);
+		Expect.isTrue(rounded.pixel(100 * scale, 150 * scale).blue > 60);
 		panel.setCornerRadius(0.0);
 		panel.setFill(RGBA(20, 180, 40));
 		var square = panelPixels(self._root);
-		assert(square.pixel(21 * scale, 21 * scale).red > 180);
-		assert(square.pixel(100 * scale, 150 * scale).green > 150);
+		Expect.isTrue(square.pixel(21 * scale, 21 * scale).red > 180);
+		Expect.isTrue(square.pixel(100 * scale, 150 * scale).green > 150);
 		bool invalid = false;
 		try { panel.setCornerRadius(-1.0); } catch (string error) { invalid = true; }
-		assert(invalid);
-		assert(self._root.detach(panel) == panel);
-		assert(panel.close() == CALLBACK_CANCELLATION_COMPLETE);
-		assert(!self._imageView.isOpen());
-		assert(panel.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(invalid);
+		Expect.isTrue(self._root.detach(panel) == panel);
+		Expect.isTrue(panel.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(!self._imageView.isOpen());
+		Expect.isTrue(panel.close() == CALLBACK_CANCELLATION_COMPLETE);
 		bool closed = false;
 		try { panel.setFill(RGBA(0, 0, 0)); } catch (string error) { closed = true; }
-		assert(closed);
+		Expect.isTrue(closed);
 		self._window.close();
-		assert(rounded.pixel(100 * scale, 35 * scale).red > 180);
+		Expect.isTrue(rounded.pixel(100 * scale, 35 * scale).red > 180);
 		GUI.requestQuit();
 	}
 }
@@ -70,12 +70,12 @@ int main() {
 	var panel = GUI.createPanel(RGBA(20, 40, 80), 32.0);
 	panel.setDarkAppearance(true);
 	var appearance = nativePanel(panel).appearance();
-	assert(appearance != null && AppKitText.ownedValue(appearance.name()) == AppKitText.ownedValue(NSAppearanceNameDarkAqua));
+	Expect.isTrue(appearance != null && AppKitText.ownedValue(appearance.name()) == AppKitText.ownedValue(NSAppearanceNameDarkAqua));
 	panel.setDarkAppearance(false);
 	appearance = nativePanel(panel).appearance();
-	assert(appearance != null && AppKitText.ownedValue(appearance.name()) == AppKitText.ownedValue(NSAppearanceNameAqua));
+	Expect.isTrue(appearance != null && AppKitText.ownedValue(appearance.name()) == AppKitText.ownedValue(NSAppearanceNameAqua));
 	panel.inheritAppearance();
-	assert(nativePanel(panel).appearance() == null);
+	Expect.isTrue(nativePanel(panel).appearance() == null);
 	root.attach(panel);
 	panel.arrange(20.0, 20.0, 160.0, 160.0);
 	var artwork = Image(160, 80);
@@ -84,13 +84,13 @@ int main() {
 	imageView.setImage(artwork);
 	panel.attach(imageView);
 	imageView.arrange(0.0, 0.0, 160.0, 80.0);
-	assert(panel.childCount() == 1 && panel.childAt(0) == imageView);
+	Expect.isTrue(panel.childCount() == 1 && panel.childAt(0) == imageView);
 	bool attachedClose = false;
 	try { imageView.close(); } catch (string error) { attachedClose = true; }
-	assert(attachedClose && imageView.isOpen());
+	Expect.isTrue(attachedClose && imageView.isOpen());
 	GUI.post(PanelRendering(window, root, panel, imageView));
 	GUI.run();
-	assert(!window.isOpen() && !root.isOpen());
+	Expect.isTrue(!window.isOpen() && !root.isOpen());
 	print("PASS: native panel fill, rounded child clipping, restyling and teardown");
 	return 0;
 }

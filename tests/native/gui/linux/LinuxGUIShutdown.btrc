@@ -1,6 +1,7 @@
 /* A subtree that never finishes closing cannot hang quit: run() drains it
  * for one deadline, then throws while the pending owners stay retained, and a
  * later close completes once the subtree can drain. */
+import Library.Testing.Expect;
 import Library.UI.Native;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IView;
@@ -10,7 +11,6 @@ import Library.UI.Native.Shim.ShimContext;
 import Library.Interop.Callback;
 import Library.System.Terminal.Console;
 
-#include <assert.h>
 
 /* A drawn view whose shutdown stays Pending until the test releases it, like
  * a GPU device that never reports CLOSED. */
@@ -37,7 +37,7 @@ int main() {
 	var window = GUI.createWindow("BTRC Linux shutdown", 200.0, 120.0);
 	var root = GUI.createContainer();
 	IShimView? native = (IShimView?)root;
-	assert(native != null);
+	Expect.isTrue(native != null);
 	var stuck = StuckView(native == null ? null : native.node().context);
 	root.attach(stuck);
 	window.attachRoot(root);
@@ -46,9 +46,9 @@ int main() {
 	clock.start();
 	string failure = "";
 	try { GUI.run(); } catch (string error) { failure = error; }
-	assert(failure == "Native subtree shutdown did not complete");
-	assert(clock.elapsedMillis() >= 9000.0f);
-	assert(stuck.polls > 1);
+	Expect.isTrue(failure == "Native subtree shutdown did not complete");
+	Expect.isTrue(clock.elapsedMillis() >= 9000.0f);
+	Expect.isTrue(stuck.polls > 1);
 	/* The stalled owners are retained, so releasing the subtree lets close finish. */
 	stuck.released = true;
 	var result = GUI.close();
@@ -56,8 +56,8 @@ int main() {
 		Timer.sleepMillis(1);
 		result = GUI.close();
 	}
-	assert(result == CALLBACK_CANCELLATION_COMPLETE);
-	assert(!root.isOpen() && !stuck.isOpen());
+	Expect.isTrue(result == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(!root.isOpen() && !stuck.isOpen());
 	Console.log("PASS: linux gui shutdown deadline");
 	return 0;
 }

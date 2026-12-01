@@ -1,8 +1,8 @@
+import Library.Testing.Expect;
 import Library.Media.Audio;
 import Library.Media.Audio.AudioDevice;
 import Library.Media.Audio.RealtimeAudio;
 
-#include <assert.h>
 #include <time.h>
 
 struct CoreAudioConformanceContext {
@@ -27,18 +27,18 @@ int main() {
 	if (!opened.succeeded()) { print("SKIP: CoreAudio provider unavailable"); return 0; }
 	IAudioDeviceProvider provider = opened.provider();
 	AudioDeviceInventoryResult inventoried = provider.inventory();
-	assert(inventoried.succeeded());
+	Expect.isTrue(inventoried.succeeded());
 	AudioDeviceInventory inventory = inventoried.inventory();
-	assert(inventory.generation() != 0ULL && inventory.length <= 256);
+	Expect.isTrue(inventory.generation() != 0ULL && inventory.length <= 256);
 	for (int index = 0; index < inventory.length; index++) {
-		assert(!inventory.at(index).id().isEmpty() && !inventory.at(index).name().isEmpty());
-		if (index > 0) { assert(inventory.at(index - 1).id() < inventory.at(index).id()); }
+		Expect.isTrue(!inventory.at(index).id().isEmpty() && !inventory.at(index).name().isEmpty());
+		if (index > 0) { Expect.isTrue(inventory.at(index - 1).id() < inventory.at(index).id()); }
 	}
 	AudioDeviceDescriptor? selected = inventory.defaultOutput();
 	if (selected == null) {
 		for (int index = 0; index < inventory.length; index++) { if (selected == null && inventory.at(index).hasOutput()) { selected = inventory.at(index); } }
 	}
-	if (selected == null || !selected.streamCapability().isKnown() || selected.streamCapability().currentBufferFrames() < 16 || selected.streamCapability().currentBufferFrames() > 8192) { assert(provider.close() == AUDIO_DEVICE_OK); print("SKIP: CoreAudio output capability unavailable"); return 0; }
+	if (selected == null || !selected.streamCapability().isKnown() || selected.streamCapability().currentBufferFrames() < 16 || selected.streamCapability().currentBufferFrames() > 8192) { Expect.isTrue(provider.close() == AUDIO_DEVICE_OK); print("SKIP: CoreAudio output capability unavailable"); return 0; }
 	AudioDeviceDescriptor output = selected;
 	AudioStreamCapability capability = output.streamCapability();
 	AudioStreamRequest stream = AudioStreamRequest(capability.currentSampleRate(), capability.currentBufferFrames());
@@ -53,28 +53,28 @@ int main() {
 	DuplexAudioOpenRequest request = DuplexAudioOpenRequest.outputOnly(inventory.generation(), output.id(), AudioChannelSelection.leading(1), stream);
 	unsigned long long stale = inventory.generation() == 1ULL ? 18446744073709551615ULL : inventory.generation() - 1ULL;
 	var staleRequest = DuplexAudioOpenRequest.outputOnly(stale, output.id(), AudioChannelSelection.leading(1), stream);
-	assert(provider.openDuplex(staleRequest, program).status() == AUDIO_DEVICE_STALE_INVENTORY);
+	Expect.isTrue(provider.openDuplex(staleRequest, program).status() == AUDIO_DEVICE_STALE_INVENTORY);
 	DuplexAudioSessionOpenResult sessionOpened = provider.openDuplex(request, program);
 	if (!sessionOpened.succeeded()) {
-		assert(sessionOpened.status() == AUDIO_DEVICE_UNAVAILABLE || sessionOpened.status() == AUDIO_DEVICE_BUSY || sessionOpened.status() == AUDIO_DEVICE_PERMISSION_DENIED);
-		assert(provider.close() == AUDIO_DEVICE_OK);
+		Expect.isTrue(sessionOpened.status() == AUDIO_DEVICE_UNAVAILABLE || sessionOpened.status() == AUDIO_DEVICE_BUSY || sessionOpened.status() == AUDIO_DEVICE_PERMISSION_DENIED);
+		Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 		print("SKIP: CoreAudio output session unavailable");
 		return 0;
 	}
 	DuplexAudioSession session = sessionOpened.session();
-	assert(session.drain() != AUDIO_DEVICE_OK);
-	assert(provider.close() == AUDIO_DEVICE_BUSY);
-	assert(session.start() == AUDIO_DEVICE_OK);
-	assert(session.streamEpoch() != 0ULL);
+	Expect.isTrue(session.drain() != AUDIO_DEVICE_OK);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_BUSY);
+	Expect.isTrue(session.start() == AUDIO_DEVICE_OK);
+	Expect.isTrue(session.streamEpoch() != 0ULL);
 	struct timespec duration = {0, 200000000L};
 	nanosleep(&duration, null);
-	assert(session.suspend() == AUDIO_DEVICE_OK);
-	assert(session.drain() == AUDIO_DEVICE_OK);
-	assert(callbacks.load(MemoryOrder.RELAXED) > 0u);
-	assert(failure.load(MemoryOrder.RELAXED) == 0u);
-	assert(firstDiscontinuity.load(MemoryOrder.RELAXED) == 1u);
-	assert(session.close() == AUDIO_DEVICE_OK);
-	assert(provider.close() == AUDIO_DEVICE_OK);
+	Expect.isTrue(session.suspend() == AUDIO_DEVICE_OK);
+	Expect.isTrue(session.drain() == AUDIO_DEVICE_OK);
+	Expect.isTrue(callbacks.load(MemoryOrder.RELAXED) > 0u);
+	Expect.isTrue(failure.load(MemoryOrder.RELAXED) == 0u);
+	Expect.isTrue(firstDiscontinuity.load(MemoryOrder.RELAXED) == 1u);
+	Expect.isTrue(session.close() == AUDIO_DEVICE_OK);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 	print("PASS: CoreAudio provider callback and drain barrier");
 	return 0;
 }

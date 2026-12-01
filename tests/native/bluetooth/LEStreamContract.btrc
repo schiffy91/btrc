@@ -1,16 +1,16 @@
+import Library.Testing.Expect;
 import Library.Hardware.Bluetooth.LowEnergy;
 
-#include <assert.h>
 
 int main() {
 	string problem = "";
 	try { BluetoothLEEndpoint.connect("", 0, true, -1); } catch (string reason) { problem = reason; }
-	assert(problem == "Invalid LE channel connection");
+	Expect.isTrue(problem == "Invalid LE channel connection");
 	problem = "";
 	try { BluetoothLEEndpoint.listen(false, -1); } catch (string reason) { problem = reason; }
-	assert(problem == "Invalid LE listener timeout");
+	Expect.isTrue(problem == "Invalid LE listener timeout");
 #if defined(_WIN32)
-	assert(!BluetoothLEEndpoint.supported());
+	Expect.isTrue(!BluetoothLEEndpoint.supported());
 #endif
 	print("PASS: LE channel arguments and platform capabilities");
 	return 0;

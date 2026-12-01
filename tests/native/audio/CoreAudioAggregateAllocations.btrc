@@ -1,21 +1,21 @@
+import Library.Testing.Expect;
 import Library.Media.Audio.MacOS.MacOSAudioDevice;
 
-#include <assert.h>
 
 int prepareDescription(int failure) {
 	aggregateAllocationFailure(failure);
 	var description = CoreAudioAggregateDescription();
-	assert(description.prepare("device-a", "device-b") == (failure == 0));
-	assert(!description.prepare("device-a", "device-b"));
+	Expect.isTrue(description.prepare("device-a", "device-b") == (failure == 0));
+	Expect.isTrue(!description.prepare("device-a", "device-b"));
 	return aggregateAllocationCalls();
 }
 
 int main() {
 	int calls = prepareDescription(0);
-	assert(calls > 0 && aggregateOwnedReferences() == 0);
+	Expect.isTrue(calls > 0 && aggregateOwnedReferences() == 0);
 	for (int failure = 1; failure <= calls; failure++) {
 		prepareDescription(failure);
-		assert(aggregateOwnedReferences() == 0);
+		Expect.isTrue(aggregateOwnedReferences() == 0);
 	}
 	print("PASS: CoreAudio aggregate releases every partial allocation");
 	return 0;

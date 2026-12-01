@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.System.Concurrency.NativeWorker;
 import Library.Media.Image;
 import Library.Interop.Callback;
@@ -19,18 +20,18 @@ class MacImageChecks {
 		var handle = MacOSImageHandle.create(MacImageChecks.pixels(205), 4);
 		var captured = handle.nativeImage();
 		first.setImageHandle(handle); second.setImageHandle(handle);
-		assert(BTRCUI2ImageProbe.image(captured, 205L));
-		assert(BTRCUI2ImageProbe.view(first.nativeView(), 205L) && BTRCUI2ImageProbe.view(second.nativeView(), 205L));
-		var body = ImageCloseWorker(handle); var worker = NativeWorker(); assert(worker.start(body) == NATIVE_WORKER_STARTED);
-		body.waitReady(); body.proceed.store(true, MemoryOrder.RELEASE); assert(worker.join() && !worker.workerFailed());
-		assert(!handle.isOpen() && handle.width() == 2 && handle.height() == 2);
-		assert(BTRCUI2ImageProbe.image(captured, 205L));
-		assert(BTRCUI2ImageProbe.view(first.nativeView(), 205L) && BTRCUI2ImageProbe.view(second.nativeView(), 205L));
+		Expect.isTrue(BTRCUI2ImageProbe.image(captured, 205L));
+		Expect.isTrue(BTRCUI2ImageProbe.view(first.nativeView(), 205L) && BTRCUI2ImageProbe.view(second.nativeView(), 205L));
+		var body = ImageCloseWorker(handle); var worker = NativeWorker(); Expect.isTrue(worker.start(body) == NATIVE_WORKER_STARTED);
+		body.waitReady(); body.proceed.store(true, MemoryOrder.RELEASE); Expect.isTrue(worker.join() && !worker.workerFailed());
+		Expect.isTrue(!handle.isOpen() && handle.width() == 2 && handle.height() == 2);
+		Expect.isTrue(BTRCUI2ImageProbe.image(captured, 205L));
+		Expect.isTrue(BTRCUI2ImageProbe.view(first.nativeView(), 205L) && BTRCUI2ImageProbe.view(second.nativeView(), 205L));
 		bool rejected = false; try { first.setImageHandle(handle); } catch (string error) { rejected = true; }
-		assert(rejected && BTRCUI2ImageProbe.view(first.nativeView(), 205L));
-		rejected = false; try { var closed = handle.nativeImage(); assert(closed != null); } catch (string error) { rejected = true; } assert(rejected);
-		first.setImageHandle(null); assert(BTRCUI2ImageProbe.view(second.nativeView(), 205L));
-		assert(first.close() == CALLBACK_CANCELLATION_COMPLETE && second.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(rejected && BTRCUI2ImageProbe.view(first.nativeView(), 205L));
+		rejected = false; try { var closed = handle.nativeImage(); if (closed == null) { rejected = false; } } catch (string error) { rejected = true; } Expect.isTrue(rejected);
+		first.setImageHandle(null); Expect.isTrue(BTRCUI2ImageProbe.view(second.nativeView(), 205L));
+		Expect.isTrue(first.close() == CALLBACK_CANCELLATION_COMPLETE && second.close() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 
 	class void race() {
@@ -38,15 +39,15 @@ class MacImageChecks {
 		int accepted = 0; int rejected = 0;
 		for (int iteration = 0; iteration < 200; iteration++) {
 			view.setImageHandle(previous); var handle = MacOSImageHandle.create(MacImageChecks.pixels(205), 4);
-			var body = ImageCloseWorker(handle); var worker = NativeWorker(); assert(worker.start(body) == NATIVE_WORKER_STARTED);
+			var body = ImageCloseWorker(handle); var worker = NativeWorker(); Expect.isTrue(worker.start(body) == NATIVE_WORKER_STARTED);
 			body.waitReady(); body.proceed.store(true, MemoryOrder.RELEASE);
 			bool published = false;
 			try { view.setImageHandle(handle); published = true; } catch (string error) { rejected++; }
-			assert(worker.join() && !worker.workerFailed() && !handle.isOpen());
-			if (published) { accepted++; assert(BTRCUI2ImageProbe.view(view.nativeView(), 205L)); }
-			else { assert(BTRCUI2ImageProbe.view(view.nativeView(), 31L)); }
+			Expect.isTrue(worker.join() && !worker.workerFailed() && !handle.isOpen());
+			if (published) { accepted++; Expect.isTrue(BTRCUI2ImageProbe.view(view.nativeView(), 205L)); }
+			else { Expect.isTrue(BTRCUI2ImageProbe.view(view.nativeView(), 31L)); }
 		}
-		assert(accepted + rejected == 200); previous.close(); assert(view.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(accepted + rejected == 200); previous.close(); Expect.isTrue(view.close() == CALLBACK_CANCELLATION_COMPLETE);
 	}
 }
 
@@ -63,8 +64,8 @@ class ImageLifetimeCycle implements IImageLifetimeCycle {
 		first.setImageHandle(handle); second.setImageHandle(handle);
 		BTRCUI2ImageProbe.observe(first.nativeView()); BTRCUI2ImageProbe.observe(second.nativeView());
 		if ((self._cycle - 1) / 4 % 2 == 1) {
-			handle.close(); assert(!handle.isOpen());
-			bool refused = false; try { first.setImageHandle(handle); } catch (string error) { refused = true; } assert(refused);
+			handle.close(); Expect.isTrue(!handle.isOpen());
+			bool refused = false; try { first.setImageHandle(handle); } catch (string error) { refused = true; } Expect.isTrue(refused);
 		}
 		// The worker, result and caller alias all leave scope. Caller-release-only cycles do
 		// not close the original handle before its last caller reference goes.
@@ -77,12 +78,12 @@ class ImageLifetimeCycle implements IImageLifetimeCycle {
 			});
 		var replacement = worker.join(); first.setImageHandle(replacement);
 		BTRCUI2ImageProbe.observe(first.nativeView()); replacement.close();
-		bool refused = false; try { first.setImageHandle(replacement); } catch (string error) { refused = true; } assert(refused);
+		bool refused = false; try { first.setImageHandle(replacement); } catch (string error) { refused = true; } Expect.isTrue(refused);
 	}
 
 	private void sample(MacOSImageView view, int stage, int slot, int red) {
 		if (view.isOpen()) { BTRCUI2ImageProbe.sample(view.nativeView(), (long)self._cycle, (long)stage, (long)slot, (long)red); }
-		else { assert(red == 0); BTRCUI2ImageProbe.sample(null, (long)self._cycle, (long)stage, (long)slot, 0L); }
+		else { Expect.isTrue(red == 0); BTRCUI2ImageProbe.sample(null, (long)self._cycle, (long)stage, (long)slot, 0L); }
 	}
 
 	public void invoke() {
@@ -93,17 +94,17 @@ class ImageLifetimeCycle implements IImageLifetimeCycle {
 		self.sample(first, 1, 0, 31); self.sample(second, 1, 1, 205);
 		int order = (self._cycle - 1) % 4;
 		if (order == 0) { first.setImageHandle(null); }
-		else if (order == 1) { assert(second.close() == CALLBACK_CANCELLATION_COMPLETE); }
-		else if (order == 2) { assert(first.close() == CALLBACK_CANCELLATION_COMPLETE); }
+		else if (order == 1) { Expect.isTrue(second.close() == CALLBACK_CANCELLATION_COMPLETE); }
+		else if (order == 2) { Expect.isTrue(first.close() == CALLBACK_CANCELLATION_COMPLETE); }
 		else { second.setImageHandle(null); }
 		self.sample(first, 2, 0, order == 0 || order == 2 ? 0 : 31);
 		self.sample(second, 2, 1, order == 1 || order == 3 ? 0 : 205);
-		if (order == 0) { assert(second.close() == CALLBACK_CANCELLATION_COMPLETE); }
+		if (order == 0) { Expect.isTrue(second.close() == CALLBACK_CANCELLATION_COMPLETE); }
 		else if (order == 1) { first.setImageHandle(null); }
 		else if (order == 2) { second.setImageHandle(null); }
-		else { assert(first.close() == CALLBACK_CANCELLATION_COMPLETE); }
+		else { Expect.isTrue(first.close() == CALLBACK_CANCELLATION_COMPLETE); }
 		self.sample(first, 3, 0, 0); self.sample(second, 3, 1, 0);
-		assert(first.close() == CALLBACK_CANCELLATION_COMPLETE && second.close() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(first.close() == CALLBACK_CANCELLATION_COMPLETE && second.close() == CALLBACK_CANCELLATION_COMPLETE);
 		self.sample(first, 4, 0, 0); self.sample(second, 4, 1, 0);
 	}
 }

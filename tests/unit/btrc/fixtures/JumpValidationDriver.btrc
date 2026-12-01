@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.System.FileSystem.IO;
 import Library.Core.Text.Strings;
 
@@ -21,7 +22,6 @@ import ../../../../src/compiler/btrc/pipeline/ModuleUnits.btrc;
 import ../../../../src/compiler/btrc/syntax/Grammar.btrc;
 import ../../../../src/compiler/btrc/syntax/Identity.btrc;
 import ../../../../src/compiler/btrc/syntax/Tokens.btrc;
-#include <assert.h>
 #include <limits.h>
 
 /* Replay must relocate jump-body identities to the new AST. */
@@ -42,7 +42,7 @@ class JumpRecords implements IValidationRecords {
 	public Vector<ValidationFact>? recorded(int phase, Node declaration) {
 		if (phase != RECORD_PHASE_VALIDATE || self.encoded.isEmpty()) { return null; }
 		Vector<ValidationFact>? facts = self.codec.decode(self.encoded);
-		assert(facts != null);
+		Expect.isTrue(facts != null);
 		self.replayed++;
 		return facts;
 	}
@@ -53,25 +53,25 @@ class JumpRecords implements IValidationRecords {
 		if (phase != RECORD_PHASE_VALIDATE) { return true; }
 		Map<string, bool> foreign = {};
 		string? encoded = self.codec.encode(declaration, journal, foreign);
-		if (encoded == null) { assert(false); return false; }
-		assert(!encoded.isEmpty());
+		if (encoded == null) { Expect.isTrue(false); return false; }
+		Expect.isTrue(!encoded.isEmpty());
 		self.encoded = encoded;
 		var invalid = ValidationJournal();
 		invalid.facts.push(ValidationFact(VALIDATION_JUMP_BODY, declaration));
-		assert(self.codec.encode(declaration, invalid, foreign) == null);
+		Expect.isTrue(self.codec.encode(declaration, invalid, foreign) == null);
 		/* A hosted-call row may point at any node. Re-tagging its declaration
          * location as a jump body must be rejected by the decoder too. */
 		var transport = ValidationJournal();
 		transport.facts.push(ValidationFact(VALIDATION_HOSTED_CALL, declaration));
 		string? transported = self.codec.encode(declaration, transport, foreign);
-		assert(transported != null);
+		Expect.isTrue(transported != null);
 		Vector<string> fields = Strings.split(transported.trim(), "\t");
 		fields.set(0, f"{VALIDATION_JUMP_BODY}");
-		assert(self.codec.decode(Strings.join(fields, "\t") + "\n") == null);
+		Expect.isTrue(self.codec.decode(Strings.join(fields, "\t") + "\n") == null);
 		return true;
 	}
 
-	public void abandon(Node declaration) { assert(false); }
+	public void abandon(Node declaration) { Expect.isTrue(false); }
 
 	public bool reusable(Node declaration) { return !self.encoded.isEmpty(); }
 
@@ -86,13 +86,13 @@ class JumpValidationFixture {
 	class Node program(GrammarInfo grammar, string source = "int main() { jump(\"done\"); label(\"done\"); return 0; }") {
 		var parser = Parser(Lexer(source, grammar).tokenize(), grammar);
 		Node program = parser.parseProgram();
-		assert(!parser.failed);
+		Expect.isTrue(!parser.failed);
 		for node in AstStructure.preorder(program) {
 			if (node.kind != NK_EXPR_STMT || node.expr.kind != NK_CALL_EXPR || node.expr.callee.kind != NK_IDENTIFIER) { continue; }
 			Node call = node.expr;
 			if (call.callee.name != "jump" && call.callee.name != "label") { continue; }
 			Node spelling = call.args().get(0);
-			assert(spelling.kind == NK_STRING_LITERAL);
+			Expect.isTrue(spelling.kind == NK_STRING_LITERAL);
 			node.kind = call.callee.name == "jump" ? NK_GOTO_STMT : NK_LABEL_STMT;
 			node.name = spelling.valueString.substring(1, spelling.valueString.length - 2);
 			node.nameLine = spelling.line;
@@ -124,7 +124,7 @@ class JumpValidationFixture {
 }
 
 int main(int argc, char** argv) {
-	assert(argc == 2 || argc == 3 || argc == 4);
+	Expect.isTrue(argc == 2 || argc == 3 || argc == 4);
 	var grammar = EbnfGrammarParser(Path.readAll(Strings.copy(argv[1]))).parse();
 	if (argc >= 3) {
 		Analyzed result = JumpValidationFixture.analyze(JumpValidationFixture.program(grammar, Strings.copy(argv[2])), null, argc == 4);
@@ -139,9 +139,9 @@ int main(int argc, char** argv) {
 	Analyzed cached = JumpValidationFixture.analyze(second, replayed);
 	string oldKey = AstIdentity.key(first.declarations().get(0).bodyNode);
 	string newKey = AstIdentity.key(second.declarations().get(0).bodyNode);
-	assert(oldKey != newKey && replayed.replayed == 1);
-	assert(live.jumpBodyKeys.length == 1 && live.jumpBodyKeys.has(oldKey));
-	assert(cached.jumpBodyKeys.length == 1 && cached.jumpBodyKeys.has(newKey));
-	assert(!cached.jumpBodyKeys.has(oldKey));
+	Expect.isTrue(oldKey != newKey && replayed.replayed == 1);
+	Expect.isTrue(live.jumpBodyKeys.length == 1 && live.jumpBodyKeys.has(oldKey));
+	Expect.isTrue(cached.jumpBodyKeys.length == 1 && cached.jumpBodyKeys.has(newKey));
+	Expect.isTrue(!cached.jumpBodyKeys.has(oldKey));
 	return 0;
 }

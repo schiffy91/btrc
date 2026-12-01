@@ -1,8 +1,9 @@
 
+import Library.Testing.Expect;
+
 #include "../../../../src/compiler/btrc/generated/ast/Node.btrc"
 #include "../../../../src/compiler/btrc/syntax/Types.btrc"
 #include "../../../../src/compiler/btrc/syntax/Identity.btrc"
-#include <assert.h>
 
 Node identityType(string base) {
 	Node typeExpr = Node();
@@ -38,79 +39,79 @@ int main() {
 	shaped.isNullable = true;
 	shaped.isArray = true;
 
-	assert(TypeIdentity.shapeKey(scalar) != TypeIdentity.shapeKey(pointer));
-	assert(TypeIdentity.shapeKey(pointer) != TypeIdentity.shapeKey(nullable));
-	assert(TypeIdentity.shapeKey(nullable) != TypeIdentity.shapeKey(array));
-	assert(TypeIdentity.symbolComponent(pointer) == "int_p1");
-	assert(TypeIdentity.symbolComponent(nullable) == "int_p1_n");
-	assert(TypeIdentity.symbolComponent(shaped) == "int_p1_n_a");
-	assert(TypeIdentity.mangleGenericSymbol("Vector", identityArgs1(array)) == "btrc_Vector_int_a");
+	Expect.isTrue(TypeIdentity.shapeKey(scalar) != TypeIdentity.shapeKey(pointer));
+	Expect.isTrue(TypeIdentity.shapeKey(pointer) != TypeIdentity.shapeKey(nullable));
+	Expect.isTrue(TypeIdentity.shapeKey(nullable) != TypeIdentity.shapeKey(array));
+	Expect.isTrue(TypeIdentity.symbolComponent(pointer) == "int_p1");
+	Expect.isTrue(TypeIdentity.symbolComponent(nullable) == "int_p1_n");
+	Expect.isTrue(TypeIdentity.symbolComponent(shaped) == "int_p1_n_a");
+	Expect.isTrue(TypeIdentity.mangleGenericSymbol("Vector", identityArgs1(array)) == "btrc_Vector_int_a");
 
 	Node nested = identityType("A");
 	nested.genericArgsStorage = identityArgs1(scalar);
 	nested.pointerDepth = 1;
 	Node flat = identityType("A_int_p1");
-	assert(TypeIdentity.symbolComponent(nested) == "ZQtb2_41p1n0o0a0q0k1t21_b6_696e74p0n0o0a0q0k0");
+	Expect.isTrue(TypeIdentity.symbolComponent(nested) == "ZQtb2_41p1n0o0a0q0k1t21_b6_696e74p0n0o0a0q0k0");
 	string nestedHolder = TypeIdentity.mangleGenericSymbol("Holder", identityArgs1(nested));
 	string flatHolder = TypeIdentity.mangleGenericSymbol("Holder", identityArgs1(flat));
-	assert(nestedHolder != flatHolder);
+	Expect.isTrue(nestedHolder != flatHolder);
 	string holderUnderscore = TypeIdentity.mangleGenericSymbol("Holder_A", identityArgs1(scalar));
 	string holderNested = TypeIdentity.mangleGenericSymbol("Holder", identityArgs1(identityType("A_int")));
-	assert(holderUnderscore != holderNested);
+	Expect.isTrue(holderUnderscore != holderNested);
 
 	Node multiword = identityType("unsigned int");
 	Node underscored = identityType("unsigned_int");
-	assert(TypeIdentity.symbolComponent(multiword) == "ZQtb24_756e7369676e656420696e74p0n0o0a0q0k0");
-	assert(TypeIdentity.symbolComponent(underscored) == "ZQtb24_756e7369676e65645f696e74p0n0o0a0q0k0");
-	assert(TypeIdentity.symbolComponent(multiword) != TypeIdentity.symbolComponent(underscored));
+	Expect.isTrue(TypeIdentity.symbolComponent(multiword) == "ZQtb24_756e7369676e656420696e74p0n0o0a0q0k0");
+	Expect.isTrue(TypeIdentity.symbolComponent(underscored) == "ZQtb24_756e7369676e65645f696e74p0n0o0a0q0k0");
+	Expect.isTrue(TypeIdentity.symbolComponent(multiword) != TypeIdentity.symbolComponent(underscored));
 
 	Node leftTail = identityType("a");
 	Node rightTail = identityType("p1");
 	rightTail.isArray = true;
 	string left = TypeIdentity.mangleGenericSymbol("Pair", identityArgs2(pointer, leftTail));
 	string right = TypeIdentity.mangleGenericSymbol("Pair", identityArgs2(scalar, rightTail));
-	assert(left == "btrc_ZQgb8_50616972k2t21_b6_696e74p1n0o0a0q0k0t17_b2_61p0n0o0a0q0k0");
-	assert(right == "btrc_ZQgb8_50616972k2t21_b6_696e74p0n0o0a0q0k0t19_b4_7031p0n0o0a1q0k0");
-	assert(left != right);
+	Expect.isTrue(left == "btrc_ZQgb8_50616972k2t21_b6_696e74p1n0o0a0q0k0t17_b2_61p0n0o0a0q0k0");
+	Expect.isTrue(right == "btrc_ZQgb8_50616972k2t21_b6_696e74p0n0o0a0q0k0t19_b4_7031p0n0o0a1q0k0");
+	Expect.isTrue(left != right);
 
 	Node qualified = identityType("int");
 	qualified.isConst = true;
 	qualified.isStatic = true;
 	qualified.isExtern = true;
 	qualified.isVolatile = true;
-	assert(TypeIdentity.qualifierBits(qualified) == 15);
-	assert(TypeIdentity.symbolComponent(qualified) == "ZQtb6_696e74p0n0o0a0q15k0");
+	Expect.isTrue(TypeIdentity.qualifierBits(qualified) == 15);
+	Expect.isTrue(TypeIdentity.symbolComponent(qualified) == "ZQtb6_696e74p0n0o0a0q15k0");
 	Node registerType = identityType("int");
 	registerType.isRegister = true;
-	assert(TypeIdentity.symbolComponent(registerType) == "ZQtb6_696e74p0n0o0a0q16k0");
-	assert(TypeIdentity.ordinaryIdentifier(registerType) == "");
-	assert(TypeShape.copyTree(registerType).isRegister);
-	assert(TypeComposition.compose(registerType, scalar, false).isRegister);
-	assert(!CallableSignature.component(registerType).isRegister);
+	Expect.isTrue(TypeIdentity.symbolComponent(registerType) == "ZQtb6_696e74p0n0o0a0q16k0");
+	Expect.isTrue(TypeIdentity.ordinaryIdentifier(registerType) == "");
+	Expect.isTrue(TypeShape.copyTree(registerType).isRegister);
+	Expect.isTrue(TypeComposition.compose(registerType, scalar, false).isRegister);
+	Expect.isTrue(!CallableSignature.component(registerType).isRegister);
 	Node? decodedRegister = TypeIdentity.decode(TypeIdentity.encode(registerType));
-	assert(decodedRegister != null && decodedRegister.isRegister && !decodedRegister.isAuto);
+	Expect.isTrue(decodedRegister != null && decodedRegister.isRegister && !decodedRegister.isAuto);
 	Node autoType = identityType("int");
 	autoType.isAuto = true;
-	assert(TypeIdentity.symbolComponent(autoType) == "ZQtb6_696e74p0n0o0a0q32k0");
-	assert(TypeIdentity.ordinaryIdentifier(autoType) == "");
-	assert(TypeShape.copyTree(autoType).isAuto);
-	assert(TypeComposition.compose(autoType, scalar, false).isAuto);
-	assert(!CallableSignature.component(autoType).isAuto);
+	Expect.isTrue(TypeIdentity.symbolComponent(autoType) == "ZQtb6_696e74p0n0o0a0q32k0");
+	Expect.isTrue(TypeIdentity.ordinaryIdentifier(autoType) == "");
+	Expect.isTrue(TypeShape.copyTree(autoType).isAuto);
+	Expect.isTrue(TypeComposition.compose(autoType, scalar, false).isAuto);
+	Expect.isTrue(!CallableSignature.component(autoType).isAuto);
 	Node? decodedAuto = TypeIdentity.decode(TypeIdentity.encode(autoType));
-	assert(decodedAuto != null && decodedAuto.isAuto && !decodedAuto.isRegister);
-	assert(TypeIdentity.decode("b6_696e74p0n0o0a0q64k0") == null);
-	assert(TypeIdentity.utf8Hex("é") == "c3a9");
+	Expect.isTrue(decodedAuto != null && decodedAuto.isAuto && !decodedAuto.isRegister);
+	Expect.isTrue(TypeIdentity.decode("b6_696e74p0n0o0a0q64k0") == null);
+	Expect.isTrue(TypeIdentity.utf8Hex("é") == "c3a9");
 
 	Node voidType = identityType("void");
 	Vector<Node> structural = identityArgs2(qualified, scalar);
-	assert(TypeIdentity.mangleGenericSymbol("Tuple", structural) == "btrc_ZQgb10_5475706c65k2t22_b6_696e74p0n0o0a0q15k0t21_b6_696e74p0n0o0a0q0k0");
-	assert(TypeIdentity.mangleFunctionPointerSymbol(identityArgs2(voidType, qualified)) == "__btrc_fn_ZQfk2t23_b8_766f6964p0n0o0a0q0k0t22_b6_696e74p0n0o0a0q15k0");
+	Expect.isTrue(TypeIdentity.mangleGenericSymbol("Tuple", structural) == "btrc_ZQgb10_5475706c65k2t22_b6_696e74p0n0o0a0q15k0t21_b6_696e74p0n0o0a0q0k0");
+	Expect.isTrue(TypeIdentity.mangleFunctionPointerSymbol(identityArgs2(voidType, qualified)) == "__btrc_fn_ZQfk2t23_b8_766f6964p0n0o0a0q0k0t22_b6_696e74p0n0o0a0q15k0");
 
 	Vector<Node> noClassArgs = [];
-	assert(TypeIdentity.mangleMethodInstanceSymbol("Picker", noClassArgs, "identity", identityArgs1(pointer)) == "Picker_identity_int_p1");
-	assert(TypeIdentity.mangleMethodInstanceSymbol("Picker", noClassArgs, "identity", identityArgs1(nullable)) == "Picker_identity_int_p1_n");
-	assert(TypeIdentity.mangleMethodInstanceSymbol("Picker", noClassArgs, "identity", identityArgs1(nested)) == "btrc_ZQmb12_5069636b6572k0m16_6964656e74697479k1t42_b2_41p1n0o0a0q0k1t21_b6_696e74p0n0o0a0q0k0");
-	assert(TypeIdentity.mangleFunctionPointerSymbol(identityArgs2(identityType("bool"), scalar)) == "__btrc_fn_bool_int");
+	Expect.isTrue(TypeIdentity.mangleMethodInstanceSymbol("Picker", noClassArgs, "identity", identityArgs1(pointer)) == "Picker_identity_int_p1");
+	Expect.isTrue(TypeIdentity.mangleMethodInstanceSymbol("Picker", noClassArgs, "identity", identityArgs1(nullable)) == "Picker_identity_int_p1_n");
+	Expect.isTrue(TypeIdentity.mangleMethodInstanceSymbol("Picker", noClassArgs, "identity", identityArgs1(nested)) == "btrc_ZQmb12_5069636b6572k0m16_6964656e74697479k1t42_b2_41p1n0o0a0q0k1t21_b6_696e74p0n0o0a0q0k0");
+	Expect.isTrue(TypeIdentity.mangleFunctionPointerSymbol(identityArgs2(identityType("bool"), scalar)) == "__btrc_fn_bool_int");
 
 	Node text = identityType("string");
 	Node nullableText = identityType("string");
@@ -122,11 +123,11 @@ int main() {
 	textArray.isArray = true;
 	Node rawTextPointer = identityType("string");
 	rawTextPointer.pointerDepth = 1;
-	assert(TypeComposition.isSemanticScalarString(text));
-	assert(TypeComposition.isSemanticScalarString(nullableText));
-	assert(TypeComposition.isSemanticScalarString(normalizedNullableText));
-	assert(!TypeComposition.isSemanticScalarString(textArray));
-	assert(!TypeComposition.isSemanticScalarString(rawTextPointer));
+	Expect.isTrue(TypeComposition.isSemanticScalarString(text));
+	Expect.isTrue(TypeComposition.isSemanticScalarString(nullableText));
+	Expect.isTrue(TypeComposition.isSemanticScalarString(normalizedNullableText));
+	Expect.isTrue(!TypeComposition.isSemanticScalarString(textArray));
+	Expect.isTrue(!TypeComposition.isSemanticScalarString(rawTextPointer));
 
 	Node nullableParameter = identityType("T");
 	nullableParameter.pointerDepth = 1;
@@ -138,22 +139,22 @@ int main() {
 	classReference.pointerDepth = 1;
 	Node arrayReference = identityType("int");
 	arrayReference.isArray = true;
-	assert(TypeComposition.substitutionPointerDepth(nullableParameter, classReference) == 1);
-	assert(TypeComposition.substitutionPointerDepth(explicitPointerParameter, classReference) == 2);
-	assert(TypeComposition.substitutionPointerDepth(nullableParameter, scalar) == 1);
-	assert(TypeComposition.substitutionPointerDepth(nullableParameter, text) == 0);
-	assert(TypeComposition.substitutionPointerDepth(nullableParameter, arrayReference) == 0);
+	Expect.isTrue(TypeComposition.substitutionPointerDepth(nullableParameter, classReference) == 1);
+	Expect.isTrue(TypeComposition.substitutionPointerDepth(explicitPointerParameter, classReference) == 2);
+	Expect.isTrue(TypeComposition.substitutionPointerDepth(nullableParameter, scalar) == 1);
+	Expect.isTrue(TypeComposition.substitutionPointerDepth(nullableParameter, text) == 0);
+	Expect.isTrue(TypeComposition.substitutionPointerDepth(nullableParameter, arrayReference) == 0);
 	Node composedExplicitPointer = TypeComposition.compose(explicitPointerParameter, classReference, TypeComposition.resolvedReferenceShape(classReference));
-	assert(composedExplicitPointer.pointerDepth == 2);
-	assert(composedExplicitPointer.isNullable);
-	assert(composedExplicitPointer.nullableOuterDepth == 1);
+	Expect.isTrue(composedExplicitPointer.pointerDepth == 2);
+	Expect.isTrue(composedExplicitPointer.isNullable);
+	Expect.isTrue(composedExplicitPointer.nullableOuterDepth == 1);
 
 	Map<string, bool> names = {};
 	names.put("U", true);
 	Node templated = identityType("Box");
 	templated.genericArgsStorage = identityArgs1(identityType("U"));
-	assert(TypeIdentity.referencesNames(templated, names));
-	assert(!TypeIdentity.referencesNames(identityType("T"), names));
+	Expect.isTrue(TypeIdentity.referencesNames(templated, names));
+	Expect.isTrue(!TypeIdentity.referencesNames(identityType("T"), names));
 
 	print("PASS: type_identity_driver");
 	return 0;

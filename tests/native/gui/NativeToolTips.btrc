@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Media.Image;
 import Library.UI.Native;
 import Library.UI.Native.IApplication;
@@ -6,7 +7,6 @@ import Library.UI.Native.IPanel;
 import Library.UI.Native.IButton;
 import Library.UI.Native.ISlider;
 
-#include <assert.h>
 
 /* Runs on the native loop once the shown window has been dispatched. */
 class ToolTipTeardown implements IApplicationWork {
@@ -18,12 +18,12 @@ class ToolTipTeardown implements IApplicationWork {
 	public ToolTipTeardown(IWindow window, IPanel background, IButton button, ISlider slider) { self._window = window; self._background = background; self._button = button; self._slider = slider; }
 
 	public void run() {
-		assert(self._slider.toolTip() == "Volume" && self._button.toolTip() == "");
+		Expect.isTrue(self._slider.toolTip() == "Volume" && self._button.toolTip() == "");
 		self._background.detach(self._slider);
 		self._background.detach(self._button);
 		self._slider.close();
 		self._button.close();
-		assert(self._window.detachRoot() == self._background);
+		Expect.isTrue(self._window.detachRoot() == self._background);
 		self._background.close();
 		self._window.close();
 		GUI.requestQuit();
@@ -38,31 +38,31 @@ int main() {
 	var background = GUI.createPanel(RGBA(30, 30, 30));
 	window.attachRoot(background);
 	var button = GUI.createButton("Play");
-	assert(button.toolTip() == "");
+	Expect.isTrue(button.toolTip() == "");
 	button.setToolTip("Play");
-	assert(button.toolTip() == "Play");
-	assert(button.title() == "Play");
+	Expect.isTrue(button.toolTip() == "Play");
+	Expect.isTrue(button.title() == "Play");
 	button.setToolTip("Pause");
-	assert(button.toolTip() == "Pause");
+	Expect.isTrue(button.toolTip() == "Pause");
 	button.setToolTip("Métronome – on");
-	assert(button.toolTip() == "Métronome – on");
+	Expect.isTrue(button.toolTip() == "Métronome – on");
 	background.attach(button);
 	button.arrange(20.0, 20.0, 120.0, 30.0);
-	assert(button.toolTip() == "Métronome – on");
+	Expect.isTrue(button.toolTip() == "Métronome – on");
 	button.setToolTip("");
-	assert(button.toolTip() == "");
+	Expect.isTrue(button.toolTip() == "");
 	var slider = GUI.createSlider(0.0, 100.0);
-	assert(slider.toolTip() == "");
+	Expect.isTrue(slider.toolTip() == "");
 	slider.setToolTip("Volume");
-	assert(slider.toolTip() == "Volume");
+	Expect.isTrue(slider.toolTip() == "Volume");
 	slider.setValue(40.0);
-	assert(slider.value() == 40.0 && slider.toolTip() == "Volume");
+	Expect.isTrue(slider.value() == 40.0 && slider.toolTip() == "Volume");
 	background.attach(slider);
 	slider.arrange(20.0, 80.0, 320.0, 30.0);
 	window.show();
 	GUI.post(ToolTipTeardown(window, background, button, slider));
 	GUI.run();
-	assert(!window.isOpen() && !background.isOpen() && !button.isOpen() && !slider.isOpen());
+	Expect.isTrue(!window.isOpen() && !background.isOpen() && !button.isOpen() && !slider.isOpen());
 	print("PASS: native control tool tips set, replaced and cleared through the portable interfaces");
 	return 0;
 }

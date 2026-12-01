@@ -1,3 +1,4 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IWindow;
@@ -7,7 +8,6 @@ import Library.UI.Native.MacOS.MacOSApplication;
 import Library.UI.Native.MacOS.MacOSView;
 import Library.UI.Native.MacOS.AppKitText;
 
-#include <assert.h>
 
 class ActionAudit {
 	public int calls = 0;
@@ -44,7 +44,7 @@ class CloseWindows implements IAppKitDelayedWork {
 			return true;
 		}
 		self._waited++;
-		assert(self._waited < 250);
+		Expect.isTrue(self._waited < 250);
 		return false;
 	}
 
@@ -59,26 +59,26 @@ class CloseWindows implements IAppKitDelayedWork {
 	}
 
 	public void invoke(NSTimer timer) {
-		assert(self._application.isRunning() && timer.isValid());
+		Expect.isTrue(self._application.isRunning() && timer.isValid());
 		if (self._step == 0) {
-			assert(self._button.activate() && self._audit.calls == 0);
+			Expect.isTrue(self._button.activate() && self._audit.calls == 0);
 			ApplicationProbe.closeWindowNamed(AppKitText.nativeValue("First native window"));
-			assert(!self._first.isOpen() && self._firstChild.isOpen());
-			assert(!self._first.isVisible());
-			assert(ApplicationProbe.liveViews() == 2L);
+			Expect.isTrue(!self._first.isOpen() && self._firstChild.isOpen());
+			Expect.isTrue(!self._first.isVisible());
+			Expect.isTrue(ApplicationProbe.liveViews() == 2L);
 		} else if (self._step == 1) {
 			if (!self.drained(self._first, self._firstChild)) { return; }
-			assert(!self._firstChild.isOpen() && self._first.root() == null);
-			assert(!self._button.isOpen() && self._audit.calls == 0 && self._audit.destroyed == 1);
-			assert(self._second.isOpen() && ApplicationProbe.liveViews() == 1L);
+			Expect.isTrue(!self._firstChild.isOpen() && self._first.root() == null);
+			Expect.isTrue(!self._button.isOpen() && self._audit.calls == 0 && self._audit.destroyed == 1);
+			Expect.isTrue(self._second.isOpen() && ApplicationProbe.liveViews() == 1L);
 			self._second.setTitle("Surviving native window");
 			ApplicationProbe.closeWindowNamed(AppKitText.nativeValue("Surviving native window"));
-			assert(!self._second.isOpen() && self._secondChild.isOpen());
-			assert(!self._second.isVisible());
+			Expect.isTrue(!self._second.isOpen() && self._secondChild.isOpen());
+			Expect.isTrue(!self._second.isVisible());
 		} else {
 			if (!self.drained(self._second, self._secondChild)) { return; }
-			assert(!self._secondChild.isOpen() && self._second.root() == null);
-			assert(ApplicationProbe.liveViews() == 0L);
+			Expect.isTrue(!self._secondChild.isOpen() && self._second.root() == null);
+			Expect.isTrue(ApplicationProbe.liveViews() == 0L);
 			self._application.requestQuit();
 		}
 		self._step++;
@@ -106,10 +106,10 @@ int main() {
 	button.onAction(CancelledClick(audit), actions);
 	NSTimer.scheduledTimerWithTimeInterval(0.02, true, CloseWindows(application, first, second, firstChild, secondChild, button, audit), timers);
 	application.run();
-	assert(timers.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(actions.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-	assert(!ApplicationProbe.hasDelegate() && ApplicationProbe.liveViews() == 0L);
-	assert(!first.isVisible() && !second.isVisible());
+	Expect.isTrue(timers.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(actions.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(!ApplicationProbe.hasDelegate() && ApplicationProbe.liveViews() == 0L);
+	Expect.isTrue(!first.isVisible() && !second.isVisible());
 	print("native window close drains independently of application quit");
 	return 0;
 }

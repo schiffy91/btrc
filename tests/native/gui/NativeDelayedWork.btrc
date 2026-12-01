@@ -1,7 +1,7 @@
+import Library.Testing.Expect;
 import Library.Interop.Callback;
 import Library.UI.Native;
 
-#include <assert.h>
 #include <string.h>
 
 int delivered = 0;
@@ -15,8 +15,8 @@ class DelayedWork implements IApplicationWork {
 	public DelayedWork(IWindow window, int remaining, double minimumDelay = 0.0) { self._window = window; self._remaining = remaining; self._minimumDelay = minimumDelay; self._elapsed.start(); }
 
 	public void run() {
-		assert(self._window.isOpen());
-		assert((double)self._elapsed.elapsedMillis() >= self._minimumDelay * 1000.0);
+		Expect.isTrue(self._window.isOpen());
+		Expect.isTrue((double)self._elapsed.elapsedMillis() >= self._minimumDelay * 1000.0);
 		delivered++;
 		if (self._remaining < 0) { throw "Expected delayed work failure"; }
 		if (self._remaining > 1) { GUI.postAfter(0.001, DelayedWork(self._window, self._remaining - 1)); }
@@ -24,16 +24,16 @@ class DelayedWork implements IApplicationWork {
 			GUI.requestQuit();
 			bool rejected = false;
 			try { GUI.postAfter(0.0, self); } catch (string error) { rejected = true; }
-			assert(rejected);
+			Expect.isTrue(rejected);
 		}
-		assert(self._window.isOpen());
+		Expect.isTrue(self._window.isOpen());
 	}
 
 	public void __del__() { destroyed++; }
 }
 
 int main(int argc, char** argv) {
-	assert(argc == 2);
+	Expect.isTrue(argc == 2);
 	GUI.initialize(4);
 	var window = GUI.createWindow("Delayed native work", 320.0, 180.0);
 	var root = GUI.createColumn();
@@ -51,9 +51,9 @@ int main(int argc, char** argv) {
 	} else if (strcmp(argv[1], "cancel") == 0) {
 		for (int index = 0; index < 128; index++) {
 			var pending = GUI.postAfter(3600.0, DelayedWork(window, 0));
-			assert(pending.isOpen() && pending.cancel() == CALLBACK_CANCELLATION_COMPLETE);
-			assert(!pending.isOpen() && pending.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
-			assert(destroyed == index + 1 && delivered == 0);
+			Expect.isTrue(pending.isOpen() && pending.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+			Expect.isTrue(!pending.isOpen() && pending.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+			Expect.isTrue(destroyed == index + 1 && delivered == 0);
 		}
 		GUI.postAfter(0.0, DelayedWork(window, 0));
 		expectedDestroyed = 129;
@@ -62,20 +62,20 @@ int main(int argc, char** argv) {
 		for (int index = 0; index < 4; index++) { pending.push(GUI.postAfter(3600.0, DelayedWork(window, 0))); }
 		bool rejected = false;
 		try { GUI.postAfter(0.0, DelayedWork(window, 0)); } catch (string error) { rejected = error == "Application work capacity exceeded"; }
-		assert(rejected && destroyed == 1);
+		Expect.isTrue(rejected && destroyed == 1);
 		rejected = false;
 		try { GUI.post(DelayedWork(window, 0)); } catch (string error) { rejected = error == "Application work capacity exceeded"; }
-		assert(rejected && destroyed == 2);
-		assert(pending.get(0).cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		Expect.isTrue(rejected && destroyed == 2);
+		Expect.isTrue(pending.get(0).cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		GUI.post(DelayedWork(window, 0));
 		expectedDestroyed = 7;
 	} else if (strcmp(argv[1], "invalid") == 0) {
 		for delay in [-0.1, (double)Math.sqrt(-1.0f)] {
 			bool rejected = false;
 			try { GUI.postAfter(delay, DelayedWork(window, 0)); } catch (string error) { rejected = true; }
-			assert(rejected);
+			Expect.isTrue(rejected);
 		}
-		assert(destroyed == 2);
+		Expect.isTrue(destroyed == 2);
 		GUI.postAfter(0.0, DelayedWork(window, 0));
 		expectedDestroyed = 3;
 	} else if (strcmp(argv[1], "quit") == 0 || closeBeforeRun) {
@@ -83,19 +83,19 @@ int main(int argc, char** argv) {
 		if (closeBeforeRun) { expectedDelivered = 0; }
 		else { GUI.post(DelayedWork(window, 0)); expectedDestroyed = 2; }
 	} else {
-		assert(failure);
+		Expect.isTrue(failure);
 		GUI.postAfter(0.0, DelayedWork(window, -1));
 		GUI.postAfter(3600.0, DelayedWork(window, 0));
 		expectedDestroyed = 2;
 	}
-	assert(delivered == 0);
+	Expect.isTrue(delivered == 0);
 	bool failed = false;
 	try { if (closeBeforeRun) { GUI.close(); } else { GUI.run(); } }
-	catch (string error) { assert(failure && error == "Expected delayed work failure"); failed = true; }
-	assert(failed == failure);
-	assert(delivered == expectedDelivered && destroyed == expectedDestroyed);
-	assert(!window.isOpen() && !root.isOpen() && !button.isOpen());
-	if (observed != null) { assert(!observed.isOpen() && observed.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && observed.cancel() == CALLBACK_CANCELLATION_COMPLETE); }
+	catch (string error) { Expect.isTrue(failure && error == "Expected delayed work failure"); failed = true; }
+	Expect.isTrue(failed == failure);
+	Expect.isTrue(delivered == expectedDelivered && destroyed == expectedDestroyed);
+	Expect.isTrue(!window.isOpen() && !root.isOpen() && !button.isOpen());
+	if (observed != null) { Expect.isTrue(!observed.isOpen() && observed.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && observed.cancel() == CALLBACK_CANCELLATION_COMPLETE); }
 	GUI.close();
 	print("native delayed work cancellation, bounded capacity and orderly shutdown");
 	return 0;

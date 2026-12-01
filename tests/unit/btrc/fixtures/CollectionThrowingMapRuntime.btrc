@@ -1,5 +1,6 @@
 
-#include <assert.h>
+
+import Library.Testing.Expect;
 
 int keysDestroyed = 0;
 int valuesDestroyed = 0;
@@ -41,16 +42,16 @@ int main() {
 			caughtKey = error == "map-key-first";
 		}
 
-		assert(caughtKey);
-		assert(values.isEmpty());
-		assert(values.length == 0);
-		assert(keysDestroyed == 1 && valuesDestroyed == 1);
-		assert(trace == 12);
+		Expect.isTrue(caughtKey);
+		Expect.isTrue(values.isEmpty());
+		Expect.isTrue(values.length == 0);
+		Expect.isTrue(keysDestroyed == 1 && valuesDestroyed == 1);
+		Expect.isTrue(trace == 12);
 
 		values.free();
-		assert(keysDestroyed == 1 && valuesDestroyed == 1 && trace == 12);
+		Expect.isTrue(keysDestroyed == 1 && valuesDestroyed == 1 && trace == 12);
 	}
 
-	assert(keysDestroyed == 1 && valuesDestroyed == 1 && trace == 12);
+	Expect.isTrue(keysDestroyed == 1 && valuesDestroyed == 1 && trace == 12);
 	return 0;
 }

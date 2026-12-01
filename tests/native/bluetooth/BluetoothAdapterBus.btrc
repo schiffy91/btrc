@@ -5,13 +5,13 @@
  * involved, so it runs where there is no Bluetooth; the VM check runs the
  * real daemon. */
 
+import Library.Testing.Expect;
 import Library.Hardware.Bluetooth.BluetoothAdapter;
 import Library.Hardware.Bluetooth.BluetoothAddress;
 import Library.Hardware.Bluetooth.BluetoothPairing;
 import Library.System.FileSystem;
 import Library.System.Platform;
 
-#include <assert.h>
 #include <poll.h>
 
 int main() {
@@ -24,26 +24,26 @@ int main() {
 			var missing = BluetoothAdapter.open("hciMissing", window);
 			missing.close();
 		} catch (string error) { refused = error == "No Bluetooth adapter hciMissing (is bluetoothd running?)"; }
-		assert(refused);
+		Expect.isTrue(refused);
 	}
 	BluetoothAdapter adapter = BluetoothAdapter.open("hci0", window);
-	assert(adapter.isOpen() && adapter.address().toString() == "00:AA:01:00:00:23");
-	assert(adapter.alias() == "stand-in" && adapter.setAlias("renamed ✓") && adapter.alias() == "renamed ✓");
-	assert(!adapter.powered() && adapter.setPowered(true) && adapter.powered());
-	assert(!adapter.discoverable() && adapter.setDiscoverable(true, 30) && adapter.discoverable());
+	Expect.isTrue(adapter.isOpen() && adapter.address().toString() == "00:AA:01:00:00:23");
+	Expect.isTrue(adapter.alias() == "stand-in" && adapter.setAlias("renamed ✓") && adapter.alias() == "renamed ✓");
+	Expect.isTrue(!adapter.powered() && adapter.setPowered(true) && adapter.powered());
+	Expect.isTrue(!adapter.discoverable() && adapter.setDiscoverable(true, 30) && adapter.discoverable());
 
 	BluetoothAddress? known = BluetoothAddress.parse("11:22:33:44:55:66");
 	BluetoothAddress? stranger = BluetoothAddress.parse("66:55:44:33:22:11");
 	if (known == null || stranger == null) { return 2; }
 	BluetoothAddress peer = known;
 	BluetoothAddress other = stranger;
-	assert(adapter.bonded(peer) && !adapter.connected(peer));
+	Expect.isTrue(adapter.bonded(peer) && !adapter.connected(peer));
 	/* The daemon has no such device: the error reply reads as false. */
-	assert(!adapter.bonded(other));
+	Expect.isTrue(!adapter.bonded(other));
 
-	assert(adapter.publish("00001124-0000-1000-8000-00805f9b34fb", "<record><attribute id=\"0x0001\"/></record>"));
+	Expect.isTrue(adapter.publish("00001124-0000-1000-8000-00805f9b34fb", "<record><attribute id=\"0x0001\"/></record>"));
 	window.open(60);
-	assert(adapter.allowPairing(true) && adapter.pairable());
+	Expect.isTrue(adapter.allowPairing(true) && adapter.pairable());
 
 	/* The daemon asks its questions now; they are answered until the test is done asking. */
 	string done = Environment.get("BTRC_TEST_DONE", "");
@@ -52,17 +52,17 @@ int main() {
 	long long deadline = MonotonicClock.deadlineAfter(30000LL);
 	while (!FileSystem.isFile(done) && MonotonicClock.before(deadline)) {
 		struct pollfd waiting[1];
-		assert(adapter.watch(waiting, 1) == 1 && waiting[0].fd >= 0);
+		Expect.isTrue(adapter.watch(waiting, 1) == 1 && waiting[0].fd >= 0);
 		poll(waiting, (nfds_t)1, 20);
-		assert(adapter.step());
+		Expect.isTrue(adapter.step());
 	}
-	assert(FileSystem.isFile(done));
+	Expect.isTrue(FileSystem.isFile(done));
 
-	assert(adapter.forget(peer) && !adapter.forget(other));
-	assert(adapter.allowPairing(false) && !adapter.pairable());
+	Expect.isTrue(adapter.forget(peer) && !adapter.forget(other));
+	Expect.isTrue(adapter.allowPairing(false) && !adapter.pairable());
 	adapter.close();
 	adapter.close();
-	assert(!adapter.isOpen() && !adapter.step() && adapter.alias().isEmpty() && !adapter.setPowered(false));
+	Expect.isTrue(!adapter.isOpen() && !adapter.step() && adapter.alias().isEmpty() && !adapter.setPowered(false));
 	print("PASS: the adapter's conversation with the Bluetooth daemon");
 	return 0;
 }

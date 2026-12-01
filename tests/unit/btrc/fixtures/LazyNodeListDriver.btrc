@@ -1,6 +1,7 @@
 
+import Library.Testing.Expect;
+
 #include "../../../../src/compiler/btrc/generated/ast/Node.btrc"
-#include <assert.h>
 
 /* Drives the generated node's lazy list storage. With no argument it checks
  * correct use and prints "ok". With an argument it mutates a list that a
@@ -11,22 +12,22 @@ int main(int argc, char** argv) {
 	Node second = Node();
 
 	/* Unwritten fields read as empty and allocate nothing. */
-	assert(first.args().length == 0);
-	assert(first.argsStorage == null);
-	assert(first.names().length == 0);
-	assert(first.namesStorage == null);
+	Expect.isTrue(first.args().length == 0);
+	Expect.isTrue(first.argsStorage == null);
+	Expect.isTrue(first.names().length == 0);
+	Expect.isTrue(first.namesStorage == null);
 
 	/* A write allocates on the written node only. */
 	first.argsMut().push(second);
 	first.argsMut().push(second);
 	first.namesMut().push("a");
-	assert(first.args().length == 2);
-	assert(first.names().length == 1);
-	assert(first.argsStorage != null);
-	assert(second.args().length == 0);
-	assert(second.names().length == 0);
-	assert(second.argsStorage == null);
-	assert(second.namesStorage == null);
+	Expect.isTrue(first.args().length == 2);
+	Expect.isTrue(first.names().length == 1);
+	Expect.isTrue(first.argsStorage != null);
+	Expect.isTrue(second.args().length == 0);
+	Expect.isTrue(second.names().length == 0);
+	Expect.isTrue(second.argsStorage == null);
+	Expect.isTrue(second.namesStorage == null);
 
 	if (argc > 1 && argv[1] != NULL) {
 		second.values().push(first);
