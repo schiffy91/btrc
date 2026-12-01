@@ -1,0 +1,7 @@
+import Library.UI.Native.Tray.ITray;
+import Library.UI.Native.Tray.TrayModel;
+import Library.UI.Native.Tray.Windows.WindowsTray;
+
+class TrayProvider {
+	class ITray create(Tray model) { return WindowsTray(model); }
+}

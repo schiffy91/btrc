@@ -1,5 +1,6 @@
 //! Owns a native content tree and reports window state. Close handlers can defer a request while saving a document.
 
+import Library.Core.Collections.Vector;
 import Library.Interop.Callback;
 import Library.UI.Native.IView;
 import Library.UI.Native.App;
@@ -54,6 +55,10 @@ class WindowState {
 	public double height;
 	/// Physical pixels per logical unit in the window.
 	public double backingScale;
+	/// Display refresh rate in millihertz (for example 60000 or 120000), or 0 when unknown.
+	public int refreshRateMillihertz;
+	/// Platform display identifier for screen-change tracking, or 0 when unknown.
+	public long long displayId;
 	/// Visibility requested by application code.
 	public bool requestedVisible;
 	/// Visibility reported by the native window provider.
@@ -109,6 +114,8 @@ interface IWindow {
 	WindowState state();
 	/// Registers a scoped receiver for subsequent window state snapshots.
 	ICallbackRegistration onStateChanged(IWindowStateHandler handler, CallbackScope owner);
+	/// Subscribes to display changes affecting this window (screen move, backing scale, or refresh rate).
+	ICallbackRegistration onScreenChanged(IWindowScreenHandler handler, CallbackScope owner);
 	/// Reports whether the underlying native resource remains open.
 	bool isOpen();
 	/// Title shown to the user.
@@ -140,6 +147,8 @@ interface IWindow {
 	bool isFocused();
 	/// Presents a native alert associated with this window.
 	void showAlert(string title, string message);
+	/// Shows a modal confirmation dialog with labeled buttons and returns the 0-based chosen button index, or -1 if dismissed.
+	int confirm(string title, string message, Vector<string> buttons);
 	/// Registers a scoped receiver for keyboard input.
 	ICallbackRegistration onKey(IWindowKeyHandler handler, CallbackScope owner);
 	/// Begins teardown of the window and its registrations.
@@ -149,6 +158,12 @@ interface IWindow {
 }
 
 /// Receives a fresh snapshot when native window state changes.
+/// Receives display updates when a window moves across screens or display properties change.
+interface IWindowScreenHandler {
+	/// Delivers the updated window state snapshot.
+	void screenChanged(WindowState state);
+}
+
 interface IWindowStateHandler {
 	/// Receives a new window state snapshot.
 	void stateChanged(WindowState state);

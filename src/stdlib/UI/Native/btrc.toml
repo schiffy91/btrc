@@ -79,13 +79,13 @@ symbols = [
 	"btrcShimTicksNS", "btrcShimWindowCreate", "btrcShimWindowDestroy", "btrcShimWindowId", "btrcShimWindowShow", "btrcShimWindowHide",
 	"btrcShimWindowIsHidden", "btrcShimWindowIsMinimized", "btrcShimWindowSetTitle", "btrcShimWindowSetSize", "btrcShimWindowSetMinimumSize",
 	"btrcShimWindowWidth", "btrcShimWindowHeight", "btrcShimWindowPixelWidth", "btrcShimWindowPixelHeight", "btrcShimWindowPixelDensity",
-	"btrcShimWindowSetCursor", "btrcShimWindowShowMessage", "btrcShimWindowSupportsSoftware", "btrcShimWindowShowsPictures", "btrcShimWindowShowPicture", "btrcShimWindowStartTextInput",
+	"btrcShimWindowRefreshRateMillihertz", "btrcShimWindowDisplayId", "btrcShimWindowSetCursor", "btrcShimWindowSetPixelCursor", "btrcShimWindowShowMessage", "btrcShimWindowConfirm", "btrcShimWindowSetExtendedDynamicRange", "btrcShimWindowCurrentEdrHeadroom", "btrcShimWindowPotentialEdrHeadroom", "btrcShimWindowSupportsSoftware", "btrcShimWindowShowsPictures", "btrcShimWindowShowPicture", "btrcShimWindowStartTextInput",
 	"btrcShimWindowStopTextInput", "btrcShimWindowTextInputActive", "btrcShimWindowClearComposition", "btrcShimWindowSetTextInputArea",
 	"btrcShimModState", "btrcShimSetClipboardText", "btrcShimHasClipboardText", "btrcShimRasterizeText", "btrcShimFreePixels",
 	"btrcShimGetClipboardText", "btrcShimFree", "btrcShimPollEvent", "btrcShimWaitEvent", "btrcShimPushWake", "btrcShimFolderDialogOpen",
 	"btrcShimFolderDialogState", "btrcShimFolderDialogPath", "btrcShimFolderDialogRelease", "btrcShimFileDialogOpen", "btrcShimFileDialogState", "btrcShimFileDialogPathCount", "btrcShimFileDialogPathAt", "btrcShimFileDialogRelease", "BTRC_SHIM_EVENT_NONE", "BTRC_SHIM_EVENT_QUIT",
 	"BTRC_SHIM_EVENT_USER", "BTRC_SHIM_EVENT_WINDOW_SHOWN", "BTRC_SHIM_EVENT_WINDOW_HIDDEN", "BTRC_SHIM_EVENT_WINDOW_EXPOSED",
-	"BTRC_SHIM_EVENT_WINDOW_RESIZED", "BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED", "BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED",
+	"BTRC_SHIM_EVENT_WINDOW_RESIZED", "BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED", "BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED", "BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED",
 	"BTRC_SHIM_EVENT_WINDOW_MINIMIZED", "BTRC_SHIM_EVENT_WINDOW_RESTORED", "BTRC_SHIM_EVENT_WINDOW_MOUSE_ENTER", "BTRC_SHIM_EVENT_WINDOW_MOUSE_LEAVE",
 	"BTRC_SHIM_EVENT_WINDOW_FOCUS_GAINED", "BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST", "BTRC_SHIM_EVENT_WINDOW_CLOSE_REQUESTED", "BTRC_SHIM_EVENT_KEY_DOWN",
 	"BTRC_SHIM_EVENT_KEY_UP", "BTRC_SHIM_EVENT_TEXT_EDITING", "BTRC_SHIM_EVENT_TEXT_INPUT", "BTRC_SHIM_EVENT_MOUSE_MOTION",
@@ -613,7 +613,7 @@ module = "MacOS.MacOSView"
 header = "MacOS/AppKit.h"
 language = "objective-c"
 standard = "c11"
-symbols = ["+[NSThread isMainThread]", "+[NSView new]", "-[NSView frame]", "-[NSView setFrame:]", "-[NSView superview]", "-[NSView bounds]", "-[NSView isFlipped]", "-[NSView setHidden:]", "-[NSView isHidden]", "-[NSView fittingSize]", "-[NSView isDescendantOf:]", "-[NSView addSubview:positioned:relativeTo:]", "NSWindowAbove", "NSWindowBelow", "-[NSView removeFromSuperview]"]
+symbols = ["+[NSThread isMainThread]", "+[NSView new]", "-[NSView frame]", "-[NSView setFrame:]", "-[NSView superview]", "-[NSView bounds]", "-[NSView isFlipped]", "-[NSView setHidden:]", "-[NSView isHidden]", "-[NSView fittingSize]", "-[NSView isDescendantOf:]", "-[NSView addSubview:positioned:relativeTo:]", "NSWindowAbove", "NSWindowBelow", "-[NSView removeFromSuperview]", "-[NSView btrcSetCursorKind:]", "-[NSView btrcSetPixelCursor:width:height:hotX:hotY:]"]
 os = ["macos"]
 
 [[native.bindings]]
@@ -841,7 +841,7 @@ header = "MacOS/AppKit.h"
 language = "objective-c"
 standard = "c11"
 symbols = [
-	"-[NSWindow isMiniaturized]", "-[NSWindow backingScaleFactor]", "-[NSWindow occlusionState]", "NSWindowOcclusionStateVisible",
+	"-[NSWindow isMiniaturized]", "-[NSWindow backingScaleFactor]", "-[NSWindow btrcRefreshRateMillihertz]", "-[NSWindow btrcDisplayId]", "-[NSWindow occlusionState]", "NSWindowOcclusionStateVisible",
 	"-[NSWindowDelegate windowDidResize:]", "-[NSWindowDelegate windowDidBecomeKey:]", "-[NSWindowDelegate windowDidResignKey:]", "-[NSWindowDelegate windowDidMiniaturize:]", "-[NSWindowDelegate windowDidDeminiaturize:]", "-[NSWindowDelegate windowDidChangeBackingProperties:]", "-[NSWindowDelegate windowDidChangeOcclusionState:]", "-[NSWindowDelegate windowDidChangeScreen:]",
 	"+[NSThread isMainThread]", "+[NSWindow new]", "-[NSWindow setReleasedWhenClosed:]",
 	"-[NSWindow setDelegate:]", "-[NSWindow delegate]", "-[NSWindowDelegate windowShouldClose:]", "-[NSWindowDelegate windowWillClose:]", "-[NSWindow endEditingFor:]",
@@ -955,6 +955,13 @@ os = ["macos"]
 [[native.sources]]
 modules = ["MacOS.MetalLayer"]
 path = "MacOS/MetalLayerEDR.m"
+language = "objective-c"
+standard = "c11"
+os = ["macos"]
+
+[[native.sources]]
+modules = ["MacOS.MacOSWindow", "MacOS.MacOSView", "MacOS.MacOSContainer"]
+path = "MacOS/AppKitDisplay.m"
 language = "objective-c"
 standard = "c11"
 os = ["macos"]

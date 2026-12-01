@@ -1,9 +1,37 @@
 //! Common geometry, eligibility, input registration and teardown for native views.
 
 import Library.Interop.Callback;
+import Library.Media.Image;
 import Library.UI.Native.App;
 
 /// Describes whether the native window can currently expose its content.
+/// Standard pointer cursor shapes selectable per view.
+enum ViewCursorKind {
+	VIEW_CURSOR_DEFAULT,
+	VIEW_CURSOR_TEXT,
+	VIEW_CURSOR_POINTER,
+	VIEW_CURSOR_CROSSHAIR,
+	VIEW_CURSOR_RESIZE_EW,
+	VIEW_CURSOR_RESIZE_NS
+};
+
+/// Custom RGBA pixel cursor with hotspot coordinates in image pixels.
+class CursorImage {
+	/// Straight-alpha RGBA8888 cursor image.
+	public Image image;
+	/// Horizontal hotspot offset from the image's left edge in pixels.
+	public int hotX;
+	/// Vertical hotspot offset from the image's top edge in pixels.
+	public int hotY;
+
+	/// Builds a pixel cursor descriptor with the given hotspot.
+	public CursorImage(Image image, int hotX = 0, int hotY = 0) {
+		self.image = image;
+		self.hotX = hotX;
+		self.hotY = hotY;
+	}
+}
+
 enum WindowExposure {
 	WINDOW_EXPOSURE_EXPOSED,
 	WINDOW_EXPOSURE_NOT_EXPOSED,
@@ -118,6 +146,10 @@ interface IView {
 	bool isVisible();
 	/// Sets the view's locally requested visibility.
 	void setVisible(bool visible);
+	/// Selects a standard pointer cursor shape for this view.
+	void setCursor(ViewCursorKind kind);
+	/// Installs a per-view RGBA pixel cursor (or clears back to the system cursor when null); returns false when the platform forbids arbitrary bitmap cursors.
+	bool setPixelCursor(CursorImage? image);
 	/// Registers a scoped handler for view-local pointer events.
 	ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner);
 	/// Registers a scoped handler for native wheel or trackpad scrolling.

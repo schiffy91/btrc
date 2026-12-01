@@ -458,7 +458,79 @@ int btrcShimWindowPixelHeight(BtrcShimWindow* window) {
 
 double btrcShimWindowPixelDensity(BtrcShimWindow* window) { (void)window; return btrcAndroidDensity(); }
 
-void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor) { (void)window; (void)cursor; }
+int btrcShimWindowRefreshRateMillihertz(BtrcShimWindow* window) {
+	if (!btrcAndroidShim) { return 60000; }
+	BTRC_ANDROID_CALL(env, "windowRefreshRateMillihertz", "(I)I");
+	jint mhz = (*env)->CallStaticIntMethod(env, btrcAndroidShim, method, (jint)(window ? window->id : 0u));
+	BTRC_ANDROID_DONE(env);
+	return mhz > 0 ? (int)mhz : 60000;
+}
+
+long long btrcShimWindowDisplayId(BtrcShimWindow* window) {
+	if (!btrcAndroidShim) { return 0; }
+	BTRC_ANDROID_CALL(env, "windowDisplayId", "(I)J");
+	jlong did = (*env)->CallStaticLongMethod(env, btrcAndroidShim, method, (jint)(window ? window->id : 0u));
+	BTRC_ANDROID_DONE(env);
+	return (long long)did;
+}
+
+void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor) {
+	if (!btrcAndroidShim || !window) { return; }
+	BTRC_ANDROID_CALL(env, "windowSetCursor", "(II)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)window->id, (jint)cursor);
+	BTRC_ANDROID_DONE(env);
+}
+
+bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY) {
+	if (!btrcAndroidShim || !window) { return false; }
+	BTRC_ANDROID_CALL(env, "windowSetPixelCursor", "(I[BIIII)Z");
+	jbyteArray arr = NULL;
+	if (rgba != NULL && width > 0 && height > 0 && width <= 256 && height <= 256) {
+		jsize bytes = (jsize)((size_t)width * (size_t)height * 4u);
+		arr = (*env)->NewByteArray(env, bytes);
+		if (arr != NULL) {
+			(*env)->SetByteArrayRegion(env, arr, 0, bytes, (const jbyte*)rgba);
+		}
+	}
+	jboolean ok = (*env)->CallStaticBooleanMethod(env, btrcAndroidShim, method, (jint)window->id, arr, (jint)width, (jint)height, (jint)hotX, (jint)hotY);
+	if (arr != NULL) { (*env)->DeleteLocalRef(env, arr); }
+	BTRC_ANDROID_DONE(env);
+	return ok == JNI_TRUE;
+}
+
+int btrcShimWindowConfirm(BtrcShimWindow* window, const char* title, const char* message, const char* packedButtons, int count) {
+	(void)window;
+	if (!btrcAndroidShim) { return -1; }
+	BTRC_ANDROID_CALL(env, "windowConfirm", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)I");
+	jint chosen = (*env)->CallStaticIntMethod(env, btrcAndroidShim, method,
+		btrcAndroidString(env, title), btrcAndroidString(env, message),
+		btrcAndroidString(env, packedButtons), (jint)count);
+	BTRC_ANDROID_DONE(env);
+	return (int)chosen;
+}
+
+void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow* window, bool enabled) {
+	if (!btrcAndroidShim) { return; }
+	BTRC_ANDROID_CALL(env, "windowSetExtendedDynamicRange", "(IZ)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)(window ? window->id : 0u), enabled ? JNI_TRUE : JNI_FALSE);
+	BTRC_ANDROID_DONE(env);
+}
+
+double btrcShimWindowCurrentEdrHeadroom(BtrcShimWindow* window) {
+	if (!btrcAndroidShim) { return 1.0; }
+	BTRC_ANDROID_CALL(env, "windowCurrentEdrHeadroom", "(I)D");
+	jdouble v = (*env)->CallStaticDoubleMethod(env, btrcAndroidShim, method, (jint)(window ? window->id : 0u));
+	BTRC_ANDROID_DONE(env);
+	return v >= 1.0 ? (double)v : 1.0;
+}
+
+double btrcShimWindowPotentialEdrHeadroom(BtrcShimWindow* window) {
+	if (!btrcAndroidShim) { return 1.0; }
+	BTRC_ANDROID_CALL(env, "windowPotentialEdrHeadroom", "(I)D");
+	jdouble v = (*env)->CallStaticDoubleMethod(env, btrcAndroidShim, method, (jint)(window ? window->id : 0u));
+	BTRC_ANDROID_DONE(env);
+	return v >= 1.0 ? (double)v : 1.0;
+}
 
 void btrcShimWindowShowMessage(BtrcShimWindow* window, const char* title, const char* message) {
 	(void)window;

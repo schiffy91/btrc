@@ -108,7 +108,15 @@ bool btrcShimWindowShow(BtrcShimWindow *w) { btrcWaylandAccessibilityChanged(); 
 bool btrcShimWindowHide(BtrcShimWindow *w) { btrcWaylandAccessibilityChanged(); return btrcWaylandWindowHide(w->native); }
 bool btrcShimWindowIsHidden(BtrcShimWindow *w) { return !w->native->visible; }
 bool btrcShimWindowIsMinimized(BtrcShimWindow *w) { return w->native->suspended; }
+int btrcShimWindowRefreshRateMillihertz(BtrcShimWindow *w) { return btrcWaylandWindowRefreshRateMillihertz(w ? w->native : NULL); }
+long long btrcShimWindowDisplayId(BtrcShimWindow *w) { return btrcWaylandWindowDisplayId(w ? w->native : NULL); }
 void btrcShimWindowSetCursor(BtrcShimWindow *w, int kind) { btrcWaylandWindowCursor(w->native, kind); }
+bool btrcShimWindowSetPixelCursor(BtrcShimWindow *w, const unsigned char *rgba, int width, int height, int hotX, int hotY) {
+    return btrcWaylandWindowPixelCursor(w ? w->native : NULL, rgba, width, height, hotX, hotY);
+}
+void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow *w, bool enabled) { btrcWaylandWindowSetEdr(w ? w->native : NULL, enabled); }
+double btrcShimWindowCurrentEdrHeadroom(BtrcShimWindow *w) { return btrcWaylandWindowCurrentEdrHeadroom(w ? w->native : NULL); }
+double btrcShimWindowPotentialEdrHeadroom(BtrcShimWindow *w) { return btrcWaylandWindowPotentialEdrHeadroom(w ? w->native : NULL); }
 void btrcShimWindowSetTitle(BtrcShimWindow *w, const char *title) { btrcWaylandAccessibilityChanged(); btrcWaylandWindowTitle(w->native, title); }
 void btrcShimWindowSetSize(BtrcShimWindow *w, int width, int height) { btrcWaylandWindowResize(w->native, width, height); }
 void btrcShimWindowSetMinimumSize(BtrcShimWindow *w, int width, int height) { btrcWaylandWindowMinimum(w->native, width, height); }
@@ -168,6 +176,10 @@ int btrcShimPollEvent(BtrcShimEvent *out) { return btrcShimWaitEvent(out, 0); }
 
 void btrcShimWindowShowMessage(BtrcShimWindow *window, const char *title, const char *message) {
     (void)btrcWaylandShowAlert(window, title, message);
+}
+
+int btrcShimWindowConfirm(BtrcShimWindow *window, const char *title, const char *message, const char *packedButtons, int count) {
+    return btrcWaylandShowConfirm(window, title, message, packedButtons, count);
 }
 
 /* Directory selection on Linux uses org.freedesktop.portal.FileChooser via

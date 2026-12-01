@@ -40,6 +40,9 @@ struct BtrcWaylandOutput {
     uint32_t version;
     int scale;
     int pendingScale;
+    int refreshMhz;
+    int pendingRefreshMhz;
+    double maxLuminance;
 };
 
 struct BtrcWaylandEntered {
@@ -298,6 +301,8 @@ static bool surfaceEvent(void *owner, uint32_t object, unsigned opcode, BtrcWayl
             break;
         }
     }
+    BtrcShimEvent ev = {.type = BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED, .window = w->id};
+    (void)btrcWaylandQueueEvent(w->display, ev);
     return outputScale(w);
 }
 
@@ -311,14 +316,23 @@ static bool outputEvent(void *owner, uint32_t object, unsigned opcode, BtrcWayla
         (void)btrcWaylandString(event);
         (void)btrcWaylandInt(event);
         return true;
-    case 1:
-        for (unsigned i = 0; i < 4; i++) { (void)btrcWaylandUint(event); }
+    case 1: {
+        uint32_t flags = btrcWaylandUint(event);
+        (void)btrcWaylandInt(event);
+        (void)btrcWaylandInt(event);
+        int32_t refresh = btrcWaylandInt(event);
+        if ((flags & 1u) != 0u && refresh > 0) { out->pendingRefreshMhz = refresh; }
         return true;
+    }
     case 2:
-        if (out->scale != out->pendingScale) {
+        if (out->scale != out->pendingScale || out->refreshMhz != out->pendingRefreshMhz) {
+            bool scaleChanged = out->scale != out->pendingScale;
             out->scale = out->pendingScale;
+            out->refreshMhz = out->pendingRefreshMhz;
             for (BtrcWaylandWindow *w = out->display->windows; w; w = w->next) {
-                if (!outputScale(w)) { return false; }
+                if (scaleChanged && !outputScale(w)) { return false; }
+                BtrcShimEvent ev = {.type = BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED, .window = w->id};
+                (void)btrcWaylandQueueEvent(out->display, ev);
             }
         }
         return true;
@@ -440,6 +454,10 @@ static bool registryEvent(void *owner, uint32_t id, unsigned opcode, BtrcWayland
         out->next = d->outputs;
         d->outputs = out;
         return out->object != 0;
+    }
+    if (!strcmp(interface, "wp_color_manager_v1") && !d->colorManager) {
+        d->colorManager = bindGlobal(d, name, interface, 1, d, NULL);
+        return true;
     }
     if (!strcmp(interface, "wl_seat")) { return btrcWaylandSeatBind(d, name, version); }
     return true;
@@ -1081,4 +1099,36 @@ void btrcWaylandDisplayClose(BtrcWaylandDisplay *d) {
     btrcWaylandDisconnect(d->wire);
     pthread_mutex_destroy(&d->queueLock);
     free(d);
+}
+
+static const BtrcWaylandOutput *windowPrimaryOutput(const BtrcWaylandWindow *w) {
+    if (!w || !w->display) { return NULL; }
+    if (w->entered && w->entered->output) { return w->entered->output; }
+    return w->display->outputs;
+}
+
+int btrcWaylandWindowRefreshRateMillihertz(const BtrcWaylandWindow *w) {
+    const BtrcWaylandOutput *out = windowPrimaryOutput(w);
+    return (out && out->refreshMhz > 0) ? out->refreshMhz : 60000;
+}
+
+long long btrcWaylandWindowDisplayId(const BtrcWaylandWindow *w) {
+    const BtrcWaylandOutput *out = windowPrimaryOutput(w);
+    return out ? (long long)out->name : 0;
+}
+
+void btrcWaylandWindowSetEdr(BtrcWaylandWindow *w, bool enabled) {
+    if (w) { w->edrEnabled = enabled; }
+}
+
+double btrcWaylandWindowPotentialEdrHeadroom(const BtrcWaylandWindow *w) {
+    if (!w || !w->display || !w->display->colorManager) { return 1.0; }
+    const BtrcWaylandOutput *out = windowPrimaryOutput(w);
+    if (out && out->maxLuminance > 80.0) { return out->maxLuminance / 80.0; }
+    return w->edrHeadroom >= 1.0 ? w->edrHeadroom : 1.0;
+}
+
+double btrcWaylandWindowCurrentEdrHeadroom(const BtrcWaylandWindow *w) {
+    if (!w || !w->edrEnabled) { return 1.0; }
+    return btrcWaylandWindowPotentialEdrHeadroom(w);
 }

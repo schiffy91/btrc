@@ -1,6 +1,5 @@
-//! Creates desktop tray icons with the macOS AppKit or Linux status-notifier provider.
+//! Creates desktop tray icons with the macOS AppKit, Linux status-notifier, or Windows notification-area provider.
 //!
-//! @platform windows unsupported No Windows tray provider is registered.
 //! @platform ios unsupported The package has no iOS status-item provider.
 //! @platform android unsupported The package has no Android notification-area provider.
 

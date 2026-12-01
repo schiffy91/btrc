@@ -209,7 +209,7 @@ class ArcElisionPass:
         if fn.body is None:
             return False
         for node in _walk_nodes(fn.body):
-            if isinstance(node, IRCall) and node.callee.startswith(_TRY_RETAIN_PREFIX):
+            if isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee.startswith(_TRY_RETAIN_PREFIX):
                 return True
         return False
 
@@ -262,7 +262,7 @@ class ArcElisionPass:
                     if isinstance(tgt, (IRDeref, IRIndex)):
                         return True
                 elif isinstance(node, IRCall):
-                    if summary.call_may_modify_field(node.callee, field_name):
+                    if (not isinstance(node.callee, str) or (not isinstance(node.callee, str) or summary.call_may_modify_field(node.callee, field_name))):
                         return True
         return False
 

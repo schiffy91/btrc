@@ -153,6 +153,8 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 	public void cancelPointerCapture() { self._view.cancelPointerCapture(); }
 
 	public void setVisible(bool visible) { self._view.setVisible(visible); }
+	public void setCursor(ViewCursorKind kind) { self._view.setCursor(kind); }
+	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
 
 	public CallbackCancellation pollClose() {
 		if (!NSThread.isMainThread()) { throw "Native sliders require the main thread"; }

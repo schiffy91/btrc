@@ -2,6 +2,9 @@ package dev.btrc.shim;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.view.PointerIcon;
+import android.view.Display;
+import android.content.pm.ActivityInfo;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -687,6 +690,168 @@ public final class Shim {
                 return window != null && window.findFocus() instanceof EditText;
             }
         });
+    }
+
+
+    private static volatile boolean edrEnabled = false;
+
+    private static Display activeDisplay() {
+        Activity act = currentActivity;
+        if (act == null) { return null; }
+        if (Build.VERSION.SDK_INT >= 30) {
+            Display d = act.getDisplay();
+            if (d != null) { return d; }
+        }
+        return act.getWindowManager() != null ? act.getWindowManager().getDefaultDisplay() : null;
+    }
+
+    static int windowRefreshRateMillihertz(final int id) {
+        Display d = activeDisplay();
+        if (d == null) { return 60000; }
+        float hz = d.getRefreshRate();
+        return hz > 1.0f ? Math.round(hz * 1000.0f) : 60000;
+    }
+
+    static long windowDisplayId(final int id) {
+        Display d = activeDisplay();
+        return d != null ? (long)d.getDisplayId() : 0L;
+    }
+
+    static void windowSetCursor(final int id, final int kind) {
+        if (Build.VERSION.SDK_INT < 24) { return; }
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                Window w = windows.get(id);
+                Activity act = currentActivity;
+                if (w == null || act == null) { return; }
+                int iconType = PointerIcon.TYPE_ARROW;
+                switch (kind) {
+                case 1: iconType = PointerIcon.TYPE_TEXT; break;
+                case 2: iconType = PointerIcon.TYPE_HAND; break;
+                case 3: iconType = PointerIcon.TYPE_CROSSHAIR; break;
+                case 4: iconType = PointerIcon.TYPE_HORIZONTAL_DOUBLE_ARROW; break;
+                case 5: iconType = PointerIcon.TYPE_VERTICAL_DOUBLE_ARROW; break;
+                default: iconType = PointerIcon.TYPE_ARROW; break;
+                }
+                w.setPointerIcon(PointerIcon.getSystemIcon(act, iconType));
+            }
+        });
+    }
+
+    static boolean windowSetPixelCursor(final int id, final byte[] rgba, final int width, final int height, final int hotX, final int hotY) {
+        if (Build.VERSION.SDK_INT < 24) { return false; }
+        final boolean[] ok = new boolean[] { false };
+        final CountDownLatch done = new CountDownLatch(1);
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Window w = windows.get(id);
+                    Activity act = currentActivity;
+                    if (w == null || act == null) { return; }
+                    if (rgba == null || width <= 0 || height <= 0) {
+                        w.setPointerIcon(PointerIcon.getSystemIcon(act, PointerIcon.TYPE_ARROW));
+                        ok[0] = true;
+                        return;
+                    }
+                    int[] argb = new int[width * height];
+                    for (int i = 0; i < argb.length; i++) {
+                        int r = rgba[i * 4] & 0xFF;
+                        int g = rgba[i * 4 + 1] & 0xFF;
+                        int b = rgba[i * 4 + 2] & 0xFF;
+                        int a = rgba[i * 4 + 3] & 0xFF;
+                        argb[i] = (a << 24) | (r << 16) | (g << 8) | b;
+                    }
+                    Bitmap bmp = Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888);
+                    float hx = Math.max(0, Math.min(width - 1, hotX));
+                    float hy = Math.max(0, Math.min(height - 1, hotY));
+                    w.setPointerIcon(PointerIcon.create(bmp, hx, hy));
+                    ok[0] = true;
+                } finally {
+                    done.countDown();
+                }
+            }
+        });
+        try { done.await(); } catch (InterruptedException ignored) {}
+        return ok[0];
+    }
+
+    static int windowConfirm(final String title, final String message, final String packedButtons, final int count) {
+        final int[] chosen = new int[] { -1 };
+        final CountDownLatch dismissed = new CountDownLatch(1);
+        final String[] labels = (packedButtons != null && count > 0) ? packedButtons.split("\u001f", -1) : new String[] { "OK" };
+        final int n = Math.min(labels.length, Math.max(1, count));
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                AlertDialog.Builder b = new AlertDialog.Builder(themed()).setTitle(title).setMessage(message);
+                if (n <= 3) {
+                    b.setPositiveButton(labels[0], new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d, int w) { chosen[0] = 0; }
+                    });
+                    if (n >= 2) {
+                        b.setNegativeButton(labels[1], new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) { chosen[0] = 1; }
+                        });
+                    }
+                    if (n >= 3) {
+                        b.setNeutralButton(labels[2], new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) { chosen[0] = 2; }
+                        });
+                    }
+                } else {
+                    String[] items = new String[n];
+                    System.arraycopy(labels, 0, items, 0, n);
+                    b.setItems(items, new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d, int which) { chosen[0] = which; }
+                    });
+                }
+                b.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                    @Override public void onDismiss(DialogInterface dialog) { dismissed.countDown(); }
+                }).show();
+            }
+        });
+        try { dismissed.await(); } catch (InterruptedException ignored) {}
+        return chosen[0];
+    }
+
+    static void windowSetExtendedDynamicRange(final int id, final boolean enabled) {
+        edrEnabled = enabled;
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                Activity act = currentActivity;
+                if (act != null && act.getWindow() != null && Build.VERSION.SDK_INT >= 34) {
+                    act.getWindow().setColorMode(enabled ? ActivityInfo.COLOR_MODE_HDR : ActivityInfo.COLOR_MODE_DEFAULT);
+                }
+            }
+        });
+    }
+
+    static double windowPotentialEdrHeadroom(final int id) {
+        Display d = activeDisplay();
+        if (d == null) { return 1.0; }
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                Object r = Display.class.getMethod("getHdrSdrRatio").invoke(d);
+                if (r instanceof Float) {
+                    double v = ((Float)r).doubleValue();
+                    if (v >= 1.0) { return v; }
+                }
+            } catch (Throwable ignored) {}
+        }
+        if (Build.VERSION.SDK_INT >= 24) {
+            Display.HdrCapabilities caps = d.getHdrCapabilities();
+            if (caps != null && caps.getDesiredMaxLuminance() > 80.0f) {
+                return Math.max(1.0, (double)caps.getDesiredMaxLuminance() / 80.0);
+            }
+        }
+        return 1.0;
+    }
+
+    static double windowCurrentEdrHeadroom(final int id) {
+        return edrEnabled ? windowPotentialEdrHeadroom(id) : 1.0;
     }
 
     /** A modal message with one button; returns when it is dismissed. */

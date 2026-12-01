@@ -350,13 +350,45 @@ void btrcWaylandUpdateTextInputs(BtrcWaylandWindow *w, bool reset) {
 }
 
 void btrcWaylandWindowCursor(BtrcWaylandWindow *w, int kind) {
-    if (kind == w->cursor) { return; }
+    if (!w->customCursor && kind == w->cursor) { return; }
+    if (w->customCursorBuffer) {
+        btrcWaylandCursorDestroyBuffer(w->display, w->customCursorBuffer);
+        w->customCursorBuffer = 0;
+    }
+    w->customCursor = false;
     w->cursor = kind;
     for (BtrcWaylandSeat *s = w->display->seats; s; s = s->next) {
         if (s->pointerFocus == w && !btrcWaylandCursorApply(w->display, &s->cursor, s->pointer, s->pointerSerial, kind)) {
             w->display->failed = true;
         }
     }
+}
+
+bool btrcWaylandWindowPixelCursor(BtrcWaylandWindow *w, const unsigned char *rgba, int width, int height, int hotX, int hotY) {
+    if (!w) { return false; }
+    if (w->customCursorBuffer) {
+        btrcWaylandCursorDestroyBuffer(w->display, w->customCursorBuffer);
+        w->customCursorBuffer = 0;
+    }
+    if (!rgba || width <= 0 || height <= 0) {
+        w->customCursor = false;
+        btrcWaylandWindowCursor(w, w->cursor);
+        return true;
+    }
+    uint32_t buf = btrcWaylandCursorCreatePixelBuffer(w->display, rgba, width, height);
+    if (!buf) { return false; }
+    w->customCursor = true;
+    w->customCursorBuffer = buf;
+    w->customCursorWidth = width;
+    w->customCursorHeight = height;
+    w->customCursorHotX = hotX;
+    w->customCursorHotY = hotY;
+    for (BtrcWaylandSeat *s = w->display->seats; s; s = s->next) {
+        if (s->pointerFocus == w && !btrcWaylandCursorApplyBuffer(w->display, &s->cursor, s->pointer, s->pointerSerial, buf, width, height, hotX, hotY)) {
+            w->display->failed = true;
+        }
+    }
+    return true;
 }
 
 bool btrcWaylandPointerPosition(BtrcWaylandDisplay *d, uint32_t window, double *x, double *y) {

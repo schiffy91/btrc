@@ -1,0 +1,92 @@
+import Library.Core.Collections.Vector;
+import Library.System.Process;
+import Library.UI.Native.Tray.ITray;
+import Library.UI.Native.Tray.TrayModel;
+
+class WindowsTray implements ITray {
+	private BtrcWin32Tray* _tray;
+	private Tray _model;
+	private bool _closed = false;
+
+	public WindowsTray(Tray model) {
+		if (model == null) { throw "Tray model is required"; }
+		self._model = model;
+		self._tray = btrcWin32TrayCreate(model.title, model.tooltip, model.iconPath);
+		if (self._tray == null) { throw "Cannot create Windows tray icon"; }
+		self.rebuildMenu();
+	}
+
+	private void rebuildMenu() {
+		if (self._tray == null) { return; }
+		btrcWin32TrayClearMenu(self._tray);
+		for (int i = 0; i < self._model.items.length; i++) {
+			var item = self._model.items.get(i);
+			if (item.isSubmenu) { continue; }
+			bool checked = false;
+			if (item.stateCommand != "") {
+				var res = Shell.run(item.stateCommand);
+				checked = res.succeeded();
+			}
+			string label = item.label;
+			if (item.textCommand != "") {
+				var out = Shell.run(item.textCommand);
+				if (out.succeeded() && out.stdout != "") {
+					label = label + " " + out.stdout.trim();
+				}
+			}
+			btrcWin32TrayAddMenuItem(self._tray, i, label, item.enabled, checked);
+		}
+	}
+
+	private void handleCommand(string command) {
+		if (command == "") { return; }
+		if (command == TraySignal.quit()) { self.quit(); return; }
+		Shell.run(command);
+	}
+
+	public bool pump(int timeoutMs) {
+		if (self._closed || self._tray == null || !btrcWin32TrayIsRunning(self._tray)) { return false; }
+		int ev = btrcWin32TrayPump(self._tray, timeoutMs);
+		if (ev == -2) {
+			self.handleCommand(self._model.clickCommand);
+		} else if (ev >= 0 && ev < self._model.items.length) {
+			self.handleCommand(self._model.items.get(ev).command);
+		}
+		return !self._closed && btrcWin32TrayIsRunning(self._tray);
+	}
+
+	public void refreshCheckItems() {
+		if (!self._closed) { self.rebuildMenu(); }
+	}
+
+	public void setIcon(string path) {
+		if (self._closed || self._tray == null) { return; }
+		self._model.iconPath = path;
+		btrcWin32TraySetIcon(self._tray, path);
+	}
+
+	public void setTip(string text) {
+		if (self._closed || self._tray == null) { return; }
+		self._model.tooltip = text;
+		btrcWin32TraySetTip(self._tray, text);
+	}
+
+	public void run() {
+		while (self.pump(50)) {}
+	}
+
+	public void quit() {
+		if (self._tray != null) { btrcWin32TrayQuit(self._tray); }
+	}
+
+	public void close() {
+		if (self._closed) { return; }
+		self._closed = true;
+		if (self._tray != null) {
+			btrcWin32TrayDestroy(self._tray);
+			self._tray = null;
+		}
+	}
+
+	public void __del__() { self.close(); }
+}

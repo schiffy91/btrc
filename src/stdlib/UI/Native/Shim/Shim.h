@@ -79,6 +79,8 @@ enum BtrcShimEventType {
 	BTRC_SHIM_EVENT_WINDOW_RESIZED,
 	BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED,
 	BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED,
+	BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED,
+	BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED,
 	BTRC_SHIM_EVENT_WINDOW_MINIMIZED,
 	BTRC_SHIM_EVENT_WINDOW_RESTORED,
 	BTRC_SHIM_EVENT_WINDOW_MOUSE_ENTER,
@@ -218,7 +220,11 @@ enum BtrcShimModifier {
 
 enum BtrcShimCursor {
 	BTRC_SHIM_CURSOR_DEFAULT = 0,
-	BTRC_SHIM_CURSOR_TEXT = 1
+	BTRC_SHIM_CURSOR_TEXT = 1,
+	BTRC_SHIM_CURSOR_POINTER = 2,
+	BTRC_SHIM_CURSOR_CROSSHAIR = 3,
+	BTRC_SHIM_CURSOR_RESIZE_EW = 4,
+	BTRC_SHIM_CURSOR_RESIZE_NS = 5
 };
 
 /* Start GTK once for the process; false when no display can be opened. */
@@ -246,9 +252,19 @@ int btrcShimWindowHeight(BtrcShimWindow* window);
 int btrcShimWindowPixelWidth(BtrcShimWindow* window);
 int btrcShimWindowPixelHeight(BtrcShimWindow* window);
 double btrcShimWindowPixelDensity(BtrcShimWindow* window);
+int btrcShimWindowRefreshRateMillihertz(BtrcShimWindow* window);
+long long btrcShimWindowDisplayId(BtrcShimWindow* window);
 void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor);
+/* Install an RGBA8888 pixel cursor (or clear when rgba is NULL); returns false on platforms that forbid bitmap cursors. */
+bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY);
 /* A modal message with one button; returns when it is dismissed. */
 void btrcShimWindowShowMessage(BtrcShimWindow* window, const char* title, const char* message);
+/* A modal confirmation dialog with count buttons separated by ASCII 0x1F; returns 0-based index or -1 if dismissed. */
+int btrcShimWindowConfirm(BtrcShimWindow* window, const char* title, const char* message, const char* packedButtons, int count);
+/* Extended dynamic range (EDR) display capability and preference for GPU views on this window. */
+void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow* window, bool enabled);
+double btrcShimWindowCurrentEdrHeadroom(BtrcShimWindow* window);
+double btrcShimWindowPotentialEdrHeadroom(BtrcShimWindow* window);
 
 /* Whether native controls and RGBA frames can be presented before a GPU view requests a device. */
 bool btrcShimWindowSupportsSoftware(BtrcShimWindow* window);

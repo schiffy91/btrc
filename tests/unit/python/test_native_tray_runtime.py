@@ -69,7 +69,7 @@ def test_native_tray_lifecycle_linux(compiler, tmp_path, sanitized, request):
     assert result.stdout == "PASS: test_tray_native\n"
 
 
-@pytest.mark.parametrize("target", ["windows-x86_64"])
+@pytest.mark.parametrize("target", ["ios-aarch64", "android-aarch64"])
 def test_native_tray_unsupported_target(target, tmp_path):
     result = subprocess.run(
         [

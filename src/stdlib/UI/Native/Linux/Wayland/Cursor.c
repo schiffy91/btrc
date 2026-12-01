@@ -74,7 +74,16 @@ bool btrcWaylandCursorApply(BtrcWaylandDisplay *d, BtrcWaylandCursor *c, uint32_
             c->shapeDevice = btrcWaylandObject(d->wire, "wp_cursor_shape_device_v1", NULL, NULL, 0);
             if (!c->shapeDevice || !btrcWaylandSend(d->wire, d->cursorManager, 1, "uu", c->shapeDevice, pointer)) { return false; }
         }
-        return btrcWaylandSend(d->wire, c->shapeDevice, 1, "uu", serial, text ? 9u : 1u);
+        unsigned shapeId = 1u;
+        switch (kind) {
+        case BTRC_SHIM_CURSOR_TEXT: shapeId = 9u; break;
+        case BTRC_SHIM_CURSOR_POINTER: shapeId = 6u; break;
+        case BTRC_SHIM_CURSOR_CROSSHAIR: shapeId = 7u; break;
+        case BTRC_SHIM_CURSOR_RESIZE_EW: shapeId = 25u; break;
+        case BTRC_SHIM_CURSOR_RESIZE_NS: shapeId = 26u; break;
+        default: shapeId = 1u; break;
+        }
+        return btrcWaylandSend(d->wire, c->shapeDevice, 1, "uu", serial, shapeId);
     }
     if (!c->surface) {
         c->surface = btrcWaylandObject(d->wire, "wl_surface", NULL, surfaceEvent, 0);
@@ -94,4 +103,59 @@ void btrcWaylandCursorClose(BtrcWaylandDisplay *d, BtrcWaylandCursor *c) {
     destroy(d->wire, c->arrow, 0);
     destroy(d->wire, c->text, 0);
     *c = (BtrcWaylandCursor){0};
+}
+
+uint32_t btrcWaylandCursorCreatePixelBuffer(BtrcWaylandDisplay *d, const unsigned char *rgba, int width, int height) {
+    if (!d || !d->shm || !rgba || width <= 0 || height <= 0 || width > 256 || height > 256) { return 0; }
+    size_t count = (size_t)width * (size_t)height;
+    size_t bytes = count * 4u;
+    uint32_t *argb = malloc(bytes);
+    if (!argb) { return 0; }
+    for (size_t i = 0; i < count; i++) {
+        uint32_t r = rgba[i * 4u + 0u];
+        uint32_t g = rgba[i * 4u + 1u];
+        uint32_t b = rgba[i * 4u + 2u];
+        uint32_t a = rgba[i * 4u + 3u];
+        r = (r * a + 127u) / 255u;
+        g = (g * a + 127u) / 255u;
+        b = (b * a + 127u) / 255u;
+        argb[i] = (a << 24u) | (r << 16u) | (g << 8u) | b;
+    }
+    int fd = memfd_create("btrc-wayland-pixel-cursor", MFD_CLOEXEC);
+    uint32_t buffer = 0;
+    if (fd >= 0) {
+        if (write(fd, argb, bytes) == (ssize_t)bytes) {
+            uint32_t pool = btrcWaylandObject(d->wire, "wl_shm_pool", NULL, NULL, 0);
+            if (pool && btrcWaylandSend(d->wire, d->shm, 0, "uhi", pool, fd, (int)bytes)) {
+                buffer = btrcWaylandObject(d->wire, "wl_buffer", NULL, bufferEvent, 0);
+                if (buffer && !btrcWaylandSend(d->wire, pool, 0, "uiiiiu", buffer, 0, width, height, width * 4, 0u)) {
+                    btrcWaylandRetire(d->wire, buffer);
+                    buffer = 0;
+                }
+                destroy(d->wire, pool, 1);
+            }
+        }
+        close(fd);
+    }
+    free(argb);
+    return buffer;
+}
+
+void btrcWaylandCursorDestroyBuffer(BtrcWaylandDisplay *d, uint32_t buffer) {
+    if (d && buffer) { destroy(d->wire, buffer, 0); }
+}
+
+bool btrcWaylandCursorApplyBuffer(BtrcWaylandDisplay *d, BtrcWaylandCursor *c, uint32_t pointer,
+                                  uint32_t serial, uint32_t buffer, int width, int height, int hotX, int hotY) {
+    if (!buffer) { return false; }
+    if (!c->surface) {
+        c->surface = btrcWaylandObject(d->wire, "wl_surface", NULL, surfaceEvent, 0);
+        if (!c->surface || !btrcWaylandSend(d->wire, d->compositor, 0, "u", c->surface)) { return false; }
+    }
+    int hx = hotX < 0 ? 0 : (hotX >= width ? width - 1 : hotX);
+    int hy = hotY < 0 ? 0 : (hotY >= height ? height - 1 : hotY);
+    return btrcWaylandSend(d->wire, pointer, 0, "uuii", serial, c->surface, hx, hy) &&
+           btrcWaylandSend(d->wire, c->surface, 1, "uii", buffer, 0, 0) &&
+           btrcWaylandSend(d->wire, c->surface, 2, "iiii", 0, 0, width, height) &&
+           btrcWaylandSend(d->wire, c->surface, 6, "");
 }

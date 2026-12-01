@@ -48,6 +48,9 @@ struct BtrcShimWindow {
 	HANDLE lastPointerDevice;
 	UINT32 lastPointerFrame;
 	int cursor;
+	HCURSOR customCursor;
+	HMONITOR lastMonitor;
+	bool edrEnabled;
 	wchar_t surrogate;
 	/* The pointer: whether it is over the window, where, and which of the
 	 * window's windows reports when it leaves. */

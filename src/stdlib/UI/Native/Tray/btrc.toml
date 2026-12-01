@@ -157,3 +157,43 @@ os = ["macos"]
 name = "CoreFoundation"
 modules = ["MacOS.MacOSTray"]
 os = ["macos"]
+
+[[package.providers]]
+module = "Tray"
+implementation = "Windows.TrayProvider"
+os = ["windows"]
+
+[[native.bindings]]
+module = "Windows.WindowsTray"
+header = "Windows/Win32Tray.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BtrcWin32Tray", "btrcWin32TrayCreate", "btrcWin32TrayDestroy",
+	"btrcWin32TraySetIcon", "btrcWin32TraySetTip",
+	"btrcWin32TrayClearMenu", "btrcWin32TrayAddMenuItem",
+	"btrcWin32TrayPump", "btrcWin32TrayQuit", "btrcWin32TrayIsRunning"
+]
+os = ["windows"]
+
+[[native.sources]]
+modules = ["Windows.WindowsTray"]
+path = "Windows/Win32Tray.c"
+language = "c"
+standard = "c11"
+os = ["windows"]
+
+[[native.libraries]]
+modules = ["Windows.WindowsTray"]
+name = "shell32"
+os = ["windows"]
+
+[[native.libraries]]
+modules = ["Windows.WindowsTray"]
+name = "user32"
+os = ["windows"]
+
+[[native.libraries]]
+modules = ["Windows.WindowsTray"]
+name = "gdi32"
+os = ["windows"]

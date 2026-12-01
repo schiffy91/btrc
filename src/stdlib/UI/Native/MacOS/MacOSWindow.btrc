@@ -198,6 +198,8 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 	private bool _stateInitialized = false;
 	private bool _statePending = false;
 	private ControlEventChannel<IWindowStateHandler, WindowState>? _stateChannel;
+	private ControlEventChannel<IWindowScreenHandler, WindowState>? _screenChannel;
+	private bool _screenPending = false;
 	private MacOSNativeSettlementRegistration? _stateSettlement;
 	private ControlEventChannel<MacOSWindowCloseReceiver, IWindowCloseTransaction>? _closeChannel;
 	private MacOSWindowCloseRegistration? _closeRegistration;
@@ -267,12 +269,14 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 
 	class WindowState copyState(WindowState current) {
 		var state = WindowState(); state.width = current.width; state.height = current.height; state.backingScale = current.backingScale;
+		state.refreshRateMillihertz = current.refreshRateMillihertz; state.displayId = current.displayId;
 		state.requestedVisible = current.requestedVisible; state.nativeVisible = current.nativeVisible; state.minimized = current.minimized;
 		state.windowActive = current.windowActive; state.applicationActivity = current.applicationActivity; state.exposure = current.exposure;
 		state.notExposedReason = current.notExposedReason; state.presentable = current.presentable; state.stateRevision = current.stateRevision; return state;
 	}
 
 	class void deliverState(IWindowStateHandler receiver, WindowState state) { receiver.stateChanged(MacOSWindow.copyState(state)); }
+	class void deliverScreen(IWindowScreenHandler receiver, WindowState state) { receiver.screenChanged(MacOSWindow.copyState(state)); }
 
 	private void refreshWindowState() {
 		self.requireMainThread();
@@ -282,9 +286,13 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 		double width = self._stateInitialized ? current.width : 0.0;
 		double height = self._stateInitialized ? current.height : 0.0;
 		double backingScale = self._stateInitialized ? current.backingScale : 1.0;
+		int refreshRateMillihertz = self._stateInitialized ? current.refreshRateMillihertz : 0;
+		long long displayId = self._stateInitialized ? current.displayId : 0LL;
 		if (window != null) {
 			var content = window.contentView(); if (content != null) { var bounds = content.bounds(); width = bounds.size.width; height = bounds.size.height; }
 			backingScale = window.backingScaleFactor();
+			refreshRateMillihertz = window.btrcRefreshRateMillihertz();
+			displayId = window.btrcDisplayId();
 		}
 		bool requestedVisible = self._requestedVisible;
 		bool nativeVisible = self.isOpen() && window != null && window.isVisible();
@@ -300,14 +308,16 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 			else { exposure = WINDOW_EXPOSURE_NOT_EXPOSED; notExposedReason = WINDOW_EXPOSURE_REASON_OCCLUDED; }
 		}
 		bool presentable = self.isOpen() && nativeVisible && !minimized && exposure != WINDOW_EXPOSURE_NOT_EXPOSED && self._activity != APPLICATION_ACTIVITY_SUSPENDED && width > 0.0 && height > 0.0 && backingScale > 0.0;
-		if (self._stateInitialized && current.width == width && current.height == height && current.backingScale == backingScale && current.requestedVisible == requestedVisible && current.nativeVisible == nativeVisible && current.minimized == minimized && current.windowActive == windowActive && current.applicationActivity == applicationActivity && current.exposure == exposure && current.notExposedReason == notExposedReason && current.presentable == presentable) { return; }
+		if (self._stateInitialized && current.width == width && current.height == height && current.backingScale == backingScale && current.refreshRateMillihertz == refreshRateMillihertz && current.displayId == displayId && current.requestedVisible == requestedVisible && current.nativeVisible == nativeVisible && current.minimized == minimized && current.windowActive == windowActive && current.applicationActivity == applicationActivity && current.exposure == exposure && current.notExposedReason == notExposedReason && current.presentable == presentable) { return; }
 		if (self._stateInitialized && current.stateRevision == 9223372036854775807LL) { throw "Window state revisions exhausted"; }
+		bool screenChanged = self._stateInitialized && (current.backingScale != backingScale || current.refreshRateMillihertz != refreshRateMillihertz || current.displayId != displayId);
 		current.width = width; current.height = height; current.backingScale = backingScale;
+		current.refreshRateMillihertz = refreshRateMillihertz; current.displayId = displayId;
 		current.requestedVisible = requestedVisible; current.nativeVisible = nativeVisible; current.minimized = minimized;
 		current.windowActive = windowActive; current.applicationActivity = applicationActivity;
 		current.exposure = exposure; current.notExposedReason = notExposedReason; current.presentable = presentable;
 		current.stateRevision = self._stateInitialized ? current.stateRevision + 1LL : 1LL;
-		self._stateInitialized = true; self._statePending = true; self.publishState();
+		self._stateInitialized = true; self._statePending = true; if (screenChanged) { self._screenPending = true; } self.publishState();
 	}
 
 	private void publishState() {
@@ -318,9 +328,20 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 		if (queue == null || !queue.canCapture(0)) { throw "Window state semantic source is unavailable"; }
 		if (channel.publish(MacOSWindow.copyState(state), 1LL, 0LL, 1LL)) { self._statePending = false; }
 		else { if (self._stateSettlement == null) { throw "Window state settlement is unavailable"; } self._stateSettlement.request(); }
+		self.publishScreen();
 	}
 
-	public void settleNative() { self.publishState(); }
+	private void publishScreen() {
+		var channel = self._screenChannel; var state = self._state;
+		if (!self._screenPending || state == null) { return; }
+		if (channel == null || !channel.isOpen() || !self.isOpen()) { self._screenPending = false; return; }
+		var context = self.semanticContext(); context.checkNativeFailure(); var queue = self._semantic;
+		if (queue == null || !queue.canCapture(0)) { throw "Window screen semantic source is unavailable"; }
+		if (channel.publish(MacOSWindow.copyState(state), 1LL, 0LL, 1LL)) { self._screenPending = false; }
+		else { if (self._stateSettlement == null) { throw "Window state settlement is unavailable"; } self._stateSettlement.request(); }
+	}
+
+	public void settleNative() { self.publishState(); self.publishScreen(); }
 
 	public WindowState state() { self.refreshWindowState(); var state = self._state; if (!self._stateInitialized || state == null) { throw "Window state unavailable"; } return MacOSWindow.copyState(state); }
 
@@ -328,6 +349,19 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 		var queue = self._semantic;
 		if (queue == null) { throw "Window observation requires an application context"; }
 		return queue;
+	}
+
+	public ICallbackRegistration onScreenChanged(IWindowScreenHandler receiver, CallbackScope owner) {
+		self.nativeWindow(); var context = self.semanticContext(); context.requireSemanticRegistration();
+		var queue = self.semanticQueue();
+		if (self._screenChannel != null && self._screenChannel.pollCompletion() != CALLBACK_CANCELLATION_COMPLETE) { throw "Cancel the existing window screen handler first"; }
+		self.refreshWindowState(); self._screenPending = false;
+		if (self._stateSettlement == null) { self._stateSettlement = context.registerNativeSettlement(self, self._callbacks); }
+		var channel = new ControlEventChannel<IWindowScreenHandler, WindowState>(queue, self, receiver, MacOSWindow.deliverScreen, owner, queue.captureEnabled() ? CONTROL_CAPTURE_OBSERVER : CONTROL_CAPTURE_LEGACY);
+		try {
+			self._callbacks.track(channel); self._screenChannel = channel;
+		} catch (string error) { channel.cancel(); throw error; }
+		return channel;
 	}
 
 	public ICallbackRegistration onStateChanged(IWindowStateHandler receiver, CallbackScope owner) {
@@ -608,6 +642,27 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 		alert.setInformativeText(AppKitText.nativeValue(message));
 		alert.addButtonWithTitle(AppKitText.nativeValue("OK"));
 		alert.runModal();
+	}
+
+	public int confirm(string title, string message, Vector<string> buttons) {
+		self.nativeWindow();
+		if (self._viewContext != null) { self._viewContext.requireModalAllowed(); }
+		var alert = NSAlert.new();
+		if (alert == null) { throw "Cannot create native alert"; }
+		alert.setMessageText(AppKitText.nativeValue(title));
+		alert.setInformativeText(AppKitText.nativeValue(message));
+		int count = buttons == null ? 0 : buttons.length;
+		if (count <= 0) {
+			alert.addButtonWithTitle(AppKitText.nativeValue("OK"));
+			long response = alert.runModal();
+			return response == 1000L ? 0 : -1;
+		}
+		for (int index = 0; index < count; index++) {
+			alert.addButtonWithTitle(AppKitText.nativeValue(buttons.get(index)));
+		}
+		long response = alert.runModal();
+		int chosen = (int)(response - 1000L);
+		return chosen >= 0 && chosen < count ? chosen : -1;
 	}
 
 	public CallbackCancellation close() {

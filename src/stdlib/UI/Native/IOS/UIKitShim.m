@@ -1074,7 +1074,185 @@ double btrcShimWindowPixelDensity(BtrcShimWindow* window) {
 	return scale;
 }
 
-void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor) { (void)window; (void)cursor; }
+
+#import <QuartzCore/QuartzCore.h>
+#include <math.h>
+
+static int btrcUIKitCursorKind = BTRC_SHIM_CURSOR_DEFAULT;
+static BOOL btrcUIKitEdrEnabled = NO;
+
+#if defined(__IPHONE_13_4)
+@interface BtrcUIKitPointerDelegate : NSObject <UIPointerInteractionDelegate>
+@end
+
+@implementation BtrcUIKitPointerDelegate
+- (UIPointerStyle *)pointerInteraction:(UIPointerInteraction *)interaction styleForRegion:(UIPointerRegion *)region API_AVAILABLE(ios(13.4)) {
+	(void)interaction;
+	(void)region;
+	if (btrcUIKitCursorKind == BTRC_SHIM_CURSOR_TEXT) {
+		return [UIPointerStyle styleWithShape:[UIPointerShape beamWithPreferredLength:18.0 axis:UIAxisVertical] constrainedAxes:UIAxisNone];
+	}
+	return [UIPointerStyle systemPointerStyle];
+}
+@end
+static BtrcUIKitPointerDelegate *btrcUIKitPointerDelegate = nil;
+#endif
+
+static UIScreen *btrcUIKitWindowScreen(BtrcUIKitWindow *window) {
+	if (window != nil && window->window != nil && window->window.screen != nil) {
+		return window->window.screen;
+	}
+	return [UIScreen mainScreen];
+}
+
+int btrcShimWindowRefreshRateMillihertz(BtrcShimWindow* handle) {
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	__block int mhz = 60000;
+	btrcUIKitOnMain(^{
+		UIScreen *screen = btrcUIKitWindowScreen(window);
+		if (screen != nil) {
+			NSInteger fps = screen.maximumFramesPerSecond;
+			if (fps > 0) { mhz = (int)(fps * 1000); }
+		}
+	});
+	return mhz;
+}
+
+long long btrcShimWindowDisplayId(BtrcShimWindow* handle) {
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	__block long long did = 0;
+	btrcUIKitOnMain(^{
+		UIScreen *screen = btrcUIKitWindowScreen(window);
+		did = (long long)(uintptr_t)screen;
+	});
+	return did;
+}
+
+void btrcShimWindowSetCursor(BtrcShimWindow* handle, int cursor) {
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	btrcUIKitOnMain(^{
+		btrcUIKitCursorKind = cursor;
+#if defined(__IPHONE_13_4)
+		if (@available(iOS 13.4, *)) {
+			UIView *target = (window != nil && window->controller != nil) ? window->controller.view : nil;
+			if (target != nil) {
+				UIPointerInteraction *found = nil;
+				for (id<UIInteraction> inter in target.interactions) {
+					if ([inter isKindOfClass:[UIPointerInteraction class]]) {
+						found = (UIPointerInteraction *)inter;
+						break;
+					}
+				}
+				if (found == nil) {
+					if (btrcUIKitPointerDelegate == nil) {
+						btrcUIKitPointerDelegate = [[BtrcUIKitPointerDelegate alloc] init];
+					}
+					found = [[[UIPointerInteraction alloc] initWithDelegate:btrcUIKitPointerDelegate] autorelease];
+					[target addInteraction:found];
+				}
+				[found invalidate];
+			}
+		}
+#else
+		(void)window;
+#endif
+	});
+}
+
+/* Valid refusal (VR): UIKit UIPointerShape supports system shapes and Bezier paths, not arbitrary RGBA pixel bitmaps. */
+bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY) {
+	(void)window;
+	(void)rgba;
+	(void)width;
+	(void)height;
+	(void)hotX;
+	(void)hotY;
+	return false;
+}
+
+int btrcShimWindowConfirm(BtrcShimWindow* handle, const char* title, const char* message, const char* packedButtons, int count) {
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	NSString* heading = btrcUIKitString(title);
+	NSString* body = btrcUIKitString(message);
+	NSString* packed = btrcUIKitString(packedButtons);
+	dispatch_semaphore_t dismissed = dispatch_semaphore_create(0);
+	__block BOOL presented = NO;
+	__block int chosen = -1;
+	btrcUIKitOnMain(^{
+		BtrcUIKitWindow* host = [btrcUIKitShown containsObject:window] ? window : btrcUIKitTop();
+		if (host == nil || btrcUIKitAlert != nil) { return; }
+		UIViewController* presenter = btrcUIKitPresenter(host);
+		while (presenter.presentedViewController != nil) { presenter = presenter.presentedViewController; }
+		UIAlertController* alert = [UIAlertController alertControllerWithTitle:heading message:body preferredStyle:UIAlertControllerStyleAlert];
+		NSArray<NSString*>* labels = (count > 0 && packed.length > 0) ? [packed componentsSeparatedByString:@""] : @[@"OK"];
+		NSUInteger limit = count > 0 ? (NSUInteger)count : 1u;
+		if (limit > labels.count) { limit = labels.count; }
+		for (NSUInteger i = 0; i < limit; i++) {
+			int idx = (int)i;
+			UIAlertAction* act = [UIAlertAction actionWithTitle:labels[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction* action) {
+				(void)action;
+				chosen = idx;
+				btrcUIKitAlertFinished();
+			}];
+			[alert addAction:act];
+			if (i == 0) { alert.preferredAction = act; }
+		}
+		btrcUIKitAlert = [alert retain];
+		btrcUIKitAlertDismissed = dismissed;
+		[presenter presentViewController:alert animated:YES completion:nil];
+		presented = YES;
+	});
+	if (presented) { dispatch_semaphore_wait(dismissed, DISPATCH_TIME_FOREVER); }
+	dispatch_release(dismissed);
+	[heading release];
+	[body release];
+	[packed release];
+	return chosen;
+}
+
+void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow* handle, bool enabled) {
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	btrcUIKitOnMain(^{
+		btrcUIKitEdrEnabled = enabled ? YES : NO;
+		if (@available(iOS 16.0, *)) {
+			CALayer *layer = (window != nil && window->controller != nil) ? window->controller.view.layer : nil;
+			if ([layer isKindOfClass:[CAMetalLayer class]]) {
+				((CAMetalLayer *)layer).wantsExtendedDynamicRangeContent = btrcUIKitEdrEnabled;
+			}
+		}
+	});
+}
+
+double btrcShimWindowCurrentEdrHeadroom(BtrcShimWindow* handle) {
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	__block double headroom = 1.0;
+	btrcUIKitOnMain(^{
+		if (!btrcUIKitEdrEnabled) { return; }
+		if (@available(iOS 16.0, *)) {
+			UIScreen *screen = btrcUIKitWindowScreen(window);
+			if (screen != nil) {
+				double v = (double)screen.currentEDRHeadroom;
+				if (v > 1.0) { headroom = v; }
+			}
+		}
+	});
+	return headroom;
+}
+
+double btrcShimWindowPotentialEdrHeadroom(BtrcShimWindow* handle) {
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	__block double headroom = 1.0;
+	btrcUIKitOnMain(^{
+		if (@available(iOS 16.0, *)) {
+			UIScreen *screen = btrcUIKitWindowScreen(window);
+			if (screen != nil) {
+				double v = (double)screen.potentialEDRHeadroom;
+				if (v > 1.0) { headroom = v; }
+			}
+		}
+	});
+	return headroom;
+}
 
 /* An alert with one button; the program's thread waits here until it is
  * dismissed. Return presses the button and Escape dismisses the alert, as a

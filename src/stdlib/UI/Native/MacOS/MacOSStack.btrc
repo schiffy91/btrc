@@ -202,6 +202,8 @@ class MacOSStack implements IStack, IMacOSView {
 	public void cancelPointerCapture() { self._container.cancelPointerCapture(); }
 
 	public void setVisible(bool visible) { self._container.setVisible(visible); }
+	public void setCursor(ViewCursorKind kind) { self._container.setCursor(kind); }
+	public bool setPixelCursor(CursorImage? image) { return self._container.setPixelCursor(image); }
 
 	public double spacing() { self.nativeView(); return self._layout.spacing(); }
 

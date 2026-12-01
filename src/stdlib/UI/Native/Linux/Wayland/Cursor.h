@@ -11,5 +11,9 @@ typedef struct {
 
 bool btrcWaylandCursorApply(BtrcWaylandDisplay *display, BtrcWaylandCursor *cursor, uint32_t pointer,
                             uint32_t serial, int kind);
+uint32_t btrcWaylandCursorCreatePixelBuffer(BtrcWaylandDisplay *display, const unsigned char *rgba, int width, int height);
+void btrcWaylandCursorDestroyBuffer(BtrcWaylandDisplay *display, uint32_t buffer);
+bool btrcWaylandCursorApplyBuffer(BtrcWaylandDisplay *display, BtrcWaylandCursor *cursor, uint32_t pointer,
+                                  uint32_t serial, uint32_t buffer, int width, int height, int hotX, int hotY);
 void btrcWaylandCursorClose(BtrcWaylandDisplay *display, BtrcWaylandCursor *cursor);
 #endif

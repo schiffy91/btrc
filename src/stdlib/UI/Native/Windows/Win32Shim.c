@@ -6,6 +6,103 @@
  * Window procedures only queue events: BTRC polls them each turn. */
 #include "Win32ShimPrivate.h"
 
+#include <math.h>
+
+static HCURSOR btrcWinResolveCursor(const BtrcShimWindow* window) {
+	if (window != NULL && window->customCursor != NULL) { return window->customCursor; }
+	int kind = window != NULL ? window->cursor : BTRC_SHIM_CURSOR_DEFAULT;
+	LPCWSTR id = IDC_ARROW;
+	switch (kind) {
+	case BTRC_SHIM_CURSOR_TEXT: id = IDC_IBEAM; break;
+	case BTRC_SHIM_CURSOR_POINTER: id = IDC_HAND; break;
+	case BTRC_SHIM_CURSOR_CROSSHAIR: id = IDC_CROSS; break;
+	case BTRC_SHIM_CURSOR_RESIZE_EW: id = IDC_SIZEWE; break;
+	case BTRC_SHIM_CURSOR_RESIZE_NS: id = IDC_SIZENS; break;
+	default: id = IDC_ARROW; break;
+	}
+	return LoadCursorW(NULL, id);
+}
+
+static void btrcWinApplyCursorNow(BtrcShimWindow* window) {
+	if (window == NULL || window->handle == NULL) { return; }
+	POINT pt;
+	if (!GetCursorPos(&pt)) { return; }
+	HWND under = WindowFromPoint(pt);
+	if (under == window->handle || IsChild(window->handle, under)) {
+		SetCursor(btrcWinResolveCursor(window));
+	}
+}
+
+typedef struct BtrcDxgiOutputDesc1 {
+	WCHAR DeviceName[32];
+	RECT DesktopCoordinates;
+	BOOL AttachedToDesktop;
+	int Rotation;
+	HMONITOR Monitor;
+	UINT BitsPerColor;
+	int ColorSpace;
+	FLOAT RedPrimary[2];
+	FLOAT GreenPrimary[2];
+	FLOAT BluePrimary[2];
+	FLOAT WhitePoint[2];
+	FLOAT MinLuminance;
+	FLOAT MaxLuminance;
+	FLOAT MaxFullFrameLuminance;
+} BtrcDxgiOutputDesc1;
+
+typedef HRESULT (WINAPI *BtrcCreateDXGIFactory1Fn)(REFIID riid, void** ppFactory);
+typedef HRESULT (WINAPI *BtrcEnumAdapters1Fn)(void* self, UINT idx, void** ppAdapter);
+typedef HRESULT (WINAPI *BtrcEnumOutputsFn)(void* self, UINT idx, void** ppOutput);
+typedef HRESULT (WINAPI *BtrcQIUnknownFn)(void* self, REFIID riid, void** ppv);
+typedef ULONG (WINAPI *BtrcReleaseUnknownFn)(void* self);
+typedef HRESULT (WINAPI *BtrcGetDesc1Fn)(void* self, BtrcDxgiOutputDesc1* pDesc);
+
+static double btrcWinQueryMonitorEdrHeadroom(HMONITOR target) {
+	static const GUID kIIDFactory1 = {0x770aae78u, 0xf26fu, 0x4dbau, {0xa8u, 0x29u, 0x25u, 0x3cu, 0x83u, 0xd1u, 0xb3u, 0x87u}};
+	static const GUID kIIDOutput6  = {0x068346e8u, 0xaaecu, 0x4b84u, {0xadu, 0xd7u, 0x13u, 0x7fu, 0x51u, 0x3fu, 0x77u, 0xa1u}};
+	HMODULE dxgi = LoadLibraryW(L"dxgi.dll");
+	if (dxgi == NULL) { return 1.0; }
+	BtrcCreateDXGIFactory1Fn createFactory = (BtrcCreateDXGIFactory1Fn)(void*)GetProcAddress(dxgi, "CreateDXGIFactory1");
+	double headroom = 1.0;
+	void* factory = NULL;
+	if (createFactory != NULL && SUCCEEDED(createFactory(&kIIDFactory1, &factory)) && factory != NULL) {
+		void** fvt = *(void***)factory;
+		BtrcEnumAdapters1Fn enumAdapters = (BtrcEnumAdapters1Fn)fvt[12];
+		for (UINT a = 0; ; a++) {
+			void* adapter = NULL;
+			if (FAILED(enumAdapters(factory, a, &adapter)) || adapter == NULL) { break; }
+			void** avt = *(void***)adapter;
+			BtrcEnumOutputsFn enumOutputs = (BtrcEnumOutputsFn)avt[7];
+			for (UINT o = 0; ; o++) {
+				void* output = NULL;
+				if (FAILED(enumOutputs(adapter, o, &output)) || output == NULL) { break; }
+				void** ovt = *(void***)output;
+				BtrcQIUnknownFn qi = (BtrcQIUnknownFn)ovt[0];
+				void* out6 = NULL;
+				if (SUCCEEDED(qi(output, &kIIDOutput6, &out6)) && out6 != NULL) {
+					void** o6vt = *(void***)out6;
+					BtrcGetDesc1Fn getDesc1 = (BtrcGetDesc1Fn)o6vt[22];
+					BtrcDxgiOutputDesc1 desc1;
+					memset(&desc1, 0, sizeof(desc1));
+					if (SUCCEEDED(getDesc1(out6, &desc1)) && (target == NULL || desc1.Monitor == target)) {
+						/* DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020 == 12 */
+						if (desc1.ColorSpace == 12 && desc1.MaxLuminance > 80.0f) {
+							double ratio = (double)desc1.MaxLuminance / 80.0;
+							if (ratio > headroom) { headroom = ratio; }
+						}
+					}
+					((BtrcReleaseUnknownFn)o6vt[2])(out6);
+				}
+				((BtrcReleaseUnknownFn)ovt[2])(output);
+			}
+			((BtrcReleaseUnknownFn)avt[2])(adapter);
+		}
+		((BtrcReleaseUnknownFn)fvt[2])(factory);
+	}
+	FreeLibrary(dxgi);
+	return headroom >= 1.0 ? headroom : 1.0;
+}
+
 #include <dwmapi.h>
 #include <shobjidl.h>
 #include <windowsx.h>
@@ -375,8 +472,22 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 	case WM_DPICHANGED: {
 		const RECT* suggested = (const RECT*)value;
 		SetWindowPos(handle, NULL, suggested->left, suggested->top, suggested->right - suggested->left, suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
+		window->lastMonitor = MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST);
 		btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED);
+		btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED);
 		return 0;
+	}
+	case WM_DISPLAYCHANGE:
+		window->lastMonitor = MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST);
+		btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED);
+		return 0;
+	case WM_WINDOWPOSCHANGED: {
+		HMONITOR nowMon = MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST);
+		if (nowMon != NULL && nowMon != window->lastMonitor) {
+			window->lastMonitor = nowMon;
+			btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED);
+		}
+		break;
 	}
 	case WM_GETMINMAXINFO: {
 		MINMAXINFO* limits = (MINMAXINFO*)value;
@@ -397,7 +508,10 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 		break;
 	}
 	case WM_SETCURSOR:
-		if (LOWORD(value) == HTCLIENT && (HWND)wide == handle) { SetCursor(LoadCursorW(NULL, window->cursor == BTRC_SHIM_CURSOR_TEXT ? IDC_IBEAM : IDC_ARROW)); return TRUE; }
+		if (LOWORD(value) == HTCLIENT && ((HWND)wide == handle || IsChild(handle, (HWND)wide))) {
+			SetCursor(btrcWinResolveCursor(window));
+			return TRUE;
+		}
 		break;
 	case WM_ERASEBKGND:
 		/* The content window below the controls covers the whole client area. */
@@ -609,6 +723,7 @@ void btrcShimWindowDestroy(BtrcShimWindow* window) {
 	btrcWinMenuDetach(handle);
 	window->handle = NULL;
 	DestroyWindow(handle);
+	if (window->customCursor != NULL) { DestroyIcon((HICON)window->customCursor); window->customCursor = NULL; }
 	free(window->holes);
 	free(window);
 }
@@ -664,7 +779,176 @@ int btrcShimWindowPixelHeight(BtrcShimWindow* window) {
 
 double btrcShimWindowPixelDensity(BtrcShimWindow* window) { return btrcWinScale(window->handle); }
 
-void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor) { window->cursor = cursor; }
+int btrcShimWindowRefreshRateMillihertz(BtrcShimWindow* window) {
+	if (window == NULL || window->handle == NULL) { return 0; }
+	HMONITOR mon = MonitorFromWindow(window->handle, MONITOR_DEFAULTTONEAREST);
+	if (mon == NULL) { return 60000; }
+	MONITORINFOEXW info;
+	memset(&info, 0, sizeof(info));
+	info.cbSize = sizeof(info);
+	if (GetMonitorInfoW(mon, (MONITORINFO*)&info)) {
+		DEVMODEW mode;
+		memset(&mode, 0, sizeof(mode));
+		mode.dmSize = sizeof(mode);
+		if (EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &mode) && mode.dmDisplayFrequency > 1) {
+			return (int)mode.dmDisplayFrequency * 1000;
+		}
+	}
+	return 60000;
+}
+
+long long btrcShimWindowDisplayId(BtrcShimWindow* window) {
+	if (window == NULL || window->handle == NULL) { return 0; }
+	HMONITOR mon = MonitorFromWindow(window->handle, MONITOR_DEFAULTTONEAREST);
+	return (long long)(intptr_t)mon;
+}
+
+void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor) {
+	if (window == NULL) { return; }
+	if (window->customCursor != NULL) {
+		DestroyIcon((HICON)window->customCursor);
+		window->customCursor = NULL;
+	}
+	window->cursor = cursor;
+	btrcWinApplyCursorNow(window);
+}
+
+bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY) {
+	if (window == NULL) { return false; }
+	if (window->customCursor != NULL) {
+		DestroyIcon((HICON)window->customCursor);
+		window->customCursor = NULL;
+	}
+	if (rgba == NULL || width <= 0 || height <= 0) {
+		btrcWinApplyCursorNow(window);
+		return true;
+	}
+	if (width > 256 || height > 256) { return false; }
+	BITMAPV5HEADER bi;
+	memset(&bi, 0, sizeof(bi));
+	bi.bV5Size = sizeof(bi);
+	bi.bV5Width = width;
+	bi.bV5Height = -height;
+	bi.bV5Planes = 1;
+	bi.bV5BitCount = 32;
+	bi.bV5Compression = BI_BITFIELDS;
+	bi.bV5RedMask = 0x00FF0000u;
+	bi.bV5GreenMask = 0x0000FF00u;
+	bi.bV5BlueMask = 0x000000FFu;
+	bi.bV5AlphaMask = 0xFF000000u;
+	void* bits = NULL;
+	HDC dc = GetDC(NULL);
+	HBITMAP colorBmp = CreateDIBSection(dc, (BITMAPINFO*)&bi, DIB_RGB_COLORS, &bits, NULL, 0);
+	ReleaseDC(NULL, dc);
+	if (colorBmp == NULL || bits == NULL) {
+		if (colorBmp != NULL) { DeleteObject(colorBmp); }
+		return false;
+	}
+	unsigned char* dst = (unsigned char*)bits;
+	size_t pixels = (size_t)width * (size_t)height;
+	for (size_t i = 0; i < pixels; i++) {
+		dst[i * 4u + 0u] = rgba[i * 4u + 2u];
+		dst[i * 4u + 1u] = rgba[i * 4u + 1u];
+		dst[i * 4u + 2u] = rgba[i * 4u + 0u];
+		dst[i * 4u + 3u] = rgba[i * 4u + 3u];
+	}
+	HBITMAP maskBmp = CreateBitmap(width, height, 1, 1, NULL);
+	ICONINFO ii;
+	memset(&ii, 0, sizeof(ii));
+	ii.fIcon = FALSE;
+	ii.xHotspot = (DWORD)(hotX < 0 ? 0 : (hotX >= width ? width - 1 : hotX));
+	ii.yHotspot = (DWORD)(hotY < 0 ? 0 : (hotY >= height ? height - 1 : hotY));
+	ii.hbmMask = maskBmp;
+	ii.hbmColor = colorBmp;
+	HICON icon = CreateIconIndirect(&ii);
+	DeleteObject(colorBmp);
+	if (maskBmp != NULL) { DeleteObject(maskBmp); }
+	if (icon == NULL) { return false; }
+	window->customCursor = (HCURSOR)icon;
+	btrcWinApplyCursorNow(window);
+	return true;
+}
+
+typedef HRESULT (WINAPI *BtrcTaskDialogIndirectFn)(const TASKDIALOGCONFIG* pTaskConfig, int* pnButton, int* pnRadioButton, BOOL* pfVerificationFlagChecked);
+
+int btrcShimWindowConfirm(BtrcShimWindow* window, const char* title, const char* message, const char* packedButtons, int count) {
+	if (count <= 0 || packedButtons == NULL) {
+		btrcShimWindowShowMessage(window, title, message);
+		return 0;
+	}
+	wchar_t* heading = btrcWinWide(title ? title : "");
+	wchar_t* body = btrcWinWide(message ? message : "");
+	wchar_t** labels = (wchar_t**)calloc((size_t)count, sizeof(wchar_t*));
+	TASKDIALOG_BUTTON* btns = (TASKDIALOG_BUTTON*)calloc((size_t)count, sizeof(TASKDIALOG_BUTTON));
+	int parsed = 0;
+	if (labels != NULL && btns != NULL) {
+		const char* p = packedButtons;
+		while (parsed < count) {
+			const char* sep = strchr(p, 0x1f);
+			size_t len = sep ? (size_t)(sep - p) : strlen(p);
+			char* chunk = (char*)malloc(len + 1u);
+			if (chunk != NULL) {
+				memcpy(chunk, p, len);
+				chunk[len] = '\0';
+				labels[parsed] = btrcWinWide(chunk);
+				free(chunk);
+			}
+			btns[parsed].nButtonID = 1000 + parsed;
+			btns[parsed].pszButtonText = labels[parsed] != NULL ? labels[parsed] : L"OK";
+			parsed++;
+			if (sep == NULL) { break; }
+			p = sep + 1;
+		}
+	}
+	int chosen = -1;
+	HMODULE comctl = LoadLibraryW(L"comctl32.dll");
+	BtrcTaskDialogIndirectFn tdIndirect = comctl ? (BtrcTaskDialogIndirectFn)(void*)GetProcAddress(comctl, "TaskDialogIndirect") : NULL;
+	if (tdIndirect != NULL && parsed > 0) {
+		TASKDIALOGCONFIG cfg;
+		memset(&cfg, 0, sizeof(cfg));
+		cfg.cbSize = sizeof(cfg);
+		cfg.hwndParent = window ? window->handle : NULL;
+		cfg.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
+		cfg.pszWindowTitle = heading ? heading : L"";
+		cfg.pszContent = body ? body : L"";
+		cfg.cButtons = (UINT)parsed;
+		cfg.pButtons = btns;
+		cfg.nDefaultButton = 1000;
+		int pressed = 0;
+		if (SUCCEEDED(tdIndirect(&cfg, &pressed, NULL, NULL)) && pressed >= 1000 && pressed < 1000 + parsed) {
+			chosen = pressed - 1000;
+		}
+	} else {
+		UINT flags = (parsed >= 3 ? MB_YESNOCANCEL : (parsed == 2 ? MB_OKCANCEL : MB_OK)) | MB_ICONQUESTION;
+		int res = MessageBoxW(window ? window->handle : NULL, body ? body : L"", heading ? heading : L"", flags);
+		if (res == IDOK || res == IDYES) { chosen = 0; }
+		else if (res == IDNO || (parsed == 2 && res == IDCANCEL)) { chosen = 1; }
+		else if (parsed >= 3 && res == IDCANCEL) { chosen = 2; }
+	}
+	if (comctl != NULL) { FreeLibrary(comctl); }
+	if (labels != NULL) {
+		for (int i = 0; i < parsed; i++) { free(labels[i]); }
+		free(labels);
+	}
+	free(btns);
+	free(heading);
+	free(body);
+	return chosen;
+}
+
+void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow* window, bool enabled) {
+	if (window != NULL) { window->edrEnabled = enabled; }
+}
+
+double btrcShimWindowCurrentEdrHeadroom(BtrcShimWindow* window) {
+	if (window == NULL || window->handle == NULL || !window->edrEnabled) { return 1.0; }
+	return btrcWinQueryMonitorEdrHeadroom(MonitorFromWindow(window->handle, MONITOR_DEFAULTTONEAREST));
+}
+
+double btrcShimWindowPotentialEdrHeadroom(BtrcShimWindow* window) {
+	if (window == NULL || window->handle == NULL) { return 1.0; }
+	return btrcWinQueryMonitorEdrHeadroom(MonitorFromWindow(window->handle, MONITOR_DEFAULTTONEAREST));
+}
 
 void btrcShimWindowShowMessage(BtrcShimWindow* window, const char* title, const char* message) {
 	wchar_t* heading = btrcWinWide(title);

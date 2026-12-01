@@ -177,7 +177,11 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 		renderer.requestCapture();
 	}
 
-	public void setExtendedDynamicRange(bool enabled) { self.requireOpen(); }
+	public void setExtendedDynamicRange(bool enabled) {
+		self.requireOpen();
+		var host = self.node().host;
+		if (host != null && host.window != null) { btrcShimWindowSetExtendedDynamicRange(host.window, enabled); }
+	}
 
 	public bool isHDR() {
 		self.requireOpen();
@@ -185,10 +189,17 @@ class ShimGPUView extends ShimNodeView implements IGPUView {
 		return renderer != null && renderer.isHDR();
 	}
 
-	/* The shim's surfaces present SDR only. */
-	public double currentEdrHeadroom() { self.requireOpen(); return 1.0; }
+	public double currentEdrHeadroom() {
+		self.requireOpen();
+		var host = self.node().host;
+		return (host != null && host.window != null) ? btrcShimWindowCurrentEdrHeadroom(host.window) : 1.0;
+	}
 
-	public double potentialEdrHeadroom() { self.requireOpen(); return 1.0; }
+	public double potentialEdrHeadroom() {
+		self.requireOpen();
+		var host = self.node().host;
+		return (host != null && host.window != null) ? btrcShimWindowPotentialEdrHeadroom(host.window) : 1.0;
+	}
 
 	public GPUReadback readback(int maximumPixels = 16777216) { return GPUReadback.create(self.frameRenderer(), maximumPixels, self._work); }
 
