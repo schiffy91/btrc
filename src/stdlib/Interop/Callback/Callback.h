@@ -18,10 +18,6 @@ typedef struct BtrcCallbackMutex BtrcCallbackMutex;
 #endif
 #include <windows.h>
 
-struct BtrcCallbackMutex {
-	SRWLOCK lock;
-};
-
 static inline BtrcCallbackThread btrcCallbackCurrentThread(void) {
 	BtrcCallbackThread out = {(uint64_t)GetCurrentThreadId(), 0u};
 	return out;
@@ -32,21 +28,21 @@ static inline int btrcCallbackThreadsEqual(BtrcCallbackThread a, BtrcCallbackThr
 }
 
 static inline BtrcCallbackMutex* btrcCallbackMutexCreate(void) {
-	BtrcCallbackMutex* mutex = (BtrcCallbackMutex*)calloc(1, sizeof(BtrcCallbackMutex));
-	if (mutex != NULL) { InitializeSRWLock(&mutex->lock); }
-	return mutex;
+	SRWLOCK* lock = (SRWLOCK*)calloc(1, sizeof(SRWLOCK));
+	if (lock != NULL) { InitializeSRWLock(lock); }
+	return (BtrcCallbackMutex*)lock;
 }
 
 static inline void btrcCallbackMutexDestroy(BtrcCallbackMutex* mutex) {
-	free(mutex);
+	free((void*)mutex);
 }
 
 static inline void btrcCallbackMutexLock(BtrcCallbackMutex* mutex) {
-	AcquireSRWLockExclusive(&mutex->lock);
+	AcquireSRWLockExclusive((SRWLOCK*)(void*)mutex);
 }
 
 static inline void btrcCallbackMutexUnlock(BtrcCallbackMutex* mutex) {
-	ReleaseSRWLockExclusive(&mutex->lock);
+	ReleaseSRWLockExclusive((SRWLOCK*)(void*)mutex);
 }
 
 static inline void btrcCallbackYield(void) {
@@ -61,10 +57,6 @@ static inline void btrcCallbackSleepMicros(unsigned int micros) {
 #include <pthread.h>
 #include <sched.h>
 #include <time.h>
-
-struct BtrcCallbackMutex {
-	pthread_mutex_t lock;
-};
 
 static inline BtrcCallbackThread btrcCallbackCurrentThread(void) {
 	BtrcCallbackThread out = {0u, 0u};
@@ -83,27 +75,28 @@ static inline int btrcCallbackThreadsEqual(BtrcCallbackThread a, BtrcCallbackThr
 }
 
 static inline BtrcCallbackMutex* btrcCallbackMutexCreate(void) {
-	BtrcCallbackMutex* mutex = (BtrcCallbackMutex*)calloc(1, sizeof(BtrcCallbackMutex));
-	if (mutex == NULL) { return NULL; }
-	if (pthread_mutex_init(&mutex->lock, NULL) != 0) {
-		free(mutex);
+	pthread_mutex_t* lock = (pthread_mutex_t*)calloc(1, sizeof(pthread_mutex_t));
+	if (lock == NULL) { return NULL; }
+	if (pthread_mutex_init(lock, NULL) != 0) {
+		free(lock);
 		return NULL;
 	}
-	return mutex;
+	return (BtrcCallbackMutex*)lock;
 }
 
 static inline void btrcCallbackMutexDestroy(BtrcCallbackMutex* mutex) {
 	if (mutex == NULL) { return; }
-	pthread_mutex_destroy(&mutex->lock);
-	free(mutex);
+	pthread_mutex_t* lock = (pthread_mutex_t*)(void*)mutex;
+	pthread_mutex_destroy(lock);
+	free(lock);
 }
 
 static inline void btrcCallbackMutexLock(BtrcCallbackMutex* mutex) {
-	(void)pthread_mutex_lock(&mutex->lock);
+	(void)pthread_mutex_lock((pthread_mutex_t*)(void*)mutex);
 }
 
 static inline void btrcCallbackMutexUnlock(BtrcCallbackMutex* mutex) {
-	(void)pthread_mutex_unlock(&mutex->lock);
+	(void)pthread_mutex_unlock((pthread_mutex_t*)(void*)mutex);
 }
 
 static inline void btrcCallbackYield(void) {
