@@ -1612,7 +1612,13 @@ class ObjcNativeLowerer:
                     factory,
                     IRBlock(
                         [
-                            IRAssign(receiver, IRCall(f"{callback.factory}_create", [factory])),
+                            IRAssign(
+                                receiver,
+                                self._exceptions.native_value(
+                                    IRCall(f"{callback.factory}_create", [factory]),
+                                    self._types.render(receiver_type),
+                                ),
+                            ),
                             IRExprStmt(IRCall(f"{factory_symbol}_leave", [context])),
                         ]
                     ),
@@ -1709,7 +1715,15 @@ class ObjcNativeLowerer:
                     for position, value in enumerate(values)
                 ],
             ]
-            body = [IRAssign(raw_receiver, IRCast(CType("void*"), IRCall(f"{context_symbol}_enter", [context])))]
+            body = [
+                IRAssign(
+                    raw_receiver,
+                    IRCast(
+                        CType("void*"),
+                        self._exceptions.native_value(IRCall(f"{context_symbol}_enter", [context]), receiver_c.text),
+                    ),
+                )
+            ]
             invocation_body = []
             arguments, releases = [], []
             for position, value in enumerate(values):
@@ -1730,7 +1744,9 @@ class ObjcNativeLowerer:
                 [
                     IRAssign(
                         IRVar("admitted"),
-                        IRCall(f"{callback.interface}_{projection.method_name}", [receiver, *arguments]),
+                        self._exceptions.native_value(
+                            IRCall(f"{callback.interface}_{projection.method_name}", [receiver, *arguments]), "bool"
+                        ),
                     ),
                     *releases,
                 ]
@@ -2634,7 +2650,13 @@ class ObjcNativeLowerer:
                     factory,
                     IRBlock(
                         [
-                            IRAssign(name, IRCall(f"{projection.interface}_{projection.method_name}", [factory])),
+                            IRAssign(
+                                name,
+                                self._exceptions.native_value(
+                                    IRCall(f"{projection.interface}_{projection.method_name}", [factory]),
+                                    self._types.render(text_type),
+                                ),
+                            ),
                             IRExprStmt(IRCall(f"{factory_symbol}_leave", [context])),
                         ]
                     ),

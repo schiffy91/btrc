@@ -1092,7 +1092,7 @@ class ObjcNativeLowerer {
 		body.push(receiverSlot);
 		body.push(self.boundary.protectSlot(receiverSlot, self.managedValues.runtimeType(receiverType)));
 		body.push(IRNode.ifStatement(factory, IRNode.block([
-			IRNode.assignment(receiver, IRNode.call(callback.factoryInterface + "_create", [factory])),
+			IRNode.assignment(receiver, self.boundary.nativeValue(IRNode.call(callback.factoryInterface + "_create", [factory]), self.cTypes.lower(receiverType))),
 			IRNode.expressionStatement(IRNode.call(factorySymbol + "_leave", [context]))
 		]), null));
 		body.push(self.boundary.nativeNullGuard(receiver, "Instantiated adapter factory returned no receiver"));
@@ -1148,12 +1148,12 @@ class ObjcNativeLowerer {
 				}
 				arguments.push(argument);
 			}
-			invokeBody.push(IRNode.assignment(IRNode.variable("admitted"), IRNode.call(callback.interfaceName + "_" + projection.methodName, arguments)));
+			invokeBody.push(IRNode.assignment(IRNode.variable("admitted"), self.boundary.nativeValue(IRNode.call(callback.interfaceName + "_" + projection.methodName, arguments), "bool")));
 			for (int releaseIndex = releases.length - 1; releaseIndex >= 0; releaseIndex--) { invokeBody.extend(releases.get(releaseIndex)); }
 			before.body = IRNode.block([
 				IRNode.variableDeclaration("bool", "admitted", IRNode.literal("false")),
 				self.superAdmissionBoundary([
-				IRNode.assignment(rawReceiver, IRNode.cast("void*", IRNode.call(contextSymbol + "_enter", [context]))),
+				IRNode.assignment(rawReceiver, IRNode.cast("void*", self.boundary.nativeValue(IRNode.call(contextSymbol + "_enter", [context]), receiverC))),
 				IRNode.ifStatement(rawReceiver, IRNode.block(invokeBody), null)
 			], module),
 				IRNode.returnStatement(IRNode.binary(IRNode.unary("!", IRNode.fieldAccess(entry, "failed", true), true), "&&", IRNode.variable("admitted")))
@@ -1707,7 +1707,7 @@ class ObjcNativeLowerer {
 		body.push(nameSlot);
 		body.push(self.boundary.protectSlot(nameSlot, self.managedValues.runtimeType(textType)));
 		body.push(IRNode.ifStatement(factory, IRNode.block([
-			IRNode.assignment(name, IRNode.call(projection.interfaceName + "_" + projection.methodName, [factory])),
+			IRNode.assignment(name, self.boundary.nativeValue(IRNode.call(projection.interfaceName + "_" + projection.methodName, [factory]), self.cTypes.lower(textType))),
 			IRNode.expressionStatement(IRNode.call(factorySymbol + "_leave", [context]))
 		]), null));
 		body.push(self.boundary.nativeNullGuard(name, "Objective-C override " + nativeMethod.name + " returned no class name"));
