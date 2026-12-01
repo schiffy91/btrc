@@ -249,10 +249,10 @@ ARRAY_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
 
 # Generated from src/stdlib/fixedarray.btrc
 FIXEDARRAY_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("length", "int", "method", (), "length"),
-    BuiltinMemberSpec("get", "T", "method", (("int", "index"),), "get"),
-    BuiltinMemberSpec("set", "void", "method", (("int", "index"), ("T", "value"),), "set"),
-    BuiltinMemberSpec("fill", "void", "method", (("T", "value"),), "fill"),
+    BuiltinMemberSpec("length", "int", "method", (), "Returns the compile-time length `N` of the array."),
+    BuiltinMemberSpec("get", "T", "method", (("int", "index"),), "Returns the element stored at `index`."),
+    BuiltinMemberSpec("set", "void", "method", (("int", "index"), ("T", "value"),), "Replaces the element stored at `index` with `value`."),
+    BuiltinMemberSpec("fill", "void", "method", (("T", "value"),), "Assigns `value` to every element in the array."),
 )
 
 # Generated from src/stdlib/listnode.btrc
@@ -370,7 +370,7 @@ VECTOR_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("sorted", "Vector<T>", "method", (), "A new vector with the elements in ascending order; this vector is unchanged."),
     BuiltinMemberSpec("sortBy", "void", "method", (("__fn_ptr<bool, T, T>", "less"),), "Sorts the elements in place by a comparison function."),
     BuiltinMemberSpec("sortedBy", "Vector<T>", "method", (("__fn_ptr<bool, T, T>", "less"),), "A new vector sorted by a comparison function; this vector is unchanged."),
-    BuiltinMemberSpec("mapTo", "Vector<U>", "method", (("__fn_ptr<U, T>", "fn"),), "mapTo"),
+    BuiltinMemberSpec("mapTo", "Vector<U>", "method", (("__fn_ptr<U, T>", "fn"),), "A new vector of `fn` applied to each element, whose element type `U` may differ from `T`."),
     BuiltinMemberSpec("min", "T", "method", (), "The smallest element, by `<`."),
     BuiltinMemberSpec("max", "T", "method", (), "The largest element, by `>`."),
     BuiltinMemberSpec("sum", "T", "method", (), "The sum of the elements of a numeric vector."),
@@ -470,11 +470,11 @@ CALLBACKREGISTRATION_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
 
 # Generated from src/stdlib/mpscqueue.btrc
 MPSCQUEUE_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("length", "uint", "field", doc="length"),
-    BuiltinMemberSpec("capacity", "uint", "method", (), "capacity"),
-    BuiltinMemberSpec("tryPush", "bool", "method", (("T", "value"),), "tryPush"),
-    BuiltinMemberSpec("tryPop", "bool", "method", (("T*", "output"),), "tryPop"),
-    BuiltinMemberSpec("close", "void", "method", (), "close"),
+    BuiltinMemberSpec("length", "uint", "field", doc="Approximate number of items currently queued."),
+    BuiltinMemberSpec("capacity", "uint", "method", (), "Maximum number of items the queue holds, or 0 if closed."),
+    BuiltinMemberSpec("tryPush", "bool", "method", (("T", "value"),), "Lock-free push from any producer thread, retrying on contention until pushed or full."),
+    BuiltinMemberSpec("tryPop", "bool", "method", (("T*", "output"),), "Pops the oldest value into `*output`, returning false when empty or closed."),
+    BuiltinMemberSpec("close", "void", "method", (), "Releases queue storage. Call only after all threads have finished using the queue."),
 )
 
 # Generated from src/stdlib/ownedbuffer.btrc
@@ -514,20 +514,20 @@ SPSCQUEUE_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
 
 # Generated from src/stdlib/concurrentqueuepoll.btrc
 CONCURRENTQUEUEPOLL_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("kind", "ConcurrentQueuePollKind", "field", doc="kind"),
-    BuiltinMemberSpec("value", "T", "method", (), "value"),
+    BuiltinMemberSpec("kind", "ConcurrentQueuePollKind", "field", doc="Whether an item is ready, empty, or the queue is closed."),
+    BuiltinMemberSpec("value", "T", "method", (), "Returns the dequeued item, throwing when `kind != CONCURRENT_QUEUE_READY`."),
 )
 
 # Generated from src/stdlib/concurrentqueue.btrc
 CONCURRENTQUEUE_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("length", "int", "field", doc="length"),
-    BuiltinMemberSpec("capacity", "int", "method", (), "capacity"),
-    BuiltinMemberSpec("isClosed", "bool", "method", (), "isClosed"),
-    BuiltinMemberSpec("tryPush", "bool", "method", (("T", "item"),), "tryPush"),
-    BuiltinMemberSpec("push", "bool", "method", (("T", "item"),), "push"),
-    BuiltinMemberSpec("tryPop", "ConcurrentQueuePoll<T>", "method", (), "tryPop"),
-    BuiltinMemberSpec("awaitPop", "ConcurrentQueuePoll<T>", "method", (), "awaitPop"),
-    BuiltinMemberSpec("close", "void", "method", (), "close"),
+    BuiltinMemberSpec("length", "int", "field", doc="Current number of queued items."),
+    BuiltinMemberSpec("capacity", "int", "method", (), "Fixed queue capacity."),
+    BuiltinMemberSpec("isClosed", "bool", "method", (), "Whether `close()` has been called."),
+    BuiltinMemberSpec("tryPush", "bool", "method", (("T", "item"),), "Nonblocking push; returns false if full or closed."),
+    BuiltinMemberSpec("push", "bool", "method", (("T", "item"),), "Blocking push; waits until space is available or the queue closes. Returns false iff the queue is closed."),
+    BuiltinMemberSpec("tryPop", "ConcurrentQueuePoll<T>", "method", (), "Nonblocking pop."),
+    BuiltinMemberSpec("awaitPop", "ConcurrentQueuePoll<T>", "method", (), "Blocking pop; returns `CONCURRENT_QUEUE_READY` with an item or `CONCURRENT_QUEUE_CLOSED` once closed and drained."),
+    BuiltinMemberSpec("close", "void", "method", (), "Marks the queue closed, wakes every blocked caller, and clears queued entries."),
 )
 
 MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
@@ -714,14 +714,14 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("opportunities", "Vector<LineBreakOpportunity>", "method", (("string", "text"),), "Lists every line break opportunity in a UTF-8 string, in text order."),
     )),
     ("Plurals", (
-        BuiltinMemberSpec("cardinalInt", "PluralCategory", "method", (("string", "localeTag"), ("long long", "count"),), "cardinalInt"),
-        BuiltinMemberSpec("ordinalInt", "PluralCategory", "method", (("string", "localeTag"), ("long long", "count"),), "ordinalInt"),
-        BuiltinMemberSpec("cardinalDecimal", "PluralCategory", "method", (("string", "localeTag"), ("string", "numberText"),), "cardinalDecimal"),
-        BuiltinMemberSpec("ordinalDecimal", "PluralCategory", "method", (("string", "localeTag"), ("string", "numberText"),), "ordinalDecimal"),
-        BuiltinMemberSpec("categoryName", "string", "method", (("PluralCategory", "category"),), "categoryName"),
-        BuiltinMemberSpec("normalizeTag", "string", "method", (("string", "tag"),), "normalizeTag"),
-        BuiltinMemberSpec("matchLocale", "string", "method", (("Vector<string>", "available"), ("Vector<string>", "preferred"), ("string", "fallback"),), "matchLocale"),
-        BuiltinMemberSpec("formatInt", "string", "method", (("string", "localeTag"), ("string", "pattern"), ("string", "varName"), ("long long", "count"), ("bool", "ordinal"),), "formatInt"),
+        BuiltinMemberSpec("cardinalInt", "PluralCategory", "method", (("string", "localeTag"), ("long long", "count"),), "Cardinal plural category for an integer count."),
+        BuiltinMemberSpec("ordinalInt", "PluralCategory", "method", (("string", "localeTag"), ("long long", "count"),), "Ordinal plural category for an integer rank."),
+        BuiltinMemberSpec("cardinalDecimal", "PluralCategory", "method", (("string", "localeTag"), ("string", "numberText"),), "Cardinal plural category for an exact decimal string (e.g. \"1.0\" vs \"1.5\")."),
+        BuiltinMemberSpec("ordinalDecimal", "PluralCategory", "method", (("string", "localeTag"), ("string", "numberText"),), "Ordinal plural category for an exact decimal string."),
+        BuiltinMemberSpec("categoryName", "string", "method", (("PluralCategory", "category"),), "Canonical CLDR name (\"zero\", \"one\", \"two\", \"few\", \"many\", \"other\")."),
+        BuiltinMemberSpec("normalizeTag", "string", "method", (("string", "tag"),), "Canonicalizes a POSIX or BCP-47 locale tag (strips .UTF-8 / @variant, replaces '_' with '-', lowercases language, title-cases script, uppercases region)."),
+        BuiltinMemberSpec("matchLocale", "string", "method", (("Vector<string>", "available"), ("Vector<string>", "preferred"), ("string", "fallback"),), "Selects the best matching locale from `available` given `preferred` tags."),
+        BuiltinMemberSpec("formatInt", "string", "method", (("string", "localeTag"), ("string", "pattern"), ("string", "varName"), ("long long", "count"), ("bool", "ordinal"),), "Formats a compact ICU MessageFormat plural/selectordinal block: e.g. \"{count, plural, =0 {No photos} one {# photo} other {# photos}}\"."),
     )),
     ("Regex", (
         BuiltinMemberSpec("isValid", "bool", "method", (("string", "pattern"),), "Whether `pattern` is a valid POSIX extended regular expression."),
@@ -1073,13 +1073,13 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("saveBmp", "bool", "method", (("Image", "image"), ("string", "path"), ("int", "bitsPerPixel"), ("bool", "topDown"),), "Writes an image to a file as an uncompressed BMP, replacing the file."),
     )),
     ("MPSCQueues", (
-        BuiltinMemberSpec("nextPowerOfTwo", "uint", "method", (("uint", "value"),), "nextPowerOfTwo"),
-        BuiltinMemberSpec("tryOpen", "MPSCQueueOpenKind", "method", (("uint", "capacity"), ("size_t", "valueSize"), ("struct MPSCQueueStorage**", "output"),), "tryOpen"),
-        BuiltinMemberSpec("tryPushBorrowedStatus", "MPSCQueuePushKind", "method", (("struct MPSCQueueStorage*", "queue"), ("void*", "value"),), "tryPushBorrowedStatus"),
-        BuiltinMemberSpec("tryPushBorrowed", "bool", "method", (("struct MPSCQueueStorage*", "queue"), ("void*", "value"),), "tryPushBorrowed"),
-        BuiltinMemberSpec("tryPopBorrowed", "bool", "method", (("struct MPSCQueueStorage*", "queue"), ("void*", "output"),), "tryPopBorrowed"),
-        BuiltinMemberSpec("approximateLength", "uint", "method", (("struct MPSCQueueStorage*", "queue"),), "approximateLength"),
-        BuiltinMemberSpec("close", "void", "method", (("struct MPSCQueueStorage**", "owner"),), "close"),
+        BuiltinMemberSpec("nextPowerOfTwo", "uint", "method", (("uint", "value"),), "Smallest power of two >= `value`, bounded by `1u << 29`."),
+        BuiltinMemberSpec("tryOpen", "MPSCQueueOpenKind", "method", (("uint", "capacity"), ("size_t", "valueSize"), ("struct MPSCQueueStorage**", "output"),), "Allocates an empty MPSC queue holding up to `capacity` POD values of `valueSize` bytes."),
+        BuiltinMemberSpec("tryPushBorrowedStatus", "MPSCQueuePushKind", "method", (("struct MPSCQueueStorage*", "queue"), ("void*", "value"),), "Realtime bounded-retry push from any producer thread."),
+        BuiltinMemberSpec("tryPushBorrowed", "bool", "method", (("struct MPSCQueueStorage*", "queue"), ("void*", "value"),), "Realtime boolean wrapper over `tryPushBorrowedStatus`."),
+        BuiltinMemberSpec("tryPopBorrowed", "bool", "method", (("struct MPSCQueueStorage*", "queue"), ("void*", "output"),), "Wait-free single-consumer pop usable from `@realtime` callbacks."),
+        BuiltinMemberSpec("approximateLength", "uint", "method", (("struct MPSCQueueStorage*", "queue"),), "Non-realtime count estimate of queued items."),
+        BuiltinMemberSpec("close", "void", "method", (("struct MPSCQueueStorage**", "owner"),), "Frees a queue and nulls the caller's pointer. Call only after all threads finish using it."),
     )),
     ("OwnedBuffers", (
         BuiltinMemberSpec("tryOpen", "OwnedBufferOpenKind", "method", (("size_t", "count"), ("size_t", "valueSize"), ("struct OwnedBufferStorage**", "output"),), "Allocates a zeroed buffer of `count` elements of `valueSize` bytes."),
@@ -1384,7 +1384,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("readFile", "ExecutionGraph", "method", (("string", "path"),), "Reads a graph file and parses it."),
     )),
     ("PlatformLocale", (
-        BuiltinMemberSpec("preferredLanguages", "Vector<string>", "method", (), "preferredLanguages"),
+        BuiltinMemberSpec("preferredLanguages", "Vector<string>", "method", (), "Ordered BCP-47 tags from OS user settings."),
     )),
     ("Platform", (
         BuiltinMemberSpec("isMacOS", "bool", "method", (), "Whether the program was compiled for macOS."),
@@ -1407,8 +1407,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("unsetEnv", "bool", "method", (("string", "name"),), "Removes an environment variable of the running process."),
         BuiltinMemberSpec("currentDirectory", "string", "method", (), "The working directory of the process."),
         BuiltinMemberSpec("programName", "string", "method", (), "The name the program was started under."),
-        BuiltinMemberSpec("preferredLanguages", "Vector<string>", "method", (), "preferredLanguages"),
-        BuiltinMemberSpec("preferredLanguage", "string", "method", (("string", "fallback"),), "preferredLanguage"),
+        BuiltinMemberSpec("preferredLanguages", "Vector<string>", "method", (), "Ordered BCP-47 tags from OS user settings, most preferred first."),
+        BuiltinMemberSpec("preferredLanguage", "string", "method", (("string", "fallback"),), "First available tag from `preferredLanguages()`, or `fallback` when empty."),
     )),
     ("Environment", (
         BuiltinMemberSpec("get", "string", "method", (("string", "name"), ("string", "fallback"),), "Reads a variable."),

@@ -126,10 +126,10 @@ def test_every_keyword_and_intrinsic_function_is_documented_with_its_role() -> N
 def test_the_placeholders_left_are_the_members_still_to_document() -> None:
     source = (REPO / "src/devex/lsp/catalog/generated.py").read_text(encoding="utf-8")
     rows = re.findall(r'BuiltinMemberSpec\("(\w+)", [^\n]*?(?:, "|doc=")([^"\n]*)"\),\n', source)
+    assert rows
     placeholders = [name for name, doc in rows if doc == name]
 
-    # UI members and the generic method Vector.mapTo still lack catalog text.
-    assert len(placeholders) == 110
+    assert placeholders == []
 
 
 def test_a_member_neither_file_names_keeps_its_name() -> None:

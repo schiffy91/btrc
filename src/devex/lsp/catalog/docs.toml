@@ -1233,8 +1233,18 @@ doc = "Whether the executor accepts calls: it is open, not closing, and the call
 
 [[members]]
 type = "BackgroundJobExecutor"
+name = "isOpenShared"
+doc = "Internal thread-safe open check for `BackgroundJobProducer`."
+
+[[members]]
+type = "BackgroundJobExecutor"
 name = "open"
 doc = "Starts an executor whose owner is the calling thread."
+
+[[members]]
+type = "BackgroundJobExecutor"
+name = "openShared"
+doc = "Starts a shared executor callable from any thread (multi-producer / multi-consumer)."
 
 [[members]]
 type = "BackgroundJobExecutor"
@@ -1243,13 +1253,28 @@ doc = "How many jobs are queued, running, or finished and unclaimed."
 
 [[members]]
 type = "BackgroundJobExecutor"
+name = "outstandingShared"
+doc = "Internal thread-safe outstanding count for `BackgroundJobProducer`."
+
+[[members]]
+type = "BackgroundJobExecutor"
 name = "poll"
 doc = "Claims the oldest finished job, if there is one, without waiting."
 
 [[members]]
 type = "BackgroundJobExecutor"
+name = "producer"
+doc = "Returns a thread-safe producer handle usable from any thread while the executor is open."
+
+[[members]]
+type = "BackgroundJobExecutor"
 name = "submit"
 doc = "Queues a job for the next free worker."
+
+[[members]]
+type = "BackgroundJobExecutor"
+name = "submitShared"
+doc = "Internal thread-safe submit helper used by `BackgroundJobProducer` from any thread."
 
 [[members]]
 type = "BackgroundJobExecutor"
@@ -1300,6 +1325,21 @@ doc = "Why nothing could be claimed, for `CLOSED` and `NOT_OWNER`; \"\" otherwis
 type = "BackgroundJobPoll"
 name = "kind"
 doc = "Whether a job was handed over, and if not why."
+
+[[members]]
+type = "BackgroundJobProducer"
+name = "isOpen"
+doc = "Whether the underlying executor is still accepting submissions."
+
+[[members]]
+type = "BackgroundJobProducer"
+name = "outstanding"
+doc = "How many jobs are currently outstanding in the underlying executor."
+
+[[members]]
+type = "BackgroundJobProducer"
+name = "submit"
+doc = "Queues a job from any thread."
 
 [[members]]
 type = "BackgroundJobQueue"
@@ -3487,6 +3527,61 @@ name = "test"
 doc = "Whether the pattern matches anywhere in `text`."
 
 [[members]]
+type = "ConcurrentQueue"
+name = "awaitPop"
+doc = "Blocking pop; returns `CONCURRENT_QUEUE_READY` with an item or `CONCURRENT_QUEUE_CLOSED` once closed and drained."
+
+[[members]]
+type = "ConcurrentQueue"
+name = "capacity"
+doc = "Fixed queue capacity."
+
+[[members]]
+type = "ConcurrentQueue"
+name = "close"
+doc = "Marks the queue closed, wakes every blocked caller, and clears queued entries."
+
+[[members]]
+type = "ConcurrentQueue"
+name = "isClosed"
+doc = "Whether `close()` has been called."
+
+[[members]]
+type = "ConcurrentQueue"
+name = "length"
+doc = "Current number of queued items."
+
+[[members]]
+type = "ConcurrentQueue"
+name = "push"
+doc = "Blocking push; waits until space is available or the queue closes. Returns false iff the queue is closed."
+
+[[members]]
+type = "ConcurrentQueue"
+name = "tryPop"
+doc = "Nonblocking pop."
+
+[[members]]
+type = "ConcurrentQueue"
+name = "tryPush"
+doc = "Nonblocking push; returns false if full or closed."
+
+[[members]]
+type = "ConcurrentQueueEntry"
+name = "value"
+doc = "The stored item."
+
+[[members]]
+type = "ConcurrentQueuePoll"
+name = "kind"
+doc = "Whether an item is ready, empty, or the queue is closed."
+
+[[members]]
+type = "ConcurrentQueuePoll"
+name = "value"
+doc = "Returns the dequeued item, throwing when `kind != CONCURRENT_QUEUE_READY`."
+
+[[members]]
 type = "Console"
 name = "error"
 doc = "Writes a message and a newline to standard error."
@@ -3625,6 +3720,21 @@ doc = "Identifies whether the user, model or system initiated the event."
 type = "ControlEventContext"
 name = "sequence"
 doc = "Sequence number used to order delivered snapshots."
+
+[[members]]
+type = "CursorImage"
+name = "hotX"
+doc = "Horizontal hotspot offset from the image's left edge in pixels."
+
+[[members]]
+type = "CursorImage"
+name = "hotY"
+doc = "Vertical hotspot offset from the image's top edge in pixels."
+
+[[members]]
+type = "CursorImage"
+name = "image"
+doc = "Straight-alpha RGBA8888 cursor image."
 
 [[members]]
 type = "DBusAddress"
@@ -5658,11 +5768,6 @@ doc = "The workspace root as written (the JSON `workspaceRoot`), \".\" by defaul
 
 [[members]]
 type = "Expect"
-name = ">"
-doc = "Checks that two values of any type are equal, the way `==` compares them."
-
-[[members]]
-type = "Expect"
 name = "boolEq"
 doc = "Checks that two booleans are equal."
 
@@ -5680,6 +5785,11 @@ doc = "Checks that a string contains a substring."
 type = "Expect"
 name = "endsWith"
 doc = "Checks that a string ends with a suffix."
+
+[[members]]
+type = "Expect"
+name = "eq"
+doc = "Checks that two values of any type are equal, the way `==` compares them."
 
 [[members]]
 type = "Expect"
@@ -5703,13 +5813,28 @@ doc = "Checks that a condition does not hold."
 
 [[members]]
 type = "Expect"
+name = "isNull"
+doc = "Checks that a nullable value is null."
+
+[[members]]
+type = "Expect"
 name = "isTrue"
 doc = "Checks that a condition holds."
 
 [[members]]
 type = "Expect"
+name = "ne"
+doc = "Checks that two values of any type differ, the way `==` compares them."
+
+[[members]]
+type = "Expect"
 name = "notContains"
 doc = "Checks that a string does not contain a substring."
+
+[[members]]
+type = "Expect"
+name = "notNull"
+doc = "Checks that a nullable value is not null."
 
 [[members]]
 type = "Expect"
@@ -5730,6 +5855,11 @@ doc = "Checks that a string differs from one it must not equal."
 type = "Expect"
 name = "throws"
 doc = "Runs an action and checks that it throws."
+
+[[members]]
+type = "Expect"
+name = "throwsWith"
+doc = "Runs an action on a value and checks that it throws."
 
 [[members]]
 type = "File"
@@ -6965,6 +7095,26 @@ doc = "Displayed thumbnail width in points."
 type = "FilmstripScrubber"
 name = "visibleTiles"
 doc = "Cached rects of visible thumbnails from the latest layout pass (for hit-testing)."
+
+[[members]]
+type = "FixedArray"
+name = "fill"
+doc = "Assigns `value` to every element in the array."
+
+[[members]]
+type = "FixedArray"
+name = "get"
+doc = "Returns the element stored at `index`."
+
+[[members]]
+type = "FixedArray"
+name = "length"
+doc = "Returns the compile-time length `N` of the array."
+
+[[members]]
+type = "FixedArray"
+name = "set"
+doc = "Replaces the element stored at `index` with `value`."
 
 [[members]]
 type = "Float"
@@ -8295,6 +8445,111 @@ doc = "Borrows the native sampler associated with this resource."
 type = "GPUSampler"
 name = "isOpen"
 doc = "Reports whether the resource still has its native handle."
+
+[[members]]
+type = "GPUStageChain"
+name = "elements"
+doc = "Creates a 1D element stage chain. Pass null for device when executing CPU-only chains."
+
+[[members]]
+type = "GPUStageChain"
+name = "execute"
+doc = "Records fused dispatches for a 2D image chain into batch."
+
+[[members]]
+type = "GPUStageChain"
+name = "executeBuffers"
+doc = "Records fused dispatches for a 1D element buffer chain into batch."
+
+[[members]]
+type = "GPUStageChain"
+name = "executeCpuFloat"
+doc = "Executes a pure @gpu stage 2D RGBA float image chain directly on CPU without opening a GPU driver."
+
+[[members]]
+type = "GPUStageChain"
+name = "executeCpuFloats"
+doc = "Executes a pure @gpu stage 1D float element chain directly on CPU without opening a GPU driver."
+
+[[members]]
+type = "GPUStageChain"
+name = "image"
+doc = "Creates a 2D pointwise image stage chain. Pass null for device when executing CPU-only chains."
+
+[[members]]
+type = "GPUStageChain"
+name = "reset"
+doc = "Clears recorded steps for frame reuse without freeing cached pipelines or ping-pong pools."
+
+[[members]]
+type = "GPUStageChain"
+name = "segmentCount"
+doc = "Returns the number of dispatches the current chain lowers to after fusion partitioning."
+
+[[members]]
+type = "GPUStageChain"
+name = "stepCount"
+doc = "Returns the number of recorded steps in the chain."
+
+[[members]]
+type = "GPUStageChain"
+name = "thenCompute"
+doc = "Appends a 1D compute pass that acts as a fusion boundary."
+
+[[members]]
+type = "GPUStageChain"
+name = "thenCompute2D"
+doc = "Appends a 2D compute pass that acts as a fusion boundary."
+
+[[members]]
+type = "GPUStageChain"
+name = "thenStage"
+doc = "Appends a composable @gpu stage step with compile-time checked arguments."
+
+[[members]]
+type = "GPUStageStep"
+name = "auxSlotCount"
+doc = "Number of auxiliary descriptor slots consumed during fusion partitioning."
+
+[[members]]
+type = "GPUStageStep"
+name = "dispose"
+doc = "Releases heap-owned uniform and resource snapshots held by this step."
+
+[[members]]
+type = "GPUStageStep"
+name = "kind"
+doc = "Step kind controlling fusion and dispatch mode."
+
+[[members]]
+type = "GPUStageStep"
+name = "resourceCount"
+doc = "Number of entries in `resources`."
+
+[[members]]
+type = "GPUStageStep"
+name = "resources"
+doc = "Heap-copied auxiliary resource bindings, or null when none are bound."
+
+[[members]]
+type = "GPUStageStep"
+name = "shader"
+doc = "Shader descriptor for this step."
+
+[[members]]
+type = "GPUStageStep"
+name = "toArguments"
+doc = "Rebuilds a driver `BtrcGpuArguments` value pointing at the snapshotted buffers."
+
+[[members]]
+type = "GPUStageStep"
+name = "uniformData"
+doc = "Heap-copied uniform payload bytes, or null when the shader has no uniforms."
+
+[[members]]
+type = "GPUStageStep"
+name = "uniformSize"
+doc = "Size in bytes of `uniformData`."
 
 [[members]]
 type = "GPUStorageReadbackPage"
@@ -13092,6 +13347,66 @@ name = "peerUser"
 doc = "Reads the user id of a connected Unix-domain socket's peer."
 
 [[members]]
+type = "MPSCQueue"
+name = "capacity"
+doc = "Maximum number of items the queue holds, or 0 if closed."
+
+[[members]]
+type = "MPSCQueue"
+name = "close"
+doc = "Releases queue storage. Call only after all threads have finished using the queue."
+
+[[members]]
+type = "MPSCQueue"
+name = "length"
+doc = "Approximate number of items currently queued."
+
+[[members]]
+type = "MPSCQueue"
+name = "tryPop"
+doc = "Pops the oldest value into `*output`, returning false when empty or closed."
+
+[[members]]
+type = "MPSCQueue"
+name = "tryPush"
+doc = "Lock-free push from any producer thread, retrying on contention until pushed or full."
+
+[[members]]
+type = "MPSCQueues"
+name = "approximateLength"
+doc = "Non-realtime count estimate of queued items."
+
+[[members]]
+type = "MPSCQueues"
+name = "close"
+doc = "Frees a queue and nulls the caller's pointer. Call only after all threads finish using it."
+
+[[members]]
+type = "MPSCQueues"
+name = "nextPowerOfTwo"
+doc = "Smallest power of two >= `value`, bounded by `1u << 29`."
+
+[[members]]
+type = "MPSCQueues"
+name = "tryOpen"
+doc = "Allocates an empty MPSC queue holding up to `capacity` POD values of `valueSize` bytes."
+
+[[members]]
+type = "MPSCQueues"
+name = "tryPopBorrowed"
+doc = "Wait-free single-consumer pop usable from `@realtime` callbacks."
+
+[[members]]
+type = "MPSCQueues"
+name = "tryPushBorrowed"
+doc = "Realtime boolean wrapper over `tryPushBorrowedStatus`."
+
+[[members]]
+type = "MPSCQueues"
+name = "tryPushBorrowedStatus"
+doc = "Realtime bounded-retry push from any producer thread."
+
+[[members]]
 type = "MacOSRunLoopSignal"
 name = "checkFailure"
 doc = "Throws the recorded run-loop failure, when present."
@@ -14883,6 +15198,16 @@ doc = "The id of the running process."
 
 [[members]]
 type = "Platform"
+name = "preferredLanguage"
+doc = "First available tag from `preferredLanguages()`, or `fallback` when empty."
+
+[[members]]
+type = "Platform"
+name = "preferredLanguages"
+doc = "Ordered BCP-47 tags from OS user settings, most preferred first."
+
+[[members]]
+type = "Platform"
 name = "programName"
 doc = "The name the program was started under."
 
@@ -14930,6 +15255,66 @@ doc = "Opens a provider over `platform` and reads its first inventory."
 type = "PlatformAudioDeviceProvider"
 name = "openDuplex"
 doc = "Opens a session for a request, ready to start."
+
+[[members]]
+type = "PlatformLocale"
+name = "preferredLanguages"
+doc = "Ordered BCP-47 tags from OS user settings."
+
+[[members]]
+type = "PluralOperands"
+name = "evaluate"
+doc = "Evaluates the CLDR plural category for `localeTag` and `kind`."
+
+[[members]]
+type = "PluralOperands"
+name = "fromDecimal"
+doc = "Parses exact operands from an ASCII decimal string (e.g. \"1.50\", \"1e6\")."
+
+[[members]]
+type = "PluralOperands"
+name = "fromInt"
+doc = "Builds exact operands from a signed 64-bit integer."
+
+[[members]]
+type = "Plurals"
+name = "cardinalDecimal"
+doc = "Cardinal plural category for an exact decimal string (e.g. \"1.0\" vs \"1.5\")."
+
+[[members]]
+type = "Plurals"
+name = "cardinalInt"
+doc = "Cardinal plural category for an integer count."
+
+[[members]]
+type = "Plurals"
+name = "categoryName"
+doc = "Canonical CLDR name (\"zero\", \"one\", \"two\", \"few\", \"many\", \"other\")."
+
+[[members]]
+type = "Plurals"
+name = "formatInt"
+doc = "Formats a compact ICU MessageFormat plural/selectordinal block: e.g. \"{count, plural, =0 {No photos} one {# photo} other {# photos}}\"."
+
+[[members]]
+type = "Plurals"
+name = "matchLocale"
+doc = "Selects the best matching locale from `available` given `preferred` tags."
+
+[[members]]
+type = "Plurals"
+name = "normalizeTag"
+doc = "Canonicalizes a POSIX or BCP-47 locale tag (strips .UTF-8 / @variant, replaces '_' with '-', lowercases language, title-cases script, uppercases region)."
+
+[[members]]
+type = "Plurals"
+name = "ordinalDecimal"
+doc = "Ordinal plural category for an exact decimal string."
+
+[[members]]
+type = "Plurals"
+name = "ordinalInt"
+doc = "Ordinal plural category for an integer rank."
 
 [[members]]
 type = "PollSet"
@@ -16960,6 +17345,966 @@ doc = "Reduces a 64-byte little-endian number modulo L in place."
 type = "Scalar25519"
 name = "reduceLimbs"
 doc = "Reduces a number of 64 limbs modulo L into 32 bytes."
+
+[[members]]
+type = "ScriptCallFrame"
+name = "captures"
+doc = "Captured closure variables when executing a closure, or null."
+
+[[members]]
+type = "ScriptCallFrame"
+name = "chunk"
+doc = "Bytecode chunk executing in this frame."
+
+[[members]]
+type = "ScriptCallFrame"
+name = "chunkId"
+doc = "Loaded root chunk identifier owning child functions referenced by this frame."
+
+[[members]]
+type = "ScriptCallFrame"
+name = "fnName"
+doc = "Display name of the executing function or `<script>`."
+
+[[members]]
+type = "ScriptCallFrame"
+name = "ip"
+doc = "Current instruction pointer inside `chunk`."
+
+[[members]]
+type = "ScriptCallFrame"
+name = "isScriptRoot"
+doc = "True for a top-level `run(chunk)` frame."
+
+[[members]]
+type = "ScriptCallFrame"
+name = "slotBase"
+doc = "Base index in the VM operand stack for local slot 0."
+
+[[members]]
+type = "ScriptChunk"
+name = "addConstant"
+doc = "Adds `value` to the constant pool and returns its index."
+
+[[members]]
+type = "ScriptChunk"
+name = "addFunction"
+doc = "Registers a compiled `ScriptFunction` in this chunk's function table and returns its index."
+
+[[members]]
+type = "ScriptChunk"
+name = "addStringConstant"
+doc = "Adds or reuses a string constant in the constant pool and returns its index."
+
+[[members]]
+type = "ScriptChunk"
+name = "constantAt"
+doc = "Reads the constant at `index`."
+
+[[members]]
+type = "ScriptChunk"
+name = "constantCount"
+doc = "Returns the number of constants stored in this chunk."
+
+[[members]]
+type = "ScriptChunk"
+name = "disassemble"
+doc = "Formats this chunk and all child functions into a readable bytecode disassembly."
+
+[[members]]
+type = "ScriptChunk"
+name = "emit"
+doc = "Appends a single-operand instruction and returns its instruction index."
+
+[[members]]
+type = "ScriptChunk"
+name = "emitPair"
+doc = "Appends a two-operand instruction and returns its instruction index."
+
+[[members]]
+type = "ScriptChunk"
+name = "extraOperandAt"
+doc = "Returns the secondary operand stored at instruction pointer `ip`."
+
+[[members]]
+type = "ScriptChunk"
+name = "functionAt"
+doc = "Reads the compiled `ScriptFunction` at `index`."
+
+[[members]]
+type = "ScriptChunk"
+name = "functionCount"
+doc = "Returns the number of compiled functions registered on this chunk."
+
+[[members]]
+type = "ScriptChunk"
+name = "instructionCount"
+doc = "Returns the number of bytecode instructions in this chunk."
+
+[[members]]
+type = "ScriptChunk"
+name = "lineAt"
+doc = "Returns the 1-based source line associated with instruction pointer `ip`."
+
+[[members]]
+type = "ScriptChunk"
+name = "name"
+doc = "Returns the human-readable chunk label."
+
+[[members]]
+type = "ScriptChunk"
+name = "opcodeAt"
+doc = "Returns the opcode stored at instruction pointer `ip`."
+
+[[members]]
+type = "ScriptChunk"
+name = "opcodeName"
+doc = "Returns the canonical mnemonic name of `op`."
+
+[[members]]
+type = "ScriptChunk"
+name = "operandAt"
+doc = "Returns the primary operand stored at instruction pointer `ip`."
+
+[[members]]
+type = "ScriptChunk"
+name = "patchOperand"
+doc = "Updates the primary operand of a previously emitted instruction (for jump patching)."
+
+[[members]]
+type = "ScriptChunk"
+name = "popLastInstruction"
+doc = "Removes the most recently emitted instruction from this chunk."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "addCapture"
+doc = "Records a captured variable name if not already listed."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "breakLoopIndices"
+doc = "Loop stack depth corresponding to each pending break jump."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "breakPatchIps"
+doc = "Jump instruction indices waiting to be patched to loop exit."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "captureNames"
+doc = "Identifiers captured from enclosing function scopes."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "chunk"
+doc = "Target bytecode chunk for this frame."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "continueLoopIndices"
+doc = "Loop stack depth corresponding to each pending continue jump."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "continuePatchIps"
+doc = "Jump instruction indices waiting to be patched to loop continue label."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "enclosing"
+doc = "Enclosing function or script frame, or null at top level."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "isFunction"
+doc = "True when compiling a function body rather than top-level script code."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "localDepths"
+doc = "Lexical scope depth for each local variable slot."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "localNames"
+doc = "Active local variable names in stack-slot order."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "loopContinueTargets"
+doc = "Known continue jump target IP per loop, or -1 when forward-patched."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "loopScopeDepths"
+doc = "Scope depths saved when entering each active loop."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "loopStartIps"
+doc = "Loop header IPs for active nested loops."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "loopTryDepths"
+doc = "Try-handler depths saved when entering each active loop."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "resolveLocal"
+doc = "Looks up a local variable slot in this frame from innermost to outermost scope."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "scopeDepth"
+doc = "Current lexical block nesting depth."
+
+[[members]]
+type = "ScriptCompileFrame"
+name = "tryDepth"
+doc = "Current nested `try` handler depth inside this frame."
+
+[[members]]
+type = "ScriptCompiler"
+name = "compile"
+doc = "Lexes and compiles `source` directly into a `ScriptChunk`."
+
+[[members]]
+type = "ScriptCompiler"
+name = "compileProgram"
+doc = "Compiles the token stream into the root `ScriptChunk`."
+
+[[members]]
+type = "ScriptEngine"
+name = "call"
+doc = "Calls a compiled script function or registered host function by name."
+
+[[members]]
+type = "ScriptEngine"
+name = "compile"
+doc = "Compiles btrc-syntax script source into a reusable `ScriptChunk`."
+
+[[members]]
+type = "ScriptEngine"
+name = "eval"
+doc = "Compiles and executes `source` in one step."
+
+[[members]]
+type = "ScriptEngine"
+name = "fromPermissionsJson"
+doc = "Creates a scripting engine configured from a JSON capability policy string."
+
+[[members]]
+type = "ScriptEngine"
+name = "getGlobal"
+doc = "Reads a global variable from the VM, returning `null` when undefined."
+
+[[members]]
+type = "ScriptEngine"
+name = "instructionsExecuted"
+doc = "Returns total bytecode instructions executed since creation or `reset()`."
+
+[[members]]
+type = "ScriptEngine"
+name = "memoryAllocatedBytes"
+doc = "Returns the currently tracked memory allocation count in bytes."
+
+[[members]]
+type = "ScriptEngine"
+name = "output"
+doc = "Returns all output captured from script `print(...)` calls since creation or `reset()`."
+
+[[members]]
+type = "ScriptEngine"
+name = "permissions"
+doc = "Returns the active sandbox capability policy for this engine."
+
+[[members]]
+type = "ScriptEngine"
+name = "registerHostFunction"
+doc = "Registers a host callback exposed globally as `name` and gated by `requiredCapability`."
+
+[[members]]
+type = "ScriptEngine"
+name = "reset"
+doc = "Resets VM globals, loaded chunks, captured output, and resource counters while preserving permissions and registered host callbacks."
+
+[[members]]
+type = "ScriptEngine"
+name = "run"
+doc = "Executes a pre-compiled `ScriptChunk` in this engine's VM."
+
+[[members]]
+type = "ScriptEngine"
+name = "setGlobal"
+doc = "Defines or updates a global variable in the VM."
+
+[[members]]
+type = "ScriptEngine"
+name = "withPermissions"
+doc = "Creates a scripting engine configured with an explicit `ScriptPermissions` policy."
+
+[[members]]
+type = "ScriptFunction"
+name = "addCaptureName"
+doc = "Records a captured lexical variable name for closures."
+
+[[members]]
+type = "ScriptFunction"
+name = "addParamName"
+doc = "Records a parameter name in declaration order."
+
+[[members]]
+type = "ScriptFunction"
+name = "arity"
+doc = "Returns the declared parameter count."
+
+[[members]]
+type = "ScriptFunction"
+name = "captureCount"
+doc = "Returns the number of captured lexical variables."
+
+[[members]]
+type = "ScriptFunction"
+name = "captureNameAt"
+doc = "Returns the captured variable name at `index`."
+
+[[members]]
+type = "ScriptFunction"
+name = "chunk"
+doc = "Returns the bytecode chunk for this function's body."
+
+[[members]]
+type = "ScriptFunction"
+name = "name"
+doc = "Returns the function name."
+
+[[members]]
+type = "ScriptFunction"
+name = "paramCount"
+doc = "Returns the number of recorded parameter names."
+
+[[members]]
+type = "ScriptFunction"
+name = "paramNameAt"
+doc = "Returns the parameter name at `index`."
+
+[[members]]
+type = "ScriptHostEntry"
+name = "callback"
+doc = "Host callback implementation."
+
+[[members]]
+type = "ScriptHostEntry"
+name = "name"
+doc = "Global function name exposed inside scripts."
+
+[[members]]
+type = "ScriptHostEntry"
+name = "requiredCapability"
+doc = "Capability category or custom capability name checked before invocation."
+
+[[members]]
+type = "ScriptLexer"
+name = "scanAll"
+doc = "Scans all remaining tokens in this lexer and appends `TOK_EOF`."
+
+[[members]]
+type = "ScriptLexer"
+name = "tokenize"
+doc = "Tokenizes `source` in one call and returns the resulting `ScriptTokenStream`."
+
+[[members]]
+type = "ScriptPermissions"
+name = "addEnvVar"
+doc = "Adds an allowed environment variable name to this policy."
+
+[[members]]
+type = "ScriptPermissions"
+name = "addFileRead"
+doc = "Adds an allowed file-read path prefix to this policy."
+
+[[members]]
+type = "ScriptPermissions"
+name = "addFileWrite"
+doc = "Adds an allowed file-write path prefix to this policy."
+
+[[members]]
+type = "ScriptPermissions"
+name = "addHostFunction"
+doc = "Adds an allowed host function capability name (or `\"*\"`) to this policy."
+
+[[members]]
+type = "ScriptPermissions"
+name = "addNetHost"
+doc = "Adds an allowed network hostname to this policy."
+
+[[members]]
+type = "ScriptPermissions"
+name = "addProcess"
+doc = "Adds an allowed executable name or path to this policy."
+
+[[members]]
+type = "ScriptPermissions"
+name = "allowEnvVars"
+doc = "Returns the allowed environment variable names."
+
+[[members]]
+type = "ScriptPermissions"
+name = "allowFileRead"
+doc = "Returns the allowed file-read path prefixes."
+
+[[members]]
+type = "ScriptPermissions"
+name = "allowFileWrite"
+doc = "Returns the allowed file-write path prefixes."
+
+[[members]]
+type = "ScriptPermissions"
+name = "allowHostFunctions"
+doc = "Returns the allowed host function capability names."
+
+[[members]]
+type = "ScriptPermissions"
+name = "allowNetHosts"
+doc = "Returns the allowed network hostnames."
+
+[[members]]
+type = "ScriptPermissions"
+name = "allowProcess"
+doc = "Returns the allowed process executables."
+
+[[members]]
+type = "ScriptPermissions"
+name = "canCallHostFunction"
+doc = "Returns true when host capability `name` is permitted by `allowHostFunctions`."
+
+[[members]]
+type = "ScriptPermissions"
+name = "canConnectHost"
+doc = "Returns true when `host` (or a URL targeting it) is permitted by `allowNetHosts`."
+
+[[members]]
+type = "ScriptPermissions"
+name = "canExecProcess"
+doc = "Returns true when executing `exe` is permitted by `allowProcess`."
+
+[[members]]
+type = "ScriptPermissions"
+name = "canReadEnvVar"
+doc = "Returns true when environment variable `name` is permitted by `allowEnvVars`."
+
+[[members]]
+type = "ScriptPermissions"
+name = "canReadFile"
+doc = "Returns true when `path` is permitted for file reads after canonicalization."
+
+[[members]]
+type = "ScriptPermissions"
+name = "canWriteFile"
+doc = "Returns true when `path` is permitted for file writes after canonicalization."
+
+[[members]]
+type = "ScriptPermissions"
+name = "canonicalizePath"
+doc = "Canonicalizes a filesystem path by normalizing separators and resolving `.` and `..` segments."
+
+[[members]]
+type = "ScriptPermissions"
+name = "checkEnvVar"
+doc = "Verifies that reading environment variable `name` is allowed by this policy."
+
+[[members]]
+type = "ScriptPermissions"
+name = "checkFileRead"
+doc = "Verifies that reading `path` is allowed by this policy."
+
+[[members]]
+type = "ScriptPermissions"
+name = "checkFileWrite"
+doc = "Verifies that writing `path` is allowed by this policy."
+
+[[members]]
+type = "ScriptPermissions"
+name = "checkHostFunction"
+doc = "Verifies that host capability `name` is allowed by this policy."
+
+[[members]]
+type = "ScriptPermissions"
+name = "checkNetHost"
+doc = "Verifies that connecting to `host` is allowed by this policy."
+
+[[members]]
+type = "ScriptPermissions"
+name = "checkProcess"
+doc = "Verifies that spawning executable `exe` is allowed by this policy."
+
+[[members]]
+type = "ScriptPermissions"
+name = "fromJson"
+doc = "Parses a sandbox capability policy from a JSON object string."
+
+[[members]]
+type = "ScriptPermissions"
+name = "maxCallDepth"
+doc = "Returns the maximum nested function call depth permitted."
+
+[[members]]
+type = "ScriptPermissions"
+name = "maxInstructions"
+doc = "Returns the maximum bytecode instructions permitted per run."
+
+[[members]]
+type = "ScriptPermissions"
+name = "maxMemoryBytes"
+doc = "Returns the maximum tracked allocation bytes permitted per VM."
+
+[[members]]
+type = "ScriptPermissions"
+name = "maxOutputBytes"
+doc = "Returns the maximum captured `print` output bytes permitted."
+
+[[members]]
+type = "ScriptPermissions"
+name = "normalizeHost"
+doc = "Normalizes a hostname or extracts the host component from an `http://` or `https://` URL."
+
+[[members]]
+type = "ScriptPermissions"
+name = "sandboxed"
+doc = "Creates the default deny-all sandbox capability policy."
+
+[[members]]
+type = "ScriptPermissions"
+name = "setMaxCallDepth"
+doc = "Sets the maximum call-stack depth."
+
+[[members]]
+type = "ScriptPermissions"
+name = "setMaxInstructions"
+doc = "Sets the maximum bytecode instruction budget."
+
+[[members]]
+type = "ScriptPermissions"
+name = "setMaxMemoryBytes"
+doc = "Sets the maximum tracked memory budget in bytes."
+
+[[members]]
+type = "ScriptPermissions"
+name = "setMaxOutputBytes"
+doc = "Sets the maximum captured `print` output budget in bytes."
+
+[[members]]
+type = "ScriptPermissions"
+name = "toJson"
+doc = "Serializes this policy back to compact JSON."
+
+[[members]]
+type = "ScriptToken"
+name = "column"
+doc = "Returns the 1-based source column number."
+
+[[members]]
+type = "ScriptToken"
+name = "kind"
+doc = "Returns the token kind."
+
+[[members]]
+type = "ScriptToken"
+name = "lexeme"
+doc = "Returns the token text or decoded literal string."
+
+[[members]]
+type = "ScriptToken"
+name = "line"
+doc = "Returns the 1-based source line number."
+
+[[members]]
+type = "ScriptTokenStream"
+name = "at"
+doc = "Materializes a `ScriptToken` object for the token at `index`."
+
+[[members]]
+type = "ScriptTokenStream"
+name = "columnAt"
+doc = "Returns the 1-based source column at `index`."
+
+[[members]]
+type = "ScriptTokenStream"
+name = "kindAt"
+doc = "Returns the token kind at `index`, clamping past the end to `TOK_EOF`."
+
+[[members]]
+type = "ScriptTokenStream"
+name = "length"
+doc = "The number of tokens in the stream, including the trailing `TOK_EOF`."
+
+[[members]]
+type = "ScriptTokenStream"
+name = "lexemeAt"
+doc = "Returns the token text at `index`, or \"\" past the end."
+
+[[members]]
+type = "ScriptTokenStream"
+name = "lineAt"
+doc = "Returns the 1-based source line at `index`."
+
+[[members]]
+type = "ScriptTokenStream"
+name = "push"
+doc = "Appends one token to the stream."
+
+[[members]]
+type = "ScriptTryHandler"
+name = "catchIp"
+doc = "Catch block instruction pointer inside `frames[frameIndex].chunk`."
+
+[[members]]
+type = "ScriptTryHandler"
+name = "frameIndex"
+doc = "Call frame index where `OP_TRY_PUSH` executed."
+
+[[members]]
+type = "ScriptTryHandler"
+name = "stackHeight"
+doc = "Operand stack height saved when `OP_TRY_PUSH` executed."
+
+[[members]]
+type = "ScriptVM"
+name = "call"
+doc = "Invokes a named script function or registered host function with `args`."
+
+[[members]]
+type = "ScriptVM"
+name = "getGlobal"
+doc = "Reads a global variable by name, returning `null` if undefined."
+
+[[members]]
+type = "ScriptVM"
+name = "instructionsExecuted"
+doc = "Returns the total number of bytecode instructions executed since creation or `reset()`."
+
+[[members]]
+type = "ScriptVM"
+name = "memoryAllocatedBytes"
+doc = "Returns the currently tracked memory allocation count in bytes."
+
+[[members]]
+type = "ScriptVM"
+name = "output"
+doc = "Returns all text captured by `print(...)` calls since creation or `reset()`."
+
+[[members]]
+type = "ScriptVM"
+name = "permissions"
+doc = "Returns the sandbox permissions policy governing this VM."
+
+[[members]]
+type = "ScriptVM"
+name = "registerHostFunction"
+doc = "Registers a host callback exposed globally as `name` and gated by `requiredCapability`."
+
+[[members]]
+type = "ScriptVM"
+name = "reset"
+doc = "Clears globals, loaded chunks, captured output, and resource counters while keeping registered host functions and permissions."
+
+[[members]]
+type = "ScriptVM"
+name = "run"
+doc = "Executes a compiled `ScriptChunk` from its entry point and returns its result value."
+
+[[members]]
+type = "ScriptVM"
+name = "setGlobal"
+doc = "Defines or replaces a global variable."
+
+[[members]]
+type = "ScriptValue"
+name = "arrayContains"
+doc = "Returns true when any element of an array value equals `target`."
+
+[[members]]
+type = "ScriptValue"
+name = "arrayGet"
+doc = "Reads the element at zero-based `index` of an array value."
+
+[[members]]
+type = "ScriptValue"
+name = "arrayIndexOf"
+doc = "Returns the zero-based index of the first element equal to `target`, or -1."
+
+[[members]]
+type = "ScriptValue"
+name = "arrayPop"
+doc = "Removes and returns the last element of an array value."
+
+[[members]]
+type = "ScriptValue"
+name = "arrayPush"
+doc = "Appends `value` to an array value."
+
+[[members]]
+type = "ScriptValue"
+name = "arrayReverse"
+doc = "Reverses the elements of an array value in place."
+
+[[members]]
+type = "ScriptValue"
+name = "arraySet"
+doc = "Replaces the element at zero-based `index` of an array value."
+
+[[members]]
+type = "ScriptValue"
+name = "asArray"
+doc = "Copies array elements into a new `Vector<ScriptValue>`."
+
+[[members]]
+type = "ScriptValue"
+name = "asBool"
+doc = "Reads the boolean payload, returning false for non-booleans."
+
+[[members]]
+type = "ScriptValue"
+name = "asFloat"
+doc = "Reads the numeric payload as a `double`, returning 0.0 for non-numbers."
+
+[[members]]
+type = "ScriptValue"
+name = "asInt"
+doc = "Reads the integer payload, converting floats by truncation and returning 0 for other kinds."
+
+[[members]]
+type = "ScriptValue"
+name = "asObject"
+doc = "Returns the backing `Map<string, ScriptValue>` for an object, or an empty map for other kinds."
+
+[[members]]
+type = "ScriptValue"
+name = "asString"
+doc = "Reads the string payload, returning \"\" for non-strings."
+
+[[members]]
+type = "ScriptValue"
+name = "bindChunk"
+doc = "Returns a copy of this function value bound to `chunkId`."
+
+[[members]]
+type = "ScriptValue"
+name = "equals"
+doc = "Compares two script values for structural equality."
+
+[[members]]
+type = "ScriptValue"
+name = "estimatedBytes"
+doc = "Estimates the heap footprint of this value in bytes for sandbox memory accounting."
+
+[[members]]
+type = "ScriptValue"
+name = "fromArray"
+doc = "Creates a mutable array script value copied from `items`."
+
+[[members]]
+type = "ScriptValue"
+name = "fromJson"
+doc = "Parses JSON text directly into a `ScriptValue`."
+
+[[members]]
+type = "ScriptValue"
+name = "fromJsonValue"
+doc = "Converts a `JSONValue` tree into a `ScriptValue`."
+
+[[members]]
+type = "ScriptValue"
+name = "fromObject"
+doc = "Creates a mutable object script value populated from `entries`."
+
+[[members]]
+type = "ScriptValue"
+name = "functionArity"
+doc = "Returns the declared parameter count, or -1 for variadic host functions."
+
+[[members]]
+type = "ScriptValue"
+name = "functionCaptures"
+doc = "Returns captured lexical bindings for a closure, or null when none exist."
+
+[[members]]
+type = "ScriptValue"
+name = "functionChunkId"
+doc = "Returns the owning chunk identifier for a compiled script function, or -1."
+
+[[members]]
+type = "ScriptValue"
+name = "functionIndex"
+doc = "Returns the function index inside its owning chunk, or -1."
+
+[[members]]
+type = "ScriptValue"
+name = "functionName"
+doc = "Returns the function name, or \"\" for non-functions."
+
+[[members]]
+type = "ScriptValue"
+name = "isArray"
+doc = "Returns true when this value is an array."
+
+[[members]]
+type = "ScriptValue"
+name = "isBool"
+doc = "Returns true when this value is a boolean."
+
+[[members]]
+type = "ScriptValue"
+name = "isFloat"
+doc = "Returns true when this value is a floating-point number."
+
+[[members]]
+type = "ScriptValue"
+name = "isFunction"
+doc = "Returns true when this value is a function or closure."
+
+[[members]]
+type = "ScriptValue"
+name = "isHostFunction"
+doc = "Returns true when this value references a registered host function."
+
+[[members]]
+type = "ScriptValue"
+name = "isInt"
+doc = "Returns true when this value is a 64-bit integer."
+
+[[members]]
+type = "ScriptValue"
+name = "isNull"
+doc = "Returns true when this value is `null`."
+
+[[members]]
+type = "ScriptValue"
+name = "isNumber"
+doc = "Returns true when this value is either an integer or a float."
+
+[[members]]
+type = "ScriptValue"
+name = "isObject"
+doc = "Returns true when this value is an object."
+
+[[members]]
+type = "ScriptValue"
+name = "isString"
+doc = "Returns true when this value is a string."
+
+[[members]]
+type = "ScriptValue"
+name = "isTruthy"
+doc = "Evaluates the scripting truthiness of this value."
+
+[[members]]
+type = "ScriptValue"
+name = "kind"
+doc = "Returns the discriminant kind of this value."
+
+[[members]]
+type = "ScriptValue"
+name = "length"
+doc = "The length of a string (bytes), array (elements), or object (members); 0 for other kinds."
+
+[[members]]
+type = "ScriptValue"
+name = "makeArray"
+doc = "Creates an empty mutable array script value."
+
+[[members]]
+type = "ScriptValue"
+name = "makeBool"
+doc = "Creates a boolean script value."
+
+[[members]]
+type = "ScriptValue"
+name = "makeClosure"
+doc = "Creates a closure script value with captured environment bindings."
+
+[[members]]
+type = "ScriptValue"
+name = "makeFloat"
+doc = "Creates a floating-point script value."
+
+[[members]]
+type = "ScriptValue"
+name = "makeFunction"
+doc = "Creates a function reference script value."
+
+[[members]]
+type = "ScriptValue"
+name = "makeInt"
+doc = "Creates a 64-bit integer script value."
+
+[[members]]
+type = "ScriptValue"
+name = "makeNull"
+doc = "Creates a `null` script value."
+
+[[members]]
+type = "ScriptValue"
+name = "makeObject"
+doc = "Creates an empty mutable object script value."
+
+[[members]]
+type = "ScriptValue"
+name = "makeString"
+doc = "Creates a string script value."
+
+[[members]]
+type = "ScriptValue"
+name = "objectGet"
+doc = "Reads member `key` of an object value, or returns `null` when absent."
+
+[[members]]
+type = "ScriptValue"
+name = "objectHas"
+doc = "Returns true when an object value contains member `key`."
+
+[[members]]
+type = "ScriptValue"
+name = "objectKeys"
+doc = "Returns the object's keys in insertion order."
+
+[[members]]
+type = "ScriptValue"
+name = "objectRemove"
+doc = "Removes member `key` from an object value."
+
+[[members]]
+type = "ScriptValue"
+name = "objectSet"
+doc = "Inserts or replaces member `key` on an object value while preserving insertion order."
+
+[[members]]
+type = "ScriptValue"
+name = "toDisplayString"
+doc = "Formats this value as human-readable text suitable for `print` and f-strings."
+
+[[members]]
+type = "ScriptValue"
+name = "toJson"
+doc = "Serializes this value as compact JSON text."
+
+[[members]]
+type = "ScriptValue"
+name = "toJsonValue"
+doc = "Converts this value into a `JSONValue` tree."
+
+[[members]]
+type = "ScriptValue"
+name = "toReprString"
+doc = "Formats this value with quoted strings for debugging and disassembly output."
+
+[[members]]
+type = "ScriptValue"
+name = "typeName"
+doc = "Returns the lowercase type name of this value."
 
 [[members]]
 type = "ScrollControlEvent"
@@ -24473,11 +25818,6 @@ doc = "Answers with how many bytes were written, unless the request was already 
 
 [[members]]
 type = "Vector"
-name = ">"
-doc = "A new vector of `fn` applied to each element, whose element type `U` may differ from `T`."
-
-[[members]]
-type = "Vector"
 name = "all"
 doc = "Whether `pred` accepts every element; stops at the first rejection."
 
@@ -24600,6 +25940,11 @@ doc = "The index of the last element equal to `val`, by a linear scan."
 type = "Vector"
 name = "map"
 doc = "A new vector of `fn` applied to each element, in order."
+
+[[members]]
+type = "Vector"
+name = "mapTo"
+doc = "A new vector of `fn` applied to each element, whose element type `U` may differ from `T`."
 
 [[members]]
 type = "Vector"
@@ -24783,6 +26128,11 @@ doc = "Physical pixels per logical unit in the window."
 
 [[members]]
 type = "WindowState"
+name = "displayId"
+doc = "Platform display identifier for screen-change tracking, or 0 when unknown."
+
+[[members]]
+type = "WindowState"
 name = "exposure"
 doc = "Current exposure of the containing window."
 
@@ -24810,6 +26160,11 @@ doc = "Reason the window is currently unexposed."
 type = "WindowState"
 name = "presentable"
 doc = "Whether the window can currently present a frame."
+
+[[members]]
+type = "WindowState"
+name = "refreshRateMillihertz"
+doc = "Display refresh rate in millihertz (for example 60000 or 120000), or 0 when unknown."
 
 [[members]]
 type = "WindowState"
