@@ -6,8 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
-from tests.harness.toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, HOST_C_COMPILERS, RUN_TIMEOUT
 from tests.unit.python.reference_pipeline import emit_c
 
 RUNTIME_SOURCE = """

@@ -27,8 +27,7 @@ from src.compiler.python.frontend.packages import (
 from src.compiler.python.frontend.sources import SourceDependencyGraph
 from src.compiler.python.main import main as compiler_main
 from tests.harness.native import cross_target_environment, plan_target
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT
-from tests.harness.toolchains import default_toolchain
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT, default_toolchain
 
 REPO = Path(__file__).resolve().parents[3]
 EXAMPLE = REPO / "tests/fixtures/native-package"
@@ -179,7 +178,7 @@ def test_native_defines_report_conflicting_values(tmp_path, module_units, compil
 @pytest.mark.parametrize("target,enabled", [("linux-x86_64", True), ("android-x86_64", True), ("macos-aarch64", False)])
 def test_filesystem_feature_macro_is_scoped_to_its_package_and_target(tmp_path, target, enabled):
     from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
-    from tests.harness.target_runner import TargetEnvironment, TargetRows
+    from tests.harness.runner import TargetEnvironment, TargetRows
 
     row = PackageTarget.parse(target).row
     try:

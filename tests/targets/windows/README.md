@@ -1,19 +1,19 @@
 # Windows native target host (CX-P1-06, CX-P1-07)
 
 `executor.py` is the `windows-native` executor of the shared target runner:
-`tests/harness/target_runner.py` freezes executor protocol 1 in its docstring
+`tests/harness/runner.py` freezes executor protocol 1 in its docstring
 (`prepare(bundle_dir, label)`, `run(ExecutionRequest) -> ExecutionResult`,
 `close()`), and its registry imports this module and finds
 `WindowsNativeExecutor` through `TARGET_EXECUTORS`. The runner builds a
 bundle on Linux and runs it here:
 
 ```sh
-nix develop --command python3 -m tests.harness.target_runner --target windows-x86_64 --frontend both \
+nix develop --command python3 -m tests.harness.runner --target windows-x86_64 --frontend both \
   --compile-only --btrcc bin/btrcc --output build/target-corpus/windows-x86_64
 ```
 
 ```powershell
-python -m tests.harness.target_runner --execute-bundle build/target-corpus/windows-x86_64/bundle --executor windows-native
+python -m tests.harness.runner --execute-bundle build/target-corpus/windows-x86_64/bundle --executor windows-native
 ```
 
 `windows.yml`'s `target-corpus-build` and `target-corpus` jobs do exactly
@@ -123,7 +123,7 @@ release tiers, and on a pull request that touches a Windows provider, this
 directory, the runner or its applicability data:
 
 1. `target-corpus-build` (Ubuntu, the pinned dev shell) builds `bin/btrcc`,
-   then `tests.harness.target_runner --compile-only --frontend both` for
+   then `tests.harness.runner --compile-only --frontend both` for
    `windows-x86_64` and `windows-aarch64` with zig 0.16.0 and the strict C11
    flags. Each bundle (`bundle.json` and the executables) is an artifact; the
    compile-only reports and the C of every program that failed to build are

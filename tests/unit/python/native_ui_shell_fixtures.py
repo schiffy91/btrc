@@ -21,7 +21,7 @@ from pathlib import Path
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.native import NativeBindingPackage
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import provider_environment
 from tests.unit.python.native_import_fixtures import apple_environment
 
@@ -196,7 +196,7 @@ def build_shell(tmp_path, frontend, sanitized, request, *, native_wayland=False)
         cxx="/usr/bin/clang++" if system == "macos" else "c++",
     )
     if native_wayland:
-        from tests.harness.dependencies import BinaryImports, DependencyAudit
+        from tests.harness.native import BinaryImports, DependencyAudit
 
         assert any(
             name.startswith("libwayland-client.so.") for name in BinaryImports.read(tmp_path / "wayland-input.so")

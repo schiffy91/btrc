@@ -19,8 +19,7 @@ from src.compiler.python.frontend.packages import IncludeResolutionError
 from src.compiler.python.frontend.sources import StdlibAstCache, StdlibRepository
 from src.compiler.python.frontend.stage import FrontendStage
 from src.compiler.python.main import main as compiler_main
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
-from tests.harness.toolchains import host_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT, host_c_compiler
 
 RESOLVER = FrontendStage().resolver
 STDLIB = StdlibRepository()

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.dependencies import (
+from tests.harness.native import (
     POLICY,
     REPORT,
     RUNTIME,
@@ -35,7 +35,7 @@ def test_the_tree_has_no_unlisted_third_party_requirement() -> None:
 
 
 def test_the_audit_document_is_current() -> None:
-    assert REPORT.read_text() == DependencyAudit().report(), "run `python -m tests.harness.dependencies report --write`"
+    assert REPORT.read_text() == DependencyAudit().report(), "run `python -m tests.harness.native report --write`"
 
 
 def test_stdlib_has_no_general_third_party_exceptions() -> None:
@@ -326,7 +326,7 @@ def test_windows_and_macos_import_tables_are_read(
 
 def test_the_command_reports_and_fails(tmp_path: Path) -> None:
     ran = subprocess.run(
-        [sys.executable, "-m", "tests.harness.dependencies", "check"],
+        [sys.executable, "-m", "tests.harness.native", "check"],
         cwd=ROOT,
         capture_output=True,
         text=True,

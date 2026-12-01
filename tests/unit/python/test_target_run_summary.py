@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 from tests.targets.summary import TargetRunSummary
 
 REPO = Path(__file__).resolve().parents[3]

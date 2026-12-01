@@ -11,8 +11,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.process_limits import TOOL_TIMEOUT
-from tests.harness.toolchains import default_toolchain
+from tests.harness.toolchains import TOOL_TIMEOUT, default_toolchain
 
 ROOT = Path(__file__).resolve().parents[3]
 PROGRAM = ROOT / "tests/corpus/collections/ForinInterfaceListLiteral.btrc"

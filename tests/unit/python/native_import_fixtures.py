@@ -20,7 +20,7 @@ from src.compiler.python.application.pipeline import CompilationPipeline
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.frontend.sources import StdlibRepository
 from src.compiler.python.frontend.stage import FrontendStage
-from tests.harness.process_limits import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.unit.btrc.selfhost_snippet_harness import assert_runtime_exit
 
 REPO = Path(__file__).resolve().parents[3]

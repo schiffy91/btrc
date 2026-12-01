@@ -11,8 +11,8 @@ import pytest
 
 from src.compiler.python import Compiler, CompilerOptions
 from src.compiler.python.application.results import CompilerOutput
-from tests.harness.c_output_parity import TEST_DIRECTORY, COutputParitySurvey
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.runner import TEST_DIRECTORY, COutputParitySurvey
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 from tests.unit.python.test_error_return_codegen_contracts import (
     A5_CAUGHT,
     A5_ESCAPES,

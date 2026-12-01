@@ -19,28 +19,24 @@ from src.compiler.python import Compiler, CompilerOptions
 from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
-from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, HOST_C_COMPILERS, RUN_TIMEOUT, requires_host_c_compiler
 
 MAIN = "int main() { return 0; }\n"
-ENTRY = "@gpu compute void fill(ElementIndex element, ReadWriteBuffer<float> values) { values[element.index] = 1.0f; }\n"
+ENTRY = (
+    "@gpu compute void fill(ElementIndex element, ReadWriteBuffer<float> values) { values[element.index] = 1.0f; }\n"
+)
 D07 = "@gpu function '{}' cannot be called; dispatch it through GPUCommandBatch or draw it through GPURenderPass"
 
 
 def errors(source: str) -> list[str]:
-    return (
-        SemanticAnalyzer()
-        .analyze(Parser(Lexer(source, "<t>").tokenize()).parse())
-        .errors
-    )
+    return SemanticAnalyzer().analyze(Parser(Lexer(source, "<t>").tokenize()).parse()).errors
 
 
 # (id, program, first error as "<message> at <line>:<col>")
 INVALID = (
     (
         "specialization-resource",
-        "@gpu compute void f(ElementIndex e, @specialize ReadBuffer<int> values) {}\n"
-        + MAIN,
+        "@gpu compute void f(ElementIndex e, @specialize ReadBuffer<int> values) {}\n" + MAIN,
         "@gpu function 'f': '@specialize' parameter 'values' must have scalar or enum type at 1:37",
     ),
     (
@@ -55,8 +51,7 @@ INVALID = (
     ),
     (
         "specialization-assigned",
-        "@gpu compute void f(ElementIndex e, @specialize int mode) { mode += 2; }\n"
-        + MAIN,
+        "@gpu compute void f(ElementIndex e, @specialize int mode) { mode += 2; }\n" + MAIN,
         "@gpu function 'f': parameter 'mode' is a specialization constant and cannot be assigned at 1:61",
     ),
     (
@@ -223,20 +218,14 @@ def test_builtin_resolution_keeps_hosted_scalar_calls() -> None:
         "\treturn (int)(root + roots.x + blended);\n"
         "}\n"
     )
-    analyzed = SemanticAnalyzer().analyze(
-        Parser(Lexer(source, "<t>").tokenize()).parse()
-    )
+    analyzed = SemanticAnalyzer().analyze(Parser(Lexer(source, "<t>").tokenize()).parse())
     assert analyzed.errors == []
-    assert (
-        len(analyzed.gpu_value_call_ids) == 3
-    )  # sqrt(Float3), the Float3 constructor, clamp
+    assert len(analyzed.gpu_value_call_ids) == 3  # sqrt(Float3), the Float3 constructor, clamp
 
 
 def test_a_source_declaration_wins_over_a_builtin() -> None:
     source = "float clamp(float value) { return value; }\nint main() { return (int)clamp(2.0f); }\n"
-    analyzed = SemanticAnalyzer().analyze(
-        Parser(Lexer(source, "<t>").tokenize()).parse()
-    )
+    analyzed = SemanticAnalyzer().analyze(Parser(Lexer(source, "<t>").tokenize()).parse())
     assert analyzed.errors == []
     assert not analyzed.gpu_value_call_ids
 
@@ -250,9 +239,7 @@ def _transpile(source: str, tmp_path: Path) -> str:
 
 
 def test_programs_without_value_types_select_no_value_helper(tmp_path: Path) -> None:
-    c_source = _transpile(
-        'int main() {\n\tfloat x = 2.0f;\n\tprint(f"{x}");\n\treturn 0;\n}\n', tmp_path
-    )
+    c_source = _transpile('int main() {\n\tfloat x = 2.0f;\n\tprint(f"{x}");\n\treturn 0;\n}\n', tmp_path)
     assert "btrc_Float" not in c_source
     assert "__btrc_gpu_" not in c_source
 
@@ -264,10 +251,7 @@ def test_value_types_lower_to_their_c_twins(tmp_path: Path) -> None:
         '\tprint(f"{p.position.y} {p.weight}");\n\treturn 0;\n}\n',
         tmp_path,
     )
-    assert (
-        "typedef struct btrc_Float3 { _Alignas(16) float x; float y; float z; } btrc_Float3;"
-        in c_source
-    )
+    assert "typedef struct btrc_Float3 { _Alignas(16) float x; float y; float z; } btrc_Float3;" in c_source
     assert "btrc_Float3 position;" in c_source
     assert "btrc_Float16 weight;" in c_source
     assert "__btrc_gpu_splat_Float3(1.0f)" in c_source
@@ -277,9 +261,7 @@ def test_value_types_lower_to_their_c_twins(tmp_path: Path) -> None:
 
 @requires_host_c_compiler
 @pytest.mark.parametrize("c_compiler_path", HOST_C_COMPILERS)
-def test_value_programs_compile_as_strict_c11_and_run(
-    c_compiler_path: str, tmp_path: Path
-) -> None:
+def test_value_programs_compile_as_strict_c11_and_run(c_compiler_path: str, tmp_path: Path) -> None:
     c_source = _transpile(
         "int main() {\n"
         "\tFloat4 c = Float4(1.0f, 2.0f, 3.0f, 4.0f);\n"
@@ -316,9 +298,7 @@ def test_value_programs_compile_as_strict_c11_and_run(
         text=True,
         timeout=C_COMPILE_TIMEOUT,
     )
-    run = subprocess.run(
-        [str(binary)], check=True, capture_output=True, text=True, timeout=RUN_TIMEOUT
-    )
+    run = subprocess.run([str(binary)], check=True, capture_output=True, text=True, timeout=RUN_TIMEOUT)
     assert run.stdout == "12.000000 6.000000 10.000000 28.500000 true\n"
 
 
@@ -377,7 +357,5 @@ def test_ordered_and_expression_gpu_brace_initializers_run_under_strict_c11(
         text=True,
         timeout=C_COMPILE_TIMEOUT,
     )
-    run = subprocess.run(
-        [str(binary)], check=True, capture_output=True, text=True, timeout=RUN_TIMEOUT
-    )
+    run = subprocess.run([str(binary)], check=True, capture_output=True, text=True, timeout=RUN_TIMEOUT)
     assert run.stdout == ORDERED_AND_EXPRESSION_OUTPUT

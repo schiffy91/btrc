@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 from tests.unit.btrc.test_wgsl_emitter_parity import DRIVER, GpuModuleText
 from tests.unit.python.test_gpu_ir import CORPUS, INVALID_INSTRUCTIONS, SOURCES, dump_source, probe_module
 

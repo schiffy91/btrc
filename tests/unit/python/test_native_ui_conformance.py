@@ -17,9 +17,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.dependencies import BinaryImports, DependencyAudit
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
-from tests.harness.runner_capabilities import linux_display_error
+from tests.harness.native import BinaryImports, DependencyAudit
+from tests.harness.skips import linux_display_error
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import (
     TARGET,
     build_provider_program,

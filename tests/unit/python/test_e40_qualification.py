@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.harness.e40 import E40Run, LinuxE40Cases, MacOSE40Cases, MenuDismissal, MetalPresentation
+from tests.harness.gui import E40Run, LinuxE40Cases, MacOSE40Cases, MenuDismissal, MetalPresentation
 
 NODES = LinuxE40Cases.nodes("python", "plain")
 METADATA = {"frontend": "python", "variant": "plain", "session": "x11", "revision": "a" * 40, "source_changes": []}
@@ -85,8 +85,8 @@ def test_run_finalizes_real_evidence_files_and_preserves_outcome(tmp_path, monke
     calls = []
     monkeypatch.delenv("BTRC_NATIVE_HEADER_READER", raising=False)
     monkeypatch.delenv("BTRC_TEST_BTRCC", raising=False)
-    monkeypatch.setattr("tests.harness.e40.platform.platform", lambda: "fixture-platform")
-    monkeypatch.setattr("tests.harness.e40.platform.machine", lambda: "fixture-machine")
+    monkeypatch.setattr("tests.harness.gui.platform.platform", lambda: "fixture-platform")
+    monkeypatch.setattr("tests.harness.gui.platform.machine", lambda: "fixture-machine")
 
     def command_output(command, **kwargs):
         if command[-2:] == ["rev-parse", "HEAD"]:
@@ -108,8 +108,8 @@ def test_run_finalizes_real_evidence_files_and_preserves_outcome(tmp_path, monke
             stdout=io.StringIO("qualification output\n"), wait=lambda: 1 if outcome == "test-failure" else 0
         )
 
-    monkeypatch.setattr("tests.harness.e40.subprocess.check_output", command_output)
-    monkeypatch.setattr("tests.harness.e40.subprocess.Popen", process)
+    monkeypatch.setattr("tests.harness.gui.subprocess.check_output", command_output)
+    monkeypatch.setattr("tests.harness.gui.subprocess.Popen", process)
     run = E40Run(NODES, tmp_path, {**METADATA, "cell": "fixture-cell"}, LinuxE40Cases.validate_evidence)
     if outcome == "passed":
         run.run()
@@ -559,8 +559,8 @@ def test_mac_run_passes_with_exactly_the_skips_its_control_declares(tmp_path, mo
     monkeypatch.delenv("BTRC_NATIVE_HEADER_READER", raising=False)
     monkeypatch.delenv("BTRC_TEST_BTRCC", raising=False)
     monkeypatch.setenv("BTRC_TEST_RUNNER", "macos" if outcome == "acceptance-mac" else "macos-hosted")
-    monkeypatch.setattr("tests.harness.e40.platform.platform", lambda: "fixture-platform")
-    monkeypatch.setattr("tests.harness.e40.platform.machine", lambda: "fixture-machine")
+    monkeypatch.setattr("tests.harness.gui.platform.platform", lambda: "fixture-platform")
+    monkeypatch.setattr("tests.harness.gui.platform.machine", lambda: "fixture-machine")
 
     def command_output(command, **kwargs):
         if command[-2:] == ["rev-parse", "HEAD"]:
@@ -577,8 +577,8 @@ def test_mac_run_passes_with_exactly_the_skips_its_control_declares(tmp_path, mo
         junit(tmp_path / "junit.xml", MAC_NODES, skips=recorded)
         return SimpleNamespace(stdout=io.StringIO("qualification output\n"), wait=lambda: 0)
 
-    monkeypatch.setattr("tests.harness.e40.subprocess.check_output", command_output)
-    monkeypatch.setattr("tests.harness.e40.subprocess.Popen", process)
+    monkeypatch.setattr("tests.harness.gui.subprocess.check_output", command_output)
+    monkeypatch.setattr("tests.harness.gui.subprocess.Popen", process)
     run = E40Run(
         MAC_NODES,
         tmp_path,

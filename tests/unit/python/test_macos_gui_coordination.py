@@ -239,8 +239,7 @@ def test_gui_child_reports_are_isolated_and_explicit_paths_win(tmp_path, explici
     default_report.write_bytes(b"parent session evidence\n")
     with (tmp_path / "conftest.py").open("a") as stream:
         stream.write(
-            "\nfrom tests.harness import skip_ledger\n"
-            "skip_ledger.DEFAULT_REPORT = Path('repository-default.json').resolve()\n"
+            "\nfrom tests.harness import skips\nskips.DEFAULT_REPORT = Path('repository-default.json').resolve()\n"
         )
     selected = tmp_path / "explicit.json"
     arguments = (
@@ -599,7 +598,7 @@ def test_macos_gui_grouped_reports_keep_source_identity_and_capability_coverage(
     source.write_text("""
 import os
 import pytest
-from tests.harness.runner_capabilities import CapabilityGateLog
+from tests.harness.skips import CapabilityGateLog
 
 pytestmark = [pytest.mark.macos_gui, pytest.mark.xdist_group(name="macos_gui")]
 
@@ -712,7 +711,7 @@ def test_linux_native_shell(action, lifecycle):
 
 @pytest.mark.parametrize("defect", ["mapping", "report", "serialized", "duplicate"])
 def test_macos_gui_report_identity_rejects_inconsistent_serialization(defect):
-    from tests.harness.skip_ledger import TestReportForwarder
+    from tests.harness.skips import TestReportForwarder
 
     original = "case.py::test_case[literal@macos_gui]"
     scheduled = original + "@macos_gui"

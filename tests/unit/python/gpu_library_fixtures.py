@@ -19,7 +19,7 @@ import pytest
 
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.process_limits import RUN_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.harness.toolchains import RUN_TIMEOUT, TRANSPILE_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]
 LIBRARY = ROOT / "tests" / "native" / "gpu" / "library"

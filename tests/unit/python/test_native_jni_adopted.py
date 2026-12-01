@@ -31,7 +31,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 from tests.unit.python.jni_adoption_fixtures import (
     ENTRY_CLASS,
     LIBRARY_NAME,

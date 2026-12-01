@@ -24,8 +24,7 @@ import pytest
 from src.compiler.python.abi.generated import TARGET_ROWS
 from src.compiler.python.abi.hosted import TargetRepository
 from src.runtime.link_plan.native_plan import TargetToolchain
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
-from tests.harness.target_runner import (
+from tests.harness.runner import (
     BUNDLE_SCHEMA,
     REPORT_SCHEMA,
     STRICT_CFLAGS,
@@ -45,7 +44,7 @@ from tests.harness.target_runner import (
     TargetRows,
     TargetRunnerCommand,
 )
-from tests.harness.toolchains import host_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, TOOL_TIMEOUT, host_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 HOST = TargetRepository.host()
@@ -215,7 +214,7 @@ def test_app_roots_must_match_the_request(roots, message):
 def test_the_registry_discovers_the_host_spikes_by_import():
     registry = ExecutorRegistry()
     assert {"local", "windows-native", "ios-simulator", "android-emulator"} <= set(registry.names())
-    assert registry.spec("local") == "tests.harness.target_runner:LocalExecutor"
+    assert registry.spec("local") == "tests.harness.runner:LocalExecutor"
     assert registry.spec("windows-native") == "tests.targets.windows.executor:WindowsNativeExecutor"
     assert registry.spec("ios-simulator") == "tests.targets.ios.executor:IOSSimulatorExecutor"
     assert registry.spec("android-emulator") == "tests.targets.android.executor:AndroidEmulatorExecutor"
@@ -784,7 +783,7 @@ def test_an_executor_that_refuses_the_bundle_fails_the_run(tmp_path):
 @needs_host
 @needs_cc
 def test_the_runner_builds_runs_and_excludes_through_the_reference_frontend(tmp_path):
-    cites = "tests/harness/target_runner.py#ApplicabilityManifest"
+    cites = "tests/harness/runner.py#ApplicabilityManifest"
     entries = [
         {
             "paths": ["strings/BracesInCodeGen.btrc"],
@@ -917,9 +916,9 @@ def test_the_command_reports_usage_errors_without_a_traceback(capsys):
 
 
 def test_the_module_docstring_freezes_protocol_version_one():
-    from tests.harness import target_runner
+    from tests.harness import runner
 
-    text = target_runner.__doc__
+    text = runner.__doc__
     assert "Executor protocol, version 1 (frozen" in text
     for name in (
         *ExecutionRequest.__dataclass_fields__,

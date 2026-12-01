@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from tests.harness import runner
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]
 # A module-unit build of a small program, through either compiler's CLI.

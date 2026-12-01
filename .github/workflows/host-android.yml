@@ -53,7 +53,7 @@ on:
       - tests/unit/python/test_native_ui_conformance_android.py
       - src/stdlib/GPU/**
       - "**/Android/**"
-      - tests/harness/target_runner.py
+      - tests/harness/runner.py
       - .github/ci/target-applicability.toml
   pull_request:
     branches: [main]
@@ -85,7 +85,7 @@ on:
       - tests/unit/python/test_native_ui_conformance_android.py
       - src/stdlib/GPU/**
       - "**/Android/**"
-      - tests/harness/target_runner.py
+      - tests/harness/runner.py
       - .github/ci/target-applicability.toml
   workflow_dispatch:
 
@@ -307,7 +307,7 @@ jobs:
           FOCUS: ${{ inputs.focus }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.head_ref }}
-          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/(Core|Crypto/Hash|Interop/Callback|System/(CLI|Concurrency|FileSystem|Platform|Process|Terminal))/|src/stdlib/Media/Realtime/(OwnedBuffer|SPSC)\.btrc$|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/(tiers\.toml|ci\.mk)$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/runner_capabilities\.py|benchmarks/budget_bench\.py)$)'
+          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/(Core|Crypto/Hash|Interop/Callback|System/(CLI|Concurrency|FileSystem|Platform|Process|Terminal))/|src/stdlib/Media/Realtime/(OwnedBuffer|SPSC)\.btrc$|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/(tiers\.toml|ci\.mk)$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/skips\.py|benchmarks/budget_bench\.py)$)'
           TEST_READ_MARKDOWN: '^AGENTS\.md$|(^|/)README\.md$|^docs/design/(native-ui-parity|platform-parity|native-ui-api-inventory|compiler-structure|platform-toolchain-matrix|platform-adaptations|stdlib-dependencies)\.md$'
         run: |
           set -euo pipefail
@@ -403,7 +403,7 @@ jobs:
   # The whole language and stdlib corpus on a hosted Android emulator through
   # both compilers (CX-P1-09). target-corpus-build cross-builds every
   # applicable corpus program for android-x86_64 with the pinned NDK
-  # (tests/harness/target_runner.py --compile-only) into a bundle, and
+  # (tests/harness/runner.py --compile-only) into a bundle, and
   # target-corpus runs that bundle on a KVM x86_64 emulator through the
   # android-emulator executor (tests/targets/android/executor.py), whose
   # on-device supervisor takes every outcome from waitpid.
@@ -445,7 +445,7 @@ jobs:
         run: |
           set -uo pipefail
           status=0
-          nix develop --command python3 -m tests.harness.target_runner --target android-x86_64 --frontend both \
+          nix develop --command python3 -m tests.harness.runner --target android-x86_64 --frontend both \
             --compile-only --btrcc bin/btrcc --jobs 4 --output build/target-corpus/android-x86_64 || status=$?
           if [ "$status" -gt 1 ]; then
             echo "::error::the target runner could not build the android-x86_64 bundle (exit $status)"
@@ -505,7 +505,7 @@ jobs:
         run: |
           set -uo pipefail
           status=0
-          nix develop --command python3 -m tests.harness.target_runner --target android-aarch64 --frontend both \
+          nix develop --command python3 -m tests.harness.runner --target android-aarch64 --frontend both \
             --compile-only --btrcc bin/btrcc --jobs 4 --output build/target-corpus/android-aarch64 || status=$?
           if [ "$status" -gt 1 ]; then
             echo "::error::the target runner could not build the android-aarch64 bundle (exit $status)"
@@ -587,7 +587,7 @@ jobs:
       # supervisor's waitpid.
       - name: Run every program on the API ${{ matrix.api }} emulator through both compilers
         run: |
-          python -m tests.harness.target_runner --execute-bundle build/target-corpus/bundle --executor android-emulator \
+          python -m tests.harness.runner --execute-bundle build/target-corpus/bundle --executor android-emulator \
             --executor-option boot=true --executor-option state=build/android-avds \
             --executor-option api=${{ matrix.api }} --output build/target-corpus/run
       - name: Publish the counts

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from src.devex.formatter.cli import build_parser, main
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 
 
 def test_every_style_default_has_a_cli_override() -> None:

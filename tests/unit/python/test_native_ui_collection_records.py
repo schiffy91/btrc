@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = ROOT / "tests/native/gui/collections/CollectionRecords.btrc"

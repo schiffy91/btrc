@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import RUN_TIMEOUT
+from tests.harness.toolchains import RUN_TIMEOUT
 from tests.unit.python.test_windows_daemon_image import REPO, RUNTIME, STRICT, TARGETS, metadata, run_build
 
 

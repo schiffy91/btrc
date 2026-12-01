@@ -1508,7 +1508,7 @@ commit. In total:
   (`tests/unit/btrc/test_c_output_parity.py`). Six of the 35 control-flow
   exception programs are not in it today. Every program with a btrc call
   changes text at the flip. Regenerate with
-  `python3 -m tests.harness.c_output_parity survey --btrcc <btrcc> --write-manifest`;
+  `python3 -m tests.harness.runner parity survey --btrcc <btrcc> --write-manifest`;
   a program that drops off is a parity defect, and the six should join.
 - Corpus goldens (`expected/*.stdout`): none changes. No corpus program has
   a destructor that can throw.

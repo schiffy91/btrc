@@ -15,8 +15,7 @@ from src.compiler.python.frontend.packages import (
     PackageManifestReader,
     PackageManifestValidator,
 )
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
-from tests.harness.toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, HOST_C_COMPILERS, RUN_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 SCRIPTING_DIR = REPO / "src" / "stdlib" / "Scripting"

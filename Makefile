@@ -39,7 +39,7 @@ BTRC_FORMAT_PATHS := src tests
 # Every tracked Python source: compilers and editor support under src/,
 # tests/harness/targets/benchmarks under tests/, and CI scripts under .github/ci/.
 PYTHON_PATHS := src/ tests/ .github/ci/
-# Every gate's pytest session writes a skip report (tests/harness/skip_ledger.py)
+# Every gate's pytest session writes a skip report (tests/harness/skips.py)
 # naming each skip, its gating environment and the runners that cover it, and
 # the skip gate fails on any skip the runner's manifest under
 # .github/ci/expected-skips/ does not expect. CI uploads

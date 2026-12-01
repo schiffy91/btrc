@@ -17,7 +17,7 @@ from src.compiler.python.application.pipeline import CompilationPipeline
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.frontend.sources import StdlibRepository
 from src.compiler.python.frontend.stage import FrontendStage
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 HELPER = "__btrc_windows_supervisor_image_verify"

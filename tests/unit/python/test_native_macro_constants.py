@@ -27,8 +27,13 @@ from src.compiler.python.abi.native_generated import NativePointerConstant
 from src.compiler.python.artifacts.archive import TargetCatalog
 from src.compiler.python.frontend.native_imports import NativeHeaderCodec
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.process_limits import RUN_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
-from tests.harness.toolchains import default_c_compiler, default_cxx_compiler
+from tests.harness.toolchains import (
+    RUN_TIMEOUT,
+    TOOL_TIMEOUT,
+    TRANSPILE_TIMEOUT,
+    default_c_compiler,
+    default_cxx_compiler,
+)
 
 REPO = Path(__file__).resolve().parents[3]
 MACROS = """#include <stdint.h>

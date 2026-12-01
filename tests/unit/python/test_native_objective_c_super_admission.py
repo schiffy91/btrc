@@ -10,7 +10,7 @@ from src.compiler.python.analyzer.types import TypeIdentity
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.syntax.ast.generated import TypeExpr
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 from tests.unit.python.native_import_fixtures import REPO
 from tests.unit.python.native_import_fixtures import native_compile as native_compile
 from tests.unit.python.native_import_fixtures import native_project as native_project

@@ -26,7 +26,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import RUN_TIMEOUT
+from tests.harness.toolchains import RUN_TIMEOUT
 from tests.unit.python.windows_evidence_fixtures import WINDOWS_TARGETS, build_c_fixture, build_corpus_program, publish
 
 REPO = Path(__file__).resolve().parents[3]

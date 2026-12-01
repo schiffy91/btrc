@@ -31,7 +31,7 @@ from src.runtime.link_plan.native_plan import (
     NativePlanReader,
     TargetToolchain,
 )
-from tests.harness.process_limits import RUN_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.toolchains import RUN_TIMEOUT, TOOL_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 WEB_DIR = REPO / "src/stdlib/UI/Native/Web"

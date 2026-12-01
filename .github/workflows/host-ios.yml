@@ -6,7 +6,7 @@ name: Host iOS
 # fixtures, plus the cwd fixture again from the staged program's directory,
 # on an iPhone and an iPad simulator (26 executions), each through simctl
 # spawn and the executor's in-simulator supervisor. It then runs the whole
-# language and stdlib corpus through both compilers: tests/harness/target_runner.py
+# language and stdlib corpus through both compilers: tests/harness/runner.py
 # --compile-only cross-builds every applicable program for
 # ios-aarch64-simulator with Xcode's clang and the nix-built native header
 # reader, and --execute-bundle runs the bundle on a booted iPhone simulator
@@ -29,14 +29,14 @@ on:
     paths:
       - .github/workflows/host-ios.yml
       - tests/targets/ios/**
-      - tests/harness/target_runner.py
+      - tests/harness/runner.py
       - .github/ci/target-applicability.toml
   pull_request:
     branches: [main]
     paths:
       - .github/workflows/host-ios.yml
       - tests/targets/ios/**
-      - tests/harness/target_runner.py
+      - tests/harness/runner.py
       - .github/ci/target-applicability.toml
   workflow_dispatch:
 
@@ -134,7 +134,7 @@ jobs:
         run: |
           set -uo pipefail
           status=0
-          nix develop --command python3 -m tests.harness.target_runner --target ios-aarch64-simulator --frontend both \
+          nix develop --command python3 -m tests.harness.runner --target ios-aarch64-simulator --frontend both \
             --compile-only --btrcc bin/btrcc --jobs 3 --output build/target-corpus/build || status=$?
           if [ "$status" -gt 1 ]; then
             echo "::error::the target runner could not build the ios-aarch64-simulator bundle (exit $status)"
@@ -146,7 +146,7 @@ jobs:
       - name: Run every corpus program on the simulator through both compilers
         if: ${{ !cancelled() && steps.corpus-build.outcome == 'success' }}
         run: |
-          nix develop --command python3 -m tests.harness.target_runner --execute-bundle build/target-corpus/build/bundle \
+          nix develop --command python3 -m tests.harness.runner --execute-bundle build/target-corpus/build/bundle \
             --executor ios-simulator --executor-option device_class=iphone \
             --executor-option diagnostics=build/target-corpus/diagnostics --output build/target-corpus/run
       - name: Publish the corpus counts

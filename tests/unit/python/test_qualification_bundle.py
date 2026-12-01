@@ -258,7 +258,7 @@ def test_a_docs_change_runs_only_the_static_gates() -> None:
 
 def test_a_pull_request_runs_the_unit_shard_and_the_corpus_its_paths_select() -> None:
     manifest = _manifest()
-    tools_only = manifest.plan("ci.yml", "pr", ["tests/harness/host_provenance.py"])
+    tools_only = manifest.plan("ci.yml", "pr", ["tests/harness/toolchains.py"])
     assert tools_only["jobs"] == ["static", "tests"]
     assert list(_rows(tools_only, "tests")) == ["unit"]
 
@@ -297,7 +297,7 @@ def test_a_pull_request_runs_the_unit_shard_and_the_corpus_its_paths_select() ->
 
 def test_macos_and_windows_run_on_a_pull_request_only_when_their_paths_change() -> None:
     manifest = _manifest()
-    plain = ["tests/harness/host_provenance.py"]
+    plain = ["tests/harness/toolchains.py"]
     assert manifest.plan("macos.yml", "pr", plain)["jobs"] == []
     assert manifest.plan("windows.yml", "pr", plain)["jobs"] == []
 
@@ -363,7 +363,7 @@ def test_the_android_corpus_runs_in_every_full_tier_and_on_its_own_paths() -> No
         assert list(_rows(plan, "target-corpus")) == ["android-x64-api29", "android-x64-api36"], tier
     for changed in (
         ["tests/targets/android/executor.py"],
-        ["tests/harness/target_runner.py"],
+        ["tests/harness/runner.py"],
         [".github/ci/target-applicability.toml"],
         ["src/stdlib/Net/HTTP/Android/HTTPTransportProvider.btrc"],
     ):

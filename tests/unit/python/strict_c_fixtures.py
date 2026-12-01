@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 
 
 def compile_and_run(c_source: str, tmp_path: Path, compiler: str):

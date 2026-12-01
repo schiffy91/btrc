@@ -14,12 +14,12 @@ from src.compiler.python.analyzer.value_generics import ValueGenericEvaluator
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
 from src.compiler.python.syntax.ast.generated import TypeExpr
-from tests.harness.process_limits import (
+from tests.harness.toolchains import (
     C_COMPILE_TIMEOUT,
     RUN_TIMEOUT,
     TRANSPILE_TIMEOUT,
+    configured_c_compiler,
 )
-from tests.harness.toolchains import configured_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 

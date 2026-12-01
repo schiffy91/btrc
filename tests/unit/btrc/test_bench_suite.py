@@ -9,7 +9,7 @@ from pathlib import Path
 
 from tests.benchmarks.main import main
 from tests.benchmarks.suite import REPO
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 
 
 def test_suite_measures_hello_and_checks_against_a_fresh_baseline(immutable_btrcc: Path, tmp_path: Path) -> None:

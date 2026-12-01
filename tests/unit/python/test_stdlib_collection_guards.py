@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
 
 
 @pytest.mark.parametrize(

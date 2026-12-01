@@ -65,7 +65,7 @@ from tests.benchmarks.budget_bench import (
     StandInWorkspace,
     State,
 )
-from tests.harness.process_limits import TOOL_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[2]
 PHASES = ("analyze", "lower", "optimize", "emit")

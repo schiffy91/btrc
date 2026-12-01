@@ -1263,7 +1263,7 @@ def test_a_compiler_pull_request_runs_the_full_main_matrix(tmp_path: Path) -> No
 
 
 def test_a_plain_pull_request_plans_from_its_changed_paths(tmp_path: Path) -> None:
-    files = ("tests/harness/host_provenance.py", "tests/corpus/strings/Escapes.btrc")
+    files = ("tests/harness/toolchains.py", "tests/corpus/strings/Escapes.btrc")
     tier = _classify(tmp_path, "pull_request", "stage38/ci-tiers", files)
     assert tier == "pr"
     plan = _plan(tmp_path, "ci.yml", tier)
@@ -1871,7 +1871,7 @@ def test_the_ios_corpus_runs_in_the_simulator_job_through_both_compilers() -> No
         paths = workflow["on"][event]["paths"]
         for path in (
             "tests/targets/ios/**",
-            "tests/harness/target_runner.py",
+            "tests/harness/runner.py",
             ".github/ci/target-applicability.toml",
         ):
             assert path in paths, (event, path)
@@ -1892,14 +1892,14 @@ def test_the_ios_corpus_runs_in_the_simulator_job_through_both_compilers() -> No
         .split()
     )
     assert (
-        "nix develop --command python3 -m tests.harness.target_runner --target ios-aarch64-simulator --frontend both "
+        "nix develop --command python3 -m tests.harness.runner --target ios-aarch64-simulator --frontend both "
         "--compile-only --btrcc bin/btrcc --jobs 3 --output build/target-corpus/build || status=$?"
     ) in build
     # A program that fails to build is a result; only a runner error fails the build step.
     assert 'if [ "$status" -gt 1 ]; then' in build
     run = steps["Run every corpus program on the simulator through both compilers"]
     assert " ".join(run["run"].replace("\\\n", " ").split()) == (
-        "nix develop --command python3 -m tests.harness.target_runner --execute-bundle build/target-corpus/build/bundle "
+        "nix develop --command python3 -m tests.harness.runner --execute-bundle build/target-corpus/build/bundle "
         "--executor ios-simulator --executor-option device_class=iphone "
         "--executor-option diagnostics=build/target-corpus/diagnostics --output build/target-corpus/run"
     )
@@ -1914,7 +1914,7 @@ def test_the_ios_corpus_runs_in_the_simulator_job_through_both_compilers() -> No
     # Everything but the bundle's executables.
     assert corpus["with"]["path"].split() == ["build/target-corpus/", "!build/target-corpus/build/bundle/"]
     # The executor the lane names is the one the runner's registry resolves.
-    from tests.harness.target_runner import ExecutorRegistry
+    from tests.harness.runner import ExecutorRegistry
 
     assert ExecutorRegistry().spec("ios-simulator") == "tests.targets.ios.executor:IOSSimulatorExecutor"
 
@@ -1949,7 +1949,7 @@ def test_the_windows_corpus_lane_builds_on_linux_and_runs_each_row_natively() ->
     assert "nix develop --command make NIX= btrcc" in commands
     assert "for label in windows-x86_64 windows-aarch64; do" in commands
     assert (
-        'python3 -m tests.harness.target_runner --target "$label" --frontend both '
+        'python3 -m tests.harness.runner --target "$label" --frontend both '
         '\\\n    --compile-only --btrcc bin/btrcc --jobs 4 --output "build/target-corpus/$label"'
     ) in commands
     # A program that fails to build is a result; only a runner error fails the build job.
@@ -1994,7 +1994,7 @@ def test_the_windows_corpus_lane_builds_on_linux_and_runs_each_row_natively() ->
     }
     executed = _code("\n".join(step.get("run", "") for step in run["steps"]))
     assert (
-        "python -m tests.harness.target_runner --execute-bundle build/target-corpus/bundle "
+        "python -m tests.harness.runner --execute-bundle build/target-corpus/bundle "
         "--executor windows-native --output build/target-corpus/run"
     ) in executed
     assert '>> "$GITHUB_STEP_SUMMARY"' in executed
@@ -2003,7 +2003,7 @@ def test_the_windows_corpus_lane_builds_on_linux_and_runs_each_row_natively() ->
     assert final["with"]["name"] == "target-corpus-run-${{ matrix.target }}"
     assert final["with"]["path"] == "build/target-corpus/run/"
     # The executor the lane names is the one the runner's registry resolves.
-    from tests.harness.target_runner import ExecutorRegistry
+    from tests.harness.runner import ExecutorRegistry
 
     assert ExecutorRegistry().spec("windows-native") == "tests.targets.windows.executor:WindowsNativeExecutor"
 
@@ -2052,7 +2052,7 @@ def test_the_android_corpus_lane_builds_on_linux_and_runs_on_a_kvm_emulator() ->
         assert "nix develop --command make NIX= btrcc" in commands, label
         assert '"$sdkmanager" --install "ndk;$ndk"' in commands, label
         assert 'echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/$ndk" >> "$GITHUB_ENV"' in commands, label
-        assert f"python3 -m tests.harness.target_runner --target {label} --frontend both" in commands, label
+        assert f"python3 -m tests.harness.runner --target {label} --frontend both" in commands, label
         assert f"--compile-only --btrcc bin/btrcc --jobs 4 --output build/target-corpus/{label}" in commands, label
         # A program that fails to build is a result; only a runner error fails the build job.
         assert 'if [ "$status" -gt 1 ]; then' in commands, label
@@ -2096,7 +2096,7 @@ def test_the_android_corpus_lane_builds_on_linux_and_runs_on_a_kvm_emulator() ->
     assert 'python3 -m tests.targets.android.sdk install-archives --sdk "$ANDROID_SDK_ROOT"' in executed
     assert 'python3 -m tests.targets.android.sdk verify --sdk "$ANDROID_SDK_ROOT" --api ${{ matrix.api }}' in executed
     assert (
-        "python -m tests.harness.target_runner --execute-bundle build/target-corpus/bundle --executor android-emulator"
+        "python -m tests.harness.runner --execute-bundle build/target-corpus/bundle --executor android-emulator"
     ) in executed
     for option in ("boot=true", "state=build/android-avds", "api=${{ matrix.api }}"):
         assert f"--executor-option {option}" in executed, option
@@ -2116,7 +2116,7 @@ def test_the_android_corpus_lane_builds_on_linux_and_runs_on_a_kvm_emulator() ->
     assert fixture_evidence["if"] == "always()" and fixture_evidence["uses"] == UPLOAD_ARTIFACT
     assert "build/android-avds/**/*-process.json" in fixture_evidence["with"]["path"].split()
     # The executor the lane names is the one the runner's registry resolves.
-    from tests.harness.target_runner import ExecutorRegistry
+    from tests.harness.runner import ExecutorRegistry
 
     assert ExecutorRegistry().spec("android-emulator") == "tests.targets.android.executor:AndroidEmulatorExecutor"
 
@@ -2229,7 +2229,7 @@ def test_windows_daemon_corpus_runs_both_frontends_with_build_receipts() -> None
     )
     assert linux_evidence["if"] == "always()" and linux_evidence["uses"] == UPLOAD_ARTIFACT
     assert "build/windows-daemon/linux" in linux_evidence["with"]["path"]
-    bundle = next(step for step in producer["steps"] if "tests.harness.target_runner" in step.get("run", ""))
+    bundle = next(step for step in producer["steps"] if "tests.harness.runner" in step.get("run", ""))
     assert bundle["if"] == "inputs.focus == 'daemon-corpus'"
     assert "for label in windows-x86_64 windows-aarch64" in bundle["run"]
     assert "--frontend both" in bundle["run"] and "--compile-only" in bundle["run"]
@@ -2237,7 +2237,7 @@ def test_windows_daemon_corpus_runs_both_frontends_with_build_receipts() -> None
     downloads = [step for step in steps if step.get("uses", "").startswith("actions/download-artifact@")]
     assert len(downloads) == 1 and downloads[0]["with"]["name"] == "daemon-corpus-${{ matrix.label }}"
     assert downloads[0]["with"]["path"] == "build/windows-runtime/input"
-    execute = next(step for step in steps if "tests.harness.target_runner" in step.get("run", ""))
+    execute = next(step for step in steps if "tests.harness.runner" in step.get("run", ""))
     assert execute["if"] == "${{ inputs.focus == 'daemon-corpus' }}"
     assert "--frontend both" in execute["run"] and "--executor windows-native" in execute["run"]
     assert "--execute-bundle 'build/windows-runtime/input/${{ matrix.label }}/bundle'" in execute["run"]
@@ -2307,8 +2307,11 @@ def test_the_linux_gui_shard_runs_each_session_and_keeps_its_evidence() -> None:
     makefile = _make_rules()
     recipe = _makefile_recipe(makefile, "test-shard-gui")
     assert ".github/ci/headless-session.sh --$(GUI_SESSION) --" in recipe
-    assert "python3 tests/harness/status_notifier_watcher.py -- python3 tests/harness/session_evidence.py" in recipe
-    assert "tests/harness/session_evidence.py --output $(GUI_SHARD_DIR)" in recipe
+    assert (
+        "python3 -m tests.harness.gui status-notifier-watcher -- python3 -m tests.harness.gui session-evidence"
+        in recipe
+    )
+    assert "tests.harness.gui session-evidence --output $(GUI_SHARD_DIR)" in recipe
     assert "python3 -m tests.harness.gui run" in recipe
     assert "--selectors $(GUI_SHARD_TESTS) -- $(PYTEST_ARGS)" in recipe
     assert "--index $(GUI_PARTITION) --count $(GUI_PARTITIONS)" in recipe
@@ -2479,7 +2482,7 @@ def test_e40_moves_from_parallel_stages_to_explicit_serial_full_test_stage() -> 
     linux = makefile.split("\ntest-e40-linux:", 1)[1].split("\n\n", 1)[0]
     assert "$(E40_BTRCC_BUILD)" in linux
     assert "E40_BTRCC_BUILD = $(if $(filter selfhost,$(E40_FRONTEND)),$(TEST_BTRCC_BUILD))" in makefile
-    assert "python3 -m tests.harness.e40" in linux
+    assert "python3 -m tests.harness.gui e40" in linux
     assert "test_native_ui_*.py tests/unit/python/test_native_ui2_*.py" in makefile
 
 
@@ -2542,7 +2545,7 @@ def test_e40_hosted_admission_is_confined_to_its_dedicated_workflow_step() -> No
     recipe = _makefile_recipe(_make_rules(), "test-e40-macos")
     assert "BTRC_UI2_HOSTED_E40" not in recipe and "CI=true" not in recipe
     assert "$(E40_BTRCC_BUILD)" in recipe
-    assert "env $(E40_BTRCC) python3 -m tests.harness.e40 --provider macos" in recipe
+    assert "env $(E40_BTRCC) python3 -m tests.harness.gui e40 --provider macos" in recipe
 
 
 def test_bench_diagnostic_is_manual_only_and_preserves_the_ordinary_guard() -> None:
@@ -2613,7 +2616,7 @@ def test_mac_loop_diagnostic_is_opt_in_and_preserves_exact_native_trials() -> No
             f"tests/unit/python/test_native_ui2_macos_e40.py::test_macos_ui2_e40[sanitized-selfhost-{entry}-{trial}]"
             for entry in ("desktop", "host")
         ]
-    assert "test-e40-macos" not in script and "tests.harness.e40" not in script
+    assert "test-e40-macos" not in script and "tests.harness.gui e40" not in script
     assert "generated-check gpu btrcc" in script
     assert 'export BTRC_TEST_BTRCC="$PWD/bin/btrcc"' in script
     assert '"binary_sha256": hashlib.sha256(compiler.read_bytes()).hexdigest()' in script
@@ -3012,7 +3015,8 @@ def test_a_gpu_lane_runs_the_tests_its_globs_select_and_gates_their_skips(
         assert "--collect-only tests/unit/python/test_gpu_vulkan_driver.py" in run["run"]
         assert ".github/ci/virtual-display.sh python3 -m pytest" in run["run"]
         assert (
-            "python3 -m tests.harness.lavapipe build/gpu-vulkan-required.txt build/junit-gpu-vulkan.xml" in run["run"]
+            "python3 -m tests.harness.gpu lavapipe build/gpu-vulkan-required.txt build/junit-gpu-vulkan.xml"
+            in run["run"]
         )
         junit = after[-2]["with"]
         assert junit["name"] == "junit-ci-gpu-vulkan" and junit["if-no-files-found"] == "error"

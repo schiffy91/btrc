@@ -15,7 +15,7 @@ import pytest
 
 from src.runtime.link_plan.daemon_supervisor import SupervisorImage
 from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanError, NativePlanReader
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 

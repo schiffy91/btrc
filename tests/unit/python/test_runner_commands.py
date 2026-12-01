@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import pytest
 
 from tests.harness import runner
-from tests.harness import runner_capabilities as capabilities
-from tests.harness.process_limits import ProcessLimits
+from tests.harness import skips as capabilities
+from tests.harness.toolchains import ProcessLimits
 
 
 @pytest.mark.parametrize("standard", ("-std=c11", "-std=gnu11"))

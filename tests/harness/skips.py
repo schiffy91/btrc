@@ -1,6 +1,6 @@
 """Expected-skip manifests, and the gate that fails a run on an unexpected skip.
 
-Every gate's pytest session writes a skip report (``tests/harness/skip_ledger.py``
+Every gate's pytest session writes a skip report (``tests/harness/skips.py``
 collects it): every test's outcome, every skip with its reason and location,
 the environment variables and tools that gate skips, and every capability
 gate a test evaluated. This module classifies those skips against the
@@ -58,16 +58,322 @@ Manifest schema ``btrc.expected-skips/1``
 from __future__ import annotations
 
 import argparse
+import datetime
 import fnmatch
+import functools
 import json
 import os
+import platform
 import re
+import shlex
+import shutil
+import socket
+import subprocess
 import sys
+import uuid
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
+
+try:
+    import pytest
+except ImportError:  # pragma: no cover - bare Python CI jobs without pytest
+    pytest = None
+
+from tests.harness.toolchains import TOOL_TIMEOUT
+
+
+def _hookimpl(**kwargs: Any):
+    return pytest.hookimpl(**kwargs) if pytest is not None else (lambda func: func)
+
+
+# ---------------------------------------------------------------------------
+# Host- and target-capability probes
+# ---------------------------------------------------------------------------
+
+CAPABILITY_DIRECTIVE = "BTRC_TEST_REQUIRES:"
+HOST_CAPABILITIES = frozenset({"loopback-listener"})
+TARGET_CAPABILITIES = frozenset(
+    {
+        "android-emulator",
+        "audio-loopback",
+        "ios-simulator",
+        "physical-device",
+        "wayland",
+        "windows-native",
+        "x11",
+    }
+)
+# A program that declares one of these checks the facility itself when it
+# runs: without it, it exits PROGRAM_SKIP_STATUS and prints "SKIP: <reason>"
+# (docs/design/gpu-native.md, section 9.7), which the runner reports as a skip.
+RUNTIME_CAPABILITIES = frozenset({"gpu"})
+KNOWN_CAPABILITIES = HOST_CAPABILITIES | TARGET_CAPABILITIES | RUNTIME_CAPABILITIES
+PROGRAM_SKIP_STATUS = 77
+PROGRAM_SKIP_PREFIX = "SKIP: "
+GRANTED_CAPABILITIES_VARIABLE = "BTRC_TEST_CAPABILITIES"
+
+
+class CapabilityGateLog:
+    """Every capability verdict reached in this process, until the skip ledger drains it."""
+
+    _pending: ClassVar[list[dict[str, Any]]] = []
+
+    @classmethod
+    def record(cls, capability: str, error: str | None) -> str | None:
+        """Note one verdict against the running test, and return `error` unchanged."""
+
+        current = os.environ.get("PYTEST_CURRENT_TEST", "")
+        cls._pending.append(
+            {
+                "capability": capability,
+                "available": error is None,
+                "reason": error,
+                "nodeid": current.rsplit(" (", 1)[0] if current else None,
+            }
+        )
+        return error
+
+    @classmethod
+    def drain(cls) -> list[dict[str, Any]]:
+        drained = list(cls._pending)
+        cls._pending.clear()
+        return drained
+
+    @classmethod
+    def gate[**P, R](cls, capability: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
+        """Record a probe's verdict: its result is an error string, or a (value, error) pair."""
+
+        def decorate(probe: Callable[P, R]) -> Callable[P, R]:
+            @functools.wraps(probe)
+            def evaluate(*args: P.args, **kwargs: P.kwargs) -> R:
+                result = probe(*args, **kwargs)
+                cls.record(capability, result[1] if isinstance(result, tuple) else result)
+                return result
+
+            return evaluate
+
+        return decorate
+
+
+class TargetCapabilities:
+    """Executor facilities a test may require; each is absent until a runner grants it."""
+
+    def __init__(self, environ: Mapping[str, str] | None = None, host: str | None = None) -> None:
+        self.environ = os.environ if environ is None else environ
+        self.host = sys.platform if host is None else host
+
+    def granted(self) -> frozenset[str]:
+        raw = self.environ.get(GRANTED_CAPABILITIES_VARIABLE, "")
+        return frozenset(name.strip() for name in raw.split(",") if name.strip())
+
+    def error(self, capability: str) -> str | None:
+        """Return why `capability` is unavailable to this runner, or None."""
+
+        if capability not in TARGET_CAPABILITIES:
+            raise ValueError(f"unknown target capability: {capability}")
+        if capability not in self.granted():
+            return (
+                f"{capability} is not granted to this runner: an executor that provides it "
+                f"sets {GRANTED_CAPABILITIES_VARIABLE}={capability}"
+            )
+        if problem := self.precondition_error(capability):
+            return f"{capability} is granted but unavailable: {problem}"
+        return None
+
+    def precondition_error(self, capability: str) -> str | None:
+        """The host-side fact a granted capability still depends on."""
+
+        if capability == "windows-native" and self.host not in {"win32", "cygwin"}:
+            return "the host is not Windows"
+        if capability == "ios-simulator" and self.host != "darwin":
+            return "iOS simulators run only on a macOS host"
+        if capability == "wayland" and not self.environ.get("WAYLAND_DISPLAY"):
+            return "WAYLAND_DISPLAY is unset"
+        if capability == "x11" and not self.environ.get("DISPLAY"):
+            return "DISPLAY is unset"
+        return None
+
+
+def program_skip_reason(returncode: int, stdout: str, stderr: str) -> str | None:
+    """The reason a corpus program gave for skipping itself, or None when it did not.
+
+    A program skips by exiting PROGRAM_SKIP_STATUS after printing one line
+    ``SKIP: <reason>`` on stdout or stderr; a GPU program does so when no
+    GPU device is present ("SKIP: requires a GPU device").
+    """
+    if returncode != PROGRAM_SKIP_STATUS:
+        return None
+    for line in (*stdout.splitlines(), *stderr.splitlines()):
+        if line.startswith(PROGRAM_SKIP_PREFIX) and line[len(PROGRAM_SKIP_PREFIX) :].strip():
+            return line[len(PROGRAM_SKIP_PREFIX) :].strip()
+    return None
+
+
+def target_capability_error(capability: str) -> str | None:
+    """Return why a target capability is absent for this process, recording the verdict."""
+    return CapabilityGateLog.record(capability, TargetCapabilities().error(capability))
+
+
+class PkgConfig:
+    """Bounded pkg-config queries that report a missing tool as an absent package."""
+
+    @staticmethod
+    def flags(package: str) -> tuple[list[str], str | None]:
+        """Compile and link flags for `package`, or why they are unavailable."""
+        tool = shutil.which("pkg-config")
+        if tool is None:
+            return [], "pkg-config is not installed"
+        try:
+            result = subprocess.run(
+                [tool, "--cflags", "--libs", package], capture_output=True, text=True, timeout=TOOL_TIMEOUT
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return [], f"pkg-config failed for {package}: {error}"
+        if result.returncode != 0:
+            return [], f"pkg-config cannot find {package}"
+        return shlex.split(result.stdout), None
+
+    @classmethod
+    def missing(cls, package: str) -> str | None:
+        """Why `package` is unavailable through pkg-config, or None."""
+        return cls.flags(package)[1]
+
+
+def declared_capabilities(source_path: str | Path) -> frozenset[str]:
+    """Read explicit host requirements declared by a corpus source."""
+    required: set[str] = set()
+    with open(source_path) as source:
+        for line in source:
+            _, marker, values = line.partition(CAPABILITY_DIRECTIVE)
+            if not marker:
+                continue
+            required.update(value.strip() for value in values.split(",") if value.strip())
+    unknown = required - KNOWN_CAPABILITIES
+    if unknown:
+        names = ", ".join(sorted(unknown))
+        raise ValueError(f"Unknown corpus capability in {source_path}: {names}")
+    return frozenset(required)
+
+
+@CapabilityGateLog.gate("loopback-listener")
+def loopback_listener_error() -> str | None:
+    """Return why an ephemeral IPv4 loopback listener cannot be created."""
+    try:
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    except OSError as error:
+        return _socket_error("socket creation", error)
+    with listener:
+        try:
+            listener.bind(("127.0.0.1", 0))
+        except OSError as error:
+            return _socket_error("bind", error)
+        try:
+            listener.listen(1)
+        except OSError as error:
+            return _socket_error("listen", error)
+    return None
+
+
+def _socket_error(operation: str, error: OSError) -> str:
+    detail = error.strerror or str(error)
+    errno = f" (errno {error.errno})" if error.errno is not None else ""
+    return f"IPv4 loopback listeners are unavailable: {operation} failed: {detail}{errno}"
+
+
+_TRAY_WATCHER_NAME = "org.kde.StatusNotifierWatcher"
+
+
+@CapabilityGateLog.gate("native-tray")
+def linux_tray_backend_error() -> str | None:
+    """Return why a StatusNotifierItem cannot be hosted on this session bus.
+
+    The provider links no D-Bus library (Library.DBus speaks the protocol), so nothing is asked of pkg-config;
+    dbus-send is only this probe's way of asking the bus who is on it."""
+    dbus_send = shutil.which("dbus-send")
+    if dbus_send is None:
+        return "native tray backend is unavailable: dbus-send is not installed"
+    command = [
+        dbus_send,
+        "--session",
+        "--print-reply",
+        "--dest=org.freedesktop.DBus",
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus.NameHasOwner",
+        f"string:{_TRAY_WATCHER_NAME}",
+    ]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return f"native tray backend is unavailable: {error}"
+    if result.returncode != 0:
+        detail = result.stderr.strip() or f"exit status {result.returncode}"
+        return f"native tray backend is unavailable: no session bus ({detail[:200]})"
+    if "boolean true" not in result.stdout:
+        return f"native tray backend is unavailable: {_TRAY_WATCHER_NAME} is not on the session bus"
+    return None
+
+
+@CapabilityGateLog.gate("native-display")
+def linux_display_error() -> str | None:
+    """Return why a native Wayland window cannot be opened from this session."""
+    return linux_wayland_display_error()
+
+
+@CapabilityGateLog.gate("native-display-wayland")
+def linux_wayland_display_error() -> str | None:
+    """Return why a Wayland window cannot be opened from this session, such as
+    `.github/ci/headless-session.sh --wayland` provides."""
+    display = os.environ.get("WAYLAND_DISPLAY")
+    if not display:
+        return "native Wayland backend is unavailable: no WAYLAND_DISPLAY"
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if not os.path.isabs(display) and not runtime:
+        return "native Wayland backend is unavailable: XDG_RUNTIME_DIR is unset"
+    socket_path = Path(runtime or "", display)
+    if not socket_path.is_socket():
+        return f"native Wayland backend is unavailable: no compositor listens at {socket_path}"
+    return None
+
+
+@CapabilityGateLog.gate("native-atspi")
+def linux_atspi_error() -> str | None:
+    """Return why this session has no AT-SPI accessibility bus to publish or read a tree on."""
+    if not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        # Without an address, libdbus may autolaunch a stray bus on the display.
+        return "AT-SPI is unavailable: no session bus (DBUS_SESSION_BUS_ADDRESS is unset)"
+    dbus_send = shutil.which("dbus-send")
+    if dbus_send is None:
+        return "AT-SPI is unavailable: dbus-send is not installed"
+    command = [
+        dbus_send,
+        "--session",
+        "--print-reply",
+        "--dest=org.a11y.Bus",
+        "/org/a11y/bus",
+        "org.a11y.Bus.GetAddress",
+    ]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return f"AT-SPI is unavailable: {error}"
+    if result.returncode != 0 or '"unix:' not in result.stdout:
+        detail = result.stderr.strip() or f"exit status {result.returncode}"
+        return f"AT-SPI is unavailable: no accessibility bus on the session bus ({detail[:200]})"
+    # The launcher caches its address, so a socket another session deleted is still advertised.
+    address = result.stdout.split('"unix:', 1)[1].split('"', 1)[0]
+    for part in address.split(","):
+        key, _, value = part.partition("=")
+        if key == "path" and not Path(value).is_socket():
+            return f"AT-SPI is unavailable: the accessibility bus socket {value} is gone"
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Expected-skip manifests, classification, gate, and coverage
+# ---------------------------------------------------------------------------
 
 REPO = Path(__file__).resolve().parents[2]
 MANIFEST_SCHEMA = "btrc.expected-skips/1"
@@ -86,7 +392,7 @@ CATEGORIES = (
 # The devices a hardware-tier skip may wait on: an audio output device, a GPU
 # compute adapter, a physical display and a physical (non-simulated) device.
 # These name manifest gating, not probes: of them only physical-device is also
-# a target capability in tests/harness/runner_capabilities.py.
+# a target capability in tests/harness/skips.py.
 HARDWARE_CAPABILITIES = ("coreaudio-device", "gpu-adapter", "physical-display", "physical-device")
 # Each hosted runner, and the acceptance host that runs its hardware tier.
 HOSTED_RUNNERS = {"macos-hosted": "macos", "linux-hosted": "linux"}
@@ -538,6 +844,468 @@ class SkipCoverage:
                         state = outcomes.get(skip["nodeid"], "not collected")
                         contradicted.append(f"{skip['nodeid']}: claimed covered by {runner}, which {state} it")
         return contradicted, unchecked, confirmed
+
+
+# ---------------------------------------------------------------------------
+# Pytest skip-ledger collector plugin
+# ---------------------------------------------------------------------------
+
+DEFAULT_REPORT = REPO / "build" / "skip-report.json"
+GATES_PROPERTY = "btrc.capability-gates"
+GUI_IDENTITY_PROPERTY = "btrc.gui-report-identity"
+_GUI_IDENTITY = pytest.StashKey[tuple[str, str, str]]() if pytest is not None else None
+
+# Variables whose presence decides whether some test runs. Only presence is
+# recorded: values hold private paths, and a report is uploaded from CI.
+_GATING_VARIABLES = (
+    "CC",
+    "CXX",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "DEVELOPER_DIR",
+    "DISPLAY",
+    "PKG_CONFIG_PATH",
+    "SDKROOT",
+    "WAYLAND_DISPLAY",
+    "XDG_RUNTIME_DIR",
+)
+# Values of these are configuration words, not paths, and say which run this was.
+_RECORDED_VALUES = frozenset(
+    {
+        "BTRC_CC",
+        "BTRC_CFLAGS",
+        "BTRC_SKIP_AUDIO_TESTS",
+        "BTRC_TEST_CAPABILITIES",
+        "BTRC_TEST_MODULE_UNITS",
+        "BTRC_TEST_RUNNER",
+    }
+)
+_TOOLS = (
+    "cc",
+    "clang",
+    "gcc",
+    "lldb",
+    "naga",
+    "pkg-config",
+    "podman",
+    "wine",
+    "wine64",
+    "xcrun",
+    "zig",
+)
+
+
+class TestReportForwarder:
+    """Forward capability verdicts and exact source identities across workers."""
+
+    @_hookimpl(wrapper=True, tryfirst=True)
+    def pytest_collection_modifyitems(self, items):
+        originals = {id(item): item.nodeid for item in items}
+        result = yield
+        for item in items:
+            original = originals[id(item)]
+            if item.nodeid == original:
+                continue
+            groups = {
+                str(mark.args[0] if mark.args else mark.kwargs.get("name", "default"))
+                for mark in item.iter_markers("xdist_group")
+            }
+            if not groups:
+                continue
+            if item.get_closest_marker("macos_gui") is not None and groups != {"macos_gui"}:
+                raise pytest.UsageError(f"{original}: inconsistent AppKit scheduling identity")
+            suffix = "@" + "_".join(sorted(groups))
+            if item.nodeid != original + suffix:
+                raise pytest.UsageError(f"{original}: inconsistent grouped scheduling identity")
+            item.stash[_GUI_IDENTITY] = (original, item.nodeid, suffix)
+        return result
+
+    @_hookimpl(wrapper=True)
+    def pytest_report_to_serializable(self, report):
+        data = yield
+        identity = getattr(report, "btrc_gui_identity", None)
+        if identity is None:
+            return data
+        original, scheduled, suffix = identity
+        if (
+            not suffix.startswith("@")
+            or len(suffix) == 1
+            or scheduled != original + suffix
+            or report.nodeid != scheduled
+            or data is None
+            or data.get("nodeid") != scheduled
+        ):
+            raise ValueError("Inconsistent grouped report identity")
+        # xdist checks the live report against the scheduled item after this
+        # hook. Only its serialized copy may carry the canonical source ID.
+        copied = dict(data)
+        copied["nodeid"] = original
+        properties = []
+        for name, value in data.get("user_properties", ()):
+            if name == GUI_IDENTITY_PROPERTY:
+                raise ValueError("Duplicate grouped report identity")
+            if name == GATES_PROPERTY:
+                gates = json.loads(value)
+                value = json.dumps(
+                    [{**gate, "nodeid": original} if gate.get("nodeid") == scheduled else gate for gate in gates]
+                )
+            properties.append((name, value))
+        properties.append((GUI_IDENTITY_PROPERTY, json.dumps({"original": original, "scheduled": scheduled})))
+        copied["user_properties"] = properties
+        return copied
+
+    @_hookimpl(wrapper=True)
+    def pytest_runtest_makereport(self, item, call):
+        report = yield
+        identity = item.stash.get(_GUI_IDENTITY, None)
+        if identity is not None:
+            if report.nodeid != identity[1]:
+                raise ValueError("Changed grouped report identity")
+            report.btrc_gui_identity = identity
+        gates = CapabilityGateLog.drain()
+        if gates:
+            report.user_properties.append((GATES_PROPERTY, json.dumps(gates)))
+        return report
+
+
+class SkipLedger:
+    """Collect outcomes, skips and capability gates; write the classified report."""
+
+    def __init__(self, config: pytest.Config, path: Path) -> None:
+        self.config = config
+        self.path = path
+        self.started = datetime.datetime.now(datetime.UTC)
+        raw_failure_path = config.getoption("--failure-report")
+        self.failure_path = Path(raw_failure_path) if raw_failure_path else None
+        if self.failure_path is not None and not self.failure_path.is_absolute():
+            self.failure_path = Path(config.invocation_params.dir) / self.failure_path
+        raw_progress_path = config.getoption("--progress-report")
+        self.progress_journal_path = Path(raw_progress_path) if raw_progress_path else None
+        if self.progress_journal_path is not None and not self.progress_journal_path.is_absolute():
+            self.progress_journal_path = Path(config.invocation_params.dir) / self.progress_journal_path
+        journal_enabled = self.failure_path is not None or self.progress_journal_path is not None
+        self.journal_session = uuid.uuid4().hex if journal_enabled else None
+        self.journal_revision = self._revision() if journal_enabled else None
+        self.progress_path = self.failure_path.with_suffix(".progress.json") if self.failure_path is not None else None
+        self.active_tests: dict[str, dict[str, Any]] = {}
+        self.completed_tests = 0
+        self.collection_failures: set[tuple[str, str, tuple[tuple[str, str], ...]]] = set()
+        # The environment the session was started with, before any fixture changes it.
+        self.environment = {
+            name: (os.environ[name] if name in _RECORDED_VALUES else "set")
+            for name in sorted(os.environ)
+            if name.startswith("BTRC_") or name in _GATING_VARIABLES
+        }
+        self.tests: dict[str, str] = {}
+        self.skips: dict[str, dict[str, Any]] = {}
+        self.gates: dict[tuple[str, str], dict[str, Any]] = {}
+
+    @staticmethod
+    def add_options(parser: pytest.Parser) -> None:
+        parser.addoption(
+            "--skip-report",
+            action="store",
+            default=None,
+            help="where this session writes its skip report (default: build/skip-report.json)",
+        )
+        parser.addoption(
+            "--failure-report",
+            action="store",
+            default=None,
+            help="append failed reports to diagnostic JSONL and print them immediately (controller only)",
+        )
+        parser.addoption(
+            "--progress-report",
+            action="store",
+            default=None,
+            help="append test starts, completed phases and finishes to diagnostic JSONL (controller only)",
+        )
+
+    @classmethod
+    def install(cls, config: pytest.Config) -> None:
+        config.pluginmanager.register(TestReportForwarder(), "btrc-test-reports")
+        if hasattr(config, "workerinput") or config.option.collectonly:
+            return
+        raw = config.getoption("--skip-report")
+        path = Path(raw) if raw else DEFAULT_REPORT
+        if not path.is_absolute():
+            path = Path(config.invocation_params.dir) / path
+        if getattr(config.option, "xmlpath", "") is None:
+            # Each gate's session leaves a JUnit file beside its skip report, so a
+            # run's per-test timings can be read back; --junitxml still wins.
+            config.option.xmlpath = str(path.with_name(path.stem.replace("skip-report", "junit", 1) + ".xml"))
+        config.pluginmanager.register(cls(config, path), "btrc-skip-ledger")
+
+    def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
+        self._failure(report)
+        self._progress_report(report)
+        self._gates(report)
+        nodeid = report.nodeid
+        current = self.tests.get(nodeid)
+        outcome = self._outcome(report)
+        if outcome is not None and (current is None or self._rank(outcome) >= self._rank(current)):
+            self.tests[nodeid] = outcome
+        if report.skipped and not hasattr(report, "wasxfail"):
+            self._skip(nodeid, report.when, report.longrepr)
+
+    def pytest_sessionstart(self, session: pytest.Session) -> None:
+        self._write_progress()
+
+    def pytest_runtest_logstart(self, nodeid: str, location) -> None:
+        self._progress("start", nodeid)
+        if self.progress_path is None:
+            return
+        self.active_tests[nodeid] = {
+            "nodeid": nodeid,
+            "started_at": datetime.datetime.now(datetime.UTC).isoformat(),
+            "waiting_for": "setup report",
+            "last_report": None,
+        }
+        self._write_progress()
+
+    def pytest_runtest_logfinish(self, nodeid: str, location) -> None:
+        self._progress("finish", nodeid)
+        if self.progress_path is None:
+            return
+        if self.active_tests.pop(nodeid, None) is not None:
+            self.completed_tests += 1
+        self._write_progress()
+
+    def _progress_report(self, report: pytest.TestReport) -> None:
+        if self.progress_path is None and self.progress_journal_path is None:
+            return
+        scheduled = report.nodeid
+        for name, value in report.user_properties:
+            if name == GUI_IDENTITY_PROPERTY:
+                identity = json.loads(value)
+                if identity["original"] != report.nodeid:
+                    raise ValueError("Inconsistent grouped progress identity")
+                scheduled = identity["scheduled"]
+        self._progress(
+            "phase",
+            scheduled,
+            nodeid=report.nodeid,
+            phase=report.when,
+            outcome=report.outcome,
+            duration_seconds=report.duration,
+        )
+        active = self.active_tests.get(scheduled)
+        if active is None:
+            return
+        active["nodeid"] = report.nodeid
+        active["last_report"] = {
+            "phase": report.when,
+            "outcome": report.outcome,
+            "recorded_at": datetime.datetime.now(datetime.UTC).isoformat(),
+        }
+        active["waiting_for"] = (
+            "finish notification"
+            if report.when == "teardown"
+            else "call report"
+            if report.when == "setup" and report.passed
+            else "teardown report"
+        )
+        self._write_progress()
+
+    def _write_progress(self, *, exitstatus: int | None = None) -> None:
+        if self.progress_path is None:
+            return
+        snapshot = {
+            "schema": "btrc.test-progress/1",
+            "session": self.journal_session,
+            "revision": self.journal_revision,
+            "pid": os.getpid(),
+            "started_at": self.started.isoformat(),
+            "recorded_at": datetime.datetime.now(datetime.UTC).isoformat(),
+            "status": "running" if exitstatus is None else "finished",
+            "exitstatus": exitstatus,
+            "completed_tests": self.completed_tests,
+            "active_tests": self.active_tests,
+        }
+        self.progress_path.parent.mkdir(parents=True, exist_ok=True)
+        staged = self.progress_path.with_name(f".{self.progress_path.name}.{os.getpid()}.partial")
+        staged.write_text(json.dumps(snapshot, sort_keys=True) + "\n", encoding="utf-8")
+        staged.replace(self.progress_path)
+
+    def pytest_collectreport(self, report: pytest.CollectReport) -> None:
+        self._failure(report)
+        if report.skipped:
+            self.tests[report.nodeid] = "skipped"
+            self._skip(report.nodeid, "collect", report.longrepr)
+        elif report.failed:
+            self.tests[report.nodeid] = "error"
+
+    def _progress(self, event: str, scheduled_nodeid: str, **details: Any) -> None:
+        if self.progress_journal_path is None:
+            return
+        record = {
+            "schema": "btrc.test-progress/1",
+            "session": self.journal_session,
+            "started_at": self.started.isoformat(),
+            "recorded_at": datetime.datetime.now(datetime.UTC).isoformat(),
+            "revision": self.journal_revision,
+            "pid": os.getpid(),
+            "event": event,
+            "scheduled_nodeid": scheduled_nodeid,
+            **details,
+        }
+        self.progress_journal_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.progress_journal_path.open("a", encoding="utf-8") as journal:
+            journal.write(json.dumps(record, ensure_ascii=True) + "\n")
+            journal.flush()
+        if event == "start":
+            print(f"\nBTRC test started {scheduled_nodeid}", flush=True)
+
+    def _failure(self, report: pytest.TestReport | pytest.CollectReport) -> None:
+        if self.failure_path is None or not report.failed:
+            return
+        phase = getattr(report, "when", "collect")
+        traceback = report.longreprtext
+        sections = list(report.sections)
+        if phase == "collect":
+            # Each xdist worker collects the suite. Equivalent deserialized
+            # longrepr objects do not necessarily compare equal in xdist.
+            identity = (report.nodeid, traceback, tuple(sections))
+            if identity in self.collection_failures:
+                return
+            self.collection_failures.add(identity)
+        # The controller receives canonical worker reports. Printing here also
+        # retains evidence when a job timeout prevents the artifact upload.
+        lines = [f"\nBTRC immediate failure [{phase}] {report.nodeid}", traceback]
+        for title, content in sections:
+            lines.extend((f"--- {title} ---", content))
+        print("\n".join(lines), flush=True)
+        record = {
+            "schema": "btrc.failure-report/1",
+            "session": self.journal_session,
+            "started_at": self.started.isoformat(),
+            "recorded_at": datetime.datetime.now(datetime.UTC).isoformat(),
+            "revision": self.journal_revision,
+            "pid": os.getpid(),
+            "nodeid": report.nodeid,
+            "phase": phase,
+            "longrepr": traceback,
+            "sections": sections,
+        }
+        self.failure_path.parent.mkdir(parents=True, exist_ok=True)
+        # Each record is self-contained, including its invocation identity.
+        # Append preserves earlier sessions when a matrix target reuses a path.
+        with self.failure_path.open("a", encoding="utf-8") as journal:
+            journal.write(json.dumps(record, ensure_ascii=True) + "\n")
+            journal.flush()
+
+    @_hookimpl(trylast=True)
+    def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:
+        report = self.report(int(exitstatus))
+        try:
+            runner = report["runner"]
+            path = ExpectedSkipManifest.path_for(runner)
+            if path.exists():
+                SkipClassifier(ExpectedSkipManifest.load(path)).annotate(report)
+            else:
+                report["classification_error"] = f"no expected-skip manifest for runner {runner!r}"
+        except Exception as error:  # the report must still be written; the gate classifies afresh
+            report["classification_error"] = f"{type(error).__name__}: {error}"
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        staged = self.path.with_name(f".{self.path.name}.{os.getpid()}.partial")
+        staged.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        staged.replace(self.path)
+        self._write_progress(exitstatus=int(exitstatus))
+
+    def report(self, exitstatus: int) -> dict[str, Any]:
+        counts = Counter(self.tests.values())
+        return {
+            "schema": SKIP_REPORT_SCHEMA,
+            "runner": RunnerIdentity.detect(),
+            "created_at": self.started.isoformat(timespec="seconds"),
+            "finished_at": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
+            "revision": self._revision(),
+            "host": {
+                "system": platform.system(),
+                "release": platform.release(),
+                "machine": platform.machine(),
+                "python": platform.python_version(),
+            },
+            "invocation": {
+                "args": list(self.config.invocation_params.args),
+                "workers": getattr(self.config.option, "numprocesses", None),
+                "exitstatus": exitstatus,
+            },
+            "environment": self.environment,
+            "tools": {tool: shutil.which(tool) is not None for tool in _TOOLS},
+            "counts": {
+                name: counts.get(name, 0) for name in ("passed", "failed", "error", "skipped", "xfailed", "xpassed")
+            },
+            "tests": dict(sorted(self.tests.items())),
+            "skips": [self.skips[nodeid] for nodeid in sorted(self.skips)],
+            "capability_gates": [self.gates[key] for key in sorted(self.gates)],
+        }
+
+    @staticmethod
+    def _outcome(report: pytest.TestReport) -> str | None:
+        if hasattr(report, "wasxfail"):
+            return "xfailed" if report.skipped else "xpassed"
+        if report.failed:
+            return "failed" if report.when == "call" else "error"
+        if report.skipped:
+            return "skipped"
+        return "passed" if report.when == "call" else None
+
+    @staticmethod
+    def _rank(outcome: str) -> int:
+        # A teardown error outranks the call's pass; a pass never hides a failure.
+        return {"passed": 0, "xpassed": 1, "xfailed": 1, "skipped": 2, "failed": 3, "error": 4}[outcome]
+
+    def _skip(self, nodeid: str, when: str, longrepr: object) -> None:
+        location, reason = self._location_and_reason(longrepr)
+        gate = next(
+            (
+                gate
+                for (gate_node, _), gate in self.gates.items()
+                if gate_node == nodeid and not gate["available"] and gate.get("reason") == reason
+            ),
+            None,
+        )
+        self.skips[nodeid] = {
+            "nodeid": nodeid,
+            "when": when,
+            "location": location,
+            "reason": reason,
+            "capability": gate["capability"] if gate else None,
+        }
+
+    def _location_and_reason(self, longrepr: object) -> tuple[str | None, str]:
+        if isinstance(longrepr, tuple | list) and len(longrepr) == 3:
+            path, line, message = longrepr
+            reason = str(message).removeprefix("Skipped: ")
+            location = Path(str(path))
+            if location.is_absolute() and location.is_relative_to(self.config.rootpath):
+                location = location.relative_to(self.config.rootpath)
+            return f"{location.as_posix()}:{line}", reason
+        return None, str(longrepr).removeprefix("Skipped: ")
+
+    def _gates(self, report: pytest.TestReport) -> None:
+        for name, value in report.user_properties:
+            if name != GATES_PROPERTY:
+                continue
+            for gate in json.loads(value):
+                nodeid = gate.get("nodeid") or report.nodeid
+                self.gates[(nodeid, gate["capability"])] = {**gate, "nodeid": nodeid}
+
+    @staticmethod
+    def _revision() -> str | None:
+        try:
+            completed = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=REPO,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+        except OSError, subprocess.TimeoutExpired:
+            return None
+        revision = completed.stdout.strip()
+        return revision if completed.returncode == 0 and revision else None
 
 
 def main(argv: list[str] | None = None) -> int:

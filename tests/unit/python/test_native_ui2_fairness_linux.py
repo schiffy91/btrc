@@ -26,7 +26,7 @@ CLASS_NAMES = (
 )
 
 
-# How often a burst case repeats its burst. 100 is the qualification count, which tests/harness/e40.py
+# How often a burst case repeats its burst. 100 is the qualification count, which tests/harness/gui.py
 # requires of a cell's evidence; `make test` asks for fewer (Makefile, E40_GATE_BURST_REPETITIONS).
 BURST_REPETITIONS = int(os.environ.get("BTRC_E40_BURST_REPETITIONS", "100"))
 

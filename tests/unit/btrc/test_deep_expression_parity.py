@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 from tests.unit.btrc.selfhost_snippet_harness import strict_build_and_run
 
 REPO = Path(__file__).resolve().parents[3]

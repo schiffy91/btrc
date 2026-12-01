@@ -4,7 +4,7 @@
 transpiling to identical C through the Python compiler and ``btrcc``, with the
 checkout path as the only normalization. A program leaves the list only by a
 reviewed manifest edit, never by drifting. Re-measure the corpus and rewrite
-the list with ``python3 -m tests.harness.c_output_parity survey --btrcc <btrcc>
+the list with ``python3 -m tests.harness.runner parity survey --btrcc <btrcc>
 --write-manifest``.
 """
 
@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.c_output_parity import IDENTICAL_MANIFEST, COutputParitySurvey
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.runner import IDENTICAL_MANIFEST, COutputParitySurvey
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="requires the POSIX self-host driver")
 

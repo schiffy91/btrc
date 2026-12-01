@@ -15,7 +15,7 @@ from src.compiler.codegen import GeneratedArtifact, GeneratedSourceError, Genera
 from src.compiler.codegen.verification import (
     GeneratedSourceSet,
 )
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 GENERATED_PATHS = (

@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 from tests.unit.python.test_first_party_wayland_window import (
     ROOT,
     SESSION,

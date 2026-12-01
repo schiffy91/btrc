@@ -31,7 +31,7 @@ hardware = "Self-hosted runners and devices: never scheduled here; the ledger bu
 # change under tests/corpus/<directory>/, where that directory has expected/
 # goldens, selects that directory as well. "*" selects the whole corpus.
 [[corpus]]
-paths = ["tests/harness/runner.py", "tests/harness/corpus.py", "tests/harness/runner_capabilities.py", "tests/conftest.py", "tests/fixtures/**"]
+paths = ["tests/harness/runner.py", "tests/harness/skips.py", "tests/conftest.py", "tests/fixtures/**"]
 directories = ["*"]
 
 [[corpus]]
@@ -66,11 +66,7 @@ lane-linux = [
   "src/compiler/python/pyproject.toml",
   "!tests/targets/**",
   "tests/targets/windows_toolchain/**",
-  "!tests/harness/e40.py",
-  "!tests/harness/gui_collection.py",
-  "!tests/harness/session_evidence.py",
-  "!tests/harness/status_notifier_watcher.py",
-  "!tests/harness/build_wayland_preview.py",
+  "!tests/harness/gui.py",
   ".gitattributes",
   ".dockerignore",
 ]
@@ -94,12 +90,7 @@ lane-linux-gui = [
   "src/stdlib/Media/Image/**",
   "tests/unit/python/native_ui_shell_fixtures.py",
   "tests/unit/python/linux_provider_fixtures.py",
-  "tests/harness/build_wayland_preview.py",
-  "tests/harness/e40.py",
-  "tests/harness/gui_collection.py",
   "tests/harness/gui.py",
-  "tests/harness/session_evidence.py",
-  "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/headless-session.sh",
   ".github/ci/virtual-display.sh",
@@ -125,12 +116,7 @@ lane-macos = [
   "tests/native/**",
   "tests/unit/python/test_native_*.py",
   ".github/ci/headless-session.sh",
-  "tests/harness/build_wayland_preview.py",
-  "tests/harness/e40.py",
-  "tests/harness/gui_collection.py",
   "tests/harness/gui.py",
-  "tests/harness/session_evidence.py",
-  "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/expected-skips/macos-hosted.json",
 ]
@@ -220,12 +206,7 @@ changed_paths = [
   "src/stdlib/Media/Image/**",
   "tests/unit/python/native_ui_shell_fixtures.py",
   "tests/unit/python/linux_provider_fixtures.py",
-  "tests/harness/build_wayland_preview.py",
-  "tests/harness/e40.py",
-  "tests/harness/gui_collection.py",
   "tests/harness/gui.py",
-  "tests/harness/session_evidence.py",
-  "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/virtual-display.sh",
   "tests/unit/python/pulse_audio_peer.py",
@@ -261,12 +242,7 @@ changed_paths = [
   "src/stdlib/Media/Image/**",
   "tests/unit/python/native_ui_shell_fixtures.py",
   "tests/unit/python/linux_provider_fixtures.py",
-  "tests/harness/build_wayland_preview.py",
-  "tests/harness/e40.py",
-  "tests/harness/gui_collection.py",
   "tests/harness/gui.py",
-  "tests/harness/session_evidence.py",
-  "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/virtual-display.sh",
   "tests/unit/python/pulse_audio_peer.py",
@@ -302,12 +278,7 @@ changed_paths = [
   "src/stdlib/Media/Image/**",
   "tests/unit/python/native_ui_shell_fixtures.py",
   "tests/unit/python/linux_provider_fixtures.py",
-  "tests/harness/build_wayland_preview.py",
-  "tests/harness/e40.py",
-  "tests/harness/gui_collection.py",
   "tests/harness/gui.py",
-  "tests/harness/session_evidence.py",
-  "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/virtual-display.sh",
   "tests/unit/python/pulse_audio_peer.py",
@@ -343,12 +314,7 @@ changed_paths = [
   "src/stdlib/Media/Image/**",
   "tests/unit/python/native_ui_shell_fixtures.py",
   "tests/unit/python/linux_provider_fixtures.py",
-  "tests/harness/build_wayland_preview.py",
-  "tests/harness/e40.py",
-  "tests/harness/gui_collection.py",
   "tests/harness/gui.py",
-  "tests/harness/session_evidence.py",
-  "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/virtual-display.sh",
   "tests/unit/python/pulse_audio_peer.py",
@@ -386,12 +352,7 @@ changed_paths = [
   "src/stdlib/Media/Image/**",
   "tests/unit/python/native_ui_shell_fixtures.py",
   "tests/unit/python/linux_provider_fixtures.py",
-  "tests/harness/build_wayland_preview.py",
-  "tests/harness/e40.py",
-  "tests/harness/gui_collection.py",
   "tests/harness/gui.py",
-  "tests/harness/session_evidence.py",
-  "tests/harness/status_notifier_watcher.py",
   "src/compiler/native_readers/NativeHeaderReader.cpp",
   ".github/ci/virtual-display.sh",
   "tests/unit/python/pulse_audio_peer.py",
@@ -544,7 +505,6 @@ changed_tiers = ["pr", "lane"]
 changed_paths = [
   "tests/unit/python/test_gpu_vulkan*.py",
   "tests/harness/gpu.py",
-  "tests/harness/lavapipe.py",
   "tests/native/gpu/vulkan/**",
   "tests/unit/python/gpu_vulkan_kernels.py",
   "tests/unit/python/gpu_spirv_fixtures.py",
@@ -809,7 +769,7 @@ changed_paths = [
   "tests/corpus/stdlib/Http*.btrc",
   "tests/native/http_windows/**",
   "tests/unit/python/test_windows_http.py",
-  "tests/harness/target_runner.py",
+  "tests/harness/runner.py",
   "tests/targets/windows/**",
   "tests/unit/python/test_native_ui_shell_windows.py",
   "tests/unit/python/test_native_ui_conformance_windows.py",
@@ -879,7 +839,7 @@ changed_paths = [
   "tests/corpus/stdlib/Http*.btrc",
   "tests/native/http_windows/**",
   "tests/unit/python/test_windows_http.py",
-  "tests/harness/target_runner.py",
+  "tests/harness/runner.py",
   "tests/targets/windows/**",
   "tests/unit/python/test_native_ui_shell_windows.py",
   "tests/unit/python/test_native_ui_conformance_windows.py",
@@ -942,7 +902,7 @@ changed_paths = [
   "tests/corpus/stdlib/Http*.btrc",
   "tests/native/http_windows/**",
   "tests/unit/python/test_windows_http.py",
-  "tests/harness/target_runner.py",
+  "tests/harness/runner.py",
   "tests/targets/windows/**",
   "tests/unit/python/test_native_ui_shell_windows.py",
   "tests/unit/python/test_native_ui_conformance_windows.py",
@@ -961,7 +921,7 @@ changed_paths = [
 
 # The whole language and stdlib corpus on real Windows through both compilers
 # (CX-P1-07): a Linux runner cross-builds every applicable program for both
-# Windows rows (target-corpus-build, tests/harness/target_runner.py
+# Windows rows (target-corpus-build, tests/harness/runner.py
 # --compile-only), then each Windows runner executes its own row's bundle
 # through the windows-native executor (target-corpus) and publishes the
 # per-frontend passed/failed/restricted/missing counts, its JUnit file and
@@ -976,7 +936,7 @@ changed_tiers = ["pr", "lane"]
 changed_paths = [
   "**/Windows/**",
   "tests/targets/windows/**",
-  "tests/harness/target_runner.py",
+  "tests/harness/runner.py",
   ".github/ci/target-applicability.toml",
 ]
 
@@ -996,7 +956,7 @@ changed_tiers = ["pr", "lane"]
 changed_paths = [
   "**/Windows/**",
   "tests/targets/windows/**",
-  "tests/harness/target_runner.py",
+  "tests/harness/runner.py",
   ".github/ci/target-applicability.toml",
 ]
 
@@ -1011,7 +971,7 @@ changed_tiers = ["pr", "lane"]
 changed_paths = [
   "**/Windows/**",
   "tests/targets/windows/**",
-  "tests/harness/target_runner.py",
+  "tests/harness/runner.py",
   ".github/ci/target-applicability.toml",
 ]
 
@@ -1026,7 +986,7 @@ reports = ["skip-report"]
 # JNI jobs run on the workflow's paths alone, and its scope job plans just
 # these. The whole language and stdlib corpus through both compilers
 # (CX-P1-09): target-corpus-build cross-builds every applicable program for
-# android-x86_64 with the pinned NDK (tests/harness/target_runner.py
+# android-x86_64 with the pinned NDK (tests/harness/runner.py
 # --compile-only), target-corpus runs that bundle on a KVM x86_64 emulator of
 # the row's API through the android-emulator executor and publishes the
 # per-frontend passed/failed/restricted/missing counts, its JUnit file and its
@@ -1045,7 +1005,7 @@ changed_paths = [
   "**/Android/**",
   "tests/targets/android/**",
   "tests/targets/summary.py",
-  "tests/harness/target_runner.py",
+  "tests/harness/runner.py",
   ".github/ci/target-applicability.toml",
   ".github/workflows/host-android.yml",
 ]
@@ -1059,7 +1019,7 @@ changed_paths = [
   "**/Android/**",
   "tests/targets/android/**",
   "tests/targets/summary.py",
-  "tests/harness/target_runner.py",
+  "tests/harness/runner.py",
   ".github/ci/target-applicability.toml",
   ".github/workflows/host-android.yml",
 ]
@@ -1081,7 +1041,7 @@ changed_paths = [
   "**/Android/**",
   "tests/targets/android/**",
   "tests/targets/summary.py",
-  "tests/harness/target_runner.py",
+  "tests/harness/runner.py",
   ".github/ci/target-applicability.toml",
   ".github/workflows/host-android.yml",
 ]
@@ -1099,7 +1059,7 @@ changed_paths = [
   "**/Android/**",
   "tests/targets/android/**",
   "tests/targets/summary.py",
-  "tests/harness/target_runner.py",
+  "tests/harness/runner.py",
   ".github/ci/target-applicability.toml",
   ".github/workflows/host-android.yml",
 ]

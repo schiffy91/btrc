@@ -136,28 +136,28 @@ test-boundaries-observed: generated-check
 # one report (build/coverage/report.md, and report.json beside it). It is the
 # fast tier run once more with every corpus program built for gcov and
 # coverage.py watching the reference compiler, then the corpus through a
-# self-hosted compiler built for gcov (tests/harness/line_coverage.py says what each
+# self-hosted compiler built for gcov (tests/harness/runner.py says what each
 # number is and what it leaves out). It needs gcc and its gcov, and is not a
 # gate: a test that fails under instrumentation stops it before the report.
 COVERAGE_DIR := build/coverage
 coverage: generated-check gpu
-	$(NIX) python3 -m tests.harness.line_coverage census --output $(COVERAGE_DIR) --workers $(PYTEST_WORKERS)
+	$(NIX) python3 -m tests.harness.runner coverage census --output $(COVERAGE_DIR) --workers $(PYTEST_WORKERS)
 	$(NIX) env -u DISPLAY -u WAYLAND_DISPLAY BTRC_TEST_LINE_COVERAGE="$(abspath $(COVERAGE_DIR))/lines" \
 		$(PYTEST) tests/unit/python/ tests/unit/lsp/ tests/unit/formatter/ tests/harness/runner.py \
 		--fast --compilers=python $(addprefix --ignore=,$(NATIVE_GUI_TESTS)) \
 		--cov=src/compiler/python --cov-report=json:$(COVERAGE_DIR)/reference.json --cov-report= \
 		-q -n $(PYTEST_WORKERS) --dist worksteal
-	$(NIX) python3 -m tests.harness.line_coverage selfhost-build --output $(COVERAGE_DIR)
+	$(NIX) python3 -m tests.harness.runner coverage selfhost-build --output $(COVERAGE_DIR)
 	$(NIX) env BTRC_TEST_BTRCC="$(abspath $(COVERAGE_DIR))/btrcc/btrcc" \
 		$(PYTEST) tests/harness/runner.py --compilers=btrc -q -n $(PYTEST_WORKERS) --dist worksteal
-	$(NIX) python3 -m tests.harness.line_coverage report --output $(COVERAGE_DIR)
+	$(NIX) python3 -m tests.harness.runner coverage report --output $(COVERAGE_DIR)
 
 test-generate-goldens: generated-check
-	$(NIX) python3 tests/harness/generate_expected.py
+	$(NIX) python3 -m tests.harness.runner generate-expected
 
 stdlib-dependencies:
-	$(NIX) python3 -m tests.harness.dependencies check
-	$(NIX) python3 -m tests.harness.dependencies report --check
+	$(NIX) python3 -m tests.harness.native check
+	$(NIX) python3 -m tests.harness.native report --check
 
 # The BTRC half of `make format` and `make format-check`.
 format-btrc:
@@ -177,13 +177,13 @@ E40_BTRCC_BUILD = $(if $(filter selfhost,$(E40_FRONTEND)),$(TEST_BTRCC_BUILD))
 
 test-e40-linux: generated-check gpu $(E40_BTRCC_BUILD)
 	$(NIX) env $(E40_BTRCC) BTRC_VIRTUAL_DISPLAY=$(E40_SESSION) .github/ci/virtual-display.sh \
-		python3 -m tests.harness.e40 --frontend $(E40_FRONTEND) --variant $(E40_VARIANT) --session $(E40_SESSION)
+		python3 -m tests.harness.gui e40 --frontend $(E40_FRONTEND) --variant $(E40_VARIANT) --session $(E40_SESSION)
 	$(NIX) $(SKIP_GATE) build/skip-report-e40-$(E40_CELL).json
 
 # The hosted workflow supplies both admission variables. A local invocation
 # never acquires visibility merely by choosing this target.
 test-e40-macos: generated-check gpu $(E40_BTRCC_BUILD)
-	$(NIX) env $(E40_BTRCC) python3 -m tests.harness.e40 --provider macos --frontend $(E40_FRONTEND) --variant $(E40_VARIANT)
+	$(NIX) env $(E40_BTRCC) python3 -m tests.harness.gui e40 --provider macos --frontend $(E40_FRONTEND) --variant $(E40_VARIANT)
 	$(NIX) $(SKIP_GATE) build/skip-report-e40-macos-$(E40_FRONTEND)-$(E40_VARIANT).json
 
 # ─── CI shards ──────────────────────────────────────────────────────────────
@@ -227,9 +227,9 @@ test-shard-gui-macos: generated-check $(TEST_BTRCC_BUILD)
 # the focused gate runs inside one private headless session per display
 # protocol (GUI_SESSION=x11|wayland), with Mesa's lavapipe as the GPU adapter.
 # The audio suite supplies its own PCM and Pulse peers. The session's bus also carries
-# tests/harness/status_notifier_watcher.py, a stand-in StatusNotifierWatcher, so the
+# `python3 -m tests.harness.gui status-notifier-watcher`, a stand-in StatusNotifierWatcher, so the
 # Linux tray provider registers its item here instead of skipping.
-# tests/harness/session_evidence.py dumps the session's AT-SPI tree to
+# `python3 -m tests.harness.gui session-evidence` dumps the session's AT-SPI tree to
 # build/linux-gui/<session>/atspi.json, and pytest's working directories stay
 # under build/linux-gui for CI to keep.
 GUI_SESSION ?= wayland
@@ -244,7 +244,7 @@ GUI_SHARD_TESTS := $(NATIVE_GUI_TESTS)
 
 test-shard-gui: generated-check gpu $(TEST_BTRCC_BUILD)
 	$(NIX) $(SHARD_BTRCC) BTRC_TEST_RUNNER=linux-devcontainer .github/ci/headless-session.sh --$(GUI_SESSION) -- \
-		python3 tests/harness/status_notifier_watcher.py -- python3 tests/harness/session_evidence.py --output $(GUI_SHARD_DIR) -- \
+		python3 -m tests.harness.gui status-notifier-watcher -- python3 -m tests.harness.gui session-evidence --output $(GUI_SHARD_DIR) -- \
 		python3 -m tests.harness.gui run --session $(GUI_SESSION) --index $(GUI_PARTITION) --count $(GUI_PARTITIONS) \
 		--output $(GUI_SHARD_DIR) --skip-report build/skip-report-gui-$(GUI_CELL).json \
 		--selectors $(GUI_SHARD_TESTS) -- $(PYTEST_ARGS) -n $(GUI_PYTEST_WORKERS) -m "not e40_qualification"

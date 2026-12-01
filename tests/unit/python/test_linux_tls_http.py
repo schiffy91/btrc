@@ -15,9 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.dependencies import BinaryImports, DependencyAudit
-from tests.harness.native import NativeCorpusBuild
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.native import BinaryImports, DependencyAudit, NativeCorpusBuild
+from tests.harness.toolchains import TOOL_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "tests/native/tls"

@@ -1,6 +1,6 @@
 # Which corpus programs each compilation target builds and runs.
 #
-# tests/harness/target_runner.py reads this manifest. A program the target cannot
+# tests/harness/runner.py reads this manifest. A program the target cannot
 # build or run is reported, never dropped:
 #   restricted  deliberately excluded on that target (an OS restriction or an
 #               adaptation contract says so)
@@ -25,7 +25,7 @@ schema = "btrc.target-applicability/1"
 name = "loopback-listener"
 executors = []
 reason = "no target executor without its own probe has proven an IPv4 loopback listener inside its sandbox yet (the local and windows-native executors probe their host)"
-cites = "tests/harness/runner_capabilities.py#loopback_listener_error"
+cites = "tests/harness/skips.py#loopback_listener_error"
 
 # The iOS simulator row. Established by the hosted ios-simulator corpus run
 # (CX-P1-08, Host iOS run 39260417889: Xcode 27A266a, iOS 27.0 24A434): with

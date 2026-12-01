@@ -32,8 +32,8 @@ from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.runtime.generated import RUNTIME_HELPER_ROWS
 from src.runtime.link_plan.native_plan import NativePlanError, RuntimeObjects, TargetToolchain
-from tests.harness.process_limits import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
-from tests.harness.target_runner import FRONTENDS, TargetBundle, TargetCorpusRunner, TargetEnvironment, TargetRows
+from tests.harness.runner import FRONTENDS, TargetBundle, TargetCorpusRunner, TargetEnvironment, TargetRows
+from tests.harness.toolchains import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 FIXTURE = REPO / "tests" / "native" / "process_windows" / "ProcessWindows.btrc"

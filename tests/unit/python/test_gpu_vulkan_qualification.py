@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from tests.harness.lavapipe import DRIVER_SUITE, check_report
+from tests.harness import gpu
+from tests.harness.gpu import DRIVER_SUITE, KernelRunner, VulkanRuntime, check_report
 
 
 def test_lavapipe_evidence_requires_every_driver_result_on_the_named_adapter(tmp_path: Path) -> None:
@@ -45,3 +47,24 @@ def test_lavapipe_evidence_requires_every_driver_result_on_the_named_adapter(tmp
     suite.remove(draw)
     with pytest.raises(ValueError, match="differ"):
         verify()
+
+
+def test_darwin_vulkan_runtime_and_kernel_runner_disable_moltenvk_fast_math(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gpu.platform, "system", lambda: "Darwin")
+    monkeypatch.delenv("MVK_CONFIG_FAST_MATH_ENABLED", raising=False)
+    assert VulkanRuntime.discover().environment["MVK_CONFIG_FAST_MATH_ENABLED"] == "0"
+
+    seen: dict[str, dict[str, str]] = {}
+
+    def fake_run(command, **kwargs):
+        seen[command[1]] = kwargs["env"]
+        return SimpleNamespace(returncode=0, stdout="DONE\n", stderr="")
+
+    monkeypatch.setattr(gpu.subprocess, "run", fake_run)
+    runner = KernelRunner(tmp_path / "KernelRunner")
+    assert runner.run("vulkan", {"PATH": "/usr/bin"}) == {}
+    assert seen["vulkan"]["MVK_CONFIG_FAST_MATH_ENABLED"] == "0"
+    assert runner.run("metal", {"PATH": "/usr/bin"}) == {}
+    assert "MVK_CONFIG_FAST_MATH_ENABLED" not in seen["metal"]

@@ -149,7 +149,7 @@ def test_usb_mobile_and_windows_provider_selection(
 ) -> None:
     """Both frontends select the OS host shim and allow runtime gadget capability queries."""
     from src.runtime.link_plan.native_plan import TargetToolchain
-    from tests.harness.target_runner import TargetEnvironment, TargetRows
+    from tests.harness.runner import TargetEnvironment, TargetRows
 
     values = tmp_path / "Values.btrc"
     values.write_text(

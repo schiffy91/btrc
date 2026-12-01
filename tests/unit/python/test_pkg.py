@@ -17,7 +17,7 @@ from src.compiler.python.frontend.packages import (
     IncludeResolutionError,
     PackageManifestReader,
 )
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 
 GIT = GitDependencyCache()
 RESOLVER = packages.PackageUniverse(GIT)

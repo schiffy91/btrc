@@ -12,9 +12,8 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.frontend.packages import PackageTarget
-from tests.harness.dependencies import DependencyAudit
-from tests.harness.native import NativeCorpusBuild
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.native import DependencyAudit, NativeCorpusBuild
+from tests.harness.toolchains import TOOL_TIMEOUT
 from tests.unit.python.test_network_runtime import _transpile
 
 ROOT = Path(__file__).resolve().parents[3]

@@ -22,8 +22,7 @@ from src.compiler.python.ir.nodes import (
     IRVar,
 )
 from src.compiler.python.ir.optimization.optimizer import IROptimizer
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
-from tests.harness.toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, HOST_C_COMPILERS, RUN_TIMEOUT
 
 
 def test_parameter_discards_run_after_function_dce_and_are_idempotent():

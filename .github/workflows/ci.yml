@@ -87,7 +87,7 @@ jobs:
           FOCUS: ${{ inputs.focus }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.head_ref }}
-          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/(Core|Crypto/Hash|Interop/Callback|System/(CLI|Concurrency|FileSystem|Platform|Process|Terminal))/|src/stdlib/Media/Realtime/(OwnedBuffer|SPSC)\.btrc$|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/(tiers\.toml|ci\.mk)$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/runner_capabilities\.py|benchmarks/budget_bench\.py)$)'
+          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/(Core|Crypto/Hash|Interop/Callback|System/(CLI|Concurrency|FileSystem|Platform|Process|Terminal))/|src/stdlib/Media/Realtime/(OwnedBuffer|SPSC)\.btrc$|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/(tiers\.toml|ci\.mk)$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/skips\.py|benchmarks/budget_bench\.py)$)'
           TEST_READ_MARKDOWN: '^AGENTS\.md$|(^|/)README\.md$|^docs/design/(native-ui-parity|platform-parity|native-ui-api-inventory|compiler-structure|platform-toolchain-matrix|platform-adaptations|stdlib-dependencies)\.md$'
         run: |
           set -euo pipefail
@@ -911,7 +911,7 @@ jobs:
             # The tier selector supplies one tracked test file per word.
             # shellcheck disable=SC2086
             .github/ci/virtual-display.sh python3 -m pytest -c src/compiler/python/pyproject.toml --rootdir=. -q -rs $TESTS --skip-report=build/skip-report-gpu-vulkan.json --junitxml=build/junit-gpu-vulkan.xml -n 0
-            python3 -m tests.harness.lavapipe build/gpu-vulkan-required.txt build/junit-gpu-vulkan.xml
+            python3 -m tests.harness.gpu lavapipe build/gpu-vulkan-required.txt build/junit-gpu-vulkan.xml
           '
       - name: Gate the lane's skips
         if: steps.select.outputs.tests != ''

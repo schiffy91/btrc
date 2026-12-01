@@ -10,7 +10,7 @@ from src.compiler.python.backend.spirv_emitter import SpirvEmitter
 from src.compiler.python.backend.wgsl_emitter import WgslEmitter
 from src.compiler.python.gpu.catalog import GpuCatalog, GpuType
 from src.compiler.python.ir.nodes import IRGpuOp
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.ptx_interpreter import Machine, Module
 
 SOURCE = Path(__file__).resolve().parents[2] / "corpus/gpu/GpuScalarBitcasts.btrc"

@@ -47,7 +47,7 @@ from src.compiler.python.frontend.sources import (
     SourceDirectiveScanner,
     StdlibRepository,
 )
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 STDLIB = REPO / "src" / "stdlib"

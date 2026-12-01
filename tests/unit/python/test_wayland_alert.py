@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.test_first_party_wayland_window import (
     CLIENT_SOURCES,
     NATIVE,

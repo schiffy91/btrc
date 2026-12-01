@@ -54,7 +54,7 @@ import pytest
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.runtime.link_plan.native_plan import TargetToolchain
-from tests.harness.dependencies import DependencyAudit
+from tests.harness.native import DependencyAudit
 from tests.targets.android.avd import AvdManager
 from tests.targets.android.build import AndroidHostBuilder
 from tests.targets.android.sdk import SDKVersions

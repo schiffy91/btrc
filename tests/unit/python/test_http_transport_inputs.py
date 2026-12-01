@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 
 # Every flake dev shell exports the native header reader (flake.nix,
 # nativeHeaderEnvironment); outside one these inputs are not promised.

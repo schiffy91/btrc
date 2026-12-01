@@ -26,8 +26,7 @@ from src.compiler.python.artifacts.stdlib import StdlibArchivePublisher
 from src.compiler.python.cli.compiler import CompilerCommand
 from src.compiler.python.frontend.packages import PackageTarget
 from src.compiler.python.frontend.sources import CompilerStdlibSource, ConditionalEnvironment, StdlibRepository
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
-from tests.harness.toolchains import host_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT, host_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 

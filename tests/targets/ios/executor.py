@@ -1,6 +1,6 @@
 """The iOS simulator target executor, executor protocol 1 (CX-P1-08).
 
-``tests/harness/target_runner.py`` freezes the protocol and finds this class as
+``tests/harness/runner.py`` freezes the protocol and finds this class as
 ``ios-simulator`` through `TARGET_EXECUTORS`. The module imports nothing from
 the runner.
 

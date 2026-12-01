@@ -13,8 +13,8 @@ import pytest
 
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.dependencies import DependencyAudit
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.native import DependencyAudit
+from tests.harness.toolchains import TOOL_TIMEOUT
 from tests.unit.python.test_network_runtime import _transpile
 from tests.unit.python.test_tls_server_path import chains as chains
 

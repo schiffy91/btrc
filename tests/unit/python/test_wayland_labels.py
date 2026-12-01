@@ -10,8 +10,8 @@ from xml.sax.saxutils import escape
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.dependencies import DependencyAudit
-from tests.harness.process_limits import C_COMPILE_TIMEOUT
+from tests.harness.native import DependencyAudit
+from tests.harness.toolchains import C_COMPILE_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import require_linux_reader, transpile_provider_program
 from tests.unit.python.test_first_party_wayland_window import (
     NATIVE,

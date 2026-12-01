@@ -22,7 +22,7 @@ from src.compiler.python.artifacts.selfhost import SelfhostBundleBuilder
 ARCHIVE_CODEC = ArchiveCodec()
 write_tar_gz = ARCHIVE_CODEC.write_tar_gz
 write_zip = ARCHIVE_CODEC.write_zip
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 from tests.unit.python.btrcc_binary_fixtures import bundle_fixture
 
 

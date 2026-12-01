@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanReader
-from tests.harness.runner_capabilities import linux_tray_backend_error
+from tests.harness.skips import linux_tray_backend_error
 from tests.unit.python.native_import_fixtures import apple_environment
 from tests.unit.python.native_import_fixtures import native_compile as native_compile
 from tests.unit.python.native_import_fixtures import native_project as native_project
@@ -657,7 +657,7 @@ def test_linux_tray_survives_a_watcher_replaced_during_registration(tmp_path):
         pytest.skip("native tray backend is unavailable: no session bus (dbus-daemon is not installed)")
     from gi.repository import Gio, GLib
 
-    from tests.harness.status_notifier_watcher import INTERFACE, PATH, WATCHER
+    from tests.harness.gui import INTERFACE, PATH, WATCHER
 
     source = tmp_path / "ReplacedWatcher.btrc"
     source.write_text("""import Library.UI.Native.Tray;

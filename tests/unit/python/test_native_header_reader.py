@@ -118,7 +118,7 @@ def assert_codec_parity(codec_probe, tmp_path, source):
 
 
 from src.compiler.python.frontend.packages import PackageUniverse
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 
 
 @pytest.fixture(scope="module")

@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import build_provider_program, provider_environment, require_linux_reader
 from tests.unit.python.native_import_fixtures import REPO, apple_environment
 from tests.unit.python.native_import_fixtures import native_compile as native_compile

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 from tests.unit.btrc.diagnostic_harness import REFERENCE_DIAGNOSTIC
 from tests.unit.python.test_analyzer_gpu import CASES, diagnostic_case
 

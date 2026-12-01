@@ -23,7 +23,7 @@ from src.compiler.python.frontend.sources import (
 )
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 TEST_ROOT = REPO / "tests"

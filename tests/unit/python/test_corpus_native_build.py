@@ -7,9 +7,9 @@ import pytest
 
 from src.compiler.python.abi.hosted import TargetRepository
 from src.runtime.link_plan.native_plan import NativePlanError
-from tests.harness import runner, target_runner
+from tests.harness import runner
 from tests.harness.native import NativeCorpusBuild
-from tests.harness.process_limits import RUN_TIMEOUT
+from tests.harness.toolchains import RUN_TIMEOUT
 
 
 @pytest.fixture
@@ -64,15 +64,15 @@ def test_unified_corpus_retains_native_plan(frontend, module_units, native_progr
 
 @pytest.mark.parametrize("frontend", ["reference", "selfhost"])
 def test_target_corpus_retains_native_plan(frontend, native_program, tmp_path, request, monkeypatch):
-    monkeypatch.setattr(target_runner, "CORPUS", native_program.parent)
+    monkeypatch.setattr(runner, "CORPUS", native_program.parent)
     row = TargetRepository.host()
     bundle = tmp_path / "bundle"
     bundle.mkdir()
     compiler = request.getfixturevalue("immutable_btrcc") if frontend == "selfhost" else None
     flags = ("-std=c11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-DCORPUS_NATIVE_VALUE=42", "-O1")
-    configuration = target_runner.BuildConfiguration(row.label, tmp_path / "work", bundle, compiler, flags)
-    builder = target_runner.ProgramBuilder(configuration, target_runner.TargetRows.toolchain(row))
-    result = builder.build(target_runner.CorpusProgram("Main.btrc"), frontend)
+    configuration = runner.BuildConfiguration(row.label, tmp_path / "work", bundle, compiler, flags)
+    builder = runner.ProgramBuilder(configuration, runner.TargetRows.toolchain(row))
+    result = builder.build(runner.CorpusProgram("Main.btrc"), frontend)
     assert result.status == "built", result.reason
     ran = subprocess.run([str(bundle / result.artifact)], capture_output=True, text=True, timeout=RUN_TIMEOUT)
     assert ran.returncode == 0 and ran.stdout == "PASS: native corpus\n" and not ran.stderr

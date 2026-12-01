@@ -30,7 +30,7 @@ import pytest
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 from tests.unit.python.native_import_fixtures import REPO, zig_libc
 
 TARGETS = {

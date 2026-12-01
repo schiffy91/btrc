@@ -29,9 +29,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.dependencies import DependencyAudit
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
-from tests.harness.toolchains import host_c_compiler
+from tests.harness.native import DependencyAudit
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, host_c_compiler
 from tests.unit.python.windows_evidence_fixtures import (
     OVERLAY,
     WINDOWS_TARGETS,

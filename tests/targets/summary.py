@@ -1,7 +1,7 @@
 """A GitHub step summary from target runs: ``python3 -m tests.targets.summary <target-run.json>...``.
 
 Each ``target-run.json`` (schema ``btrc.target-run/1``, written by
-``tests/harness/target_runner.py``) becomes a Markdown section: the per-frontend
+``tests/harness/runner.py``) becomes a Markdown section: the per-frontend
 passed/failed/restricted/missing counts, every failure with its phase and the
 first line of its reason, and the restricted and missing programs grouped by
 reason. A compile-only run says so: there, passed means built.

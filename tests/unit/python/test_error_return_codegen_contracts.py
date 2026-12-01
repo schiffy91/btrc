@@ -31,8 +31,7 @@ from src.compiler.python.ir.nodes import (
 )
 from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
-from tests.harness.process_limits import TOOL_TIMEOUT
-from tests.harness.toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import HOST_C_COMPILERS, TOOL_TIMEOUT
 from tests.unit.btrc.allocation_tracking_harness import (
     ALLOCATION_REDIRECTS,
     ALLOCATION_TRACKER,

@@ -1,17 +1,23 @@
-"""Build GPU driver probes and compare native kernel outputs.
+"""Build GPU driver probes, compare native kernel outputs, and verify hosted Vulkan reports.
 
 ShaderHeader emits descriptors for hand-built IR. VulkanProbe builds each C
 probe against the Vulkan driver and VulkanRuntime supplies its loader and ICD.
 KernelRunner executes the same inputs on Metal and Vulkan. BackendComparison
 applies the operation and texture tolerances in docs/design/gpu-native.md.
+``check_report`` and ``python3 -m tests.harness.gpu lavapipe`` verify the hosted
+Vulkan driver lane's collected cases and adapter in its JUnit report.
 """
 
 from __future__ import annotations
 
+import argparse
 import os
 import platform
 import re
 import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar
@@ -36,8 +42,7 @@ from src.compiler.python.ir.nodes import (
     IRGpuType,
     IRGpuTypeKind,
 )
-from tests.harness.process_limits import C_COMPILE_TIMEOUT
-from tests.harness.toolchains import configured_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, configured_c_compiler
 
 REPO = Path(__file__).resolve().parents[2]
 DRIVER = REPO / "src" / "stdlib" / "GPU" / "Vulkan" / "VulkanDriver.c"
@@ -292,6 +297,9 @@ class VulkanRuntime:
             manifest = environment.get(fallback, "")
             if manifest and Path(manifest).is_file():
                 environment["VK_DRIVER_FILES"] = manifest
+        if platform.system() == "Darwin":
+            # Disable MoltenVK fast-math so Vulkan matches Metal's safe float mode.
+            environment["MVK_CONFIG_FAST_MATH_ENABLED"] = "0"
         loader = environment.get("BTRC_VULKAN_LOADER", "")
         if loader and platform.system() == "Linux":
             environment["LD_LIBRARY_PATH"] = loader + (
@@ -925,11 +933,14 @@ class KernelRunner:
     def run(self, backend: str, environment: dict[str, str]) -> dict[str, dict[int, bytes]] | None:
         """Every kernel's outputs by slot, or None when the backend opens no
         device. A kernel the device lacks features for has no entry."""
+        run_env = dict(environment)
+        if backend == "vulkan" and platform.system() == "Darwin":
+            run_env["MVK_CONFIG_FAST_MATH_ENABLED"] = "0"
         ran = subprocess.run(
             [str(self.binary), backend],
             capture_output=True,
             text=True,
-            env=environment,
+            env=run_env,
             timeout=RUN_TIMEOUT,
             check=False,
         )
@@ -1063,3 +1074,57 @@ class BackendComparison:
                                 f"Metal 0x{a:x}, Vulkan 0x{b:x} ({leaf.scalar.value}, tolerance {kernel.tolerance} ULP)"
                             )
         return found
+
+
+# ---------------------------------------------------------------------------
+# Hosted Vulkan (lavapipe) JUnit qualification
+# ---------------------------------------------------------------------------
+
+DRIVER_SUITE = "tests/unit/python/test_gpu_vulkan_driver.py"
+
+
+def check_report(collection: Path, junit: Path, icd: str) -> int:
+    """Require every case from the driver suite. Other suites have their own skip policy."""
+    prefix = DRIVER_SUITE + "::"
+    expected = [line.removeprefix(prefix) for line in collection.read_text().splitlines() if line.startswith(prefix)]
+    if not expected or len(set(expected)) != len(expected):
+        raise ValueError("Vulkan driver collection is empty or has duplicate node IDs")
+
+    report = ET.parse(junit)
+    classname = DRIVER_SUITE.removesuffix(".py").replace("/", ".")
+    cases = report.findall(f".//testcase[@classname='{classname}']")
+    if Counter(case.get("name") for case in cases) != Counter(expected):
+        raise ValueError("Vulkan driver JUnit cases differ from the collected driver suite")
+    for case in cases:
+        for outcome in ("skipped", "failure", "error"):
+            if case.find(outcome) is not None:
+                raise ValueError(f"{case.get('name')} recorded {outcome}")
+
+    properties = report.findall(".//testsuite/properties/property")
+    devices = [item.get("value", "") for item in properties if item.get("name") == "vulkan.device"]
+    manifests = [item.get("value") for item in properties if item.get("name") == "vulkan.icd"]
+    if not icd or manifests != [icd] or len(devices) != 1 or not devices[0].startswith("llvmpipe ("):
+        raise ValueError(f"expected lavapipe ICD {icd!r}, got {manifests!r} and adapter {devices!r}")
+    return len(cases)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python3 -m tests.harness.gpu",
+        description="Verify hosted GPU qualification evidence.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    lavapipe = commands.add_parser(
+        "lavapipe",
+        help="verify the hosted Vulkan driver's collected cases and adapter in a JUnit report",
+    )
+    lavapipe.add_argument("collection", type=Path)
+    lavapipe.add_argument("junit", type=Path)
+    arguments = parser.parse_args(argv)
+    passed = check_report(arguments.collection, arguments.junit, os.environ["BTRC_LAVAPIPE_ICD"])
+    print(f"{passed} Vulkan driver cases passed on lavapipe")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

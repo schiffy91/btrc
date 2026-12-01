@@ -19,8 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
-from tests.harness.toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, HOST_C_COMPILERS, RUN_TIMEOUT, TRANSPILE_TIMEOUT
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="requires the POSIX self-host driver")
 

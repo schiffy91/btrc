@@ -161,7 +161,7 @@ jobs:
         if: inputs.focus == 'daemon-corpus'
         run: |
           for label in windows-x86_64 windows-aarch64; do
-            nix develop --command python -m tests.harness.target_runner --target "$label" --frontend both --btrcc build/windows-daemon/btrcc --compile-only --program stdlib/Daemon.btrc --program stdlib/DaemonToken.btrc --output "build/windows-daemon/$label"
+            nix develop --command python -m tests.harness.runner --target "$label" --frontend both --btrcc build/windows-daemon/btrcc --compile-only --program stdlib/Daemon.btrc --program stdlib/DaemonToken.btrc --output "build/windows-daemon/$label"
           done
       - name: Retain Linux portable and POSIX corpus evidence
         if: always()
@@ -324,7 +324,7 @@ jobs:
         if: ${{ inputs.focus == 'daemon-corpus' }}
         run: |
           $ErrorActionPreference = 'Stop'
-          python -m tests.harness.target_runner --execute-bundle 'build/windows-runtime/input/${{ matrix.label }}/bundle' --frontend both --executor windows-native --output build/windows-runtime/corpus
+          python -m tests.harness.runner --execute-bundle 'build/windows-runtime/input/${{ matrix.label }}/bundle' --frontend both --executor windows-native --output build/windows-runtime/corpus
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -c "import json; r=json.load(open('build/windows-runtime/corpus/target-run.json')); assert set(r['frontends']) == {'reference', 'selfhost'} and len(r['results']) == 4 and all(x['status'] == 'passed' for x in r['results']), 'Both compilers must pass both native Daemon programs'"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

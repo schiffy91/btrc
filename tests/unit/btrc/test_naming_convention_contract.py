@@ -26,7 +26,7 @@ from pathlib import Path
 from src.compiler.python.abi.hosted import HostedAbiRepository
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.syntax.tokens import TokenKind
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 SELFHOST = REPO / "src/compiler/btrc"

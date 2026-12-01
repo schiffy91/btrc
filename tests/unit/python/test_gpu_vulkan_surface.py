@@ -27,8 +27,7 @@ from tests.harness.gpu import (
     STRICT_C11,
     VulkanRuntime,
 )
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
-from tests.harness.toolchains import configured_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, TOOL_TIMEOUT, configured_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 PROBE = REPO / "tests" / "native" / "gui" / "linux" / "VulkanPresentation.c"

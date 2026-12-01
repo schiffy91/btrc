@@ -2,13 +2,13 @@
 
 The `ios-simulator` executor runs a target-runner bundle for the
 `ios-aarch64-simulator` row on a booted iOS simulator. It conforms to executor
-protocol 1, which `tests/harness/target_runner.py` freezes, and the runner finds it
+protocol 1, which `tests/harness/runner.py` freezes, and the runner finds it
 through `TARGET_EXECUTORS` in `executor.py`:
 
 ```sh
-python3 -m tests.harness.target_runner --target ios-aarch64-simulator --frontend both \
+python3 -m tests.harness.runner --target ios-aarch64-simulator --frontend both \
   --compile-only --btrcc bin/btrcc --output build/target-corpus/build
-python3 -m tests.harness.target_runner --execute-bundle build/target-corpus/build/bundle \
+python3 -m tests.harness.runner --execute-bundle build/target-corpus/build/bundle \
   --executor ios-simulator --executor-option device_class=iphone --output build/target-corpus/run
 ```
 
@@ -148,7 +148,7 @@ Each compiler’s native plan selects the Metal driver and system frameworks for
 iOS. To run the GPU corpus on an iPhone simulator:
 
 ```sh
-python3 -m tests.harness.target_runner --target ios-aarch64-simulator --frontend both \
+python3 -m tests.harness.runner --target ios-aarch64-simulator --frontend both \
   --program 'gpu/*.btrc' --btrcc bin/btrcc --output build/target-corpus-gpu
 ```
 

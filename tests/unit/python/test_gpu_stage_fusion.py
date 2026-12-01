@@ -9,7 +9,7 @@ from pathlib import Path
 
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions, CompilerOutput
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 

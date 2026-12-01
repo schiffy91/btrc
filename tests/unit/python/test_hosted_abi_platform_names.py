@@ -22,7 +22,7 @@ from src.compiler.codegen.runtime import RuntimeManifest
 from src.compiler.python.abi import generated as generated_abi
 from src.compiler.python.abi.hosted import HOSTED_ABI
 from src.runtime.link_plan.hosted_platform import HostedPlatformExtractor, PlatformExtraction
-from tests.harness.process_limits import RUN_TIMEOUT
+from tests.harness.toolchains import RUN_TIMEOUT
 
 HOSTED_PLATFORM_FUNCTION_NAMES = HOSTED_ABI.platform_function_names
 HOSTED_PLATFORM_MACROS = HOSTED_ABI.platform_macro_names

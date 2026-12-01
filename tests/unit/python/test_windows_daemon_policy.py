@@ -9,8 +9,7 @@ from src.compiler.python.abi.hosted import TargetRepository
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.runtime.link_plan.native_plan import RuntimeObjects
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
-from tests.harness.toolchains import configured_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, configured_c_compiler
 from tests.unit.python.test_windows_process import TARGETS, build, transpile
 
 REPO = Path(__file__).resolve().parents[3]
@@ -129,7 +128,7 @@ def test_production_supervisor_links_without_consumer_metadata(frontend, label, 
 
 def test_production_supervisor_has_no_recursive_auxiliary_plan(tmp_path):
     from src.runtime.link_plan.native_plan import TargetToolchain
-    from tests.harness.target_runner import TargetEnvironment
+    from tests.harness.runner import TargetEnvironment
     from tests.unit.python.test_windows_process import ROWS
 
     entry = REPO / "src/stdlib/System/Daemon/Windows/DaemonSupervisorMain.btrc"
@@ -202,8 +201,8 @@ def test_public_controller_builds_with_production_companion(frontend, label, req
     import sys
 
     from src.runtime.link_plan.native_plan import NativePlanBuilder, TargetToolchain
-    from tests.harness.process_limits import TRANSPILE_TIMEOUT
-    from tests.harness.target_runner import TargetEnvironment
+    from tests.harness.runner import TargetEnvironment
+    from tests.harness.toolchains import TRANSPILE_TIMEOUT
     from tests.unit.python.test_native_auxiliary_builder import run
     from tests.unit.python.test_windows_process import ROWS
 

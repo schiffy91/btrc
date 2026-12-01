@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 from tests.unit.python.native_import_fixtures import REPO, apple_native_target
 
 

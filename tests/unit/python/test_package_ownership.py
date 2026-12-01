@@ -16,7 +16,7 @@ from src.compiler.python.frontend.packages import (
     ResolvedPackages,
 )
 from src.compiler.python.frontend.stage import FrontendStage
-from tests.harness.process_limits import C_COMPILE_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT
 
 
 @pytest.fixture(params=["reference", "selfhost"])

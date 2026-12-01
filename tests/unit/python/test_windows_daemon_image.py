@@ -15,8 +15,7 @@ import pytest
 from src.compiler.codegen.runtime import RuntimeManifest
 from src.compiler.python.abi.generated import TARGET_ROWS
 from src.runtime.link_plan.native_plan import RuntimeObjects, TargetToolchain
-from tests.harness.process_limits import RUN_TIMEOUT, TOOL_TIMEOUT
-from tests.harness.toolchains import configured_c_compiler
+from tests.harness.toolchains import RUN_TIMEOUT, TOOL_TIMEOUT, configured_c_compiler
 from tests.unit.python.test_windows_process import transpile
 
 REPO = Path(__file__).resolve().parents[3]

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import C_COMPILE_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux DMA-BUF socket")

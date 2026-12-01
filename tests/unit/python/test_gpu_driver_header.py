@@ -19,7 +19,7 @@ from src.compiler.python.ir.nodes import (
     IRGpuDispatchShape,
     IRGpuResourceKind,
 )
-from tests.harness.process_limits import C_COMPILE_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]
 GPU = ROOT / "src" / "runtime" / "gpu"

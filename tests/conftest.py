@@ -5,7 +5,7 @@ by runner.py; the `--compilers` option selects which (default both). The
 compiler-specific suites live under tests/unit/python/ (Python reference compiler
 white-box unit tests) and tests/unit/btrc/ (self-hosted compiler tests).
 
-Every session writes a skip report (tests/harness/skip_ledger.py): each test's
+Every session writes a skip report (tests/harness/skips.py): each test's
 outcome, each skip's reason and gating environment, and each capability gate,
 classified against the runner's expected-skip manifest under
 .github/ci/expected-skips/. `--skip-report` names the file.
@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 
 from tests.harness.cache import REFERENCE, SELFHOST, SelfhostCompilerCache
-from tests.harness.skip_ledger import SkipLedger
+from tests.harness.skips import SkipLedger
 from tests.harness.toolchains import HOST_COMPILER_DIAGNOSTICS
 
 REPO = Path(__file__).resolve().parents[1]

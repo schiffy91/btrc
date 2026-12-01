@@ -185,7 +185,7 @@ def test_actual_pytest_plugin_retains_exact_parameter_ids_and_setup_skips(tmp_pa
         "-m",
         "pytest",
         "-p",
-        "tests.harness.gui_collection",
+        "tests.harness.gui",
         "-c",
         "pytest.ini",
         "test_sample.py",
@@ -332,7 +332,7 @@ def test_linux_provider_groups_build_each_configuration_once_and_preserve_nodes(
     """Exercise the real provider marks with cheap build stand-ins on four workers."""
     (tmp_path / "pytest.ini").write_text("[pytest]\nmarkers =\n    linux_gui: native GUI fixture\n")
     (tmp_path / "conftest.py").write_text(
-        "from tests.harness.skip_ledger import SkipLedger\n"
+        "from tests.harness.skips import SkipLedger\n"
         "def pytest_addoption(parser): SkipLedger.add_options(parser)\n"
         "def pytest_configure(config): SkipLedger.install(config)\n"
     )
@@ -367,7 +367,7 @@ def test_linux_provider_groups_build_each_configuration_once_and_preserve_nodes(
         "-m",
         "pytest",
         "-p",
-        "tests.harness.gui_collection",
+        "tests.harness.gui",
         "-c",
         "pytest.ini",
         "test_grouped.py",
@@ -515,12 +515,12 @@ def test_runner_admission_precedes_evidence_or_execution(
 def test_macos_cells_execute_real_grouped_pytest_and_prove_union(tmp_path, monkeypatch, count):
     """Only synthetic arithmetic runs; no AppKit application or system input."""
     from tests.harness import gui
-    from tests.harness.process_limits import TOOL_TIMEOUT
+    from tests.harness.toolchains import TOOL_TIMEOUT
 
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, timeout=TOOL_TIMEOUT).strip()
     (tmp_path / "pytest.ini").write_text("[pytest]\n")
     (tmp_path / "conftest.py").write_text(
-        "from tests.harness.skip_ledger import SkipLedger\n"
+        "from tests.harness.skips import SkipLedger\n"
         "def pytest_addoption(parser): SkipLedger.add_options(parser)\n"
         "def pytest_configure(config): SkipLedger.install(config)\n"
     )

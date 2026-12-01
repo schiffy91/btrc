@@ -14,8 +14,8 @@ import sys
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.dependencies import BinaryImports, DependencyAudit
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.native import BinaryImports, DependencyAudit
+from tests.harness.toolchains import TOOL_TIMEOUT
 from tests.unit.python.jni_host_fixtures import desktop_compiler, desktop_dependency, require_desktop_jdk
 from tests.unit.python.jni_host_fixtures import desktop_jni_source as desktop_jni_source
 from tests.unit.python.native_import_fixtures import apple_environment

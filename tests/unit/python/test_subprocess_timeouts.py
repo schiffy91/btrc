@@ -2,7 +2,7 @@
 
 An untimed ``subprocess.run`` turns a hung child -- a deadlocked program, a
 tool waiting on a terminal -- into a stalled suite with no diagnostic. The
-limits live in ``tests/harness/process_limits.py``.
+limits live in ``tests/harness/toolchains.py``.
 """
 
 from __future__ import annotations

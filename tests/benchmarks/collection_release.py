@@ -14,7 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from tests.benchmarks.budget_bench import TimeReport
-from tests.harness.host_provenance import HostProvenance
+from tests.harness.toolchains import HostProvenance
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURE = Path("tests/benchmarks/fixtures/ManagedCollections.btrc")

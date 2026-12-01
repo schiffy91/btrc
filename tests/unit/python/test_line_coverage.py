@@ -15,8 +15,8 @@ from pathlib import Path
 import pytest
 
 from tests.harness import runner
-from tests.harness.line_coverage import CoverageReport, LineCoverage, StdlibCensus
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.runner import CoverageReport, LineCoverage, StdlibCensus
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -281,13 +281,13 @@ def test_one_command_runs_the_whole_job_and_writes_one_report() -> None:
         timeout=TRANSPILE_TIMEOUT,
     ).stdout.replace("\\\n", " ")
     steps = [
-        line.strip() for line in output.splitlines() if "tests.harness.line_coverage" in line or "-m pytest" in line
+        line.strip() for line in output.splitlines() if "tests.harness.runner coverage" in line or "-m pytest" in line
     ]
 
     assert [
-        step.split("tests.harness.line_coverage ")[1].split()[0]
+        step.split("tests.harness.runner coverage ")[1].split()[0]
         for step in steps
-        if "tests.harness.line_coverage" in step
+        if "tests.harness.runner coverage" in step
     ] == [
         "census",
         "selfhost-build",

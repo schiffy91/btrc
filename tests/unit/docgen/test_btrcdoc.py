@@ -17,8 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import TOOL_TIMEOUT
-from tests.harness.toolchains import host_c_compiler
+from tests.harness.toolchains import TOOL_TIMEOUT, host_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 FIXTURES = Path(__file__).with_name("fixtures")

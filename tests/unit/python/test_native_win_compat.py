@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import RUN_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT
+from tests.harness.toolchains import RUN_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]
 WIN = ROOT / "src" / "runtime" / "windows-posix"

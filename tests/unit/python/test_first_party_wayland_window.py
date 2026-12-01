@@ -23,10 +23,9 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.dependencies import DependencyAudit
 from tests.harness.gui import GUIProviderRoot
-from tests.harness.native import NativeBindingPackage
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.native import DependencyAudit, NativeBindingPackage
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import require_linux_reader, transpile_provider_program
 from tests.unit.python.test_headless_session import ROOT, SESSION, _require_session_tools
 
@@ -138,7 +137,7 @@ def test_software_window_lifecycle(client):
         [
             sys.executable,
             "-m",
-            "tests.harness.dependencies",
+            "tests.harness.native",
             "binary",
             "--target",
             f"linux-{platform.machine()}",

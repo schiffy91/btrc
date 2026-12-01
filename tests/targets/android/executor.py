@@ -1,6 +1,6 @@
 """The Android emulator target executor, executor protocol 1 (CX-P1-09).
 
-``tests/harness/target_runner.py`` freezes the protocol and finds this class as
+``tests/harness/runner.py`` freezes the protocol and finds this class as
 ``android-emulator``. The module imports nothing from the runner.
 
 Admission. ``prepare(bundle_dir, label)`` reads the bundle's ``bundle.json``

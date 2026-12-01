@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 from tests.unit.python.gpu_library_fixtures import LIBRARY, GpuLibraryProgram
 
 ROOT = Path(__file__).resolve().parents[3]

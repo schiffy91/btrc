@@ -24,7 +24,7 @@ from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.artifacts.cache import ToolchainFingerprint
 from src.compiler.python.artifacts.package_archive import PackageArchiveError, PackageArtifactRepository
 from src.compiler.python.cli.compiler import CompilerCommand
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="package archive publication is POSIX-only in btrcc")

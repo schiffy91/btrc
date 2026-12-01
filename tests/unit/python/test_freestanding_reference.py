@@ -6,8 +6,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.abi.freestanding import FreestandingRuntime
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
-from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, HOST_C_COMPILERS, RUN_TIMEOUT, requires_host_c_compiler
 
 HARNESS = r"""
 #define BTRC_FREESTANDING

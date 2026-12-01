@@ -6,8 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
-from tests.harness.toolchains import configured_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, configured_c_compiler
 
 ROOT = Path(__file__).resolve().parents[3]
 RUNTIME = ROOT / "src/runtime/windows-win32"

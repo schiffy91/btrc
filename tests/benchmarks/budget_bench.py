@@ -33,7 +33,7 @@ with the same compiler, flags and native builder, because acceptance is
 measured from the build command. --target defaults to the host as Config.mk
 spells it. Cold scenarios take --cold-samples (5) and incremental ones
 --incremental-samples (20); every sample is reported with the median, the
-nearest-rank p95 and the maximum; ``tests.harness.host_provenance`` computes them.
+nearest-rank p95 and the maximum; ``tests.harness.toolchains`` computes them.
 --dry-run takes one sample of each and marks the report.
 The report's provenance.host_manifest is null when no host manifest is
 present.
@@ -107,8 +107,7 @@ from pathlib import Path, PurePosixPath
 from typing import ClassVar, TypeVar
 
 from src.compiler.python.frontend.packages import PackageTarget
-from tests.harness.host_provenance import HostProvenance, SampleStatistics
-from tests.harness.process_limits import TOOL_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT, HostProvenance, SampleStatistics
 
 REPO = Path(__file__).resolve().parents[2]
 ENTRY = "src/BTRSmith.btrc"
@@ -132,7 +131,7 @@ T = TypeVar("T")
 
 
 class Distribution:
-    """Order statistics reported in benchmark tables via tests.harness.host_provenance.SampleStatistics."""
+    """Order statistics reported in benchmark tables via tests.harness.toolchains.SampleStatistics."""
 
     @staticmethod
     def median(values: Sequence[float]) -> float | None:
@@ -2020,7 +2019,7 @@ class BudgetBench:
             )
 
     def run_corpus(self) -> None:
-        from tests.harness.corpus import language_test_files
+        from tests.harness.runner import language_test_files
 
         root = REPO / "tests/corpus"
         files = language_test_files(root)

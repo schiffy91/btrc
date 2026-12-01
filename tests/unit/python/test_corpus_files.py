@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from tests.harness.corpus import include_fixtures, language_test_files
+from tests.harness.runner import include_fixtures, language_test_files
 
 TESTS = Path("tests/corpus")
 

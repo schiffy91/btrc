@@ -312,7 +312,7 @@
         ]
       },
       "covered_by": [],
-      "note": "No runner hosts a StatusNotifierItem watcher. .github/ci/virtual-display.sh runs CI's shards inside .github/ci/headless-session.sh, whose private session bus has no watcher on it; a shell without a session bus has no bus at all. The linux-gui shard (make test-shard-gui, CL-UIA-11) runs these same tests on this runner under tests/harness/status_notifier_watcher.py, a stand-in watcher, so its skip report has none of them; covered_by cannot name the runner itself, and no other runner runs the Linux tray backend."
+      "note": "No runner hosts a StatusNotifierItem watcher. .github/ci/virtual-display.sh runs CI's shards inside .github/ci/headless-session.sh, whose private session bus has no watcher on it; a shell without a session bus has no bus at all. The linux-gui shard (make test-shard-gui, CL-UIA-11) runs these same tests on this runner under tests/harness/gui.py (status-notifier-watcher), a stand-in watcher, so its skip report has none of them; covered_by cannot name the runner itself, and no other runner runs the Linux tray backend."
     },
     {
       "id": "windows-artifact-storage",

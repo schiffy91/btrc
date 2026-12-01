@@ -20,7 +20,7 @@ from src.compiler.python.artifacts.package_archive import PackageArchiveError, P
 from src.compiler.python.artifacts.stdlib import StdlibArtifactRepository
 from src.compiler.python.cli.compiler import CompilerCommand
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 
 
 def _archive_compiler() -> Compiler:

@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from tests.harness.runner_capabilities import linux_display_error
+from tests.harness.skips import linux_display_error
 from tests.unit.python.native_ui_shell_fixtures import exercise_shell
 
 

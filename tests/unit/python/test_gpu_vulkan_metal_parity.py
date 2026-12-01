@@ -28,7 +28,6 @@ from src.compiler.python.ir.nodes import (
     IRGpuStage,
     IRGpuTypeKind,
 )
-from tests.harness.corpus import language_test_files
 from tests.harness.gpu import (
     BackendComparison,
     EmittedDescriptors,
@@ -40,7 +39,8 @@ from tests.harness.gpu import (
     Ulp,
     VulkanRuntime,
 )
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.runner import language_test_files
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 from tests.unit.python.gpu_spirv_fixtures import fixtures
 from tests.unit.python.gpu_vulkan_kernels import kernels
 

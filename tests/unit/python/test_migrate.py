@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from src.devex.migrate import BtrcMigrator, ManifestMigrator, main
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 

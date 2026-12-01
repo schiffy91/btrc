@@ -1,6 +1,6 @@
 """The native Windows target executor, executor protocol 1 (CX-P1-07).
 
-``tests/harness/target_runner.py`` freezes the protocol and finds this class as
+``tests/harness/runner.py`` freezes the protocol and finds this class as
 ``windows-native``. The module imports nothing from the runner: its launch
 gate runs this file as a script, once per program.
 
@@ -446,7 +446,7 @@ class WindowsNativeExecutor:
     def granted_capabilities(self):
         """The host capabilities programs get here: ``loopback-listener`` when
         this host opens an IPv4 loopback listener, probed as the corpus
-        runner's local executor probes its host (tests/harness/runner_capabilities.py).
+        runner's local executor probes its host (tests/harness/skips.py).
         A Job Object does not restrict sockets, so the probe answers for the runs."""
         return frozenset({"loopback-listener"}) if self.loopback() else frozenset()
 

@@ -21,10 +21,9 @@ from src.compiler.python.abi.generated import TARGET_ROWS
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
-from tests.harness.dependencies import BinaryImports, DependencyAudit
-from tests.harness.native import NativeCorpusBuild
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
-from tests.harness.target_runner import FRONTENDS, TargetBundle, TargetCorpusRunner, TargetEnvironment, TargetRows
+from tests.harness.native import BinaryImports, DependencyAudit, NativeCorpusBuild
+from tests.harness.runner import FRONTENDS, TargetBundle, TargetCorpusRunner, TargetEnvironment, TargetRows
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 CASES = REPO / "tests/native/http_windows/WindowsHttpCases.btrc"

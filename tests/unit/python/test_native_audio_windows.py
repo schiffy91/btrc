@@ -10,7 +10,7 @@ import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.native import NativeBindingPackage
-from tests.harness.target_runner import TargetEnvironment, TargetRows
+from tests.harness.runner import TargetEnvironment, TargetRows
 from tests.unit.python.native_ui_shell_fixtures import transpile
 from tests.unit.python.windows_evidence_fixtures import (
     WINDOWS_TARGETS,

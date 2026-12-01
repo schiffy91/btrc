@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.process_limits import RUN_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.harness.toolchains import RUN_TIMEOUT, TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 

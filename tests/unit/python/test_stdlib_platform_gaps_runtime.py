@@ -34,8 +34,8 @@ from tests.harness.gpu import (
     ShaderHeader,
     VulkanRuntime,
 )
-from tests.harness.process_limits import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
-from tests.harness.target_runner import TargetEnvironment, TargetRows
+from tests.harness.runner import TargetEnvironment, TargetRows
+from tests.harness.toolchains import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.unit.python.gpu_spirv_fixtures import fixtures as gpu_fixtures
 from tests.unit.python.gpu_vulkan_kernels import kernels as gpu_kernels
 from tests.unit.python.provider_matrix_fixtures import MatrixClassifier, ProviderMatrix, ReferenceResolver
@@ -401,7 +401,9 @@ int main() {
         cxx="/usr/bin/clang++",
     )
 
-    otool = subprocess.run(["otool", "-L", str(executable)], capture_output=True, text=True, check=True)
+    otool = subprocess.run(
+        ["otool", "-L", str(executable)], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
+    )
     assert "Security.framework" not in otool.stdout, otool.stdout
 
     # Also verify Apple/TrustStore.h dlopen path loads real macOS system root anchors.
@@ -418,12 +420,15 @@ int main() {
         "}\n",
         encoding="utf-8",
     )
-    sdk = subprocess.run(["xcrun", "--show-sdk-path"], capture_output=True, text=True, check=True).stdout.strip()
+    sdk = subprocess.run(
+        ["xcrun", "--show-sdk-path"], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
+    ).stdout.strip()
     subprocess.run(
         ["/usr/bin/clang", "-isysroot", sdk, *STRICT_C11, f"-I{REPO}", str(anchor_probe), "-o", str(anchor_bin)],
         check=True,
         capture_output=True,
         text=True,
+        timeout=TOOL_TIMEOUT,
     )
     anchor_run = subprocess.run([str(anchor_bin)], capture_output=True, text=True, timeout=30, check=False)
     assert anchor_run.returncode == 0, anchor_run.stderr
@@ -471,7 +476,9 @@ int main() {
 @pytest.mark.skipif(sys.platform != "darwin", reason="tests macOS/iOS Apple HTTP & Bluetooth ObjC shims with UBSan")
 def test_apple_http_and_bluetooth_ubsan_and_ios_sdk_compile(tmp_path: Path) -> None:
     """GAP-11 & GAP-20: verify #undef dispatch_once under UBSan, btrcAppleSystemProxy, btrcMacClassicError, and iOS SDK."""
-    sdk = subprocess.run(["xcrun", "--show-sdk-path"], capture_output=True, text=True, check=True).stdout.strip()
+    sdk = subprocess.run(
+        ["xcrun", "--show-sdk-path"], capture_output=True, text=True, check=True, timeout=TOOL_TIMEOUT
+    ).stdout.strip()
     driver_m = tmp_path / "apple_ubsan_driver.m"
     driver_bin = tmp_path / "apple_ubsan_driver"
     driver_m.write_text(
@@ -552,6 +559,7 @@ def test_apple_http_and_bluetooth_ubsan_and_ios_sdk_compile(tmp_path: Path) -> N
         ["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"],
         capture_output=True,
         text=True,
+        timeout=TOOL_TIMEOUT,
         check=False,
     )
     if ios_sdk_proc.returncode == 0 and ios_sdk_proc.stdout.strip():
@@ -820,7 +828,9 @@ int main() {
 ]
 
 
-@pytest.mark.parametrize(("case_name", "source_text", "expected_units"), WINDOWS_CASES, ids=[c[0] for c in WINDOWS_CASES])
+@pytest.mark.parametrize(
+    ("case_name", "source_text", "expected_units"), WINDOWS_CASES, ids=[c[0] for c in WINDOWS_CASES]
+)
 def test_windows_x86_64_transpile_and_strict_c11_compile(
     case_name: str,
     source_text: str,

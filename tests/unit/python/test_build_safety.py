@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MAKEFILE = REPO_ROOT / "Makefile"
@@ -395,7 +395,7 @@ def test_the_gate_runs_its_independent_stages_side_by_side_and_the_bursts_alone(
     assert 'BURST_REPETITIONS = int(os.environ.get("BTRC_E40_BURST_REPETITIONS", "100"))' in fairness
     assert "str(BURST_REPETITIONS)]" in fairness and '"100"]' not in fairness
     # A cell's evidence is only ever the full count.
-    assert 'report["repetitions"] != 100' in (REPO_ROOT / "tests/harness/e40.py").read_text()
+    assert 'report["repetitions"] != 100' in (REPO_ROOT / "tests/harness/gui.py").read_text()
 
     bootstrap = _make_dry_run("bootstrap", "NIX=")
     bootstrap_command = next(line for line in bootstrap.splitlines() if "python3 -m pytest" in line)

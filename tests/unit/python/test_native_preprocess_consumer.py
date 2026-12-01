@@ -12,7 +12,7 @@ import pytest
 
 from src.compiler.python.frontend.packages import NativeGeneratedUnit, NativeLinkPlan, PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.process_limits import RUN_TIMEOUT
+from tests.harness.toolchains import RUN_TIMEOUT
 
 
 @pytest.fixture

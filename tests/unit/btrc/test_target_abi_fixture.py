@@ -18,7 +18,7 @@ Run mode (section 7.2). The host row builds through `src/runtime/link_plan/nativ
 runs, and must print `target_abi.expected`, the lines every row prints. Every
 other row runs in its Stage 25 host lane, on the executor its granted
 BTRC_TEST_CAPABILITIES capability names (windows-native, ios-simulator,
-android-emulator) through `tests/harness/target_runner.py`; until those executors
+android-emulator) through `tests/harness/runner.py`; until those executors
 exist it skips with "Stage 25 host lane".
 """
 
@@ -37,7 +37,7 @@ import pytest
 from src.compiler.python.abi.generated import TARGET_ROWS, GeneratedTargetRow
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanError, TargetToolchain
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TOOL_TIMEOUT, TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 FIXTURE = REPO / "tests" / "native" / "target_abi"
@@ -256,7 +256,7 @@ def test_target_abi_run_mode_prints_the_expected_facts(target_abi: TargetAbiBuil
     if not target_abi.toolchain.host:
         executor = EXECUTORS.get(row.operating_system)
         where = f"the {executor} executor" if executor else "a host of its own"
-        pytest.skip(f"Stage 25 host lane: {row.label} runs on {where} (tests/harness/target_runner.py)")
+        pytest.skip(f"Stage 25 host lane: {row.label} runs on {where} (tests/harness/runner.py)")
     executable = target_abi.directory / "TargetAbi"
     NativePlanBuilder().build(plan_path=target_abi.selfhost_plan, generated_c=target_abi.selfhost_c, output=executable)
     completed = subprocess.run([str(executable)], capture_output=True, text=True, timeout=RUN_TIMEOUT, check=False)

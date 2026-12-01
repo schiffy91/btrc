@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.harness.e40 import MacOSE40Cases, MenuDismissal, MetalPresentation
+from tests.harness.gui import MacOSE40Cases, MenuDismissal, MetalPresentation
 from tests.harness.skips import RunnerIdentity
 from tests.unit.python.native_import_fixtures import apple_environment
 from tests.unit.python.native_import_fixtures import native_compile as native_compile

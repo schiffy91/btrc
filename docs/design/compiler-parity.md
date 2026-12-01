@@ -182,7 +182,7 @@ to every function, not only native imports.
 
 ## Remaining differences in emitted C
 
-`python3 -m tests.harness.c_output_parity survey --btrcc <btrcc>` transpiles every
+`python3 -m tests.harness.runner parity survey --btrcc <btrcc>` transpiles every
 corpus program through both compilers, normalizing only the absolute checkout
 path, and prints the byte-identical count and a first-difference histogram;
 `--module-units` also compares every emitted module unit, and the *user

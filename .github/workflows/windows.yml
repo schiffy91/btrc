@@ -89,7 +89,7 @@ jobs:
           FOCUS: ${{ inputs.focus }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.head_ref }}
-          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/(Core|Crypto/Hash|Interop/Callback|System/(CLI|Concurrency|FileSystem|Platform|Process|Terminal))/|src/stdlib/Media/Realtime/(OwnedBuffer|SPSC)\.btrc$|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/(tiers\.toml|ci\.mk)$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/runner_capabilities\.py|benchmarks/budget_bench\.py)$)'
+          FULL_PATHS: '^(src/(compiler|language|runtime)/|src/stdlib/(Core|Crypto/Hash|Interop/Callback|System/(CLI|Concurrency|FileSystem|Platform|Process|Terminal))/|src/stdlib/Media/Realtime/(OwnedBuffer|SPSC)\.btrc$|\.github/workflows/(ci|macos|windows|release)\.yml$|\.github/ci/(tiers\.toml|ci\.mk)$|Makefile$|flake\.(nix|lock)$|nix/|tests/(conftest\.py|harness/skips\.py|benchmarks/budget_bench\.py)$)'
           TEST_READ_MARKDOWN: '^AGENTS\.md$|(^|/)README\.md$|^docs/design/(native-ui-parity|platform-parity|native-ui-api-inventory|compiler-structure|platform-toolchain-matrix|platform-adaptations|stdlib-dependencies)\.md$'
         run: |
           set -euo pipefail
@@ -502,7 +502,7 @@ jobs:
           for pair in windows-x86_64:windows-x64 windows-aarch64:windows-arm64; do
             row="${pair%%:*}"
             name="${pair##*:}"
-            nix develop --command python3 -m tests.harness.target_runner --target "$row" --frontend both --compile-only \
+            nix develop --command python3 -m tests.harness.runner --target "$row" --frontend both --compile-only \
               --btrcc bin/btrcc --jobs 4 "${programs[@]}" \
               --bundle "build/windows-filesystem/$name" --output "build/windows-filesystem/$name-build"
           done
@@ -586,7 +586,7 @@ jobs:
             esac
           done
       - name: Run the Process corpus natively through both compilers against its goldens
-        run: python -m tests.harness.target_runner --execute-bundle "win32/process-corpus-${{ matrix.target }}" --executor windows-native --output "build/process-corpus-${{ matrix.target }}"
+        run: python -m tests.harness.runner --execute-bundle "win32/process-corpus-${{ matrix.target }}" --executor windows-native --output "build/process-corpus-${{ matrix.target }}"
       - name: Retain the Process corpus results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -684,7 +684,7 @@ jobs:
       - name: Run the FileSystem corpus programs from both compilers' bundle
         if: ${{ !cancelled() }}
         run: |
-          python -m tests.harness.target_runner --execute-bundle "windows-filesystem/${{ matrix.target }}" \
+          python -m tests.harness.runner --execute-bundle "windows-filesystem/${{ matrix.target }}" \
             --executor windows-native --frontend both --output "build/windows-filesystem-run" \
             --program 'stdlib/AdvisoryFileLock*.btrc' --program 'stdlib/ApplicationDirectories.btrc' \
             --program 'stdlib/FileSystem*.btrc' --program 'stdlib/FileTree*.btrc' --program 'stdlib/Fs*.btrc' \
@@ -762,7 +762,7 @@ jobs:
           retention-days: 14
       - name: Run the HTTP corpus natively through both compilers against its goldens
         if: ${{ !cancelled() }}
-        run: python -m tests.harness.target_runner --execute-bundle "win32/http-corpus-${{ matrix.target }}" --executor windows-native --output "build/http-corpus-${{ matrix.target }}"
+        run: python -m tests.harness.runner --execute-bundle "win32/http-corpus-${{ matrix.target }}" --executor windows-native --output "build/http-corpus-${{ matrix.target }}"
       - name: Retain the HTTP corpus results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -784,7 +784,7 @@ jobs:
   # The whole language and stdlib corpus on real Windows, x64 and ARM64,
   # through both compilers (CX-P1-07). Nix and the native header reader run
   # only on Linux, so target-corpus-build cross-builds every applicable corpus
-  # program for each Windows row with zig (tests/harness/target_runner.py
+  # program for each Windows row with zig (tests/harness/runner.py
   # --compile-only) into a bundle, and target-corpus runs each row's bundle on
   # a hosted runner of its own architecture through the windows-native
   # executor (tests/targets/windows/executor.py), which refuses an
@@ -814,7 +814,7 @@ jobs:
           set -uo pipefail
           for label in windows-x86_64 windows-aarch64; do
             status=0
-            nix develop --command python3 -m tests.harness.target_runner --target "$label" --frontend both \
+            nix develop --command python3 -m tests.harness.runner --target "$label" --frontend both \
               --compile-only --btrcc bin/btrcc --jobs 4 --output "build/target-corpus/$label" || status=$?
             if [ "$status" -gt 1 ]; then
               echo "::error::the target runner could not build the $label bundle (exit $status)"
@@ -881,7 +881,7 @@ jobs:
       # requests, digests); the executor stages a private copy of each program
       # and takes every outcome from the process and its Job Object.
       - name: Run every program natively through both compilers
-        run: python -m tests.harness.target_runner --execute-bundle build/target-corpus/bundle --executor windows-native --output build/target-corpus/run
+        run: python -m tests.harness.runner --execute-bundle build/target-corpus/bundle --executor windows-native --output build/target-corpus/run
       - name: Publish the counts
         if: always()
         run: |

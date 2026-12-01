@@ -8,7 +8,7 @@ import subprocess
 
 import pytest
 
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 from tests.unit.python.native_import_fixtures import native_project as native_project
 
 # The C++ standard library the header reader sees comes from the PATH driver's

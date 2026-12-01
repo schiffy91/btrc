@@ -12,8 +12,8 @@ import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.harness.native import NativeBindingPackage
-from tests.harness.process_limits import C_COMPILE_TIMEOUT
-from tests.harness.runner_capabilities import linux_display_error
+from tests.harness.skips import linux_display_error
+from tests.harness.toolchains import C_COMPILE_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]
 

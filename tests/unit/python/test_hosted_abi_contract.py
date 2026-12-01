@@ -52,8 +52,7 @@ from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
 from src.compiler.python.syntax.ast.generated import FunctionDecl, TypedefDecl
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
-from tests.harness.toolchains import host_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT, host_c_compiler
 
 SOURCE_ROOT = Path(__file__).resolve().parents[3] / "src"
 REPOSITORY_ROOT = SOURCE_ROOT.parent

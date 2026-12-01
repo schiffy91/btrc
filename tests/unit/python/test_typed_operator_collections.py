@@ -10,8 +10,7 @@ import pytest
 
 from src.compiler.python import Compiler, CompilerOptions
 from src.compiler.python.ir.lowering.lowerer import IRLowerer
-from tests.harness.process_limits import C_COMPILE_TIMEOUT
-from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, HOST_C_COMPILERS, requires_host_c_compiler
 
 COLLECTION_SOURCE = r"""
 import Library.Core.Collections.Map;

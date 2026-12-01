@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from src.devex.debug.runtime import bootstrap
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 

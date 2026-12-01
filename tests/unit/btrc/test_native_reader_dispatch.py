@@ -11,8 +11,7 @@ import pytest
 
 from src.compiler.python.frontend.native.models import NativeImportError
 from src.compiler.python.frontend.native_imports import NativeHeaderRead
-from tests.harness.process_limits import TOOL_TIMEOUT
-from tests.harness.toolchains import configured_c_compiler
+from tests.harness.toolchains import TOOL_TIMEOUT, configured_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="Unix SDK-reader host capability")

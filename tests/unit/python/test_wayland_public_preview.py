@@ -13,7 +13,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 import pytest
 
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.linux_provider_fixtures import require_linux_reader
 from tests.unit.python.test_first_party_wayland_window import (
     ROOT,
@@ -81,7 +81,17 @@ def build_app(frontend, source, tmp_path, request, *, timeout=600):
     executable = tmp_path / "wayland"
     compiler = "python" if frontend == "python" else str(request.getfixturevalue("immutable_btrcc"))
     subprocess.run(
-        [sys.executable, "-m", "tests.harness.build_wayland_preview", "--compiler", compiler, source, "-o", executable],
+        [
+            sys.executable,
+            "-m",
+            "tests.harness.gui",
+            "wayland-preview",
+            "--compiler",
+            compiler,
+            source,
+            "-o",
+            executable,
+        ],
         cwd=ROOT,
         env=env,
         check=True,
@@ -91,7 +101,7 @@ def build_app(frontend, source, tmp_path, request, *, timeout=600):
         [
             sys.executable,
             "-m",
-            "tests.harness.dependencies",
+            "tests.harness.native",
             "binary",
             "--target",
             f"linux-{platform.machine()}",

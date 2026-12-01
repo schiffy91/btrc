@@ -10,8 +10,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.frontend.packages import PackageTarget
-from tests.harness.dependencies import DependencyAudit
-from tests.harness.native import NativeCorpusBuild
+from tests.harness.native import DependencyAudit, NativeCorpusBuild
 from tests.unit.python.test_network_runtime import _transpile
 from tests.unit.python.test_tls_handshake import RETRY_RANDOM, hello_extensions, read_exact, read_record
 

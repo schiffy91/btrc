@@ -20,14 +20,14 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 SESSION = ROOT / ".github/ci/headless-session.sh"
 VIRTUAL_DISPLAY = ROOT / ".github/ci/virtual-display.sh"
-EVIDENCE = ROOT / "tests/harness/session_evidence.py"
-WATCHER = ROOT / "tests/harness/status_notifier_watcher.py"
+EVIDENCE = (sys.executable, "-m", "tests.harness.gui", "session-evidence")
+WATCHER = (sys.executable, "-m", "tests.harness.gui", "status-notifier-watcher")
 TIMEOUT = 120
 # Run inside the session: what the command sees and what the gates conclude.
 PROBE = """
 import json, os
 from pathlib import Path
-from tests.harness.runner_capabilities import linux_atspi_error, linux_display_error, linux_wayland_display_error
+from tests.harness.skips import linux_atspi_error, linux_display_error, linux_wayland_display_error
 variables = ("DISPLAY", "WAYLAND_DISPLAY", "GDK_BACKEND", "VK_DRIVER_FILES", "__EGL_VENDOR_LIBRARY_FILENAMES", "XDG_RUNTIME_DIR", "BTRC_UI_SESSION", "BTRC_UI_PRIVATE_SESSION")
 wayland = os.environ.get("WAYLAND_DISPLAY")
 display = os.environ.get("DISPLAY")
@@ -284,7 +284,7 @@ def test_session_evidence_dumps_the_accessibility_tree_and_keeps_the_status(tmp_
     command runs and once after, and exits with the command's status."""
     _require_session_tools("Xvfb" if mode == "--x11" else "labwc")
     result = subprocess.run(
-        [str(SESSION), mode, "--", sys.executable, str(EVIDENCE), "--output", str(tmp_path), "--interval", "0.2"]
+        [str(SESSION), mode, "--", *EVIDENCE, "--output", str(tmp_path), "--interval", "0.2"]
         + ["--", "sh", "-c", "sleep 1; exit 5"],
         cwd=ROOT,
         env=_session_environment(),
@@ -307,7 +307,7 @@ def test_session_evidence_records_why_it_cannot_read_a_tree(tmp_path):
     """Without a session bus the dump says why, and the command still decides the status."""
     environment = _session_environment()
     result = subprocess.run(
-        [sys.executable, str(EVIDENCE), "--output", str(tmp_path), "--", sys.executable, "-c", "raise SystemExit(3)"],
+        [*EVIDENCE, "--output", str(tmp_path), "--", sys.executable, "-c", "raise SystemExit(3)"],
         cwd=ROOT,
         env=environment,
         capture_output=True,
@@ -325,7 +325,7 @@ def test_session_evidence_passes_term_to_the_command(tmp_path):
         pytest.skip("headless GUI sessions are Linux-only")
     report = tmp_path / "started"
     wrapper = subprocess.Popen(
-        [sys.executable, str(EVIDENCE), "--output", str(tmp_path), "--", "sh", "-c", WAITER, "sh", str(report)],
+        [*EVIDENCE, "--output", str(tmp_path), "--", "sh", "-c", WAITER, "sh", str(report)],
         cwd=ROOT,
         env=_session_environment(),
         stdout=subprocess.DEVNULL,
@@ -353,12 +353,12 @@ def test_stand_in_watcher_gives_the_tray_provider_a_watcher(mode):
     _require_session_tools("Xvfb" if mode == "--x11" else "labwc")
     probe = (
         "import sys\n"
-        "from tests.harness.runner_capabilities import linux_tray_backend_error\n"
+        "from tests.harness.skips import linux_tray_backend_error\n"
         "print(linux_tray_backend_error())\n"
         "sys.exit(4)\n"
     )
     result = subprocess.run(
-        [str(SESSION), mode, "--", sys.executable, str(WATCHER), "--", sys.executable, "-c", probe],
+        [str(SESSION), mode, "--", *WATCHER, "--", sys.executable, "-c", probe],
         cwd=ROOT,
         env=_session_environment(),
         capture_output=True,
@@ -373,7 +373,7 @@ def test_terminating_the_session_stops_the_command_under_the_watcher(tmp_path):
     _require_session_tools("Xvfb")
     report = tmp_path / "runtime"
     session = subprocess.Popen(
-        [str(SESSION), "--x11", "--", sys.executable, str(WATCHER), "--", "sh", "-c", WAITER, "sh", str(report)],
+        [str(SESSION), "--x11", "--", *WATCHER, "--", "sh", "-c", WAITER, "sh", str(report)],
         cwd=ROOT,
         env=_session_environment(),
         stdout=subprocess.DEVNULL,
@@ -398,7 +398,7 @@ def test_terminating_the_session_stops_the_command_under_the_watcher(tmp_path):
 def test_stand_in_watcher_reports_a_command_it_cannot_start():
     _require_session_tools("Xvfb")
     result = subprocess.run(
-        [str(SESSION), "--x11", "--", sys.executable, str(WATCHER), "--", "/nonexistent/btrc-command"],
+        [str(SESSION), "--x11", "--", *WATCHER, "--", "/nonexistent/btrc-command"],
         cwd=ROOT,
         env=_session_environment(),
         capture_output=True,
@@ -412,7 +412,7 @@ def test_stand_in_watcher_reports_a_command_it_cannot_start():
 def test_stand_in_watcher_never_runs_its_command_without_a_bus(tmp_path):
     marker = tmp_path / "ran"
     result = subprocess.run(
-        [sys.executable, str(WATCHER), "--", sys.executable, "-c", f"open({str(marker)!r}, 'w')"],
+        [*WATCHER, "--", sys.executable, "-c", f"open({str(marker)!r}, 'w')"],
         cwd=ROOT,
         env=_session_environment(
             DBUS_SESSION_BUS_ADDRESS=f"unix:path={tmp_path / 'missing'}", XDG_RUNTIME_DIR=str(tmp_path)

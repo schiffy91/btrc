@@ -57,7 +57,7 @@ from src.compiler.python.artifacts.publication import ArtifactPublisher, Artifac
 from src.compiler.python.artifacts.stdlib import StdlibArchivePublisher, StdlibArtifactRepository
 from src.compiler.python.frontend.packages import PackageTarget
 from tests.harness.native import stub_sysroot
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 READER = os.environ.get("BTRC_NATIVE_HEADER_READER")

@@ -423,7 +423,7 @@ def test_native_radio_and_classic_channel_selection(
     compiler: str, target: str, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
     from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
-    from tests.harness.target_runner import TargetEnvironment, TargetRows
+    from tests.harness.runner import TargetEnvironment, TargetRows
 
     source = tmp_path / "Radio.btrc"
     source.write_text(

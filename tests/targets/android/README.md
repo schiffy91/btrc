@@ -1,7 +1,7 @@
 # Android target host (CX-P1-05, CX-P1-09)
 
 `executor.py` is the `android-emulator` executor of the target runner's frozen
-protocol 1 (`tests/harness/target_runner.py`): `prepare(bundle_dir, label)`
+protocol 1 (`tests/harness/runner.py`): `prepare(bundle_dir, label)`
 admits a `bundle.json` for `android-x86_64` or `android-aarch64`,
 `run(ExecutionRequest)` runs one program through `adb shell`, and `close()`
 removes what it staged and stops the emulator it booted. The whole corpus runs
@@ -18,8 +18,8 @@ fixture matrix's history on API 29 and 36 is recorded below.
 ## The corpus on an emulator (CX-P1-09)
 
 ```sh
-python -m tests.harness.target_runner --target android-x86_64 --frontend both --compile-only --btrcc bin/btrcc --output build/target-corpus/android-x86_64
-python -m tests.harness.target_runner --execute-bundle build/target-corpus/android-x86_64/bundle --executor android-emulator \
+python -m tests.harness.runner --target android-x86_64 --frontend both --compile-only --btrcc bin/btrcc --output build/target-corpus/android-x86_64
+python -m tests.harness.runner --execute-bundle build/target-corpus/android-x86_64/bundle --executor android-emulator \
   --executor-option boot=true --executor-option state=build/android-avds --executor-option api=29
 ```
 

@@ -34,8 +34,8 @@ from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.artifacts.selfhost import SelfhostBundleBuilder
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
-from tests.harness.target_runner import TargetEnvironment, TargetRows
+from tests.harness.runner import TargetEnvironment, TargetRows
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.unit.python.btrcc_binary_fixtures import bundle_fixture
 
 REPO = Path(__file__).resolve().parents[3]

@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python.backend.gpu_shaders import GpuShaderEmitters
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]
 GPU = ROOT / "src" / "runtime" / "gpu"
@@ -123,7 +123,9 @@ def test_front_defines_every_declared_function() -> None:
     declared: set[str] = set()
     for header in ("btrc_gpu_driver.h", "btrc_gpu_backend_access.h"):
         text = (GPU / header).read_text(encoding="utf-8")
-        declared.update(re.findall(r"^(?!static\s+inline\b)[A-Za-z][^\n(;]*?\b(btrc_gpu_[a-z0-9_]+)\(", text, re.MULTILINE))
+        declared.update(
+            re.findall(r"^(?!static\s+inline\b)[A-Za-z][^\n(;]*?\b(btrc_gpu_[a-z0-9_]+)\(", text, re.MULTILINE)
+        )
     declared -= backends
     assert len(declared) > 50
     defined = set(

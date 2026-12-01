@@ -1,4 +1,4 @@
-# What the standard library may require, read by tests/harness/dependencies.py.
+# What the standard library may require, read by tests/harness/native.py.
 #
 # The rule: first-party code, and what the target's operating system supplies.
 # A package a distribution or

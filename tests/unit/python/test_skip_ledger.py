@@ -16,9 +16,8 @@ from xml.etree import ElementTree
 
 import pytest
 
-from tests.harness import runner_capabilities as capabilities
-from tests.harness.e40 import MacOSE40Cases
-from tests.harness.process_limits import TRANSPILE_TIMEOUT
+from tests.harness import skips as capabilities
+from tests.harness.gui import MacOSE40Cases
 from tests.harness.skips import (
     HARDWARE_CAPABILITIES,
     HOSTED_CATEGORIES,
@@ -32,6 +31,7 @@ from tests.harness.skips import (
     SkipGate,
     SkipLedgerError,
 )
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -843,7 +843,7 @@ def test_skip_coverage_checks_shard_partitions_and_covered_by_claims():
 # --- the collector, end to end ---------------------------------------------
 
 _INNER_CONFTEST = """
-from tests.harness.skip_ledger import SkipLedger
+from tests.harness.skips import SkipLedger
 
 def pytest_addoption(parser):
     SkipLedger.add_options(parser)
@@ -854,7 +854,7 @@ def pytest_configure(config):
 
 _INNER_TESTS = """
 import pytest
-from tests.harness.runner_capabilities import target_capability_error
+from tests.harness.skips import target_capability_error
 
 def test_passes():
     pass

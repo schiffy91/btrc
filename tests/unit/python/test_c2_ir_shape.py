@@ -38,8 +38,7 @@ from src.compiler.python.ir.nodes import (
 )
 from src.compiler.python.ir.optimization.optimizer import IROptimizer
 from src.compiler.python.ir.verifier import IRVerifier
-from tests.harness.process_limits import C_COMPILE_TIMEOUT
-from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, HOST_C_COMPILERS, requires_host_c_compiler
 from tests.unit.python.reference_pipeline import lower_gpu_dispatch
 
 

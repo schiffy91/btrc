@@ -23,7 +23,7 @@ import pytest
 
 from src.compiler.python.frontend.packages import PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanReader
-from tests.harness.dependencies import DependencyAudit
+from tests.harness.native import DependencyAudit
 from tests.unit.python.test_network_runtime import _transpile
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -475,7 +475,7 @@ def test_windows_has_no_dbus_transport(compiler: str, tmp_path: Path, request: p
     """Messages and addresses are plain BTRC everywhere; a connection needs a transport provider."""
     from src.compiler.python.abi.generated import TARGET_ROWS
     from src.runtime.link_plan.native_plan import TargetToolchain
-    from tests.harness.target_runner import TargetEnvironment
+    from tests.harness.runner import TargetEnvironment
 
     windows_row = next(row for row in TARGET_ROWS if row.label == "windows-x86_64")
 

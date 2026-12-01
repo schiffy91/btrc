@@ -14,7 +14,7 @@ import pytest
 
 from src.compiler.python.frontend.packages import NativeLinkPlan, PackageTarget
 from src.runtime.link_plan.native_plan import NativePlanBuilder, NativePlanError
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="Darwin dependency-info link receipts")
 

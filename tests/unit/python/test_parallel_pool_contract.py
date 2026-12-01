@@ -18,8 +18,7 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python import Compiler, CompilerOptions
-from tests.harness.process_limits import C_COMPILE_TIMEOUT
-from tests.harness.toolchains import requires_host_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, requires_host_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -128,12 +127,8 @@ def test_index_loop_only_calls_the_worker(host_c: str) -> None:
     assert found == [], f"the index loop calls {found}:\n{loop}"
 
 
-@pytest.mark.parametrize(
-    "target", ["windows-x86_64", "windows-aarch64", "windows-aarch64-msvc"]
-)
-def test_windows_uses_win32_thread_pool_without_pthreads(
-    target: str, tmp_path: Path
-) -> None:
+@pytest.mark.parametrize("target", ["windows-x86_64", "windows-aarch64", "windows-aarch64-msvc"])
+def test_windows_uses_win32_thread_pool_without_pthreads(target: str, tmp_path: Path) -> None:
     generated = _compile(target, tmp_path)
     assert "Windows/Win32Threads.h" in generated.replace("\\", "/")
     assert "ParallelPool_workLoop" in generated
@@ -169,9 +164,7 @@ def test_mobile_targets_emit_shared_thread_pool(target: str, tmp_path: Path) -> 
 
 
 @pytest.mark.parametrize("target", ["android-aarch64", "android-x86_64"])
-def test_android_host_worker_pools_and_process_threads_resolve(
-    target: str, tmp_path: Path
-) -> None:
+def test_android_host_worker_pools_and_process_threads_resolve(target: str, tmp_path: Path) -> None:
     source = """
 import Library.System.Concurrency.HostWorkerPools;
 import Library.System.Concurrency.ProcessThreads;
@@ -188,20 +181,14 @@ int main() {
     return pool != null && n >= -1 ? 0 : 1;
 }
 """
-    generated = _compile(
-        target, tmp_path, source=source, filename="android_concurrency_contract.btrc"
-    )
+    generated = _compile(target, tmp_path, source=source, filename="android_concurrency_contract.btrc")
     assert "LinuxKernel/ProcessThreads.h" in generated.replace("\\", "/")
     assert "InlineWorkerPool" in generated
 
 
-@pytest.mark.parametrize(
-    ("target", "arch"), [("windows-x64", "x86_64"), ("windows-arm64", "aarch64")]
-)
+@pytest.mark.parametrize(("target", "arch"), [("windows-x64", "x86_64"), ("windows-arm64", "aarch64")])
 @pytest.mark.parametrize("frontend", ["reference", "selfhost"])
-def test_windows_concurrency_builds_strict_c11(
-    target: str, arch: str, frontend: str, request, tmp_path: Path
-) -> None:
+def test_windows_concurrency_builds_strict_c11(target: str, arch: str, frontend: str, request, tmp_path: Path) -> None:
     zig = shutil.which("zig")
     if zig is None:
         pytest.skip("requires zig to cross-compile Windows Concurrency targets")
@@ -255,9 +242,7 @@ int main() {
     generated_text = (
         transpile_reference(program, row_label)
         if frontend == "reference"
-        else transpile_selfhost(
-            request.getfixturevalue("immutable_btrcc"), program, row_label
-        )
+        else transpile_selfhost(request.getfixturevalue("immutable_btrcc"), program, row_label)
     )
     generated = tmp_path / f"win-concurrency-{frontend}-{arch}.c"
     generated.write_text(generated_text, encoding="utf-8")

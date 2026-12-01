@@ -7,8 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.harness.process_limits import C_COMPILE_TIMEOUT
-from tests.harness.toolchains import HOST_C_COMPILERS
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, HOST_C_COMPILERS
 from tests.unit.python.reference_pipeline import emit_ownership_c
 
 LEXICAL_BLOCK_SOURCE = r"""

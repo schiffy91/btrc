@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, TOOL_TIMEOUT
 from tests.unit.python.test_first_party_wayland_window import NATIVE, PROBE, ROOT, SESSION, wayland_session_env
 from tests.unit.python.test_wayland_public_preview import build_app, empty_root_command
 

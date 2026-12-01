@@ -3,7 +3,7 @@
 The Windows rows build with zig's MinGW-w64 toolchain and the overlay in
 src/runtime/windows-posix, which builds on Linux and macOS; executing the result
 needs Windows. These helpers build a corpus program through either compiler
-exactly as the target runner does (tests/harness/target_runner.py's
+exactly as the target runner does (tests/harness/runner.py's
 ProgramBuilder, with the row's toolchain and strict flags), or a plain C
 fixture with the same flags, and publish each executable with the output it
 must produce. With BTRC_WIN32_EVIDENCE_DIR set, `publish` copies them there:
@@ -23,8 +23,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
-from tests.harness.process_limits import C_COMPILE_TIMEOUT, RUN_TIMEOUT
-from tests.harness.target_runner import (
+from tests.harness.runner import (
     STRICT_CFLAGS,
     BuildConfiguration,
     CorpusProgram,
@@ -32,6 +31,7 @@ from tests.harness.target_runner import (
     TargetEnvironment,
     TargetRows,
 )
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 OVERLAY = REPO / "src" / "runtime" / "windows-posix"

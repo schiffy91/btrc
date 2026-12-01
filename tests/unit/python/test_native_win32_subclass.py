@@ -20,7 +20,7 @@ import pytest
 
 from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
-from tests.harness.process_limits import TOOL_TIMEOUT
+from tests.harness.toolchains import TOOL_TIMEOUT
 from tests.unit.python.native_import_fixtures import zig_libc
 
 REPO = Path(__file__).resolve().parents[3]

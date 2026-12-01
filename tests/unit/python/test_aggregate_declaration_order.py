@@ -15,8 +15,7 @@ from src.compiler.python.ir.lowering.lowerer import IRLowerer
 from src.compiler.python.ir.nodes import IRCall, IRInitializerList, IRNode, IRVarDecl
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
-from tests.harness.process_limits import C_COMPILE_TIMEOUT
-from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, HOST_C_COMPILERS, requires_host_c_compiler
 
 
 def _analyze(source: str):
