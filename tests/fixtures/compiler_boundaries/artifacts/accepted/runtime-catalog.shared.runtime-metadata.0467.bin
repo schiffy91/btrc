@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":524,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":["math.h"],"name":"__btrc_gpu_inverseSqrt_Float2","provided_objects":[],"provided_types":[],"python_order":524,"realtime_effect":"safe","source_sha256":"45e5d6fed37c43cac2b19155129056fe0206f7ab529a151cddefe6051d55e467","source_size":271,"source_visible":false}

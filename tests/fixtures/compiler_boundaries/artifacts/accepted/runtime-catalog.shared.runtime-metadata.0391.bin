@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":551,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":["math.h"],"name":"__btrc_gpu_cos_float","provided_objects":[],"provided_types":[],"python_order":551,"realtime_effect":"safe","source_sha256":"89d05f3ec9b639ce21691ded86e8e258e7264562097135fbd2f9332859523f6d","source_size":112,"source_visible":false}

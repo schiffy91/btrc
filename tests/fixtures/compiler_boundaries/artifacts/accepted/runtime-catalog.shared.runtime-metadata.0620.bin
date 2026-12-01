@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":547,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":["math.h"],"name":"__btrc_gpu_sin_float","provided_objects":[],"provided_types":[],"python_order":547,"realtime_effect":"safe","source_sha256":"4501b2d554f6c29d9d39ab0e1f122522f3571960948871910802402468394d9b","source_size":112,"source_visible":false}

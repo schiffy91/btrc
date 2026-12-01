@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":265,"category":"gpu","dependencies":["__btrc_gpu_value_types","__btrc_gpu_get_Float4"],"headers":[],"name":"__btrc_gpu_swizzle2_Float4","provided_objects":[],"provided_types":[],"python_order":265,"realtime_effect":"safe","source_sha256":"463885a85132ef7a39fccc8a12b41a555fcf559b81dc0b525c92853d139a58d9","source_size":279,"source_visible":false}

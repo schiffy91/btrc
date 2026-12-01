@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":568,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":["math.h"],"name":"__btrc_gpu_atan_Float2","provided_objects":[],"provided_types":[],"python_order":568,"realtime_effect":"safe","source_sha256":"44201635efa5af58f85dc70c649da4253f8779b8ea38c239587d8055216de926","source_size":164,"source_visible":false}

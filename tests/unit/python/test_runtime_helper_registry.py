@@ -207,12 +207,7 @@ def test_manifest_dependencies_are_known_and_catalog_complete() -> None:
 
     python_names = {helper.name for helper in manifest.helpers_for("python")}
     btrc_names = {helper.name for helper in manifest.helpers_for("btrc")}
-    assert btrc_names <= python_names
-    # btrcc lowers WebGPU dispatch itself; the @gpu CPU
-    # fallback's bounds check is the one gpu helper both compilers call.
-    assert python_names - btrc_names == {helper.name for helper in manifest.helpers if helper.category == "gpu"} - {
-        "__btrc_gpu_index_check"
-    }
+    assert python_names == btrc_names
 
 
 def test_manifest_rejects_an_undeclared_helper_source_reference(tmp_path: Path) -> None:
@@ -228,7 +223,7 @@ dependencies = [
   "__btrc_arc_register_incoming",
   "__btrc_arc_validate",
   "__btrc_arc_mutation_lock","""
-    without_dependency = with_dependency.replace('  "__btrc_arc_validate",\n', "")
+    without_dependency = with_dependency.replace('  "__btrc_arc_register_incoming",\n', "")
     assert source.count(with_dependency) == 1
     manifest_path.write_text(source.replace(with_dependency, without_dependency, 1))
 
@@ -236,7 +231,7 @@ dependencies = [
         RuntimeManifestError,
         match=(
             "helper __btrc_arc_retain_edge_checked source references helpers outside "
-            "its declared dependency closure: __btrc_arc_validate"
+            "its declared dependency closure: __btrc_arc_register_incoming"
         ),
     ):
         RuntimeManifest.load(manifest_path)

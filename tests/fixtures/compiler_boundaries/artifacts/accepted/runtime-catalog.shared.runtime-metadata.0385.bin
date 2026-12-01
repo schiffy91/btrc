@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":411,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":[],"name":"__btrc_gpu_convert_UInt3_Int3","provided_objects":[],"provided_types":[],"python_order":411,"realtime_effect":"safe","source_sha256":"deba23794fd86a57efc02b8b068afcd3d459618b5a13e733d05630b3b2d5627d","source_size":203,"source_visible":false}

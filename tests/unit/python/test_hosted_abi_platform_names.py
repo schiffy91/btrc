@@ -165,7 +165,7 @@ def test_tables_are_subsets_of_platform_and_never_list_iso_c_or_runtime_names() 
 
 def test_generated_tables_equal_the_spec_rows() -> None:
     document = tomllib.loads(HOSTED_SPEC.read_text())
-    assert document["schema_version"] == 5
+    assert document["schema_version"] == 6
     families = document["platform_families"]
     assert [row["family"] for row in families] == list(FAMILIES)
     for row in families:

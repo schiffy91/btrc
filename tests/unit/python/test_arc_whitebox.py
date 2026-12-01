@@ -52,11 +52,12 @@ def test_destroy_name_non_generic():
     assert values.destroy_symbol(te) == "Plain_destroy"
 
 
-def test_cleanup_destroy_for_generic_instance_ignores_ordinary_free_method():
+def test_runtime_name_and_destroy_symbol_for_generic_instance_ignore_ordinary_free_method():
     values, _ = _owners()
-    # A mangled generic-instance name whose base class has an unrelated method.
-    mangled = next((m for m in ["btrc_Pool_int", "Pool_int"]), "Pool_int")
-    assert values.cleanup_destroy_symbol(mangled) == f"{mangled}_destroy"
+    te = TypeExpr(base="Pool", generic_args=[TypeExpr(base="int")])
+    mangled = values.runtime_name(te)
+    assert mangled == "btrc_Pool_int"
+    assert values.destroy_symbol(te) == f"{mangled}_destroy"
 
 
 def test_generic_release_never_uses_ordinary_free_method():
@@ -65,9 +66,11 @@ def test_generic_release_never_uses_ordinary_free_method():
     assert values.destroy_symbol(te) == "btrc_Pool_int_destroy"
 
 
-def test_cleanup_destroy_for_plain_class():
+def test_runtime_name_and_destroy_symbol_for_plain_class():
     values, _ = _owners()
-    assert values.cleanup_destroy_symbol("Plain") == "Plain_destroy"
+    te = TypeExpr(base="Plain", generic_args=[])
+    assert values.runtime_name(te) == "Plain"
+    assert values.destroy_symbol(te) == "Plain_destroy"
 
 
 def test_lookup_cls_info_by_mangled_name():

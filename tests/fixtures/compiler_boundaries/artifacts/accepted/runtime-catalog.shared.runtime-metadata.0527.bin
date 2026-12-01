@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":276,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":[],"name":"__btrc_gpu_mul_Int2","provided_objects":[],"provided_types":[],"python_order":276,"realtime_effect":"safe","source_sha256":"e9dab0aaa5c62f539fc18ac97ae791ad3bf3548795ed75a319946a1331421428","source_size":228,"source_visible":false}

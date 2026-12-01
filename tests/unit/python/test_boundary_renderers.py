@@ -77,6 +77,11 @@ def test_ir_renderer_serializes_every_module_field_and_nested_body() -> None:
     assert {field.name for field in fields if not field.metadata.get("ir_render", True)} == {
         "temporary_names",
         "consulted_sources",
+        "error_definitions",
+        "error_entries",
+        "archive_error_clauses",
+        "archive_entry_refs",
+        "error_effects",
         "gpu_targets",
         "gpu_runtime_targets",
         "gpu_metallib",

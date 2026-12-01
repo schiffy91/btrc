@@ -288,7 +288,11 @@ def test_generic_builtin_names_remain_shadowable(tmp_path, c_compiler):
         """
     )
 
-    assert re.search(r'print\(len\("present"\)\)', generated)
+    assert re.search(
+        r'print\(len\("present"\)\)|(__btrc_call_result_\d+) = len\("present"\).*?print\(\1\)',
+        generated,
+        re.S,
+    )
     result = _compile_and_run(tmp_path, generated, c_compiler)
     assert result.returncode == 0, result.stderr
     assert result.stdout == "custom:78\n"

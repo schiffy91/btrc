@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":440,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":[],"name":"__btrc_gpu_resize_Matrix3x3","provided_objects":[],"provided_types":[],"python_order":440,"realtime_effect":"safe","source_sha256":"4f01a2d1cf0150cf98ab01b3d33696c369be3b62ce045dbf141acf08c54320c5","source_size":544,"source_visible":false}

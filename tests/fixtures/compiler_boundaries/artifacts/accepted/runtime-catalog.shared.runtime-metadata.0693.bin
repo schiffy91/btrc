@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":583,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":["math.h"],"name":"__btrc_gpu_tanh_float","provided_objects":[],"provided_types":[],"python_order":583,"realtime_effect":"safe","source_sha256":"dc950fbd853060bd30455a04edacd9eb894578cd7b1e514307340b155637c9be","source_size":114,"source_visible":false}

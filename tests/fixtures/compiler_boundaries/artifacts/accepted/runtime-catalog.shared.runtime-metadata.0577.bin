@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":648,"category":"gpu","dependencies":["__btrc_error_raise"],"error_effect":["raise"],"headers":[],"name":"__btrc_gpu_require_element_size","provided_objects":[],"provided_types":[],"python_order":648,"source_sha256":"1af32a47a01210402f60151c59e1f0bec72fdc2909f51d8207ca29b4ced5a6f1","source_size":301,"source_visible":false}

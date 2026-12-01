@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":329,"category":"gpu","dependencies":["__btrc_gpu_value_types","__btrc_gpu_get_Int4"],"headers":[],"name":"__btrc_gpu_swizzle2_Int4","provided_objects":[],"provided_types":[],"python_order":329,"realtime_effect":"safe","source_sha256":"a6ac064277fa7f939f159eb05390148214638a7aec9bd3e68db05cf40e055c51","source_size":267,"source_visible":false}

@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":564,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":["math.h"],"name":"__btrc_gpu_acos_Float2","provided_objects":[],"provided_types":[],"python_order":564,"realtime_effect":"safe","source_sha256":"39bbb99052816727e0939d9eb5904e8c0cdb173bd48f23a410298ca2ed8a52cb","source_size":164,"source_visible":false}

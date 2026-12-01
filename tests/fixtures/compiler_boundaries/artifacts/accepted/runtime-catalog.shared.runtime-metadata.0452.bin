@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":518,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":["math.h"],"name":"__btrc_gpu_fract_Float4","provided_objects":[],"provided_types":[],"python_order":518,"realtime_effect":"safe","source_sha256":"5f215b9f8131e30b91809efa903ae905dc19afc803264515fa735c5c50356616","source_size":427,"source_visible":false}

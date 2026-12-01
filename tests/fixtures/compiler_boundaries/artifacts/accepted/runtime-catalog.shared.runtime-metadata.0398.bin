@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":611,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":[],"name":"__btrc_gpu_countOneBits_Int4","provided_objects":[],"provided_types":[],"python_order":611,"realtime_effect":"safe","source_sha256":"2854fc8f644d85e87c4d4fb778c2b7c277cd310d4a5f6fd8a5c9256a7d25ddc7","source_size":950,"source_visible":false}

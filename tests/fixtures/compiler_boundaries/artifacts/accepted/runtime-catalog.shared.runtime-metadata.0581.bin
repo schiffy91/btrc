@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":619,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":[],"name":"__btrc_gpu_reverseBits_Int4","provided_objects":[],"provided_types":[],"python_order":619,"realtime_effect":"safe","source_sha256":"fe11823710c7627e07b6dccd7baae5b0c56ac99494d5a60b45548359e9335590","source_size":1125,"source_visible":false}

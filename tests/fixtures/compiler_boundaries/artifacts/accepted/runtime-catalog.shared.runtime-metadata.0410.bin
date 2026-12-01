@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":625,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":["math.h"],"name":"__btrc_gpu_distance_float","provided_objects":[],"provided_types":[],"python_order":625,"realtime_effect":"safe","source_sha256":"c9aed422fc9f0ff31e137f7353e62474be1f712ee57ee9e6612114bd0f2a19b5","source_size":127,"source_visible":false}

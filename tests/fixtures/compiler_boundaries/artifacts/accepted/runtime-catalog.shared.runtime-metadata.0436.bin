@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":531,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":["math.h"],"name":"__btrc_gpu_exp2_float","provided_objects":[],"provided_types":[],"python_order":531,"realtime_effect":"safe","source_sha256":"da259e0229d029354737026c64cc31893b7aa9d29e4bd203ebb729bd44c3442f","source_size":114,"source_visible":false}

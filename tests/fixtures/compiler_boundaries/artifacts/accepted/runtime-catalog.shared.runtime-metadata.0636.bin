@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":436,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":[],"name":"__btrc_gpu_splat_Matrix4x4","provided_objects":[],"provided_types":[],"python_order":436,"realtime_effect":"safe","source_sha256":"25ef3f6bafa91330b9638223600e88d560a0866b59e56358bab0df8b6e58886a","source_size":655,"source_visible":false}

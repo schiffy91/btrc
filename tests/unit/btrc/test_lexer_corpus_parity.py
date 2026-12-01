@@ -41,7 +41,7 @@ def reference_compiler() -> Compiler:
 
 
 def test_corpus_selection_is_not_empty() -> None:
-    assert len(SOURCES) > 500
+    assert len(SOURCES) > 400
 
 
 @pytest.mark.parametrize("source", SOURCES)

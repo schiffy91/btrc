@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":271,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":[],"name":"__btrc_gpu_concat211_Float4","provided_objects":[],"provided_types":[],"python_order":271,"realtime_effect":"safe","source_sha256":"5f8b8c5ab09ebdc9bf1633665c0a92de03c53793cb1e91d25eefa7acddf1fa58","source_size":212,"source_visible":false}

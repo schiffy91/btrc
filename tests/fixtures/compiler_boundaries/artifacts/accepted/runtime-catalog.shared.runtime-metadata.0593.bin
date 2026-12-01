@@ -1,0 +1,1 @@
+{"asset":"gpu.c","btrc_order":590,"category":"gpu","dependencies":["__btrc_gpu_value_types"],"headers":["math.h"],"name":"__btrc_gpu_saturate_Float4","provided_objects":[],"provided_types":[],"python_order":590,"realtime_effect":"safe","source_sha256":"19c525eda01a7383b0bed3735070452718761e71a1fbc504557bfd5f9bfe175e","source_size":298,"source_visible":false}
