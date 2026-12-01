@@ -2,7 +2,5 @@ import Library.System.FileSystem.FileSystemTypes;
 import Library.System.FileSystem.FileSystemHandles;
 
 class PlatformAppDirectoriesProvider {
-	class NativeAppDirResolve resolveAndroid(int maximumBytes) {
-		return NativeAppDirResolve.Err(FileSystemError(FS_UNSUPPORTED, "resolve application directories", "", 0, "Android application directories are unavailable on this platform."));
-	}
+	class NativeAppDirResolve resolveAndroid(int maximumBytes) { return NativeAppDirResolve.Err(FileSystemError(FS_UNSUPPORTED, "resolve application directories", "", 0, "Android application directories are unavailable on this platform.")); }
 }

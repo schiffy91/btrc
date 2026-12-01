@@ -43,6 +43,7 @@
 //! context. Opening a microphone requires the RECORD_AUDIO runtime permission.
 //! @platform android partial AAudio requires API level 26. A device can deny
 //! an exclusive stream or lack an input until a microphone is available.
+//! @platform web unsupported WebAssembly browser builds have no native audio device provider in this package.
 
 import Library.Media.Audio.AudioDevice;
 

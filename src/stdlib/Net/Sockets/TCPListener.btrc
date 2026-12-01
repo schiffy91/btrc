@@ -4,6 +4,8 @@
 //! `accept` waits at most its timeout and returns null when no connection
 //! arrived. One provider uses BSD sockets on Linux, macOS, iOS and Android,
 //! another Winsock on Windows.
+//!
+//! @platform web unsupported Browsers cannot bind or listen on raw TCP sockets.
 
 import Library.Core.Time.Timer;
 import Library.Net.Sockets.IPv4Address;

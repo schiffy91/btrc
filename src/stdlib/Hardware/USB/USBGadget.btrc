@@ -34,6 +34,7 @@
 //! driver. Windows has no user-mode API to publish gadget descriptors.
 //! @platform android unsupported Android reserves gadget configuration for the
 //! system USB service. An app cannot publish its own USB function.
+//! @platform web unsupported Browsers cannot configure host USB gadget controllers.
 //!
 //! @example Waiting for a host to configure the device
 //! ```btrc no-run

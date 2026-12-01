@@ -1,6 +1,8 @@
 //! A conversation with a child process: the caller writes to its standard
 //! input and reads its standard output while it runs.
 //!
+//! @platform web unsupported Browsers cannot spawn OS child processes or OS pipes.
+//!
 //! @example
 //!     import Library.Core.Time.Timer;
 //!     import Library.System.Process.PipeProcess;

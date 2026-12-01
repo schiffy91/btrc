@@ -19,6 +19,7 @@
 //! @platform android unsupported App BluetoothSocket L2CAP channels use LE
 //! credit-based transport. Classic PSMs are reserved for the system stack.
 //! @platform ios unsupported Core Bluetooth provides LE channels only.
+//! @platform web unsupported Browsers do not expose Classic Bluetooth L2CAP sockets.
 //!
 //! @example Connecting to a peer's service
 //! ```btrc no-run

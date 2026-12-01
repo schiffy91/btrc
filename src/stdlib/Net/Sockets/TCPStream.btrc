@@ -10,6 +10,8 @@
 //!
 //! One provider uses BSD sockets on Linux, macOS, iOS and Android, another
 //! Winsock on Windows.
+//!
+//! @platform web unsupported Browsers do not expose raw TCP stream sockets.
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;

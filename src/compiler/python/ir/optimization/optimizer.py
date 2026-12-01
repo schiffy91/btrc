@@ -174,6 +174,8 @@ class IROptimizer:
         ArcElisionPass(self._module).run()
         self._delete_unneeded_program_boundaries()
         if self._dce:
+            self._prune_program_reachability()
+            self._prune_gpu_entries()
             helpers = self._live_helpers(self._rematerialized_helpers())
             self._prune_declarations(helpers)
             self._prune_unused_gpu_includes()

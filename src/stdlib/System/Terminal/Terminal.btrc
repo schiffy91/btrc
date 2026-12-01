@@ -8,6 +8,8 @@
 //! Input redirected from a file or a pipe is read the same bounded way on
 //! both. Every read blocks until its line or key arrives or input ends.
 //!
+//! @platform web unsupported Browsers have no OS pseudoterminal or raw TTY control.
+//!
 //! @example
 //!     import Library.System.Terminal;
 //!

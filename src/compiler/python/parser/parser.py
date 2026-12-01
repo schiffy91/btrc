@@ -1139,9 +1139,11 @@ class Parser:
         tok = self._peek()
         nxt = self._peek(1)
         if tok.type == TokenKind.INT_LIT:
-            return nxt.type in self._GENERIC_EXPR_INFIX or (
-                nxt.type == TokenKind.STAR and self._peek(2).type in self._GENERIC_EXPR_STAR_RHS
-            ) or nxt.type == TokenKind.QUESTION
+            return (
+                nxt.type in self._GENERIC_EXPR_INFIX
+                or (nxt.type == TokenKind.STAR and self._peek(2).type in self._GENERIC_EXPR_STAR_RHS)
+                or nxt.type == TokenKind.QUESTION
+            )
         if tok.type in self._GENERIC_EXPR_PREFIX:
             return True
         if tok.type == TokenKind.LPAREN and not self._is_tuple_type_start():

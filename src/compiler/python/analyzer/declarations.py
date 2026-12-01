@@ -606,9 +606,7 @@ class HierarchyValidator:
                     )
                     return
                 resolved_return = (
-                    self._signature_types.canonical(impl_get.return_type)
-                    if impl_get.return_type is not None
-                    else None
+                    self._signature_types.canonical(impl_get.return_type) if impl_get.return_type is not None else None
                 )
                 if resolved_return is None or (
                     resolved_return.base == "void"
@@ -1591,9 +1589,14 @@ class DeclarationRegistry:
         policy.validate_generic_parameter_names(
             declaration.generic_params, f"interface '{declaration.name}'", declaration.line, declaration.col
         )
-        iface_val_params = self._collect_value_generic_params(declaration.generic_value_params, f"interface '{declaration.name}'")
+        iface_val_params = self._collect_value_generic_params(
+            declaration.generic_value_params, f"interface '{declaration.name}'"
+        )
         info = InterfaceInfo(
-            name=declaration.name, parent=declaration.parent, generic_params=declaration.generic_params, generic_value_params=iface_val_params
+            name=declaration.name,
+            parent=declaration.parent,
+            generic_params=declaration.generic_params,
+            generic_value_params=iface_val_params,
         )
         for method in declaration.methods:
             policy.validate_name(
@@ -1635,7 +1638,9 @@ class DeclarationRegistry:
         policy.validate_generic_parameter_names(
             declaration.generic_params, f"class '{declaration.name}'", declaration.line, declaration.col
         )
-        cls_val_params = self._collect_value_generic_params(declaration.generic_value_params, f"class '{declaration.name}'")
+        cls_val_params = self._collect_value_generic_params(
+            declaration.generic_value_params, f"class '{declaration.name}'"
+        )
         info = ClassInfo(
             name=declaration.name,
             native_language=declaration.source_file.language

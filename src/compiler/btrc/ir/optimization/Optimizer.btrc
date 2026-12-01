@@ -101,6 +101,7 @@ class IROptimizer {
 		ArcElisionPass(module).run();
 		self.deleteUnneededProgramBoundaries(module, CycleReturnBoundaryLowerer().releasesCyclableValues(module));
 		if (eliminateDeadCode) {
+			self.eliminateUnreachable(module, true);
 			self.eliminateDeadDeclarations(module);
 			self.pruneUnusedGpuIncludes(module);
 		}

@@ -56,6 +56,7 @@
 //! @platform android unsupported No provider: the Linux transport is
 //! selected only for Linux, and Android runs no D-Bus bus for apps.
 //! `DBusAddress` and `DBusMessage` work.
+//! @platform web unsupported Browsers have no D-Bus session or system message bus.
 
 import Library.Core.Text.Strings;
 import Library.Interop.DBus.DBusAddress;

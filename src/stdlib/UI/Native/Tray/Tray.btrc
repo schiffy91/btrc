@@ -2,6 +2,7 @@
 //!
 //! @platform ios unsupported The package has no iOS status-item provider.
 //! @platform android unsupported The package has no Android notification-area provider.
+//! @platform web unsupported Browsers have no desktop system tray or status bar API.
 
 /* btrc standard library — Tray
  *

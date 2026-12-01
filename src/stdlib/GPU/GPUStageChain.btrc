@@ -127,9 +127,7 @@ class GPUStageChain {
 	}
 
 	/// Creates a 2D pointwise image stage chain. Pass null for device when executing CPU-only chains.
-	class GPUStageChain image(GPUDevice? device, GPUTextureFormat intermediateFormat = GPU_FORMAT_RGBA16_FLOAT) {
-		return GPUStageChain(device, true, intermediateFormat, 16);
-	}
+	class GPUStageChain image(GPUDevice? device, GPUTextureFormat intermediateFormat = GPU_FORMAT_RGBA16_FLOAT) { return GPUStageChain(device, true, intermediateFormat, 16); }
 
 	/// Creates a 1D element stage chain. Pass null for device when executing CPU-only chains.
 	class GPUStageChain elements(GPUDevice? device, int elementBytes = 4) {
@@ -263,20 +261,7 @@ class GPUStageChain {
 					args[k] = st.toArguments();
 				}
 				BtrcGpuError err = GPUDriver.noError();
-				bool ok = btrc_gpu_batch_dispatch_fused(
-					batch.driverBatch(),
-					(uint32_t)n,
-					(const BtrcGpuShaderDescriptor**)stages,
-					args,
-					curIn,
-					curOut,
-					null,
-					null,
-					(uint32_t)width,
-					(uint32_t)height,
-					16u,
-					&err
-				);
+				bool ok = btrc_gpu_batch_dispatch_fused(batch.driverBatch(), (uint32_t)n, (const BtrcGpuShaderDescriptor**)stages, args, curIn, curOut, null, null, (uint32_t)width, (uint32_t)height, 16u, &err);
 				if (!ok) { throw GPUDriver.describe(err); }
 			} else {
 				BtrcGpuArguments ca = first.toArguments();
@@ -323,20 +308,7 @@ class GPUStageChain {
 					args[k] = st.toArguments();
 				}
 				BtrcGpuError err = GPUDriver.noError();
-				bool ok = btrc_gpu_batch_dispatch_fused(
-					batch.driverBatch(),
-					(uint32_t)n,
-					(const BtrcGpuShaderDescriptor**)stages,
-					args,
-					null,
-					null,
-					curIn,
-					curOut,
-					(uint32_t)count,
-					1u,
-					(uint32_t)self._elementBytes,
-					&err
-				);
+				bool ok = btrc_gpu_batch_dispatch_fused(batch.driverBatch(), (uint32_t)n, (const BtrcGpuShaderDescriptor**)stages, args, null, null, curIn, curOut, (uint32_t)count, 1u, (uint32_t)self._elementBytes, &err);
 				if (!ok) { throw GPUDriver.describe(err); }
 			} else {
 				BtrcGpuArguments ca = first.toArguments();
@@ -383,16 +355,7 @@ class GPUStageChain {
 		}
 		for (int i = 0; i < needed; i++) { inBuf[i] = srcPixels.get(i); }
 		BtrcGpuError err = GPUDriver.noError();
-		bool ok = btrc_gpu_stage_chain_execute_cpu_float4(
-			(uint32_t)self._steps.length,
-			(const BtrcGpuShaderDescriptor**)stages,
-			args,
-			inBuf,
-			outBuf,
-			(uint32_t)width,
-			(uint32_t)height,
-			&err
-		);
+		bool ok = btrc_gpu_stage_chain_execute_cpu_float4((uint32_t)self._steps.length, (const BtrcGpuShaderDescriptor**)stages, args, inBuf, outBuf, (uint32_t)width, (uint32_t)height, &err);
 		if (ok) {
 			for (int i = 0; i < needed; i++) { dstPixels.set(i, outBuf[i]); }
 		}
@@ -434,16 +397,7 @@ class GPUStageChain {
 		}
 		for (int i = 0; i < count; i++) { inBuf[i] = srcElements.get(i); }
 		BtrcGpuError err = GPUDriver.noError();
-		bool ok = btrc_gpu_stage_chain_execute_cpu_elements(
-			(uint32_t)self._steps.length,
-			(const BtrcGpuShaderDescriptor**)stages,
-			args,
-			inBuf,
-			outBuf,
-			(uint32_t)count,
-			4u,
-			&err
-		);
+		bool ok = btrc_gpu_stage_chain_execute_cpu_elements((uint32_t)self._steps.length, (const BtrcGpuShaderDescriptor**)stages, args, inBuf, outBuf, (uint32_t)count, 4u, &err);
 		if (ok) {
 			for (int i = 0; i < count; i++) { dstElements.set(i, outBuf[i]); }
 		}

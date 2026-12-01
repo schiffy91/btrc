@@ -8,19 +8,13 @@ class FixedArray<T, const int N> {
 	public FixedArray() {}
 
 	/// Returns the compile-time length `N` of the array.
-	public int length() {
-		return N;
-	}
+	public int length() { return N; }
 
 	/// Returns the element stored at `index`.
-	public T get(int index) {
-		return self.data[index];
-	}
+	public T get(int index) { return self.data[index]; }
 
 	/// Replaces the element stored at `index` with `value`.
-	public void set(int index, T value) {
-		self.data[index] = value;
-	}
+	public void set(int index, T value) { self.data[index] = value; }
 
 	/// Assigns `value` to every element in the array.
 	public void fill(T value) {

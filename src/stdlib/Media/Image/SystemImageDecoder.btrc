@@ -6,6 +6,8 @@
 //! differ in the formats they add and in how colour reaches the 8-bit sRGB
 //! result; `SystemImageDecoder.decode` lists the differences. On macOS and iOS
 //! importing this module links ImageIO, CoreGraphics and CoreFoundation.
+//!
+//! @platform web unsupported WebAssembly browser builds have no OS image decoder provider in this package.
 
 import Library.Media.Image.EncodedImage;
 

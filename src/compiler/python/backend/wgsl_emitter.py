@@ -502,7 +502,14 @@ class WgslEmitter:
                 pname = self._claim(self._taken, slot.name)
                 self._params.append(pname)
                 parameters.append(pname + ": " + self._type_name(slot.type))
-            head = "fn " + entry.symbol + "(" + ", ".join(parameters) + ") -> " + self._type_name(self._function.return_type)
+            head = (
+                "fn "
+                + entry.symbol
+                + "("
+                + ", ".join(parameters)
+                + ") -> "
+                + self._type_name(self._function.return_type)
+            )
             self._line(head + " {")
             return
         if entry.stage is IRGpuStage.COMPUTE:

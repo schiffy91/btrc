@@ -1342,9 +1342,7 @@ class RealtimeAnalyzer {
 
 	/* A record names a callable its unchanged declaration no longer has:
 	 * the record key did not capture something it should have. */
-	private void replayMismatch(Node declaration) {
-		throw f"internal compiler error: realtime record does not match its declaration at {declaration.line}:{declaration.col}";
-	}
+	private void replayMismatch(Node declaration) { throw f"internal compiler error: realtime record does not match its declaration at {declaration.line}:{declaration.col}"; }
 
 	private ValidationJournal? beginJournal(Node declaration) {
 		IValidationRecords? records = self.records;

@@ -101,7 +101,6 @@ class MPSCQueues {
 		queue->capacity = capacity;
 		queue->ringSize = ringSize;
 		queue->ringMask = ringSize - 1u;
-
 		for (uint i = 0u; i < ringSize; i++) {
 			if (i < capacity) {
 				queue->freeSlots[i] = i;
@@ -149,7 +148,6 @@ class MPSCQueues {
 		if (!gotSlot) { return MPSC_PUSH_CONTENDED; }
 
 		SPSCQueues.copyBytes(queue->values + (size_t)claimedSlot * queue->valueSize, (const unsigned char*)value, queue->valueSize);
-
 		uint readyPos = queue->cursors[MPSC_READY_ENQUEUE].fetchAdd(1u, MemoryOrder.RELAXED);
 		uint readyCell = readyPos & mask;
 		queue->readySlots[readyCell] = claimedSlot;
@@ -158,9 +156,7 @@ class MPSCQueues {
 	}
 
 	/// Realtime boolean wrapper over `tryPushBorrowedStatus`.
-	class @realtime bool tryPushBorrowed(struct MPSCQueueStorage* queue, const void* value) {
-		return MPSCQueues.tryPushBorrowedStatus(queue, value) == MPSC_PUSH_OK;
-	}
+	class @realtime bool tryPushBorrowed(struct MPSCQueueStorage* queue, const void* value) { return MPSCQueues.tryPushBorrowedStatus(queue, value) == MPSC_PUSH_OK; }
 
 	/// Wait-free single-consumer pop usable from `@realtime` callbacks.
 	class @realtime bool tryPopBorrowed(struct MPSCQueueStorage* queue, void* output) {
@@ -175,7 +171,6 @@ class MPSCQueues {
 		SPSCQueues.copyBytes((unsigned char*)output, queue->values + (size_t)slot * queue->valueSize, queue->valueSize);
 		queue->readySeqs[cell].store(pos + ringSize, MemoryOrder.RELEASE);
 		queue->cursors[MPSC_READY_DEQUEUE].store(pos + 1u, MemoryOrder.RELAXED);
-
 		uint freePos = queue->cursors[MPSC_FREE_ENQUEUE].load(MemoryOrder.RELAXED);
 		uint freeCell = freePos & mask;
 		queue->freeSlots[freeCell] = slot;

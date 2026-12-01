@@ -4,6 +4,8 @@
 //! Every wait is bounded by a deadline counted in whole seconds. A handle is
 //! a file descriptor on the Unix systems and a token of the Windows socket
 //! registry on Windows; see `SocketPrimitives`.
+//!
+//! @platform web unsupported Browsers do not expose raw TCP sockets for direct HTTP framing.
 import Library.Core.Bytes;
 import Library.Core.Time.Timer;
 import Library.Net.HTTP.HTTPFraming;

@@ -21,6 +21,7 @@
 //! driver. An app cannot claim an interface owned by a different function driver.
 //! @platform android partial UsbManager opens devices with user permission on
 //! hardware that supports USB host mode. Android has no public USB/IP controller.
+//! @platform web unsupported Browsers do not expose native OS USB host device handles.
 //!
 //! @example
 //!     import Library.Core.Bytes;

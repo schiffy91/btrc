@@ -6,13 +6,9 @@ import Library.GPU.GPUStageChain;
 	return Float4(color.x * scale, color.y * scale, color.z * scale, color.w);
 }
 
-@gpu stage Float4 biasStage(PixelCoordinate p, Float4 color, float bias) {
-	return Float4(color.x + bias, color.y + bias, color.z + bias, color.w);
-}
+@gpu stage Float4 biasStage(PixelCoordinate p, Float4 color, float bias) { return Float4(color.x + bias, color.y + bias, color.z + bias, color.w); }
 
-@gpu stage Float4 clampStage(PixelCoordinate p, Float4 color, float hi) {
-	return Float4(min(color.x, hi), min(color.y, hi), min(color.z, hi), color.w);
-}
+@gpu stage Float4 clampStage(PixelCoordinate p, Float4 color, float hi) { return Float4(min(color.x, hi), min(color.y, hi), min(color.z, hi), color.w); }
 
 int main() {
 	var chain = GPUStageChain.image(null);
@@ -26,9 +22,6 @@ int main() {
 	Array<float> dst = new Array<float>(8);
 
 	chain.executeCpuFloat(src, 2, 1, dst);
-	printf("seg=%d p0=%.2f %.2f %.2f %.2f p1=%.2f %.2f %.2f %.2f\n",
-		chain.segmentCount(),
-		dst.get(0), dst.get(1), dst.get(2), dst.get(3),
-		dst.get(4), dst.get(5), dst.get(6), dst.get(7));
+	printf("seg=%d p0=%.2f %.2f %.2f %.2f p1=%.2f %.2f %.2f %.2f\n", chain.segmentCount(), dst.get(0), dst.get(1), dst.get(2), dst.get(3), dst.get(4), dst.get(5), dst.get(6), dst.get(7));
 	return 0;
 }

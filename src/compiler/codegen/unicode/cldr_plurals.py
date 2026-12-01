@@ -19,9 +19,7 @@ CATEGORY_ORDER = ("zero", "one", "two", "few", "many", "other")
 CATEGORY_INDEX = {name: idx for idx, name in enumerate(CATEGORY_ORDER)}
 OPERAND_INDEX = {"n": 0, "i": 1, "v": 2, "w": 3, "f": 4, "t": 5, "c": 6, "e": 6}
 
-RELATION_RE = re.compile(
-    r"^(?P<op>[nivwftce])(?:\s*%\s*(?P<mod>\d+))?\s*(?P<cmp>=|!=)\s*(?P<ranges>.+)$"
-)
+RELATION_RE = re.compile(r"^(?P<op>[nivwftce])(?:\s*%\s*(?P<mod>\d+))?\s*(?P<cmp>=|!=)\s*(?P<ranges>.+)$")
 
 
 def parse_range_token(tok: str) -> tuple[int, int]:
@@ -65,7 +63,7 @@ def extract_samples(rule_text: str) -> list[str]:
         idx = rule_text.find(marker)
         if idx < 0:
             continue
-        rest = rule_text[idx + len(marker):]
+        rest = rule_text[idx + len(marker) :]
         for next_m in ("@integer", "@decimal"):
             if next_m != marker and next_m in rest:
                 rest = rest.split(next_m, 1)[0]
@@ -230,7 +228,10 @@ def generate(cldr_dir: Path, header_out: Path, vectors_out: Path | None = None) 
 def main(argv: list[str] | None = None) -> int:
     args = argv if argv is not None else sys.argv[1:]
     if not args:
-        print("Usage: python3 -m src.compiler.codegen.unicode.cldr_plurals <cldr-json-dir> [header_out] [vectors_out]", file=sys.stderr)
+        print(
+            "Usage: python3 -m src.compiler.codegen.unicode.cldr_plurals <cldr-json-dir> [header_out] [vectors_out]",
+            file=sys.stderr,
+        )
         return 2
     cldr_dir = Path(args[0])
     header_out = Path(args[1]) if len(args) > 1 else Path("src/stdlib/Core/Text/Unicode/PluralData.h")

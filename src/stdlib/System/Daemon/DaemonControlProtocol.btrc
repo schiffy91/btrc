@@ -8,6 +8,8 @@
 //! The waits poll every 20 milliseconds and block the calling thread.
 //! Applications use `DaemonController`; this module is exported beneath it.
 //!
+//! @platform web unsupported Browsers have no local daemon control sockets or supervision pipes.
+//!
 //! @example
 //!     import Library.System.Daemon.DaemonControl;
 //!     import Library.System.Daemon.DaemonControlFiles;

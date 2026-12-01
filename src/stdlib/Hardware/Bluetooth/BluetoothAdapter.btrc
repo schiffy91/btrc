@@ -20,6 +20,7 @@
 //! @platform android partial BluetoothAdapter reports state, name and bonds.
 //! Android 12+ requires runtime BLUETOOTH_CONNECT permission for these queries.
 //! Discoverability requires the system activity and user consent.
+//! @platform web unsupported Browsers do not expose native Bluetooth radio management through C APIs.
 //!
 //! @example Letting devices pair for two minutes
 //! ```btrc no-run

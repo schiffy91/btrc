@@ -549,9 +549,7 @@ class GpuAnalyzer:
         "matrices, fixed arrays and GPU structs"
     )
 
-    def __init__(
-        self, session: AnalysisSession, index: DeclarationIndex, types: GpuTypeQueries | None = None
-    ) -> None:
+    def __init__(self, session: AnalysisSession, index: DeclarationIndex, types: GpuTypeQueries | None = None) -> None:
         self.session = session
         self.index = index
         self.catalog = GpuCatalog.shared()

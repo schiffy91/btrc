@@ -53,7 +53,9 @@ class MacOSProgressIndicator implements IProgressIndicator, IMacOSView {
 	public void cancelPointerCapture() { self._view.cancelPointerCapture(); }
 
 	public void setVisible(bool visible) { self._view.setVisible(visible); }
+
 	public void setCursor(ViewCursorKind kind) { self._view.setCursor(kind); }
+
 	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
 
 	public CallbackCancellation pollClose() { return self._view.pollClose(); }

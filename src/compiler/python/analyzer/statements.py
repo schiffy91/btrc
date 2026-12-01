@@ -671,7 +671,9 @@ class StatementAnalyzer:
         if canonical and canonical.is_array and (canonical.array_size is not None):
             element = self.types.strip_outer_storage(canonical, array=True)
             potentially_managed = element.base in set(class_decl.generic_params) and not class_decl.generic_value_params
-            if (self.ownership.is_managed_result_type(element) and not class_decl.generic_value_params) or potentially_managed:
+            if (
+                self.ownership.is_managed_result_type(element) and not class_decl.generic_value_params
+            ) or potentially_managed:
                 self.session.error(
                     f"{subject} cannot contain managed elements without elementwise ownership support",
                     field.line,
@@ -1962,7 +1964,9 @@ class StatementAnalyzer:
         if self.session.current_class is not None and self.session.current_class.generic_value_params:
             self._declare_value_generic_params(self.session.current_class.generic_value_params)
         if method.generic_value_params:
-            self._declare_value_generic_params({gp.name: gp.value_type for gp in method.generic_value_params if gp.value_type is not None})
+            self._declare_value_generic_params(
+                {gp.name: gp.value_type for gp in method.generic_value_params if gp.value_type is not None}
+            )
         if method.access != "class":
             self_type = self.types.current_self_type()
             self.session.scope.define("self", SymbolInfo("self", self_type, "param"))

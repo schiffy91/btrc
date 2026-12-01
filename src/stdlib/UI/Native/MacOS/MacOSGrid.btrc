@@ -211,7 +211,9 @@ class MacOSGrid implements IGrid, IMacOSView {
 	public void cancelPointerCapture() { self._container.cancelPointerCapture(); }
 
 	public void setVisible(bool visible) { self._container.setVisible(visible); }
+
 	public void setCursor(ViewCursorKind kind) { self._container.setCursor(kind); }
+
 	public bool setPixelCursor(CursorImage? image) { return self._container.setPixelCursor(image); }
 
 	public int columnCount() { self.nativeView(); return self._layout.columnCount(); }

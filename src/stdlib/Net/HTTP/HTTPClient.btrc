@@ -5,6 +5,8 @@
 //! performs the request on each system. A 3xx response is returned as it is,
 //! and no cookies are sent or kept. The calling thread blocks for the whole
 //! request, which one timeout bounds.
+//!
+//! @platform web unsupported WebAssembly browser builds do not bind a native socket or OS HTTP transport provider.
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 import Library.Net.HTTP.HTTPExchange;

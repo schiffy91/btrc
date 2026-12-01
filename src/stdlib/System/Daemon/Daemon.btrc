@@ -25,6 +25,8 @@
 //! ends the whole job. It runs as the launching user and registers no Windows
 //! service.
 //!
+//! @platform web unsupported Browsers cannot launch or supervise background OS daemons.
+//!
 //! @example Starting, checking and stopping a service
 //! ```btrc no-run
 //! import Library.System.Daemon;

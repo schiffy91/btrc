@@ -9,6 +9,7 @@
 //!
 //! @platform android full Counts `/proc/self/task` entries identically to
 //! Linux, returning `-1` if `/proc` is unreadable.
+//! @platform web unsupported Browsers do not expose OS process thread counts.
 
 /// The running process's thread count.
 ///

@@ -1,15 +1,13 @@
 //! One-shot SHA-256 through the platform's own implementation where the
 //! package has one.
 //!
-//! On macOS and iOS, `NativeSHA256` calls CommonCrypto's `CC_SHA256`. On Linux
-//! and Windows it runs the portable btrc `SHA256`. Both give the same digest
-//! for the same input. Import this module only when you want the platform's
-//! code; `SHA256` is the same everywhere and also hashes incrementally.
+//! On macOS and iOS, `NativeSHA256` calls CommonCrypto's `CC_SHA256`. On Linux,
+//! Windows, and Android it runs the portable btrc `SHA256`. Both give the same
+//! digest for the same input. Import this module only when you want the
+//! platform's code; `SHA256` is the same everywhere and also hashes incrementally.
 //!
-//! @platform android unsupported No provider selects Android: the package's
-//! manifest lists the portable fallback for Linux and Windows only. Use
-//! `SHA256.digest` and `SHA256.digestBytes`, which give the same digests on
-//! every platform.
+//! @platform web unsupported No provider selects web. Use `SHA256.digest` and
+//! `SHA256.digestBytes`, which give the same digests on every platform.
 //!
 //! @example
 //!     import Library.Core.Bytes;

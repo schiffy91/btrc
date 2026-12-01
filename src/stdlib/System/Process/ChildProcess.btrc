@@ -11,6 +11,8 @@
 //! they become ready and feeds stdin from memory, so no pipe can fill up and
 //! stall the child.
 //!
+//! @platform web unsupported Browsers cannot spawn OS child processes.
+//!
 //! @example
 //!     import Library.System.Process.ChildProcess;
 //!     import Library.System.Process.Command;

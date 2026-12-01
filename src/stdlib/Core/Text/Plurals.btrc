@@ -42,15 +42,7 @@ class PluralOperands {
 	private uint exponent;
 	private bool hasNonZeroFraction;
 
-	private PluralOperands(
-		unsigned long long integerPart,
-		unsigned long long fracVisible,
-		unsigned long long fracNoZero,
-		uint fracVisibleDigits,
-		uint fracNoZeroDigits,
-		uint exponent,
-		bool hasNonZeroFraction
-	) {
+	private PluralOperands(unsigned long long integerPart, unsigned long long fracVisible, unsigned long long fracNoZero, uint fracVisibleDigits, uint fracNoZeroDigits, uint exponent, bool hasNonZeroFraction) {
 		self.integerPart = integerPart;
 		self.fracVisible = fracVisible;
 		self.fracNoZero = fracNoZero;
@@ -60,9 +52,7 @@ class PluralOperands {
 		self.hasNonZeroFraction = hasNonZeroFraction;
 	}
 
-	private class bool isAsciiDigit(char ch) {
-		return ch >= '0' && ch <= '9';
-	}
+	private class bool isAsciiDigit(char ch) { return ch >= '0' && ch <= '9'; }
 
 	private class char shiftedIntDigit(string literal, int intStart, int intLen, int fracStart, int fracLen, int index) {
 		if (index < intLen) { return literal[intStart + index]; }
@@ -91,7 +81,6 @@ class PluralOperands {
 		int intStart = pos;
 		while (pos < len && PluralOperands.isAsciiDigit(literal[pos])) { pos++; }
 		int intLen = pos - intStart;
-
 		int fracStart = pos;
 		int fracLen = 0;
 		if (pos < len && literal[pos] == '.') {
@@ -167,15 +156,7 @@ class PluralOperands {
 			}
 		}
 
-		return PluralOperands(
-			intVal,
-			fVal,
-			tVal,
-			(uint)remFracLen,
-			(uint)trimmedFracLen,
-			compactExp,
-			hasNonZeroFrac
-		);
+		return PluralOperands(intVal, fVal, tVal, (uint)remFracLen, (uint)trimmedFracLen, compactExp, hasNonZeroFrac);
 	}
 
 	private class int lookupExactRuleSet(string tag, PluralKind kind) {
@@ -184,273 +165,273 @@ class PluralOperands {
 		switch (tag[0]) {
 			case 'a':
 				if (tag == "af") { return ord ? 0 : 1; }
-				if (tag == "ak") { return ord ? 0 : 2; }
-				if (tag == "am") { return ord ? 0 : 3; }
-				if (tag == "an") { return ord ? 0 : 1; }
-				if (tag == "ar") { return ord ? 0 : 4; }
-				if (tag == "ars") { return ord ? 0 : 4; }
-				if (tag == "as") { return ord ? 5 : 3; }
-				if (tag == "asa") { return ord ? 0 : 1; }
-				if (tag == "ast") { return ord ? 0 : 6; }
-				if (tag == "az") { return ord ? 7 : 1; }
-				return -1;
+			if (tag == "ak") { return ord ? 0 : 2; }
+			if (tag == "am") { return ord ? 0 : 3; }
+			if (tag == "an") { return ord ? 0 : 1; }
+			if (tag == "ar") { return ord ? 0 : 4; }
+			if (tag == "ars") { return ord ? 0 : 4; }
+			if (tag == "as") { return ord ? 5 : 3; }
+			if (tag == "asa") { return ord ? 0 : 1; }
+			if (tag == "ast") { return ord ? 0 : 6; }
+			if (tag == "az") { return ord ? 7 : 1; }
+			return -1;
 			case 'b':
 				if (tag == "bal") { return 1; }
-				if (tag == "be") { return ord ? 9 : 8; }
-				if (tag == "bem") { return ord ? 0 : 1; }
-				if (tag == "bez") { return ord ? 0 : 1; }
-				if (tag == "bg") { return ord ? 0 : 1; }
-				if (tag == "bho") { return ord ? 0 : 2; }
-				if (tag == "blo") { return ord ? 11 : 10; }
-				if (tag == "bm") { return 0; }
-				if (tag == "bn") { return ord ? 5 : 3; }
-				if (tag == "bo") { return 0; }
-				if (tag == "br") { return ord ? 0 : 12; }
-				if (tag == "brx") { return ord ? 0 : 1; }
-				if (tag == "bs") { return ord ? 0 : 13; }
-				return -1;
+			if (tag == "be") { return ord ? 9 : 8; }
+			if (tag == "bem") { return ord ? 0 : 1; }
+			if (tag == "bez") { return ord ? 0 : 1; }
+			if (tag == "bg") { return ord ? 0 : 1; }
+			if (tag == "bho") { return ord ? 0 : 2; }
+			if (tag == "blo") { return ord ? 11 : 10; }
+			if (tag == "bm") { return 0; }
+			if (tag == "bn") { return ord ? 5 : 3; }
+			if (tag == "bo") { return 0; }
+			if (tag == "br") { return ord ? 0 : 12; }
+			if (tag == "brx") { return ord ? 0 : 1; }
+			if (tag == "bs") { return ord ? 0 : 13; }
+			return -1;
 			case 'c':
 				if (tag == "ca") { return ord ? 15 : 14; }
-				if (tag == "ce") { return ord ? 0 : 1; }
-				if (tag == "ceb") { return ord ? 0 : 16; }
-				if (tag == "cgg") { return ord ? 0 : 1; }
-				if (tag == "chr") { return ord ? 0 : 1; }
-				if (tag == "ckb") { return ord ? 0 : 1; }
-				if (tag == "cs") { return ord ? 0 : 17; }
-				if (tag == "csw") { return ord ? 0 : 2; }
-				if (tag == "cy") { return ord ? 19 : 18; }
-				return -1;
+			if (tag == "ce") { return ord ? 0 : 1; }
+			if (tag == "ceb") { return ord ? 0 : 16; }
+			if (tag == "cgg") { return ord ? 0 : 1; }
+			if (tag == "chr") { return ord ? 0 : 1; }
+			if (tag == "ckb") { return ord ? 0 : 1; }
+			if (tag == "cs") { return ord ? 0 : 17; }
+			if (tag == "csw") { return ord ? 0 : 2; }
+			if (tag == "cy") { return ord ? 19 : 18; }
+			return -1;
 			case 'd':
 				if (tag == "da") { return ord ? 0 : 20; }
-				if (tag == "de") { return ord ? 0 : 6; }
-				if (tag == "doi") { return ord ? 0 : 3; }
-				if (tag == "dsb") { return ord ? 0 : 21; }
-				if (tag == "dv") { return ord ? 0 : 1; }
-				if (tag == "dz") { return 0; }
-				return -1;
+			if (tag == "de") { return ord ? 0 : 6; }
+			if (tag == "doi") { return ord ? 0 : 3; }
+			if (tag == "dsb") { return ord ? 0 : 21; }
+			if (tag == "dv") { return ord ? 0 : 1; }
+			if (tag == "dz") { return 0; }
+			return -1;
 			case 'e':
 				if (tag == "ee") { return ord ? 0 : 1; }
-				if (tag == "el") { return ord ? 0 : 1; }
-				if (tag == "en") { return ord ? 22 : 6; }
-				if (tag == "eo") { return ord ? 0 : 1; }
-				if (tag == "es") { return ord ? 0 : 23; }
-				if (tag == "et") { return ord ? 0 : 6; }
-				if (tag == "eu") { return ord ? 0 : 1; }
-				return -1;
+			if (tag == "el") { return ord ? 0 : 1; }
+			if (tag == "en") { return ord ? 22 : 6; }
+			if (tag == "eo") { return ord ? 0 : 1; }
+			if (tag == "es") { return ord ? 0 : 23; }
+			if (tag == "et") { return ord ? 0 : 6; }
+			if (tag == "eu") { return ord ? 0 : 1; }
+			return -1;
 			case 'f':
 				if (tag == "fa") { return ord ? 0 : 3; }
-				if (tag == "ff") { return ord ? 0 : 24; }
-				if (tag == "fi") { return ord ? 0 : 6; }
-				if (tag == "fil") { return ord ? 1 : 16; }
-				if (tag == "fo") { return ord ? 0 : 1; }
-				if (tag == "fr") { return ord ? 1 : 25; }
-				if (tag == "fur") { return ord ? 0 : 1; }
-				if (tag == "fy") { return ord ? 0 : 6; }
-				return -1;
+			if (tag == "ff") { return ord ? 0 : 24; }
+			if (tag == "fi") { return ord ? 0 : 6; }
+			if (tag == "fil") { return ord ? 1 : 16; }
+			if (tag == "fo") { return ord ? 0 : 1; }
+			if (tag == "fr") { return ord ? 1 : 25; }
+			if (tag == "fur") { return ord ? 0 : 1; }
+			if (tag == "fy") { return ord ? 0 : 6; }
+			return -1;
 			case 'g':
 				if (tag == "ga") { return ord ? 1 : 26; }
-				if (tag == "gd") { return ord ? 28 : 27; }
-				if (tag == "gl") { return ord ? 0 : 6; }
-				if (tag == "gsw") { return ord ? 0 : 1; }
-				if (tag == "gu") { return ord ? 29 : 3; }
-				if (tag == "guw") { return ord ? 0 : 2; }
-				if (tag == "gv") { return ord ? 0 : 30; }
-				return -1;
+			if (tag == "gd") { return ord ? 28 : 27; }
+			if (tag == "gl") { return ord ? 0 : 6; }
+			if (tag == "gsw") { return ord ? 0 : 1; }
+			if (tag == "gu") { return ord ? 29 : 3; }
+			if (tag == "guw") { return ord ? 0 : 2; }
+			if (tag == "gv") { return ord ? 0 : 30; }
+			return -1;
 			case 'h':
 				if (tag == "ha") { return ord ? 0 : 1; }
-				if (tag == "haw") { return ord ? 0 : 1; }
-				if (tag == "he") { return ord ? 0 : 31; }
-				if (tag == "hi") { return ord ? 29 : 3; }
-				if (tag == "hnj") { return 0; }
-				if (tag == "hr") { return ord ? 0 : 13; }
-				if (tag == "hsb") { return ord ? 0 : 21; }
-				if (tag == "hu") { return ord ? 32 : 1; }
-				if (tag == "hy") { return ord ? 1 : 24; }
-				return -1;
+			if (tag == "haw") { return ord ? 0 : 1; }
+			if (tag == "he") { return ord ? 0 : 31; }
+			if (tag == "hi") { return ord ? 29 : 3; }
+			if (tag == "hnj") { return 0; }
+			if (tag == "hr") { return ord ? 0 : 13; }
+			if (tag == "hsb") { return ord ? 0 : 21; }
+			if (tag == "hu") { return ord ? 32 : 1; }
+			if (tag == "hy") { return ord ? 1 : 24; }
+			return -1;
 			case 'i':
 				if (tag == "ia") { return ord ? 0 : 6; }
-				if (tag == "id") { return 0; }
-				if (tag == "ig") { return 0; }
-				if (tag == "ii") { return 0; }
-				if (tag == "io") { return ord ? 0 : 6; }
-				if (tag == "is") { return ord ? 0 : 33; }
-				if (tag == "it") { return ord ? 34 : 14; }
-				if (tag == "iu") { return ord ? 0 : 35; }
-				return -1;
+			if (tag == "id") { return 0; }
+			if (tag == "ig") { return 0; }
+			if (tag == "ii") { return 0; }
+			if (tag == "io") { return ord ? 0 : 6; }
+			if (tag == "is") { return ord ? 0 : 33; }
+			if (tag == "it") { return ord ? 34 : 14; }
+			if (tag == "iu") { return ord ? 0 : 35; }
+			return -1;
 			case 'j':
 				if (tag == "ja") { return 0; }
-				if (tag == "jbo") { return 0; }
-				if (tag == "jgo") { return ord ? 0 : 1; }
-				if (tag == "jmc") { return ord ? 0 : 1; }
-				if (tag == "jv") { return 0; }
-				if (tag == "jw") { return 0; }
-				return -1;
+			if (tag == "jbo") { return 0; }
+			if (tag == "jgo") { return ord ? 0 : 1; }
+			if (tag == "jmc") { return ord ? 0 : 1; }
+			if (tag == "jv") { return 0; }
+			if (tag == "jw") { return 0; }
+			return -1;
 			case 'k':
 				if (tag == "ka") { return ord ? 36 : 1; }
-				if (tag == "kab") { return ord ? 0 : 24; }
-				if (tag == "kaj") { return ord ? 0 : 1; }
-				if (tag == "kcg") { return ord ? 0 : 1; }
-				if (tag == "kde") { return 0; }
-				if (tag == "kea") { return 0; }
-				if (tag == "kk") { return ord ? 37 : 1; }
-				if (tag == "kkj") { return ord ? 0 : 1; }
-				if (tag == "kl") { return ord ? 0 : 1; }
-				if (tag == "km") { return 0; }
-				if (tag == "kn") { return ord ? 0 : 3; }
-				if (tag == "ko") { return 0; }
-				if (tag == "ks") { return ord ? 0 : 1; }
-				if (tag == "ksb") { return ord ? 0 : 1; }
-				if (tag == "ksh") { return ord ? 0 : 10; }
-				if (tag == "ku") { return ord ? 0 : 1; }
-				if (tag == "kw") { return ord ? 39 : 38; }
-				if (tag == "ky") { return ord ? 0 : 1; }
-				return -1;
+			if (tag == "kab") { return ord ? 0 : 24; }
+			if (tag == "kaj") { return ord ? 0 : 1; }
+			if (tag == "kcg") { return ord ? 0 : 1; }
+			if (tag == "kde") { return 0; }
+			if (tag == "kea") { return 0; }
+			if (tag == "kk") { return ord ? 37 : 1; }
+			if (tag == "kkj") { return ord ? 0 : 1; }
+			if (tag == "kl") { return ord ? 0 : 1; }
+			if (tag == "km") { return 0; }
+			if (tag == "kn") { return ord ? 0 : 3; }
+			if (tag == "ko") { return 0; }
+			if (tag == "ks") { return ord ? 0 : 1; }
+			if (tag == "ksb") { return ord ? 0 : 1; }
+			if (tag == "ksh") { return ord ? 0 : 10; }
+			if (tag == "ku") { return ord ? 0 : 1; }
+			if (tag == "kw") { return ord ? 39 : 38; }
+			if (tag == "ky") { return ord ? 0 : 1; }
+			return -1;
 			case 'l':
 				if (tag == "lag") { return ord ? 0 : 40; }
-				if (tag == "lb") { return ord ? 0 : 1; }
-				if (tag == "lg") { return ord ? 0 : 1; }
-				if (tag == "lij") { return ord ? 41 : 6; }
-				if (tag == "lkt") { return 0; }
-				if (tag == "lld") { return ord ? 34 : 14; }
-				if (tag == "ln") { return ord ? 0 : 2; }
-				if (tag == "lo") { return ord ? 1 : 0; }
-				if (tag == "lt") { return ord ? 0 : 42; }
-				if (tag == "lv") { return ord ? 0 : 43; }
-				return -1;
+			if (tag == "lb") { return ord ? 0 : 1; }
+			if (tag == "lg") { return ord ? 0 : 1; }
+			if (tag == "lij") { return ord ? 41 : 6; }
+			if (tag == "lkt") { return 0; }
+			if (tag == "lld") { return ord ? 34 : 14; }
+			if (tag == "ln") { return ord ? 0 : 2; }
+			if (tag == "lo") { return ord ? 1 : 0; }
+			if (tag == "lt") { return ord ? 0 : 42; }
+			if (tag == "lv") { return ord ? 0 : 43; }
+			return -1;
 			case 'm':
 				if (tag == "mas") { return ord ? 0 : 1; }
-				if (tag == "mg") { return ord ? 0 : 2; }
-				if (tag == "mgo") { return ord ? 0 : 1; }
-				if (tag == "mk") { return ord ? 45 : 44; }
-				if (tag == "ml") { return ord ? 0 : 1; }
-				if (tag == "mn") { return ord ? 0 : 1; }
-				if (tag == "mo") { return ord ? 1 : 46; }
-				if (tag == "mr") { return ord ? 47 : 1; }
-				if (tag == "ms") { return ord ? 1 : 0; }
-				if (tag == "mt") { return ord ? 0 : 48; }
-				if (tag == "my") { return 0; }
-				return -1;
+			if (tag == "mg") { return ord ? 0 : 2; }
+			if (tag == "mgo") { return ord ? 0 : 1; }
+			if (tag == "mk") { return ord ? 45 : 44; }
+			if (tag == "ml") { return ord ? 0 : 1; }
+			if (tag == "mn") { return ord ? 0 : 1; }
+			if (tag == "mo") { return ord ? 1 : 46; }
+			if (tag == "mr") { return ord ? 47 : 1; }
+			if (tag == "ms") { return ord ? 1 : 0; }
+			if (tag == "mt") { return ord ? 0 : 48; }
+			if (tag == "my") { return 0; }
+			return -1;
 			case 'n':
 				if (tag == "nah") { return ord ? 0 : 1; }
-				if (tag == "naq") { return ord ? 0 : 35; }
-				if (tag == "nb") { return ord ? 0 : 1; }
-				if (tag == "nd") { return ord ? 0 : 1; }
-				if (tag == "ne") { return ord ? 49 : 1; }
-				if (tag == "nl") { return ord ? 0 : 6; }
-				if (tag == "nn") { return ord ? 0 : 1; }
-				if (tag == "nnh") { return ord ? 0 : 1; }
-				if (tag == "no") { return ord ? 0 : 1; }
-				if (tag == "nqo") { return 0; }
-				if (tag == "nr") { return ord ? 0 : 1; }
-				if (tag == "nso") { return ord ? 0 : 2; }
-				if (tag == "ny") { return ord ? 0 : 1; }
-				if (tag == "nyn") { return ord ? 0 : 1; }
-				return -1;
+			if (tag == "naq") { return ord ? 0 : 35; }
+			if (tag == "nb") { return ord ? 0 : 1; }
+			if (tag == "nd") { return ord ? 0 : 1; }
+			if (tag == "ne") { return ord ? 49 : 1; }
+			if (tag == "nl") { return ord ? 0 : 6; }
+			if (tag == "nn") { return ord ? 0 : 1; }
+			if (tag == "nnh") { return ord ? 0 : 1; }
+			if (tag == "no") { return ord ? 0 : 1; }
+			if (tag == "nqo") { return 0; }
+			if (tag == "nr") { return ord ? 0 : 1; }
+			if (tag == "nso") { return ord ? 0 : 2; }
+			if (tag == "ny") { return ord ? 0 : 1; }
+			if (tag == "nyn") { return ord ? 0 : 1; }
+			return -1;
 			case 'o':
 				if (tag == "om") { return ord ? 0 : 1; }
-				if (tag == "or") { return ord ? 50 : 1; }
-				if (tag == "os") { return ord ? 0 : 1; }
-				if (tag == "osa") { return 0; }
-				return -1;
+			if (tag == "or") { return ord ? 50 : 1; }
+			if (tag == "os") { return ord ? 0 : 1; }
+			if (tag == "osa") { return 0; }
+			return -1;
 			case 'p':
 				if (tag == "pa") { return ord ? 0 : 2; }
-				if (tag == "pap") { return ord ? 0 : 1; }
-				if (tag == "pcm") { return ord ? 0 : 3; }
-				if (tag == "pl") { return ord ? 0 : 51; }
-				if (tag == "prg") { return ord ? 0 : 43; }
-				if (tag == "ps") { return ord ? 0 : 1; }
-				if (tag == "pt") { return ord ? 0 : 52; }
-				if (tag == "pt-PT") { return ord ? 0 : 14; }
-				return -1;
+			if (tag == "pap") { return ord ? 0 : 1; }
+			if (tag == "pcm") { return ord ? 0 : 3; }
+			if (tag == "pl") { return ord ? 0 : 51; }
+			if (tag == "prg") { return ord ? 0 : 43; }
+			if (tag == "ps") { return ord ? 0 : 1; }
+			if (tag == "pt") { return ord ? 0 : 52; }
+			if (tag == "pt-PT") { return ord ? 0 : 14; }
+			return -1;
 			case 'r':
 				if (tag == "rm") { return ord ? 0 : 1; }
-				if (tag == "ro") { return ord ? 1 : 46; }
-				if (tag == "rof") { return ord ? 0 : 1; }
-				if (tag == "ru") { return ord ? 0 : 53; }
-				if (tag == "rwk") { return ord ? 0 : 1; }
-				return -1;
+			if (tag == "ro") { return ord ? 1 : 46; }
+			if (tag == "rof") { return ord ? 0 : 1; }
+			if (tag == "ru") { return ord ? 0 : 53; }
+			if (tag == "rwk") { return ord ? 0 : 1; }
+			return -1;
 			case 's':
 				if (tag == "sah") { return 0; }
-				if (tag == "saq") { return ord ? 0 : 1; }
-				if (tag == "sat") { return ord ? 0 : 35; }
-				if (tag == "sc") { return ord ? 34 : 6; }
-				if (tag == "scn") { return ord ? 34 : 14; }
-				if (tag == "sd") { return ord ? 0 : 1; }
-				if (tag == "sdh") { return ord ? 0 : 1; }
-				if (tag == "se") { return ord ? 0 : 35; }
-				if (tag == "seh") { return ord ? 0 : 1; }
-				if (tag == "ses") { return 0; }
-				if (tag == "sg") { return 0; }
-				if (tag == "sh") { return ord ? 0 : 13; }
-				if (tag == "shi") { return ord ? 0 : 54; }
-				if (tag == "si") { return ord ? 0 : 55; }
-				if (tag == "sk") { return ord ? 0 : 17; }
-				if (tag == "sl") { return ord ? 0 : 56; }
-				if (tag == "sma") { return ord ? 0 : 35; }
-				if (tag == "smi") { return ord ? 0 : 35; }
-				if (tag == "smj") { return ord ? 0 : 35; }
-				if (tag == "smn") { return ord ? 0 : 35; }
-				if (tag == "sms") { return ord ? 0 : 35; }
-				if (tag == "sn") { return ord ? 0 : 1; }
-				if (tag == "so") { return ord ? 0 : 1; }
-				if (tag == "sq") { return ord ? 57 : 1; }
-				if (tag == "sr") { return ord ? 0 : 13; }
-				if (tag == "ss") { return ord ? 0 : 1; }
-				if (tag == "ssy") { return ord ? 0 : 1; }
-				if (tag == "st") { return ord ? 0 : 1; }
-				if (tag == "su") { return 0; }
-				if (tag == "sv") { return ord ? 58 : 6; }
-				if (tag == "sw") { return ord ? 0 : 6; }
-				if (tag == "syr") { return ord ? 0 : 1; }
-				return -1;
+			if (tag == "saq") { return ord ? 0 : 1; }
+			if (tag == "sat") { return ord ? 0 : 35; }
+			if (tag == "sc") { return ord ? 34 : 6; }
+			if (tag == "scn") { return ord ? 34 : 14; }
+			if (tag == "sd") { return ord ? 0 : 1; }
+			if (tag == "sdh") { return ord ? 0 : 1; }
+			if (tag == "se") { return ord ? 0 : 35; }
+			if (tag == "seh") { return ord ? 0 : 1; }
+			if (tag == "ses") { return 0; }
+			if (tag == "sg") { return 0; }
+			if (tag == "sh") { return ord ? 0 : 13; }
+			if (tag == "shi") { return ord ? 0 : 54; }
+			if (tag == "si") { return ord ? 0 : 55; }
+			if (tag == "sk") { return ord ? 0 : 17; }
+			if (tag == "sl") { return ord ? 0 : 56; }
+			if (tag == "sma") { return ord ? 0 : 35; }
+			if (tag == "smi") { return ord ? 0 : 35; }
+			if (tag == "smj") { return ord ? 0 : 35; }
+			if (tag == "smn") { return ord ? 0 : 35; }
+			if (tag == "sms") { return ord ? 0 : 35; }
+			if (tag == "sn") { return ord ? 0 : 1; }
+			if (tag == "so") { return ord ? 0 : 1; }
+			if (tag == "sq") { return ord ? 57 : 1; }
+			if (tag == "sr") { return ord ? 0 : 13; }
+			if (tag == "ss") { return ord ? 0 : 1; }
+			if (tag == "ssy") { return ord ? 0 : 1; }
+			if (tag == "st") { return ord ? 0 : 1; }
+			if (tag == "su") { return 0; }
+			if (tag == "sv") { return ord ? 58 : 6; }
+			if (tag == "sw") { return ord ? 0 : 6; }
+			if (tag == "syr") { return ord ? 0 : 1; }
+			return -1;
 			case 't':
 				if (tag == "ta") { return ord ? 0 : 1; }
-				if (tag == "te") { return ord ? 0 : 1; }
-				if (tag == "teo") { return ord ? 0 : 1; }
-				if (tag == "th") { return 0; }
-				if (tag == "ti") { return ord ? 0 : 2; }
-				if (tag == "tig") { return ord ? 0 : 1; }
-				if (tag == "tk") { return ord ? 59 : 1; }
-				if (tag == "tl") { return ord ? 1 : 16; }
-				if (tag == "tn") { return ord ? 0 : 1; }
-				if (tag == "to") { return 0; }
-				if (tag == "tpi") { return 0; }
-				if (tag == "tr") { return ord ? 0 : 1; }
-				if (tag == "ts") { return ord ? 0 : 1; }
-				if (tag == "tzm") { return ord ? 0 : 60; }
-				return -1;
+			if (tag == "te") { return ord ? 0 : 1; }
+			if (tag == "teo") { return ord ? 0 : 1; }
+			if (tag == "th") { return 0; }
+			if (tag == "ti") { return ord ? 0 : 2; }
+			if (tag == "tig") { return ord ? 0 : 1; }
+			if (tag == "tk") { return ord ? 59 : 1; }
+			if (tag == "tl") { return ord ? 1 : 16; }
+			if (tag == "tn") { return ord ? 0 : 1; }
+			if (tag == "to") { return 0; }
+			if (tag == "tpi") { return 0; }
+			if (tag == "tr") { return ord ? 0 : 1; }
+			if (tag == "ts") { return ord ? 0 : 1; }
+			if (tag == "tzm") { return ord ? 0 : 60; }
+			return -1;
 			case 'u':
 				if (tag == "ug") { return ord ? 0 : 1; }
-				if (tag == "uk") { return ord ? 61 : 53; }
-				if (tag == "und") { return 0; }
-				if (tag == "ur") { return ord ? 0 : 6; }
-				if (tag == "uz") { return ord ? 0 : 1; }
-				return -1;
+			if (tag == "uk") { return ord ? 61 : 53; }
+			if (tag == "und") { return 0; }
+			if (tag == "ur") { return ord ? 0 : 6; }
+			if (tag == "uz") { return ord ? 0 : 1; }
+			return -1;
 			case 'v':
 				if (tag == "ve") { return ord ? 0 : 1; }
-				if (tag == "vec") { return ord ? 34 : 14; }
-				if (tag == "vi") { return ord ? 1 : 0; }
-				if (tag == "vo") { return ord ? 0 : 1; }
-				if (tag == "vun") { return ord ? 0 : 1; }
-				return -1;
+			if (tag == "vec") { return ord ? 34 : 14; }
+			if (tag == "vi") { return ord ? 1 : 0; }
+			if (tag == "vo") { return ord ? 0 : 1; }
+			if (tag == "vun") { return ord ? 0 : 1; }
+			return -1;
 			case 'w':
 				if (tag == "wa") { return ord ? 0 : 2; }
-				if (tag == "wae") { return ord ? 0 : 1; }
-				if (tag == "wo") { return 0; }
-				return -1;
+			if (tag == "wae") { return ord ? 0 : 1; }
+			if (tag == "wo") { return 0; }
+			return -1;
 			case 'x':
 				if (tag == "xh") { return ord ? 0 : 1; }
-				if (tag == "xog") { return ord ? 0 : 1; }
-				return -1;
+			if (tag == "xog") { return ord ? 0 : 1; }
+			return -1;
 			case 'y':
 				if (tag == "yi") { return ord ? 0 : 6; }
-				if (tag == "yo") { return 0; }
-				if (tag == "yue") { return 0; }
-				return -1;
+			if (tag == "yo") { return 0; }
+			if (tag == "yue") { return 0; }
+			return -1;
 			case 'z':
 				if (tag == "zh") { return 0; }
-				if (tag == "zu") { return ord ? 0 : 3; }
-				return -1;
+			if (tag == "zu") { return ord ? 0 : 3; }
+			return -1;
 			default:
 				return -1;
 		}
@@ -483,269 +464,269 @@ class PluralOperands {
 		bool hasFrac = self.hasNonZeroFraction;
 		switch (ruleSet) {
 			case 1:
-			if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
+				if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 2:
-			if ((!hasFrac && i <= 1ULL)) { return PLURAL_ONE; }
+				if ((!hasFrac && i <= 1ULL)) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 3:
-			if (i == 0ULL || (!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
+				if (i == 0ULL || (!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 4:
-			if ((!hasFrac && i == 0ULL)) { return PLURAL_ZERO; }
+				if ((!hasFrac && i == 0ULL)) { return PLURAL_ZERO; }
 			if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			if ((!hasFrac && i == 2ULL)) { return PLURAL_TWO; }
 			if ((!hasFrac && ((i % 100ULL) >= 3ULL && (i % 100ULL) <= 10ULL))) { return PLURAL_FEW; }
 			if ((!hasFrac && ((i % 100ULL) >= 11ULL && (i % 100ULL) <= 99ULL))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 5:
-			if ((!hasFrac && (i == 1ULL || i == 5ULL || i == 7ULL || i == 8ULL || i == 9ULL || i == 10ULL))) { return PLURAL_ONE; }
+				if ((!hasFrac && (i == 1ULL || i == 5ULL || i == 7ULL || i == 8ULL || i == 9ULL || i == 10ULL))) { return PLURAL_ONE; }
 			if ((!hasFrac && (i == 2ULL || i == 3ULL))) { return PLURAL_TWO; }
 			if ((!hasFrac && i == 4ULL)) { return PLURAL_FEW; }
 			if ((!hasFrac && i == 6ULL)) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 6:
-			if ((i == 1ULL && v == 0ULL)) { return PLURAL_ONE; }
+				if ((i == 1ULL && v == 0ULL)) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 7:
-			if (((i % 10ULL) == 1ULL || (i % 10ULL) == 2ULL || (i % 10ULL) == 5ULL || (i % 10ULL) == 7ULL || (i % 10ULL) == 8ULL) || ((i % 100ULL) == 20ULL || (i % 100ULL) == 50ULL || (i % 100ULL) == 70ULL || (i % 100ULL) == 80ULL)) { return PLURAL_ONE; }
+				if (((i % 10ULL) == 1ULL || (i % 10ULL) == 2ULL || (i % 10ULL) == 5ULL || (i % 10ULL) == 7ULL || (i % 10ULL) == 8ULL) || ((i % 100ULL) == 20ULL || (i % 100ULL) == 50ULL || (i % 100ULL) == 70ULL || (i % 100ULL) == 80ULL)) { return PLURAL_ONE; }
 			if (((i % 10ULL) == 3ULL || (i % 10ULL) == 4ULL) || ((i % 1000ULL) == 100ULL || (i % 1000ULL) == 200ULL || (i % 1000ULL) == 300ULL || (i % 1000ULL) == 400ULL || (i % 1000ULL) == 500ULL || (i % 1000ULL) == 600ULL || (i % 1000ULL) == 700ULL || (i % 1000ULL) == 800ULL || (i % 1000ULL) == 900ULL)) { return PLURAL_FEW; }
 			if (i == 0ULL || (i % 10ULL) == 6ULL || ((i % 100ULL) == 40ULL || (i % 100ULL) == 60ULL || (i % 100ULL) == 90ULL)) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 8:
-			if (((!hasFrac && (i % 10ULL) == 1ULL) && (hasFrac || !((i % 100ULL) == 11ULL)))) { return PLURAL_ONE; }
+				if (((!hasFrac && (i % 10ULL) == 1ULL) && (hasFrac || !((i % 100ULL) == 11ULL)))) { return PLURAL_ONE; }
 			if (((!hasFrac && ((i % 10ULL) >= 2ULL && (i % 10ULL) <= 4ULL)) && (hasFrac || !(((i % 100ULL) >= 12ULL && (i % 100ULL) <= 14ULL))))) { return PLURAL_FEW; }
 			if ((!hasFrac && (i % 10ULL) == 0ULL) || (!hasFrac && ((i % 10ULL) >= 5ULL && (i % 10ULL) <= 9ULL)) || (!hasFrac && ((i % 100ULL) >= 11ULL && (i % 100ULL) <= 14ULL))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 9:
-			if (((!hasFrac && ((i % 10ULL) == 2ULL || (i % 10ULL) == 3ULL)) && (hasFrac || !(((i % 100ULL) == 12ULL || (i % 100ULL) == 13ULL))))) { return PLURAL_FEW; }
+				if (((!hasFrac && ((i % 10ULL) == 2ULL || (i % 10ULL) == 3ULL)) && (hasFrac || !(((i % 100ULL) == 12ULL || (i % 100ULL) == 13ULL))))) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			case 10:
-			if ((!hasFrac && i == 0ULL)) { return PLURAL_ZERO; }
+				if ((!hasFrac && i == 0ULL)) { return PLURAL_ZERO; }
 			if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 11:
-			if (i == 0ULL) { return PLURAL_ZERO; }
+				if (i == 0ULL) { return PLURAL_ZERO; }
 			if (i == 1ULL) { return PLURAL_ONE; }
 			if ((i == 2ULL || i == 3ULL || i == 4ULL || i == 5ULL || i == 6ULL)) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			case 12:
-			if (((!hasFrac && (i % 10ULL) == 1ULL) && (hasFrac || !(((i % 100ULL) == 11ULL || (i % 100ULL) == 71ULL || (i % 100ULL) == 91ULL))))) { return PLURAL_ONE; }
+				if (((!hasFrac && (i % 10ULL) == 1ULL) && (hasFrac || !(((i % 100ULL) == 11ULL || (i % 100ULL) == 71ULL || (i % 100ULL) == 91ULL))))) { return PLURAL_ONE; }
 			if (((!hasFrac && (i % 10ULL) == 2ULL) && (hasFrac || !(((i % 100ULL) == 12ULL || (i % 100ULL) == 72ULL || (i % 100ULL) == 92ULL))))) { return PLURAL_TWO; }
 			if (((!hasFrac && (((i % 10ULL) >= 3ULL && (i % 10ULL) <= 4ULL) || (i % 10ULL) == 9ULL)) && (hasFrac || !((((i % 100ULL) >= 10ULL && (i % 100ULL) <= 19ULL) || ((i % 100ULL) >= 70ULL && (i % 100ULL) <= 79ULL) || ((i % 100ULL) >= 90ULL && (i % 100ULL) <= 99ULL)))))) { return PLURAL_FEW; }
 			if (((hasFrac || !(i == 0ULL)) && (!hasFrac && (i % 1000000ULL) == 0ULL))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 13:
-			if ((v == 0ULL && (i % 10ULL) == 1ULL && (i % 100ULL) != 11ULL) || ((f % 10ULL) == 1ULL && (f % 100ULL) != 11ULL)) { return PLURAL_ONE; }
+				if ((v == 0ULL && (i % 10ULL) == 1ULL && (i % 100ULL) != 11ULL) || ((f % 10ULL) == 1ULL && (f % 100ULL) != 11ULL)) { return PLURAL_ONE; }
 			if ((v == 0ULL && ((i % 10ULL) >= 2ULL && (i % 10ULL) <= 4ULL) && !(((i % 100ULL) >= 12ULL && (i % 100ULL) <= 14ULL))) || (((f % 10ULL) >= 2ULL && (f % 10ULL) <= 4ULL) && !(((f % 100ULL) >= 12ULL && (f % 100ULL) <= 14ULL)))) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			case 14:
-			if ((i == 1ULL && v == 0ULL)) { return PLURAL_ONE; }
+				if ((i == 1ULL && v == 0ULL)) { return PLURAL_ONE; }
 			if ((e == 0ULL && i != 0ULL && (i % 1000000ULL) == 0ULL && v == 0ULL) || !(e <= 5ULL)) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 15:
-			if ((!hasFrac && (i == 1ULL || i == 3ULL))) { return PLURAL_ONE; }
+				if ((!hasFrac && (i == 1ULL || i == 3ULL))) { return PLURAL_ONE; }
 			if ((!hasFrac && i == 2ULL)) { return PLURAL_TWO; }
 			if ((!hasFrac && i == 4ULL)) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			case 16:
-			if ((v == 0ULL && (i == 1ULL || i == 2ULL || i == 3ULL)) || (v == 0ULL && !(((i % 10ULL) == 4ULL || (i % 10ULL) == 6ULL || (i % 10ULL) == 9ULL))) || (v != 0ULL && !(((f % 10ULL) == 4ULL || (f % 10ULL) == 6ULL || (f % 10ULL) == 9ULL)))) { return PLURAL_ONE; }
+				if ((v == 0ULL && (i == 1ULL || i == 2ULL || i == 3ULL)) || (v == 0ULL && !(((i % 10ULL) == 4ULL || (i % 10ULL) == 6ULL || (i % 10ULL) == 9ULL))) || (v != 0ULL && !(((f % 10ULL) == 4ULL || (f % 10ULL) == 6ULL || (f % 10ULL) == 9ULL)))) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 17:
-			if ((i == 1ULL && v == 0ULL)) { return PLURAL_ONE; }
+				if ((i == 1ULL && v == 0ULL)) { return PLURAL_ONE; }
 			if (((i >= 2ULL && i <= 4ULL) && v == 0ULL)) { return PLURAL_FEW; }
 			if (v != 0ULL) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 18:
-			if ((!hasFrac && i == 0ULL)) { return PLURAL_ZERO; }
+				if ((!hasFrac && i == 0ULL)) { return PLURAL_ZERO; }
 			if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			if ((!hasFrac && i == 2ULL)) { return PLURAL_TWO; }
 			if ((!hasFrac && i == 3ULL)) { return PLURAL_FEW; }
 			if ((!hasFrac && i == 6ULL)) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 19:
-			if ((!hasFrac && (i == 0ULL || i == 7ULL || i == 8ULL || i == 9ULL))) { return PLURAL_ZERO; }
+				if ((!hasFrac && (i == 0ULL || i == 7ULL || i == 8ULL || i == 9ULL))) { return PLURAL_ZERO; }
 			if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			if ((!hasFrac && i == 2ULL)) { return PLURAL_TWO; }
 			if ((!hasFrac && (i == 3ULL || i == 4ULL))) { return PLURAL_FEW; }
 			if ((!hasFrac && (i == 5ULL || i == 6ULL))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 20:
-			if ((!hasFrac && i == 1ULL) || (t != 0ULL && (i == 0ULL || i == 1ULL))) { return PLURAL_ONE; }
+				if ((!hasFrac && i == 1ULL) || (t != 0ULL && (i == 0ULL || i == 1ULL))) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 21:
-			if ((v == 0ULL && (i % 100ULL) == 1ULL) || (f % 100ULL) == 1ULL) { return PLURAL_ONE; }
+				if ((v == 0ULL && (i % 100ULL) == 1ULL) || (f % 100ULL) == 1ULL) { return PLURAL_ONE; }
 			if ((v == 0ULL && (i % 100ULL) == 2ULL) || (f % 100ULL) == 2ULL) { return PLURAL_TWO; }
 			if ((v == 0ULL && ((i % 100ULL) >= 3ULL && (i % 100ULL) <= 4ULL)) || ((f % 100ULL) >= 3ULL && (f % 100ULL) <= 4ULL)) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			case 22:
-			if (((!hasFrac && (i % 10ULL) == 1ULL) && (hasFrac || !((i % 100ULL) == 11ULL)))) { return PLURAL_ONE; }
+				if (((!hasFrac && (i % 10ULL) == 1ULL) && (hasFrac || !((i % 100ULL) == 11ULL)))) { return PLURAL_ONE; }
 			if (((!hasFrac && (i % 10ULL) == 2ULL) && (hasFrac || !((i % 100ULL) == 12ULL)))) { return PLURAL_TWO; }
 			if (((!hasFrac && (i % 10ULL) == 3ULL) && (hasFrac || !((i % 100ULL) == 13ULL)))) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			case 23:
-			if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
+				if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			if ((e == 0ULL && i != 0ULL && (i % 1000000ULL) == 0ULL && v == 0ULL) || !(e <= 5ULL)) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 24:
-			if ((i == 0ULL || i == 1ULL)) { return PLURAL_ONE; }
+				if ((i == 0ULL || i == 1ULL)) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 25:
-			if ((i == 0ULL || i == 1ULL)) { return PLURAL_ONE; }
+				if ((i == 0ULL || i == 1ULL)) { return PLURAL_ONE; }
 			if ((e == 0ULL && i != 0ULL && (i % 1000000ULL) == 0ULL && v == 0ULL) || !(e <= 5ULL)) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 26:
-			if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
+				if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			if ((!hasFrac && i == 2ULL)) { return PLURAL_TWO; }
 			if ((!hasFrac && (i >= 3ULL && i <= 6ULL))) { return PLURAL_FEW; }
 			if ((!hasFrac && (i >= 7ULL && i <= 10ULL))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 27:
-			if ((!hasFrac && (i == 1ULL || i == 11ULL))) { return PLURAL_ONE; }
+				if ((!hasFrac && (i == 1ULL || i == 11ULL))) { return PLURAL_ONE; }
 			if ((!hasFrac && (i == 2ULL || i == 12ULL))) { return PLURAL_TWO; }
 			if ((!hasFrac && ((i >= 3ULL && i <= 10ULL) || (i >= 13ULL && i <= 19ULL)))) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			case 28:
-			if ((!hasFrac && (i == 1ULL || i == 11ULL))) { return PLURAL_ONE; }
+				if ((!hasFrac && (i == 1ULL || i == 11ULL))) { return PLURAL_ONE; }
 			if ((!hasFrac && (i == 2ULL || i == 12ULL))) { return PLURAL_TWO; }
 			if ((!hasFrac && (i == 3ULL || i == 13ULL))) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			case 29:
-			if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
+				if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			if ((!hasFrac && (i == 2ULL || i == 3ULL))) { return PLURAL_TWO; }
 			if ((!hasFrac && i == 4ULL)) { return PLURAL_FEW; }
 			if ((!hasFrac && i == 6ULL)) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 30:
-			if ((v == 0ULL && (i % 10ULL) == 1ULL)) { return PLURAL_ONE; }
+				if ((v == 0ULL && (i % 10ULL) == 1ULL)) { return PLURAL_ONE; }
 			if ((v == 0ULL && (i % 10ULL) == 2ULL)) { return PLURAL_TWO; }
 			if ((v == 0ULL && ((i % 100ULL) == 0ULL || (i % 100ULL) == 20ULL || (i % 100ULL) == 40ULL || (i % 100ULL) == 60ULL || (i % 100ULL) == 80ULL))) { return PLURAL_FEW; }
 			if (v != 0ULL) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 31:
-			if ((i == 1ULL && v == 0ULL) || (i == 0ULL && v != 0ULL)) { return PLURAL_ONE; }
+				if ((i == 1ULL && v == 0ULL) || (i == 0ULL && v != 0ULL)) { return PLURAL_ONE; }
 			if ((i == 2ULL && v == 0ULL)) { return PLURAL_TWO; }
 			return PLURAL_OTHER;
 			case 32:
-			if ((!hasFrac && (i == 1ULL || i == 5ULL))) { return PLURAL_ONE; }
+				if ((!hasFrac && (i == 1ULL || i == 5ULL))) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 33:
-			if ((t == 0ULL && (i % 10ULL) == 1ULL && (i % 100ULL) != 11ULL) || ((t % 10ULL) == 1ULL && (t % 100ULL) != 11ULL)) { return PLURAL_ONE; }
+				if ((t == 0ULL && (i % 10ULL) == 1ULL && (i % 100ULL) != 11ULL) || ((t % 10ULL) == 1ULL && (t % 100ULL) != 11ULL)) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 34:
-			if ((!hasFrac && (i == 11ULL || i == 8ULL || i == 80ULL || i == 800ULL))) { return PLURAL_MANY; }
+				if ((!hasFrac && (i == 11ULL || i == 8ULL || i == 80ULL || i == 800ULL))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 35:
-			if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
+				if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			if ((!hasFrac && i == 2ULL)) { return PLURAL_TWO; }
 			return PLURAL_OTHER;
 			case 36:
-			if (i == 1ULL) { return PLURAL_ONE; }
+				if (i == 1ULL) { return PLURAL_ONE; }
 			if (i == 0ULL || (((i % 100ULL) >= 2ULL && (i % 100ULL) <= 20ULL) || (i % 100ULL) == 40ULL || (i % 100ULL) == 60ULL || (i % 100ULL) == 80ULL)) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 37:
-			if ((!hasFrac && (i % 10ULL) == 6ULL) || (!hasFrac && (i % 10ULL) == 9ULL) || ((!hasFrac && (i % 10ULL) == 0ULL) && (hasFrac || !(i == 0ULL)))) { return PLURAL_MANY; }
+				if ((!hasFrac && (i % 10ULL) == 6ULL) || (!hasFrac && (i % 10ULL) == 9ULL) || ((!hasFrac && (i % 10ULL) == 0ULL) && (hasFrac || !(i == 0ULL)))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 38:
-			if ((!hasFrac && i == 0ULL)) { return PLURAL_ZERO; }
+				if ((!hasFrac && i == 0ULL)) { return PLURAL_ZERO; }
 			if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			if ((!hasFrac && ((i % 100ULL) == 2ULL || (i % 100ULL) == 22ULL || (i % 100ULL) == 42ULL || (i % 100ULL) == 62ULL || (i % 100ULL) == 82ULL)) || ((!hasFrac && (i % 1000ULL) == 0ULL) && (!hasFrac && (((i % 100000ULL) >= 1000ULL && (i % 100000ULL) <= 20000ULL) || (i % 100000ULL) == 40000ULL || (i % 100000ULL) == 60000ULL || (i % 100000ULL) == 80000ULL))) || ((hasFrac || !(i == 0ULL)) && (!hasFrac && (i % 1000000ULL) == 100000ULL))) { return PLURAL_TWO; }
 			if ((!hasFrac && ((i % 100ULL) == 3ULL || (i % 100ULL) == 23ULL || (i % 100ULL) == 43ULL || (i % 100ULL) == 63ULL || (i % 100ULL) == 83ULL))) { return PLURAL_FEW; }
 			if (((hasFrac || !(i == 1ULL)) && (!hasFrac && ((i % 100ULL) == 1ULL || (i % 100ULL) == 21ULL || (i % 100ULL) == 41ULL || (i % 100ULL) == 61ULL || (i % 100ULL) == 81ULL)))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 39:
-			if ((!hasFrac && (i >= 1ULL && i <= 4ULL)) || (!hasFrac && (((i % 100ULL) >= 1ULL && (i % 100ULL) <= 4ULL) || ((i % 100ULL) >= 21ULL && (i % 100ULL) <= 24ULL) || ((i % 100ULL) >= 41ULL && (i % 100ULL) <= 44ULL) || ((i % 100ULL) >= 61ULL && (i % 100ULL) <= 64ULL) || ((i % 100ULL) >= 81ULL && (i % 100ULL) <= 84ULL)))) { return PLURAL_ONE; }
+				if ((!hasFrac && (i >= 1ULL && i <= 4ULL)) || (!hasFrac && (((i % 100ULL) >= 1ULL && (i % 100ULL) <= 4ULL) || ((i % 100ULL) >= 21ULL && (i % 100ULL) <= 24ULL) || ((i % 100ULL) >= 41ULL && (i % 100ULL) <= 44ULL) || ((i % 100ULL) >= 61ULL && (i % 100ULL) <= 64ULL) || ((i % 100ULL) >= 81ULL && (i % 100ULL) <= 84ULL)))) { return PLURAL_ONE; }
 			if ((!hasFrac && i == 5ULL) || (!hasFrac && (i % 100ULL) == 5ULL)) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 40:
-			if ((!hasFrac && i == 0ULL)) { return PLURAL_ZERO; }
+				if ((!hasFrac && i == 0ULL)) { return PLURAL_ZERO; }
 			if (((i == 0ULL || i == 1ULL) && (hasFrac || !(i == 0ULL)))) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 41:
-			if ((!hasFrac && (i == 11ULL || i == 8ULL || (i >= 80ULL && i <= 89ULL) || (i >= 800ULL && i <= 899ULL)))) { return PLURAL_MANY; }
+				if ((!hasFrac && (i == 11ULL || i == 8ULL || (i >= 80ULL && i <= 89ULL) || (i >= 800ULL && i <= 899ULL)))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 42:
-			if (((!hasFrac && (i % 10ULL) == 1ULL) && (hasFrac || !(((i % 100ULL) >= 11ULL && (i % 100ULL) <= 19ULL))))) { return PLURAL_ONE; }
+				if (((!hasFrac && (i % 10ULL) == 1ULL) && (hasFrac || !(((i % 100ULL) >= 11ULL && (i % 100ULL) <= 19ULL))))) { return PLURAL_ONE; }
 			if (((!hasFrac && ((i % 10ULL) >= 2ULL && (i % 10ULL) <= 9ULL)) && (hasFrac || !(((i % 100ULL) >= 11ULL && (i % 100ULL) <= 19ULL))))) { return PLURAL_FEW; }
 			if (f != 0ULL) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 43:
-			if ((!hasFrac && (i % 10ULL) == 0ULL) || (!hasFrac && ((i % 100ULL) >= 11ULL && (i % 100ULL) <= 19ULL)) || (v == 2ULL && ((f % 100ULL) >= 11ULL && (f % 100ULL) <= 19ULL))) { return PLURAL_ZERO; }
+				if ((!hasFrac && (i % 10ULL) == 0ULL) || (!hasFrac && ((i % 100ULL) >= 11ULL && (i % 100ULL) <= 19ULL)) || (v == 2ULL && ((f % 100ULL) >= 11ULL && (f % 100ULL) <= 19ULL))) { return PLURAL_ZERO; }
 			if (((!hasFrac && (i % 10ULL) == 1ULL) && (hasFrac || !((i % 100ULL) == 11ULL))) || (v == 2ULL && (f % 10ULL) == 1ULL && (f % 100ULL) != 11ULL) || (v != 2ULL && (f % 10ULL) == 1ULL)) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 44:
-			if ((v == 0ULL && (i % 10ULL) == 1ULL && (i % 100ULL) != 11ULL) || ((f % 10ULL) == 1ULL && (f % 100ULL) != 11ULL)) { return PLURAL_ONE; }
+				if ((v == 0ULL && (i % 10ULL) == 1ULL && (i % 100ULL) != 11ULL) || ((f % 10ULL) == 1ULL && (f % 100ULL) != 11ULL)) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 45:
-			if (((i % 10ULL) == 1ULL && (i % 100ULL) != 11ULL)) { return PLURAL_ONE; }
+				if (((i % 10ULL) == 1ULL && (i % 100ULL) != 11ULL)) { return PLURAL_ONE; }
 			if (((i % 10ULL) == 2ULL && (i % 100ULL) != 12ULL)) { return PLURAL_TWO; }
 			if ((((i % 10ULL) == 7ULL || (i % 10ULL) == 8ULL) && !(((i % 100ULL) == 17ULL || (i % 100ULL) == 18ULL)))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 46:
-			if ((i == 1ULL && v == 0ULL)) { return PLURAL_ONE; }
+				if ((i == 1ULL && v == 0ULL)) { return PLURAL_ONE; }
 			if (v != 0ULL || (!hasFrac && i == 0ULL) || ((hasFrac || !(i == 1ULL)) && (!hasFrac && ((i % 100ULL) >= 1ULL && (i % 100ULL) <= 19ULL)))) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			case 47:
-			if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
+				if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			if ((!hasFrac && (i == 2ULL || i == 3ULL))) { return PLURAL_TWO; }
 			if ((!hasFrac && i == 4ULL)) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			case 48:
-			if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
+				if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			if ((!hasFrac && i == 2ULL)) { return PLURAL_TWO; }
 			if ((!hasFrac && i == 0ULL) || (!hasFrac && ((i % 100ULL) >= 3ULL && (i % 100ULL) <= 10ULL))) { return PLURAL_FEW; }
 			if ((!hasFrac && ((i % 100ULL) >= 11ULL && (i % 100ULL) <= 19ULL))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 49:
-			if ((!hasFrac && (i >= 1ULL && i <= 4ULL))) { return PLURAL_ONE; }
+				if ((!hasFrac && (i >= 1ULL && i <= 4ULL))) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 50:
-			if ((!hasFrac && (i == 1ULL || i == 5ULL || (i >= 7ULL && i <= 9ULL)))) { return PLURAL_ONE; }
+				if ((!hasFrac && (i == 1ULL || i == 5ULL || (i >= 7ULL && i <= 9ULL)))) { return PLURAL_ONE; }
 			if ((!hasFrac && (i == 2ULL || i == 3ULL))) { return PLURAL_TWO; }
 			if ((!hasFrac && i == 4ULL)) { return PLURAL_FEW; }
 			if ((!hasFrac && i == 6ULL)) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 51:
-			if ((i == 1ULL && v == 0ULL)) { return PLURAL_ONE; }
+				if ((i == 1ULL && v == 0ULL)) { return PLURAL_ONE; }
 			if ((v == 0ULL && ((i % 10ULL) >= 2ULL && (i % 10ULL) <= 4ULL) && !(((i % 100ULL) >= 12ULL && (i % 100ULL) <= 14ULL)))) { return PLURAL_FEW; }
 			if ((v == 0ULL && i != 1ULL && (i % 10ULL) <= 1ULL) || (v == 0ULL && ((i % 10ULL) >= 5ULL && (i % 10ULL) <= 9ULL)) || (v == 0ULL && ((i % 100ULL) >= 12ULL && (i % 100ULL) <= 14ULL))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 52:
-			if (i <= 1ULL) { return PLURAL_ONE; }
+				if (i <= 1ULL) { return PLURAL_ONE; }
 			if ((e == 0ULL && i != 0ULL && (i % 1000000ULL) == 0ULL && v == 0ULL) || !(e <= 5ULL)) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 53:
-			if ((v == 0ULL && (i % 10ULL) == 1ULL && (i % 100ULL) != 11ULL)) { return PLURAL_ONE; }
+				if ((v == 0ULL && (i % 10ULL) == 1ULL && (i % 100ULL) != 11ULL)) { return PLURAL_ONE; }
 			if ((v == 0ULL && ((i % 10ULL) >= 2ULL && (i % 10ULL) <= 4ULL) && !(((i % 100ULL) >= 12ULL && (i % 100ULL) <= 14ULL)))) { return PLURAL_FEW; }
 			if ((v == 0ULL && (i % 10ULL) == 0ULL) || (v == 0ULL && ((i % 10ULL) >= 5ULL && (i % 10ULL) <= 9ULL)) || (v == 0ULL && ((i % 100ULL) >= 11ULL && (i % 100ULL) <= 14ULL))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 54:
-			if (i == 0ULL || (!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
+				if (i == 0ULL || (!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			if ((!hasFrac && (i >= 2ULL && i <= 10ULL))) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			case 55:
-			if ((!hasFrac && (i == 0ULL || i == 1ULL)) || (i == 0ULL && f == 1ULL)) { return PLURAL_ONE; }
+				if ((!hasFrac && (i == 0ULL || i == 1ULL)) || (i == 0ULL && f == 1ULL)) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 56:
-			if ((v == 0ULL && (i % 100ULL) == 1ULL)) { return PLURAL_ONE; }
+				if ((v == 0ULL && (i % 100ULL) == 1ULL)) { return PLURAL_ONE; }
 			if ((v == 0ULL && (i % 100ULL) == 2ULL)) { return PLURAL_TWO; }
 			if ((v == 0ULL && ((i % 100ULL) >= 3ULL && (i % 100ULL) <= 4ULL)) || v != 0ULL) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			case 57:
-			if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
+				if ((!hasFrac && i == 1ULL)) { return PLURAL_ONE; }
 			if (((!hasFrac && (i % 10ULL) == 4ULL) && (hasFrac || !((i % 100ULL) == 14ULL)))) { return PLURAL_MANY; }
 			return PLURAL_OTHER;
 			case 58:
-			if (((!hasFrac && ((i % 10ULL) == 1ULL || (i % 10ULL) == 2ULL)) && (hasFrac || !(((i % 100ULL) == 11ULL || (i % 100ULL) == 12ULL))))) { return PLURAL_ONE; }
+				if (((!hasFrac && ((i % 10ULL) == 1ULL || (i % 10ULL) == 2ULL)) && (hasFrac || !(((i % 100ULL) == 11ULL || (i % 100ULL) == 12ULL))))) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 59:
-			if ((!hasFrac && ((i % 10ULL) == 6ULL || (i % 10ULL) == 9ULL)) || (!hasFrac && i == 10ULL)) { return PLURAL_FEW; }
+				if ((!hasFrac && ((i % 10ULL) == 6ULL || (i % 10ULL) == 9ULL)) || (!hasFrac && i == 10ULL)) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			case 60:
-			if ((!hasFrac && i <= 1ULL) || (!hasFrac && (i >= 11ULL && i <= 99ULL))) { return PLURAL_ONE; }
+				if ((!hasFrac && i <= 1ULL) || (!hasFrac && (i >= 11ULL && i <= 99ULL))) { return PLURAL_ONE; }
 			return PLURAL_OTHER;
 			case 61:
-			if (((!hasFrac && (i % 10ULL) == 3ULL) && (hasFrac || !((i % 100ULL) == 13ULL)))) { return PLURAL_FEW; }
+				if (((!hasFrac && (i % 10ULL) == 3ULL) && (hasFrac || !((i % 100ULL) == 13ULL)))) { return PLURAL_FEW; }
 			return PLURAL_OTHER;
 			default:
 				return PLURAL_OTHER;
@@ -893,19 +874,16 @@ class Plurals {
 			return pattern;
 		}
 		string clauses = inner.substring(comma + 1, inner.length - (comma + 1));
-
 		PluralCategory cat = useOrdinal ? Plurals.ordinalInt(localeTag, count) : Plurals.cardinalInt(localeTag, count);
 		string catKey = Plurals.categoryName(cat);
 		string exactKey = "=" + f"{count}";
 		string countText = f"{count}";
-
 		string matchedExact = "";
 		bool hasExact = false;
 		string matchedCat = "";
 		bool hasCat = false;
 		string matchedOther = "";
 		bool hasOther = false;
-
 		int pos = 0;
 		while (pos < clauses.length) {
 			while (pos < clauses.length && (clauses[pos] == ' ' || clauses[pos] == '\t' || clauses[pos] == '\n' || clauses[pos] == '\r')) {

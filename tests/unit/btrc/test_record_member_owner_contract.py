@@ -37,7 +37,9 @@ GPU_STRUCT_GATE = (
     "the GPU struct gate: it refuses anonymous members, bit-fields and unnamed members before it "
     "reads the rest of the member list (gpu-native.md, struct layout)"
 )
-GPU_ADMITTED_STRUCT = "the member list of a struct the GPU struct gate already admitted, which has no other member forms"
+GPU_ADMITTED_STRUCT = (
+    "the member list of a struct the GPU struct gate already admitted, which has no other member forms"
+)
 GPU_LAYOUT = "a GpuStructInfo or uniform-block layout record of an admitted GPU struct, not a StructDecl"
 
 BTRC_ALLOWED = {

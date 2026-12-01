@@ -9,6 +9,8 @@
 //! When the system cannot supply the bytes the call throws; nothing weaker is
 //! ever substituted.
 //!
+//! @platform web unsupported WebAssembly browser builds have no OS entropy provider in this package yet.
+//!
 //! @example
 //!     import Library.Crypto.Primitives.SystemRandom;
 //!

@@ -40,6 +40,7 @@
 //! HotSpot VM with the separate JavaHost package instead.
 //! @platform ios unsupported No provider: iOS runs no Java VM for a program
 //! to adopt.
+//! @platform web unsupported WebAssembly browser runtimes do not host a JNI Java VM.
 
 /// The Java VM that the Android application adopted into btrc.
 ///

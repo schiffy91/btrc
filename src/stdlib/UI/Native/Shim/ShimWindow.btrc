@@ -254,6 +254,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	}
 
 	class void deliverState(IWindowStateHandler receiver, WindowState state) { receiver.stateChanged(ShimWindow.copyState(state)); }
+
 	class void deliverScreen(IWindowScreenHandler receiver, WindowState state) { receiver.screenChanged(ShimWindow.copyState(state)); }
 
 	public ControlEventDisposition admission(long long generation) { return self.isOpen() ? CONTROL_EVENT_DELIVERED : CONTROL_EVENT_CLOSED; }

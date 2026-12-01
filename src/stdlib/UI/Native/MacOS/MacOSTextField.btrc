@@ -114,7 +114,9 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 	public void cancelPointerCapture() { self._view.cancelPointerCapture(); }
 
 	public void setVisible(bool visible) { self.nativeControl(); self._view.setVisible(visible); }
+
 	public void setCursor(ViewCursorKind kind) { self._view.setCursor(kind); }
+
 	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
 
 	public void arrange(double x, double y, double width, double height) { self.nativeControl(); self._view.arrange(x, y, width, height); }

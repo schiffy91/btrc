@@ -3053,8 +3053,7 @@ class TypeSystem:
                 continue
             # Keep symbolic if it still references an active template parameter
             if (arg.base in active and arg.generic_value is None) or (
-                arg.generic_value is not None
-                and ValueGenericEvaluator.expr_references_names(arg.generic_value, active)
+                arg.generic_value is not None and ValueGenericEvaluator.expr_references_names(arg.generic_value, active)
             ):
                 continue
             canonical_vtype = self.canonical_type(vtype) or vtype
@@ -3063,7 +3062,9 @@ class TypeSystem:
             if arg.generic_value is not None:
                 ok, val, err = ValueGenericEvaluator.evaluate_const_generic_from_index(arg.generic_value, self.index)
                 if not ok and err is None:
-                    err = f"Generic argument {idx + 1} for '{type_expr.base}' must be a compile-time constant expression"
+                    err = (
+                        f"Generic argument {idx + 1} for '{type_expr.base}' must be a compile-time constant expression"
+                    )
             elif arg.base.isdigit():
                 val = int(arg.base)
             elif arg.base == "true":

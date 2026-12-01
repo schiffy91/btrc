@@ -23,6 +23,7 @@
 //! @platform android partial Android app sandboxes forbid child process
 //! `fork()`: `open` gives an `InlineWorkerPool`, whose one worker is the caller,
 //! when one worker is asked for and null otherwise, and `suggestedWorkers` is 1.
+//! @platform web unsupported Browsers cannot spawn OS child worker processes.
 //!
 //! @example
 //! ```btrc

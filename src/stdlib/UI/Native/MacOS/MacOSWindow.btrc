@@ -276,6 +276,7 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 	}
 
 	class void deliverState(IWindowStateHandler receiver, WindowState state) { receiver.stateChanged(MacOSWindow.copyState(state)); }
+
 	class void deliverScreen(IWindowScreenHandler receiver, WindowState state) { receiver.screenChanged(MacOSWindow.copyState(state)); }
 
 	private void refreshWindowState() {

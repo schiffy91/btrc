@@ -7,6 +7,8 @@
 //! retry) and TLS 1.2 (ECDHE with AES-GCM or ChaCha20-Poly1305 only) in one
 //! ClientHello, with ALPN `http/1.1`. There is no session resumption and no
 //! early data. One session should be used by one thread at a time.
+//!
+//! @platform web unsupported WebAssembly browser builds have no native OS trust-store provider in this package.
 
 import Library.Net.TLS.TLSStream;
 

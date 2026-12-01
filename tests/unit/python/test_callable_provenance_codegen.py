@@ -427,9 +427,7 @@ def test_generic_source_callback_return_keeps_owned_abi():
     # The guarded indirect call is placed in statement position (G1); its owned
     # result is returned as it is, never retained.
     staged = re.search(r"\((?P<result>__btrc_call_result_\d+) = callback\(\)\)", method)
-    assert "return callback();" in method or (
-        staged is not None and f"return {staged.group('result')};" in method
-    )
+    assert "return callback();" in method or (staged is not None and f"return {staged.group('result')};" in method)
     assert "__btrc_string_retain" not in method
 
 

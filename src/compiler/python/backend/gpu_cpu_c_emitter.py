@@ -56,9 +56,7 @@ class GpuCpuStageCEmitter:
     def __init__(self, module: IRGpuModule, entry: IRGpuEntry) -> None:
         self._module = module
         self._entry = entry
-        self._structs: dict[str, IRGpuStruct] = {
-            module.structs[idx].name: module.structs[idx] for idx in entry.structs
-        }
+        self._structs: dict[str, IRGpuStruct] = {module.structs[idx].name: module.structs[idx] for idx in entry.structs}
         self._lines: list[str] = []
         self._emitted_typedefs: set[str] = set()
         self._typedef_lines: list[str] = []
@@ -269,10 +267,14 @@ class GpuCpuStageCEmitter:
             ct = self._ctype(inst.type)
             if kind == "uniform":
                 self._line(f"{ct} {name}; memset(&{name}, 0, sizeof {name});")
-                self._line(f"if (__uniforms != NULL) {{ memcpy(&{name}, ((const uint8_t*)__uniforms) + {off}u, sizeof {name}); }}")
+                self._line(
+                    f"if (__uniforms != NULL) {{ memcpy(&{name}, ((const uint8_t*)__uniforms) + {off}u, sizeof {name}); }}"
+                )
             elif kind == "uniform_dyn":
                 self._line(f"{ct} {name}; memset(&{name}, 0, sizeof {name});")
-                self._line(f"if (__uniforms != NULL) {{ memcpy(&{name}, ((const uint8_t*)__uniforms) + {expr}, sizeof {name}); }}")
+                self._line(
+                    f"if (__uniforms != NULL) {{ memcpy(&{name}, ((const uint8_t*)__uniforms) + {expr}, sizeof {name}); }}"
+                )
             elif kind == "zero":
                 self._line(f"{ct} {name}; memset(&{name}, 0, sizeof {name});")
             else:
@@ -307,7 +309,9 @@ class GpuCpuStageCEmitter:
             name = f"__v{inst.result}"
             ct = self._ctype(inst.type)
             src = self._val(inst.operands[0])
-            self._line(f"{ct} {name}; memset(&{name}, 0, sizeof {name}); memcpy(&{name}, &{src}, sizeof {name} < sizeof {src} ? sizeof {name} : sizeof {src});")
+            self._line(
+                f"{ct} {name}; memset(&{name}, 0, sizeof {name}); memcpy(&{name}, &{src}, sizeof {name} < sizeof {src} ? sizeof {name} : sizeof {src});"
+            )
             self._values[inst.result] = name
             self._types[inst.result] = inst.type
         elif op is IRGpuOp.SPLAT:
@@ -321,7 +325,10 @@ class GpuCpuStageCEmitter:
             if inst.type.kind is IRGpuTypeKind.VECTOR or inst.type.kind is IRGpuTypeKind.ARRAY:
                 self._def(inst, f"({ct}){{{{ {', '.join(args)} }}}}")
             elif inst.type.kind is IRGpuTypeKind.MATRIX:
-                cols = [f"{{ {', '.join(f'{args[c]}.v[{r}]' for r in range(inst.type.rows))} }}" for c in range(inst.type.columns)]
+                cols = [
+                    f"{{ {', '.join(f'{args[c]}.v[{r}]' for r in range(inst.type.rows))} }}"
+                    for c in range(inst.type.columns)
+                ]
                 self._def(inst, f"({ct}){{{{ {', '.join(cols)} }}}}")
             else:
                 self._def(inst, f"({ct}){{ {', '.join(args)} }}")
@@ -464,7 +471,11 @@ class GpuCpuStageCEmitter:
             expr = comb.join(f"({a}.v[{k}] {sym} {b}.v[{k}])" for k in range(aty.rows))
             self._def(inst, f"({expr})")
         else:
-            if inst.op is IRGpuOp.REM and inst.type.scalar in (IRGpuScalar.FLOAT, IRGpuScalar.FLOAT16, IRGpuScalar.BFLOAT16):
+            if inst.op is IRGpuOp.REM and inst.type.scalar in (
+                IRGpuScalar.FLOAT,
+                IRGpuScalar.FLOAT16,
+                IRGpuScalar.BFLOAT16,
+            ):
                 self._def(inst, f"fmodf({a}, {b})")
             else:
                 self._def(inst, f"({a} {sym} {b})")
@@ -532,14 +543,32 @@ class GpuCpuStageCEmitter:
         if name == "rsqrt":
             return f"(1.0f / sqrtf({args[0]}))"
         if name == "sign":
-            return f"({args[0]} > 0.0f ? 1.0f : ({args[0]} < 0.0f ? -1.0f : 0.0f))" if is_float else f"({args[0]} > 0 ? 1 : ({args[0]} < 0 ? -1 : 0))"
+            return (
+                f"({args[0]} > 0.0f ? 1.0f : ({args[0]} < 0.0f ? -1.0f : 0.0f))"
+                if is_float
+                else f"({args[0]} > 0 ? 1 : ({args[0]} < 0 ? -1 : 0))"
+            )
         if name == "fma":
             return f"fmaf({args[0]}, {args[1]}, {args[2]})"
         unary_map = {
-            "floor": "floorf", "ceil": "ceilf", "round": "roundf", "trunc": "truncf",
-            "sqrt": "sqrtf", "exp": "expf", "exp2": "exp2f", "log": "logf", "log2": "log2f",
-            "sin": "sinf", "cos": "cosf", "tan": "tanf", "asin": "asinf", "acos": "acosf",
-            "atan": "atanf", "sinh": "sinhf", "cosh": "coshf", "tanh": "tanhf",
+            "floor": "floorf",
+            "ceil": "ceilf",
+            "round": "roundf",
+            "trunc": "truncf",
+            "sqrt": "sqrtf",
+            "exp": "expf",
+            "exp2": "exp2f",
+            "log": "logf",
+            "log2": "log2f",
+            "sin": "sinf",
+            "cos": "cosf",
+            "tan": "tanf",
+            "asin": "asinf",
+            "acos": "acosf",
+            "atan": "atanf",
+            "sinh": "sinhf",
+            "cosh": "coshf",
+            "tanh": "tanhf",
         }
         if name in unary_map:
             return f"{unary_map[name]}({args[0]})"
@@ -565,7 +594,9 @@ class GpuCpuStageCEmitter:
             return
         if name == "distance":
             n = otys[0].rows
-            expr = " + ".join(f"(({ops[0]}.v[{k}] - {ops[1]}.v[{k}]) * ({ops[0]}.v[{k}] - {ops[1]}.v[{k}]))" for k in range(n))
+            expr = " + ".join(
+                f"(({ops[0]}.v[{k}] - {ops[1]}.v[{k}]) * ({ops[0]}.v[{k}] - {ops[1]}.v[{k}]))" for k in range(n)
+            )
             self._def(inst, f"sqrtf({expr})")
             return
         if name == "normalize":
@@ -588,8 +619,7 @@ class GpuCpuStageCEmitter:
         if name == "pack4x8unorm":
             v = ops[0]
             parts = [
-                f"(((uint32_t)roundf(fminf(fmaxf({v}.v[{k}], 0.0f), 1.0f) * 255.0f)) << {k * 8}u)"
-                for k in range(4)
+                f"(((uint32_t)roundf(fminf(fmaxf({v}.v[{k}], 0.0f), 1.0f) * 255.0f)) << {k * 8}u)" for k in range(4)
             ]
             self._def(inst, f"({' | '.join(parts)})")
             return
@@ -603,7 +633,9 @@ class GpuCpuStageCEmitter:
             ct = self._ctype(inst.type)
             elems = []
             for k in range(inst.type.rows):
-                cargs = [f"{op}.v[{k}]" if ty.kind is IRGpuTypeKind.VECTOR else op for op, ty in zip(ops, otys, strict=True)]
+                cargs = [
+                    f"{op}.v[{k}]" if ty.kind is IRGpuTypeKind.VECTOR else op for op, ty in zip(ops, otys, strict=True)
+                ]
                 elems.append(self._scalar_builtin(name, cargs, inst.type.scalar))
             self._def(inst, f"({ct}){{{{ {', '.join(elems)} }}}}")
         else:

@@ -4,6 +4,8 @@
 //! `stdout` and `stderr`, so output written here and with `print` keeps its
 //! order. A null message prints as the empty string.
 //!
+//! @platform web unsupported Browsers have no OS TTY console or pseudoterminal device.
+//!
 //! @example
 //!     import Library.System.Terminal.Console;
 //!

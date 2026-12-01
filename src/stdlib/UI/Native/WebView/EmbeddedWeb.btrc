@@ -1,4 +1,6 @@
 //! Installs the optional Linux browser engine and creates a native web view for local or permitted remote content.
+//!
+//! @platform web unsupported Web builds already run inside a browser DOM and do not embed a native WebView.
 
 import Library.UI.Native.IWebView;
 import Library.UI.Native.WebView;
