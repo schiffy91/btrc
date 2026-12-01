@@ -406,8 +406,8 @@ class NativePlanReader:
         if frameworks and not row.frameworks:
             raise NativePlanError(f"native link plan frameworks require a macos or ios target, not {row.label}")
         pkg_config = self._name_records(root["pkg-config"], "pkg-config", package_roots)
-        # A mobile app and an MSVC SDK build have no pkg-config search path.
-        if pkg_config and (row.operating_system in {"ios", "android"} or row.sysroot_kind == "windows-sdk"):
+        # A mobile app, WebAssembly target and an MSVC SDK build have no pkg-config search path.
+        if pkg_config and (row.operating_system in {"ios", "android", "web"} or row.sysroot_kind == "windows-sdk"):
             raise NativePlanError(f"native link plan pkg-config is unavailable for {row.label}")
         # System libraries (schema 5), present exactly when non-empty.
         libraries = self._name_records(root["libraries"], "libraries", package_roots) if "libraries" in root else ()
@@ -995,6 +995,9 @@ class TargetToolchain:
             prebuilt = self._ndk_prebuilt()
             self.drivers = {"cc": [str(prebuilt / "bin" / "clang")], "cxx": [str(prebuilt / "bin" / "clang++")]}
             self.arguments = [*row.target_arguments, f"--sysroot={self.sysroot()}"]
+        elif row.sysroot_kind == "emscripten":
+            self.drivers = self._emscripten_drivers()
+            self.arguments = []
         else:
             raise self._missing("its row names no cross-compiler driver")
 
@@ -1093,10 +1096,21 @@ class TargetToolchain:
         return driver
 
     def runtime_libraries(self) -> list[str]:
-        """The libraries every btrc program links: libm, and threads off Windows."""
+        """The libraries every btrc program links: libm, and threads off Windows and Web."""
         if self.row.sysroot_kind == "windows-sdk":
             return []
+        if self.row.sysroot_kind == "emscripten":
+            return ["-lm"]
         return ["-lm"] if self.row.operating_system == "windows" else ["-lm", "-pthread"]
+
+    def link_arguments(self, *, gpu_linked: bool = False) -> list[str]:
+        """Target-specific link flags that belong to the link step only."""
+        if self.row.sysroot_kind == "emscripten":
+            flags = ["-sWASM=1", "-sALLOW_MEMORY_GROWTH=1"]
+            if gpu_linked:
+                flags.append("-sUSE_WEBGPU=1")
+            return flags
+        return []
 
     def compile_command(
         self,
@@ -1165,6 +1179,8 @@ class TargetToolchain:
             path = str(self._ndk_prebuilt() / "sysroot")
         elif row.sysroot_kind == "zig-mingw":
             path = self._zig_libc()
+        elif row.sysroot_kind == "emscripten":
+            path = self._emscripten_sysroot()
         else:
             path = None
         return Path(path) if path and Path(path).is_dir() else None
@@ -1245,6 +1261,36 @@ class TargetToolchain:
         if clang is None or clangxx is None:
             raise self._missing("clang is not on PATH")
         return {"cc": [clang], "cxx": [clangxx]}
+
+    def _emscripten_tool(self, name: str) -> str | None:
+        resolved = shutil.which(name, path=self._environment.get("PATH"))
+        if resolved is not None:
+            return resolved
+        for variable, suffix in (("EMSCRIPTEN", ()), ("EMSDK", ("upstream", "emscripten"))):
+            base = self._environment.get(variable, "").strip()
+            if not base:
+                continue
+            candidate = Path(base).joinpath(*suffix, name)
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                return str(candidate)
+        return None
+
+    def _emscripten_drivers(self) -> dict[str, list[str]]:
+        """Emscripten's emcc and em++ drivers for WebAssembly browser builds."""
+        emcc = self._emscripten_tool("emcc")
+        if emcc is None:
+            raise self._missing("emcc is not on PATH (install Emscripten or set EMSDK/EMSCRIPTEN)")
+        emxx = self._emscripten_tool("em++")
+        if emxx is None:
+            raise self._missing("em++ is not on PATH (install Emscripten or set EMSDK/EMSCRIPTEN)")
+        return {"cc": [emcc], "cxx": [emxx]}
+
+    def _emscripten_sysroot(self) -> str | None:
+        emcc = self._emscripten_tool("emcc")
+        if emcc is None:
+            return None
+        candidate = Path(emcc).resolve().parent / "cache" / "sysroot"
+        return str(candidate) if candidate.is_dir() else None
 
     def verify_identity(self, identity: str) -> None:
         """Refuse a build whose sysroot is not the one the plan's headers were read through.
@@ -2173,7 +2219,9 @@ class NativePlanBuilder:
                 else tools["cxx" if plan.linker_language == "c++" else "cc"]
             )
             apple = plan.operating_system in APPLE_OPERATING_SYSTEMS
-            pic_flags = ("-fPIC",) if output_kind == "shared" and plan.operating_system != "windows" else ()
+            pic_flags = (
+                ("-fPIC",) if output_kind == "shared" and plan.operating_system not in {"windows", "web"} else ()
+            )
             # The link receipt's toolchain queries do not depend on the objects:
             # answer them beside preprocessing. Injected runners keep their
             # exact call sequences. The thread stays off the builder, which
@@ -2449,17 +2497,24 @@ class NativePlanBuilder:
                             for flag in RuntimeObjects.library_flags(all_runtime_objects, plan.operating_system)
                             if flag not in library_flags
                         ]
+                        gpu_linked = bool(gpu_include_dirs) or any(
+                            unit.package == "btrc_stdlib_gpu" for unit in plan.units
+                        )
+                        target_link_flags = toolchain.link_arguments(gpu_linked=gpu_linked)
                         shared_flags: list[str] = []
                         if output_kind == "shared":
                             if apple:
                                 shared_flags = ["-dynamiclib", "-install_name", install_name or f"@rpath/{output.name}"]
                             elif plan.operating_system == "windows":
                                 shared_flags = ["-shared"]
+                            elif plan.operating_system == "web":
+                                shared_flags = ["-sSIDE_MODULE=1"]
                             else:
                                 shared_flags = ["-shared", f"-Wl,-soname,{install_name or output.name}"]
                         report.link_command = [
                             *link_driver,
                             *toolchain.arguments,
+                            *target_link_flags,
                             *shared_flags,
                             *(str(path) for path in objects),
                             *(str(lib) for lib in archive_libraries),
@@ -2602,6 +2657,11 @@ class NativePlanBuilder:
             if signer is not None:
                 signer.sign(staged)
             os.replace(staged, output)
+            for sidecar_suffix in (".wasm", ".js"):
+                if output.suffix != sidecar_suffix:
+                    sidecar = staged.with_suffix(sidecar_suffix)
+                    if sidecar.is_file():
+                        os.replace(sidecar, output.with_suffix(sidecar_suffix))
             if qualified:
                 report.link_cache_status = (
                     "stored" if receipt.store(context, dependencies, before) else "publication-failed"

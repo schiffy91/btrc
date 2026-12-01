@@ -1,0 +1,397 @@
+//! Browser viewport window root, document title and modal dialog bridge for `web-wasm32`.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Interop.Callback;
+import Library.UI.Native.App;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.Web.WebView;
+
+/// Pending close decision transaction for a `WebWindow`.
+class WebCloseTransaction implements IWindowCloseTransaction {
+	private WebWindow _window;
+	private WindowCloseState _state = WINDOW_CLOSE_AWAITING_DECISION;
+	private long long _attempt = 0LL;
+	private long long _documentRevision = 0LL;
+
+	/// Creates a close transaction bound to the owning browser window.
+	public WebCloseTransaction(WebWindow window) { self._window = window; }
+
+	/// Applies a save, discard or cancel decision to this pending close request.
+	public WindowCloseResult decide(WindowCloseDecision decision, long long documentRevision) {
+		if (self._state != WINDOW_CLOSE_AWAITING_DECISION) {
+			return WindowCloseResult.NotPending(self._state, self._attempt);
+		}
+		if (decision == WINDOW_CLOSE_DECISION_CANCEL) {
+			self._state = WINDOW_CLOSE_CANCELLED;
+			self._window.clearPendingClose();
+			return WindowCloseResult.Applied(self._state, self._attempt);
+		}
+		if (decision == WINDOW_CLOSE_DECISION_DISCARD) {
+			self._state = WINDOW_CLOSE_AUTHORIZED;
+			self._window.clearPendingClose();
+			self._window.close();
+			return WindowCloseResult.Applied(self._state, self._attempt);
+		}
+		self._attempt++;
+		self._documentRevision = documentRevision;
+		self._state = WINDOW_CLOSE_SAVING;
+		return WindowCloseResult.Applied(self._state, self._attempt);
+	}
+
+	/// Completes a deferred save attempt and authorizes close when revisions match.
+	public WindowCloseResult completeSave(long long attempt, long long savedRevision, bool succeeded, string error) {
+		if (self._state != WINDOW_CLOSE_SAVING) {
+			return WindowCloseResult.NotPending(self._state, self._attempt);
+		}
+		if (attempt != self._attempt) {
+			return WindowCloseResult.StaleAttempt(self._state, self._attempt);
+		}
+		if (savedRevision < self._documentRevision) {
+			return WindowCloseResult.StaleRevision(self._state, self._attempt);
+		}
+		if (!succeeded) {
+			self._state = WINDOW_CLOSE_AWAITING_DECISION;
+			return WindowCloseResult.Applied(self._state, self._attempt);
+		}
+		self._state = WINDOW_CLOSE_AUTHORIZED;
+		self._window.clearPendingClose();
+		self._window.close();
+		return WindowCloseResult.Applied(self._state, self._attempt);
+	}
+
+	/// Returns the current phase of this close transaction.
+	public WindowCloseState state() { return self._state; }
+}
+
+/// Browser DOM viewport root implementing `IWindow`.
+class WebWindow implements IWindow {
+	private int _elementId;
+	private string _title;
+	private double _width;
+	private double _height;
+	private double _minWidth = 0.0;
+	private double _minHeight = 0.0;
+	private bool _open = true;
+	private bool _visible = false;
+	private bool _focused = true;
+	private ApplicationActivity _activity = APPLICATION_ACTIVITY_ACTIVE;
+	private long long _stateRevision = 1LL;
+	private IWebDomView? _root = null;
+	private WebCloseTransaction? _pendingClose = null;
+	private IWindowCloseRequestHandler? _closeHandler = null;
+	private WebCallbackRegistration? _closeRegistration = null;
+	private IWindowStateHandler? _stateHandler = null;
+	private WebCallbackRegistration? _stateRegistration = null;
+	private IWindowScreenHandler? _screenHandler = null;
+	private WebCallbackRegistration? _screenRegistration = null;
+	private IWindowKeyHandler? _keyHandler = null;
+	private WebCallbackRegistration? _keyRegistration = null;
+
+	/// Creates a browser viewport root container and sets `document.title`.
+	public WebWindow(string title, double width, double height) {
+		if (title == null) { throw "Window title is missing"; }
+		if (!Math.isFinite(width) || !Math.isFinite(height) || width <= 0.0 || height <= 0.0) {
+			throw "Window dimensions must be finite and positive";
+		}
+		self._elementId = btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_WINDOW, title);
+		if (self._elementId <= 0) { throw "Cannot create browser window root element"; }
+		self._title = title;
+		self._width = width;
+		self._height = height;
+		btrcWebDomSetDocumentTitle(title);
+		btrcWebDomElementSetRect(self._elementId, 0.0, 0.0, width, height);
+		btrcWebDomElementMountRoot(self._elementId, false);
+	}
+
+	private void requireOpen() {
+		if (!self._open || self._elementId <= 0) { throw "Browser window is closed"; }
+	}
+
+	private void publishState(bool screenUpdated = false) {
+		self._stateRevision++;
+		var snapshot = self.state();
+		var stateHandler = self._stateHandler;
+		var stateReg = self._stateRegistration;
+		if (stateHandler != null && stateReg != null && stateReg.isOpen()) {
+			stateHandler.stateChanged(snapshot);
+		}
+		if (screenUpdated) {
+			var screenHandler = self._screenHandler;
+			var screenReg = self._screenRegistration;
+			if (screenHandler != null && screenReg != null && screenReg.isOpen()) {
+				screenHandler.screenChanged(snapshot);
+			}
+		}
+	}
+
+	/// Returns the DOM element identifier backing this window root.
+	public int elementId() { return self._elementId; }
+
+	/// Clears any in-flight close transaction reference after completion or cancellation.
+	public void clearPendingClose() { self._pendingClose = null; }
+
+	/// Updates application activity reported by this window's state snapshots.
+	public void setActivity(ApplicationActivity activity) {
+		if (!self._open || self._activity == activity) { return; }
+		self._activity = activity;
+		self.publishState(false);
+	}
+
+	/// Applies a browser viewport resize notification.
+	public void handleResize(double width, double height) {
+		if (!self._open) { return; }
+		if (width < self._minWidth) { width = self._minWidth; }
+		if (height < self._minHeight) { height = self._minHeight; }
+		self._width = width;
+		self._height = height;
+		btrcWebDomElementSetRect(self._elementId, 0.0, 0.0, width, height);
+		self.publishState(true);
+	}
+
+	/// Applies a browser window focus or blur notification.
+	public void handleFocus(bool focused) {
+		if (!self._open || self._focused == focused) { return; }
+		self._focused = focused;
+		self.publishState(false);
+	}
+
+	/// Routes a keyboard event from the browser document to any registered window key handler.
+	public bool handleKey(AppKeyboardEvent event) {
+		if (!self._open) { return false; }
+		var handler = self._keyHandler;
+		var registration = self._keyRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			return handler.key(event);
+		}
+		return false;
+	}
+
+	/// Triggers a native window close request from browser lifecycle events.
+	public void handleCloseRequested() {
+		if (!self._open) { return; }
+		self.requestClose(WINDOW_CLOSE_NATIVE_REQUEST);
+	}
+
+	/// Starts or returns an active close transaction for this window.
+	public IWindowCloseTransaction? requestClose(WindowCloseReason reason) {
+		if (!self._open) { return null; }
+		if (self._pendingClose != null) { return self._pendingClose; }
+		var handler = self._closeHandler;
+		var registration = self._closeRegistration;
+		if (handler == null || registration == null || !registration.isOpen()) {
+			self.close();
+			return null;
+		}
+		var transaction = WebCloseTransaction(self);
+		self._pendingClose = transaction;
+		handler.closeRequested(transaction);
+		return transaction;
+	}
+
+	/// Registers a scoped handler for close requests on this window.
+	public ICallbackRegistration onCloseRequested(IWindowCloseRequestHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Window close handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._closeHandler = handler;
+		self._closeRegistration = registration;
+		return registration;
+	}
+
+	/// Captures the current window geometry, scale, visibility and activity snapshot.
+	public WindowState state() {
+		var snapshot = WindowState();
+		snapshot.width = self._width;
+		snapshot.height = self._height;
+		double scale = btrcWebDomDevicePixelRatio();
+		snapshot.backingScale = scale > 0.0 ? scale : 1.0;
+		snapshot.refreshRateMillihertz = 60000;
+		snapshot.displayId = 1LL;
+		snapshot.requestedVisible = self._visible;
+		snapshot.nativeVisible = self._open && self._visible;
+		snapshot.minimized = false;
+		snapshot.windowActive = self._open && self._focused;
+		snapshot.applicationActivity = self._activity;
+		snapshot.exposure = self._open && self._visible ? WINDOW_EXPOSURE_EXPOSED : WINDOW_EXPOSURE_NOT_EXPOSED;
+		snapshot.notExposedReason = self._open && self._visible ? WINDOW_EXPOSURE_REASON_NONE : WINDOW_EXPOSURE_REASON_HIDDEN;
+		snapshot.presentable = self._open && self._visible && self._width > 0.0 && self._height > 0.0;
+		snapshot.stateRevision = self._stateRevision;
+		return snapshot;
+	}
+
+	/// Registers a scoped receiver for window state changes.
+	public ICallbackRegistration onStateChanged(IWindowStateHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Window state handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._stateHandler = handler;
+		self._stateRegistration = registration;
+		return registration;
+	}
+
+	/// Registers a scoped receiver for display scale or viewport changes.
+	public ICallbackRegistration onScreenChanged(IWindowScreenHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Window screen handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._screenHandler = handler;
+		self._screenRegistration = registration;
+		return registration;
+	}
+
+	/// Reports whether this browser window remains open.
+	public bool isOpen() { return self._open && self._elementId > 0; }
+
+	/// Returns the document title currently associated with this window.
+	public string title() { return self._title; }
+
+	/// Updates `document.title` and the stored window title.
+	public void setTitle(string title) {
+		self.requireOpen();
+		if (title == null) { throw "Window title is missing"; }
+		self._title = title;
+		btrcWebDomSetDocumentTitle(title);
+		btrcWebDomElementSetText(self._elementId, title);
+	}
+
+	/// Returns the logical content width of the window.
+	public double contentWidth() { return self._width; }
+
+	/// Returns the logical content height of the window.
+	public double contentHeight() { return self._height; }
+
+	/// Sets the logical content size of the window container.
+	public void setContentSize(double width, double height) {
+		self.requireOpen();
+		if (!Math.isFinite(width) || !Math.isFinite(height) || width <= 0.0 || height <= 0.0) {
+			throw "Window dimensions must be finite and positive";
+		}
+		if (width < self._minWidth) { width = self._minWidth; }
+		if (height < self._minHeight) { height = self._minHeight; }
+		self._width = width;
+		self._height = height;
+		btrcWebDomElementSetRect(self._elementId, 0.0, 0.0, width, height);
+		self.publishState(false);
+	}
+
+	/// Sets the smallest permitted logical content dimensions.
+	public void setMinimumContentSize(double width, double height) {
+		self.requireOpen();
+		if (!Math.isFinite(width) || !Math.isFinite(height) || width < 0.0 || height < 0.0) {
+			throw "Minimum window dimensions must be finite and nonnegative";
+		}
+		self._minWidth = width;
+		self._minHeight = height;
+		if (self._width < width || self._height < height) {
+			self.setContentSize(Math.maxDouble(self._width, width), Math.maxDouble(self._height, height));
+		}
+	}
+
+	/// Returns the attached root view, or null when none is installed.
+	public IView? root() { return self._root; }
+
+	/// Installs a root view inside this browser window's DOM root.
+	public void attachRoot(IView view) {
+		self.requireOpen();
+		var webView = (IWebDomView?)view;
+		if (webView == null) { throw "Root view belongs to another GUI provider"; }
+		webView.requireOpen();
+		if (webView.isAttached()) { throw "Root view is already attached"; }
+		var existing = self._root;
+		if (existing != null) {
+			existing.setAttached(false);
+			btrcWebDomElementRemoveChild(self._elementId, existing.elementId());
+		}
+		self._root = webView;
+		webView.setAttached(true);
+		btrcWebDomElementAppendChild(self._elementId, webView.elementId());
+	}
+
+	/// Detaches and returns the current root view without closing it.
+	public IView? detachRoot() {
+		self.requireOpen();
+		var existing = self._root;
+		if (existing == null) { return null; }
+		self._root = null;
+		existing.setAttached(false);
+		btrcWebDomElementRemoveChild(self._elementId, existing.elementId());
+		return existing;
+	}
+
+	/// Makes the window root visible in the browser document body.
+	public void show() {
+		self.requireOpen();
+		self._visible = true;
+		btrcWebDomElementMountRoot(self._elementId, true);
+		btrcWebDomElementSetVisible(self._elementId, true);
+		self.publishState(false);
+	}
+
+	/// Hides the window root while keeping its DOM tree alive.
+	public void hide() {
+		self.requireOpen();
+		self._visible = false;
+		btrcWebDomElementSetVisible(self._elementId, false);
+		self.publishState(false);
+	}
+
+	/// Reports whether this window is open and visible.
+	public bool isVisible() { return self._open && self._visible; }
+
+	/// Reports whether this window currently holds focus.
+	public bool isFocused() { return self._open && self._focused; }
+
+	/// Displays a browser `window.alert` dialog.
+	public void showAlert(string title, string message) {
+		self.requireOpen();
+		btrcWebDomAlert(title == null ? "" : title, message == null ? "" : message);
+	}
+
+	/// Displays a browser `window.confirm` dialog and maps confirmation to button index 0.
+	public int confirm(string title, string message, Vector<string> buttons) {
+		self.requireOpen();
+		if (buttons == null || buttons.isEmpty()) { throw "Confirm dialog requires at least one button"; }
+		int accepted = btrcWebDomConfirm(title == null ? "" : title, message == null ? "" : message);
+		if (accepted == 1) { return 0; }
+		return buttons.length > 1 ? 1 : -1;
+	}
+
+	/// Registers a scoped keyboard handler on this window.
+	public ICallbackRegistration onKey(IWindowKeyHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Window key handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._keyHandler = handler;
+		self._keyRegistration = registration;
+		return registration;
+	}
+
+	/// Closes the window, its attached view subtree and its DOM root element.
+	public CallbackCancellation close() {
+		if (!self._open) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self._open = false;
+		self._visible = false;
+		self._focused = false;
+		self._pendingClose = null;
+		if (self._closeRegistration != null) { self._closeRegistration.cancel(); }
+		if (self._stateRegistration != null) { self._stateRegistration.cancel(); }
+		if (self._screenRegistration != null) { self._screenRegistration.cancel(); }
+		if (self._keyRegistration != null) { self._keyRegistration.cancel(); }
+		self._closeHandler = null;
+		self._stateHandler = null;
+		self._screenHandler = null;
+		self._keyHandler = null;
+		var root = self._root;
+		self._root = null;
+		if (root != null) { root.closeSubtree(); }
+		int id = self._elementId;
+		self._elementId = 0;
+		if (id > 0) { btrcWebDomElementDestroy(id); }
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports teardown completion for this window.
+	public CallbackCancellation pollClose() { return self._open ? CALLBACK_CANCELLATION_NOT_REQUESTED : CALLBACK_CANCELLATION_COMPLETE; }
+}

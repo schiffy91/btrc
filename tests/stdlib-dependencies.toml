@@ -140,6 +140,16 @@ binaries = [
 	"user32.dll", "userenv.dll", "uxtheme.dll", "version.dll", "winhttp.dll", "winmm.dll", "winusb.dll", "ws2_32.dll",
 ]
 
+# WebAssembly / Emscripten: the browser sandbox and Emscripten's musl POSIX subset.
+[supplied.web]
+libraries = ["c", "m", "pthread", "dl"]
+headers = [
+	"emscripten.h", "emscripten/*",
+	"arpa/*", "dirent.h", "dlfcn.h", "fcntl.h", "fnmatch.h", "glob.h", "grp.h",
+	"net/*", "netdb.h", "netinet/*", "poll.h", "pthread.h", "pwd.h", "regex.h",
+	"sched.h", "semaphore.h", "strings.h", "sys/*", "termios.h", "unistd.h", "utime.h",
+]
+
 # Not an operating system: what a C toolchain adds to a program it builds.
 [supplied.toolchain]
 binaries = ["libgcc_s.so.*", "libasan.so.*", "libubsan.so.*", "libclang_rt.*", "libwinpthread-*.dll", "libgcc_s_*.dll"]

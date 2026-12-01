@@ -1,0 +1,1824 @@
+//! Browser DOM view hierarchy, layout containers, controls and embedded web view for `web-wasm32`.
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Core.Text.Strings;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.UI.Canvas.Element;
+import Library.UI.Native.App;
+import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.IButton;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IGrid;
+import Library.UI.Native.IImageHandle;
+import Library.UI.Native.IImageView;
+import Library.UI.Native.ILabel;
+import Library.UI.Native.ILevelIndicator;
+import Library.UI.Native.IPanel;
+import Library.UI.Native.IProgressIndicator;
+import Library.UI.Native.IScrollView;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.ISlider;
+import Library.UI.Native.IStack;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWebView;
+import Library.UI.Native.SliderValue;
+
+/// Scoped callback handle tracked by a `CallbackScope` for browser DOM listeners.
+class WebCallbackRegistration implements ICallbackRegistration {
+	private bool _open = true;
+	private bool _cancelled = false;
+
+	/// Creates an open registration and registers it with the owning scope.
+	public WebCallbackRegistration(CallbackScope owner) {
+		if (owner == null) { throw "Callback registration requires a scope"; }
+		owner.track(self);
+	}
+
+	/// Reports whether callbacks may still be delivered through this registration.
+	public bool isOpen() { return self._open && !self._cancelled; }
+
+	/// Cancels delivery for this registration without blocking.
+	public CallbackCancellation cancel() {
+		self._open = false;
+		self._cancelled = true;
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports the cancellation state of this registration.
+	public CallbackCancellation pollCompletion() { return self._cancelled ? CALLBACK_CANCELLATION_COMPLETE : CALLBACK_CANCELLATION_NOT_REQUESTED; }
+}
+
+/// Browser DOM view contract exposing element ownership and subtree teardown to containers and windows.
+interface IWebDomView extends IView {
+	/// Returns the underlying browser DOM element identifier.
+	int elementId();
+	/// Throws if this view has already been closed.
+	void requireOpen();
+	/// Reports whether this view is currently attached to a parent container or window.
+	bool isAttached();
+	/// Updates attachment ownership state when added to or detached from a parent.
+	void setAttached(bool attached);
+	/// Closes this view and its descendants during parent teardown.
+	void closeSubtree();
+}
+
+/// Owned browser image handle exposing its retained RGBA pixel buffer to `WebImageView`.
+interface IWebImageHandle extends IImageHandle {
+	/// Returns the retained pixel buffer, throwing if the handle is closed.
+	Image pixels();
+}
+
+/// Base browser DOM element implementing `IWebDomView` and DOM event dispatch hooks.
+class WebDomView implements IWebDomView {
+	class Vector<WebDomView>? _registry = null;
+	private int _elementId = 0;
+	private bool _open = false;
+	private bool _visible = true;
+	private bool _enabled = true;
+	private bool _attached = false;
+	private double _x = 0.0;
+	private double _y = 0.0;
+	private double _width = 0.0;
+	private double _height = 0.0;
+	private long long _stateRevision = 1LL;
+	private IViewInteractionStateHandler? _interactionHandler = null;
+	private WebCallbackRegistration? _interactionRegistration = null;
+	private IViewPointerHandler? _pointerHandler = null;
+	private WebCallbackRegistration? _pointerRegistration = null;
+	private IViewScrollHandler? _scrollHandler = null;
+	private WebCallbackRegistration? _scrollRegistration = null;
+	private IViewMagnifyHandler? _magnifyHandler = null;
+	private WebCallbackRegistration? _magnifyRegistration = null;
+	private IViewTouchHandler? _touchHandler = null;
+	private WebCallbackRegistration? _touchRegistration = null;
+
+	/// Registers a live view in the element lookup table for DOM event dispatch.
+	class void registerView(WebDomView view) {
+		if (WebDomView._registry == null) {
+			Vector<WebDomView> items = [];
+			WebDomView._registry = items;
+		}
+		var registry = WebDomView._registry;
+		if (registry != null) { registry.push(view); }
+	}
+
+	/// Removes a closed view from the element lookup table.
+	class void unregisterView(int elementId) {
+		var registry = WebDomView._registry;
+		if (registry == null) { return; }
+		for (int index = registry.length - 1; index >= 0; index--) {
+			if (registry.get(index).elementId() == elementId) { registry.remove(index); }
+		}
+	}
+
+	/// Looks up a live view by its browser DOM element identifier.
+	class WebDomView? findById(int elementId) {
+		var registry = WebDomView._registry;
+		if (registry == null || elementId <= 0) { return null; }
+		for view in registry {
+			if (view.elementId() == elementId && view.isOpen()) { return view; }
+		}
+		return null;
+	}
+
+	/// Clears the view lookup table during application teardown.
+	class void clearRegistry() {
+		var registry = WebDomView._registry;
+		if (registry != null) { registry.clear(); }
+	}
+
+	/// Associates this view with a newly allocated browser DOM element identifier.
+	public void adoptElement(int elementId) {
+		if (elementId <= 0) { throw "Cannot create browser DOM element"; }
+		if (self._elementId > 0) { throw "Browser DOM view already owns an element"; }
+		self._elementId = elementId;
+		self._open = true;
+		WebDomView.registerView(self);
+	}
+
+	/// Returns the underlying browser DOM element identifier.
+	public int elementId() { return self._elementId; }
+
+	/// Throws if this view has already been closed.
+	public void requireOpen() {
+		if (!self._open || self._elementId <= 0) { throw "Browser DOM view is closed"; }
+	}
+
+	/// Reports whether this view is currently attached to a parent container or window.
+	public bool isAttached() { return self._attached; }
+
+	/// Updates attachment ownership state when added to or detached from a parent.
+	public void setAttached(bool attached) {
+		self._attached = attached;
+		self.notifyInteractionChanged();
+	}
+
+	/// Returns the current arranged logical width.
+	public double arrangedWidth() { return self._width; }
+
+	/// Returns the current arranged logical height.
+	public double arrangedHeight() { return self._height; }
+
+	/// Updates the view's local enabled flag and notifies interaction-state observers.
+	public void updateLocalEnabled(bool enabled) {
+		if (self._enabled == enabled) { return; }
+		self._enabled = enabled;
+		self.notifyInteractionChanged();
+	}
+
+	/// Reports the view's local enabled flag.
+	public bool localEnabled() { return self._enabled; }
+
+	/// Publishes an updated interaction-state snapshot to any live subscriber.
+	public void notifyInteractionChanged() {
+		self._stateRevision++;
+		var handler = self._interactionHandler;
+		var registration = self._interactionRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			handler.interactionChanged(self.interactionState());
+		}
+	}
+
+	/// Returns a snapshot of effective visibility, layout and input eligibility.
+	public ViewInteractionState interactionState() {
+		var state = ViewInteractionState();
+		state.localVisible = self._visible;
+		state.localEnabled = self._enabled;
+		state.inheritedEligible = self._open;
+		state.effectiveEligible = self._open && self._visible && self._enabled;
+		state.layoutParticipating = self._open && self._visible;
+		state.exposure = self._open && self._visible ? WINDOW_EXPOSURE_EXPOSED : WINDOW_EXPOSURE_NOT_EXPOSED;
+		state.faulted = false;
+		state.stateRevision = self._stateRevision;
+		return state;
+	}
+
+	/// Registers a scoped receiver for effective interaction-state changes.
+	public ICallbackRegistration onInteractionStateChanged(IViewInteractionStateHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Interaction state handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._interactionHandler = handler;
+		self._interactionRegistration = registration;
+		return registration;
+	}
+
+	/// Reports whether the browser DOM element remains open.
+	public bool isOpen() { return self._open && self._elementId > 0; }
+
+	/// Returns the intrinsic logical width requested by this view.
+	public double fittingWidth() { self.requireOpen(); return self._width; }
+
+	/// Returns the intrinsic logical height requested by this view.
+	public double fittingHeight() { self.requireOpen(); return self._height; }
+
+	/// Places this view at the requested logical rectangle in its parent.
+	public void arrange(double x, double y, double width, double height) {
+		self.requireOpen();
+		if (!Math.isFinite(x) || !Math.isFinite(y) || !Math.isFinite(width) || !Math.isFinite(height) || width < 0.0 || height < 0.0) {
+			throw "Invalid view rectangle";
+		}
+		self._x = x;
+		self._y = y;
+		self._width = width;
+		self._height = height;
+		btrcWebDomElementSetRect(self._elementId, x, y, width, height);
+	}
+
+	/// Reports the view's locally requested visibility.
+	public bool isVisible() { self.requireOpen(); return self._visible; }
+
+	/// Updates the view's locally requested visibility in the browser DOM.
+	public void setVisible(bool visible) {
+		self.requireOpen();
+		if (self._visible == visible) { return; }
+		self._visible = visible;
+		btrcWebDomElementSetVisible(self._elementId, visible);
+		self.notifyInteractionChanged();
+	}
+
+	/// Selects a CSS pointer cursor shape for this DOM element.
+	public void setCursor(ViewCursorKind kind) {
+		self.requireOpen();
+		int cursorKind = BTRC_WEB_DOM_CURSOR_DEFAULT;
+		if (kind == VIEW_CURSOR_TEXT) { cursorKind = BTRC_WEB_DOM_CURSOR_TEXT; }
+		else if (kind == VIEW_CURSOR_POINTER) { cursorKind = BTRC_WEB_DOM_CURSOR_POINTER; }
+		else if (kind == VIEW_CURSOR_CROSSHAIR) { cursorKind = BTRC_WEB_DOM_CURSOR_CROSSHAIR; }
+		else if (kind == VIEW_CURSOR_RESIZE_EW) { cursorKind = BTRC_WEB_DOM_CURSOR_RESIZE_EW; }
+		else if (kind == VIEW_CURSOR_RESIZE_NS) { cursorKind = BTRC_WEB_DOM_CURSOR_RESIZE_NS; }
+		btrcWebDomElementSetCursor(self._elementId, cursorKind);
+	}
+
+	/// Reports that arbitrary RGBA bitmap cursors are unsupported in browser DOM.
+	public bool setPixelCursor(CursorImage? image) {
+		self.requireOpen();
+		if (image == null) {
+			btrcWebDomElementSetCursor(self._elementId, BTRC_WEB_DOM_CURSOR_DEFAULT);
+			return true;
+		}
+		return false;
+	}
+
+	/// Registers a scoped handler for view-local pointer events.
+	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Pointer handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._pointerHandler = handler;
+		self._pointerRegistration = registration;
+		return registration;
+	}
+
+	/// Registers a scoped handler for wheel or trackpad scrolling.
+	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Scroll handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._scrollHandler = handler;
+		self._scrollRegistration = registration;
+		return registration;
+	}
+
+	/// Registers a scoped handler for magnification gestures.
+	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Magnify handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._magnifyHandler = handler;
+		self._magnifyRegistration = registration;
+		return registration;
+	}
+
+	/// Registers a scoped receiver for touch input.
+	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Touch handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._touchHandler = handler;
+		self._touchRegistration = registration;
+		return registration;
+	}
+
+	/// Delivers a polled DOM pointer event to any registered pointer handler.
+	public bool dispatchPointer(AppPointerEvent event) {
+		var handler = self._pointerHandler;
+		var registration = self._pointerRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			return handler.pointer(event);
+		}
+		return false;
+	}
+
+	/// Delivers a polled DOM wheel event to any registered scroll handler.
+	public bool dispatchScroll(AppScrollEvent event) {
+		var handler = self._scrollHandler;
+		var registration = self._scrollRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			return handler.scroll(event);
+		}
+		return false;
+	}
+
+	/// Delivers a polled DOM button click event.
+	public void dispatchClick() {}
+
+	/// Delivers a polled DOM text-input draft change event.
+	public void dispatchTextInput(string text) {}
+
+	/// Delivers a polled DOM text-input commit event.
+	public void dispatchTextCommit(string text) {}
+
+	/// Delivers a polled DOM text-input cancel event.
+	public void dispatchTextCancel() {}
+
+	/// Delivers a polled DOM slider preview event.
+	public void dispatchSliderInput(double value) {}
+
+	/// Delivers a polled DOM slider commit event.
+	public void dispatchSliderCommit(double value) {}
+
+	/// Delivers a polled DOM select-change event.
+	public void dispatchSelectChange(int index) {}
+
+	/// Delivers a polled DOM scroll-offset update.
+	public void dispatchScrollOffset(double x, double y) {}
+
+	/// Delivers a polled DOM iframe JSON message.
+	public void dispatchWebMessage(string json) {}
+
+	/// Delivers a polled DOM iframe navigation outcome.
+	public void dispatchWebNavigation(string url, int outcome) {}
+
+	/// Releases this view's own callbacks and browser DOM element.
+	public void closeOwnElement() {
+		if (!self._open) { return; }
+		self._open = false;
+		self._attached = false;
+		if (self._interactionRegistration != null) { self._interactionRegistration.cancel(); }
+		if (self._pointerRegistration != null) { self._pointerRegistration.cancel(); }
+		if (self._scrollRegistration != null) { self._scrollRegistration.cancel(); }
+		if (self._magnifyRegistration != null) { self._magnifyRegistration.cancel(); }
+		if (self._touchRegistration != null) { self._touchRegistration.cancel(); }
+		self._interactionHandler = null;
+		self._pointerHandler = null;
+		self._scrollHandler = null;
+		self._magnifyHandler = null;
+		self._touchHandler = null;
+		int id = self._elementId;
+		self._elementId = 0;
+		if (id > 0) {
+			WebDomView.unregisterView(id);
+			btrcWebDomElementDestroy(id);
+		}
+	}
+
+	/// Closes this view and its descendants during parent teardown.
+	public void closeSubtree() { self.closeOwnElement(); }
+
+	/// Begins teardown of a detached view and releases its browser DOM element.
+	public CallbackCancellation close() {
+		if (!self._open) { return CALLBACK_CANCELLATION_COMPLETE; }
+		if (self._attached) { throw "Detach a view from its parent before closing it"; }
+		self.closeSubtree();
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports completion of view teardown.
+	public CallbackCancellation pollClose() { return self._open ? CALLBACK_CANCELLATION_NOT_REQUESTED : CALLBACK_CANCELLATION_COMPLETE; }
+}
+
+/// Container DOM element (`<div>`) that owns ordered child views.
+class WebContainer extends WebDomView implements IContainer {
+	private Vector<IWebDomView> _children = [];
+	private long long _treeRevision = 1LL;
+
+	/// Creates a container backed by a browser DOM `<div>` element.
+	public WebContainer() { self.initContainer(); }
+
+	/// Allocates and adopts the backing `<div>` element for this container or subclass.
+	public void initContainer() { self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_CONTAINER, "")); }
+
+	/// Returns the attached child views in order.
+	public Vector<IWebDomView> children() { return self._children; }
+
+	private IWebDomView requireChild(IView child) {
+		var webChild = (IWebDomView?)child;
+		if (webChild == null) { throw "Child view belongs to another GUI provider"; }
+		webChild.requireOpen();
+		return webChild;
+	}
+
+	private int indexOfChild(IWebDomView target) {
+		for (int index = 0; index < self._children.length; index++) {
+			if (self._children.get(index).elementId() == target.elementId()) { return index; }
+		}
+		return -1;
+	}
+
+	/// Inserts the child at the requested index in this container.
+	public void insert(IView child, int index) {
+		self.requireOpen();
+		var webChild = self.requireChild(child);
+		if (webChild.elementId() == self.elementId()) { throw "Container cannot attach itself"; }
+		if (webChild.isAttached()) { throw "Child view is already attached"; }
+		if (index < 0 || index > self._children.length) { throw "Container insert index is out of range"; }
+		self._children.insert(index, webChild);
+		webChild.setAttached(true);
+		btrcWebDomElementInsertBefore(self.elementId(), webChild.elementId(), index);
+		self._treeRevision++;
+	}
+
+	/// Moves an attached child to a new index within this container.
+	public void move(IView child, int destinationIndex) {
+		self.requireOpen();
+		var webChild = self.requireChild(child);
+		int current = self.indexOfChild(webChild);
+		if (current < 0) { throw "Child view is not attached to this container"; }
+		if (destinationIndex < 0 || destinationIndex >= self._children.length) { throw "Container move index is out of range"; }
+		if (current == destinationIndex) { return; }
+		self._children.remove(current);
+		self._children.insert(destinationIndex, webChild);
+		btrcWebDomElementRemoveChild(self.elementId(), webChild.elementId());
+		btrcWebDomElementInsertBefore(self.elementId(), webChild.elementId(), destinationIndex);
+		self._treeRevision++;
+	}
+
+	/// Applies ordered child edits against the expected tree revision.
+	public ContainerBatchResult applyBatch(long long expectedTreeRevision, Vector<ContainerEdit> edits) {
+		self.requireOpen();
+		var result = ContainerBatchResult();
+		Vector<IView> detached = [];
+		Vector<IView> retained = [];
+		result.detached = detached;
+		result.retained = retained;
+		result.failedStep = -1;
+		result.error = "";
+		if (expectedTreeRevision != self._treeRevision) {
+			result.kind = CONTAINER_BATCH_REJECTED;
+			result.treeRevision = self._treeRevision;
+			result.error = "Container tree revision mismatch";
+			return result;
+		}
+		if (edits == null) {
+			result.kind = CONTAINER_BATCH_COMMITTED;
+			result.treeRevision = self._treeRevision;
+			return result;
+		}
+		for (int step = 0; step < edits.length; step++) {
+			var edit = edits.get(step);
+			try {
+				if (edit.kind == CONTAINER_EDIT_INSERT) {
+					self.insert(edit.child, edit.index);
+					result.retained.push(edit.child);
+				} else if (edit.kind == CONTAINER_EDIT_MOVE) {
+					self.move(edit.child, edit.index);
+				} else if (edit.kind == CONTAINER_EDIT_DETACH) {
+					var removed = self.detach(edit.child);
+					result.detached.push(removed);
+				}
+			} catch (string error) {
+				result.kind = CONTAINER_BATCH_FAILED_CONSISTENT;
+				result.treeRevision = self._treeRevision;
+				result.failedStep = step;
+				result.error = error;
+				return result;
+			}
+		}
+		result.kind = CONTAINER_BATCH_COMMITTED;
+		result.treeRevision = self._treeRevision;
+		return result;
+	}
+
+	/// Returns the structural revision incremented after every child mutation.
+	public long long treeRevision() { self.requireOpen(); return self._treeRevision; }
+
+	/// Appends a child view to the end of this container.
+	public void attach(IView child) {
+		self.requireOpen();
+		var webChild = self.requireChild(child);
+		if (webChild.elementId() == self.elementId()) { throw "Container cannot attach itself"; }
+		if (webChild.isAttached()) { throw "Child view is already attached"; }
+		self._children.push(webChild);
+		webChild.setAttached(true);
+		btrcWebDomElementAppendChild(self.elementId(), webChild.elementId());
+		self._treeRevision++;
+	}
+
+	/// Removes an attached child view and returns its open handle.
+	public IView detach(IView child) {
+		self.requireOpen();
+		var webChild = self.requireChild(child);
+		int current = self.indexOfChild(webChild);
+		if (current < 0) { throw "Child view is not attached to this container"; }
+		self._children.remove(current);
+		webChild.setAttached(false);
+		btrcWebDomElementRemoveChild(self.elementId(), webChild.elementId());
+		self._treeRevision++;
+		return webChild;
+	}
+
+	/// Returns the number of attached child views.
+	public int childCount() { self.requireOpen(); return self._children.length; }
+
+	/// Returns the attached child at the requested index.
+	public IView childAt(int index) {
+		self.requireOpen();
+		if (index < 0 || index >= self._children.length) { throw "Container child index is out of range"; }
+		return self._children.get(index);
+	}
+
+	/// Closes every attached child before destroying this container's DOM element.
+	public void closeSubtree() {
+		for (int index = self._children.length - 1; index >= 0; index--) {
+			self._children.get(index).closeSubtree();
+		}
+		self._children.clear();
+		self.closeOwnElement();
+	}
+}
+
+/// Flex row or column layout container backed by CSS flexbox.
+class WebStack extends WebContainer implements IStack {
+	private bool _vertical;
+	private double _spacing;
+	private StackAlignment _alignment = STACK_ALIGN_START;
+	private double _padTop = 0.0;
+	private double _padRight = 0.0;
+	private double _padBottom = 0.0;
+	private double _padLeft = 0.0;
+
+	/// Creates a horizontal or vertical flex stack with logical spacing.
+	public WebStack(bool vertical, double spacing) {
+		if (!Math.isFinite(spacing) || spacing < 0.0) { throw "Stack spacing must be finite and nonnegative"; }
+		self.initContainer();
+		self._vertical = vertical;
+		self._spacing = spacing;
+		self.applyFlex();
+	}
+
+	private void applyFlex() {
+		int alignCode = 0;
+		if (self._alignment == STACK_ALIGN_CENTER) { alignCode = 1; }
+		else if (self._alignment == STACK_ALIGN_END) { alignCode = 2; }
+		btrcWebDomElementSetFlexLayout(self.elementId(), self._vertical, self._spacing, alignCode);
+	}
+
+	/// Returns the logical spacing between adjacent children.
+	public double spacing() { self.requireOpen(); return self._spacing; }
+
+	/// Updates the logical spacing between adjacent children.
+	public void setSpacing(double spacing) {
+		self.requireOpen();
+		if (!Math.isFinite(spacing) || spacing < 0.0) { throw "Stack spacing must be finite and nonnegative"; }
+		self._spacing = spacing;
+		self.applyFlex();
+	}
+
+	/// Returns the cross-axis alignment of the stack's children.
+	public StackAlignment alignment() { self.requireOpen(); return self._alignment; }
+
+	/// Updates the cross-axis alignment of the stack's children.
+	public void setAlignment(StackAlignment alignment) {
+		self.requireOpen();
+		self._alignment = alignment;
+		self.applyFlex();
+	}
+
+	/// Sets logical padding around the stack's content box.
+	public void setPadding(double top, double right, double bottom, double left) {
+		self.requireOpen();
+		if (!Math.isFinite(top) || !Math.isFinite(right) || !Math.isFinite(bottom) || !Math.isFinite(left) || top < 0.0 || right < 0.0 || bottom < 0.0 || left < 0.0) {
+			throw "Stack padding must be finite and nonnegative";
+		}
+		self._padTop = top;
+		self._padRight = right;
+		self._padBottom = bottom;
+		self._padLeft = left;
+		btrcWebDomElementSetPadding(self.elementId(), top, right, bottom, left);
+	}
+
+	/// Flushes stack flex styling to the DOM element.
+	public void layout() {
+		self.requireOpen();
+		self.applyFlex();
+		btrcWebDomElementSetPadding(self.elementId(), self._padTop, self._padRight, self._padBottom, self._padLeft);
+	}
+}
+
+/// Styled background panel backed by a browser DOM `<div>`.
+class WebPanel extends WebContainer implements IPanel {
+	private RGBA _fill;
+	private double _radius;
+	private int _appearance = 0;
+
+	/// Creates a panel with the given RGBA background fill and corner radius.
+	public WebPanel(RGBA fill, double radius) {
+		if (!Math.isFinite(radius) || radius < 0.0) { throw "Panel corner radius must be finite and nonnegative"; }
+		self.initContainer();
+		self._fill = fill;
+		self._radius = radius;
+		self.applyStyle();
+	}
+
+	private void applyStyle() { btrcWebDomElementSetPanelStyle(self.elementId(), self._fill.red, self._fill.green, self._fill.blue, self._fill.alpha, self._radius, self._appearance); }
+
+	/// Sets the panel's RGBA background fill color.
+	public void setFill(RGBA fill) {
+		self.requireOpen();
+		self._fill = fill;
+		self.applyStyle();
+	}
+
+	/// Sets the corner radius of the panel in logical points.
+	public void setCornerRadius(double radius) {
+		self.requireOpen();
+		if (!Math.isFinite(radius) || radius < 0.0) { throw "Panel corner radius must be finite and nonnegative"; }
+		self._radius = radius;
+		self.applyStyle();
+	}
+
+	/// Applies a light or dark color-scheme override to the panel.
+	public void setDarkAppearance(bool dark) {
+		self.requireOpen();
+		self._appearance = dark ? 2 : 1;
+		self.applyStyle();
+	}
+
+	/// Clears any appearance override so the panel inherits surrounding styling.
+	public void inheritAppearance() {
+		self.requireOpen();
+		self._appearance = 0;
+		self.applyStyle();
+	}
+}
+
+/// Scrollable container backed by a browser DOM overflow-scrolling `<div>`.
+class WebScrollView extends WebContainer implements IScrollView {
+	private double _contentWidth = 0.0;
+	private double _contentHeight = 0.0;
+	private double _offsetX = 0.0;
+	private double _offsetY = 0.0;
+	private long long _sequence = 0LL;
+	private IScrollControlEventHandler? _offsetHandler = null;
+	private WebCallbackRegistration? _offsetRegistration = null;
+
+	/// Creates a scrollable browser DOM container.
+	public WebScrollView() {
+		self.initContainer();
+		btrcWebDomElementSetScrollSize(self.elementId(), 0.0, 0.0);
+	}
+
+	private double clampOffset(double value, double contentSpan, double viewportSpan) {
+		double maxOffset = contentSpan - viewportSpan;
+		if (maxOffset < 0.0) { maxOffset = 0.0; }
+		if (value < 0.0) { return 0.0; }
+		if (value > maxOffset) { return maxOffset; }
+		return value;
+	}
+
+	/// Returns the current two-dimensional logical scroll offset.
+	public ScrollOffset offset() {
+		self.requireOpen();
+		var result = ScrollOffset();
+		result.x = self._offsetX;
+		result.y = self._offsetY;
+		return result;
+	}
+
+	/// Returns the content rectangle currently visible inside the scroll viewport.
+	public ScrollRect visibleRect() {
+		self.requireOpen();
+		var rect = ScrollRect();
+		rect.x = self._offsetX;
+		rect.y = self._offsetY;
+		rect.width = Math.minDouble(self.arrangedWidth(), self._contentWidth);
+		rect.height = Math.minDouble(self.arrangedHeight(), self._contentHeight);
+		return rect;
+	}
+
+	/// Scrolls to the supplied two-dimensional logical offset.
+	public void scrollToOffset(ScrollOffset offset) {
+		self.requireOpen();
+		if (offset == null || !Math.isFinite(offset.x) || !Math.isFinite(offset.y)) { throw "Invalid scroll offset"; }
+		self._offsetX = self.clampOffset(offset.x, self._contentWidth, self.arrangedWidth());
+		self._offsetY = self.clampOffset(offset.y, self._contentHeight, self.arrangedHeight());
+		btrcWebDomElementSetScrollOffset(self.elementId(), self._offsetX, self._offsetY);
+	}
+
+	/// Registers a scoped receiver for scroll position changes.
+	public ICallbackRegistration onOffsetChanged(IScrollControlEventHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Scroll offset handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._offsetHandler = handler;
+		self._offsetRegistration = registration;
+		return registration;
+	}
+
+	/// Sets the logical document dimensions inside the scroll container.
+	public void setContentSize(double width, double height) {
+		self.requireOpen();
+		if (!Math.isFinite(width) || !Math.isFinite(height) || width < 0.0 || height < 0.0) { throw "Invalid scroll content size"; }
+		self._contentWidth = width;
+		self._contentHeight = height;
+		self._offsetX = self.clampOffset(self._offsetX, width, self.arrangedWidth());
+		self._offsetY = self.clampOffset(self._offsetY, height, self.arrangedHeight());
+		btrcWebDomElementSetScrollSize(self.elementId(), width, height);
+	}
+
+	/// Returns the vertical scroll offset.
+	public double scrollOffset() { self.requireOpen(); return self._offsetY; }
+
+	/// Scrolls vertically to the supplied offset while preserving horizontal scroll.
+	public void scrollTo(double offset) {
+		self.requireOpen();
+		if (!Math.isFinite(offset)) { throw "Invalid vertical scroll offset"; }
+		self._offsetY = self.clampOffset(offset, self._contentHeight, self.arrangedHeight());
+		btrcWebDomElementSetScrollOffset(self.elementId(), self._offsetX, self._offsetY);
+	}
+
+	/// Delivers a polled browser DOM scroll event to the registered observer.
+	public void dispatchScrollOffset(double x, double y) {
+		self._offsetX = x;
+		self._offsetY = y;
+		var handler = self._offsetHandler;
+		var registration = self._offsetRegistration;
+		if (handler == null || registration == null || !registration.isOpen()) { return; }
+		self._sequence++;
+		var context = ControlEventContext();
+		context.generation = 1LL;
+		context.interaction = self._sequence;
+		context.sequence = self._sequence;
+		context.modelRevision = 1LL;
+		context.origin = CONTROL_ORIGIN_USER;
+		var event = ScrollControlEvent();
+		event.context = context;
+		event.offset = self.offset();
+		event.visibleRect = self.visibleRect();
+		handler.scrollEvent(event);
+	}
+}
+
+/// CSS grid layout view implementing `IGrid`.
+class WebGrid extends WebDomView implements IGrid {
+	private int _columns;
+	private int _rows;
+	private double _columnSpacing;
+	private double _rowSpacing;
+	private Vector<IWebDomView?> _cells = [];
+	private Vector<double> _columnWidths = [];
+	private Vector<double> _rowHeights = [];
+	private Vector<bool> _columnHidden = [];
+	private Vector<bool> _rowHidden = [];
+
+	/// Creates a CSS grid container with the specified column and row counts.
+	public WebGrid(int columns, int rows, double columnSpacing, double rowSpacing) {
+		if (columns <= 0 || rows <= 0) { throw "Grid dimensions must be positive"; }
+		if (!Math.isFinite(columnSpacing) || !Math.isFinite(rowSpacing) || columnSpacing < 0.0 || rowSpacing < 0.0) {
+			throw "Grid spacing must be finite and nonnegative";
+		}
+		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_CONTAINER, ""));
+		self._columns = columns;
+		self._rows = rows;
+		self._columnSpacing = columnSpacing;
+		self._rowSpacing = rowSpacing;
+		for (int index = 0; index < columns * rows; index++) { self._cells.push(null); }
+		for (int column = 0; column < columns; column++) { self._columnWidths.push(-1.0); self._columnHidden.push(false); }
+		for (int row = 0; row < rows; row++) { self._rowHeights.push(-1.0); self._rowHidden.push(false); }
+		btrcWebDomElementSetGridLayout(self.elementId(), columns, rows, columnSpacing, rowSpacing);
+	}
+
+	private void validateCell(int column, int row) {
+		if (column < 0 || column >= self._columns || row < 0 || row >= self._rows) {
+			throw "Grid cell coordinates are out of range";
+		}
+	}
+
+	/// Returns the number of columns in the grid.
+	public int columnCount() { self.requireOpen(); return self._columns; }
+
+	/// Returns the number of rows in the grid.
+	public int rowCount() { self.requireOpen(); return self._rows; }
+
+	/// Assigns a child view to a grid cell, or clears the cell with null.
+	public void setChild(int column, int row, IView? child) {
+		self.requireOpen();
+		self.validateCell(column, row);
+		int slot = row * self._columns + column;
+		var previous = self._cells.get(slot);
+		if (previous != null) {
+			previous.setAttached(false);
+			btrcWebDomElementRemoveChild(self.elementId(), previous.elementId());
+			self._cells.set(slot, null);
+		}
+		if (child == null) { return; }
+		var webChild = (IWebDomView?)child;
+		if (webChild == null) { throw "Grid child belongs to another GUI provider"; }
+		webChild.requireOpen();
+		if (webChild.isAttached()) { throw "Grid child view is already attached"; }
+		webChild.setAttached(true);
+		self._cells.set(slot, webChild);
+		btrcWebDomElementAppendChild(self.elementId(), webChild.elementId());
+	}
+
+	/// Returns the view installed at a grid cell, or null when empty.
+	public IView? childAt(int column, int row) {
+		self.requireOpen();
+		self.validateCell(column, row);
+		return self._cells.get(row * self._columns + column);
+	}
+
+	/// Sets the horizontal and vertical spacing between grid cells.
+	public void setSpacing(double columnSpacing, double rowSpacing) {
+		self.requireOpen();
+		if (!Math.isFinite(columnSpacing) || !Math.isFinite(rowSpacing) || columnSpacing < 0.0 || rowSpacing < 0.0) {
+			throw "Grid spacing must be finite and nonnegative";
+		}
+		self._columnSpacing = columnSpacing;
+		self._rowSpacing = rowSpacing;
+		btrcWebDomElementSetGridLayout(self.elementId(), self._columns, self._rows, columnSpacing, rowSpacing);
+	}
+
+	/// Assigns a fixed logical width to the specified column.
+	public void setColumnWidth(int column, double width) {
+		self.requireOpen();
+		if (column < 0 || column >= self._columns || !Math.isFinite(width) || width < 0.0) { throw "Invalid grid column width"; }
+		self._columnWidths.set(column, width);
+	}
+
+	/// Sizes the specified column to fit its contents.
+	public void fitColumn(int column) {
+		self.requireOpen();
+		if (column < 0 || column >= self._columns) { throw "Grid column index is out of range"; }
+		self._columnWidths.set(column, -1.0);
+	}
+
+	/// Assigns a fixed logical height to the specified row.
+	public void setRowHeight(int row, double height) {
+		self.requireOpen();
+		if (row < 0 || row >= self._rows || !Math.isFinite(height) || height < 0.0) { throw "Invalid grid row height"; }
+		self._rowHeights.set(row, height);
+	}
+
+	/// Sizes the specified row to fit its contents.
+	public void fitRow(int row) {
+		self.requireOpen();
+		if (row < 0 || row >= self._rows) { throw "Grid row index is out of range"; }
+		self._rowHeights.set(row, -1.0);
+	}
+
+	/// Shows or hides the selected row.
+	public void setRowHidden(int row, bool hidden) {
+		self.requireOpen();
+		if (row < 0 || row >= self._rows) { throw "Grid row index is out of range"; }
+		self._rowHidden.set(row, hidden);
+	}
+
+	/// Shows or hides the selected column.
+	public void setColumnHidden(int column, bool hidden) {
+		self.requireOpen();
+		if (column < 0 || column >= self._columns) { throw "Grid column index is out of range"; }
+		self._columnHidden.set(column, hidden);
+	}
+
+	/// Applies grid layout parameters to the DOM container.
+	public void layout() {
+		self.requireOpen();
+		btrcWebDomElementSetGridLayout(self.elementId(), self._columns, self._rows, self._columnSpacing, self._rowSpacing);
+	}
+
+	/// Closes all occupied grid cells before destroying the grid DOM element.
+	public void closeSubtree() {
+		for (int index = 0; index < self._cells.length; index++) {
+			var child = self._cells.get(index);
+			if (child != null) { child.closeSubtree(); self._cells.set(index, null); }
+		}
+		self.closeOwnElement();
+	}
+}
+
+/// Browser DOM `<button>` control implementing `IButton`.
+class WebButton extends WebDomView implements IButton {
+	private string _title;
+	private string _toolTip = "";
+	private double _fontSize = 14.0;
+	private bool _selected = false;
+	private bool _bordered = true;
+	private bool _transparent = false;
+	private bool _pendingAction = false;
+	private IButtonAction? _actionHandler = null;
+	private WebCallbackRegistration? _actionRegistration = null;
+
+	/// Creates a browser `<button>` element with the supplied title.
+	public WebButton(string title) {
+		if (title == null) { throw "Button title is missing"; }
+		self._title = title;
+		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_BUTTON, title));
+	}
+
+	private bool isSupportedSymbol(string name) { return name == "gearshape" || name == "chevron.left" || name == "chevron.right" || name == "play.fill" || name == "pause.fill" || name == "stop.fill" || name == "waveform" || name == "folder" || name == "paintbrush" || name == "metronome" || name == "repeat" || name == "speaker.wave.2.fill" || name == "speedometer" || name == "line.3.horizontal.decrease" || name == "xmark" || name == "magnifyingglass" || name == "tuningfork" || name == "quote.bubble"; }
+
+	/// Returns the visible title of the button.
+	public string title() { self.requireOpen(); return self._title; }
+
+	/// Updates the visible title of the button in the browser DOM.
+	public void setTitle(string title) {
+		self.requireOpen();
+		if (title == null) { throw "Button title is missing"; }
+		self._title = title;
+		btrcWebDomElementSetText(self.elementId(), title);
+	}
+
+	/// Reports whether the button accepts user activation.
+	public bool isEnabled() { self.requireOpen(); return self.localEnabled(); }
+
+	/// Enables or disables the `<button>` element.
+	public void setEnabled(bool enabled) {
+		self.requireOpen();
+		self.updateLocalEnabled(enabled);
+		btrcWebDomElementSetEnabled(self.elementId(), enabled);
+	}
+
+	/// Sets the button's font size within `ButtonTypography` bounds.
+	public void setFont(double size) {
+		self.requireOpen();
+		double limit = self._bordered ? ButtonTypography.borderedMaximumSize() : ButtonTypography.maximumSize();
+		if (!Math.isFinite(size) || size <= 0.0 || size > limit) { throw "Button font size exceeds supported typography"; }
+		self._fontSize = size;
+		btrcWebDomElementSetFont(self.elementId(), size, false);
+	}
+
+	/// Selects centered alignment for button text.
+	public void setCentered(bool centered) {
+		self.requireOpen();
+		btrcWebDomElementSetCentered(self.elementId(), centered);
+	}
+
+	/// Selects a portable system symbol name for the button.
+	public void setSystemSymbol(string name) {
+		self.requireOpen();
+		if (name == null || !self.isSupportedSymbol(name)) { throw "Native button system symbol is unavailable"; }
+		btrcWebDomElementSetText(self.elementId(), self._title.isEmpty() ? name : self._title);
+	}
+
+	/// Sets the browser DOM `title` hover tooltip.
+	public void setToolTip(string text) {
+		self.requireOpen();
+		self._toolTip = text == null ? "" : text;
+		btrcWebDomElementSetTooltip(self.elementId(), self._toolTip);
+	}
+
+	/// Returns the tooltip text last assigned to this button.
+	public string toolTip() { self.requireOpen(); return self._toolTip; }
+
+	/// Sets the button's pressed/selected visual state.
+	public void setSelected(bool selected) {
+		self.requireOpen();
+		self._selected = selected;
+		btrcWebDomElementSetSelected(self.elementId(), selected);
+	}
+
+	/// Reports whether the button is currently selected.
+	public bool isSelected() { self.requireOpen(); return self._selected; }
+
+	/// Selects whether the button hides its normal background fill.
+	public void setTransparent(bool transparent) {
+		self.requireOpen();
+		self._transparent = transparent;
+		btrcWebDomElementSetTransparent(self.elementId(), transparent);
+	}
+
+	/// Selects whether the button draws a native border.
+	public void setBordered(bool bordered) {
+		self.requireOpen();
+		if (bordered && self._fontSize > ButtonTypography.borderedMaximumSize()) {
+			throw "Button font size exceeds bordered typography";
+		}
+		self._bordered = bordered;
+		btrcWebDomElementSetBordered(self.elementId(), bordered);
+	}
+
+	/// Discards any pending queued button activations.
+	public void cancelPendingActions() {
+		self.requireOpen();
+		self._pendingAction = false;
+	}
+
+	/// Activates the button if it is open and enabled.
+	public bool activate() {
+		self.requireOpen();
+		if (!self.localEnabled() || !self.isVisible()) { return false; }
+		self.dispatchClick();
+		return true;
+	}
+
+	/// Registers a scoped action handler invoked when the button is clicked.
+	public ICallbackRegistration onAction(IButtonAction action, CallbackScope scope) {
+		self.requireOpen();
+		if (action == null) { throw "Button action handler is missing"; }
+		if (self._actionRegistration != null && self._actionRegistration.isOpen()) {
+			throw "Cancel the existing button action registration before replacing it";
+		}
+		var registration = WebCallbackRegistration(scope);
+		self._actionHandler = action;
+		self._actionRegistration = registration;
+		return registration;
+	}
+
+	/// Delivers a browser DOM click event to the registered button action.
+	public void dispatchClick() {
+		if (!self.isOpen() || !self.localEnabled() || !self.isVisible()) { return; }
+		var handler = self._actionHandler;
+		var registration = self._actionRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			self._pendingAction = false;
+			handler.invoke();
+		}
+	}
+}
+
+/// Browser DOM `<span>` label implementing `ILabel`.
+class WebLabel extends WebDomView implements ILabel {
+	private string _text;
+
+	/// Creates a browser `<span>` label initialized with the supplied text.
+	public WebLabel(string text) {
+		self._text = text == null ? "" : text;
+		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_LABEL, self._text));
+	}
+
+	/// Replaces the displayed label text.
+	public void setText(string text) {
+		self.requireOpen();
+		self._text = text == null ? "" : text;
+		btrcWebDomElementSetText(self.elementId(), self._text);
+	}
+
+	/// Returns the text currently displayed by the label.
+	public string text() { self.requireOpen(); return self._text; }
+
+	/// Sets the label's font size in logical points and optional bold weight.
+	public void setFont(double size, bool bold = false) {
+		self.requireOpen();
+		if (!Math.isFinite(size) || size <= 0.0 || size > 512.0) { throw "Invalid label font size"; }
+		btrcWebDomElementSetFont(self.elementId(), size, bold);
+	}
+
+	/// Selects dimmed secondary text styling for the label.
+	public void setSecondary(bool secondary) {
+		self.requireOpen();
+		btrcWebDomElementSetSecondary(self.elementId(), secondary);
+	}
+
+	/// Selects centered text alignment for the label.
+	public void setCentered(bool centered) {
+		self.requireOpen();
+		btrcWebDomElementSetCentered(self.elementId(), centered);
+	}
+
+	/// Enables or disables multiline wrapping for the label.
+	public void setWrapping(bool wrapping) {
+		self.requireOpen();
+		btrcWebDomElementSetWrapping(self.elementId(), wrapping);
+	}
+}
+
+/// Browser DOM `<input type="text">` control implementing `ITextField`.
+class WebTextField extends WebDomView implements ITextField {
+	private string _text;
+	private string _baseline;
+	private long long _modelRevision = 1LL;
+	private long long _sequence = 0LL;
+	private ITextControlEventHandler? _draftHandler = null;
+	private WebCallbackRegistration? _draftRegistration = null;
+	private ITextControlEventHandler? _commitHandler = null;
+	private WebCallbackRegistration? _commitRegistration = null;
+	private ITextControlEventHandler? _cancelHandler = null;
+	private WebCallbackRegistration? _cancelRegistration = null;
+
+	/// Creates a text input element initialized with text and placeholder.
+	public WebTextField(string text, string placeholder) {
+		self._text = text == null ? "" : text;
+		self._baseline = self._text;
+		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_TEXT_INPUT, self._text));
+		if (placeholder != null && !placeholder.isEmpty()) {
+			btrcWebDomElementSetPlaceholder(self.elementId(), placeholder);
+		}
+	}
+
+	private TextControlEvent makeEvent(ControlPhase phase, ControlOrigin origin, ControlCancelReason reason) {
+		self._sequence++;
+		var context = ControlEventContext();
+		context.generation = 1LL;
+		context.interaction = self._sequence;
+		context.sequence = self._sequence;
+		context.modelRevision = self._modelRevision;
+		context.origin = origin;
+		var event = TextControlEvent();
+		event.context = context;
+		event.phase = phase;
+		event.text = self._text;
+		event.composing = false;
+		event.cancelReason = reason;
+		return event;
+	}
+
+	/// Registers a scoped callback for draft text updates.
+	public ICallbackRegistration onDraftChanged(ITextControlEventHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Text draft handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._draftHandler = handler;
+		self._draftRegistration = registration;
+		return registration;
+	}
+
+	/// Registers a scoped callback for committed text edits.
+	public ICallbackRegistration onCommit(ITextControlEventHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Text commit handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._commitHandler = handler;
+		self._commitRegistration = registration;
+		return registration;
+	}
+
+	/// Registers a scoped callback for cancelled text edits.
+	public ICallbackRegistration onCancel(ITextControlEventHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Text cancel handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._cancelHandler = handler;
+		self._cancelRegistration = registration;
+		return registration;
+	}
+
+	/// Returns the live draft text held by the field.
+	public string text() { self.requireOpen(); return self._text; }
+
+	/// Replaces the text field value from model code.
+	public void setText(string text) {
+		self.requireOpen();
+		string next = text == null ? "" : text;
+		if (next == self._baseline && next == self._text) { return; }
+		self._text = next;
+		self._baseline = next;
+		self._modelRevision++;
+		btrcWebDomElementSetText(self.elementId(), next);
+	}
+
+	/// Sets the placeholder hint displayed when the input is empty.
+	public void setPlaceholder(string text) {
+		self.requireOpen();
+		btrcWebDomElementSetPlaceholder(self.elementId(), text == null ? "" : text);
+	}
+
+	/// Reports whether the text input accepts editing.
+	public bool isEnabled() { self.requireOpen(); return self.localEnabled(); }
+
+	/// Enables or disables editing on the text input element.
+	public void setEnabled(bool enabled) {
+		self.requireOpen();
+		self.updateLocalEnabled(enabled);
+		btrcWebDomElementSetEnabled(self.elementId(), enabled);
+	}
+
+	/// Sets the font size in logical points for the text input.
+	public void setFont(double size) {
+		self.requireOpen();
+		if (!Math.isFinite(size) || size <= 0.0 || size > 512.0) { throw "Invalid text field font size"; }
+		btrcWebDomElementSetFont(self.elementId(), size, false);
+	}
+
+	/// Delivers a polled DOM input event as a draft text update.
+	public void dispatchTextInput(string text) {
+		self._text = text;
+		var handler = self._draftHandler;
+		var registration = self._draftRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			handler.textEvent(self.makeEvent(CONTROL_PHASE_DRAFT, CONTROL_ORIGIN_USER, CONTROL_CANCEL_NONE));
+		}
+	}
+
+	/// Delivers a polled DOM commit event (Enter or blur).
+	public void dispatchTextCommit(string text) {
+		self._text = text;
+		self._baseline = text;
+		var handler = self._commitHandler;
+		var registration = self._commitRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			handler.textEvent(self.makeEvent(CONTROL_PHASE_COMMIT, CONTROL_ORIGIN_USER, CONTROL_CANCEL_NONE));
+		}
+	}
+
+	/// Delivers a polled DOM cancel event (Escape).
+	public void dispatchTextCancel() {
+		self._text = self._baseline;
+		btrcWebDomElementSetText(self.elementId(), self._baseline);
+		var handler = self._cancelHandler;
+		var registration = self._cancelRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			handler.textEvent(self.makeEvent(CONTROL_PHASE_CANCEL, CONTROL_ORIGIN_USER, CONTROL_CANCEL_ESCAPE));
+		}
+	}
+}
+
+/// Owned RGBA pixel snapshot shared across browser image views.
+class WebImageHandle implements IWebImageHandle {
+	private Image? _pixels;
+	private int _width;
+	private int _height;
+
+	private WebImageHandle(Image pixels) {
+		self._pixels = pixels;
+		self._width = pixels.width;
+		self._height = pixels.height;
+	}
+
+	/// Validates pixel limits and copies decoded RGBA pixels into a reusable handle.
+	class WebImageHandle create(Image pixels, int maximumPixels = 16777216) {
+		if (pixels == null || pixels.isEmpty() || pixels.data == null) { throw "Native image handle requires decoded pixels"; }
+		if (maximumPixels <= 0 || maximumPixels > 16777216 || (long long)pixels.width * (long long)pixels.height > (long long)maximumPixels) {
+			throw "Native artwork exceeds image limits";
+		}
+		var copy = Image(pixels.width, pixels.height);
+		memcpy(copy.data, pixels.data, (size_t)pixels.width * (size_t)pixels.height * (size_t)4);
+		return WebImageHandle(copy);
+	}
+
+	/// Returns the retained pixel buffer, throwing if the handle is closed.
+	public Image pixels() {
+		var pixels = self._pixels;
+		if (pixels == null) { throw "Native image handle is closed"; }
+		return pixels;
+	}
+
+	/// Returns the image width in pixels.
+	public int width() { return self._width; }
+
+	/// Returns the image height in pixels.
+	public int height() { return self._height; }
+
+	/// Reports whether this handle still retains pixel data.
+	public bool isOpen() { return self._pixels != null; }
+
+	/// Releases the pixel buffer held by this handle.
+	public void close() { self._pixels = null; }
+}
+
+/// Browser DOM `<canvas>`-backed image view implementing `IImageView`.
+class WebImageView extends WebDomView implements IImageView {
+	private Image? _pixels = null;
+
+	/// Creates an image view element in the browser DOM.
+	public WebImageView() { self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_IMAGE, "")); }
+
+	/// Returns the intrinsic width of the displayed image in pixels.
+	public double fittingWidth() {
+		self.requireOpen();
+		var pixels = self._pixels;
+		return pixels == null ? 0.0 : (double)pixels.width;
+	}
+
+	/// Returns the intrinsic height of the displayed image in pixels.
+	public double fittingHeight() {
+		self.requireOpen();
+		var pixels = self._pixels;
+		return pixels == null ? 0.0 : (double)pixels.height;
+	}
+
+	/// Uploads decoded RGBA pixels to the browser image element.
+	public void setImage(Image? pixels, int maximumPixels = 16777216) {
+		self.requireOpen();
+		if (pixels == null) { self.setImageHandle(null); return; }
+		self.setImageHandle(WebImageHandle.create(pixels, maximumPixels));
+	}
+
+	/// Presents a pre-validated image handle, or clears the image when null.
+	public void setImageHandle(IImageHandle? handle) {
+		self.requireOpen();
+		if (handle == null) {
+			self._pixels = null;
+			btrcWebDomElementSetImageRGBA(self.elementId(), 0, 0, null);
+			return;
+		}
+		var webHandle = (IWebImageHandle?)handle;
+		if (webHandle == null) { throw "Image handle belongs to another GUI provider"; }
+		var pixels = webHandle.pixels();
+		self._pixels = pixels;
+		btrcWebDomElementSetImageRGBA(self.elementId(), pixels.width, pixels.height, pixels.data);
+	}
+}
+
+/// Browser DOM `<progress>` activity indicator implementing `IProgressIndicator`.
+class WebProgressIndicator extends WebDomView implements IProgressIndicator {
+	private bool _running = false;
+
+	/// Creates an indeterminate browser `<progress>` indicator.
+	public WebProgressIndicator() {
+		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_PROGRESS, ""));
+		btrcWebDomElementSetVisible(self.elementId(), false);
+	}
+
+	/// Reports whether the indicator is currently active.
+	public bool isRunning() { self.requireOpen(); return self._running; }
+
+	/// Starts or stops the indicator animation.
+	public void setRunning(bool running) {
+		self.requireOpen();
+		self._running = running;
+		btrcWebDomElementSetVisible(self.elementId(), running && self.isVisible());
+	}
+}
+
+/// Browser DOM `<meter>` level indicator implementing `ILevelIndicator`.
+class WebLevelIndicator extends WebDomView implements ILevelIndicator {
+	private double _value = 0.0;
+
+	/// Creates a `<meter>` indicator with warning and critical thresholds.
+	public WebLevelIndicator(double warning, double critical) {
+		if (!Math.isFinite(warning) || !Math.isFinite(critical) || warning < 0.0 || critical < warning) {
+			throw "Invalid level indicator thresholds";
+		}
+		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_METER, ""));
+		btrcWebDomElementSetRange(self.elementId(), 0.0, critical > 1.0 ? critical : 1.0, 0.01);
+	}
+
+	/// Updates the numeric reading displayed by the meter.
+	public void setValue(double value) {
+		self.requireOpen();
+		if (!Math.isFinite(value) || value < 0.0) { throw "Invalid level indicator value"; }
+		self._value = value;
+		btrcWebDomElementSetValue(self.elementId(), value);
+	}
+
+	/// Returns the current numeric reading of the meter.
+	public double value() { self.requireOpen(); return self._value; }
+}
+
+/// Browser DOM `<input type="range">` slider implementing `ISlider`.
+class WebSlider extends WebDomView implements ISlider {
+	private SliderValue _model;
+	private string _toolTip = "";
+	private long long _sequence = 0LL;
+	private ISliderControlEventHandler? _previewHandler = null;
+	private WebCallbackRegistration? _previewRegistration = null;
+	private ISliderControlEventHandler? _commitHandler = null;
+	private WebCallbackRegistration? _commitRegistration = null;
+	private ISliderControlEventHandler? _cancelHandler = null;
+	private WebCallbackRegistration? _cancelRegistration = null;
+
+	/// Creates a range slider over the inclusive bounds with optional discrete intervals.
+	public WebSlider(double minimum, double maximum, int intervals) {
+		self._model = SliderValue.fromIntervals(minimum, maximum, intervals);
+		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_SLIDER, ""));
+		self.syncDom();
+	}
+
+	private void syncDom() {
+		var currentRange = self._model.range();
+		btrcWebDomElementSetRange(self.elementId(), currentRange.minimum, currentRange.maximum, currentRange.step);
+		btrcWebDomElementSetValue(self.elementId(), self._model.value());
+	}
+
+	private SliderControlEvent makeEvent(ControlPhase phase, ControlOrigin origin, ControlCancelReason reason) {
+		self._sequence++;
+		var context = ControlEventContext();
+		context.generation = 1LL;
+		context.interaction = self._sequence;
+		context.sequence = self._sequence;
+		context.modelRevision = self._model.modelRevision();
+		context.origin = origin;
+		var event = SliderControlEvent();
+		event.context = context;
+		event.phase = phase;
+		event.value = self._model.value();
+		event.rangeRevision = self._model.rangeRevision();
+		event.input = SLIDER_INPUT_ABSOLUTE_POINTER;
+		event.adjustment = UI_RANGE_ADJUST_NONE;
+		event.count = 0;
+		event.cancelReason = reason;
+		return event;
+	}
+
+	/// Returns the current slider limits and step snapshot.
+	public SliderRange range() { self.requireOpen(); return self._model.range(); }
+
+	/// Replaces the slider bounds and step, clamping the current value.
+	public void setRange(double minimum, double maximum, double step) {
+		self.requireOpen();
+		if (self._model.setRange(minimum, maximum, step)) { self.syncDom(); }
+	}
+
+	/// Replaces the slider range and value atomically.
+	public void setRangeValue(SliderRange range, double value) {
+		self.requireOpen();
+		if (range == null) { throw "Slider range is missing"; }
+		if (self._model.setRangeValue(range.minimum, range.maximum, range.step, value)) { self.syncDom(); }
+	}
+
+	/// Registers a scoped receiver for live slider preview updates.
+	public ICallbackRegistration onPreview(ISliderControlEventHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Slider preview handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._previewHandler = handler;
+		self._previewRegistration = registration;
+		return registration;
+	}
+
+	/// Registers a scoped receiver for committed slider values.
+	public ICallbackRegistration onCommit(ISliderControlEventHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Slider commit handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._commitHandler = handler;
+		self._commitRegistration = registration;
+		return registration;
+	}
+
+	/// Registers a scoped receiver for cancelled slider interactions.
+	public ICallbackRegistration onCancel(ISliderControlEventHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Slider cancel handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._cancelHandler = handler;
+		self._cancelRegistration = registration;
+		return registration;
+	}
+
+	/// Returns the authoritative numeric slider value.
+	public double value() { self.requireOpen(); return self._model.value(); }
+
+	/// Sets the authoritative slider value from model code.
+	public void setValue(double value) {
+		self.requireOpen();
+		if (self._model.setValue(value)) { self.syncDom(); }
+	}
+
+	/// Enables or disables interaction on the range input element.
+	public void setEnabled(bool enabled) {
+		self.requireOpen();
+		self.updateLocalEnabled(enabled);
+		btrcWebDomElementSetEnabled(self.elementId(), enabled);
+	}
+
+	/// Reports whether the slider accepts user input.
+	public bool isEnabled() { self.requireOpen(); return self.localEnabled(); }
+
+	/// Sets the browser DOM tooltip for the slider.
+	public void setToolTip(string text) {
+		self.requireOpen();
+		self._toolTip = text == null ? "" : text;
+		btrcWebDomElementSetTooltip(self.elementId(), self._toolTip);
+	}
+
+	/// Returns the tooltip text last set on the slider.
+	public string toolTip() { self.requireOpen(); return self._toolTip; }
+
+	/// Delivers a polled DOM slider input preview event.
+	public void dispatchSliderInput(double value) {
+		if (!self._model.setUserValue(value)) { return; }
+		var handler = self._previewHandler;
+		var registration = self._previewRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			handler.sliderEvent(self.makeEvent(CONTROL_PHASE_PREVIEW, CONTROL_ORIGIN_USER, CONTROL_CANCEL_NONE));
+		}
+	}
+
+	/// Delivers a polled DOM slider change commit event.
+	public void dispatchSliderCommit(double value) {
+		self._model.setUserValue(value);
+		var handler = self._commitHandler;
+		var registration = self._commitRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			handler.sliderEvent(self.makeEvent(CONTROL_PHASE_COMMIT, CONTROL_ORIGIN_USER, CONTROL_CANCEL_NONE));
+		}
+	}
+}
+
+/// Browser DOM `<select>` control implementing `ISelect`.
+class WebSelect extends WebDomView implements ISelect {
+	private Vector<SelectOption> _options = [];
+	private string? _selectedKey = null;
+	private SelectAvailability _availability = SELECT_AVAILABILITY_EMPTY;
+	private string _statusText = "";
+	private long long _modelRevision = 1LL;
+	private long long _sequence = 0LL;
+	private ISelectionControlEventHandler? _changeHandler = null;
+	private WebCallbackRegistration? _changeRegistration = null;
+	private ISelectionControlEventHandler? _commitHandler = null;
+	private WebCallbackRegistration? _commitRegistration = null;
+	private ISelectionControlEventHandler? _cancelHandler = null;
+	private WebCallbackRegistration? _cancelRegistration = null;
+
+	/// Creates an empty browser `<select>` control.
+	public WebSelect() { self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_SELECT, "")); }
+
+	private int indexForKey(string? key) {
+		if (key == null) { return -1; }
+		for (int index = 0; index < self._options.length; index++) {
+			if (self._options.get(index).key == key) { return index; }
+		}
+		return -1;
+	}
+
+	private void syncDom() {
+		btrcWebDomElementClearOptions(self.elementId());
+		for option in self._options {
+			btrcWebDomElementAddOption(self.elementId(), option.key, option.title, option.enabled);
+		}
+		btrcWebDomElementSetSelectedIndex(self.elementId(), self.indexForKey(self._selectedKey));
+	}
+
+	private SelectionControlEvent makeEvent(ControlPhase phase, string? previousKey, string? candidateKey, string? acceptedKey, ControlCancelReason reason) {
+		self._sequence++;
+		var context = ControlEventContext();
+		context.generation = 1LL;
+		context.interaction = self._sequence;
+		context.sequence = self._sequence;
+		context.modelRevision = self._modelRevision;
+		context.origin = CONTROL_ORIGIN_USER;
+		var event = SelectionControlEvent();
+		event.context = context;
+		event.phase = phase;
+		event.previousKey = previousKey;
+		event.candidateKey = candidateKey;
+		event.acceptedKey = acceptedKey;
+		event.cancelReason = reason;
+		return event;
+	}
+
+	/// Replaces the option list, selection key and availability state.
+	public void setOptions(SelectModel model) {
+		self.requireOpen();
+		if (model == null) { throw "Select model is missing"; }
+		Vector<SelectOption> nextOptions = [];
+		if (model.options != null) {
+			for option in model.options {
+				var copy = SelectOption();
+				copy.key = option.key;
+				copy.title = option.title;
+				copy.enabled = option.enabled;
+				nextOptions.push(copy);
+			}
+		}
+		self._options = nextOptions;
+		self._availability = model.availability;
+		self._statusText = model.statusText == null ? "" : model.statusText;
+		self._selectedKey = self.indexForKey(model.selectedKey) >= 0 ? model.selectedKey : null;
+		self._modelRevision++;
+		self.syncDom();
+	}
+
+	/// Returns a copy of the selector's current option model.
+	public SelectModel optionsState() {
+		self.requireOpen();
+		var model = SelectModel();
+		Vector<SelectOption> copy = [];
+		for option in self._options {
+			var item = SelectOption();
+			item.key = option.key;
+			item.title = option.title;
+			item.enabled = option.enabled;
+			copy.push(item);
+		}
+		model.options = copy;
+		model.selectedKey = self._selectedKey;
+		model.availability = self._availability;
+		model.statusText = self._statusText;
+		return model;
+	}
+
+	/// Returns the stable key of the currently selected option, or null.
+	public string? selectedKey() { self.requireOpen(); return self._selectedKey; }
+
+	/// Selects the option matching the supplied stable key, or clears selection when null.
+	public void setSelectedKey(string? key) {
+		self.requireOpen();
+		if (key != null && self.indexForKey(key) < 0) { throw "Select option key does not exist"; }
+		self._selectedKey = key;
+		self._modelRevision++;
+		btrcWebDomElementSetSelectedIndex(self.elementId(), self.indexForKey(key));
+	}
+
+	/// Registers a scoped callback for selection changes.
+	public ICallbackRegistration onChanged(ISelectionControlEventHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Selection change handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._changeHandler = handler;
+		self._changeRegistration = registration;
+		return registration;
+	}
+
+	/// Registers a scoped callback for committed selection changes.
+	public ICallbackRegistration onCommit(ISelectionControlEventHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Selection commit handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._commitHandler = handler;
+		self._commitRegistration = registration;
+		return registration;
+	}
+
+	/// Registers a scoped callback for cancelled selection interactions.
+	public ICallbackRegistration onCancel(ISelectionControlEventHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Selection cancel handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._cancelHandler = handler;
+		self._cancelRegistration = registration;
+		return registration;
+	}
+
+	/// Replaces the selector's ordered titles and initial selected index.
+	public void setItems(Vector<string> titles, int selectedIndex) {
+		self.requireOpen();
+		if (titles == null) { throw "Select titles are missing"; }
+		if (titles.isEmpty()) {
+			if (selectedIndex != -1) { throw "Empty select requires selectedIndex -1"; }
+		} else if (selectedIndex < -1 || selectedIndex >= titles.length) {
+			throw "Select index is out of range";
+		}
+		var model = SelectModel();
+		Vector<SelectOption> options = [];
+		for (int index = 0; index < titles.length; index++) {
+			var option = SelectOption();
+			option.key = f"item-{index}";
+			option.title = titles.get(index);
+			option.enabled = true;
+			options.push(option);
+		}
+		model.options = options;
+		model.selectedKey = selectedIndex >= 0 ? options.get(selectedIndex).key : null;
+		model.availability = titles.isEmpty() ? SELECT_AVAILABILITY_EMPTY : SELECT_AVAILABILITY_READY;
+		model.statusText = "";
+		self.setOptions(model);
+	}
+
+	/// Returns the number of items in the selector.
+	public int itemCount() { self.requireOpen(); return self._options.length; }
+
+	/// Returns the 0-based selected index, or -1 when nothing is selected.
+	public int selectedIndex() { self.requireOpen(); return self.indexForKey(self._selectedKey); }
+
+	/// Enables or disables selection of an individual option index.
+	public void setItemEnabled(int index, bool enabled) {
+		self.requireOpen();
+		if (index < 0 || index >= self._options.length) { throw "Select item index is out of range"; }
+		self._options.get(index).enabled = enabled;
+		self.syncDom();
+	}
+
+	/// Reports whether an individual option index is enabled.
+	public bool isItemEnabled(int index) {
+		self.requireOpen();
+		if (index < 0 || index >= self._options.length) { throw "Select item index is out of range"; }
+		return self._options.get(index).enabled;
+	}
+
+	/// Selects an option by its 0-based index, or clears selection with -1.
+	public void setSelectedIndex(int index) {
+		self.requireOpen();
+		if (index == -1) { self.setSelectedKey(null); return; }
+		if (index < 0 || index >= self._options.length) { throw "Select item index is out of range"; }
+		self.setSelectedKey(self._options.get(index).key);
+	}
+
+	/// Returns the displayed title of the selected option, or empty when none.
+	public string selectedTitle() {
+		self.requireOpen();
+		int index = self.selectedIndex();
+		return index < 0 ? "" : self._options.get(index).title;
+	}
+
+	/// Enables or disables the `<select>` control.
+	public void setEnabled(bool enabled) {
+		self.requireOpen();
+		self.updateLocalEnabled(enabled);
+		btrcWebDomElementSetEnabled(self.elementId(), enabled);
+	}
+
+	/// Sets the font size within `SelectTypography.maximumSize()`.
+	public void setFont(double size) {
+		self.requireOpen();
+		if (!Math.isFinite(size) || size <= 0.0 || size > SelectTypography.maximumSize()) {
+			throw "Select font size exceeds supported typography";
+		}
+		btrcWebDomElementSetFont(self.elementId(), size, false);
+	}
+
+	/// Reports whether the `<select>` control accepts input.
+	public bool isEnabled() { self.requireOpen(); return self.localEnabled(); }
+
+	/// Delivers a polled DOM `<select>` change event.
+	public void dispatchSelectChange(int index) {
+		if (index < 0 || index >= self._options.length) { return; }
+		var option = self._options.get(index);
+		if (!option.enabled) { return; }
+		string? previous = self._selectedKey;
+		self._selectedKey = option.key;
+		var changeHandler = self._changeHandler;
+		var changeReg = self._changeRegistration;
+		if (changeHandler != null && changeReg != null && changeReg.isOpen()) {
+			changeHandler.selectionEvent(self.makeEvent(CONTROL_PHASE_CHANGE, previous, option.key, option.key, CONTROL_CANCEL_NONE));
+		}
+		var commitHandler = self._commitHandler;
+		var commitReg = self._commitRegistration;
+		if (commitHandler != null && commitReg != null && commitReg.isOpen()) {
+			commitHandler.selectionEvent(self.makeEvent(CONTROL_PHASE_COMMIT, previous, option.key, option.key, CONTROL_CANCEL_NONE));
+		}
+	}
+}
+
+/// Embedded browser `<iframe>` view implementing `IWebView`.
+class WebEmbeddedView extends WebDomView implements IWebView {
+	private Vector<string> _allowedOrigins = [];
+	private IWebMessageHandler? _messageHandler = null;
+	private WebCallbackRegistration? _messageRegistration = null;
+	private IWebNavigationHandler? _navigationHandler = null;
+	private WebCallbackRegistration? _navigationRegistration = null;
+
+	/// Creates a sandboxed browser `<iframe>` element.
+	public WebEmbeddedView() { self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_IFRAME, "")); }
+
+	/// Loads an entry document from an in-memory `WebBundle` into the iframe.
+	public void load(WebBundle bundle, string entryPath) {
+		self.requireOpen();
+		if (bundle == null || entryPath == null || entryPath.isEmpty()) { throw "Web view bundle and entry path are required"; }
+		var files = bundle.files;
+		if (files == null) { throw "Browser embedded web views require an in-memory WebBundle"; }
+		if (!files.contains(entryPath)) { throw "Web bundle entry path was not found"; }
+		string html = files.get(entryPath).toString();
+		btrcWebDomElementSetIframeSrcDoc(self.elementId(), html);
+	}
+
+	/// Records an origin that the embedded frame is permitted to navigate to.
+	public void allowOrigin(string origin) {
+		self.requireOpen();
+		if (origin == null || origin.isEmpty()) { throw "Allowed web origin cannot be empty"; }
+		self._allowedOrigins.push(origin);
+	}
+
+	/// Posts a JSON message string into the embedded iframe via `postMessage`.
+	public void post(string json) {
+		self.requireOpen();
+		if (json == null) { throw "Web view JSON message is missing"; }
+		btrcWebDomElementPostIframeMessage(self.elementId(), json);
+	}
+
+	/// Registers a scoped handler for JSON messages posted by the embedded frame.
+	public ICallbackRegistration onMessage(IWebMessageHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Web message handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._messageHandler = handler;
+		self._messageRegistration = registration;
+		return registration;
+	}
+
+	/// Registers a scoped handler for embedded frame navigation outcomes.
+	public ICallbackRegistration onNavigation(IWebNavigationHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Web navigation handler is missing"; }
+		var registration = WebCallbackRegistration(owner);
+		self._navigationHandler = handler;
+		self._navigationRegistration = registration;
+		return registration;
+	}
+
+	/// Delivers a polled JSON message from the embedded iframe.
+	public void dispatchWebMessage(string json) {
+		var handler = self._messageHandler;
+		var registration = self._messageRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			handler.webMessage(json);
+		}
+	}
+
+	/// Delivers a polled navigation outcome from the embedded iframe.
+	public void dispatchWebNavigation(string url, int outcome) {
+		var handler = self._navigationHandler;
+		var registration = self._navigationRegistration;
+		if (handler == null || registration == null || !registration.isOpen()) { return; }
+		var event = WebNavigationEvent();
+		event.url = url;
+		event.outcome = outcome == 0 ? WEB_NAVIGATION_ALLOWED : outcome == 2 ? WEB_NAVIGATION_HANDED_TO_SYSTEM : WEB_NAVIGATION_REFUSED;
+		handler.webNavigation(event);
+	}
+}
+
+/// Package provider behind `Library.UI.Native.WebView` on `web-wasm32`.
+class WebViewProvider {
+	/// Creates a sandboxed browser `<iframe>` web view for the active GUI application.
+	class IWebView create() {
+		GUIApplicationSlot.require();
+		return WebEmbeddedView();
+	}
+}

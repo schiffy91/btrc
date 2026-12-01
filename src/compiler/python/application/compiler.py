@@ -290,6 +290,8 @@ class Compiler:
 
         selected = raw if raw is not None else GpuShaderEmitters.AUTO
         platform = None if freestanding else PackageTarget.parse(target).operating_system
+        if selected == GpuShaderEmitters.AUTO and platform == "web":
+            selected = "wgsl"
         try:
             GpuShaderEmitters.selection(selected, platform, metallib)
         except GpuTargetError as error:
@@ -318,6 +320,12 @@ class Compiler:
             return CompilerResult(options=options, source_bundle=None, failure=selected)
         if options.target is not None:
             options = replace(options, target=selected)
+        if (
+            not options.freestanding
+            and options.gpu_target == GpuShaderEmitters.AUTO
+            and PackageTarget.parse(selected).operating_system == "web"
+        ):
+            options = replace(options, gpu_target="wgsl")
         try:
             resolved = self.pipeline.resolve(source, source_path, options, profile)
         except IncludeResolutionError as error:

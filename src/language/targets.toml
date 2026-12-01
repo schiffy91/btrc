@@ -9,6 +9,8 @@ schema_version = 2
 architectures = { arm64 = "aarch64", x64 = "x86_64" }
 # The environment a label without an environment suffix means.
 default_environments = { linux = "gnu", windows = "gnu" }
+# Whole-label aliases accepted beside the canonical OS-ARCH[-ENV] spelling.
+labels = { wasm32-web = "web-wasm32" }
 
 # One row per target, in label order. The label is OS-ARCH, plus -ENVIRONMENT
 # when the environment is not the OS's default; the generator checks it. The
@@ -192,6 +194,28 @@ objective_c = true
 frameworks = true
 
 [[targets]]
+label = "web-wasm32"
+operating_system = "web"
+architecture = "wasm32"
+environment = ""
+minimum_version = ""
+triple = "wasm32-unknown-emscripten"
+triple_aliases = ["wasm32-emscripten"]
+zig_target = ""
+target_arguments = ["--target=wasm32-unknown-emscripten"]
+sizeof_pointer = 4
+sizeof_long = 4
+sizeof_wchar_t = 4
+sizeof_long_double = 16
+char_signed = true
+wchar_signed = true
+sysroot_kind = "emscripten"
+sysroot_name = ""
+compiler_host = false
+objective_c = false
+frameworks = false
+
+[[targets]]
 label = "windows-aarch64"
 operating_system = "windows"
 architecture = "aarch64"
@@ -285,12 +309,22 @@ operating_systems = ["android", "linux"]
 [[predefined_macros]]
 name = "__unix"
 value = 1
-operating_systems = ["android", "linux"]
+operating_systems = ["android", "linux", "web"]
 
 [[predefined_macros]]
 name = "__unix__"
 value = 1
-operating_systems = ["android", "linux"]
+operating_systems = ["android", "linux", "web"]
+
+[[predefined_macros]]
+name = "__EMSCRIPTEN__"
+value = 1
+operating_systems = ["web"]
+
+[[predefined_macros]]
+name = "BTRC_PLATFORM_WEB"
+value = 1
+operating_systems = ["web"]
 
 [[predefined_macros]]
 name = "__ANDROID__"
@@ -390,6 +424,26 @@ operating_systems = ["windows"]
 architectures = ["aarch64"]
 environments = ["msvc"]
 
+[[predefined_macros]]
+name = "__wasm"
+value = 1
+architectures = ["wasm32"]
+
+[[predefined_macros]]
+name = "__wasm__"
+value = 1
+architectures = ["wasm32"]
+
+[[predefined_macros]]
+name = "__wasm32"
+value = 1
+architectures = ["wasm32"]
+
+[[predefined_macros]]
+name = "__wasm32__"
+value = 1
+architectures = ["wasm32"]
+
 # Sizes shared by every target. char, short, int and long long are pinned
 # across rows; the data model comes from the row columns.
 [[predefined_macros]]
@@ -411,14 +465,32 @@ value = 8
 [[predefined_macros]]
 name = "__SIZEOF_POINTER__"
 value = 8
+architectures = ["aarch64", "x86_64"]
+
+[[predefined_macros]]
+name = "__SIZEOF_POINTER__"
+value = 4
+architectures = ["wasm32"]
 
 [[predefined_macros]]
 name = "__SIZEOF_SIZE_T__"
 value = 8
+architectures = ["aarch64", "x86_64"]
+
+[[predefined_macros]]
+name = "__SIZEOF_SIZE_T__"
+value = 4
+architectures = ["wasm32"]
 
 [[predefined_macros]]
 name = "__SIZEOF_PTRDIFF_T__"
 value = 8
+architectures = ["aarch64", "x86_64"]
+
+[[predefined_macros]]
+name = "__SIZEOF_PTRDIFF_T__"
+value = 4
+architectures = ["wasm32"]
 
 # Byte order. clang spells __BYTE_ORDER__ as __ORDER_LITTLE_ENDIAN__; the
 # table holds its value.

@@ -40,6 +40,7 @@ from .generated import (
     HOSTED_USER_SOURCE_MARKER,
     TARGET_ARCHITECTURE_ALIASES,
     TARGET_DEFAULT_ENVIRONMENTS,
+    TARGET_LABEL_ALIASES,
     TARGET_ROWS,
     GeneratedTargetRow,
 )
@@ -374,7 +375,8 @@ class TargetRepository:
         """The row ``OS-ARCH[-ENV]`` names, through the aliases and default environment."""
 
         raw = value if isinstance(value, str) else ""
-        parts = raw.split("-")
+        normalized = TARGET_LABEL_ALIASES.get(raw, raw)
+        parts = normalized.split("-")
         if len(parts) in (2, 3) and all(parts):
             operating_system = parts[0]
             architecture = TARGET_ARCHITECTURE_ALIASES.get(parts[1], parts[1])

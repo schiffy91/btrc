@@ -1,0 +1,484 @@
+//! Browser DOM application loop, event dispatch, clipboard and `GUIProvider` for `web-wasm32`.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.UI.Fonts.TextRun;
+import Library.UI.Native.App;
+import Library.UI.Native.ApplicationNativeWake;
+import Library.UI.Native.ApplicationPublisher;
+import Library.UI.Native.ApplicationScheduler;
+import Library.UI.Native.GUICaptureLayer;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IButton;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.IFilePicker;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.IGrid;
+import Library.UI.Native.IImageHandle;
+import Library.UI.Native.IImageView;
+import Library.UI.Native.ILabel;
+import Library.UI.Native.ILevelIndicator;
+import Library.UI.Native.IPanel;
+import Library.UI.Native.IProgressIndicator;
+import Library.UI.Native.IScrollView;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.ISlider;
+import Library.UI.Native.IStack;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.Menu;
+import Library.UI.Native.Web.WebGPUCanvas;
+import Library.UI.Native.Web.WebView;
+import Library.UI.Native.Web.WebWindow;
+
+/// Native wake hook signaling the browser DOM event loop.
+class WebNativeWake implements IApplicationNativeWake {
+	/// Signals the browser DOM bridge that pending work requires a UI turn.
+	public bool requestTurn() { return btrcWebDomRequestWake(); }
+}
+
+/// External event-loop attachment driving a `WebApplication` turn by turn.
+class WebHostAttachment implements IApplicationHostAttachment {
+	private WebApplication? _application;
+	private bool _closing = false;
+
+	/// Binds an external host driver to the browser application executor.
+	public WebHostAttachment(WebApplication application) { self._application = application; }
+
+	/// Reports whether the host attachment remains active.
+	public bool isOpen() { return !self._closing && self._application != null; }
+
+	/// Services pending browser DOM events, publishers and scheduled work in one turn.
+	public void serviceTurn() {
+		var application = self._application;
+		if (application == null || self._closing) { return; }
+		application.serviceTurn();
+	}
+
+	/// Updates the browser application's activity state.
+	public void transition(ApplicationActivity activity) {
+		var application = self._application;
+		if (application == null || self._closing) { throw "Application host is detached"; }
+		application.transition(activity);
+	}
+
+	/// Detaches the host attachment from the application.
+	public CallbackCancellation cancel() {
+		self._closing = true;
+		var application = self._application;
+		self._application = null;
+		if (application != null) { application.detachHost(); }
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports teardown progress for this host attachment.
+	public CallbackCancellation pollCompletion() { return self._closing ? CALLBACK_CANCELLATION_COMPLETE : CALLBACK_CANCELLATION_NOT_REQUESTED; }
+}
+
+/// Browser DOM application owning windows, views, event dispatch and scheduled UI work.
+class WebApplication implements IApplication {
+	private ApplicationScheduler _scheduler;
+	private WebNativeWake _wake = WebNativeWake();
+	private Vector<ApplicationPublisher> _publishers = [];
+	private Vector<WebWindow> _windows = [];
+	private IApplicationHost? _host = null;
+	private bool _running = false;
+	private bool _quitRequested = false;
+	private bool _closed = false;
+
+	/// Creates a browser application with a bounded UI work queue.
+	public WebApplication(int workCapacity) { self._scheduler = ApplicationScheduler(workCapacity); }
+
+	private void requireOpen() {
+		if (self._closed) { throw "Browser GUI application is closed"; }
+	}
+
+	private AppKeyModifiers decodeModifiers(int bits) { return AppKeyModifiers((bits & BTRC_WEB_DOM_MOD_SHIFT) != 0, (bits & BTRC_WEB_DOM_MOD_CTRL) != 0, (bits & BTRC_WEB_DOM_MOD_ALT) != 0, (bits & BTRC_WEB_DOM_MOD_META) != 0); }
+
+	private AppPointerButton decodeButton(int button) {
+		if (button == 0) { return APP_POINTER_BUTTON_PRIMARY; }
+		if (button == 1) { return APP_POINTER_BUTTON_MIDDLE; }
+		if (button == 2) { return APP_POINTER_BUTTON_SECONDARY; }
+		if (button == 3) { return APP_POINTER_BUTTON_BACK; }
+		if (button == 4) { return APP_POINTER_BUTTON_FORWARD; }
+		return APP_POINTER_BUTTON_NONE;
+	}
+
+	private AppKeyCode decodeKeyCode(int keyCode) {
+		if (keyCode == 27) { return APP_KEY_ESCAPE; }
+		if (keyCode == 13) { return APP_KEY_ENTER; }
+		if (keyCode == 32) { return APP_KEY_SPACE; }
+		if (keyCode == 37) { return APP_KEY_LEFT; }
+		if (keyCode == 39) { return APP_KEY_RIGHT; }
+		if (keyCode == 38) { return APP_KEY_UP; }
+		if (keyCode == 40) { return APP_KEY_DOWN; }
+		if (keyCode == 9) { return APP_KEY_TAB; }
+		if (keyCode == 8) { return APP_KEY_BACKSPACE; }
+		if (keyCode == 46) { return APP_KEY_DELETE; }
+		if (keyCode == 36) { return APP_KEY_HOME; }
+		if (keyCode == 35) { return APP_KEY_END; }
+		if (keyCode == 33) { return APP_KEY_PAGE_UP; }
+		if (keyCode == 34) { return APP_KEY_PAGE_DOWN; }
+		if (keyCode == 65) { return APP_KEY_A; }
+		if (keyCode == 67) { return APP_KEY_C; }
+		if (keyCode == 68) { return APP_KEY_D; }
+		if (keyCode == 81) { return APP_KEY_Q; }
+		if (keyCode == 83) { return APP_KEY_S; }
+		if (keyCode == 86) { return APP_KEY_V; }
+		if (keyCode == 87) { return APP_KEY_W; }
+		if (keyCode == 88) { return APP_KEY_X; }
+		if (keyCode == 90) { return APP_KEY_Z; }
+		return APP_KEY_UNKNOWN;
+	}
+
+	private WebWindow? findWindow(int targetId) {
+		if (targetId > 0) {
+			for window in self._windows {
+				if (window.isOpen() && window.elementId() == targetId) { return window; }
+			}
+		}
+		for window in self._windows {
+			if (window.isOpen()) { return window; }
+		}
+		return null;
+	}
+
+	/// Polls queued DOM events from `WebDom` and delivers them to target windows and views.
+	public void drainEvents() {
+		for (int limit = 0; limit < 128; limit++) {
+			int kind = btrcWebDomPollEvent();
+			if (kind == BTRC_WEB_DOM_EVENT_NONE) { break; }
+			if (kind == BTRC_WEB_DOM_EVENT_QUIT) {
+				self._quitRequested = true;
+				break;
+			}
+			int targetId = btrcWebDomEventTarget();
+			if (kind == BTRC_WEB_DOM_EVENT_RESIZE) {
+				var window = self.findWindow(targetId);
+				if (window != null) { window.handleResize(btrcWebDomEventX(), btrcWebDomEventY()); }
+				continue;
+			}
+			if (kind == BTRC_WEB_DOM_EVENT_FOCUS_GAINED || kind == BTRC_WEB_DOM_EVENT_FOCUS_LOST) {
+				var window = self.findWindow(targetId);
+				if (window != null) { window.handleFocus(kind == BTRC_WEB_DOM_EVENT_FOCUS_GAINED); }
+				continue;
+			}
+			if (kind == BTRC_WEB_DOM_EVENT_CLOSE_REQUESTED) {
+				var window = self.findWindow(targetId);
+				if (window != null) { window.handleCloseRequested(); }
+				continue;
+			}
+			if (kind == BTRC_WEB_DOM_EVENT_KEY_DOWN || kind == BTRC_WEB_DOM_EVENT_KEY_UP) {
+				var window = self.findWindow(targetId);
+				if (window != null) {
+					var action = kind == BTRC_WEB_DOM_EVENT_KEY_DOWN ? APP_KEY_PRESSED : APP_KEY_RELEASED;
+					var keyEvent = AppKeyboardEvent(action, self.decodeKeyCode(btrcWebDomEventKey()), self.decodeModifiers(btrcWebDomEventModifiers()));
+					window.handleKey(keyEvent);
+				}
+				continue;
+			}
+			var view = WebDomView.findById(targetId);
+			if (view == null) { continue; }
+			if (kind == BTRC_WEB_DOM_EVENT_CLICK) {
+				view.dispatchClick();
+			} else if (kind == BTRC_WEB_DOM_EVENT_INPUT) {
+				view.dispatchTextInput(Strings.copy((char*)btrcWebDomEventText()));
+			} else if (kind == BTRC_WEB_DOM_EVENT_COMMIT) {
+				view.dispatchTextCommit(Strings.copy((char*)btrcWebDomEventText()));
+			} else if (kind == BTRC_WEB_DOM_EVENT_CANCEL) {
+				view.dispatchTextCancel();
+			} else if (kind == BTRC_WEB_DOM_EVENT_SLIDER_INPUT) {
+				view.dispatchSliderInput(btrcWebDomEventValue());
+			} else if (kind == BTRC_WEB_DOM_EVENT_SLIDER_COMMIT) {
+				view.dispatchSliderCommit(btrcWebDomEventValue());
+			} else if (kind == BTRC_WEB_DOM_EVENT_SELECT_CHANGE) {
+				view.dispatchSelectChange(btrcWebDomEventIntData());
+			} else if (kind == BTRC_WEB_DOM_EVENT_SCROLL) {
+				view.dispatchScrollOffset(btrcWebDomEventX(), btrcWebDomEventY());
+			} else if (kind == BTRC_WEB_DOM_EVENT_WEB_MESSAGE) {
+				view.dispatchWebMessage(Strings.copy((char*)btrcWebDomEventText()));
+			} else if (kind == BTRC_WEB_DOM_EVENT_WEB_NAVIGATION) {
+				view.dispatchWebNavigation(Strings.copy((char*)btrcWebDomEventText()), btrcWebDomEventIntData());
+			} else if (kind == BTRC_WEB_DOM_EVENT_WHEEL) {
+				var scrollEvent = AppScrollEvent(btrcWebDomEventDeltaX(), btrcWebDomEventDeltaY(), btrcWebDomEventX(), btrcWebDomEventY(), true, APP_SCROLL_CHANGED, APP_SCROLL_NONE, self.decodeModifiers(btrcWebDomEventModifiers()));
+				view.dispatchScroll(scrollEvent);
+			} else if (kind >= BTRC_WEB_DOM_EVENT_POINTER_MOVE && kind <= BTRC_WEB_DOM_EVENT_POINTER_LEAVE) {
+				var action = APP_POINTER_MOVED;
+				if (kind == BTRC_WEB_DOM_EVENT_POINTER_DOWN) { action = APP_POINTER_PRESSED; }
+				else if (kind == BTRC_WEB_DOM_EVENT_POINTER_UP) { action = APP_POINTER_RELEASED; }
+				else if (kind == BTRC_WEB_DOM_EVENT_POINTER_ENTER) { action = APP_POINTER_ENTERED; }
+				else if (kind == BTRC_WEB_DOM_EVENT_POINTER_LEAVE) { action = APP_POINTER_EXITED; }
+				var pointerEvent = AppPointerEvent(action, self.decodeButton(btrcWebDomEventButton()), btrcWebDomEventX(), btrcWebDomEventY(), self.decodeModifiers(btrcWebDomEventModifiers()));
+				view.dispatchPointer(pointerEvent);
+			}
+		}
+	}
+
+	/// Executes one nonblocking UI turn: DOM events, publisher deliveries and scheduled work.
+	public void serviceTurn() {
+		if (self._closed) { return; }
+		self.drainEvents();
+		for publisher in self._publishers {
+			if (publisher.isOpen() && publisher.pending()) { publisher.deliverOne(); }
+		}
+		unsigned long long now = (unsigned long long)btrcWebDomMonotonicNowNs();
+		self._scheduler.beginRound();
+		for (int step = 0; step < 64; step++) {
+			if (!self._scheduler.runOne(now)) { break; }
+		}
+	}
+
+	/// Transitions the application scheduler and open windows to a new activity state.
+	public void transition(ApplicationActivity activity) {
+		self.requireOpen();
+		bool suspended = activity == APPLICATION_ACTIVITY_SUSPENDED;
+		self._scheduler.suspend(suspended);
+		for publisher in self._publishers { publisher.suspend(suspended); }
+		for window in self._windows { window.setActivity(activity); }
+	}
+
+	/// Detaches an external host driver from this application.
+	public void detachHost() { self._host = null; }
+
+	/// Writes UTF-8 text to the browser clipboard bridge.
+	public bool clipboardWrite(string text) {
+		self.requireOpen();
+		return btrcWebDomClipboardWrite(text == null ? "" : text);
+	}
+
+	/// Reads cached UTF-8 text from the browser clipboard bridge.
+	public string clipboardRead() {
+		self.requireOpen();
+		return Strings.copy((char*)btrcWebDomClipboardRead());
+	}
+
+	/// Creates a bounded cross-thread snapshot publisher for the UI executor.
+	public IApplicationPublisher createPublisher(int capacity, IApplicationPublicationHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null || owner == null) { throw "Publisher requires a handler and callback scope"; }
+		var publisher = ApplicationPublisher(capacity, self._wake, self._host);
+		if (!publisher.initialized()) { throw "Cannot initialize browser application publisher"; }
+		publisher.activate(handler, owner);
+		self._publishers.push(publisher);
+		return publisher;
+	}
+
+	/// Schedules UI work after a delay in seconds with suspension and replacement policy.
+	public ICallbackRegistration? schedule(IApplicationWork work, double delaySeconds, WorkSuspensionPolicy policy, long long replacementKey) {
+		self.requireOpen();
+		unsigned long long now = (unsigned long long)btrcWebDomMonotonicNowNs();
+		var registration = self._scheduler.schedule(work, now, delaySeconds, policy, replacementKey);
+		if (registration != null) {
+			btrcWebDomRequestWake();
+			var host = self._host;
+			if (host != null) { host.requestTurn(); }
+		}
+		return registration;
+	}
+
+	/// Attaches an external host loop driver to this browser application.
+	public IApplicationHostAttachment attachHost(IApplicationHost host, CallbackScope owner) {
+		self.requireOpen();
+		if (host == null || owner == null) { throw "Application host and callback scope are required"; }
+		if (self._running || self._host != null) { throw "Application already has an active runner or host"; }
+		self._host = host;
+		var attachment = WebHostAttachment(self);
+		owner.track(attachment);
+		return attachment;
+	}
+
+	/// Creates a browser viewport root window at the requested logical dimensions.
+	public IWindow createWindow(string title, double width, double height) {
+		self.requireOpen();
+		var window = WebWindow(title, width, height);
+		self._windows.push(window);
+		return window;
+	}
+
+	/// Creates a browser DOM `<button>` control.
+	public IButton createButton(string title) { self.requireOpen(); return WebButton(title); }
+
+	/// Creates a browser DOM `<input type="text">` control.
+	public ITextField createTextField(string text, string placeholder) { self.requireOpen(); return WebTextField(text, placeholder); }
+
+	/// Creates an empty browser DOM `<div>` container.
+	public IContainer createContainer() { self.requireOpen(); return WebContainer(); }
+
+	/// Creates a horizontal flex row container.
+	public IStack createRow(double spacing) { self.requireOpen(); return WebStack(false, spacing); }
+
+	/// Creates a vertical flex column container.
+	public IStack createColumn(double spacing) { self.requireOpen(); return WebStack(true, spacing); }
+
+	/// Creates an HTML5 `<canvas>` WebGPU presentation view.
+	public IGPUView createGPUView(bool capture) { self.requireOpen(); return WebGPUCanvas(capture); }
+
+	/// Creates a browser DOM `<span>` text label.
+	public ILabel createLabel(string text) { self.requireOpen(); return WebLabel(text); }
+
+	/// Creates a browser DOM image view.
+	public IImageView createImageView() { self.requireOpen(); return WebImageView(); }
+
+	/// Creates a styled browser DOM panel container.
+	public IPanel createPanel(RGBA fill, double radius) { self.requireOpen(); return WebPanel(fill, radius); }
+
+	/// Creates an indeterminate browser `<progress>` indicator.
+	public IProgressIndicator createProgressIndicator() { self.requireOpen(); return WebProgressIndicator(); }
+
+	/// Creates a browser `<meter>` level indicator.
+	public ILevelIndicator createLevelIndicator(double warning, double critical) { self.requireOpen(); return WebLevelIndicator(warning, critical); }
+
+	/// Creates a browser `<input type="range">` slider.
+	public ISlider createSlider(double minimum, double maximum, int intervals) { self.requireOpen(); return WebSlider(minimum, maximum, intervals); }
+
+	/// Creates a browser `<select>` dropdown control.
+	public ISelect createSelect() { self.requireOpen(); return WebSelect(); }
+
+	/// Creates a browser overflow-scrolling container.
+	public IScrollView createScrollView() { self.requireOpen(); return WebScrollView(); }
+
+	/// Creates a CSS grid container.
+	public IGrid createGrid(int columns, int rows, double columnSpacing, double rowSpacing) {
+		self.requireOpen();
+		return WebGrid(columns, rows, columnSpacing, rowSpacing);
+	}
+
+	/// Reports the keyboard modifier flags currently observed by the browser DOM.
+	public AppKeyModifiers modifierState() {
+		self.requireOpen();
+		return self.decodeModifiers(btrcWebDomModifierState());
+	}
+
+	/// Reports that browsers do not provide an OS system menu bar.
+	public bool hasSystemMenuBar() { self.requireOpen(); return false; }
+
+	/// Reports that browsers do not expose native OS context menus directly.
+	public bool hasNativeContextMenus() { self.requireOpen(); return false; }
+
+	/// Validates a menu bar model and tracks its scoped registration.
+	public ICallbackRegistration setMenuBar(MenuBar bar, IMenuHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (bar == null || handler == null) { throw "Menu bar and handler are required"; }
+		bar.validate();
+		return WebCallbackRegistration(owner);
+	}
+
+	/// Validates a context menu model and tracks its scoped registration.
+	public ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (view == null || menu == null || handler == null) { throw "Context menu requires a view, menu and handler"; }
+		menu.validate();
+		return WebCallbackRegistration(owner);
+	}
+
+	/// Queues UI work for a subsequent application turn.
+	public void post(IApplicationWork work) { self.schedule(work, 0.0, WORK_SUSPENSION_DEFER, 0LL); }
+
+	/// Queues UI work to execute after the supplied delay in seconds.
+	public ICallbackRegistration postAfter(double delaySeconds, IApplicationWork work) {
+		var registration = self.schedule(work, delaySeconds, WORK_SUSPENSION_DEFER, 0LL);
+		if (registration == null) { throw "Application rejected delayed work"; }
+		return registration;
+	}
+
+	/// Reports whether `run()` or an attached host is driving this application.
+	public bool isRunning() { return self._running || self._host != null; }
+
+	/// Runs the browser UI event loop until `requestQuit()` stops it.
+	public void run() {
+		self.requireOpen();
+		if (self._running || self._host != null) { throw "Application is already running"; }
+		self._running = true;
+		try {
+			while (!self._quitRequested && !self._closed && !btrcWebDomQuitRequested()) {
+				self.serviceTurn();
+				unsigned long long now = (unsigned long long)btrcWebDomMonotonicNowNs();
+				bool hasWork = self._scheduler.runnable(now);
+				if (!hasWork) {
+					bool pendingPublisher = false;
+					for publisher in self._publishers {
+						if (publisher.isOpen() && publisher.pending()) { pendingPublisher = true; break; }
+					}
+					if (!pendingPublisher) { break; }
+				}
+			}
+		} finally {
+			self._running = false;
+		}
+	}
+
+	/// Requests graceful exit of the browser UI event loop.
+	public void requestQuit() {
+		self._quitRequested = true;
+		btrcWebDomRequestQuit();
+	}
+
+	/// Closes all windows, publishers, scheduler entries and browser DOM state.
+	public CallbackCancellation close() {
+		if (self._closed) { return self.pollClose(); }
+		self._closed = true;
+		self._quitRequested = true;
+		for (int index = self._windows.length - 1; index >= 0; index--) {
+			self._windows.get(index).close();
+		}
+		self._windows.clear();
+		for publisher in self._publishers { publisher.cancel(); }
+		self._publishers.clear();
+		self._scheduler.close();
+		self._host = null;
+		WebDomView.clearRegistry();
+		btrcWebDomShutdown();
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports teardown completion for this application.
+	public CallbackCancellation pollClose() { return self._closed ? CALLBACK_CANCELLATION_COMPLETE : CALLBACK_CANCELLATION_NOT_REQUESTED; }
+}
+
+/// Package provider wiring `Library.UI.Native` (`GUI`) to the browser DOM on `web-wasm32`.
+class GUIProvider {
+	/// Browser WebAssembly UI executes on the main browser thread.
+	class void requireUIThread() {}
+
+	/// Initializes the browser DOM bridge and creates a `WebApplication`.
+	class IApplication createApplication(int workCapacity) {
+		if (!btrcWebDomInit()) { throw "Cannot initialize browser DOM provider"; }
+		return WebApplication(workCapacity);
+	}
+
+	/// Creates a reusable RGBA image handle for browser image views.
+	class IImageHandle createImageHandle(Image pixels, int maximumPixels) { return WebImageHandle.create(pixels, maximumPixels); }
+
+	/// Reports direct touch availability in the browser DOM.
+	class AppTouchCapability touchCapability() { return AppTouchCapability(false, true, "Browser DOM reports direct touch via Pointer Events"); }
+
+	/// Rejects synchronous modal directory pickers in the browser sandbox.
+	class string? chooseDirectory(IApplication application, DirectoryPickerRequest request) {
+		if (request == null || !request.isValid()) { throw "Invalid directory picker request"; }
+		throw "Browser DOM does not support synchronous modal directory pickers";
+	}
+
+	/// Rejects synchronous modal file pickers in the browser sandbox.
+	class Vector<string>? chooseFile(IApplication application, FilePickerRequest request) {
+		if (request == null || !request.isValid()) { throw "Invalid file picker request"; }
+		throw "Browser DOM does not support synchronous modal file pickers";
+	}
+
+	/// Completes empty text runs and reports unavailable native rasterization for non-empty runs.
+	class void rasterizeText(IApplication? application, TextRasterization request) {
+		if (application == null) { throw "Initialize GUI before creating views or running work"; }
+		if (request == null) { throw "Text rasterization request is missing"; }
+		if (request.run().text().isEmpty()) {
+			request.complete(Image.empty());
+			return;
+		}
+		throw "Browser DOM text rasterization is unavailable";
+	}
+
+	/// Reports that synchronous composed view capture is unavailable in the browser DOM.
+	class Image capture(IApplication application, IView root, Vector<GUICaptureLayer> layers) { throw "Browser DOM view capture is unavailable"; }
+}

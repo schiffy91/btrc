@@ -2268,7 +2268,9 @@ def test_legacy_host_plan_still_builds_and_runs(tmp_path):
     assert subprocess.run([str(tmp_path / "program")], timeout=RUN_TIMEOUT).returncode == 0
 
 
-@pytest.mark.parametrize("label", ["ios-aarch64", "ios-aarch64-simulator", "android-aarch64", "windows-aarch64-msvc"])
+@pytest.mark.parametrize(
+    "label", ["ios-aarch64", "ios-aarch64-simulator", "android-aarch64", "web-wasm32", "windows-aarch64-msvc"]
+)
 def test_pkg_config_is_refused_where_the_row_has_no_search_path(tmp_path, label):
     root = tmp_path / "package"
     root.mkdir()
@@ -2337,12 +2339,13 @@ def test_frameworks_are_accepted_on_apple_rows(tmp_path, label):
         (None, {"PATH": ""}, "zig is not on PATH"),
         ("android-aarch64", {}, "neither ANDROID_NDK_HOME nor ANDROID_HOME/ndk/29.0.14206865 names an NDK"),
         ("android-x86_64", {"ANDROID_NDK_HOME": "/nonexistent/ndk"}, "the NDK at /nonexistent/ndk has no clang"),
+        ("web-wasm32", {"PATH": ""}, "emcc is not on PATH"),
         ("windows-aarch64-msvc", {}, "no Windows SDK environment"),
     ],
 )
 def test_cross_rows_never_fall_back_to_the_host_compiler(tmp_path, monkeypatch, label, environment, reason):
     label = label or _cross_zig_row().label
-    for name in ("ANDROID_NDK_HOME", "ANDROID_HOME", "WindowsSdkDir", "VCToolsInstallDir"):
+    for name in ("ANDROID_NDK_HOME", "ANDROID_HOME", "EMSDK", "EM_CONFIG", "WindowsSdkDir", "VCToolsInstallDir"):
         monkeypatch.delenv(name, raising=False)
     for name, value in environment.items():
         monkeypatch.setenv(name, value)

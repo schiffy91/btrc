@@ -115,7 +115,7 @@ def _manifest() -> HostedAbiManifest:
 
 def test_every_target_row_has_exactly_one_table() -> None:
     assert tuple(TARGETS) == LABELS
-    assert len(LABELS) == 11
+    assert len(LABELS) == 12
     for label, row in TARGETS.items():
         assert row.target == label
         assert row.source
@@ -137,6 +137,7 @@ def test_the_family_tree_is_the_documented_one() -> None:
         **dict.fromkeys(LINUX, "linux"),
         # The two macOS rows differ from every Apple row by one name, which is no family's worth.
         **dict.fromkeys(MACOS, "apple"),
+        "web-wasm32": None,
         **dict.fromkeys(("windows-aarch64", MSVC, "windows-x86_64"), "windows"),
     }
     assert all(row.family == name for name, row in FAMILIES.items())
@@ -431,7 +432,7 @@ PLATFORM_TARGET_VIOLATIONS = {
         lambda document: _first(document, MSVC).update(
             unavailable_typedefs=list(reversed(_first(document, MSVC)["unavailable_typedefs"]))
         ),
-        r"platform_targets\[9\]\.unavailable_typedefs must be sorted: '\w+' follows '\w+'",
+        r"platform_targets\[10\]\.unavailable_typedefs must be sorted: '\w+' follows '\w+'",
     ),
     "repeated": (
         lambda document: _first(document, "linux-x86_64").update(unavailable_objects=["environ", "environ"]),
@@ -875,7 +876,7 @@ SECTION_REFUSALS = {
     # Each of these holds something a rewrite of the section would drop or misplace.
     "header-shares-its-line": (
         lambda text: text.replace("[[platform_targets]]\n", "[[platform_targets]] # android\n", 1),
-        r"holds 11 platform_targets tables but 10 \[\[platform_targets\]\] lines; write each table header alone",
+        r"holds 12 platform_targets tables but 11 \[\[platform_targets\]\] lines; write each table header alone",
     ),
     "comment-apart-from-its-table": (
         lambda text: text.replace(
@@ -1003,7 +1004,7 @@ def test_fold_platform_command_rewrites_the_spec_in_place(tmp_path: Path, capsys
     command, spec = _repository(tmp_path)
     assert command.run(["fold-platform"]) == 0
     assert spec.read_text() == HOSTED_SPEC.read_text()
-    assert "folded 11 target rows into the families android, apple, ios, linux, linux-kernel, windows" in (
+    assert "folded 12 target rows into the families android, apple, ios, linux, linux-kernel, windows" in (
         capsys.readouterr().out
     )
 

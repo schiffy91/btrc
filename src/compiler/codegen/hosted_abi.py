@@ -1397,12 +1397,13 @@ class TargetManifest:
     derived_macros: tuple[PredefinedMacroSpec, ...]
     undefined_macro_names: tuple[str, ...]
     foreign_macro_names: tuple[str, ...]
+    label_aliases: tuple[tuple[str, str], ...] = ()
 
     SCHEMA_VERSION = 2
-    OPERATING_SYSTEMS = ("android", "ios", "linux", "macos", "windows")
-    ARCHITECTURES = ("aarch64", "x86_64")
+    OPERATING_SYSTEMS = ("android", "ios", "linux", "macos", "web", "windows")
+    ARCHITECTURES = ("aarch64", "wasm32", "x86_64")
     ENVIRONMENTS = ("", "gnu", "msvc", "simulator")
-    SYSROOT_KINDS = ("ndk", "none", "windows-sdk", "xcrun", "zig-mingw")
+    SYSROOT_KINDS = ("emscripten", "ndk", "none", "windows-sdk", "xcrun", "zig-mingw")
     # The environments each operating system takes.
     _OS_ENVIRONMENTS = MappingProxyType(
         {
@@ -1410,6 +1411,7 @@ class TargetManifest:
             "ios": ("", "simulator"),
             "linux": ("gnu",),
             "macos": ("",),
+            "web": ("",),
             "windows": ("gnu", "msvc"),
         }
     )
@@ -1421,6 +1423,7 @@ class TargetManifest:
             ("ios", "simulator"): ("xcrun", "iphonesimulator"),
             ("linux", "gnu"): ("none", ""),
             ("macos", ""): ("xcrun", "macosx"),
+            ("web", ""): ("emscripten", ""),
             ("windows", "gnu"): ("zig-mingw", ""),
             ("windows", "msvc"): ("windows-sdk", ""),
         }
@@ -1452,11 +1455,13 @@ class TargetManifest:
 
     _ROOT_KEYS = frozenset({"schema_version", "aliases", "targets", "predefined_macros", "conditionals"})
     _ALIAS_KEYS = frozenset({"architectures", "default_environments"})
+    _ALIAS_ALLOWED_KEYS = _ALIAS_KEYS | frozenset({"labels"})
     _TARGET_KEYS = frozenset(field.name for field in fields(TargetRowSpec))
     _MACRO_REQUIRED_KEYS = frozenset({"name", "value"})
     _MACRO_KEYS = _MACRO_REQUIRED_KEYS | frozenset({"operating_systems", "architectures", "environments"})
     _CONDITIONAL_KEYS = frozenset({"undefined_macro_names", "foreign_macro_names"})
     _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+    _LABEL_ALIAS = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9_]+)+\Z")
     _APPLE_MINIMUM = re.compile(r"[1-9][0-9]?\.[0-9]{1,2}\Z")
     _ANDROID_MINIMUM = re.compile(r"[1-9][0-9]*\Z")
     _MAXIMUM_VALUE = 2**63 - 1
@@ -1487,7 +1492,7 @@ class TargetManifest:
         if schema_version != cls.SCHEMA_VERSION:
             raise HostedAbiManifestError(f"unsupported target spec schema version: {schema_version}")
         aliases = cls._FIELDS.table(document, "aliases", "target spec")
-        cls._FIELDS.require_keys(aliases, cls._ALIAS_KEYS, "aliases")
+        cls._FIELDS.require_keys(aliases, cls._ALIAS_ALLOWED_KEYS, "aliases", required=cls._ALIAS_KEYS)
         targets = tuple(
             cls._target(value, index) for index, value in enumerate(cls._tables(document, "targets", "target spec"))
         )
@@ -1506,6 +1511,7 @@ class TargetManifest:
             derived_macros=cls._derived_macros(targets),
             undefined_macro_names=cls._names(conditionals, "undefined_macro_names", "conditionals"),
             foreign_macro_names=cls._names(conditionals, "foreign_macro_names", "conditionals"),
+            label_aliases=cls._label_alias_table(aliases, "labels", "aliases") if "labels" in aliases else (),
         )
         manifest._validate(hosted_abi)
         return manifest
@@ -1532,6 +1538,7 @@ class TargetManifest:
             "schema_version": self.schema_version,
             "architecture_aliases": dict(self.architecture_aliases),
             "default_environments": dict(self.default_environments),
+            "label_aliases": dict(self.label_aliases),
             "targets": [target.canonical() for target in self.targets],
             "predefined_macros": [macro.canonical() for macro in self.predefined_macros],
             "undefined_macro_names": list(self.undefined_macro_names),
@@ -1561,6 +1568,16 @@ class TargetManifest:
         for name, item in value.items():
             if not cls._IDENTIFIER.fullmatch(name) or not isinstance(item, str) or not item:
                 raise HostedAbiManifestError(f"{context}.{key} must map identifiers to non-empty strings")
+        return tuple(sorted(value.items()))
+
+    @classmethod
+    def _label_alias_table(cls, table: dict[str, Any], key: str, context: str) -> tuple[tuple[str, str], ...]:
+        """A table of target-label alias keys and canonical target labels, in key order."""
+
+        value = cls._FIELDS.table(table, key, context)
+        for name, item in value.items():
+            if not cls._LABEL_ALIAS.fullmatch(name) or not isinstance(item, str) or not item:
+                raise HostedAbiManifestError(f"{context}.{key} must map target-label aliases to non-empty strings")
         return tuple(sorted(value.items()))
 
     @classmethod
@@ -1739,6 +1756,14 @@ class TargetManifest:
                         f"{operating_system}-{architecture} must have exactly one row in its default "
                         f"environment {environment!r}"
                     )
+        known_labels = set(self.labels)
+        for alias, target_label in self.label_aliases:
+            if alias in known_labels:
+                raise HostedAbiManifestError(f"label alias {alias!r} is a canonical target label")
+            if target_label not in known_labels:
+                raise HostedAbiManifestError(
+                    f"label alias {alias!r} names {target_label!r}, which is not a canonical target label"
+                )
 
     def _validate_targets(self) -> None:
         labels = [target.label for target in self.targets]
@@ -1835,16 +1860,23 @@ class TargetManifest:
             return f"{architecture}-unknown-linux-gnu"
         if target.operating_system == "android":
             return f"{architecture}-unknown-linux-android{target.minimum_version}"
+        if target.operating_system == "web":
+            return f"{architecture}-unknown-emscripten"
         if target.environment == "msvc":
             return f"{architecture}-pc-windows-msvc{cls.MSVC_COMPATIBILITY_VERSION}"
         return f"{architecture}-w64-windows-gnu"
 
     def _validate_data_model(self, target: TargetRowSpec, context: str) -> None:
         windows = target.operating_system == "windows"
-        if target.sizeof_pointer != 8:
+        wasm32 = target.architecture == "wasm32"
+        expected_pointer = 4 if wasm32 else 8
+        if target.sizeof_pointer != expected_pointer:
+            if wasm32:
+                raise HostedAbiManifestError(f"{context} sizeof_pointer must be 4 on wasm32")
             raise HostedAbiManifestError(f"{context} sizeof_pointer must be 8: there is no 32-bit row")
-        if target.sizeof_long != (4 if windows else 8):
-            raise HostedAbiManifestError(f"{context} sizeof_long must be {4 if windows else 8}")
+        expected_long = 4 if (windows or wasm32) else 8
+        if target.sizeof_long != expected_long:
+            raise HostedAbiManifestError(f"{context} sizeof_long must be {expected_long}")
         if target.sizeof_wchar_t != (2 if windows else 4):
             raise HostedAbiManifestError(f"{context} sizeof_wchar_t must be {2 if windows else 4}")
         if target.sizeof_long_double not in (8, 16):
@@ -1870,7 +1902,12 @@ class TargetManifest:
             apple_only = bool(macro.operating_systems) and set(macro.operating_systems) <= set(
                 self._APPLE_OPERATING_SYSTEMS
             )
-            if not self.reserved(macro.name) and not (macro.name.startswith("TARGET_") and apple_only):
+            web_only = bool(macro.operating_systems) and set(macro.operating_systems) <= {"web"}
+            if (
+                not self.reserved(macro.name)
+                and not (macro.name.startswith("TARGET_") and apple_only)
+                and not (macro.name == "BTRC_PLATFORM_WEB" and web_only)
+            ):
                 raise HostedAbiManifestError(
                     f"{context} is not a reserved name (a TARGET_ name may select only macos and ios)"
                 )
@@ -2087,6 +2124,7 @@ class HostedAbiCatalogGenerator:
         for name, table in (
             ("TARGET_ARCHITECTURE_ALIASES", self._targets.architecture_aliases),
             ("TARGET_DEFAULT_ENVIRONMENTS", self._targets.default_environments),
+            ("TARGET_LABEL_ALIASES", self._targets.label_aliases),
         ):
             lines.append(f"{name}: MappingProxyType[str, str] = MappingProxyType(")
             lines.append("    {")
@@ -2372,6 +2410,7 @@ class HostedAbiCatalogGenerator:
             "    private Vector<GeneratedTargetRow>? targetRowsMemo = null;",
             "    private Map<string, string>? architectureAliasesMemo = null;",
             "    private Map<string, string>? defaultEnvironmentsMemo = null;",
+            "    private Map<string, string>? labelAliasesMemo = null;",
             "    private Vector<GeneratedPredefinedMacroRow>? predefinedMacroRowsMemo = null;",
             "    private Map<string, int>? functionSlots = null;",
             "    private Map<string, GeneratedHostedFunctionRow>? functionMemo = null;",
@@ -2604,6 +2643,7 @@ class HostedAbiCatalogGenerator:
         for method, table in (
             ("architectureAliases", self._targets.architecture_aliases),
             ("defaultEnvironments", self._targets.default_environments),
+            ("labelAliases", self._targets.label_aliases),
         ):
             lines.extend(
                 [

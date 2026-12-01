@@ -1,4 +1,4 @@
-"""The 11-row provider matrix through the reference resolver (platform-target-contract.md section 5.3).
+"""The 12-row provider matrix through the reference resolver (platform-target-contract.md section 5.3).
 
 Every stdlib group manifest, the native-package fixture and the native test
 packages resolve on every row of targets.toml with every export imported. No
@@ -104,6 +104,8 @@ def test_desktop_rows_miss_only_platform_restricted_exports(reference: Reference
     status = {label: reference.matrix.export_status(label, reference.row(label)) for label in LABELS}
     sliced = {label for labels in SLICE_ROWS.values() for label in labels}
     for label in sorted(set(LABELS) - sliced):
+        if not ROWS[label].compiler_host:
+            continue
         allowed = ANDROID_ONLY_EXPORTS | (
             LINUX_ONLY_EXPORTS if ROWS[label].operating_system != "linux" else frozenset()
         )
@@ -142,10 +144,15 @@ def test_a_resolved_header_under_another_platform_is_foreign(tmp_path: Path, lab
 
 
 AUDIO_LINUX = "repo:src/stdlib/Media/Audio/Linux/AudioProvider.btrc"
+UI_WEB = "repo:src/stdlib/UI/Native/Web/WebApplication.btrc"
 # (row, kind, paths, language, name) and the reason the record is foreign, or None.
 CAPABILITY_CASES = (
     ("macos-aarch64", "provider", (AUDIO_LINUX,), "", "", f"provider {AUDIO_LINUX} lives under a linux directory"),
     ("linux-x86_64", "provider", (AUDIO_LINUX,), "", "", None),
+    ("macos-aarch64", "provider", (UI_WEB,), "", "", f"provider {UI_WEB} lives under a web directory"),
+    ("web-wasm32", "provider", (UI_WEB,), "", "", None),
+    ("web-wasm32", "provider", (AUDIO_LINUX,), "", "", f"provider {AUDIO_LINUX} lives under a linux directory"),
+    ("web-wasm32", "framework", (), "", "AppKit", "framework AppKit on a row without frameworks"),
     ("windows-x86_64", "framework", (), "", "Foundation", "framework Foundation on a row without frameworks"),
     ("ios-aarch64", "framework", (), "", "Foundation", None),
     ("android-aarch64", "pkg-config", (), "", "zlib", "pkg-config zlib on android"),

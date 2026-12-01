@@ -60,11 +60,14 @@ class FePackageTarget {
 		return null;
 	}
 
-	/* The row OS-ARCH[-ENV] names, through the architecture aliases and the
-	 * OS's default environment; anything else throws the shared message. */
+	/* The row OS-ARCH[-ENV] names, through label aliases, architecture aliases
+	 * and the OS's default environment; anything else throws the shared message. */
 	class FePackageTarget parse(string raw) {
 		GeneratedHostedAbiData data = GeneratedHostedAbiData();
-		Vector<string> parts = Strings.split(raw == null ? "" : raw, "-");
+		string original = raw == null ? "" : raw;
+		Map<string, string> labelAliases = data.labelAliases();
+		string candidate = labelAliases.has(original) ? labelAliases.get(original) : original;
+		Vector<string> parts = Strings.split(candidate, "-");
 		bool shaped = parts.length == 2 || parts.length == 3;
 		for part in parts { if (part.isEmpty()) { shaped = false; } }
 		if (shaped) {
@@ -76,7 +79,7 @@ class FePackageTarget {
 			GeneratedTargetRow? row = FePackageTarget.find(data, os, arch, environment);
 			if (row != null) { return FePackageTarget(row.operatingSystem, row.architecture, row.environment); }
 		}
-		throw FePackageTarget.unsupportedMessage(raw == null ? "" : raw);
+		throw FePackageTarget.unsupportedMessage(original);
 	}
 
 	/* The host seam: __btrc_target_platform() codes 1/2/3 and

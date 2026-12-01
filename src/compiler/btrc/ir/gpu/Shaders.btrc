@@ -117,10 +117,14 @@ class GpuShaderEmitters {
 		Vector<string> targets = [];
 		Vector<string> runtimeTargets = [];
 		if (requested == GpuShaderEmitters.automatic()) {
-			GeneratedGpuPlatformBackendRow? row = platform.isEmpty() ? null : catalog.platformBackend(platform);
-			if (row != null) {
-				targets.push(row.target);
-				for target in row.runtimeTargets { runtimeTargets.push(target); }
+			if (platform == "web") {
+				targets.push("wgsl");
+			} else {
+				GeneratedGpuPlatformBackendRow? row = platform.isEmpty() ? null : catalog.platformBackend(platform);
+				if (row != null) {
+					targets.push(row.target);
+					for target in row.runtimeTargets { runtimeTargets.push(target); }
+				}
 			}
 		} else {
 			for name in Strings.split(requested, ",") {

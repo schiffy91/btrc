@@ -27,6 +27,11 @@ implementation = "Shim.GUIProvider"
 os = ["linux", "windows", "android", "ios"]
 
 [[package.providers]]
+module = "Native"
+implementation = "Web.WebApplication"
+os = ["web"]
+
+[[package.providers]]
 module = "Shim.ToolkitFeatures"
 implementation = "Shim.PlatformTextLayout"
 os = ["linux", "windows", "android", "ios"]
@@ -40,6 +45,11 @@ os = ["macos"]
 module = "WebView"
 implementation = "Shim.WebViewProvider"
 os = ["linux", "windows", "android", "ios"]
+
+[[package.providers]]
+module = "WebView"
+implementation = "Web.WebView"
+os = ["web"]
 
 [[package.providers]]
 module = "Shim.Features"
@@ -1599,3 +1609,102 @@ language = "c"
 standard = "c11"
 modules = ["Shim.Shim"]
 os = ["linux", "windows", "android", "ios"]
+
+[[package.providers]]
+module = "SharedFrameView"
+implementation = "Unavailable.SharedFrameViewProvider"
+os = ["web"]
+
+[[native.bindings]]
+module = "Web.WebView"
+header = "Web/WebDom.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BTRC_WEB_DOM_ELEMENT_CONTAINER", "BTRC_WEB_DOM_ELEMENT_BUTTON", "BTRC_WEB_DOM_ELEMENT_LABEL",
+	"BTRC_WEB_DOM_ELEMENT_TEXT_INPUT", "BTRC_WEB_DOM_ELEMENT_IMAGE", "BTRC_WEB_DOM_ELEMENT_PROGRESS",
+	"BTRC_WEB_DOM_ELEMENT_METER", "BTRC_WEB_DOM_ELEMENT_SLIDER", "BTRC_WEB_DOM_ELEMENT_SELECT",
+	"BTRC_WEB_DOM_ELEMENT_IFRAME",
+	"BTRC_WEB_DOM_CURSOR_DEFAULT", "BTRC_WEB_DOM_CURSOR_TEXT", "BTRC_WEB_DOM_CURSOR_POINTER",
+	"BTRC_WEB_DOM_CURSOR_CROSSHAIR", "BTRC_WEB_DOM_CURSOR_RESIZE_EW", "BTRC_WEB_DOM_CURSOR_RESIZE_NS",
+	"btrcWebDomElementCreate", "btrcWebDomElementDestroy", "btrcWebDomElementAppendChild",
+	"btrcWebDomElementInsertBefore", "btrcWebDomElementRemoveChild", "btrcWebDomElementSetRect",
+	"btrcWebDomElementSetVisible", "btrcWebDomElementSetEnabled", "btrcWebDomElementSetCursor",
+	"btrcWebDomElementSetFont", "btrcWebDomElementSetText", "btrcWebDomElementSetPlaceholder",
+	"btrcWebDomElementSetTooltip", "btrcWebDomElementSetSelected", "btrcWebDomElementSetCentered",
+	"btrcWebDomElementSetWrapping", "btrcWebDomElementSetSecondary", "btrcWebDomElementSetBordered",
+	"btrcWebDomElementSetTransparent", "btrcWebDomElementSetFlexLayout", "btrcWebDomElementSetPadding",
+	"btrcWebDomElementSetPanelStyle", "btrcWebDomElementSetGridLayout", "btrcWebDomElementSetScrollSize",
+	"btrcWebDomElementSetScrollOffset", "btrcWebDomElementSetRange", "btrcWebDomElementSetValue",
+	"btrcWebDomElementClearOptions", "btrcWebDomElementAddOption", "btrcWebDomElementSetSelectedIndex",
+	"btrcWebDomElementSetImageRGBA", "btrcWebDomElementSetIframeSrcDoc", "btrcWebDomElementPostIframeMessage"
+]
+read-only-borrows = [
+	"btrcWebDomElementCreate.text", "btrcWebDomElementSetText.text", "btrcWebDomElementSetPlaceholder.placeholder",
+	"btrcWebDomElementSetTooltip.tooltip", "btrcWebDomElementAddOption.key", "btrcWebDomElementAddOption.title",
+	"btrcWebDomElementSetImageRGBA.pixels", "btrcWebDomElementSetIframeSrcDoc.htmlDocument",
+	"btrcWebDomElementPostIframeMessage.json"
+]
+os = ["web"]
+
+[[native.bindings]]
+module = "Web.WebGPUCanvas"
+header = "Web/WebDom.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"btrcWebDomDevicePixelRatio", "btrcWebDomElementSetRect", "btrcWebDomCanvasCreate",
+	"btrcWebDomCanvasSelector", "btrcWebDomCanvasSetPixelSize", "btrcWebDomCanvasPixelWidth",
+	"btrcWebDomCanvasPixelHeight", "btrcWebDomCanvasConfigureWebGPU", "btrcWebDomCanvasIsWebGPUReady",
+	"btrcWebDomCanvasSupportsHDR"
+]
+os = ["web"]
+
+[[native.bindings]]
+module = "Web.WebWindow"
+header = "Web/WebDom.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BTRC_WEB_DOM_ELEMENT_WINDOW", "btrcWebDomDevicePixelRatio", "btrcWebDomSetDocumentTitle",
+	"btrcWebDomElementCreate", "btrcWebDomElementDestroy", "btrcWebDomElementMountRoot",
+	"btrcWebDomElementAppendChild", "btrcWebDomElementRemoveChild", "btrcWebDomElementSetRect",
+	"btrcWebDomElementSetVisible", "btrcWebDomElementSetText", "btrcWebDomAlert", "btrcWebDomConfirm"
+]
+read-only-borrows = [
+	"btrcWebDomSetDocumentTitle.title", "btrcWebDomElementCreate.text", "btrcWebDomElementSetText.text",
+	"btrcWebDomAlert.title", "btrcWebDomAlert.message", "btrcWebDomConfirm.title", "btrcWebDomConfirm.message"
+]
+os = ["web"]
+
+[[native.bindings]]
+module = "Web.WebApplication"
+header = "Web/WebDom.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BTRC_WEB_DOM_MOD_SHIFT", "BTRC_WEB_DOM_MOD_CTRL", "BTRC_WEB_DOM_MOD_ALT", "BTRC_WEB_DOM_MOD_META",
+	"BTRC_WEB_DOM_EVENT_NONE", "BTRC_WEB_DOM_EVENT_QUIT", "BTRC_WEB_DOM_EVENT_RESIZE",
+	"BTRC_WEB_DOM_EVENT_POINTER_MOVE", "BTRC_WEB_DOM_EVENT_POINTER_DOWN", "BTRC_WEB_DOM_EVENT_POINTER_UP",
+	"BTRC_WEB_DOM_EVENT_POINTER_ENTER", "BTRC_WEB_DOM_EVENT_POINTER_LEAVE", "BTRC_WEB_DOM_EVENT_WHEEL",
+	"BTRC_WEB_DOM_EVENT_KEY_DOWN", "BTRC_WEB_DOM_EVENT_KEY_UP", "BTRC_WEB_DOM_EVENT_CLICK",
+	"BTRC_WEB_DOM_EVENT_INPUT", "BTRC_WEB_DOM_EVENT_COMMIT", "BTRC_WEB_DOM_EVENT_CANCEL",
+	"BTRC_WEB_DOM_EVENT_SLIDER_INPUT", "BTRC_WEB_DOM_EVENT_SLIDER_COMMIT", "BTRC_WEB_DOM_EVENT_SELECT_CHANGE",
+	"BTRC_WEB_DOM_EVENT_SCROLL", "BTRC_WEB_DOM_EVENT_WEB_MESSAGE", "BTRC_WEB_DOM_EVENT_WEB_NAVIGATION",
+	"BTRC_WEB_DOM_EVENT_FOCUS_GAINED", "BTRC_WEB_DOM_EVENT_FOCUS_LOST", "BTRC_WEB_DOM_EVENT_CLOSE_REQUESTED",
+	"btrcWebDomInit", "btrcWebDomShutdown", "btrcWebDomMonotonicNowNs", "btrcWebDomModifierState",
+	"btrcWebDomRequestWake", "btrcWebDomRequestQuit", "btrcWebDomQuitRequested",
+	"btrcWebDomClipboardWrite", "btrcWebDomClipboardRead", "btrcWebDomPollEvent",
+	"btrcWebDomEventTarget", "btrcWebDomEventX", "btrcWebDomEventY", "btrcWebDomEventDeltaX",
+	"btrcWebDomEventDeltaY", "btrcWebDomEventButton", "btrcWebDomEventKey", "btrcWebDomEventModifiers",
+	"btrcWebDomEventValue", "btrcWebDomEventIntData", "btrcWebDomEventText"
+]
+read-only-borrows = ["btrcWebDomClipboardWrite.text"]
+os = ["web"]
+
+[[native.sources]]
+path = "Web/WebDom.c"
+language = "c"
+standard = "c11"
+modules = ["Web.WebApplication", "Web.WebWindow", "Web.WebView", "Web.WebGPUCanvas"]
+os = ["web"]
