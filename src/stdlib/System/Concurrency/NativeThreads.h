@@ -5,41 +5,72 @@
 #include <pthread.h>
 #include <sched.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <unistd.h>
 
 #if defined(__APPLE__)
 extern int sysctlbyname(const char *, void *, size_t *, void *, size_t);
 #endif
 
-typedef pthread_mutex_t BtrcSyncMutex;
-typedef pthread_cond_t BtrcSyncCond;
+typedef struct BtrcSyncMutex BtrcSyncMutex;
+typedef struct BtrcSyncCond BtrcSyncCond;
 typedef pthread_t BtrcSyncThread;
 typedef pthread_t BtrcSyncThreadId;
 
-static inline int btrcSyncMutexInit(BtrcSyncMutex *mutex) { return pthread_mutex_init(mutex, NULL); }
+static inline BtrcSyncMutex *btrcSyncMutexAlloc(void) {
+	return (BtrcSyncMutex *)calloc(1, sizeof(pthread_mutex_t));
+}
 
-static inline int btrcSyncMutexDestroy(BtrcSyncMutex *mutex) { return pthread_mutex_destroy(mutex); }
+static inline void btrcSyncMutexFree(BtrcSyncMutex *mutex) { free((void *)mutex); }
 
-static inline int btrcSyncMutexLock(BtrcSyncMutex *mutex) { return pthread_mutex_lock(mutex); }
+static inline BtrcSyncCond *btrcSyncCondAlloc(void) {
+	return (BtrcSyncCond *)calloc(1, sizeof(pthread_cond_t));
+}
+
+static inline void btrcSyncCondFree(BtrcSyncCond *cond) { free((void *)cond); }
+
+static inline int btrcSyncMutexInit(BtrcSyncMutex *mutex) {
+	return pthread_mutex_init((pthread_mutex_t *)(void *)mutex, NULL);
+}
+
+static inline int btrcSyncMutexDestroy(BtrcSyncMutex *mutex) {
+	return pthread_mutex_destroy((pthread_mutex_t *)(void *)mutex);
+}
+
+static inline int btrcSyncMutexLock(BtrcSyncMutex *mutex) {
+	return pthread_mutex_lock((pthread_mutex_t *)(void *)mutex);
+}
 
 /* 0 = acquired, 1 = busy, -1 = synchronization failure. */
 static inline int btrcSyncMutexTryLock(BtrcSyncMutex *mutex) {
-	int status = pthread_mutex_trylock(mutex);
+	int status = pthread_mutex_trylock((pthread_mutex_t *)(void *)mutex);
 	if (status == 0) { return 0; }
 	return status == EBUSY ? 1 : -1;
 }
 
-static inline int btrcSyncMutexUnlock(BtrcSyncMutex *mutex) { return pthread_mutex_unlock(mutex); }
+static inline int btrcSyncMutexUnlock(BtrcSyncMutex *mutex) {
+	return pthread_mutex_unlock((pthread_mutex_t *)(void *)mutex);
+}
 
-static inline int btrcSyncCondInit(BtrcSyncCond *cond) { return pthread_cond_init(cond, NULL); }
+static inline int btrcSyncCondInit(BtrcSyncCond *cond) {
+	return pthread_cond_init((pthread_cond_t *)(void *)cond, NULL);
+}
 
-static inline int btrcSyncCondDestroy(BtrcSyncCond *cond) { return pthread_cond_destroy(cond); }
+static inline int btrcSyncCondDestroy(BtrcSyncCond *cond) {
+	return pthread_cond_destroy((pthread_cond_t *)(void *)cond);
+}
 
-static inline int btrcSyncCondWait(BtrcSyncCond *cond, BtrcSyncMutex *mutex) { return pthread_cond_wait(cond, mutex); }
+static inline int btrcSyncCondWait(BtrcSyncCond *cond, BtrcSyncMutex *mutex) {
+	return pthread_cond_wait((pthread_cond_t *)(void *)cond, (pthread_mutex_t *)(void *)mutex);
+}
 
-static inline int btrcSyncCondSignal(BtrcSyncCond *cond) { return pthread_cond_signal(cond); }
+static inline int btrcSyncCondSignal(BtrcSyncCond *cond) {
+	return pthread_cond_signal((pthread_cond_t *)(void *)cond);
+}
 
-static inline int btrcSyncCondBroadcast(BtrcSyncCond *cond) { return pthread_cond_broadcast(cond); }
+static inline int btrcSyncCondBroadcast(BtrcSyncCond *cond) {
+	return pthread_cond_broadcast((pthread_cond_t *)(void *)cond);
+}
 
 static inline BtrcSyncThreadId btrcSyncThreadCurrent(void) { return pthread_self(); }
 

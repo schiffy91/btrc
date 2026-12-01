@@ -2,21 +2,25 @@ import Library.Core.Collections.Iterable;
 import Library.Testing.Expect;
 
 class Evens implements Iterable {
-	private int count;
+	public int count;
 	public Evens(int count) { self.count = count; }
+
 	public int iterLen() { return self.count; }
+
 	public int iterGet(int i) { return i * 2; }
 }
 
 class Labels implements Iterable {
 	private int count;
 	public Labels(int count) { self.count = count; }
+
 	public int iterLen() { return self.count; }
+
 	public string iterGet(int i) { return f"item-{i}"; }
 }
 
 class SubEvens extends Evens {
-	public SubEvens(int count) { super.Evens(count); }
+	public SubEvens(int count) { self.count = count; }
 }
 
 int main() {

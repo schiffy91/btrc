@@ -82,9 +82,9 @@ class ConcurrentQueue<T> {
 		self.retiring.init(false);
 		self.activeOps.init(0);
 
-		self.mutex = (BtrcSyncMutex*)calloc((size_t)1, sizeof(BtrcSyncMutex));
-		self.notFull = (BtrcSyncCond*)calloc((size_t)1, sizeof(BtrcSyncCond));
-		self.notEmpty = (BtrcSyncCond*)calloc((size_t)1, sizeof(BtrcSyncCond));
+		self.mutex = btrcSyncMutexAlloc();
+		self.notFull = btrcSyncCondAlloc();
+		self.notEmpty = btrcSyncCondAlloc();
 		if (self.mutex == null || self.notFull == null || self.notEmpty == null) {
 			self.destroySync();
 			throw "ConcurrentQueue out of memory";
@@ -120,9 +120,9 @@ class ConcurrentQueue<T> {
 			btrcSyncMutexDestroy(self.mutex);
 			self.mutexReady = false;
 		}
-		free(self.notEmpty);
-		free(self.notFull);
-		free(self.mutex);
+		btrcSyncCondFree(self.notEmpty);
+		btrcSyncCondFree(self.notFull);
+		btrcSyncMutexFree(self.mutex);
 		self.notEmpty = null;
 		self.notFull = null;
 		self.mutex = null;

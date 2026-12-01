@@ -176,6 +176,7 @@ class IROptimizer:
         if self._dce:
             helpers = self._live_helpers(self._rematerialized_helpers())
             self._prune_declarations(helpers)
+            self._prune_unused_gpu_includes()
         self._normalize_unused_parameters()
         self._order_prototypes()
         self._renumber_adapters()
@@ -649,6 +650,13 @@ class IROptimizer:
                 if check.record_name not in dropped_blocks
                 and (check.record.text.startswith("struct ") or check.record_name in reached)
             ]
+        self._prune_unused_gpu_includes()
+
+    def _prune_unused_gpu_includes(self) -> None:
+        """Drop GPU driver includes once no live code defines or names a GPU record."""
+        module = self._module
+        if self._module_unit or not module.gpu_includes:
+            return
         if module.gpu_module is None and not module.gpu_descriptors and not module.external_gpu_entries:
             if not self._names_gpu_driver_records():
                 removed = module.gpu_includes

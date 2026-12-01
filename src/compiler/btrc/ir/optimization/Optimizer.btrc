@@ -102,6 +102,7 @@ class IROptimizer {
 		self.deleteUnneededProgramBoundaries(module, CycleReturnBoundaryLowerer().releasesCyclableValues(module));
 		if (eliminateDeadCode) {
 			self.eliminateDeadDeclarations(module);
+			self.pruneUnusedGpuIncludes(module);
 		}
 		BtrccPhaseTimer.mark("o-dce");
 		self.normalizeUnusedParameters(module);
@@ -161,6 +162,7 @@ class IROptimizer {
 		self.deleteUnneededProgramBoundaries(module, programCyclableRelease);
 		if (eliminateDeadCode) {
 			self.eliminateDeadDeclarations(module);
+			self.pruneUnusedGpuIncludes(module);
 		}
 		self.normalizeUnusedParameters(module);
 		self.orderPrototypes(module);
@@ -385,6 +387,12 @@ class IROptimizer {
 			}
 			module.staticAsserts = checks;
 		}
+		self.pruneUnusedGpuIncludes(module);
+	}
+
+	/* Drop GPU driver includes once no live code defines or names a GPU record. */
+	private void pruneUnusedGpuIncludes(IRModule module) {
+		if (self.moduleUnit || module.gpuIncludes.length == 0) { return; }
 		if (module.gpuModule != null || module.gpuDescriptors.length > 0 || module.externalGpuEntries.length > 0 || self.namesGpuDriverRecords(module)) { return; }
 		Vector<IRPreprocessorDecl> preprocessor = [];
 		for declaration in module.preprocessorDecls {
@@ -398,14 +406,7 @@ class IROptimizer {
 		module.gpuIncludes = [];
 	}
 
-	class bool spellsGpuDriver(string text) {
-		return text.contains("BtrcGpuShaderDescriptor")
-			|| text.contains("BtrcGpuArguments")
-			|| text.contains("BtrcGpuBoundResource")
-			|| text.contains("BtrcGpuShaderPayload")
-			|| text.contains("BtrcGpuBindingDescriptor")
-			|| text.contains("BTRC_GPU_STAGE_");
-	}
+	class bool spellsGpuDriver(string text) { return text.contains("BtrcGpuShaderDescriptor") || text.contains("BtrcGpuArguments") || text.contains("BtrcGpuBoundResource") || text.contains("BtrcGpuShaderPayload") || text.contains("BtrcGpuBindingDescriptor") || text.contains("BTRC_GPU_STAGE_"); }
 
 	/* Whether one IR tree spells a compiler-owned type or constant of
 	 * btrc_gpu_driver.h, as a C type it names or a literal. */

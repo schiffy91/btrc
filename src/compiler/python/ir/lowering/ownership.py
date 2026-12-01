@@ -1021,6 +1021,10 @@ class CleanupScopeState:
             return call.realtime_provenance != "typed-realtime-function"
         if HOSTED_ABI.callback_capable(call.callee):
             return True
+        # pthread_create runs its entry function on a new OS thread with its own
+        # TLS error state, never synchronously on the calling thread (D15).
+        if call.callee == "pthread_create":
+            return False
         return any(
             isinstance(node, IRFunctionRef) and node.name.startswith(cls.ENTRY_PREFIX)
             for argument in call.args

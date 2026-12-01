@@ -902,6 +902,9 @@ class ManagedLifetimeLowerer {
 		if (callee.isEmpty()) { return payload.realtimeProvenance != "typed-realtime-function"; }
 		HostedAbiRepository? hosted = self.errorHostedAbi;
 		if (hosted != null && hosted.callbackCapable(callee)) { return true; }
+		/* pthread_create runs its entry function on a new OS thread with its own
+		 * TLS error state, never synchronously on the calling thread (D15). */
+		if (callee == "pthread_create") { return false; }
 		Vector<IRNode> pending = [];
 		for argument in call.args() { pending.push(argument); }
 		while (pending.length > 0) {

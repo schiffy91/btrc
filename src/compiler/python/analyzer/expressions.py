@@ -1814,7 +1814,9 @@ class ExpressionAnalyzer:
     def char_literal_value(self, raw: str) -> int:
         return self._character_constant_value(raw)
 
-    def evaluate_const_generic(self, expression, env: dict[str, int] | None = None) -> tuple[bool, int | None, str | None]:
+    def evaluate_const_generic(
+        self, expression, env: dict[str, int] | None = None
+    ) -> tuple[bool, int | None, str | None]:
         return ValueGenericEvaluator.eval_const_generic_expr(expression, env or {}, self)
 
     def integer_constant_expression(
@@ -2834,7 +2836,7 @@ class ExpressionAnalyzer:
                 if not self.session.analyzing_assignment_target and (not prop.has_getter):
                     self.session.error(f"Property '{expr.field}' has no getter", expr.line, expr.col)
                 return
-            if call_target and expr.field in cls.methods:
+            if call_target and expr.field in cls.methods and not cls.methods[expr.field].is_constructor:
                 method = cls.methods[expr.field]
                 if method.access == "class":
                     self.session.error(
@@ -2856,7 +2858,7 @@ class ExpressionAnalyzer:
                         self.session.error(
                             f"Cannot access private field '{expr.field}' of class '{owner}'", expr.line, expr.col
                         )
-            elif expr.field in cls.methods:
+            elif expr.field in cls.methods and not cls.methods[expr.field].is_constructor:
                 method = cls.methods[expr.field]
                 if method.access == "class":
                     self.session.error(
@@ -2898,7 +2900,7 @@ class ExpressionAnalyzer:
             )
             return
         method = class_info.methods.get(name)
-        if method is not None:
+        if method is not None and not method.is_constructor:
             if method.access != "class":
                 self.session.error(
                     f"Method '{name}' is not a class method, cannot access it statically",

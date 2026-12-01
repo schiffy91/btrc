@@ -10,8 +10,8 @@
 #include <windows.h>
 #include <stdlib.h>
 
-typedef SRWLOCK BtrcSyncMutex;
-typedef CONDITION_VARIABLE BtrcSyncCond;
+typedef struct BtrcSyncMutex BtrcSyncMutex;
+typedef struct BtrcSyncCond BtrcSyncCond;
 typedef DWORD BtrcSyncThreadId;
 
 struct BtrcWinThreadRecord {
@@ -29,8 +29,20 @@ static inline DWORD WINAPI btrcWinThreadEntry(LPVOID raw) {
 	return 0;
 }
 
+static inline BtrcSyncMutex *btrcSyncMutexAlloc(void) {
+	return (BtrcSyncMutex *)calloc(1, sizeof(SRWLOCK));
+}
+
+static inline void btrcSyncMutexFree(BtrcSyncMutex *mutex) { free((void *)mutex); }
+
+static inline BtrcSyncCond *btrcSyncCondAlloc(void) {
+	return (BtrcSyncCond *)calloc(1, sizeof(CONDITION_VARIABLE));
+}
+
+static inline void btrcSyncCondFree(BtrcSyncCond *cond) { free((void *)cond); }
+
 static inline int btrcSyncMutexInit(BtrcSyncMutex *mutex) {
-	InitializeSRWLock(mutex);
+	InitializeSRWLock((SRWLOCK *)(void *)mutex);
 	return 0;
 }
 
@@ -40,20 +52,22 @@ static inline int btrcSyncMutexDestroy(BtrcSyncMutex *mutex) {
 }
 
 static inline int btrcSyncMutexLock(BtrcSyncMutex *mutex) {
-	AcquireSRWLockExclusive(mutex);
+	AcquireSRWLockExclusive((SRWLOCK *)(void *)mutex);
 	return 0;
 }
 
 /* 0 = acquired, 1 = busy, -1 = synchronization failure. */
-static inline int btrcSyncMutexTryLock(BtrcSyncMutex *mutex) { return TryAcquireSRWLockExclusive(mutex) ? 0 : 1; }
+static inline int btrcSyncMutexTryLock(BtrcSyncMutex *mutex) {
+	return TryAcquireSRWLockExclusive((SRWLOCK *)(void *)mutex) ? 0 : 1;
+}
 
 static inline int btrcSyncMutexUnlock(BtrcSyncMutex *mutex) {
-	ReleaseSRWLockExclusive(mutex);
+	ReleaseSRWLockExclusive((SRWLOCK *)(void *)mutex);
 	return 0;
 }
 
 static inline int btrcSyncCondInit(BtrcSyncCond *cond) {
-	InitializeConditionVariable(cond);
+	InitializeConditionVariable((CONDITION_VARIABLE *)(void *)cond);
 	return 0;
 }
 
@@ -63,16 +77,16 @@ static inline int btrcSyncCondDestroy(BtrcSyncCond *cond) {
 }
 
 static inline int btrcSyncCondWait(BtrcSyncCond *cond, BtrcSyncMutex *mutex) {
-	return SleepConditionVariableSRW(cond, mutex, INFINITE, 0) ? 0 : -1;
+	return SleepConditionVariableSRW((CONDITION_VARIABLE *)(void *)cond, (SRWLOCK *)(void *)mutex, INFINITE, 0) ? 0 : -1;
 }
 
 static inline int btrcSyncCondSignal(BtrcSyncCond *cond) {
-	WakeConditionVariable(cond);
+	WakeConditionVariable((CONDITION_VARIABLE *)(void *)cond);
 	return 0;
 }
 
 static inline int btrcSyncCondBroadcast(BtrcSyncCond *cond) {
-	WakeAllConditionVariable(cond);
+	WakeAllConditionVariable((CONDITION_VARIABLE *)(void *)cond);
 	return 0;
 }
 

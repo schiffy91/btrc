@@ -37,6 +37,13 @@ symbols = [
 read-only-borrows = ["btrcPosixSetEnv.name", "btrcPosixSetEnv.value", "btrcPosixUnsetEnv.name"]
 os = ["android", "ios", "linux", "macos"]
 
+# glibc declares gethostname, O_CLOEXEC, readlink, setenv and unsetenv only under a POSIX/GNU feature macro.
+[[native.defines]]
+name = "_GNU_SOURCE"
+value = "1"
+modules = ["Unix.PlatformProvider"]
+os = ["android", "linux"]
+
 [[native.bindings]]
 module = "Windows.PlatformProvider"
 header = "Windows/Win32Platform.h"

@@ -709,8 +709,7 @@ class ErrorGuardPlacement {
 		if (update != null && self.holds(update)) {
 			string first = self.firstFlag(target);
 			Vector<IRNode> updateStatements = [];
-			IRNode residue = self.value(update, updateStatements);
-			if (!ErrorGuardPlacement.inert(residue)) { updateStatements.push(IRNode.expressionStatement(residue)); }
+			self.element(update, updateStatements);
 			Vector<IRNode> body = [];
 			body.push(ErrorGuardPlacement.unlessFirst(first, updateStatements));
 			body.push(ErrorGuardPlacement.clearFirst(first));

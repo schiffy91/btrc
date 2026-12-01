@@ -2735,6 +2735,20 @@ class ExpressionLowerer {
 		return boundary.finish(result, plan.resultType, false);
 	}
 
+	/* Lower one aggregate element, keeping array-typed nested brace
+	 * initializers as declaration-shaped IRInitializerList trees without
+	 * redundant inner compound-literal casts (mirrors _lower_aggregate). */
+	private IRNode lowerAggregateElement(Node element, Node? expected, Map<string, Node> varTypes, CallableFlowState callableFlow) {
+		if (expected != null) {
+			Node? canonical = self.canonicalStaticInitializerType(expected);
+			if (element.kind == NK_BRACE_INITIALIZER && canonical != null && canonical.isArray) {
+				return self.lowerInitializerValue(element, canonical, varTypes, callableFlow, false);
+			}
+			return self.lowerAssignedValue(element, expected, varTypes, callableFlow);
+		}
+		return self.lowerExpr(element, varTypes, callableFlow);
+	}
+
 	public IRNode lowerBraceInitPlain(Node node, Map<string, Node> varTypes, Node? expected, CallableFlowState callableFlow) {
 		Node? canonical = self.canonicalStaticInitializerType(expected);
 		Node? record = canonical == null ? null : self.staticInitializerRecord(canonical);
@@ -2746,7 +2760,7 @@ class ExpressionLowerer {
 			}
 			Vector<SemanticInitializerSlot> slots = self.aggregateValues.initializerSlots(target, node);
 			Vector<IRNode> values = [];
-			for slot in slots { values.push(self.lowerAssignedValue(slot.element, slot.type, varTypes, callableFlow)); }
+			for slot in slots { values.push(self.lowerAggregateElement(slot.element, slot.type, varTypes, callableFlow)); }
 			IRNode initializer = self.aggregateValues.materializeInitializerPaths(slots, values, canonical, self.cTypes, true);
 			return canonical.isArray ? initializer : self.aggregateValues.compoundInitializer(initializer, canonical, self.cTypes);
 		}
@@ -2760,7 +2774,7 @@ class ExpressionLowerer {
 				int tupleIndex = 0;
 				while (tupleIndex < node.elements().length && tupleIndex < aggregateType.genericArgs().length) {
 					tupleFields.push("_" + Strings.fromInt(tupleIndex));
-					tupleValues.push(self.lowerAssignedValue(node.elements().get(tupleIndex), aggregateType.genericArgs().get(tupleIndex), varTypes, callableFlow));
+					tupleValues.push(self.lowerAggregateElement(node.elements().get(tupleIndex), aggregateType.genericArgs().get(tupleIndex), varTypes, callableFlow));
 					tupleIndex = tupleIndex + 1;
 				}
 				return IRNode.compoundLiteral(self.cTypes.lower(aggregateType), tupleFields, tupleValues);
@@ -2773,7 +2787,7 @@ class ExpressionLowerer {
 				for slot in self.aggregateValues.initializerSlots(declaration, node) {
 					Node field = slot.member();
 					fields.push(field.name);
-					values.push(self.lowerAssignedValue(slot.element, slot.type, varTypes, callableFlow));
+					values.push(self.lowerAggregateElement(slot.element, slot.type, varTypes, callableFlow));
 				}
 				return IRNode.compoundLiteral(self.cTypes.lower(expected), fields, values);
 			}
@@ -2800,11 +2814,7 @@ class ExpressionLowerer {
 			} else if (gpuAggregate) {
 				elementExpected = self.aggregateValues.gpuElementExpectedType(canonical, i);
 			}
-			if (elementExpected != null) {
-				elements.push(self.lowerAssignedValue(node.elements().get(i), elementExpected, varTypes, callableFlow));
-			} else {
-				elements.push(self.lowerExpr(node.elements().get(i), varTypes, callableFlow));
-			}
+			elements.push(self.lowerAggregateElement(node.elements().get(i), elementExpected, varTypes, callableFlow));
 			i = i + 1;
 		}
 		IRNode initializer = IRNode.initializerList(elements);
@@ -3826,6 +3836,9 @@ class ExpressionLowerer {
 			return self.lowerFieldAccessCore(node, varTypes, callableFlow);
 		}
 		if (node.kind != NK_BRACE_INITIALIZER && node.kind != NK_LIST_LITERAL) {
+			if (!constantExpression && expected != null && !self.context.hasExpressionOverride(node)) {
+				return self.lowerAssignedValue(node, expected, varTypes, callableFlow);
+			}
 			return self.lowerExpr(node, varTypes, callableFlow);
 		}
 

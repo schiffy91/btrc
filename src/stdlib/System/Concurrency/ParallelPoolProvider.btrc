@@ -115,9 +115,9 @@ class ParallelPool implements INativeWorkerBody {
 			self._helpers[slot] = 0;
 			self._wanted[slot] = 0;
 		}
-		self._mutex = (BtrcSyncMutex*)calloc(1, sizeof(BtrcSyncMutex));
-		self._wake = (BtrcSyncCond*)calloc(1, sizeof(BtrcSyncCond));
-		self._left = (BtrcSyncCond*)calloc(1, sizeof(BtrcSyncCond));
+		self._mutex = btrcSyncMutexAlloc();
+		self._wake = btrcSyncCondAlloc();
+		self._left = btrcSyncCondAlloc();
 		if (self._mutex == null || self._wake == null || self._left == null) { return; }
 		if (btrcSyncMutexInit(self._mutex) != 0) { return; }
 		if (btrcSyncCondInit(self._wake) != 0) {
@@ -140,9 +140,9 @@ class ParallelPool implements INativeWorkerBody {
 			btrcSyncMutexDestroy(self._mutex);
 			self._ready = false;
 		}
-		free(self._left);
-		free(self._wake);
-		free(self._mutex);
+		btrcSyncCondFree(self._left);
+		btrcSyncCondFree(self._wake);
+		btrcSyncMutexFree(self._mutex);
 		self._left = null;
 		self._wake = null;
 		self._mutex = null;

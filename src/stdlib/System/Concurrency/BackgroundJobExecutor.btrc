@@ -906,9 +906,9 @@ class BackgroundJobQueue implements INativeWorkerBody {
 		self.completionEpoch = 0ULL;
 		self.completionCancelling.init(false);
 		if (!self.pending.opened() || !self.completed.opened()) { return; }
-		self.mutex = (BtrcSyncMutex*)calloc(1, sizeof(BtrcSyncMutex));
-		self.available = (BtrcSyncCond*)calloc(1, sizeof(BtrcSyncCond));
-		self.finished = (BtrcSyncCond*)calloc(1, sizeof(BtrcSyncCond));
+		self.mutex = btrcSyncMutexAlloc();
+		self.available = btrcSyncCondAlloc();
+		self.finished = btrcSyncCondAlloc();
 		if (self.mutex == null || self.available == null || self.finished == null) { return; }
 		self.initStatus = QUEUE_INIT_THREAD_FAILED;
 		if (btrcSyncMutexInit(self.mutex) != 0) { return; }
@@ -1188,9 +1188,9 @@ class BackgroundJobQueue implements INativeWorkerBody {
 			if (btrcSyncMutexDestroy(self.mutex) != 0) { return false; }
 			self.mutexReady = false;
 		}
-		free(self.finished);
-		free(self.available);
-		free(self.mutex);
+		btrcSyncCondFree(self.finished);
+		btrcSyncCondFree(self.available);
+		btrcSyncMutexFree(self.mutex);
 		self.finished = null;
 		self.available = null;
 		self.mutex = null;
@@ -1308,14 +1308,10 @@ class BackgroundJobExecutor {
 	/// synchronization object could not be had, the latter with the executor
 	/// and "partial worker startup requires close retry" when the workers
 	/// already started could not be stopped
-	class BackgroundJobsOpen open(int workerCount, int capacity) {
-		return BackgroundJobExecutor.openWithPolicy(workerCount, capacity, true);
-	}
+	class BackgroundJobsOpen open(int workerCount, int capacity) { return BackgroundJobExecutor.openWithPolicy(workerCount, capacity, true); }
 
 	/// Starts a shared executor callable from any thread (multi-producer / multi-consumer).
-	class BackgroundJobsOpen openShared(int workerCount, int capacity) {
-		return BackgroundJobExecutor.openWithPolicy(workerCount, capacity, false);
-	}
+	class BackgroundJobsOpen openShared(int workerCount, int capacity) { return BackgroundJobExecutor.openWithPolicy(workerCount, capacity, false); }
 
 	private class BackgroundJobsOpen openWithPolicy(int workerCount, int capacity, bool ownerBound) {
 		if (workerCount <= 0 || workerCount > 16 || capacity <= 0 || capacity > 4096) {
@@ -1566,7 +1562,5 @@ class BackgroundJobProducer {
 	public int outstanding() { return self.executor.outstandingShared(); }
 
 	/// Queues a job from any thread.
-	public BackgroundJobSubmit submit(BackgroundJobGeneration generation, BackgroundJobWork work, BackgroundJobAction action) {
-		return self.executor.submitShared(generation, work, action);
-	}
+	public BackgroundJobSubmit submit(BackgroundJobGeneration generation, BackgroundJobWork work, BackgroundJobAction action) { return self.executor.submitShared(generation, work, action); }
 }

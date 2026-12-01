@@ -493,6 +493,7 @@ class ErrorGuardPlacement:
         stage of the scope placing them."""
         first = len(out)
         self._own_statement(statement, out)
+        self._holds_cache.clear()
         self._nesting += 1
         try:
             for placed in out[first:]:
@@ -605,9 +606,7 @@ class ErrorGuardPlacement:
         if self.holds(statement.update):
             first = self._first_flag(target)
             update: list[IRStmt] = []
-            residue = self._value(statement.update, update)
-            if not self._inert(residue):
-                update.append(IRExprStmt(expr=residue))
+            self._element(statement.update, update)
             body = [self._unless_first(first, update), self._clear_first(first)]
             if condition is not None:
                 self._exit_unless(self._value(condition, body), body)

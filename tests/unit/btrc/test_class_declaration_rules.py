@@ -85,7 +85,7 @@ def test_non_generic_class_implements_iterable(semantic_btrcc: Path, tmp_path: P
         import Library.Core.Collections.Iterable;
 
         class Evens implements Iterable {
-            private int count;
+            public int count;
             public Evens(int count) { self.count = count; }
             public int iterLen() { return self.count; }
             public int iterGet(int i) { return i * 2; }
@@ -99,7 +99,7 @@ def test_non_generic_class_implements_iterable(semantic_btrcc: Path, tmp_path: P
         }
 
         class SubEvens extends Evens {
-            public SubEvens(int count) { super.Evens(count); }
+            public SubEvens(int count) { self.count = count; }
         }
 
         int main() {
@@ -146,3 +146,29 @@ def test_non_generic_iterable_rejects_bad_contracts(
     for result, _ in compile_both(semantic_btrcc, tmp_path, source):
         assert result.returncode != 0
         assert expected in result.stderr
+
+
+@pytest.mark.parametrize(
+    "snippet, message",
+    [
+        (
+            "class Sub extends Evens { public Sub(int c) { super.Evens(c); } } int main() { return Sub(1).count; }",
+            "Class 'Evens' has no field or method 'Evens'",
+        ),
+        (
+            "int main() { Evens e = Evens(1); e.Evens(2); return e.count; }",
+            "Class 'Evens' has no field or method 'Evens'",
+        ),
+        (
+            "int main() { Evens.Evens(2); return 0; }",
+            "Class 'Evens' has no static field or method 'Evens'",
+        ),
+    ],
+)
+def test_constructors_are_not_callable_as_methods(
+    semantic_btrcc: Path, tmp_path: Path, snippet: str, message: str
+) -> None:
+    source = f"class Evens {{ public int count; public Evens(int c) {{ self.count = c; }} }}\n{snippet}\n"
+    for result, _ in compile_both(semantic_btrcc, tmp_path, source):
+        assert result.returncode != 0
+        assert message in result.stderr

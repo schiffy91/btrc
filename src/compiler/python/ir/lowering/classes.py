@@ -497,6 +497,10 @@ class ClassLowerer:
         selected_callables: frozenset[tuple[str, str]] | None = None,
     ) -> list[IRFunctionDecl]:
         """Describe every callable prototype exposed by one concrete class."""
+        if selected_callables is None and self._session.stdlib_reachability is not None:
+            selected_callables = self._session.stdlib_reachability.selected_callables(
+                declaration, None, self._inherited_methods(class_info)
+            )
         name = declaration.name
         constructor_params = self._parameters(
             class_info.constructor.params if class_info.constructor else [],
@@ -710,7 +714,9 @@ class ClassLowerer:
                             obj=IRFieldAccess(obj=IRVar(name="self"), field=fname, arrow=True),
                             index=IRVar(name=idx_name),
                         )
-                        dest_prov = CallableProvenance(self._analyzed, self._session, self._types, self._signatures, self._expressions)
+                        dest_prov = CallableProvenance(
+                            self._analyzed, self._session, self._types, self._signatures, self._expressions
+                        )
                         bound_expr = self._expressions.lower_expr(resolved_ft.array_size, dest_prov)
                         body_stmts.append(
                             IRFor(
@@ -719,7 +725,9 @@ class ClassLowerer:
                                 update=IRUnaryOp(op="++", operand=IRVar(name=idx_name), prefix=False),
                                 body=IRBlock(
                                     stmts=[
-                                        IRVarDecl(c_type=CType(text=self._types.render(elem_t)), name=old_name, init=slot),
+                                        IRVarDecl(
+                                            c_type=CType(text=self._types.render(elem_t)), name=old_name, init=slot
+                                        ),
                                         IRAssign(target=slot, value=IRLiteral(text="NULL")),
                                         IRExprStmt(expr=self._lifetime.release_value(IRVar(name=old_name), elem_t)),
                                     ]
@@ -1232,7 +1240,9 @@ class ClassLowerer:
                         IRIndex(obj=field, index=IRVar(name=idx_name)),
                     )
                     if elem_visits:
-                        vis_prov = CallableProvenance(self._analyzed, self._session, self._types, self._signatures, self._expressions)
+                        vis_prov = CallableProvenance(
+                            self._analyzed, self._session, self._types, self._signatures, self._expressions
+                        )
                         bound_expr = self._expressions.lower_expr(field_type.array_size, vis_prov)
                         body.append(
                             IRFor(

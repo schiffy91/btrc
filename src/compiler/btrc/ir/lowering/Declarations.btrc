@@ -1198,7 +1198,8 @@ class DeclarationLowerer {
 			int k = 0;
 			while (k < pm.length) {
 				MethodEntry e = pm.get(k);
-				if (!own.has(e.name) && e.sig.genericParams().length == 0) {
+				bool inheritedLowered = reachability == null || reachability.reachesMethod(decl, e.sig);
+				if (inheritedLowered && !own.has(e.name) && e.sig.genericParams().length == 0) {
 					string ret = self.cTypes.lower(e.sig.returnType);
 					IRFunctionDecl wrapper = IRFunctionDecl(name + "_" + e.name, ret, false);
 					if (e.sig.access != "class") {
