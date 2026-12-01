@@ -17,6 +17,7 @@ import tempfile
 from pathlib import Path
 from typing import ClassVar
 
+from src.compiler.python.gpu.catalog import GpuEmissionError
 from src.compiler.python.ir.nodes import (
     IRGpuAccess,
     IRGpuEntry,
@@ -236,9 +237,6 @@ class MslEmitter:
             self._lines.append("    " * self._depth + text)
 
     def _fail(self, message: str) -> None:
-        # Imported here: the registry module imports this one.
-        from src.compiler.python.backend.gpu_shaders import GpuEmissionError
-
         raise GpuEmissionError(f"MSL emitter: {self._entry.name}: {message}")
 
     def _struct_declaration(self, struct: IRGpuStruct) -> None:

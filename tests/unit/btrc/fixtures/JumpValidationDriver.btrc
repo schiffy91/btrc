@@ -114,7 +114,7 @@ class JumpValidationFixture {
 		if (lower) {
 			var helpers = RuntimeHelperCatalog(runtime.rows, runtime.intrinsicEffects);
 			Vector<FeLine> lines = [];
-			var lowerer = IRLowerer(analyzed, abi, analyzer.declarationRegistry(), analyzer.operatorSemantics(), analyzer.expressionTypes(), analyzer.gpuSemantics(), analyzer.managedValueSemantics(), analyzer.cycleSemantics(), helpers, "Jump.btrc", 0, lines);
+			var lowerer = IRLowerer(analyzed, abi, analyzer.declarationRegistry(), analyzer.operatorSemantics(), analyzer.expressionTypes(), analyzer.gpuProgram(), analyzer.managedValueSemantics(), analyzer.cycleSemantics(), helpers, "Jump.btrc", 0, lines);
 			IRModule module = lowerer.lower(program);
 			IROptimizer(helpers, ErrorEffectAnalysis(abi, helpers)).optimize(module, true);
 			print(CEmitter().emit(module));

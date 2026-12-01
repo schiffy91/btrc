@@ -53,7 +53,7 @@ class SemanticAnalyzer:
         storage = StorageModel(session, index, types, aggregates)
         callable_values = CallableValueSemantics(session, index, types)
         ownership = OwnershipAnalyzer(session, index, types, storage, callable_values)
-        gpu = GpuAnalyzer(session, index, types, aggregates)
+        gpu = GpuAnalyzer(session, index, types)
         types.gpu_typed_calls = gpu.typed_calls
         macros = SourceMacroAnalyzer(session, index, types)
         generics = GenericAnalyzer(session, index, types)

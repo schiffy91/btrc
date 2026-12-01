@@ -40,7 +40,7 @@ from src.compiler.python.syntax.ast.generated import (
 from src.compiler.python.syntax.tokens import SourceSymbolDirective
 
 from ..frontend.native.models import NativeHeaderSource
-from .value_generics import is_valid_value_generic_type
+from .value_generics import ValueGenericEvaluator
 
 
 class EnumRegistrar:
@@ -1570,7 +1570,7 @@ class DeclarationRegistry:
         result: dict[str, TypeExpr] = {}
         for gp in generic_value_params or []:
             canonical = self._resolve_value_generic_type(gp.value_type)
-            if not is_valid_value_generic_type(canonical, self.index.enum_table):
+            if not ValueGenericEvaluator.is_valid_value_generic_type(canonical, self.index.enum_table):
                 self.session.error(
                     f"Value generic parameter '{gp.name}' on {owner_label} must have an integral, bool, or plain enum type",
                     gp.line,

@@ -78,6 +78,7 @@ EXPECTED_BTRC_FILES = frozenset(
     generated/runtime/Catalog.btrc
     ir/Emitter.btrc
     ir/gpu/Catalog.btrc
+    ir/gpu/CpuStage.btrc
     ir/gpu/Msl.btrc
     ir/gpu/Pipeline.btrc
     ir/gpu/Ptx.btrc
@@ -117,6 +118,7 @@ EXPECTED_BTRC_FILES = frozenset(
     ir/lowering/Types.btrc
     ir/Model.btrc
     ir/RuntimeState.btrc
+    ir/optimization/ArcElision.btrc
     ir/optimization/exceptions/Effects.btrc
     ir/optimization/exceptions/Guards.btrc
     ir/optimization/JavaAdapters.btrc
@@ -263,11 +265,13 @@ REQUIRED_OWNER_BY_PATH = {
     "ir/gpu/Wgsl.btrc": "GpuWgslEmitter",
     "ir/gpu/Pipeline.btrc": "GpuLowerer",
     "ir/gpu/Catalog.btrc": "GpuCatalog",
+    "ir/gpu/CpuStage.btrc": "GpuCpuStageCEmitter",
     "ir/gpu/Msl.btrc": "GpuMslEmitter",
     "ir/gpu/Ptx.btrc": "GpuPtxEmitter",
     "ir/gpu/Shaders.btrc": "GpuShaderEmitters",
     "ir/gpu/Spirv.btrc": "GpuSpirvEmitter",
     "ir/gpu/Verifier.btrc": "GpuModuleVerifier",
+    "ir/optimization/ArcElision.btrc": "ArcElisionPass",
     "ir/optimization/Optimizer.btrc": "IROptimizer",
     "ir/optimization/Realtime.btrc": "RealtimeIRVerifier",
     "ir/optimization/JavaAdapters.btrc": "JavaAdapterValidator",
@@ -553,7 +557,7 @@ def test_selfhost_tree_is_the_exact_ownership_namespace() -> None:
     actual = {path.relative_to(SELFHOST).as_posix() for path in SELFHOST.rglob("*.btrc")}
 
     assert actual == EXPECTED_BTRC_FILES
-    assert len(actual) == 122
+    assert len(actual) == 124
     assert {path.name for path in SELFHOST.glob("*.btrc")} == {"BtrccMain.btrc", "Compiler.btrc"}
 
 

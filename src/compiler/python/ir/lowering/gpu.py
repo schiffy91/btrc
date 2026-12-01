@@ -70,7 +70,12 @@ from src.compiler.python.ir.verifier import GpuModuleVerifier
 from src.compiler.python.syntax.ast.generated import FieldAccessExpr, Identifier
 
 if TYPE_CHECKING:
+    from src.compiler.python.analyzer.program import AnalyzedProgram
+    from src.compiler.python.frontend.sources import CompilationGroups, SourceMap
+
     from .ownership import CleanupScopeState
+    from .session import LoweringSession
+    from .types import CTypeLowerer
 
 
 @dataclass
@@ -262,26 +267,51 @@ class GpuFunctionBuilder:
         members = self.module.struct_info(gpu_type.struct_name).fields
         return self.emit(IRGpuOp.CONSTRUCT, gpu_type, [self.zero(member.type) for member in members])
 
-    def guarded(self, condition: int, gpu_type: GpuType | None, produce) -> int:
-        """Run ``produce`` only where ``condition`` holds; elsewhere the result is zero.
-
-        ``produce`` emits the guarded instructions and returns their value. A
-        guard without a value (a write) passes ``gpu_type`` None.
-        """
+    def guarded_emit(
+        self,
+        condition: int,
+        op: IRGpuOp,
+        gpu_type: GpuType,
+        operands: tuple[int, ...] | list[int] = (),
+        *,
+        place: GpuPlace | None = None,
+        index: int = -1,
+        text: str = "",
+        line: int = 0,
+    ) -> int:
+        """Emit one value-producing instruction only where ``condition`` holds; elsewhere yield zero."""
         if not condition:
-            return produce()
-        if gpu_type is None:
-            self.open_if(condition, with_else=False)
-            produce()
-            self.mark(IRGpuOp.END_IF)
-            return 0
+            args = [self.reference(place), *operands] if place is not None else operands
+            return self.emit(op, gpu_type, args, index=index, text=text, line=line)
         result = self.temporary(gpu_type)
         self.open_if(condition, with_else=True)
-        self.store_local(result, produce())
+        args = [self.reference(place), *operands] if place is not None else operands
+        self.store_local(result, self.emit(op, gpu_type, args, index=index, text=text, line=line))
         self.mark(IRGpuOp.ELSE)
         self.store_local(result, self.zero(gpu_type))
         self.mark(IRGpuOp.END_IF)
         return self.load_local(result)
+
+    def guarded_mark(
+        self,
+        condition: int,
+        op: IRGpuOp,
+        *,
+        operands: tuple[int, ...] | list[int] = (),
+        place: GpuPlace | None = None,
+        index: int = -1,
+        text: str = "",
+        line: int = 0,
+    ) -> None:
+        """Emit one effect-only instruction only where ``condition`` holds."""
+        if not condition:
+            args = [self.reference(place), *operands] if place is not None else operands
+            self.mark(op, operands=args, index=index, text=text, line=line)
+            return
+        self.open_if(condition, with_else=False)
+        args = [self.reference(place), *operands] if place is not None else operands
+        self.mark(op, operands=args, index=index, text=text, line=line)
+        self.mark(IRGpuOp.END_IF)
 
     def in_range(self, index: int, extent: int) -> int:
         """Whether an index, read as unsigned, lies below a u32 extent."""
@@ -526,12 +556,10 @@ class GpuFunctionBuilder:
         return reference
 
     def read(self, place: GpuPlace) -> int:
-        return self.guarded(
-            place.condition, place.type, lambda: self.emit(IRGpuOp.LOAD, place.type, [self.reference(place)])
-        )
+        return self.guarded_emit(place.condition, IRGpuOp.LOAD, place.type, place=place)
 
     def write(self, place: GpuPlace, value: int) -> None:
-        self.guarded(place.condition, None, lambda: self.mark(IRGpuOp.STORE, operands=[self.reference(place), value]))
+        self.guarded_mark(place.condition, IRGpuOp.STORE, operands=[value], place=place)
 
     # ---- expressions ---------------------------------------------------
 
@@ -855,37 +883,21 @@ class GpuFunctionBuilder:
                 extent = self.emit(IRGpuOp.BITCAST, GpuType.UINT, [extent])
                 condition = self.both(condition, self.in_range(coordinate, extent))
         if node.text == "store":
-            self.guarded(
-                condition, None, lambda: self.mark(IRGpuOp.TEXTURE_STORE, operands=operands, index=slot, line=line)
-            )
+            self.guarded_mark(condition, IRGpuOp.TEXTURE_STORE, operands=operands, index=slot, line=line)
             return 0
-        return self.guarded(
-            condition, node.type, lambda: self.emit(IRGpuOp.TEXTURE_LOAD, node.type, operands, index=slot, line=line)
-        )
+        return self.guarded_emit(condition, IRGpuOp.TEXTURE_LOAD, node.type, operands, index=slot, line=line)
 
     def atomic(self, node: GpuNode) -> int:
         place = self.place(node.children[0])
         line = node.line
         if node.text == "load":
-            return self.guarded(
-                place.condition,
-                node.type,
-                lambda: self.emit(IRGpuOp.ATOMIC_LOAD, node.type, [self.reference(place)], line=line),
-            )
+            return self.guarded_emit(place.condition, IRGpuOp.ATOMIC_LOAD, node.type, place=place, line=line)
         operand = self.value(node.children[1])
         if node.text == "store":
-            self.guarded(
-                place.condition,
-                None,
-                lambda: self.mark(IRGpuOp.ATOMIC_STORE, operands=[self.reference(place), operand], line=line),
-            )
+            self.guarded_mark(place.condition, IRGpuOp.ATOMIC_STORE, operands=[operand], place=place, line=line)
             return 0
-        return self.guarded(
-            place.condition,
-            node.type,
-            lambda: self.emit(
-                IRGpuOp.ATOMIC_UPDATE, node.type, [self.reference(place), operand], text=node.text, line=line
-            ),
+        return self.guarded_emit(
+            place.condition, IRGpuOp.ATOMIC_UPDATE, node.type, [operand], place=place, text=node.text, line=line
         )
 
 
@@ -921,10 +933,19 @@ class GpuModuleBuilder:
     # The name every backend gives an entry's uniform block.
     UNIFORMS: ClassVar[str] = "uniforms"
 
-    def __init__(self, program: GpuProgram, *, unchecked: bool = False, owns=None, source_map=None) -> None:
+    def __init__(
+        self,
+        program: GpuProgram,
+        *,
+        unchecked: bool = False,
+        groups: CompilationGroups | None = None,
+        owned_group: str | None = None,
+        source_map: SourceMap | None = None,
+    ) -> None:
         self.program = program
         self.unchecked = unchecked
-        self.owns = owns
+        self._groups = groups
+        self._owned_group = owned_group
         self.source_map = source_map
         self.catalog = GpuCatalog.shared()
         self.module = IRGpuModule()
@@ -933,9 +954,16 @@ class GpuModuleBuilder:
         self._struct_infos: dict[str, GpuStructInfo] = {info.name: info for info in program.structs.values()}
         self._types: dict[GpuType, IRGpuType] = {}
 
+    def _owns_entry(self, entry: GpuEntryInfo) -> bool:
+        return (
+            self._groups is None
+            or self._owned_group is None
+            or self._groups.group_of(entry.source_file) == self._owned_group
+        )
+
     def build(self) -> IRGpuModule | None:
         """The module, or None when the program has no entry point."""
-        entries = [entry for entry in self.program.entries if entry.valid and (self.owns is None or self.owns(entry))]
+        entries = [entry for entry in self.program.entries if entry.valid and self._owns_entry(entry)]
         if not entries:
             return None
         for entry in entries:
@@ -1193,7 +1221,15 @@ class GpuLowerer:
     # Raises the typed call's message when an IGPUBuffer's elements differ from the shader's.
     ELEMENT_SIZE_CHECK: ClassVar[str] = "__btrc_gpu_require_element_size"
 
-    def __init__(self, session, analyzed, types, cleanup_scope: CleanupScopeState, *, unchecked: bool = False) -> None:
+    def __init__(
+        self,
+        session: LoweringSession,
+        analyzed: AnalyzedProgram,
+        types: CTypeLowerer,
+        cleanup_scope: CleanupScopeState,
+        *,
+        unchecked: bool = False,
+    ) -> None:
         self._session = session
         self._analyzed = analyzed
         self._types = types
@@ -1206,19 +1242,23 @@ class GpuLowerer:
         # Descriptors this unit's code names, by C name.
         self._referenced: set[str] = set()
 
-    def lower_module(self, *, owns=None) -> IRGpuModule | None:
+    def lower_module(self, *, groups: CompilationGroups | None = None) -> IRGpuModule | None:
         """The module of the entry points this unit defines, or None when it defines none.
 
-        ``owns`` says whether an entry belongs to this unit; module-unit
-        lowering gives each entry to the unit of the file that declares it.
+        Module-unit lowering gives each entry to the unit of the file that
+        declares it according to ``groups`` and ``self._session.owned_group``.
         """
         program = self._analyzed.gpu_program
         if program is None:
             return None
         module = GpuModuleBuilder(
-            program, unchecked=self._unchecked, owns=owns, source_map=self._session.source_map
+            program,
+            unchecked=self._unchecked,
+            groups=groups,
+            owned_group=self._session.owned_group,
+            source_map=self._session.source_map,
         ).build()
-        if module is not None and owns is not None:
+        if module is not None:
             by_name = {entry.c_name: entry for entry in program.entries}
             for entry in module.entries:
                 for key in by_name[entry.c_name].helpers:

@@ -15,16 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar
 
-from src.compiler.python.gpu.catalog import GpuCatalog
+from src.compiler.python.gpu.catalog import GpuCatalog, GpuEmissionError
 from src.compiler.python.ir.nodes import IRGpuEntry, IRGpuModule, IRGpuResourceKind, IRGpuStage
-
-
-class GpuEmissionError(Exception):
-    """An emitter met an ``IRGpuModule`` that breaks an invariant of section 3.3.
-
-    Stage 4 and Stage 5 establish the invariants, so this is an internal
-    compiler error, never a diagnostic about the program.
-    """
 
 
 class GpuTargetError(Exception):

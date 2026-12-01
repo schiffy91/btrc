@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Protocol
 
 from ..abi.hosted import TargetRepository, TargetSelectionError
+from ..backend.gpu_shaders import GpuShaderEmitters, GpuTargetError
 from ..frontend.packages import IncludeResolutionError, NativeLinkPlan, PackageTarget
 from ..frontend.sources import PreprocessorConditionalError, ResolvedSource, SourceFileReader, SourceText
 from .modules import CachedModuleArtifacts
@@ -276,6 +277,24 @@ class Compiler:
             return PackageTarget.parse(raw).label
         except TargetSelectionError as error:
             return CompilerFailure(CompilerFailureKind.INPUT, str(error))
+
+    @staticmethod
+    def select_gpu_target(
+        raw: str | None,
+        target: str,
+        *,
+        freestanding: bool = False,
+        metallib: bool = False,
+    ) -> str | CompilerFailure:
+        """The validated ``--gpu-target`` value for ``target``, defaulting to ``auto``."""
+
+        selected = raw if raw is not None else GpuShaderEmitters.AUTO
+        platform = None if freestanding else PackageTarget.parse(target).operating_system
+        try:
+            GpuShaderEmitters.selection(selected, platform, metallib)
+        except GpuTargetError as error:
+            return CompilerFailure(CompilerFailureKind.INPUT, str(error))
+        return selected
 
     @classmethod
     def read_source(cls, path: str) -> SourceText:

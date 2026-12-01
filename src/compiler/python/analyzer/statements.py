@@ -663,7 +663,7 @@ class StatementAnalyzer:
         cls_info = self.index.class_table.get(class_decl.name)
         if cls_info is not None and cls_info.generic_value_params:
             with self.session.scope_frame():
-                self._bind_value_generic_params(cls_info.generic_value_params)
+                self._declare_value_generic_params(cls_info.generic_value_params)
                 self._validate_array_bound(field.type, subject, context)
         else:
             self._validate_array_bound(field.type, subject, context)
@@ -1839,7 +1839,7 @@ class StatementAnalyzer:
         elif isinstance(decl, (EnumDecl, RichEnumDecl)):
             return
 
-    def _bind_value_generic_params(self, value_params) -> None:
+    def _declare_value_generic_params(self, value_params) -> None:
         for name, vtype in value_params.items():
             if name not in self.session.scope.symbols:
                 self.session.scope.define(
@@ -1960,9 +1960,9 @@ class StatementAnalyzer:
         if prepare:
             self.declarations.validate_default_parameters(method.params, method.line, method.col)
         if self.session.current_class is not None and self.session.current_class.generic_value_params:
-            self._bind_value_generic_params(self.session.current_class.generic_value_params)
+            self._declare_value_generic_params(self.session.current_class.generic_value_params)
         if method.generic_value_params:
-            self._bind_value_generic_params({gp.name: gp.value_type for gp in method.generic_value_params if gp.value_type is not None})
+            self._declare_value_generic_params({gp.name: gp.value_type for gp in method.generic_value_params if gp.value_type is not None})
         if method.access != "class":
             self_type = self.types.current_self_type()
             self.session.scope.define("self", SymbolInfo("self", self_type, "param"))

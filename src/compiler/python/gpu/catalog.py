@@ -34,6 +34,14 @@ from .generated import (
 )
 
 
+class GpuEmissionError(Exception):
+    """An emitter met an ``IRGpuModule`` that breaks an invariant of section 3.3.
+
+    Stage 4 and Stage 5 establish the invariants, so this is an internal
+    compiler error, never a diagnostic about the program.
+    """
+
+
 @dataclass(frozen=True)
 class GpuType:
     """One GPU value type as Stage 3 sees it; Stage 4 copies it into IRGpuType.

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Protocol
 
 from src.compiler.python.gpu.catalog import GpuCatalog, GpuCpuOperation, GpuType
 from src.compiler.python.syntax.ast.generated import (
@@ -80,10 +80,22 @@ from src.compiler.python.syntax.ast.generated import (
     WhileStmt,
 )
 
-from .value_generics import evaluate_const_generic_from_index
+from .value_generics import ValueGenericEvaluator
 
 if TYPE_CHECKING:
     from src.compiler.python.analyzer.program import AnalysisSession, DeclarationIndex
+
+
+class GpuTypeQueries(Protocol):
+    """Narrow type-system surface consumed by GPU value semantics and typed calls."""
+
+    def canonical_type(self, type_expr: TypeExpr) -> TypeExpr: ...
+
+    def format_type(self, type_expr: TypeExpr) -> str: ...
+
+    def format_source_type(self, type_expr: TypeExpr) -> str: ...
+
+    def types_compatible(self, expected: TypeExpr, actual: TypeExpr) -> bool: ...
 
 
 @dataclass
@@ -356,7 +368,7 @@ class GpuValueSemantics:
 
     FLOAT: ClassVar[TypeExpr] = TypeExpr(base="float")
 
-    def __init__(self, types) -> None:
+    def __init__(self, types: GpuTypeQueries | None) -> None:
         self.types = types
         self.catalog = GpuCatalog.shared()
 
@@ -537,7 +549,9 @@ class GpuAnalyzer:
         "matrices, fixed arrays and GPU structs"
     )
 
-    def __init__(self, session: AnalysisSession, index: DeclarationIndex, types=None, aggregates=None) -> None:
+    def __init__(
+        self, session: AnalysisSession, index: DeclarationIndex, types: GpuTypeQueries | None = None
+    ) -> None:
         self.session = session
         self.index = index
         self.catalog = GpuCatalog.shared()
@@ -975,15 +989,16 @@ class GpuAnalyzer:
                 len_arg = arguments[1]
                 length_val: int | None = None
                 if len_arg.generic_value is not None:
-                    ok, val, err = evaluate_const_generic_from_index(len_arg.generic_value, self.index)
+                    ok, val, err = ValueGenericEvaluator.evaluate_const_generic_from_index(
+                        len_arg.generic_value, self.index
+                    )
                     if ok and err is None and val is not None:
                         length_val = val
                 elif len_arg.base.isdigit():
                     length_val = int(len_arg.base)
                 else:
-                    from ..syntax.ast.generated import Identifier as _GpuIdent
-                    ok, val, err = evaluate_const_generic_from_index(
-                        _GpuIdent(name=len_arg.base, line=len_arg.line, col=len_arg.col), self.index
+                    ok, val, err = ValueGenericEvaluator.evaluate_const_generic_from_index(
+                        Identifier(name=len_arg.base, line=len_arg.line, col=len_arg.col), self.index
                     )
                     if ok and err is None and val is not None:
                         length_val = val
@@ -1362,9 +1377,9 @@ class GpuBodyTyper:
         MapLiteral: "a collection",
     }
 
-    def __init__(self, analyzer: GpuAnalyzer, entry: GpuEntryInfo, helper_declaration) -> None:
-        self.analyzer = analyzer
-        self.catalog = analyzer.catalog
+    def __init__(self, gpu: GpuAnalyzer, entry: GpuEntryInfo, helper_declaration) -> None:
+        self.gpu = gpu
+        self.catalog = gpu.catalog
         self.entry = entry
         self.declaration = helper_declaration if helper_declaration is not None else entry.declaration
         self.is_entry = helper_declaration is None
@@ -1385,12 +1400,12 @@ class GpuBodyTyper:
     def error(self, detail: str, node) -> None:
         """A diagnostic that names the helper when the fault lies in one."""
         self.failed = True
-        self.analyzer.error(f"{self.subject()}: {detail}", node)
+        self.gpu.error(f"{self.subject()}: {detail}", node)
 
     def plain_error(self, detail: str, node) -> None:
         """A diagnostic that always names the entry point."""
         self.failed = True
-        self.analyzer.entry_error(self.entry.name, detail, node)
+        self.gpu.entry_error(self.entry.name, detail, node)
 
     def not_allowed(self, construct: str, node) -> None:
         self.error(f"{construct} is not allowed in GPU code", node)
@@ -1403,8 +1418,8 @@ class GpuBodyTyper:
 
     def bad_type(self, type_expr: TypeExpr | None, node) -> None:
         """Report why a declared type is not a GPU type."""
-        reason = self.analyzer.non_gpu_reason(type_expr) if type_expr is not None else ""
-        resolved = self.analyzer.resolve_alias(type_expr) if type_expr is not None else None
+        reason = self.gpu.non_gpu_reason(type_expr) if type_expr is not None else ""
+        resolved = self.gpu.resolve_alias(type_expr) if type_expr is not None else None
         if reason == "double":
             self.error("'double' is not a GPU type; use 'float'", node)
         elif reason:
@@ -1414,11 +1429,11 @@ class GpuBodyTyper:
         ):
             self.plain_error(f"'{resolved.base}' is only allowed as a parameter of an entry point", node)
         else:
-            name = self.analyzer.struct_name(resolved.base) if resolved is not None else None
+            name = self.gpu.struct_name(resolved.base) if resolved is not None else None
             self.failed = True
             # An illegal struct was already reported with D10 to D12.
-            if name is None or self.analyzer._struct_states.get(name, True):
-                self.error(f"'{self.analyzer.type_text(type_expr)}' is not a GPU type", node)
+            if name is None or self.gpu._struct_states.get(name, True):
+                self.error(f"'{self.gpu.type_text(type_expr)}' is not a GPU type", node)
 
     # ---- functions -----------------------------------------------------
 
@@ -1426,13 +1441,13 @@ class GpuBodyTyper:
         entry = self.entry
         info = GpuFunctionInfo(
             key=entry.key,
-            name=self.analyzer.unique_function_name(entry.c_function),
+            name=self.gpu.unique_function_name(entry.c_function),
             source_name=entry.name,
             declaration=entry.declaration,
         )
         self.info = info
         entry.function = info
-        self.analyzer.program.functions[entry.key] = info
+        self.gpu.program.functions[entry.key] = info
         self.scopes.append({})
         for position, parameter in enumerate(entry.params):
             self.scopes[0][parameter.name] = ("binding", position)
@@ -1442,7 +1457,7 @@ class GpuBodyTyper:
                 info.params.append((parameter.safe_name, parameter.type))
                 self.use_struct(parameter.type)
         if entry.stage == "vertex":
-            info.return_type = GpuType.struct_of(self.analyzer.program.structs[entry.interface_struct].name)
+            info.return_type = GpuType.struct_of(self.gpu.program.structs[entry.interface_struct].name)
         elif entry.stage in ("pixel", "stage"):
             info.return_type = entry.output_type
         self.use_struct(info.return_type)
@@ -1456,14 +1471,14 @@ class GpuBodyTyper:
         owner = key.rpartition(".")[0]
         info = GpuFunctionInfo(
             key=key,
-            name=self.analyzer.unique_function_name(f"{owner}_{declaration.name}" if owner else declaration.name),
+            name=self.gpu.unique_function_name(f"{owner}_{declaration.name}" if owner else declaration.name),
             source_name=declaration.name,
             declaration=declaration,
         )
         self.info = info
         self.scopes.append({})
         for position, parameter in enumerate(declaration.params):
-            parameter_type = self.analyzer.value_type(parameter.type)
+            parameter_type = self.gpu.value_type(parameter.type)
             if parameter_type is None or parameter_type.kind in ("array", "atomic"):
                 self.bad_type(parameter.type, parameter)
                 parameter_type = GpuType.INT
@@ -1471,9 +1486,9 @@ class GpuBodyTyper:
             self.scopes[0][parameter.name] = ("param", position)
             info.params.append((name, parameter_type))
             self.use_value(parameter_type, parameter)
-        resolved = self.analyzer.resolve_alias(declaration.return_type)
+        resolved = self.gpu.resolve_alias(declaration.return_type)
         if resolved.base != "void" or resolved.pointer_depth:
-            returned = self.analyzer.value_type(declaration.return_type)
+            returned = self.gpu.value_type(declaration.return_type)
             if returned is None or returned.kind in ("array", "atomic"):
                 self.bad_type(declaration.return_type, declaration)
                 returned = GpuType.INT
@@ -1499,7 +1514,7 @@ class GpuBodyTyper:
         if gpu_type.kind == "array":
             self.use_struct(gpu_type.element)
         elif gpu_type.kind == "struct" and gpu_type.struct_name not in self.info.structs:
-            for member in self.analyzer.struct_info(gpu_type).fields:
+            for member in self.gpu.struct_info(gpu_type).fields:
                 self.use_struct(member.type)
             if gpu_type.struct_name not in self.info.structs:
                 self.info.structs.append(gpu_type.struct_name)
@@ -1508,7 +1523,7 @@ class GpuBodyTyper:
         """Record the features and structs a value of the type needs."""
         self.use_struct(gpu_type)
         if gpu_type.kind == "struct" or (gpu_type.kind == "array" and gpu_type.element.kind == "struct"):
-            self.info.features |= self.analyzer.struct_features(gpu_type)
+            self.info.features |= self.gpu.struct_features(gpu_type)
         else:
             self.info.features |= self.catalog.features(gpu_type, stored=False)
 
@@ -1574,7 +1589,7 @@ class GpuBodyTyper:
         """op "var": index is the local; the child, when present, is its initial value."""
         declared = None
         if statement.type is not None:
-            declared = self.analyzer.value_type(statement.type)
+            declared = self.gpu.value_type(statement.type)
             if declared is None or declared.kind == "atomic":
                 self.bad_type(statement.type, statement)
                 return []
@@ -1681,7 +1696,7 @@ class GpuBodyTyper:
             if clause.value is None:
                 has_default = True
             else:
-                constant = self.analyzer.constant_integer(clause.value)
+                constant = self.gpu.constant_integer(clause.value)
                 if constant is None:
                     self.error("a case label must be an integer constant", clause)
                     continue
@@ -1878,7 +1893,7 @@ class GpuBodyTyper:
                 return None
             return GpuNode("comma", last.type, [*children, last], line=line)
         if isinstance(expression, CompoundLiteral):
-            literal_type = self.analyzer.value_type(expression.target_type)
+            literal_type = self.gpu.value_type(expression.target_type)
             if literal_type is None or literal_type.kind == "atomic":
                 self.bad_type(expression.target_type, expression)
                 return None
@@ -1925,16 +1940,16 @@ class GpuBodyTyper:
             # op "binding": a context, resource or shared parameter; only a
             # member access, an index or a method call may consume it.
             return GpuNode("binding", index=index, line=line)
-        owners = self.analyzer.index.enum_member_owners.get(expression.name, ())
+        owners = self.gpu.index.enum_member_owners.get(expression.name, ())
         if len(owners) == 1:
-            value = self.analyzer.index.enum_constant_values.get((next(iter(owners)), expression.name))
+            value = self.gpu.index.enum_constant_values.get((next(iter(owners)), expression.name))
             if value is not None:
                 return GpuNode("const", GpuType.INT, text=str(value), line=line)
-        declaration = self.analyzer.index.global_declarations.get(expression.name)
+        declaration = self.gpu.index.global_declarations.get(expression.name)
         declared = getattr(declaration, "type", None)
         initializer = getattr(declaration, "initializer", None)
         if declaration is not None and declared is not None:
-            constant_type = self.analyzer.value_type(declared)
+            constant_type = self.gpu.value_type(declared)
             if not declared.is_const or initializer is None or constant_type is None:
                 self.not_allowed("a global variable", expression)
                 return None
@@ -1943,7 +1958,7 @@ class GpuBodyTyper:
                 return self.braces(initializer, constant_type)
             value = self.value(initializer)
             return None if value is None else self.convert(value, constant_type, expression)
-        if expression.name in self.analyzer.index.function_table or expression.name in self.analyzer._entry_decls:
+        if expression.name in self.gpu.index.function_table or expression.name in self.gpu._entry_decls:
             self.not_allowed("an indirect call", expression)
             return None
         self.error(f"'{expression.name}' is not declared", expression)
@@ -2115,7 +2130,7 @@ class GpuBodyTyper:
         return GpuNode("ternary", when_true.type, [condition, when_true, when_false], line=expression.line)
 
     def cast(self, expression: CastExpr) -> GpuNode | None:
-        target = self.analyzer.value_type(expression.target_type)
+        target = self.gpu.value_type(expression.target_type)
         if target is None or not target.is_scalar:
             if target is None:
                 self.bad_type(expression.target_type, expression)
@@ -2141,11 +2156,11 @@ class GpuBodyTyper:
 
     def sizeof(self, expression: SizeofExpr) -> GpuNode | None:
         operand = expression.operand
-        measured = self.analyzer.value_type(operand.type) if isinstance(operand, SizeofType) else None
+        measured = self.gpu.value_type(operand.type) if isinstance(operand, SizeofType) else None
         if measured is None or measured.kind == "atomic":
             self.not_allowed("sizeof", expression)
             return None
-        size, _ = self.analyzer.layout.size_align(measured)
+        size, _ = self.gpu.layout.size_align(measured)
         return GpuNode("const", GpuType.UINT, text=GpuLiterals.integer_text(size, "u32"), line=expression.line)
 
     # ---- storage and assignment ----------------------------------------
@@ -2229,7 +2244,7 @@ class GpuBodyTyper:
             value = self.value(initializer.elements[0])
             return None if value is None else self.convert(value, target, initializer)
         if target.kind == "struct":
-            info = self.analyzer.struct_info(target)
+            info = self.gpu.struct_info(target)
             slots = [member.type for member in info.fields]
         elif target.kind == "array":
             slots = [target.element] * target.length
@@ -2249,7 +2264,7 @@ class GpuBodyTyper:
                 if isinstance(part, FieldDesignator) and target.kind == "struct":
                     position = info.field_index(part.field)
                 elif isinstance(part, IndexDesignator) and target.kind == "array":
-                    constant = self.analyzer.constant_integer(part.index)
+                    constant = self.gpu.constant_integer(part.index)
                     position = -1 if constant is None else constant
                 else:
                     position = -1
@@ -2293,7 +2308,7 @@ class GpuBodyTyper:
                 [self.zero_value(gpu_type.element, line) for _ in range(gpu_type.length)],
                 line=line,
             )
-        members = self.analyzer.struct_info(gpu_type).fields
+        members = self.gpu.struct_info(gpu_type).fields
         return GpuNode("construct", gpu_type, [self.zero_value(member.type, line) for member in members], line=line)
 
     # ---- members and indices -------------------------------------------
@@ -2305,7 +2320,7 @@ class GpuBodyTyper:
             and not expression.optional
             and self.lookup(expression.obj.name) is None
         ):
-            value = self.analyzer.index.enum_constant_values.get((expression.obj.name, expression.field))
+            value = self.gpu.index.enum_constant_values.get((expression.obj.name, expression.field))
             if value is not None:
                 return GpuNode("const", GpuType.INT, text=str(value), line=expression.line)
         if expression.arrow:
@@ -2333,7 +2348,7 @@ class GpuBodyTyper:
             # op "swizzle": text is the letters from xyzw. Never storage.
             return GpuNode("swizzle", result, [target], text=letters, line=line)
         if target.type.kind == "struct":
-            info = self.analyzer.struct_info(target.type)
+            info = self.gpu.struct_info(target.type)
             position = info.field_index(name)
             if position < 0:
                 self.error(f"'{info.c_name}' has no member '{name}'", expression)
@@ -2459,15 +2474,15 @@ class GpuBodyTyper:
         constructed = self.catalog.value_type(name)
         if (constructed is not None and not constructed.is_scalar) or name in ("Float16", "BFloat16"):
             return self.construct(call, constructed)
-        if name in self.analyzer._entry_decls:
-            self.analyzer.error(
+        if name in self.gpu._entry_decls:
+            self.gpu.error(
                 f"@gpu function '{name}' cannot be called; dispatch it through GPUCommandBatch or draw it through "
                 "GPURenderPass",
                 call,
             )
             self.failed = True
             return None
-        declaration = self.analyzer.index.function_table.get(name)
+        declaration = self.gpu.index.function_table.get(name)
         if isinstance(declaration, FunctionDecl) and declaration.body is not None:
             return self.helper_call(call, name, declaration)
         arguments = self.arguments(call)
@@ -2521,22 +2536,22 @@ class GpuBodyTyper:
             reason = "it has no body"
         else:
             for typed in (declaration.return_type, *(parameter.type for parameter in declaration.params)):
-                resolved = self.analyzer.resolve_alias(typed)
+                resolved = self.gpu.resolve_alias(typed)
                 if resolved.base == "void" and not resolved.pointer_depth and typed is declaration.return_type:
                     continue
                 if self.catalog.resource(resolved.base) is not None or self.catalog.context(resolved.base) is not None:
                     self.plain_error(f"'{resolved.base}' is only allowed as a parameter of an entry point", call)
                     return None
-                gpu_type = self.analyzer.value_type(typed)
+                gpu_type = self.gpu.value_type(typed)
                 if gpu_type is None or gpu_type.kind in ("array", "atomic"):
-                    if self.analyzer.non_gpu_reason(typed) == "double":
+                    if self.gpu.non_gpu_reason(typed) == "double":
                         continue
-                    reason = f"its signature uses the non-GPU type '{self.analyzer.type_text(typed)}'"
+                    reason = f"its signature uses the non-GPU type '{self.gpu.type_text(typed)}'"
                     break
         if reason:
             self.plain_error(f"call to '{name}' cannot be compiled for the GPU because {reason}", call)
             return None
-        helper = self.analyzer.helper(key, declaration, self, call)
+        helper = self.gpu.helper(key, declaration, self, call)
         if helper is None or arguments is None:
             self.failed = True
             return None
@@ -2559,11 +2574,11 @@ class GpuBodyTyper:
     def member_call(self, call: CallExpr, callee: FieldAccessExpr) -> GpuNode | None:
         target = callee.obj
         if isinstance(target, Identifier) and self.lookup(target.name) is None:
-            owner = self.analyzer.index.class_table.get(target.name)
+            owner = self.gpu.index.class_table.get(target.name)
             if owner is not None:
                 key = GpuAnalyzer.callable_key(target.name, callee.field)
-                if key in self.analyzer._entry_decls:
-                    self.analyzer.error(
+                if key in self.gpu._entry_decls:
+                    self.gpu.error(
                         f"@gpu function '{callee.field}' cannot be called; dispatch it through GPUCommandBatch or "
                         "draw it through GPURenderPass",
                         call,
@@ -2891,11 +2906,11 @@ class GpuTypedCalls:
     # The run-time check of an IGPUBuffer bound to a buffer parameter (section 2.10).
     ELEMENT_SIZE: ClassVar[str] = "GPU argument '{parameter}' of '{entry}' needs elements of {size} bytes"
 
-    def __init__(self, analyzer: GpuAnalyzer) -> None:
-        self.analyzer = analyzer
-        self.session = analyzer.session
-        self.index = analyzer.index
-        self.catalog = analyzer.catalog
+    def __init__(self, gpu: GpuAnalyzer) -> None:
+        self.gpu = gpu
+        self.session = gpu.session
+        self.index = gpu.index
+        self.catalog = gpu.catalog
         self._calls: dict[int, GpuPendingCall] = {}
         self._refinements: dict[int, tuple[TypeExpr, str | None]] = {}
         self._pairings: dict[int, tuple[object, str, str, str | None]] = {}
@@ -2903,7 +2918,7 @@ class GpuTypedCalls:
 
     @property
     def types(self):
-        return self.analyzer.values.types
+        return self.gpu.values.types
 
     # ---- entry names ---------------------------------------------------
 
@@ -3035,15 +3050,15 @@ class GpuTypedCalls:
                 plan = self._check_call(pending)
             if plan is not None:
                 self.plans[id(pending.call)] = plan
-        self.analyzer.program.typed_calls = self.plans
+        self.gpu.program.typed_calls = self.plans
 
     def _entry(self, key: str) -> GpuEntryInfo | None:
-        return self.analyzer.program.entry(key)
+        return self.gpu.program.entry(key)
 
     def _check_refinement(self, type_expr) -> None:
         names = GpuCallTypes.refinement_names(type_expr)
         if names is None or self._declared_stage(names[0]) != "vertex" or self._declared_stage(names[1]) != "pixel":
-            self.analyzer.error(
+            self.gpu.error(
                 f"'{self.types.format_source_type(type_expr)}' must name a '@gpu vertex' function and a '@gpu pixel' "
                 "function",
                 type_expr,
@@ -3059,7 +3074,7 @@ class GpuTypedCalls:
             return False
         if vertex.interface_struct == pixel.interface_struct:
             return True
-        self.analyzer.error(
+        self.gpu.error(
             f"vertex shader '{vertex_name}' returns '{vertex.interface_struct}' but pixel shader '{pixel_name}' "
             f"takes '{pixel.interface_struct}'; a pipeline's stages must share one interface struct",
             node,
@@ -3072,7 +3087,7 @@ class GpuTypedCalls:
             entry = self._entry(key) if key is not None else None
             if entry is None or entry.stage != pending.form:
                 noun = "kernel" if pending.form == "compute" else "stage"
-                self.analyzer.error(
+                self.gpu.error(
                     f"the {noun} of a typed GPU call must be the name of a '@gpu {pending.form}' function",
                     pending.shader if pending.shader is not None else pending.call,
                 )
@@ -3087,7 +3102,7 @@ class GpuTypedCalls:
             refined = shader_type is not None and GpuCallTypes.is_refinement(shader_type, self.index.class_table)
             names = GpuCallTypes.refinement_names(shader_type) if refined else None
             if names is None:
-                self.analyzer.error(
+                self.gpu.error(
                     "the shaders of this pipeline are not known here; declare it as "
                     "'GPURenderPipeline<vertexFunction, pixelFunction>'",
                     pending.shader if pending.shader is not None else pending.call,
@@ -3104,7 +3119,7 @@ class GpuTypedCalls:
                 return None
         names = ", ".join(parameter.name for _, parameter, _ in parameters)
         if len(pending.arguments) != len(parameters):
-            self.analyzer.error(
+            self.gpu.error(
                 f"'{title}' expects {len(parameters)} GPU arguments ({names}), got {len(pending.arguments)}",
                 pending.call,
             )
@@ -3114,7 +3129,7 @@ class GpuTypedCalls:
         for number, ((stage, parameter, targets), argument, argument_type) in enumerate(
             zip(parameters, pending.arguments, pending.argument_types, strict=True), start=1
         ):
-            bound = self._bind(entries[stage], number, parameter, targets, argument, argument_type, pending)
+            bound = self._match_binding(entries[stage], number, parameter, targets, argument, argument_type, pending)
             if bound is None:
                 valid = False
                 continue
@@ -3142,7 +3157,7 @@ class GpuTypedCalls:
                 parameters.append((1, parameter, ((1, parameter),)))
                 continue
             if self._written_type(shared) != self._written_type(parameter):
-                self.analyzer.error(
+                self.gpu.error(
                     f"parameter '{parameter.name}' has type '{self._written_type(shared)}' in vertex shader "
                     f"'{vertex.name}' and '{self._written_type(parameter)}' in pixel shader '{pixel.name}'; "
                     "a parameter shared by both stages must have one type",
@@ -3160,7 +3175,9 @@ class GpuTypedCalls:
                 return declared.type
         raise AssertionError(f"entry '{entry.name}' has no parameter '{parameter.name}'")
 
-    def _bind(self, entry, number, parameter, targets, argument, argument_type, pending) -> GpuBoundArgument | None:
+    def _match_binding(
+        self, entry, number, parameter, targets, argument, argument_type, pending
+    ) -> GpuBoundArgument | None:
         """Match one binding argument against its parameter (the table of section 2.10)."""
         declared = self._declared_type(entry, parameter)
         if parameter.role in ("uniform", "specialization"):
@@ -3170,11 +3187,11 @@ class GpuTypedCalls:
             return None
         row = self.catalog.resource(parameter.resource)
         if parameter.kind == "buffer":
-            element_text = self.analyzer.type_text(self.analyzer.resolve_alias(declared).generic_args[0])
+            element_text = self.gpu.type_text(self.gpu.resolve_alias(declared).generic_args[0])
             expected = f"{row.binds}<{element_text}>"
             canonical = self.types.canonical_type(argument_type) if argument_type is not None else None
             if canonical is not None and canonical.base == row.binds and len(canonical.generic_args) == 1:
-                element = self.analyzer.value_type(canonical.generic_args[0], allow_atomic=True)
+                element = self.gpu.value_type(canonical.generic_args[0], allow_atomic=True)
                 # An Atomic<T> buffer element has the layout of T, so a GPUBuffer<T> binds it.
                 atomic_base = GpuType.scalar_of(parameter.type.scalar) if parameter.type.kind == "atomic" else None
                 if (
@@ -3191,7 +3208,7 @@ class GpuTypedCalls:
                 and canonical.base != row.binds
                 and self.types.types_compatible(erased, argument_type)
             ):
-                size = self.analyzer.layout.size_align(parameter.type)[0]
+                size = self.gpu.layout.size_align(parameter.type)[0]
                 return GpuBoundArgument(number - 1 + pending.declared, "erased", erased, targets, size)
             self._mismatch(entry, number, parameter, expected, argument_type, argument)
             return None
@@ -3210,7 +3227,7 @@ class GpuTypedCalls:
 
     def _mismatch(self, entry, number, parameter, expected: str, argument_type, argument) -> None:
         actual = self.types.format_source_type(argument_type) if argument_type is not None else "unknown"
-        self.analyzer.error(
+        self.gpu.error(
             f"GPU argument {number} of '{entry.name}' ('{parameter.name}') must be '{expected}', got '{actual}'",
             argument,
         )
@@ -3246,7 +3263,7 @@ class GpuTypedCalls:
                     continue
                 first = writable[0]
                 second = parameter if first is other else other
-                self.analyzer.error(
+                self.gpu.error(
                     f"'{spelled[later]}' is bound to ReadWriteBuffer '{first.name}' and to '{second.name}' of "
                     f"'{entry.name}' in one call",
                     pending.arguments[later],

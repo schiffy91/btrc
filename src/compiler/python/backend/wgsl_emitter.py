@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from src.compiler.python.gpu.catalog import GpuCatalog, GpuType
+from src.compiler.python.gpu.catalog import GpuCatalog, GpuEmissionError, GpuType
 from src.compiler.python.ir.nodes import (
     IRGpuAccess,
     IRGpuEntry,
@@ -188,9 +188,6 @@ class WgslEmitter:
             self._lines.append("")
 
     def _fail(self, message: str) -> None:
-        # Imported here: the registry module imports this one.
-        from src.compiler.python.backend.gpu_shaders import GpuEmissionError
-
         raise GpuEmissionError(f"WGSL emitter: {self._entry.name}: {message}")
 
     def _claim(self, taken: set[str], name: str) -> str:

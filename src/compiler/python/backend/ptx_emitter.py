@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from src.compiler.python.backend.gpu_shaders import GpuEmissionError
+from src.compiler.python.gpu.catalog import GpuEmissionError
 from src.compiler.python.ir.nodes import (
     IRGpuEntry,
     IRGpuFunction,

@@ -154,6 +154,10 @@ NAME_READ_CONTRACTS = {
         {"pointer", "length", "owner"},
         "All three nodes are constructed locally with IRNode.variable.",
     ),
+    "btrc/ir/lowering/Exceptions.btrc:ErrorGuardPlacement.slotTarget": (
+        {"target"},
+        "An entry guard exits for every kind except IRK_VAR; the name identifies a local cleanup slot.",
+    ),
     "btrc/ir/lowering/Expressions.btrc:ExpressionLowerer.finishOwnedConstruction": (
         {"declaration"},
         "Construction callers pass their freshly created variable declaration, never a statement-list element.",
@@ -213,12 +217,17 @@ def kind_guards(expression, truth=True):
 
 
 def unchecked_name_reads(node, variables, guarded=frozenset()):
-    from src.compiler.python.syntax.ast.generated import AssignExpr, FieldAccessExpr, IfStmt
+    from src.compiler.python.syntax.ast.generated import AssignExpr, FieldAccessExpr, IfStmt, TernaryExpr
 
     if isinstance(node, IfStmt):
         yield from unchecked_name_reads(node.condition, variables, guarded)
         yield from unchecked_name_reads(node.then_block, variables, guarded | kind_guards(node.condition))
         yield from unchecked_name_reads(node.else_block, variables, guarded | kind_guards(node.condition, False))
+        return
+    if isinstance(node, TernaryExpr):
+        yield from unchecked_name_reads(node.condition, variables, guarded)
+        yield from unchecked_name_reads(node.true_expr, variables, guarded | kind_guards(node.condition))
+        yield from unchecked_name_reads(node.false_expr, variables, guarded | kind_guards(node.condition, False))
         return
     if isinstance(node, BinaryExpr) and node.op in ("&&", "||"):
         yield from unchecked_name_reads(node.left, variables, guarded)

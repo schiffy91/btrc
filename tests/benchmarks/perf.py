@@ -780,6 +780,7 @@ OWNER_RULES: tuple[tuple[str, str, re.Pattern[str] | None], ...] = (
     ("frontend", "frontend/", None),
     ("frontend", "abi/", None),
     ("analyzer", "analyzer/", None),
+    ("analyzer", "gpu/", None),
     ("optimizer", "ir/optimization/", None),
     ("optimizer", "ir/verifier.py", None),
     ("lowering", "ir/", None),

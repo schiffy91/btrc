@@ -190,6 +190,7 @@ PYTHON_ALLOWED = {
     "src/compiler/python/ir/lowering/gpu.py::GpuFunctionBuilder.zero": (1, GPU_LAYOUT),
     "src/compiler/python/ir/lowering/gpu.py::GpuModuleBuilder.use_struct": (2, GPU_LAYOUT),
     "src/compiler/python/ir/lowering/gpu.py::GpuModuleBuilder._interface": (3, GPU_LAYOUT),
+    "src/compiler/python/ir/lowering/gpu.py::GpuLowerer._zero_fields": (1, GPU_LAYOUT),
     "src/compiler/python/ir/lowering/gpu.py::GpuLowerer._uniform_block": (2, GPU_LAYOUT),
     "src/compiler/python/ir/lowering/gpu.py::GpuLowerer.layout_checks": (1, GPU_LAYOUT),
     "src/compiler/python/ir/lowering/gpu.py::GpuLowerer._descriptor_record": (2, GPU_LAYOUT),

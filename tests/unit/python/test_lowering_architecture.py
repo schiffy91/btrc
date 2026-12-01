@@ -52,7 +52,7 @@ EXPECTED_FILES = frozenset({*PACKAGE_DOCSTRINGS, *OWNER_MODULES})
 # exports.
 EXPECTED_INTERNAL_IMPORTS = {
     "__init__.py": set(),
-    "calls.py": {"ownership.py", "session.py", "types.py"},
+    "calls.py": {"gpu.py", "ownership.py", "session.py", "types.py"},
     "classes.py": {
         "calls.py",
         "collections.py",
@@ -112,7 +112,7 @@ EXPECTED_INTERNAL_IMPORTS = {
         "types.py",
     },
     "generics.py": set(),
-    "gpu.py": {"calls.py", "ownership.py", "session.py", "storage.py", "types.py"},
+    "gpu.py": {"ownership.py", "session.py", "types.py"},
     "iteration.py": {
         "calls.py",
         "exceptions.py",
@@ -215,6 +215,8 @@ EXPECTED_PRIMARY_RETAINED = {
         "OwnershipLowerer",
         "ManagedValueSemantics",
         "OwnershipOperandOrder",
+        "CleanupScopeState",
+        "GpuLowerer",
     },
     "ClassLowerer": {
         "LoweringSession",
@@ -309,13 +311,7 @@ EXPECTED_PRIMARY_RETAINED = {
     "GpuLowerer": {
         "LoweringSession",
         "CTypeLowerer",
-        "OwnershipLowerer",
-        "ManagedValueSemantics",
-        "ManagedLifetimeLowerer",
         "CleanupScopeState",
-        "OwnershipOperandOrder",
-        "CallLowerer",
-        "StorageLowerer",
     },
     "IterationLowerer": {
         "LoweringSession",
@@ -917,7 +913,8 @@ def test_callable_provenance_is_fresh_per_body_and_never_a_retained_service() ->
     assert construction_sites == Counter(
         {
             ("classes.py", "emit_constructor"): 2,
-            ("classes.py", "emit_destructor"): 1,
+            ("classes.py", "emit_destructor"): 2,
+            ("classes.py", "emit_class_visitor"): 1,
             ("classes.py", "emit_method"): 1,
             ("classes.py", "emit_inherited_methods"): 1,
             ("classes.py", "emit_property"): 2,

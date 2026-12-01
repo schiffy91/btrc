@@ -32,6 +32,7 @@ OWNER_MODULES = {
     "statements.py": "StatementAnalyzer",
     "storage.py": "StorageModel",
     "types.py": "TypeSystem",
+    "value_generics.py": "ValueGenericEvaluator",
 }
 EXPECTED_FILES = {"__init__.py", *OWNER_MODULES}
 

@@ -234,7 +234,7 @@ def test_callable_flow_is_per_function_and_reentrant() -> None:
     assert "CallableFlowState" not in functions.split("class FunctionLowerer {", 1)[0]
     lifted_body = functions[
         functions.index("private IRNode lowerLiftedCallableBody(") : functions.index(
-            "private void materializePendingCallables("
+            "private void materializeDefaultHelper("
         )
     ]
     default_helper_body = functions[

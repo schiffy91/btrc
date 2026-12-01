@@ -57,7 +57,7 @@ from src.compiler.python.syntax.ast.generated import (
     VarDeclStmt,
 )
 
-from .value_generics import eval_const_generic_expr
+from .value_generics import ValueGenericEvaluator
 
 _MANAGED_COLLECTION_BASES = frozenset({"Array", "List", "Map", "Set", "Vector"})
 
@@ -1805,14 +1805,17 @@ class ExpressionAnalyzer:
     _LLONG_MIN = -(1 << 63)
     _LLONG_MAX = (1 << 63) - 1
 
+    def lookup_const_identifier(self, name: str) -> tuple[bool, int | None]:
+        return self._constant_identifier(name, None, frozenset())
+
+    def lookup_const_field(self, field_expr: FieldAccessExpr) -> tuple[bool, int | None]:
+        return self._constant_field(field_expr, None, frozenset())
+
+    def char_literal_value(self, raw: str) -> int:
+        return self._character_constant_value(raw)
+
     def evaluate_const_generic(self, expression, env: dict[str, int] | None = None) -> tuple[bool, int | None, str | None]:
-        return eval_const_generic_expr(
-            expression,
-            env or {},
-            lambda ident: self._constant_identifier(ident, None, frozenset()),
-            lambda field_expr: self._constant_field(field_expr, None, frozenset()),
-            self._character_constant_value,
-        )
+        return ValueGenericEvaluator.eval_const_generic_expr(expression, env or {}, self)
 
     def integer_constant_expression(
         self, expression, *, enum_owner=None, allowed_enum_members=()

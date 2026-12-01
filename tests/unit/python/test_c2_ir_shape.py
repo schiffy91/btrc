@@ -162,8 +162,18 @@ def test_c2_shapes_are_strict_c11(c_compiler: str, tmp_path: Path) -> None:
     )
 
 
-def _struct(*fields: IRStructField, name: str = "S", is_union: bool = False) -> IRStructDef:
-    return IRStructDef(name=name, fields=list(fields), is_union=is_union)
+def _struct(
+    *fields: IRStructField,
+    name: str = "S",
+    is_union: bool = False,
+    is_gpu_uniform_block: bool = False,
+) -> IRStructDef:
+    return IRStructDef(
+        name=name,
+        fields=list(fields),
+        is_union=is_union,
+        is_gpu_uniform_block=is_gpu_uniform_block,
+    )
 
 
 @pytest.mark.parametrize(
@@ -191,7 +201,10 @@ def _struct(*fields: IRStructField, name: str = "S", is_union: bool = False) -> 
         (_struct(_field("int", "c", bit_width=0)), "width 0"),
         (_struct(_field("int", "c", bit_width=-1)), "non-negative"),
         (_struct(_field("int", "x"), name=""), "untagged record"),
-        (_struct(_field("int", "x", bit_width=3), name="__gpu_dispatch_1_uniforms_type"), "GPU"),
+        (
+            _struct(_field("int", "x", bit_width=3), name="__gpu_dispatch_1_uniforms_type", is_gpu_uniform_block=True),
+            "GPU",
+        ),
         (_struct(_field("int", "", bit_width=3), _field("int", "d", is_unsized_array=True)), "flexible array"),
     ],
 )

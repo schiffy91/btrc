@@ -20,8 +20,6 @@ from ..application.results import (
     CompilerOutput,
     CompilerResult,
 )
-from ..backend.gpu_shaders import GpuShaderEmitters, GpuTargetError
-from ..frontend.packages import PackageTarget
 
 
 class CompilerCommand:
@@ -277,13 +275,15 @@ class CompilerCommand:
         if requested is not None and len(requested) > 1:
             print("error: --gpu-target may be specified only once", file=self._diagnostics.stderr)
             raise SystemExit(1)
-        selected = requested[0] if requested else GpuShaderEmitters.AUTO
-        platform = None if freestanding else PackageTarget.parse(target).operating_system
-        try:
-            GpuShaderEmitters.selection(selected, platform, metallib)
-        except GpuTargetError as error:
-            print(f"error: {error}", file=self._diagnostics.stderr)
-            raise SystemExit(1) from None
+        selected = Compiler.select_gpu_target(
+            requested[0] if requested else None,
+            target,
+            freestanding=freestanding,
+            metallib=metallib,
+        )
+        if not isinstance(selected, str):
+            print(f"error: {selected.message}", file=self._diagnostics.stderr)
+            raise SystemExit(1)
         return selected
 
     def run(self, argv: Sequence[str] | None = None) -> int:

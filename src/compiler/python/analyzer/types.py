@@ -46,16 +46,7 @@ from src.compiler.python.syntax.ast.generated import (
     VarDeclStmt,
 )
 
-from .value_generics import (
-    decode_const_generic_base,
-    encode_const_generic_base,
-    evaluate_const_generic_from_index,
-    expr_references_names,
-    integral_range_for,
-    is_const_generic_encoded,
-    legacy_const_generic_component,
-    substitute_const_generic_expr,
-)
+from .value_generics import ValueGenericEvaluator
 
 
 @dataclass(frozen=True)
@@ -625,13 +616,13 @@ class TypeIdentity:
         if type_expr.generic_value is not None:
             val_env: dict[str, int] = {}
             for pname, pval in substitutions.items():
-                decoded = decode_const_generic_base(pval.base)
+                decoded = ValueGenericEvaluator.decode_const_generic_base(pval.base)
                 if decoded is not None:
                     val_env[pname] = decoded[1]
             if val_env:
                 return replace(
                     type_expr,
-                    generic_value=substitute_const_generic_expr(type_expr.generic_value, val_env),
+                    generic_value=ValueGenericEvaluator.substitute_const_generic_expr(type_expr.generic_value, val_env),
                 )
             return type_expr
         if type_expr.generic_args:
@@ -818,7 +809,9 @@ class TypeIdentity:
     def _references_names(self, type_expr: TypeExpr, names: frozenset[str]) -> bool:
         if type_expr.base in names:
             return True
-        if type_expr.generic_value is not None and expr_references_names(type_expr.generic_value, names):
+        if type_expr.generic_value is not None and ValueGenericEvaluator.expr_references_names(
+            type_expr.generic_value, names
+        ):
             return True
         return any(self._references_names(argument, names) for argument in type_expr.generic_args or [])
 
@@ -906,8 +899,8 @@ class TypeIdentity:
         )
 
     def _legacy_component(self, type_expr: TypeExpr) -> str | None:
-        if is_const_generic_encoded(type_expr.base):
-            return legacy_const_generic_component(type_expr.base)
+        if ValueGenericEvaluator.is_const_generic_encoded(type_expr.base):
+            return ValueGenericEvaluator.legacy_const_generic_component(type_expr.base)
         if (
             type_expr.generic_args
             or not self._safe_base(type_expr.base)
@@ -2722,7 +2715,12 @@ class TypeSystem:
 
     def _is_known_declaration_type(self, type_expr, active_type_params=()) -> bool:
         base = type_expr.base
-        if is_const_generic_encoded(base) or base == "__const_expr" or base.isdigit() or base in ("true", "false"):
+        if (
+            ValueGenericEvaluator.is_const_generic_encoded(base)
+            or base == "__const_expr"
+            or base.isdigit()
+            or base in ("true", "false")
+        ):
             return True
         if type_expr.pointer_depth > 0 and (not type_expr.generic_args):
             return True
@@ -3031,14 +3029,19 @@ class TypeSystem:
             arg = new_args[idx]
             vtype = value_params.get(pname)
             if vtype is None:
-                if report_errors and (arg.base == "__const_expr" or arg.generic_value is not None or arg.base.isdigit() or is_const_generic_encoded(arg.base)):
+                if report_errors and (
+                    arg.base == "__const_expr"
+                    or arg.generic_value is not None
+                    or arg.base.isdigit()
+                    or ValueGenericEvaluator.is_const_generic_encoded(arg.base)
+                ):
                     self.session.error(
                         f"Generic argument {idx + 1} for '{type_expr.base}' must be a type",
                         arg.line or type_expr.line,
                         arg.col or type_expr.col,
                     )
                 continue
-            if is_const_generic_encoded(arg.base):
+            if ValueGenericEvaluator.is_const_generic_encoded(arg.base):
                 continue
             if arg.pointer_depth > 0 or arg.is_array or arg.is_nullable or arg.generic_args:
                 if report_errors:
@@ -3050,14 +3053,15 @@ class TypeSystem:
                 continue
             # Keep symbolic if it still references an active template parameter
             if (arg.base in active and arg.generic_value is None) or (
-                arg.generic_value is not None and expr_references_names(arg.generic_value, active)
+                arg.generic_value is not None
+                and ValueGenericEvaluator.expr_references_names(arg.generic_value, active)
             ):
                 continue
             canonical_vtype = self.canonical_type(vtype) or vtype
             val: int | None = None
             err: str | None = None
             if arg.generic_value is not None:
-                ok, val, err = evaluate_const_generic_from_index(arg.generic_value, self.index)
+                ok, val, err = ValueGenericEvaluator.evaluate_const_generic_from_index(arg.generic_value, self.index)
                 if not ok and err is None:
                     err = f"Generic argument {idx + 1} for '{type_expr.base}' must be a compile-time constant expression"
             elif arg.base.isdigit():
@@ -3068,7 +3072,10 @@ class TypeSystem:
                 val = 0
             else:
                 from ..syntax.ast.generated import Identifier as _Ident
-                ok, val, err = evaluate_const_generic_from_index(_Ident(name=arg.base, line=arg.line, col=arg.col), self.index)
+
+                ok, val, err = ValueGenericEvaluator.evaluate_const_generic_from_index(
+                    _Ident(name=arg.base, line=arg.line, col=arg.col), self.index
+                )
                 if not ok and err is None:
                     err = f"Generic argument {idx + 1} for '{type_expr.base}' must be a compile-time constant value"
             if err is not None or val is None:
@@ -3079,7 +3086,7 @@ class TypeSystem:
                         arg.col or type_expr.col,
                     )
                 continue
-            bounds = integral_range_for(canonical_vtype, self.index.enum_table)
+            bounds = ValueGenericEvaluator.integral_range_for(canonical_vtype, self.index.enum_table)
             if bounds is not None and not (bounds[0] <= val <= bounds[1]):
                 if report_errors:
                     self.session.error(
@@ -3088,7 +3095,7 @@ class TypeSystem:
                         arg.col or type_expr.col,
                     )
                 continue
-            encoded = encode_const_generic_base(canonical_vtype, val, self.index.enum_table)
+            encoded = ValueGenericEvaluator.encode_const_generic_base(canonical_vtype, val, self.index.enum_table)
             new_args[idx] = TypeExpr(base=encoded, line=arg.line, col=arg.col)
             changed = True
         if changed:

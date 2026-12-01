@@ -46,6 +46,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
+from src.compiler.python.gpu.catalog import GpuEmissionError
 from src.compiler.python.ir.nodes import (
     IRGpuAccess,
     IRGpuEntry,
@@ -595,8 +596,6 @@ class SpirvEmitter:
         return self._MODEL_COMPUTE
 
     def _fail(self, message: str) -> None:
-        from src.compiler.python.backend.gpu_shaders import GpuEmissionError
-
         raise GpuEmissionError(f"SPIR-V emitter: {self._entry.name}: {message}")
 
     def _new_id(self) -> int:

@@ -3,12 +3,7 @@
 from __future__ import annotations
 
 from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
-from src.compiler.python.analyzer.value_generics import (
-    c_literal_for_const_generic,
-    decode_const_generic_base,
-    encode_const_generic_base,
-    legacy_const_generic_component,
-)
+from src.compiler.python.analyzer.value_generics import ValueGenericEvaluator
 from src.compiler.python.lexer.lexer import Lexer
 from src.compiler.python.parser.parser import Parser
 from src.compiler.python.syntax.ast.generated import TypeExpr
@@ -20,20 +15,20 @@ def _analyze(source: str):
 
 
 def test_value_generic_encoding_roundtrip() -> None:
-    enc_pos = encode_const_generic_base(TypeExpr(base="int"), 4, {})
-    assert decode_const_generic_base(enc_pos) == ("i", 4)
-    assert legacy_const_generic_component(enc_pos) == "vi4"
-    assert c_literal_for_const_generic(enc_pos) == "4"
+    enc_pos = ValueGenericEvaluator.encode_const_generic_base(TypeExpr(base="int"), 4, {})
+    assert ValueGenericEvaluator.decode_const_generic_base(enc_pos) == ("i", 4)
+    assert ValueGenericEvaluator.legacy_const_generic_component(enc_pos) == "vi4"
+    assert ValueGenericEvaluator.c_literal_for_const_generic(enc_pos) == "4"
 
-    enc_neg = encode_const_generic_base(TypeExpr(base="int"), -4, {})
-    assert decode_const_generic_base(enc_neg) == ("i", -4)
-    assert legacy_const_generic_component(enc_neg) == "vim4"
-    assert c_literal_for_const_generic(enc_neg) == "(-4)"
+    enc_neg = ValueGenericEvaluator.encode_const_generic_base(TypeExpr(base="int"), -4, {})
+    assert ValueGenericEvaluator.decode_const_generic_base(enc_neg) == ("i", -4)
+    assert ValueGenericEvaluator.legacy_const_generic_component(enc_neg) == "vim4"
+    assert ValueGenericEvaluator.c_literal_for_const_generic(enc_neg) == "(-4)"
 
-    enc_bool = encode_const_generic_base(TypeExpr(base="bool"), 1, {})
-    assert decode_const_generic_base(enc_bool) == ("b", 1)
-    assert legacy_const_generic_component(enc_bool) == "vb1"
-    assert c_literal_for_const_generic(enc_bool) == "true"
+    enc_bool = ValueGenericEvaluator.encode_const_generic_base(TypeExpr(base="bool"), 1, {})
+    assert ValueGenericEvaluator.decode_const_generic_base(enc_bool) == ("b", 1)
+    assert ValueGenericEvaluator.legacy_const_generic_component(enc_bool) == "vb1"
+    assert ValueGenericEvaluator.c_literal_for_const_generic(enc_bool) == "true"
 
 
 def test_value_generic_folding_equivalence_and_shift() -> None:

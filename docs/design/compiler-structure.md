@@ -4,7 +4,7 @@ Status: **active architecture contract**.
 
 This document records the ownership-driven destination shared by the Python
 reference compiler, the self-hosted compiler, and developer tooling. The
-normative inventory is exactly 118 production Python compiler files and 122
+normative inventory is exactly 121 production Python compiler files and 124
 self-hosted `.btrc` files. File size is a review signal, not a boundary:
 independent state, invariants, and change reasons justify a separate owner.
 
@@ -105,7 +105,7 @@ namespaces.
 
 ## Exact Python destination
 
-The Python compiler contains exactly 118 production `.py` files:
+The Python compiler contains exactly 121 production `.py` files:
 
 ```text
 src/compiler/python/
@@ -182,6 +182,7 @@ src/compiler/python/
     generated_symbols.py         # GeneratedSymbolRegistry
     realtime.py                  # RealtimeAnalyzer/fixed-point effect proof
     reachability.py              # conservative stdlib declaration and callable reachability
+    value_generics.py            # ValueGenericEvaluator
 
   abi/
     __init__.py
@@ -198,6 +199,7 @@ src/compiler/python/
 
     optimization/
       __init__.py
+      arc_elision.py             # ArcElisionPass
       optimizer.py               # IROptimizer: the normative Stage 5 order
       exceptions/
         __init__.py
@@ -243,6 +245,7 @@ src/compiler/python/
   backend/
     __init__.py
     c_emitter.py                 # CEmitter
+    gpu_cpu_c_emitter.py         # GpuCpuStageCEmitter
     gpu_shaders.py               # shader target selection and payload collection
     msl_emitter.py               # MslEmitter
     ptx_emitter.py               # PtxEmitter
@@ -279,7 +282,7 @@ same rewrite under the same class name.
 
 ## Exact self-hosted destination
 
-The self-hosted compiler contains exactly 122 `.btrc` files: 119
+The self-hosted compiler contains exactly 124 `.btrc` files: 121
 compiler/generated files and three stage-inspection tool files. Only the
 public compiler application object and thin process entry point remain at the
 package root:
@@ -439,6 +442,7 @@ src/compiler/btrc/
       Wgsl.btrc                    # GpuWgslEmitter
       Pipeline.btrc                # GpuLowerer and IRGpuModule construction
       Catalog.btrc                 # GPU value types and catalog selection
+      CpuStage.btrc                # GpuCpuStageCEmitter
       Verifier.btrc                # GpuModuleVerifier
       Shaders.btrc                 # shader target selection and payload collection
       Msl.btrc                     # GpuMslEmitter
@@ -446,6 +450,7 @@ src/compiler/btrc/
       Spirv.btrc                   # GpuSpirvEmitter
 
     optimization/
+      ArcElision.btrc              # ArcElisionPass
       Optimizer.btrc               # IROptimizer and reachability
       JavaAdapters.btrc            # JavaAdapterValidator: JNI adapter rule 2
       Realtime.btrc                # structured-IR realtime backstop
@@ -596,6 +601,7 @@ src/compiler/codegen/
   asdl.py
   ast.py
   builtins.py
+  gpu.py
   hosted_abi.py
   intrinsic_effects.py
   manifest_fields.py
@@ -604,6 +610,7 @@ src/compiler/codegen/
   textmate.py
   verification.py
   vocabulary.py
+  wayland_keysym.py
 ```
 
 `src/runtime/core/manifest.toml` owns helper names, dependencies, headers,
