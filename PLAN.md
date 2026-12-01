@@ -1,173 +1,175 @@
-# btrc Master Integration Plan
+# btrc master integration plan
 
-Single source of truth for completing, verifying, and landing `btrc`. This document is kept in sync between `PLAN.md` at the repository root and `~/.cache/btrc/handoff/MASTER-INTEGRATION.md`, with session decisions recorded in `~/.cache/btrc/handoff/2026-11-27-antigravity/STATE.md`. Downstream projects are out of scope; downstream feature requests for `btrc` itself are tracked here.
+Single source of truth for completing, verifying, and landing `btrc`. This document stays synced between `PLAN.md` at the repository root and `~/.cache/btrc/handoff/MASTER-INTEGRATION.md`, with session decisions logged in `~/.cache/btrc/handoff/2026-11-27-antigravity/STATE.md`.
 
-**Last updated:** 2026-11-30 by Perplexity Computer.
-**Persistent repository state (`~/Projects/btrc-master`, branch `main`):**
-- Merged cleanly through Slice N1 (`365927038`) and Slice N2 (`4fd8654f5`), plus this `PLAN.md` commit.
-- **Nothing has been pushed yet:** GitHub `main` is `3c339b4c2` and local hub `~/.cache/btrc/hub.git` `main` is `dd65c307e` (both ancestors of local `main`).
-- **Free disk on `/`:** 297 GB (>= 80 GB target).
+Last updated: 2026-11-30 (verified baseline audit on `7d5c02f8c`).
 
----
+## Repository and host state
 
-## How we work (owner's rules)
+- Local checkout `/Users/alexanderschiffhauer/Projects/btrc-master`, branch `main`, HEAD `7d5c02f8c`.
+- `7d5c02f8c` is pushed to both `github/main` (`git@github.com:schiffy91/btrc.git`) and `origin/main` (`~/.cache/btrc/hub.git`). The previous version of this file claimed nothing had been pushed and that NixOS was ready; both statements were wrong.
+- Free disk on `/`: 305 GB (target: at least 80 GB).
+- Git history from `82d185354` to `7d5c02f8c` includes duplicated merges (`gpu/round3` and `exc/complete` merged three times each, `feat(ui): implement GAP-01...` committed twice as `8fd3fcfaf` and `74c7f759c`).
+- Connected test hosts (12-hour SSH ControlMaster sockets, `overnight-awake`, `oled-black`, and muted audio active):
+  - Local Mac (`~/Projects/btrc-master`): Apple M1 Max, 64 GiB, Metal, macOS E40, iOS/Android tooling.
+  - `FRACTAL-NORTH.local` (`192.168.50.67`, socket `/tmp/ssh-cm-fn-22`): NixOS x86_64, NVIDIA GeForce RTX 4090 (driver `615.78.08`, 24 GiB VRAM, CUDA + Vulkan 1.4.351), 62 GiB RAM, 3.8 TB free, `/dev/kvm`, `nix`, `podman`. CUDA execution is available on this host rather than hardware-blocked.
+  - `steam-deck-oled.local` (`192.168.50.52`, socket `/tmp/ssh-cm-sd-22`): NixOS x86_64, AMD RADV Vulkan + Wayland, 14 GiB RAM, 861 GB free, `/dev/kvm`, `nix`.
 
-1. **Write and implement everything first.** Do not run full end-to-end gates (`make test`, `make test-c11`, `make bootstrap`, `nix flake check`, E40) until code is complete for the target scope. Nothing is deferred unless explicitly approved by the owner.
-2. **Pure `btrc` first, thin OS shims only when required.** Write stdlib and compiler code in pure `.btrc` with thin SDK header declarations wherever possible. Use `.c` / `.m` shims only when an OS SDK genuinely requires Objective-C, JNI, COM vtables, Wayland protocol structs, or Win32 UTF-16/OVERLAPPED/BCrypt macros, or in the C11 runtime itself (`src/runtime/`).
-3. **Specific, targeted verification.** Prove each slice with targeted tests covering what changed (strict C11 `-std=c11 -pedantic-errors -Wall -Wextra -Werror`, focused pytest files, `spirv-val`, `ruff check`, `codegen check`).
-4. **Frequent feature audits.** Audit against the design docs and platform matrix; a feature on one platform or one compiler only is not complete.
-5. **Continuous fast-forward merges to persistent `main`.** Never leave finished work only in `/tmp`. Add paths explicitly (never `git add -A`), commit with `commit.gpgsign = false` in clones, fast-forward merge into `~/Projects/btrc-master`, and keep `src/stdlib/btrc.symbols` synced via `python3 -m src.compiler.codegen.main generate`.
-6. **Repository hygiene.** Kill only processes you started by PID; keep >= 80 GB free on `/`; never push or touch GitHub / `~/.cache/btrc/hub.git` / Google Drive until final verification passes.
-7. **End-to-end verification only at the end.** On a quiet machine: E40 presented-frame trials and exception equivalence measurement, then full verification matrix once (`make test`, `make test-c11`, `make bootstrap`, `nix flake check`, lint/format/generated checks), fix and rerun only touched items, push fast-forward over SSH, and close/comment issues #244 to #252.
+## Working rules
 
----
+1. Implement and fix everything before running the full end-to-end verification matrix (`make test`, `make test-c11`, `make bootstrap`, `nix flake check`, E40). Nothing is deferred unless explicitly approved by the owner.
+2. Write stdlib and compiler code in pure `.btrc` with thin SDK headers first. Use `.c` or `.m` shims only where an OS SDK requires Objective-C, JNI, COM vtables, Wayland protocol structs, or Win32 UTF-16/OVERLAPPED/BCrypt macros, or in the C11 runtime under `src/runtime/`.
+3. Keep Python reference compiler and self-hosted `btrcc` at 100% parity, structured IR only (no raw C text in IR gen, no loose behavior functions in `src/compiler/python/`), strict C11 (`-std=c11 -pedantic-errors -Wall -Wextra -Werror`), and `docs/design/compiler-structure.md` exact.
+4. Verify each fix or feature slice with targeted pytest node IDs, strict C11 compiles, `spirv-val`, `ruff`, and `codegen check`. Rerun only what failed or changed.
+5. Add paths explicitly (never `git add -A`), set `commit.gpgsign = false` locally in clones, merge verified slices into local `main` via fast-forward, and keep `src/stdlib/btrc.symbols` synced via `python3 -m src.compiler.codegen.main generate`.
+6. Never touch Google Drive, never `--mirror`/`--prune`/force-push/gc `~/.cache/btrc/hub.git`, kill only processes you started by PID, and keep `oled-black`, `overnight-awake`, and muted audio running on `FRACTAL-NORTH` and `STEAM-DECK-OLED` (pause `oled-black` only during a display test, then restart it).
+7. Run the full verification matrix once after all fixes and features land, fix any remaining issues, rerun only affected checks, push `main` to `origin` and `github` over SSH (with a short timeout if 1Password is locked), and update GitHub issues #244 to #252.
 
-## Commit History Merged on Persistent `main` (`~/Projects/btrc-master`)
+## Verified baseline on `7d5c02f8c`
 
-| Commit | Scope | Summary |
-| --- | --- | --- |
-| `949b6bc76` | GPU round 3 | GPU uniform braces (`gcc -Wmissing-braces`), `GpuVectorMathCpu` Float4 indexing, Linux D-Bus transport fix |
-| `9f623a070` | Exceptions complete | Error-return cleanup, `TerminalPty` / D15 fixes, gate tests (E3, E4, A3, B7, Z4), `GAP-02`/`GAP-03`/`GAP-13` stdlib concurrency & Windows `MappedFile` |
-| `658fcc1f2` | Parity round 4 | +1 managed call-result ownership and optimizer parity fixes |
-| `307691729` | Depth round 2 | Iterative deep-expression parser (`5d66e1de3`), ownership epoch cache, optimizer/exception lowering |
-| `8e41dbe1b` | Feature 1 | Non-generic classes implementing `Iterable` in both compilers |
-| `130baf32f` | Feature 2 | `MPSCQueue`, `ConcurrentQueue`, cross-thread `BackgroundJobExecutor.openShared` / producer |
-| `f88141f72` | Feature 3 | CLDR 46.1.0 plural rules (`Core.Text.Plurals`) and 5-OS `Platform.preferredLanguages()` |
-| `7c3a9ac2e` | Feature 6 | Stage 5 ARC retain/release elision (items a-e) and cold error helpers |
-| `c6cb22f6d` | Feature 4 | Value generics, `FixedArray<T, const int N>`, `SharedMemory` const expressions, `LoraFineTune` const-literal parity |
-| `a242e92fa` | Feature 5 | Runtime GPU stage-chain fusion (`@gpu stage` + `GPUStageChain`) |
-| `8fd3fcfaf` / `74c7f759c` | Slice B1 | `GAP-01` Display API (refresh rate mHz, displayId, `onScreenChanged`, `confirm`, `setCursor`/`setPixelCursor` on all 5 OSes), `GAP-04` EDR headroom (iOS/Win/Android/Wayland), `GAP-22` Win32 `UI.Native.Tray`, `GAP-23` child cursor fixes, `arc_elision.py` indirect-callee guards |
-| `c3d1c97e6` | Slice B2 | `GAP-06` TOML UTF-8 open, `GAP-14` Android `ApplicationDirectories` JNI, `GAP-15` `FileWatcher` Windows `ReadDirectoryChangesW` + Android `LinuxKernel`, `GAP-16` UTF-8 `IO.File`/`savePpm` & `PathTools.isAbsolute` |
-| `c0e5da337` | Slice B3a | `GAP-05` Windows IPC `AF_UNIX`, `GAP-07` Windows CNG + LinuxKernel `AF_ALG` SHA-256, `GAP-08` `windows-msvc` support, `GAP-09` Windows WIC + Android image decoders |
-| `365927038` | Slice N1 | Linux D-Bus `<sys/wait.h>` (`GAP-21` Linux), `pack4x8unorm`/`unpack4x8unorm` across both compilers + all 4 GPU backends + C11 runtime, A6 `@specialize` retry regression, `ImageGridShaders` SPIR-V validation, widened `test_no_wgpu_native.py` (§9.6), dead expected-skip cleanup, `AppKitDisplay.m` MRC+ARC fix, deduplicated `UI/Native` methods, Feature 5 `btrc_gpu.c`/`fake_driver.c` fixes, and converted `Crypto/Hash/{LinuxKernel,Windows}`, `CoreUtf8Open`, and `Win32Socket` to pure `.btrc` + thin headers (removing 4 `.c` files) |
-| `4fd8654f5` | Slice N2 | Removed all 5 raw `#include <...>` lines from `src/compiler/btrc/`, converted all 14 analyzer `exit(1)` ICEs to `throw`, fixed pre-existing `Parser.btrc` build break (`ExpressionFrame`, `openTuple`, `openNew`, `openList`, `openArrowLambda`, `parseArgListInto`, `genericValueParams`) |
+Fast-tier unit sweep (`tests/unit/{python,btrc,lsp,formatter,debug,docgen}/ --fast --compilers=python`, excluding native GUI tests):
+- Result: 701 failed, 11,812 passed, 2,952 skipped, 91 errors across 131 failing files (787 failure/error records saved in `/tmp/agy-fast-failures.jsonl`).
 
----
+Static checks on `7d5c02f8c`:
+- `make NIX= generated-check`: pass.
+- `make NIX= lint`: fail (`stdlib-dependencies` reports 22 errors across 11 targets; `ruff check` reports 1 error in `tests/unit/python/test_arc_elision.py:3`).
+- `make NIX= format-check`: fail (38 `.btrc` files fail `btrc-format check`; 26 `.py` files fail `ruff format --check`).
+- `make NIX= test-boundaries`: fail (runtime metadata diff, stale `test_error_return_switch.py` manifest entries, IR renderer missing `error_entries`/`archive_error_clauses`/`error_effects`).
+- Self-hosted `btrcc` build: fails `make btrcc-test` on a compiler warning at `src/compiler/btrc/analyzer/Types.btrc:316`, fails GCC `-O2 -Werror=format-overflow=` on 7+ `fprintf` sites in `dist/btrcc.c`, and segfaults (`-11`) during transpilation on iOS and Android CI.
 
-## Feature Summary Matrix
+GitHub Actions on `7d5c02f8c`: 8 of 9 workflows failed (only `cache` passed):
+- `CI`: `prepare` (`Types.btrc:316` warning), `gpu-spirv` (same), `gpu-vulkan` (`btrc_gpu_spirv_fuse` undefined), `vm-test` (`btrc: release of non-live managed object` in `Reboot.btrc`), `linux-arm64-bundle` (cross-target native import error), `release` (`btrc_gpu_spirv_fuse` undefined).
+- `macOS`: every lane fails immediately with `SyntaxError` at `.github/ci/toolchain.py:195` (`except OSError, subprocess.TimeoutExpired:` requires Python 3.14, host uses older `/usr/bin/python3`); `gpu-metal` fails on invalid `macos-hosted.json` `fskit-module-sdk` rule.
+- `Windows`: `win32-native-build` fails GCC `-Werror=format-overflow=` in `dist/btrcc.c`; `windows` VSIX test fails on bad relative path in `tests/unit/vscode/runtime_python.test.js:338`.
+- `Windows ARM64 Toolchain`: `tests/targets/windows_toolchain/test_arm64.py:84` expects `return 314;` instead of the cycle-return temporary.
+- `Strict stdlib`: fails `stdlib-dependencies` (4 unlisted OS SDKs + unverified `PluralData.h`).
+- `Host Windows` and `Host iOS`: explicit `-p tests.conftest` causes duplicate plugin registration; `Host iOS / simulator` hits `btrcc` segfault (`-11`).
+- `Host Android`: `Shim.h:82-84` redefines `BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED` three times (87 failures); `target-corpus-build` fails GCC `-Werror=format-overflow=`; emulator hits `btrcc` `-11`.
 
-| Workstream | Code Status | Verification Status | Remaining Work |
-| --- | --- | --- | --- |
-| **Error-return exceptions** | Complete (`9f623a070`) | Gate tests E3/E4/A3/B7/Z4 written; 35 try/catch pass | Final bootstrap fixed point + quiet-machine equivalence measurement |
-| **Deep-expression safety** | Complete + `Parser.btrc` fixed (Slice N2) | 124/124 `src/compiler/btrc/*.btrc` parse clean | Prove 2,000 nested calls & 2,000-long chains in `btrcc` on 8 MiB stack; bootstrap fixed point |
-| **Requested 6 features** | **6 of 6 implemented** | Feature 5 (`test_gpu_stage_fusion`) & Feature 6 (`test_arc_elision`) 6/6 pass + GPU front 18/18 pass | Dual-compiler runtime verification for Features 1-4 on Linux/macOS |
-| **Native GPU (Track C)** | Core complete (`365927038`) | `test_gpu_scalar_bitcasts` (MSL/WGSL/SPIR-V/PTX/C11), `test_gpu_builtin_catalog`, `test_gpu_driver_front` (22/22), `test_no_wgpu_native` (4/4), `ImageGridShaders` `spirv-val` (4/4) all pass | Add §9.7 expected-skip rules across all 6 manifests; Vulkan qualification on NixOS/Deck; Metal `Library.ML` run; iOS simulator & Android emulator compute tests; Windows Vulkan test; E40 Metal trials; CUDA blocked on NVIDIA hardware |
-| **Compiler parity & structure (Track D)** | Core complete (Slice N2: 0 raw `#include`, 0 analyzer `exit(1)`, `Parser.btrc` fixed) | `codegen check` pass; `ruff check` pass; 124/124 `btrcc` files parse | Transpile & C11-compile `BtrccMain.btrc` end-to-end; `btrcc --build-stdlib` / `--stdlib` wiring; corpus parity sweep & `test_module_units.py` triage; `tests/harness/` 23->7 consolidation; non-exported `///` doc comments |
-| **Stdlib on every platform (Track B)** | **Linux/NixOS ready**; 14 of 24 audit gaps implemented | 38/38 stdlib `btrc.toml` valid; `Triangle.btrc` macOS GUI+GPU native build pass; `CoreUtf8Open.h` & `AppKitDisplay.m` strict C11/ObjC pass | Remaining non-Linux gaps (`GAP-10`, `GAP-11`, `GAP-12`, `GAP-17`, `GAP-18`, `GAP-19`, `GAP-20`, `GAP-21` Windows COM/Callback) + cross-OS runtime tests |
+## P0: critical crashes, compiler builds, and CI unblockers
 
----
+1. ARC elision soundness and `+1` ownership crashes (~260+ unit failures, `vm-test`, ASan/UBSan `0xbebebebebebebebe` misaligned header, SEGV in `__btrc_arc_release`, heap-use-after-free in `__btrc_arc_release_acyclic`, `btrc: untyped managed release`, `btrc: release of non-live managed object`):
+   - `src/compiler/python/ir/optimization/arc_elision.py:339` and `src/compiler/btrc/ir/optimization/ArcElision.btrc:228` allow eliding pins for reassigned `params`, globals, and sub-expression temporaries that may be released before the call finishes.
+   - `_strip_elided_slot_cleanups` (`arc_elision.py:404-467`, `ArcElision.btrc:252-305`) misses `IRSwitch`, `IRDoWhile`, `IRLabel`, `IRExprStmt`, and nested `IRStmtExpr` inside decl/assign/call/return expressions.
+   - `_matches_retaining_getter` (`arc_elision.py:500-513`) only inspects top-level statements and `_rewrite_borrowed_getter_calls:570` hardcodes field `"data"`.
+   - `arc_elision.py:265` has a malformed nested callee check.
+   - `ArcElision.btrc` omits local parameter alias elision (item e) and borrowed getter specialization (item c).
+   - Investigate the `btrcc` `-11` segfault seen on iOS/Android CI alongside ARC elision and `parity/round4` (`658fcc1f2`).
+2. GCC `-O2 -Werror=format-overflow=` on `dist/btrcc.c`:
+   - Call lowering emits `__btrc_string_retain(__btrc_call_operand_N)` on `string` arguments (including string literals and parameters) before `fprintf`. GCC `-O2` inlines `if (!s) return;`, splits the CFG on `s == NULL`, and flags `fprintf("%s", s)`. Avoid emitting redundant null-branching retains on non-null string literals and borrowed/variadic C `fprintf` arguments, or ensure the value passed to C variadics does not carry a dead null branch.
+3. `src/compiler/btrc/analyzer/Types.btrc:316` compiler warning:
+   - Fix nullable assignment `arg.genericValue = null;` so `btrcc` transpiles warning-free and unblocks `make btrcc-test` and `test_bootstrap.py`.
+4. `src/stdlib/UI/Native/Shim/Shim.h:82-84` duplicate enum:
+   - Remove the two duplicate `BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED` enumerators left by duplicate commits `8fd3fcfaf` and `74c7f759c`.
+5. `src/runtime/gpu/btrc_gpu_spirv_fuse.c` unlinked (60 failures in `test_gpu_vulkan_driver.py` and `test_gpu_vulkan_metal_parity.py`, plus `CI / gpu-vulkan` and `release`):
+   - Add `btrc_gpu_spirv_fuse.c` to `Makefile`, `flake.nix`, and `tests/harness/gpu.py` (and resolve `test_gpu_spirv_parity.py` 19 failures).
+6. `Core/Text/Plurals.{btrc,c}`, `PluralData.h`, and `tests/stdlib-dependencies.toml` (25+ failures + `make lint` + `Strict stdlib`):
+   - Keep `Core` free of C sources and `CoreFoundation` link leaks (implement CLDR plural rule evaluation in pure `.btrc` using generated data or keep `Plurals` under an explicit module/manifest contract that satisfies `test_apple_encoded_image_decoder_runtime.py`, `test_crypto_runtime.py`, `test_target_provider_matrix.py`, `test_gpu_ir.py`, and `test_stdlib_dependencies.py`).
+   - Register `libjnigraphics.so`, `wincodec.h`, `afunix.h`, and `dxgi.dll` in `tests/stdlib-dependencies.toml` and fix `PluralData.h` standards verification.
+7. `Core/Bytes/Bytes.btrc` missing `Float` import and archive version mismatch (28+ failures):
+   - Add the missing `Float` import in `src/stdlib/Core/Bytes/Bytes.btrc` (resolves `test_arc_archive_cross_tu_runtime.py`, `test_target_cache_identity.py`, `test_stdlib_archive.py`, `test_package_archive.py`) and align stdlib archive version handling in `test_cache_invalidation.py` and `test_publication_durability.py`.
+8. `NativeThreads.h:50` strict C11 and concurrency package contract (14 failures):
+   - Fix `sysconf(_SC_NPROCESSORS_ONLN)` under strict `-std=c11 -pedantic-errors` on macOS (`test_background_jobs_runtime.py`) and fix Windows concurrency package errors (`test_parallel_pool_contract.py`).
+9. Cross-target `NativeSHA256` and `linux-arm64-bundle` (32 errors in `test_native_digest.py` + CI failure):
+   - Keep `Crypto/Hash/{LinuxKernel,Windows}` cross-compilable when `BTRC_NATIVE_TARGET` does not match the host (do not require host-matching `[[native.bindings]]` headers during cross-target transpilation).
+10. macOS Objective-C compilation under Nix `gcc` (25+ failures across `test_ml_*`, `test_gpu_blas.py`, `test_local_application_channel_runtime.py`, `test_usb_runtime.py`, `test_tls_security_hardening.py`, `test_native_fskit.py`, `test_network_runtime.py`):
+    - Ensure `src/runtime/link_plan/native_plan.py` selects clang (never Nix `gcc-wrapper`) for Objective-C `.m` units on macOS.
+11. Windows daemon supervisor DLL policy (`test_windows_daemon_policy.py`, 2 failures):
+    - Prevent `ole32.dll` from leaking into the Windows daemon supervisor link plan.
+12. D15 and guarded call ICEs (23+ failures in `test_native_com_interfaces.py`, `test_native_com_windows.py`, `test_codegen_broad.py`, `test_codegen_features.py`, `test_codegen_more.py`, `test_codegen_casts_arc.py`):
+    - Fix guarded call result handling for COM interfaces and untyped indirect/callback-capable calls in both compilers.
+13. GitHub Actions CI infrastructure fixes:
+    - `.github/ci/toolchain.py:195`: change `except OSError, subprocess.TimeoutExpired:` to `except (OSError, subprocess.TimeoutExpired):`.
+    - `.github/ci/expected-skips/macos-hosted.json`: fix `fskit-module-sdk` rule category (`missing-sdk`) so `test_skip_ledger.py` (14) and `test_gui_shards.py` (4) pass.
+    - `.github/workflows/host-windows.yml:48` and `host-ios.yml:224`: remove duplicate `-p tests.conftest`.
+    - `tests/unit/vscode/runtime_python.test.js:338`: fix relative path to `src/devex/vscode/...`.
+    - `tests/targets/windows_toolchain/test_arm64.py:84`: accept the cycle-return C output form.
 
-## Detailed Milestones & Remaining Tasks
+## P1: unit tests, compiler structure, docs, and formatting
 
-### 1. NixOS Usability Status (Linux x86_64 / Wayland / Vulkan)
-**Ready for use on NixOS after merging Slice N2:**
-- [x] Linux D-Bus `<sys/wait.h>` fix (`src/stdlib/Interop/DBus/Linux/Socket.h`).
-- [x] Linux kernel `AF_ALG` SHA-256 in pure `.btrc` + thin `AfAlg.h` with automatic pure-`btrc` `SHA256` fallback.
-- [x] Wayland Display API (`refreshRateMillihertz`, `displayId`, `onScreenChanged`, `confirm`, `setCursor`/`setPixelCursor`, `wp_color_manager_v1` EDR headroom, `ShimWindow`/`ShimView` deduplicated).
-- [x] `pack4x8unorm` & `unpack4x8unorm` across Python + self-hosted compilers, SPIR-V (`GLSL.PackUnorm4x8`/`UnpackUnorm4x8`), WGSL, MSL, PTX, and C11 CPU runtime.
-- [x] `ImageGridShaders.btrc` validated cleanly by `spirv-val --target-env vulkan1.2`.
-- [x] `src/compiler/btrc/` cleaned to 0 raw `#include` directives, 0 analyzer `exit(1)` ICEs, and `Parser.btrc` compile break fixed.
-- [x] `src/stdlib/btrc.toml`, `src/stdlib/README.md`, `src/devex/docgen/DocModel.btrc`, and `src/stdlib/btrc.symbols` synced and validated (`codegen check` rc=0, 38/38 manifests valid).
-- [x] Slice N2 (`4fd8654f5`) merged into `~/Projects/btrc-master`.
-- [ ] Build native `bin/btrcc` on NixOS (`make NIX= btrcc`).
-- [ ] Run Vulkan / Wayland GPU & ML checks on NixOS (see NixOS verification commands below).
+1. Compiler architecture and inventory contracts (~27 failures):
+   - Move the 14 loose functions in `src/compiler/python/analyzer/value_generics.py` and 5 loose functions in `src/compiler/python/ir/optimization/arc_elision.py` onto their owning classes.
+   - Update `docs/design/compiler-structure.md` (121 Python files, 124 btrc files, or fold helpers cleanly so inventories match `test_python_compiler_structure.py`, `test_analyzer_architecture.py`, `test_lowering_architecture.py`, `test_compiler_structure_contract.py`, `test_generated_source_gate.py`, and `test_perf_tool.py`).
+   - Fix `GpuAnalyzer` constructor dependencies, `GpuLowerer._zero_field` (`test_record_member_owner_contract.py`), `test_ast_structure_contract.py`, `test_comma_expr_kind_coverage_contract.py`, `test_jump_dispatch_coverage.py`, `test_jump_validation_records.py`, `test_callable_boundary_owner_contract.py`, `test_immediate_lambda_call_contract.py`, `test_c2_ir_shape.py`, `test_ir_type_schema.py`, `test_lvalue_update_contract.py`, and `test_compiler_api.py`.
+2. Stale `@gpu` syntax tests (76 failures across 14 files: `test_analyzer.py` 52, `test_codegen_features.py` 7, `test_codegen_comprehensive.py` 2, `test_codegen_deep2.py` 2, `test_generated_symbol_calls.py` 2, `test_reserved_identifier_names.py` 2, `test_strict_c_semantic_boundaries.py` 2, plus 7 single-failure files):
+   - Update bare `@gpu` in test fixtures to `@gpu compute`.
+3. GPU emitter, builtin, and grammar test updates:
+   - Fix `SIGNATURE` regex in `tests/unit/python/test_gpu_cpu_builtins.py` (`const char*` in `__btrc_gpu_require_element_size`).
+   - Update `test_gpu_grammar.py`, `test_msl_emitter.py`, `test_ptx_emitter.py`, `test_wgsl_emitter.py`, `test_wgsl_target_retained.py`, `test_textmate_grammar.py` (`stage` keyword), and `test_runtime_helper_registry.py`.
+4. Boundary manifest, renderers, and parity manifest:
+   - Remove stale `test_error_return_switch.py` references from `tests/fixtures/compiler_boundaries/manifest.toml`, update IR boundary renderer for error fields, and re-verify `make NIX= test-boundaries`.
+   - Sort and deduplicate `tests/fixtures/c_output_parity/identical.txt` (`test_c_output_parity.py`).
+5. Remaining targeted unit regressions:
+   - `test_arc_whitebox.py` (retired `cleanup_destroy_symbol`), `test_module_units.py` (16) and `test_module_unit_staleness.py` (2), `test_ir_declarations.py` (11), `test_corpus_files.py` (move `GpuStageChain*.expected.stdout` to `tests/corpus/gpu/expected/*.stdout`), `test_build_safety.py` (3), `test_hosted_abi_platform_names.py`, `test_lexer_corpus_parity.py`, `test_bootstrap_harness.py`, `test_subprocess_timeouts.py`, `test_stdlib_process_security.py`, `test_emitted_units.py`, `test_collection_cycle_visitors.py`, `test_macos_gui_coordination.py`, `test_printf_portability.py`, `test_android_host_versions.py`, `test_bluetooth_runtime.py` (skip when `ANDROID_NDK_HOME` is absent), `test_native_plan_builder.py`, `test_native_import_semantics.py`, `test_c_warning_contracts.py`, `test_error_return_codegen_contracts.py`.
+6. Lockfiles, docs, LSP catalog, and formatting:
+   - Refresh stale `btrc.lock` files (`src/stdlib/btrc.lock`, `src/stdlib/ML/btrc.lock`, `tests/native/**/btrc.lock`) so `test_stdlib_manifests_validate.py` and `test_native_packages.py` pass without dirtying the tree.
+   - Fix `DeclExtractor.btrc` `>` bug (`mapTo`), add missing `///` docs on new stdlib files (`FixedArray.btrc`, `WindowsTray.btrc`, `MPSCQueue`, `ConcurrentQueue`, `Plurals`, `PlatformLocale`), and regenerate `src/devex/lsp/catalog/generated.py` so `test_btrcdoc.py` and `test_catalog_documentation.py` pass.
+   - Format all 38 `.btrc` files (`btrc-format`) and 26 `.py` files (`ruff format`), and fix `I001` in `tests/unit/python/test_arc_elision.py:3`.
 
-### 2. Remaining Track B — Non-Linux Stdlib Platform Gaps (`reviews/audit-stdlib-platforms.md`)
-All completed gaps: `GAP-01`, `GAP-02`, `GAP-03`, `GAP-04`, `GAP-05`, `GAP-06`, `GAP-07`, `GAP-08` (partial: Crypto/Daemon/ProcessHost/win_compat), `GAP-09`, `GAP-13`, `GAP-14`, `GAP-15`, `GAP-16`, `GAP-21` (Linux D-Bus), `GAP-22`, `GAP-23`.
+## P2: complete partial features and remaining language, stdlib, GPU, and DevEx scope
 
-Remaining gaps (primarily Windows, iOS, macOS, Android):
-- [ ] **GAP-10 (`Net.TLS`):** Implement non-Linux `TLSClientStream` / `TLSServerStream` bindings and OS root trust-store loaders (macOS/iOS Security.framework, Windows CryptoAPI/SChannel, Android system certs); keep logic in pure `.btrc` with thin OS headers.
-- [ ] **GAP-11 (`Net.HTTP`):** iOS system proxy lookup (`CFNetworkCopySystemProxySettings`), `Network.framework` transport alignment, and `#undef dispatch_once` UBSan guard.
-- [ ] **GAP-12 (`Net.Sockets`):** Windows `TCP_MAXRT`, `TCP_KEEPCNT`, and `WSAEventSelect` poll/readiness fidelity.
-- [ ] **GAP-17 (`System.Platform`):** Windows `Platform.hostname()` via `GetComputerNameExW`.
-- [ ] **GAP-18 (`System.Process`):** Windows `findExecutable`, `PipeProcess`, and `BackgroundProcess`; Android `/system/bin/sh` shell path.
-- [ ] **GAP-19 (`System.Terminal`):** Windows ConPTY (`CreatePseudoConsole`) and Android `openpty` for `PTYProcess`.
-- [ ] **GAP-20 (`Hardware.Bluetooth` / `USB`):** macOS `btrcMacClassicError`, Windows `Pairable`, Apple `RunLoop.m` UBSan guard, `USBHost.btrc` `@platform` annotations.
-- [ ] **GAP-21 (`Interop` Windows half):** Windows MSVC `SRWLOCK` / `GetCurrentThreadId` in `Interop.Callback` and `Interop.COM`.
+### Language and compiler features (both compilers at 100% parity)
 
-### 3. Remaining Track C — GPU Qualification, Skips & Target Tests (`reviews/audit-gpu.md`)
-Completed in Slice N1: `pack4x8unorm`/`unpack4x8unorm`, A6 `@specialize` retry regression, `ImageGridShaders` SPIR-V validation, widened `test_no_wgpu_native.py` (§9.6), removed 2 dead skip rules in `macos.json`/`macos-hosted.json`, fixed Feature 5 `btrc_gpu.c`/`fake_driver.c`.
+- [ ] Value generics `btrcc` lowering parity: port `ir/lowering/{classes,generics,storage,statements}` and `analyzer/{statements,expressions,value_generics}` behavior to `src/compiler/btrc/` so `FixedArray<T, const int N>`, `SharedMemory` const expressions, and `LoraFineTune` compile identically in both compilers.
+- [ ] Full compile-time ARC optimization suite (README claim):
+  - [ ] Borrowed parameter inference and sound retain/release elision (items a to e) in both compilers.
+  - [ ] Escape-analysis stack promotion for non-escaping managed allocations (both compilers, strict C11).
+  - [ ] Non-atomic refcount operations for proven thread-local objects (both compilers + C11 runtime).
+- [ ] `Library.Scripting` (README claim): sandboxed bytecode VM / interpreter for btrc expressions and scripts with JSON-configured capability permissions (filesystem, network, process, environment, memory/instruction limits) for safe user plugins, in pure `.btrc` with full unit and sandbox escape tests.
+- [ ] Web target `wasm32-web` (README claim): target definition in `src/language/targets.toml` and `src/language/hosted_abi.toml`, Emscripten toolchain wiring, browser DOM UI provider, and WebGPU/WGSL shader hookup with tests.
+- [ ] Runtime GPU stage-chain fusion (`@gpu stage` + `GPUStageChain`): verify dual-compiler emission and execution across CPU, Metal, Vulkan, CUDA, and WGSL.
 
-Remaining:
-- [ ] **Expected-skip §9.7 rules:** Add explicit rules across `.github/ci/expected-skips/{macos,macos-hosted,linux,linux-hosted,linux-devcontainer,windows}.json` for `requires an NVIDIA GPU with libcuda`, `requires libnccl and two NVIDIA GPUs`, `requires a Metal device`, `requires Xcode's metal compiler (xcrun metal)`, `requires a Vulkan loader and device`, `requires a Wayland compositor`, `requires a GPU device`, and `requires spirv-val`; verify with `pytest tests/unit/python/test_skip_ledger.py`.
-- [ ] **Stale WebGPU doc cleanup:** Fold A1-A6 and mark 3F done in `docs/design/gpu-native.md`; remove stale `wgpu` mentions in `docs/design/{native-interop,stdlib-dependencies-handoff,platform-parity,platform-target-contract,platform-toolchain-matrix,native-ui-surfaces-and-hosts}.md`, `docs/design/native-ui-shells/windows.md`, and `tests/targets/windows_toolchain/README.md`.
-- [ ] **Vulkan render-pass draw ordering:** Document subpass draw ordering in `docs/design/gpu-native.md` §5.4 or add a subpass self-dependency in `VulkanDriver.c`.
-- [ ] **GPU backend execution evidence:**
-  - [ ] Linux/NixOS (or Steam Deck RADV): Vulkan compute + render + Wayland surface (`test_gpu_vulkan_surface.py`, `test_gpu_spirv_validation.py`, `Library.ML` on Vulkan).
-  - [ ] macOS M1 Max: Metal `Library.ML` parity/gradients/training (`test_ml_numerical_parity.py`, `test_ml_gradients.py`, `test_ml_training.py`), `test_gpu_vulkan_metal_parity.py` (MoltenVK), and E40 presented-frame trials (quiet machine).
-  - [ ] iOS simulator compute test (`tests/targets/ios/compute.py`), Android emulator Vulkan compute test, Windows Vulkan probe.
-  - [ ] **Hardware-blocked:** NVIDIA CUDA execution (`cuModuleLoadDataEx`, cuBLAS, NCCL two-GPU) — no NVIDIA GPU available locally; record honestly in issue comments.
+### Stdlib platform coverage (Track B)
 
-### 4. Remaining Track D — Compiler Polish & Plan Conformance (`reviews/audit-plan-checkpoints.md`)
-Completed in Slice N2: 0 raw `#include` in `src/compiler/btrc/`, 0 `exit(1)` in `src/compiler/btrc/analyzer/`, `Parser.btrc` build break fixed.
+Completed code (needs real automated tests for Slices B1, B2, and B3a): `GAP-01`..`GAP-09`, `GAP-13`..`GAP-16`, `GAP-21` (Linux D-Bus), `GAP-22`, `GAP-23`.
 
-Remaining:
-- [ ] **`btrcc` stdlib archive CLI parity:** Wire `--build-stdlib` and `--stdlib` in `src/compiler/btrc/cli/Driver.btrc` / `application/` mirroring `src/compiler/python/cli/compiler.py`.
-- [ ] **Corpus parity & module units:** Re-sweep the full corpus for byte-exact C parity between Python and `btrcc`; triage `test_module_units.py`; finish remaining focused tests in `test_error_return_switch.py` (retire/port setjmp-era tests) and `test_corpus_strict_imports.py`.
-- [ ] **Plan conformance cleanups:**
-  - [ ] Consolidate `tests/harness/` (23 modules -> 7 planned modules).
-  - [ ] Move C `assert(` in 41 corpus files and `tests/native` / `tests/unit/btrc` fixtures to `Library.Testing.Expect`.
-  - [ ] Add `///` / `//!` doc comments on non-exported stdlib declarations, `src/compiler/btrc/`, and `src/runtime/`; audit `Core` raw `#include`/`extern` and `*Outcome` types.
+Remaining gaps:
+- [ ] Real Wayland EDR headroom in `src/stdlib/UI/Native/Linux/Wayland/Window.c`: attach a real `wp_color_manager_v1` / `wp_image_description_info_v1` listener instead of `NULL` and populate `out->maxLuminance` and `w->edrHeadroom`.
+- [ ] Real unit/runtime tests for Slices B1, B2, and B3a (Display API, EDR, Win32 Tray, UTF-8 TOML/IO/FileWatcher, Android `ApplicationDirectories`, Windows `AF_UNIX`, CNG/AF_ALG SHA-256, WIC/Android image decoders).
+- [ ] `GAP-10` (`Net.TLS`): non-Linux `TLSClientStream`/`TLSServerStream` bindings and OS root trust-store loaders (macOS/iOS Security.framework, Windows CryptoAPI/SChannel, Android system certs).
+- [ ] `GAP-11` (`Net.HTTP`): iOS system proxy lookup (`CFNetworkCopySystemProxySettings`), `Network.framework` transport alignment, `#undef dispatch_once` UBSan guard.
+- [ ] `GAP-12` (`Net.Sockets`): Windows `TCP_MAXRT`, `TCP_KEEPCNT`, `WSAEventSelect` readiness fidelity.
+- [ ] `GAP-17` (`System.Platform`): Windows `Platform.hostname()` via `GetComputerNameExW`.
+- [ ] `GAP-18` (`System.Process`): Windows `findExecutable`, `PipeProcess`, `BackgroundProcess`; Android `/system/bin/sh`.
+- [ ] `GAP-19` (`System.Terminal`): Windows ConPTY (`CreatePseudoConsole`) and Android `openpty` for `PTYProcess`.
+- [ ] `GAP-20` (`Hardware.Bluetooth` / `USB`): macOS `btrcMacClassicError`, Windows `Pairable`, Apple `RunLoop.m` UBSan guard, `USBHost.btrc` `@platform` annotations.
+- [ ] `GAP-21` (`Interop` Windows half): Windows MSVC `SRWLOCK` / `GetCurrentThreadId` in `Interop.Callback` and `Interop.COM`.
 
-### 5. Final Verification & Landing (Run Only When Ready to Publish)
-- [ ] E40 presented-frame trials on Metal (quiet macOS machine).
-- [ ] Exception equivalence measurement & benchmark baseline (quiet machine).
-- [ ] `make NIX= test` (macOS + NixOS/Linux).
-- [ ] `make NIX= test-c11` (both compilers, gcc + clang, `-O0` and `-O2`).
-- [ ] `make NIX= bootstrap` (stage-2 == stage-3 fixed point on ordinary 8 MiB stack, alone on machine).
-- [ ] `nix flake check`.
-- [ ] `make NIX= lint format-check generated-check` + repository hygiene check.
-- [ ] Fast-forward push `main` to GitHub (`git push github main`) and local hub (`git push origin main`) over SSH.
-- [ ] Close or comment GitHub issues #244 to #252 with verified evidence and hardware-blocked CUDA note.
+### GPU qualification and docs (Track C)
 
----
+- [ ] Expected-skip §9.7 rules across all 6 manifests under `.github/ci/expected-skips/`.
+- [ ] Clean up stale `wgpu` references across `docs/design/*.md`, `docs/design/native-ui-shells/windows.md`, and `tests/targets/windows_toolchain/README.md`; mark 3F done and fold A1 to A6 in `docs/design/gpu-native.md`.
+- [ ] Vulkan render-pass draw ordering: document subpass draw ordering in `docs/design/gpu-native.md` §5.4 or add a subpass self-dependency in `VulkanDriver.c`.
+- [ ] Live GPU execution evidence:
+  - [ ] macOS M1 Max: Metal `Library.ML` parity/gradients/training, `test_gpu_vulkan_metal_parity.py` (MoltenVK), E40 presented-frame trials.
+  - [ ] `FRACTAL-NORTH` (RTX 4090): CUDA compute (`cuModuleLoadDataEx`), cuBLAS, `Library.ML` on CUDA and Vulkan, SPIR-V validation, Wayland surface.
+  - [ ] `STEAM-DECK-OLED` (AMD RADV): Vulkan compute/render/Wayland surface and `Library.ML` on RADV.
+  - [ ] iOS simulator compute (`tests/targets/ios/compute.py`), Android emulator Vulkan compute (if installed), Windows Vulkan cross-probe.
 
-## Verified Test Evidence (Recorded on Persistent `main` + Slice N2)
+### Compiler polish and plan conformance (Track D)
 
-| Check | Result | Commit |
-| --- | --- | --- |
-| `pytest tests/unit/python/test_gpu_scalar_bitcasts.py` (incl. `pack4x8unorm`/`unpack4x8unorm` on MSL, WGSL, SPIR-V `spirv-val`, live PTX interpreter, strict C11 CPU run) | **3/3 passed** | `365927038` |
-| `pytest tests/unit/python/test_gpu_builtin_catalog.py` | **1/1 passed** | `365927038` |
-| `pytest tests/unit/python/test_gpu_driver_front.py` (incl. A6 `@specialize` retry regression in `front_render.c` + Feature 5 driver table & prototype checks) | **18/18 passed** | `365927038` |
-| `pytest tests/unit/python/test_no_wgpu_native.py` (incl. §9.6 `stdlib-dependencies.toml`, widened `src/` scan, and full native macOS `Triangle.btrc` GUI+GPU build & `otool -L`) | **4/4 passed** | `365927038` |
-| `spirv-val --target-env vulkan1.2` on `tests/fixtures/gpu/ImageGridShaders.btrc` | **4/4 payloads valid** | `365927038` |
-| `python3 -m src.compiler.codegen.main check` | **exit 0 (in sync)** | `365927038` |
-| `ruff check` on all modified Python compiler & test files | **All checks passed** | `365927038` |
-| All 38 stdlib `btrc.toml` manifests + pure-btrc `Crypto/Hash/{LinuxKernel,Windows}` parse + `CoreUtf8Open.h` strict C11 + `AppKitDisplay.m` strict MRC & ARC | **100% pass** | `365927038` |
-| All 124 `src/compiler/btrc/*.btrc` parsed; 0 raw `#include` in `src/compiler/btrc/`; 0 `exit(1)` in `src/compiler/btrc/analyzer/` | **124/124 pass** | `4fd8654f5` |
-| `pytest tests/unit/python/test_gpu_stage_fusion.py tests/unit/python/test_arc_elision.py` | **6/6 passed** | `4fd8654f5` |
+- [ ] Wire `--build-stdlib` and `--stdlib` in `src/compiler/btrc/cli/Driver.btrc` and `application/`.
+- [ ] 100% corpus C-output parity between Python and `btrcc`, expanding `tests/fixtures/c_output_parity/identical.txt` from 800 to the full corpus.
+- [ ] Prove 2,000 nested calls and 2,000-long expression chains in `btrcc` on an ordinary 8 MiB stack.
+- [ ] Consolidate `tests/harness/` (23 modules to 7 planned modules).
+- [ ] Replace C `assert(` with `Library.Testing.Expect` in corpus, `tests/native`, and `tests/unit/btrc` fixtures.
+- [ ] Add `///` and `//!` docs on non-exported stdlib declarations, `src/compiler/btrc/`, and `src/runtime/`; wire `btrcdoc` wiki guide gluing; replace stale root `AGENTS.md` with `docs/compiler/AGENTS.draft.md` (and sync `README.md:202-216` `Highway3DProjectionOutcome` if retired).
 
----
+## P3: final verification matrix and landing
 
-## Quick Start & Verification Commands for Your NixOS Machine
+Run only after P0, P1, and P2 are complete and audited:
+- [ ] Quiet-machine E40 presented-frame trials on Metal (Mac) and exception equivalence measurement + benchmark baseline.
+- [ ] `make NIX= lint format-check generated-check docs` on Mac and `FRACTAL-NORTH`.
+- [ ] `make NIX= test` on Mac and `FRACTAL-NORTH`.
+- [ ] `make NIX= test-c11` (both compilers, gcc and clang, `-O0` and `-O2`).
+- [ ] `make NIX= bootstrap` (stage 2 == stage 3 fixed point on ordinary 8 MiB stack, alone on machine).
+- [ ] `nix flake check` (including Linux `vm-test` on `FRACTAL-NORTH`).
+- [ ] Live CUDA + Vulkan + `Library.ML` verification on `FRACTAL-NORTH` RTX 4090 and RADV Vulkan + Wayland verification on `STEAM-DECK-OLED`.
+- [ ] Fast-forward push `main` to `origin` and `github` over SSH (with short timeout so a locked 1Password agent never hangs), and close or comment on GitHub issues #244 to #251.
 
-Once `~/Projects/btrc-master` is synced to your NixOS machine:
+## P4: downstream migration
 
-```bash
-# 1. Enter the Nix dev shell
-nix develop
-
-# 2. Build the self-hosted compiler (native Linux x86_64)
-make NIX= btrcc
-
-# 3. Run fast NixOS smoke checks (compiler, GPU SPIR-V, Vulkan, Wayland, ML, ARC elision, stage fusion)
-python3 -m pytest -q \
-  tests/unit/python/test_gpu_scalar_bitcasts.py \
-  tests/unit/python/test_gpu_builtin_catalog.py \
-  tests/unit/python/test_gpu_driver_front.py \
-  tests/unit/python/test_gpu_spirv_validation.py \
-  tests/unit/python/test_gpu_stage_fusion.py \
-  tests/unit/python/test_arc_elision.py \
-  tests/unit/python/test_no_wgpu_native.py
-
-# 4. Run live Linux Vulkan + Wayland + ML GPU checks (on a NixOS Wayland desktop with Vulkan ICD)
-python3 -m pytest -q \
-  tests/unit/python/test_gpu_vulkan_surface.py \
-  tests/unit/python/test_ml_numerical_parity.py
-
-# 5. When ready for the full Linux verification matrix
-make NIX= lint format-check generated-check
-make NIX= test-c11
-make NIX= bootstrap
-nix flake check
-```
+After `btrc` passes P3:
+- [ ] Migrate `nixos` (including `nixosctl` and flake inputs `steam-cli`, `drive`, `immutability`, `vpn`, `deckpad`, `proton-sge`) using `python3 -m src.devex.migrate` plus manual fixes; verify end-to-end builds, `nixosctl`, and `vmTests` / `nix flake check` on `FRACTAL-NORTH`.
+- [ ] Update and verify builds and tests for `photo-editor` (`~/Projects/photo-editor`, never Google Drive), `semu`, `svm`, `btrsmith`, `schiffy.io`, `drive`, `nixosctl`, and `steam-cli`.
+- [ ] Leave clean local commits on every repository (push only if SSH agent is unlocked and checks pass) and update issue #252.
