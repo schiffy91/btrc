@@ -1,0 +1,768 @@
+//! Tagged runtime values for the embedded btrc scripting virtual machine.
+//!
+//! `ScriptValue` represents every value that moves through the bytecode stack,
+//! script variables, host callbacks and JSON interchange: null, boolean, 64-bit
+//! integer, 64-bit floating-point number, string, array, object and function.
+//!
+//! @example
+//!     import Library.Scripting.ScriptValue;
+//!
+//!     ScriptValue obj = ScriptValue.makeObject();
+//!     obj.objectSet("name", ScriptValue.makeString("btrc"));
+//!     obj.objectSet("count", ScriptValue.makeInt(3LL));
+//!     if (obj.objectGet("name").asString() != "btrc") { return 1; }
+//!     if (obj.objectGet("count").asInt() != 3LL) { return 1; }
+//!     ScriptValue roundTrip = ScriptValue.fromJson(obj.toJson());
+//!     if (!roundTrip.equals(obj)) { return 1; }
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
+import Library.Core.Math;
+import Library.Core.Text.StringBuilder;
+
+/// Discriminant tag for a `ScriptValue`.
+enum ScriptValueKind {
+	/// The `null` value.
+	SCRIPT_NULL = 0,
+	/// A boolean (`true` or `false`).
+	SCRIPT_BOOL = 1,
+	/// A signed 64-bit integer.
+	SCRIPT_INT = 2,
+	/// A double-precision floating-point number.
+	SCRIPT_FLOAT = 3,
+	/// A UTF-8 string.
+	SCRIPT_STRING = 4,
+	/// An ordered mutable array of script values.
+	SCRIPT_ARRAY = 5,
+	/// A string-keyed mutable object preserving insertion order.
+	SCRIPT_OBJECT = 6,
+	/// A compiled script function, closure, or registered host function.
+	SCRIPT_FUNCTION = 7
+};
+
+/// A dynamically typed runtime value manipulated by the scripting VM.
+///
+/// Construct values with the static factories (`makeNull`, `makeBool`,
+/// `makeInt`, `makeFloat`, `makeString`, `makeArray`, `makeObject`,
+/// `makeFunction`, `makeClosure`) or decode JSON with `fromJson`. Arrays and
+/// objects are reference types: sharing a value shares its elements or members.
+///
+/// @see ScriptValueKind
+class ScriptValue {
+	private ScriptValueKind tag;
+	private bool boolVal;
+	private int64_t intVal;
+	private double floatVal;
+	private string strVal;
+	private Array<ScriptValue?> arrData;
+	private int arrLen;
+	private Map<string, ScriptValue> objMap;
+	private Vector<string> objKeys;
+	private string fnName;
+	private int fnChunkId;
+	private int fnIndex;
+	private int fnArity;
+	private bool fnIsHost;
+	private Map<string, ScriptValue>? fnCaptures;
+
+	/// Creates a null script value.
+	public ScriptValue() {
+		self.tag = SCRIPT_NULL;
+		self.boolVal = false;
+		self.intVal = (int64_t)0;
+		self.floatVal = 0.0;
+		self.strVal = "";
+		self.arrData = Array(0);
+		self.arrLen = 0;
+		self.objMap = {};
+		self.objKeys = [];
+		self.fnName = "";
+		self.fnChunkId = -1;
+		self.fnIndex = -1;
+		self.fnArity = 0;
+		self.fnIsHost = false;
+		self.fnCaptures = null;
+	}
+
+	/// Creates a `null` script value.
+	///
+	/// @returns a value whose kind is `SCRIPT_NULL`
+	class ScriptValue makeNull() { return ScriptValue(); }
+
+	/// Creates a boolean script value.
+	///
+	/// @param value the boolean payload
+	/// @returns a value whose kind is `SCRIPT_BOOL`
+	class ScriptValue makeBool(bool value) {
+		var result = ScriptValue();
+		result.tag = SCRIPT_BOOL;
+		result.boolVal = value;
+		return result;
+	}
+
+	/// Creates a 64-bit integer script value.
+	///
+	/// @param value the signed 64-bit integer payload
+	/// @returns a value whose kind is `SCRIPT_INT`
+	class ScriptValue makeInt(int64_t value) {
+		var result = ScriptValue();
+		result.tag = SCRIPT_INT;
+		result.intVal = value;
+		return result;
+	}
+
+	/// Creates a floating-point script value.
+	///
+	/// @param value the double-precision payload
+	/// @returns a value whose kind is `SCRIPT_FLOAT`
+	class ScriptValue makeFloat(double value) {
+		var result = ScriptValue();
+		result.tag = SCRIPT_FLOAT;
+		result.floatVal = value;
+		return result;
+	}
+
+	/// Creates a string script value.
+	///
+	/// @param value the string payload; null stores ""
+	/// @returns a value whose kind is `SCRIPT_STRING`
+	class ScriptValue makeString(string value) {
+		var result = ScriptValue();
+		result.tag = SCRIPT_STRING;
+		result.strVal = value == null ? "" : value;
+		return result;
+	}
+
+	/// Creates an empty mutable array script value.
+	///
+	/// @returns a value whose kind is `SCRIPT_ARRAY`
+	class ScriptValue makeArray() {
+		var result = ScriptValue();
+		result.tag = SCRIPT_ARRAY;
+		return result;
+	}
+
+	/// Creates a mutable array script value copied from `items`.
+	///
+	/// @param items initial elements in order
+	/// @returns a value whose kind is `SCRIPT_ARRAY`
+	class ScriptValue fromArray(Vector<ScriptValue> items) {
+		var result = ScriptValue.makeArray();
+		if (items != null) {
+			for (int i = 0; i < items.length; i++) {
+				result.arrayPush(items.get(i));
+			}
+		}
+		return result;
+	}
+
+	/// Creates an empty mutable object script value.
+	///
+	/// @returns a value whose kind is `SCRIPT_OBJECT`
+	class ScriptValue makeObject() {
+		var result = ScriptValue();
+		result.tag = SCRIPT_OBJECT;
+		return result;
+	}
+
+	/// Creates a mutable object script value populated from `entries`.
+	///
+	/// @param entries key-value pairs to copy into the object
+	/// @returns a value whose kind is `SCRIPT_OBJECT`
+	class ScriptValue fromObject(Map<string, ScriptValue> entries) {
+		var result = ScriptValue.makeObject();
+		if (entries != null) {
+			for key, val in entries {
+				result.objectSet(key, val);
+			}
+		}
+		return result;
+	}
+
+	/// Creates a function reference script value.
+	///
+	/// @param name function display name
+	/// @param chunkId owning chunk identifier (-1 for unbound or host functions)
+	/// @param fnIndex function table index inside the chunk (-1 for host functions)
+	/// @param arity declared parameter count (-1 for variadic host functions)
+	/// @param isHost true when the function dispatches to a host callback
+	/// @returns a value whose kind is `SCRIPT_FUNCTION`
+	class ScriptValue makeFunction(string name, int chunkId, int fnIndex, int arity, bool isHost = false) {
+		var result = ScriptValue();
+		result.tag = SCRIPT_FUNCTION;
+		result.fnName = name == null ? "<anonymous>" : name;
+		result.fnChunkId = chunkId;
+		result.fnIndex = fnIndex;
+		result.fnArity = arity;
+		result.fnIsHost = isHost;
+		return result;
+	}
+
+	/// Creates a closure script value with captured environment bindings.
+	///
+	/// @param name function display name
+	/// @param chunkId owning chunk identifier
+	/// @param fnIndex function table index inside the chunk
+	/// @param arity declared parameter count
+	/// @param captures captured lexical variable bindings
+	/// @returns a value whose kind is `SCRIPT_FUNCTION`
+	class ScriptValue makeClosure(string name, int chunkId, int fnIndex, int arity, Map<string, ScriptValue> captures) {
+		var result = ScriptValue.makeFunction(name, chunkId, fnIndex, arity, false);
+		result.fnCaptures = captures;
+		return result;
+	}
+
+	/// Returns a copy of this function value bound to `chunkId`.
+	///
+	/// @param chunkId chunk identifier assigned when a chunk is loaded by a VM
+	/// @returns a new function value bound to `chunkId`, or self if already bound or not a script function
+	public ScriptValue bindChunk(int chunkId) {
+		if (self.tag != SCRIPT_FUNCTION || self.fnIsHost || self.fnChunkId >= 0) {
+			return self;
+		}
+		var bound = ScriptValue.makeFunction(self.fnName, chunkId, self.fnIndex, self.fnArity, false);
+		bound.fnCaptures = self.fnCaptures;
+		return bound;
+	}
+
+	/// Returns the discriminant kind of this value.
+	///
+	/// @returns the `ScriptValueKind` tag
+	public ScriptValueKind kind() { return self.tag; }
+
+	/// Returns the lowercase type name of this value.
+	///
+	/// @returns `"null"`, `"bool"`, `"int"`, `"float"`, `"string"`, `"array"`, `"object"`, or `"function"`
+	public string typeName() {
+		if (self.tag == SCRIPT_NULL) { return "null"; }
+		if (self.tag == SCRIPT_BOOL) { return "bool"; }
+		if (self.tag == SCRIPT_INT) { return "int"; }
+		if (self.tag == SCRIPT_FLOAT) { return "float"; }
+		if (self.tag == SCRIPT_STRING) { return "string"; }
+		if (self.tag == SCRIPT_ARRAY) { return "array"; }
+		if (self.tag == SCRIPT_OBJECT) { return "object"; }
+		return "function";
+	}
+
+	/// Returns true when this value is `null`.
+	///
+	/// @returns true for `SCRIPT_NULL`
+	public bool isNull() { return self.tag == SCRIPT_NULL; }
+
+	/// Returns true when this value is a boolean.
+	///
+	/// @returns true for `SCRIPT_BOOL`
+	public bool isBool() { return self.tag == SCRIPT_BOOL; }
+
+	/// Returns true when this value is a 64-bit integer.
+	///
+	/// @returns true for `SCRIPT_INT`
+	public bool isInt() { return self.tag == SCRIPT_INT; }
+
+	/// Returns true when this value is a floating-point number.
+	///
+	/// @returns true for `SCRIPT_FLOAT`
+	public bool isFloat() { return self.tag == SCRIPT_FLOAT; }
+
+	/// Returns true when this value is either an integer or a float.
+	///
+	/// @returns true for `SCRIPT_INT` or `SCRIPT_FLOAT`
+	public bool isNumber() { return self.tag == SCRIPT_INT || self.tag == SCRIPT_FLOAT; }
+
+	/// Returns true when this value is a string.
+	///
+	/// @returns true for `SCRIPT_STRING`
+	public bool isString() { return self.tag == SCRIPT_STRING; }
+
+	/// Returns true when this value is an array.
+	///
+	/// @returns true for `SCRIPT_ARRAY`
+	public bool isArray() { return self.tag == SCRIPT_ARRAY; }
+
+	/// Returns true when this value is an object.
+	///
+	/// @returns true for `SCRIPT_OBJECT`
+	public bool isObject() { return self.tag == SCRIPT_OBJECT; }
+
+	/// Returns true when this value is a function or closure.
+	///
+	/// @returns true for `SCRIPT_FUNCTION`
+	public bool isFunction() { return self.tag == SCRIPT_FUNCTION; }
+
+	/// Evaluates the scripting truthiness of this value.
+	///
+	/// `null`, `false`, `0`, `0.0`, `NaN`, empty strings, empty arrays, and empty
+	/// objects are falsy; all other values are truthy.
+	///
+	/// @returns true when the value is truthy
+	public bool isTruthy() {
+		if (self.tag == SCRIPT_NULL) { return false; }
+		if (self.tag == SCRIPT_BOOL) { return self.boolVal; }
+		if (self.tag == SCRIPT_INT) { return self.intVal != (int64_t)0; }
+		if (self.tag == SCRIPT_FLOAT) { return self.floatVal != 0.0 && self.floatVal == self.floatVal; }
+		if (self.tag == SCRIPT_STRING) { return !self.strVal.isEmpty(); }
+		if (self.tag == SCRIPT_ARRAY) { return self.arrLen > 0; }
+		if (self.tag == SCRIPT_OBJECT) { return self.objKeys.length > 0; }
+		return true;
+	}
+
+	/// Reads the boolean payload, returning false for non-booleans.
+	///
+	/// @returns the boolean value or false
+	public bool asBool() { return self.tag == SCRIPT_BOOL ? self.boolVal : false; }
+
+	/// Reads the integer payload, converting floats by truncation and returning 0 for other kinds.
+	///
+	/// @returns the signed 64-bit integer value
+	public int64_t asInt() {
+		if (self.tag == SCRIPT_INT) { return self.intVal; }
+		if (self.tag == SCRIPT_FLOAT) { return (int64_t)self.floatVal; }
+		return (int64_t)0;
+	}
+
+	/// Reads the numeric payload as a `double`, returning 0.0 for non-numbers.
+	///
+	/// @returns the floating-point value
+	public double asFloat() {
+		if (self.tag == SCRIPT_FLOAT) { return self.floatVal; }
+		if (self.tag == SCRIPT_INT) { return (double)self.intVal; }
+		return 0.0;
+	}
+
+	/// Reads the string payload, returning "" for non-strings.
+	///
+	/// @returns the string payload
+	public string asString() { return self.tag == SCRIPT_STRING ? self.strVal : ""; }
+
+	/// Copies array elements into a new `Vector<ScriptValue>`.
+	///
+	/// @returns the elements in order, or an empty vector for non-arrays
+	public Vector<ScriptValue> asArray() {
+		Vector<ScriptValue> result = [];
+		if (self.tag != SCRIPT_ARRAY) { return result; }
+		for (int i = 0; i < self.arrLen; i++) {
+			ScriptValue? item = self.arrData.get(i);
+			result.push(item == null ? ScriptValue.makeNull() : item);
+		}
+		return result;
+	}
+
+	/// Returns the backing `Map<string, ScriptValue>` for an object, or an empty map for other kinds.
+	///
+	/// @returns the object member map
+	public Map<string, ScriptValue> asObject() {
+		if (self.tag == SCRIPT_OBJECT) { return self.objMap; }
+		Map<string, ScriptValue> empty = {};
+		return empty;
+	}
+
+	/// Returns the function name, or "" for non-functions.
+	///
+	/// @returns function name
+	public string functionName() { return self.tag == SCRIPT_FUNCTION ? self.fnName : ""; }
+
+	/// Returns the owning chunk identifier for a compiled script function, or -1.
+	///
+	/// @returns chunk identifier or -1
+	public int functionChunkId() { return self.tag == SCRIPT_FUNCTION ? self.fnChunkId : -1; }
+
+	/// Returns the function index inside its owning chunk, or -1.
+	///
+	/// @returns function index or -1
+	public int functionIndex() { return self.tag == SCRIPT_FUNCTION ? self.fnIndex : -1; }
+
+	/// Returns the declared parameter count, or -1 for variadic host functions.
+	///
+	/// @returns arity or -1
+	public int functionArity() { return self.tag == SCRIPT_FUNCTION ? self.fnArity : 0; }
+
+	/// Returns true when this value references a registered host function.
+	///
+	/// @returns true for host functions
+	public bool isHostFunction() { return self.tag == SCRIPT_FUNCTION && self.fnIsHost; }
+
+	/// Returns captured lexical bindings for a closure, or null when none exist.
+	///
+	/// @returns captured map or null
+	public Map<string, ScriptValue>? functionCaptures() { return self.tag == SCRIPT_FUNCTION ? self.fnCaptures : null; }
+
+	/// The length of a string (bytes), array (elements), or object (members); 0 for other kinds.
+	public int length {
+		get {
+			if (self.tag == SCRIPT_STRING) { return self.strVal.length; }
+			if (self.tag == SCRIPT_ARRAY) { return self.arrLen; }
+			if (self.tag == SCRIPT_OBJECT) { return self.objKeys.length; }
+			return 0;
+		}
+	}
+
+	private void ensureArrayCapacity(int required) {
+		if (required <= self.arrData.length) { return; }
+		int nextCap = self.arrData.length == 0 ? 4 : self.arrData.length;
+		while (nextCap < required) {
+			if (nextCap > 1073741823) {
+				nextCap = required;
+				break;
+			}
+			nextCap = nextCap * 2;
+		}
+		Array<ScriptValue?> grown = Array(nextCap);
+		for (int i = 0; i < self.arrLen; i++) {
+			grown.set(i, self.arrData.get(i));
+		}
+		self.arrData = grown;
+	}
+
+	/// Appends `value` to an array value.
+	///
+	/// @param value element to append
+	/// @throws when the receiver is not an array
+	public void arrayPush(ScriptValue value) {
+		if (self.tag != SCRIPT_ARRAY) { throw "ScriptValue.arrayPush requires an array"; }
+		self.ensureArrayCapacity(self.arrLen + 1);
+		self.arrData.set(self.arrLen, value);
+		self.arrLen++;
+	}
+
+	/// Removes and returns the last element of an array value.
+	///
+	/// @returns the removed element
+	/// @throws when the receiver is not an array or is empty
+	public ScriptValue arrayPop() {
+		if (self.tag != SCRIPT_ARRAY) { throw "ScriptValue.arrayPop requires an array"; }
+		if (self.arrLen <= 0) { throw "ScriptValue.arrayPop: array is empty"; }
+		self.arrLen--;
+		ScriptValue? item = self.arrData.get(self.arrLen);
+		self.arrData.set(self.arrLen, null);
+		return item == null ? ScriptValue.makeNull() : item;
+	}
+
+	/// Reads the element at zero-based `index` of an array value.
+	///
+	/// @param index zero-based element index
+	/// @returns the stored element
+	/// @throws when the receiver is not an array or `index` is out of range
+	public ScriptValue arrayGet(int index) {
+		if (self.tag != SCRIPT_ARRAY) { throw "ScriptValue.arrayGet requires an array"; }
+		if (index < 0 || index >= self.arrLen) { throw f"ScriptValue array index out of bounds: {index} (length={self.arrLen})"; }
+		ScriptValue? item = self.arrData.get(index);
+		return item == null ? ScriptValue.makeNull() : item;
+	}
+
+	/// Replaces the element at zero-based `index` of an array value.
+	///
+	/// @param index zero-based element index
+	/// @param value replacement element
+	/// @throws when the receiver is not an array or `index` is out of range
+	public void arraySet(int index, ScriptValue value) {
+		if (self.tag != SCRIPT_ARRAY) { throw "ScriptValue.arraySet requires an array"; }
+		if (index < 0 || index >= self.arrLen) { throw f"ScriptValue array index out of bounds: {index} (length={self.arrLen})"; }
+		self.arrData.set(index, value);
+	}
+
+	/// Returns true when any element of an array value equals `target`.
+	///
+	/// @param target value to search for using structural equality
+	/// @returns true when found
+	public bool arrayContains(ScriptValue target) {
+		if (self.tag != SCRIPT_ARRAY) { return false; }
+		for (int i = 0; i < self.arrLen; i++) {
+			if (self.arrayGet(i).equals(target)) { return true; }
+		}
+		return false;
+	}
+
+	/// Returns the zero-based index of the first element equal to `target`, or -1.
+	///
+	/// @param target value to search for
+	/// @returns first matching index or -1
+	public int arrayIndexOf(ScriptValue target) {
+		if (self.tag != SCRIPT_ARRAY) { return -1; }
+		for (int i = 0; i < self.arrLen; i++) {
+			if (self.arrayGet(i).equals(target)) { return i; }
+		}
+		return -1;
+	}
+
+	/// Reverses the elements of an array value in place.
+	///
+	/// @throws when the receiver is not an array
+	public void arrayReverse() {
+		if (self.tag != SCRIPT_ARRAY) { throw "ScriptValue.arrayReverse requires an array"; }
+		int left = 0;
+		int right = self.arrLen - 1;
+		while (left < right) {
+			ScriptValue? a = self.arrData.get(left);
+			ScriptValue? b = self.arrData.get(right);
+			self.arrData.set(left, b);
+			self.arrData.set(right, a);
+			left++;
+			right--;
+		}
+	}
+
+	/// Returns true when an object value contains member `key`.
+	///
+	/// @param key member name
+	/// @returns true when present
+	public bool objectHas(string key) {
+		if (self.tag != SCRIPT_OBJECT || key == null) { return false; }
+		return self.objMap.has(key);
+	}
+
+	/// Reads member `key` of an object value, or returns `null` when absent.
+	///
+	/// @param key member name
+	/// @returns stored member value or a null `ScriptValue`
+	public ScriptValue objectGet(string key) {
+		if (self.tag != SCRIPT_OBJECT || key == null) { return ScriptValue.makeNull(); }
+		if (!self.objMap.has(key)) { return ScriptValue.makeNull(); }
+		return self.objMap.get(key);
+	}
+
+	/// Inserts or replaces member `key` on an object value while preserving insertion order.
+	///
+	/// @param key member name
+	/// @param value member value
+	/// @throws when the receiver is not an object
+	public void objectSet(string key, ScriptValue value) {
+		if (self.tag != SCRIPT_OBJECT) { throw "ScriptValue.objectSet requires an object"; }
+		string safeKey = key == null ? "" : key;
+		if (!self.objMap.has(safeKey)) {
+			self.objKeys.push(safeKey);
+		}
+		self.objMap.put(safeKey, value);
+	}
+
+	/// Removes member `key` from an object value.
+	///
+	/// @param key member name
+	/// @returns true when the member existed and was removed
+	public bool objectRemove(string key) {
+		if (self.tag != SCRIPT_OBJECT || key == null || !self.objMap.has(key)) {
+			return false;
+		}
+		self.objMap.remove(key);
+		for (int i = 0; i < self.objKeys.length; i++) {
+			if (self.objKeys.get(i) == key) {
+				self.objKeys.remove(i);
+				break;
+			}
+		}
+		return true;
+	}
+
+	/// Returns the object's keys in insertion order.
+	///
+	/// @returns a new vector of member names, or empty for non-objects
+	public Vector<string> objectKeys() {
+		Vector<string> result = [];
+		if (self.tag != SCRIPT_OBJECT) { return result; }
+		for (int i = 0; i < self.objKeys.length; i++) {
+			result.push(self.objKeys.get(i));
+		}
+		return result;
+	}
+
+	/// Estimates the heap footprint of this value in bytes for sandbox memory accounting.
+	///
+	/// @returns positive byte estimate for this value
+	public int estimatedBytes() {
+		if (self.tag == SCRIPT_STRING) { return 32 + self.strVal.length; }
+		if (self.tag == SCRIPT_ARRAY) { return 32 + self.arrLen * 16; }
+		if (self.tag == SCRIPT_OBJECT) { return 64 + self.objKeys.length * 32; }
+		return 24;
+	}
+
+	/// Compares two script values for structural equality.
+	///
+	/// Integers and floats compare equal when their numeric values match (for
+	/// example `1` and `1.0`). Arrays and objects compare recursively up to 64
+	/// nesting levels.
+	///
+	/// @param other value to compare against
+	/// @returns true when the values are equal
+	public bool equals(ScriptValue other) { return self.equalsAtDepth(other, 0); }
+
+	private bool equalsAtDepth(ScriptValue other, int depth) {
+		if (other == null) { return self.tag == SCRIPT_NULL; }
+		if (depth > 64) { return false; }
+		if (self.isNumber() && other.isNumber()) {
+			if (self.tag == SCRIPT_INT && other.tag == SCRIPT_INT) {
+				return self.intVal == other.intVal;
+			}
+			return self.asFloat() == other.asFloat();
+		}
+		if (self.tag != other.tag) { return false; }
+		if (self.tag == SCRIPT_NULL) { return true; }
+		if (self.tag == SCRIPT_BOOL) { return self.boolVal == other.boolVal; }
+		if (self.tag == SCRIPT_STRING) { return self.strVal == other.strVal; }
+		if (self.tag == SCRIPT_FUNCTION) {
+			return self.fnIsHost == other.fnIsHost && self.fnChunkId == other.fnChunkId && self.fnIndex == other.fnIndex && self.fnName == other.fnName;
+		}
+		if (self.tag == SCRIPT_ARRAY) {
+			if (self.arrLen != other.arrLen) { return false; }
+			for (int i = 0; i < self.arrLen; i++) {
+				if (!self.arrayGet(i).equalsAtDepth(other.arrayGet(i), depth + 1)) {
+					return false;
+				}
+			}
+			return true;
+		}
+		if (self.tag == SCRIPT_OBJECT) {
+			if (self.objKeys.length != other.objKeys.length) { return false; }
+			for (int i = 0; i < self.objKeys.length; i++) {
+				string key = self.objKeys.get(i);
+				if (!other.objectHas(key)) { return false; }
+				if (!self.objectGet(key).equalsAtDepth(other.objectGet(key), depth + 1)) {
+					return false;
+				}
+			}
+			return true;
+		}
+		return false;
+	}
+
+	/// Formats this value as human-readable text suitable for `print` and f-strings.
+	///
+	/// @returns formatted string representation
+	public string toDisplayString() { return self.formatAtDepth(false, 0); }
+
+	/// Formats this value with quoted strings for debugging and disassembly output.
+	///
+	/// @returns debug representation
+	public string toReprString() { return self.formatAtDepth(true, 0); }
+
+	private string formatAtDepth(bool quoteStrings, int depth) {
+		if (self.tag == SCRIPT_NULL) { return "null"; }
+		if (self.tag == SCRIPT_BOOL) { return self.boolVal ? "true" : "false"; }
+		if (self.tag == SCRIPT_INT) {
+			long long wide = (long long)self.intVal;
+			return f"{wide}";
+		}
+		if (self.tag == SCRIPT_FLOAT) {
+			if (self.floatVal != self.floatVal) { return "NaN"; }
+			if (!Math.isFinite(self.floatVal)) { return self.floatVal > 0.0 ? "Infinity" : "-Infinity"; }
+			return JSONNum.format(self.floatVal, false);
+		}
+		if (self.tag == SCRIPT_STRING) {
+			if (!quoteStrings) { return self.strVal; }
+			return f"\"{self.strVal}\"";
+		}
+		if (self.tag == SCRIPT_FUNCTION) {
+			return f"<fn {self.fnName}>";
+		}
+		if (depth > 32) { return "..."; }
+		if (self.tag == SCRIPT_ARRAY) {
+			var sb = StringBuilder();
+			sb.appendChar('[');
+			for (int i = 0; i < self.arrLen; i++) {
+				if (i > 0) { sb.append(", "); }
+				sb.append(self.arrayGet(i).formatAtDepth(true, depth + 1));
+			}
+			sb.appendChar(']');
+			return sb.toString();
+		}
+		var sb = StringBuilder();
+		sb.appendChar('{');
+		for (int i = 0; i < self.objKeys.length; i++) {
+			if (i > 0) { sb.append(", "); }
+			string key = self.objKeys.get(i);
+			sb.append(key);
+			sb.append(": ");
+			sb.append(self.objectGet(key).formatAtDepth(true, depth + 1));
+		}
+		sb.appendChar('}');
+		return sb.toString();
+	}
+
+	/// Converts this value into a `JSONValue` tree.
+	///
+	/// @returns equivalent `JSONValue`
+	/// @throws when the value contains a function, non-finite float, or exceeds 128 nesting levels
+	public JSONValue toJsonValue() { return self.toJsonAtDepth(0); }
+
+	private JSONValue toJsonAtDepth(int depth) {
+		if (depth > 128) { throw "ScriptValue.toJson: nesting exceeds 128 levels"; }
+		if (self.tag == SCRIPT_NULL) { return JSONValue.makeNull(); }
+		if (self.tag == SCRIPT_BOOL) { return JSONValue.makeBool(self.boolVal); }
+		if (self.tag == SCRIPT_INT) {
+			return JSONValue.makeIntegral((double)self.intVal);
+		}
+		if (self.tag == SCRIPT_FLOAT) {
+			if (!Math.isFinite(self.floatVal)) {
+				throw "ScriptValue.toJson: cannot serialize non-finite float";
+			}
+			return JSONValue.makeFloat(self.floatVal);
+		}
+		if (self.tag == SCRIPT_STRING) { return JSONValue.makeString(self.strVal); }
+		if (self.tag == SCRIPT_ARRAY) {
+			var arr = JSONValue.makeArray();
+			for (int i = 0; i < self.arrLen; i++) {
+				arr.push(self.arrayGet(i).toJsonAtDepth(depth + 1));
+			}
+			return arr;
+		}
+		if (self.tag == SCRIPT_OBJECT) {
+			var obj = JSONValue.makeObject();
+			for (int i = 0; i < self.objKeys.length; i++) {
+				string key = self.objKeys.get(i);
+				obj.set(key, self.objectGet(key).toJsonAtDepth(depth + 1));
+			}
+			return obj;
+		}
+		throw f"ScriptValue.toJson: cannot serialize function '{self.fnName}'";
+	}
+
+	/// Serializes this value as compact JSON text.
+	///
+	/// @returns compact JSON text
+	/// @throws when the value cannot be represented in JSON
+	public string toJson() { return self.toJsonValue().stringify(); }
+
+	/// Converts a `JSONValue` tree into a `ScriptValue`.
+	///
+	/// @param json parsed JSON node
+	/// @returns corresponding `ScriptValue`
+	/// @throws when `json` is an error sentinel or exceeds 128 nesting levels
+	class ScriptValue fromJsonValue(JSONValue json) { return ScriptValue.fromJsonAtDepth(json, 0); }
+
+	private class ScriptValue fromJsonAtDepth(JSONValue json, int depth) {
+		if (depth > 128) { throw "ScriptValue.fromJson: nesting exceeds 128 levels"; }
+		if (json == null || json.isError()) { throw "ScriptValue.fromJson: invalid JSON value"; }
+		if (json.isNull()) { return ScriptValue.makeNull(); }
+		if (json.isBool()) { return ScriptValue.makeBool(json.asBool()); }
+		if (json.isInt()) { return ScriptValue.makeInt((int64_t)json.asFloat()); }
+		if (json.isNumber()) { return ScriptValue.makeFloat(json.asFloat()); }
+		if (json.isString()) { return ScriptValue.makeString(json.asString()); }
+		if (json.isArray()) {
+			var result = ScriptValue.makeArray();
+			for (int i = 0; i < json.length; i++) {
+				result.arrayPush(ScriptValue.fromJsonAtDepth(json.at(i), depth + 1));
+			}
+			return result;
+		}
+		var result = ScriptValue.makeObject();
+		Vector<string> keys = json.keys();
+		for (int i = 0; i < keys.length; i++) {
+			string key = keys.get(i);
+			result.objectSet(key, ScriptValue.fromJsonAtDepth(json.get(key), depth + 1));
+		}
+		return result;
+	}
+
+	/// Parses JSON text directly into a `ScriptValue`.
+	///
+	/// @param jsonText strict RFC 8259 JSON text
+	/// @returns decoded `ScriptValue`
+	/// @throws when `jsonText` is malformed JSON
+	class ScriptValue fromJson(string jsonText) {
+		JSONValue parsed = JSONValue.parse(jsonText);
+		if (parsed.isError()) {
+			throw "ScriptValue.fromJson: failed to parse JSON";
+		}
+		return ScriptValue.fromJsonValue(parsed);
+	}
+}

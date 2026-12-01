@@ -1,0 +1,675 @@
+//! Lexer for btrc-syntax embedded scripts.
+//!
+//! `ScriptLexer.tokenize(source)` scans source text into a compact
+//! `ScriptTokenStream` covering literals, f-strings, keywords, btrc type
+//! annotations, operators, and comments.
+//!
+//! @example
+//!     import Library.Scripting.ScriptLexer;
+//!
+//!     ScriptTokenStream tokens = ScriptLexer.tokenize("var x = 1 + 2;");
+//!     if (tokens.length < 6) { return 1; }
+//!     if (tokens.kindAt(0) != TOK_VAR || tokens.lexemeAt(1) != "x") { return 1; }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Text.Strings;
+
+/// Token kinds produced by `ScriptLexer`.
+enum ScriptTokenKind {
+	/// End of source input.
+	TOK_EOF = 0,
+	/// Integer literal (decimal, hex, octal, or binary).
+	TOK_INT = 1,
+	/// Floating-point literal.
+	TOK_FLOAT = 2,
+	/// Decoded string literal.
+	TOK_STRING = 3,
+	/// Raw f-string template literal (`f"..."`).
+	TOK_FSTRING = 4,
+	/// Identifier.
+	TOK_IDENT = 5,
+	/// Boolean literal `true`.
+	TOK_TRUE = 6,
+	/// Boolean literal `false`.
+	TOK_FALSE = 7,
+	/// Null literal `null`.
+	TOK_NULL = 8,
+	/// `var` keyword.
+	TOK_VAR = 9,
+	/// `let` keyword.
+	TOK_LET = 10,
+	/// `const` keyword.
+	TOK_CONST = 11,
+	/// `int` type keyword.
+	TOK_INT_KW = 12,
+	/// `float` type keyword.
+	TOK_FLOAT_KW = 13,
+	/// `double` type keyword.
+	TOK_DOUBLE_KW = 14,
+	/// `bool` type keyword.
+	TOK_BOOL_KW = 15,
+	/// `string` type keyword.
+	TOK_STRING_KW = 16,
+	/// `void` type keyword.
+	TOK_VOID_KW = 17,
+	/// `fn` function keyword.
+	TOK_FN = 18,
+	/// `function` keyword.
+	TOK_FUNCTION = 19,
+	/// `if` keyword.
+	TOK_IF = 20,
+	/// `else` keyword.
+	TOK_ELSE = 21,
+	/// `while` keyword.
+	TOK_WHILE = 22,
+	/// `for` keyword.
+	TOK_FOR = 23,
+	/// `in` keyword.
+	TOK_IN = 24,
+	/// `return` keyword.
+	TOK_RETURN = 25,
+	/// `break` keyword.
+	TOK_BREAK = 26,
+	/// `continue` keyword.
+	TOK_CONTINUE = 27,
+	/// `try` keyword.
+	TOK_TRY = 28,
+	/// `catch` keyword.
+	TOK_CATCH = 29,
+	/// `throw` keyword.
+	TOK_THROW = 30,
+	/// `print` builtin keyword.
+	TOK_PRINT = 31,
+	/// `len` builtin keyword.
+	TOK_LEN = 32,
+	/// `+` operator.
+	TOK_PLUS = 33,
+	/// `-` operator.
+	TOK_MINUS = 34,
+	/// `*` operator.
+	TOK_STAR = 35,
+	/// `/` operator.
+	TOK_SLASH = 36,
+	/// `%` operator.
+	TOK_PERCENT = 37,
+	/// `++` operator.
+	TOK_PLUS_PLUS = 38,
+	/// `--` operator.
+	TOK_MINUS_MINUS = 39,
+	/// `=` assignment operator.
+	TOK_EQUAL = 40,
+	/// `+=` compound assignment operator.
+	TOK_PLUS_EQUAL = 41,
+	/// `-=` compound assignment operator.
+	TOK_MINUS_EQUAL = 42,
+	/// `*=` compound assignment operator.
+	TOK_STAR_EQUAL = 43,
+	/// `/=` compound assignment operator.
+	TOK_SLASH_EQUAL = 44,
+	/// `%=` compound assignment operator.
+	TOK_PERCENT_EQUAL = 45,
+	/// `==` equality operator.
+	TOK_EQ_EQ = 46,
+	/// `!=` inequality operator.
+	TOK_BANG_EQ = 47,
+	/// `<` less-than operator.
+	TOK_LESS = 48,
+	/// `<=` less-than-or-equal operator.
+	TOK_LESS_EQ = 49,
+	/// `>` greater-than operator.
+	TOK_GREATER = 50,
+	/// `>=` greater-than-or-equal operator.
+	TOK_GREATER_EQ = 51,
+	/// `&&` logical AND operator.
+	TOK_AND_AND = 52,
+	/// `||` logical OR operator.
+	TOK_OR_OR = 53,
+	/// `!` logical NOT operator.
+	TOK_BANG = 54,
+	/// `?` ternary operator.
+	TOK_QUESTION = 55,
+	/// `??` nullish coalescing operator.
+	TOK_QUESTION_QUESTION = 56,
+	/// `:` colon delimiter.
+	TOK_COLON = 57,
+	/// `(` left parenthesis.
+	TOK_LPAREN = 58,
+	/// `)` right parenthesis.
+	TOK_RPAREN = 59,
+	/// `{` left brace.
+	TOK_LBRACE = 60,
+	/// `}` right brace.
+	TOK_RBRACE = 61,
+	/// `[` left bracket.
+	TOK_LBRACKET = 62,
+	/// `]` right bracket.
+	TOK_RBRACKET = 63,
+	/// `,` comma separator.
+	TOK_COMMA = 64,
+	/// `.` member access dot.
+	TOK_DOT = 65,
+	/// `;` semicolon delimiter.
+	TOK_SEMICOLON = 66,
+	/// `=>` arrow token.
+	TOK_ARROW = 67
+};
+
+/// A single lexical token with its kind, text, and 1-based source position.
+class ScriptToken {
+	private ScriptTokenKind tokKind;
+	private string tokLexeme;
+	private int tokLine;
+	private int tokColumn;
+
+	/// Creates a token value.
+	///
+	/// @param kind token kind tag
+	/// @param lexeme token text or decoded literal payload
+	/// @param line 1-based source line number
+	/// @param column 1-based source column number
+	public ScriptToken(ScriptTokenKind kind, string lexeme, int line, int column) {
+		self.tokKind = kind;
+		self.tokLexeme = lexeme == null ? "" : lexeme;
+		self.tokLine = line;
+		self.tokColumn = column;
+	}
+
+	/// Returns the token kind.
+	///
+	/// @returns `ScriptTokenKind` value
+	public ScriptTokenKind kind() { return self.tokKind; }
+
+	/// Returns the token text or decoded literal string.
+	///
+	/// @returns lexeme string
+	public string lexeme() { return self.tokLexeme; }
+
+	/// Returns the 1-based source line number.
+	///
+	/// @returns line number
+	public int line() { return self.tokLine; }
+
+	/// Returns the 1-based source column number.
+	///
+	/// @returns column number
+	public int column() { return self.tokColumn; }
+}
+
+/// A compact, indexed stream of tokens emitted by `ScriptLexer`.
+class ScriptTokenStream {
+	private Vector<int> kinds;
+	private Vector<string> lexemes;
+	private Vector<int> lines;
+	private Vector<int> columns;
+
+	/// Creates an empty token stream.
+	public ScriptTokenStream() {
+		self.kinds = [];
+		self.lexemes = [];
+		self.lines = [];
+		self.columns = [];
+	}
+
+	/// Appends one token to the stream.
+	///
+	/// @param kind token kind
+	/// @param lexeme token text
+	/// @param line 1-based source line
+	/// @param column 1-based source column
+	public void push(ScriptTokenKind kind, string lexeme, int line, int column) {
+		self.kinds.push((int)kind);
+		self.lexemes.push(lexeme == null ? "" : lexeme);
+		self.lines.push(line);
+		self.columns.push(column);
+	}
+
+	/// The number of tokens in the stream, including the trailing `TOK_EOF`.
+	public int length {
+		get { return self.kinds.length; }
+	}
+
+	/// Returns the token kind at `index`, clamping past the end to `TOK_EOF`.
+	///
+	/// @param index zero-based token index
+	/// @returns token kind
+	public ScriptTokenKind kindAt(int index) {
+		if (index < 0 || index >= self.kinds.length) { return TOK_EOF; }
+		return (ScriptTokenKind)self.kinds.get(index);
+	}
+
+	/// Returns the token text at `index`, or "" past the end.
+	///
+	/// @param index zero-based token index
+	/// @returns lexeme string
+	public string lexemeAt(int index) {
+		if (index < 0 || index >= self.lexemes.length) { return ""; }
+		return self.lexemes.get(index);
+	}
+
+	/// Returns the 1-based source line at `index`.
+	///
+	/// @param index zero-based token index
+	/// @returns line number
+	public int lineAt(int index) {
+		if (index < 0 || index >= self.lines.length) {
+			return self.lines.length > 0 ? self.lines.get(self.lines.length - 1) : 1;
+		}
+		return self.lines.get(index);
+	}
+
+	/// Returns the 1-based source column at `index`.
+	///
+	/// @param index zero-based token index
+	/// @returns column number
+	public int columnAt(int index) {
+		if (index < 0 || index >= self.columns.length) { return 1; }
+		return self.columns.get(index);
+	}
+
+	/// Materializes a `ScriptToken` object for the token at `index`.
+	///
+	/// @param index zero-based token index
+	/// @returns `ScriptToken` at `index`
+	public ScriptToken at(int index) { return ScriptToken(self.kindAt(index), self.lexemeAt(index), self.lineAt(index), self.columnAt(index)); }
+}
+
+/// Stateful lexical scanner for btrc-syntax script source code.
+class ScriptLexer {
+	private string source;
+	private int srcLen;
+	private int pos;
+	private int line;
+	private int col;
+	private ScriptTokenStream stream;
+
+	/// Creates a lexer initialized at the start of `source`.
+	///
+	/// @param source script source code
+	public ScriptLexer(string source) {
+		self.source = source == null ? "" : source;
+		self.srcLen = self.source.length;
+		self.pos = 0;
+		self.line = 1;
+		self.col = 1;
+		self.stream = ScriptTokenStream();
+	}
+
+	/// Tokenizes `source` in one call and returns the resulting `ScriptTokenStream`.
+	///
+	/// @param source script source code
+	/// @returns token stream ending with `TOK_EOF`
+	/// @throws on unterminated strings, unterminated block comments, or unexpected characters
+	class ScriptTokenStream tokenize(string source) {
+		var lexer = ScriptLexer(source);
+		return lexer.scanAll();
+	}
+
+	/// Scans all remaining tokens in this lexer and appends `TOK_EOF`.
+	///
+	/// @returns populated `ScriptTokenStream`
+	/// @throws on lexical errors
+	public ScriptTokenStream scanAll() {
+		while (true) {
+			self.skipWhitespaceAndComments();
+			if (self.isAtEnd()) { break; }
+			self.scanToken();
+		}
+		self.stream.push(TOK_EOF, "", self.line, self.col);
+		return self.stream;
+	}
+
+	private bool isAtEnd() { return self.pos >= self.srcLen; }
+
+	private char peek() {
+		if (self.pos >= self.srcLen) { return '\0'; }
+		return self.source[self.pos];
+	}
+
+	private char peekNext() {
+		if (self.pos + 1 >= self.srcLen) { return '\0'; }
+		return self.source[self.pos + 1];
+	}
+
+	private char advance() {
+		char ch = self.source[self.pos];
+		self.pos++;
+		if (ch == '\n') {
+			self.line++;
+			self.col = 1;
+		} else {
+			self.col++;
+		}
+		return ch;
+	}
+
+	private bool match(char expected) {
+		if (self.isAtEnd() || self.source[self.pos] != expected) { return false; }
+		self.advance();
+		return true;
+	}
+
+	private void skipWhitespaceAndComments() {
+		while (!self.isAtEnd()) {
+			char ch = self.peek();
+			if (ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n') {
+				self.advance();
+				continue;
+			}
+			if (ch == '/' && self.peekNext() == '/') {
+				while (!self.isAtEnd() && self.peek() != '\n') {
+					self.advance();
+				}
+				continue;
+			}
+			if (ch == '/' && self.peekNext() == '*') {
+				int startLine = self.line;
+				self.advance();
+				self.advance();
+				bool closed = false;
+				while (!self.isAtEnd()) {
+					if (self.peek() == '*' && self.peekNext() == '/') {
+						self.advance();
+						self.advance();
+						closed = true;
+						break;
+					}
+					self.advance();
+				}
+				if (!closed) {
+					throw f"ScriptSyntaxError at line {startLine}: unterminated block comment";
+				}
+				continue;
+			}
+			break;
+		}
+	}
+
+	private void scanToken() {
+		int startLine = self.line;
+		int startCol = self.col;
+		char ch = self.advance();
+
+		if (ch == 'f' && !self.isAtEnd() && (self.peek() == '"' || self.peek() == '\'')) {
+			self.scanFString(startLine, startCol);
+			return;
+		}
+		if (Strings.isAlpha(ch) || ch == '_') {
+			self.scanIdentifier(startLine, startCol, self.pos - 1);
+			return;
+		}
+		if (Strings.isDigit(ch)) {
+			self.scanNumber(startLine, startCol, self.pos - 1);
+			return;
+		}
+		if (ch == '"' || ch == '\'') {
+			self.scanString(ch, startLine, startCol);
+			return;
+		}
+
+		if (ch == '(') { self.stream.push(TOK_LPAREN, "(", startLine, startCol); return; }
+		if (ch == ')') { self.stream.push(TOK_RPAREN, ")", startLine, startCol); return; }
+		if (ch == '{') { self.stream.push(TOK_LBRACE, "{", startLine, startCol); return; }
+		if (ch == '}') { self.stream.push(TOK_RBRACE, "}", startLine, startCol); return; }
+		if (ch == '[') { self.stream.push(TOK_LBRACKET, "[", startLine, startCol); return; }
+		if (ch == ']') { self.stream.push(TOK_RBRACKET, "]", startLine, startCol); return; }
+		if (ch == ',') { self.stream.push(TOK_COMMA, ",", startLine, startCol); return; }
+		if (ch == '.') { self.stream.push(TOK_DOT, ".", startLine, startCol); return; }
+		if (ch == ';') { self.stream.push(TOK_SEMICOLON, ";", startLine, startCol); return; }
+		if (ch == ':') { self.stream.push(TOK_COLON, ":", startLine, startCol); return; }
+
+		if (ch == '+') {
+			if (self.match('+')) { self.stream.push(TOK_PLUS_PLUS, "++", startLine, startCol); return; }
+			if (self.match('=')) { self.stream.push(TOK_PLUS_EQUAL, "+=", startLine, startCol); return; }
+			self.stream.push(TOK_PLUS, "+", startLine, startCol);
+			return;
+		}
+		if (ch == '-') {
+			if (self.match('-')) { self.stream.push(TOK_MINUS_MINUS, "--", startLine, startCol); return; }
+			if (self.match('=')) { self.stream.push(TOK_MINUS_EQUAL, "-=", startLine, startCol); return; }
+			self.stream.push(TOK_MINUS, "-", startLine, startCol);
+			return;
+		}
+		if (ch == '*') {
+			if (self.match('=')) { self.stream.push(TOK_STAR_EQUAL, "*=", startLine, startCol); return; }
+			self.stream.push(TOK_STAR, "*", startLine, startCol);
+			return;
+		}
+		if (ch == '/') {
+			if (self.match('=')) { self.stream.push(TOK_SLASH_EQUAL, "/=", startLine, startCol); return; }
+			self.stream.push(TOK_SLASH, "/", startLine, startCol);
+			return;
+		}
+		if (ch == '%') {
+			if (self.match('=')) { self.stream.push(TOK_PERCENT_EQUAL, "%=", startLine, startCol); return; }
+			self.stream.push(TOK_PERCENT, "%", startLine, startCol);
+			return;
+		}
+		if (ch == '=') {
+			if (self.match('=')) { self.stream.push(TOK_EQ_EQ, "==", startLine, startCol); return; }
+			if (self.match('>')) { self.stream.push(TOK_ARROW, "=>", startLine, startCol); return; }
+			self.stream.push(TOK_EQUAL, "=", startLine, startCol);
+			return;
+		}
+		if (ch == '!') {
+			if (self.match('=')) { self.stream.push(TOK_BANG_EQ, "!=", startLine, startCol); return; }
+			self.stream.push(TOK_BANG, "!", startLine, startCol);
+			return;
+		}
+		if (ch == '<') {
+			if (self.match('=')) { self.stream.push(TOK_LESS_EQ, "<=", startLine, startCol); return; }
+			self.stream.push(TOK_LESS, "<", startLine, startCol);
+			return;
+		}
+		if (ch == '>') {
+			if (self.match('=')) { self.stream.push(TOK_GREATER_EQ, ">=", startLine, startCol); return; }
+			self.stream.push(TOK_GREATER, ">", startLine, startCol);
+			return;
+		}
+		if (ch == '&' && self.match('&')) {
+			self.stream.push(TOK_AND_AND, "&&", startLine, startCol);
+			return;
+		}
+		if (ch == '|' && self.match('|')) {
+			self.stream.push(TOK_OR_OR, "||", startLine, startCol);
+			return;
+		}
+		if (ch == '?') {
+			if (self.match('?')) { self.stream.push(TOK_QUESTION_QUESTION, "??", startLine, startCol); return; }
+			self.stream.push(TOK_QUESTION, "?", startLine, startCol);
+			return;
+		}
+		throw f"ScriptSyntaxError at line {startLine}, col {startCol}: unexpected character";
+	}
+
+	private void scanIdentifier(int startLine, int startCol, int startPos) {
+		while (!self.isAtEnd() && (Strings.isAlnum(self.peek()) || self.peek() == '_')) {
+			self.advance();
+		}
+		string text = self.source.substring(startPos, self.pos - startPos);
+		ScriptTokenKind kind = ScriptLexer.keywordKind(text);
+		self.stream.push(kind, text, startLine, startCol);
+	}
+
+	private class ScriptTokenKind keywordKind(string text) {
+		if (text == "true") { return TOK_TRUE; }
+		if (text == "false") { return TOK_FALSE; }
+		if (text == "null") { return TOK_NULL; }
+		if (text == "var") { return TOK_VAR; }
+		if (text == "let") { return TOK_LET; }
+		if (text == "const") { return TOK_CONST; }
+		if (text == "int") { return TOK_INT_KW; }
+		if (text == "float") { return TOK_FLOAT_KW; }
+		if (text == "double") { return TOK_DOUBLE_KW; }
+		if (text == "bool") { return TOK_BOOL_KW; }
+		if (text == "string") { return TOK_STRING_KW; }
+		if (text == "void") { return TOK_VOID_KW; }
+		if (text == "fn") { return TOK_FN; }
+		if (text == "function") { return TOK_FUNCTION; }
+		if (text == "if") { return TOK_IF; }
+		if (text == "else") { return TOK_ELSE; }
+		if (text == "while") { return TOK_WHILE; }
+		if (text == "for") { return TOK_FOR; }
+		if (text == "in") { return TOK_IN; }
+		if (text == "return") { return TOK_RETURN; }
+		if (text == "break") { return TOK_BREAK; }
+		if (text == "continue") { return TOK_CONTINUE; }
+		if (text == "try") { return TOK_TRY; }
+		if (text == "catch") { return TOK_CATCH; }
+		if (text == "throw") { return TOK_THROW; }
+		if (text == "print") { return TOK_PRINT; }
+		if (text == "len") { return TOK_LEN; }
+		return TOK_IDENT;
+	}
+
+	private class bool isHexDigit(char ch) { return Strings.isDigit(ch) || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F'); }
+
+	private void scanNumber(int startLine, int startCol, int startPos) {
+		if (self.source[startPos] == '0' && !self.isAtEnd()) {
+			char next = self.peek();
+			if (next == 'x' || next == 'X') {
+				self.advance();
+				while (!self.isAtEnd() && (ScriptLexer.isHexDigit(self.peek()) || self.peek() == '_')) {
+					self.advance();
+				}
+				self.stream.push(TOK_INT, self.source.substring(startPos, self.pos - startPos), startLine, startCol);
+				return;
+			}
+			if (next == 'o' || next == 'O') {
+				self.advance();
+				while (!self.isAtEnd() && ((self.peek() >= '0' && self.peek() <= '7') || self.peek() == '_')) {
+					self.advance();
+				}
+				self.stream.push(TOK_INT, self.source.substring(startPos, self.pos - startPos), startLine, startCol);
+				return;
+			}
+			if (next == 'b' || next == 'B') {
+				self.advance();
+				while (!self.isAtEnd() && (self.peek() == '0' || self.peek() == '1' || self.peek() == '_')) {
+					self.advance();
+				}
+				self.stream.push(TOK_INT, self.source.substring(startPos, self.pos - startPos), startLine, startCol);
+				return;
+			}
+		}
+
+		bool isFloat = false;
+		while (!self.isAtEnd() && (Strings.isDigit(self.peek()) || self.peek() == '_')) {
+			self.advance();
+		}
+		if (!self.isAtEnd() && self.peek() == '.' && Strings.isDigit(self.peekNext())) {
+			isFloat = true;
+			self.advance();
+			while (!self.isAtEnd() && (Strings.isDigit(self.peek()) || self.peek() == '_')) {
+				self.advance();
+			}
+		}
+		if (!self.isAtEnd() && (self.peek() == 'e' || self.peek() == 'E')) {
+			isFloat = true;
+			self.advance();
+			if (!self.isAtEnd() && (self.peek() == '+' || self.peek() == '-')) {
+				self.advance();
+			}
+			if (self.isAtEnd() || !Strings.isDigit(self.peek())) {
+				throw f"ScriptSyntaxError at line {startLine}: invalid float exponent";
+			}
+			while (!self.isAtEnd() && (Strings.isDigit(self.peek()) || self.peek() == '_')) {
+				self.advance();
+			}
+		}
+		string lexeme = self.source.substring(startPos, self.pos - startPos);
+		self.stream.push(isFloat ? TOK_FLOAT : TOK_INT, lexeme, startLine, startCol);
+	}
+
+	private void scanString(char quote, int startLine, int startCol) {
+		var sb = StringBuilder();
+		while (!self.isAtEnd()) {
+			char ch = self.advance();
+			if (ch == quote) {
+				self.stream.push(TOK_STRING, sb.toString(), startLine, startCol);
+				return;
+			}
+			if (ch == '\n') {
+				throw f"ScriptSyntaxError at line {startLine}: unterminated string literal";
+			}
+			if (ch == '\\') {
+				if (self.isAtEnd()) {
+					throw f"ScriptSyntaxError at line {startLine}: unterminated escape sequence";
+				}
+				char esc = self.advance();
+				if (esc == 'n') { sb.appendChar('\n'); } else if (esc == 'r') { sb.appendChar('\r'); } else if (esc == 't') { sb.appendChar('\t'); } else if (esc == '\\') { sb.appendChar('\\'); } else if (esc == '"') { sb.appendChar('"'); } else if (esc == '\'') { sb.appendChar('\''); } else {
+					sb.appendChar(esc);
+				}
+			} else {
+				sb.appendChar(ch);
+			}
+		}
+		throw f"ScriptSyntaxError at line {startLine}: unterminated string literal";
+	}
+
+	private void scanFString(int startLine, int startCol) {
+		char quote = self.advance();
+		var sb = StringBuilder();
+		int braceDepth = 0;
+		while (!self.isAtEnd()) {
+			char ch = self.advance();
+			if (braceDepth == 0 && ch == quote) {
+				self.stream.push(TOK_FSTRING, sb.toString(), startLine, startCol);
+				return;
+			}
+			if (ch == '\n') {
+				throw f"ScriptSyntaxError at line {startLine}: unterminated f-string literal";
+			}
+			if (braceDepth == 0) {
+				if (ch == '\\') {
+					if (self.isAtEnd()) {
+						throw f"ScriptSyntaxError at line {startLine}: unterminated escape in f-string";
+					}
+					char esc = self.advance();
+					sb.appendChar('\\');
+					sb.appendChar(esc);
+				} else if (ch == '{') {
+					if (!self.isAtEnd() && self.peek() == '{') {
+						self.advance();
+						sb.append("{{");
+					} else {
+						braceDepth++;
+						sb.appendChar('{');
+					}
+				} else if (ch == '}') {
+					if (!self.isAtEnd() && self.peek() == '}') {
+						self.advance();
+						sb.append("}}");
+					} else {
+						throw f"ScriptSyntaxError at line {startLine}: unmatched '}}' in f-string";
+					}
+				} else {
+					sb.appendChar(ch);
+				}
+			} else {
+				if (ch == '"' || ch == '\'') {
+					char innerQuote = ch;
+					sb.appendChar(innerQuote);
+					while (!self.isAtEnd()) {
+						char inner = self.advance();
+						sb.appendChar(inner);
+						if (inner == '\\' && !self.isAtEnd()) {
+							sb.appendChar(self.advance());
+						} else if (inner == innerQuote) {
+							break;
+						}
+					}
+				} else if (ch == '{') {
+					braceDepth++;
+					sb.appendChar('{');
+				} else if (ch == '}') {
+					braceDepth--;
+					sb.appendChar('}');
+				} else {
+					sb.appendChar(ch);
+				}
+			}
+		}
+		throw f"ScriptSyntaxError at line {startLine}: unterminated f-string literal";
+	}
+}

@@ -1,0 +1,1369 @@
+//! Bytecode compiler for btrc-syntax embedded scripts.
+//!
+//! `ScriptCompiler.compile(source)` parses btrc-syntax scripts directly into a
+//! `ScriptChunk` with child `ScriptFunction` chunks, supporting typed and
+//! untyped variable declarations, arithmetic/comparison/logical/ternary/`??`
+//! operators, f-strings, array and object literals, `if`/`else`, `while`,
+//! C-style `for`, `for-in`, `break`, `continue`, recursive functions, closures,
+//! `try`/`catch`/`throw`, method calls, and host function calls.
+//!
+//! @example
+//!     import Library.Scripting.ScriptBytecode;
+//!     import Library.Scripting.ScriptCompiler;
+//!
+//!     ScriptChunk chunk = ScriptCompiler.compile("int add(int a, int b) { return a + b; } add(2, 3)");
+//!     if (chunk.instructionCount() == 0 || chunk.functionCount() != 1) { return 1; }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
+import Library.Core.Text.StringBuilder;
+import Library.Scripting.ScriptBytecode;
+import Library.Scripting.ScriptLexer;
+import Library.Scripting.ScriptValue;
+
+/// Assignment target kind recorded for single-pass load-to-store rewriting.
+enum ScriptAssignTargetKind {
+	/// Expression is not an assignable l-value.
+	TARGET_NONE = 0,
+	/// Local variable slot (`OP_GET_LOCAL`).
+	TARGET_LOCAL = 1,
+	/// Global or captured variable (`OP_GET_GLOBAL`).
+	TARGET_GLOBAL = 2,
+	/// Indexed element (`OP_INDEX_GET`).
+	TARGET_INDEX = 3,
+	/// Named property (`OP_FIELD_GET`).
+	TARGET_FIELD = 4
+};
+
+/// Active compilation state for the top-level script or one function body.
+class ScriptCompileFrame {
+	/// Target bytecode chunk for this frame.
+	public ScriptChunk chunk;
+	/// Enclosing function or script frame, or null at top level.
+	public ScriptCompileFrame? enclosing;
+	/// True when compiling a function body rather than top-level script code.
+	public bool isFunction;
+	/// Active local variable names in stack-slot order.
+	public Vector<string> localNames;
+	/// Lexical scope depth for each local variable slot.
+	public Vector<int> localDepths;
+	/// Current lexical block nesting depth.
+	public int scopeDepth;
+	/// Current nested `try` handler depth inside this frame.
+	public int tryDepth;
+	/// Identifiers captured from enclosing function scopes.
+	public Vector<string> captureNames;
+	/// Loop header IPs for active nested loops.
+	public Vector<int> loopStartIps;
+	/// Scope depths saved when entering each active loop.
+	public Vector<int> loopScopeDepths;
+	/// Try-handler depths saved when entering each active loop.
+	public Vector<int> loopTryDepths;
+	/// Known continue jump target IP per loop, or -1 when forward-patched.
+	public Vector<int> loopContinueTargets;
+	/// Jump instruction indices waiting to be patched to loop exit.
+	public Vector<int> breakPatchIps;
+	/// Loop stack depth corresponding to each pending break jump.
+	public Vector<int> breakLoopIndices;
+	/// Jump instruction indices waiting to be patched to loop continue label.
+	public Vector<int> continuePatchIps;
+	/// Loop stack depth corresponding to each pending continue jump.
+	public Vector<int> continueLoopIndices;
+
+	/// Creates a compilation frame targeting `chunk`.
+	///
+	/// @param chunk bytecode chunk being populated
+	/// @param enclosing enclosing compile frame or null
+	/// @param isFunction true for function bodies
+	public ScriptCompileFrame(ScriptChunk chunk, ScriptCompileFrame? enclosing, bool isFunction) {
+		self.chunk = chunk;
+		self.enclosing = enclosing;
+		self.isFunction = isFunction;
+		self.localNames = [];
+		self.localDepths = [];
+		self.scopeDepth = 0;
+		self.tryDepth = 0;
+		self.captureNames = [];
+		self.loopStartIps = [];
+		self.loopScopeDepths = [];
+		self.loopTryDepths = [];
+		self.loopContinueTargets = [];
+		self.breakPatchIps = [];
+		self.breakLoopIndices = [];
+		self.continuePatchIps = [];
+		self.continueLoopIndices = [];
+	}
+
+	/// Looks up a local variable slot in this frame from innermost to outermost scope.
+	///
+	/// @param name variable identifier
+	/// @returns slot index or -1 when not found
+	public int resolveLocal(string name) {
+		for (int i = self.localNames.length - 1; i >= 0; i--) {
+			if (self.localNames.get(i) == name) { return i; }
+		}
+		return -1;
+	}
+
+	/// Records a captured variable name if not already listed.
+	///
+	/// @param name captured identifier
+	public void addCapture(string name) {
+		for (int i = 0; i < self.captureNames.length; i++) {
+			if (self.captureNames.get(i) == name) { return; }
+		}
+		self.captureNames.push(name);
+	}
+}
+
+/// Recursive-descent single-pass bytecode compiler for btrc-syntax scripts.
+class ScriptCompiler {
+	private ScriptTokenStream tokens;
+	private int cursor;
+	private ScriptChunk rootChunk;
+	private ScriptCompileFrame frame;
+	private ScriptAssignTargetKind targetKind;
+	private int targetSlot;
+	private int targetNameConst;
+	private int anonCounter;
+
+	/// Creates a compiler for `tokens`.
+	///
+	/// @param tokens tokenized script source
+	/// @param chunkName label for the root chunk
+	public ScriptCompiler(ScriptTokenStream tokens, string chunkName = "<script>") {
+		self.tokens = tokens;
+		self.cursor = 0;
+		self.rootChunk = ScriptChunk(chunkName);
+		self.frame = ScriptCompileFrame(self.rootChunk, null, false);
+		self.targetKind = TARGET_NONE;
+		self.targetSlot = -1;
+		self.targetNameConst = -1;
+		self.anonCounter = 0;
+	}
+
+	/// Lexes and compiles `source` directly into a `ScriptChunk`.
+	///
+	/// @param source btrc-syntax script source code
+	/// @param chunkName optional label for disassembly
+	/// @returns compiled root `ScriptChunk`
+	/// @throws on lexical or syntax errors
+	class ScriptChunk compile(string source, string chunkName = "<script>") {
+		ScriptTokenStream stream = ScriptLexer.tokenize(source);
+		var compiler = ScriptCompiler(stream, chunkName);
+		return compiler.compileProgram();
+	}
+
+	/// Compiles the token stream into the root `ScriptChunk`.
+	///
+	/// @returns compiled root `ScriptChunk`
+	/// @throws on syntax errors
+	public ScriptChunk compileProgram() {
+		bool lastWasExpr = false;
+		while (!self.check(TOK_EOF)) {
+			if (lastWasExpr) {
+				self.emit(OP_POP, 0);
+			}
+			lastWasExpr = self.compileDeclaration(true);
+		}
+		if (!lastWasExpr) {
+			self.emit(OP_NULL, 0);
+		}
+		self.emit(OP_HALT, 0);
+		return self.rootChunk;
+	}
+
+	private ScriptTokenKind peekKind() { return self.tokens.kindAt(self.cursor); }
+
+	private ScriptTokenKind peekKindOffset(int offset) { return self.tokens.kindAt(self.cursor + offset); }
+
+	private string peekLexeme() { return self.tokens.lexemeAt(self.cursor); }
+
+	private int peekLine() { return self.tokens.lineAt(self.cursor); }
+
+	private bool check(ScriptTokenKind kind) { return self.peekKind() == kind; }
+
+	private void advance() {
+		if (self.cursor < self.tokens.length - 1) {
+			self.cursor++;
+		}
+	}
+
+	private bool match(ScriptTokenKind kind) {
+		if (!self.check(kind)) { return false; }
+		self.advance();
+		return true;
+	}
+
+	private void consume(ScriptTokenKind kind, string message) {
+		if (self.check(kind)) {
+			self.advance();
+			return;
+		}
+		int line = self.peekLine();
+		string got = self.peekLexeme();
+		throw f"ScriptSyntaxError at line {line}: {message} (got '{got}')";
+	}
+
+	private string consumeIdentifier(string message) {
+		if (self.check(TOK_IDENT)) {
+			string name = self.peekLexeme();
+			self.advance();
+			return name;
+		}
+		int line = self.peekLine();
+		string got = self.peekLexeme();
+		throw f"ScriptSyntaxError at line {line}: {message} (got '{got}')";
+	}
+
+	private bool isPropertyNameToken(ScriptTokenKind kind) { return kind == TOK_IDENT || kind == TOK_LEN || kind == TOK_PRINT || kind == TOK_IN || kind == TOK_INT_KW || kind == TOK_FLOAT_KW || kind == TOK_DOUBLE_KW || kind == TOK_BOOL_KW || kind == TOK_STRING_KW || kind == TOK_VOID_KW || kind == TOK_VAR || kind == TOK_LET || kind == TOK_CONST || kind == TOK_FN || kind == TOK_FUNCTION; }
+
+	private string consumePropertyName(string message) {
+		if (self.isPropertyNameToken(self.peekKind())) {
+			string name = self.peekLexeme();
+			self.advance();
+			return name;
+		}
+		int line = self.peekLine();
+		string got = self.peekLexeme();
+		throw f"ScriptSyntaxError at line {line}: {message} (got '{got}')";
+	}
+
+	private int emit(ScriptOpcode op, int operand) { return self.frame.chunk.emit(op, operand, self.peekLine()); }
+
+	private int emitAt(ScriptOpcode op, int operand, int line) { return self.frame.chunk.emit(op, operand, line); }
+
+	private int emitPairAt(ScriptOpcode op, int operandA, int operandB, int line) { return self.frame.chunk.emitPair(op, operandA, operandB, line); }
+
+	private int currentIp() { return self.frame.chunk.instructionCount(); }
+
+	private void patchJump(int jumpIp) { self.frame.chunk.patchOperand(jumpIp, self.currentIp()); }
+
+	private bool isTypeKeyword(ScriptTokenKind kind) { return kind == TOK_INT_KW || kind == TOK_FLOAT_KW || kind == TOK_DOUBLE_KW || kind == TOK_BOOL_KW || kind == TOK_STRING_KW || kind == TOK_VOID_KW; }
+
+	private bool isTypedFunctionStart() { return self.isTypeKeyword(self.peekKind()) && self.peekKindOffset(1) == TOK_IDENT && self.peekKindOffset(2) == TOK_LPAREN; }
+
+	private bool isTypedVarStart() { return self.isTypeKeyword(self.peekKind()) && self.peekKindOffset(1) == TOK_IDENT && self.peekKindOffset(2) != TOK_LPAREN; }
+
+	private void beginScope() { self.frame.scopeDepth++; }
+
+	private void endScope() {
+		self.frame.scopeDepth--;
+		while (self.frame.localNames.length > 0 && self.frame.localDepths.get(self.frame.localDepths.length - 1) > self.frame.scopeDepth) {
+			self.emit(OP_POP, 0);
+			self.frame.localNames.pop();
+			self.frame.localDepths.pop();
+		}
+	}
+
+	private int addLocal(string name) {
+		int slot = self.frame.localNames.length;
+		self.frame.localNames.push(name);
+		self.frame.localDepths.push(self.frame.scopeDepth);
+		return slot;
+	}
+
+	private bool isLocalScope() { return self.frame.isFunction || self.frame.scopeDepth > 0; }
+
+	private bool resolveEnclosingCapture(ScriptCompileFrame current, string name) {
+		ScriptCompileFrame? parent = current.enclosing;
+		if (parent == null || !parent.isFunction) { return false; }
+		if (parent.resolveLocal(name) >= 0) {
+			current.addCapture(name);
+			return true;
+		}
+		if (self.resolveEnclosingCapture(parent, name)) {
+			current.addCapture(name);
+			return true;
+		}
+		return false;
+	}
+
+	private bool compileDeclaration(bool keepTopExpr) {
+		if (self.match(TOK_SEMICOLON)) {
+			return false;
+		}
+		if (self.check(TOK_FN) || self.check(TOK_FUNCTION)) {
+			if (self.peekKindOffset(1) == TOK_IDENT) {
+				self.advance();
+				self.compileFunctionDeclaration();
+				return false;
+			}
+		}
+		if (self.isTypedFunctionStart()) {
+			self.advance();
+			self.compileFunctionDeclaration();
+			return false;
+		}
+		if (self.check(TOK_VAR) || self.check(TOK_LET) || self.check(TOK_CONST)) {
+			ScriptTokenKind declKind = self.peekKind();
+			self.advance();
+			self.compileVarDeclaration(declKind);
+			return false;
+		}
+		if (self.isTypedVarStart()) {
+			ScriptTokenKind typeKind = self.peekKind();
+			self.advance();
+			self.compileVarDeclaration(typeKind);
+			return false;
+		}
+		return self.compileStatement(keepTopExpr);
+	}
+
+	private void emitDefaultInitializer(ScriptTokenKind typeKind, int line) {
+		if (typeKind == TOK_INT_KW) {
+			int idx = self.frame.chunk.addConstant(ScriptValue.makeInt((int64_t)0));
+			self.emitAt(OP_CONST, idx, line);
+		} else if (typeKind == TOK_FLOAT_KW || typeKind == TOK_DOUBLE_KW) {
+			int idx = self.frame.chunk.addConstant(ScriptValue.makeFloat(0.0));
+			self.emitAt(OP_CONST, idx, line);
+		} else if (typeKind == TOK_BOOL_KW) {
+			self.emitAt(OP_FALSE, 0, line);
+		} else if (typeKind == TOK_STRING_KW) {
+			int idx = self.frame.chunk.addStringConstant("");
+			self.emitAt(OP_CONST, idx, line);
+		} else {
+			self.emitAt(OP_NULL, 0, line);
+		}
+	}
+
+	private void compileVarDeclaration(ScriptTokenKind typeKind) {
+		int line = self.peekLine();
+		string name = self.consumeIdentifier("expected variable name");
+		if (self.match(TOK_EQUAL)) {
+			self.compileExpression();
+		} else {
+			self.emitDefaultInitializer(typeKind, line);
+		}
+		self.consumeOptionalSemicolon();
+		if (self.isLocalScope()) {
+			self.addLocal(name);
+		} else {
+			int nameConst = self.frame.chunk.addStringConstant(name);
+			self.emitAt(OP_DEFINE_GLOBAL, nameConst, line);
+		}
+	}
+
+	private void compileFunctionDeclaration() {
+		int line = self.peekLine();
+		string name = self.consumeIdentifier("expected function name");
+		bool localBinding = self.isLocalScope();
+		int localSlot = -1;
+		if (localBinding) {
+			self.emitAt(OP_NULL, 0, line);
+			localSlot = self.addLocal(name);
+		}
+		self.compileFunctionBody(name, line);
+		if (localBinding) {
+			self.emitAt(OP_SET_LOCAL, localSlot, line);
+			self.emitAt(OP_POP, 0, line);
+		} else {
+			int nameConst = self.frame.chunk.addStringConstant(name);
+			self.emitAt(OP_DEFINE_GLOBAL, nameConst, line);
+		}
+	}
+
+	private void compileFunctionBody(string name, int line) {
+		self.consume(TOK_LPAREN, "expected '(' after function name");
+		Vector<string> params = [];
+		if (!self.check(TOK_RPAREN)) {
+			while (true) {
+				if ((self.isTypeKeyword(self.peekKind()) || self.check(TOK_VAR) || self.check(TOK_LET)) && self.peekKindOffset(1) == TOK_IDENT) {
+					self.advance();
+				}
+				string paramName = self.consumeIdentifier("expected parameter name");
+				params.push(paramName);
+				if (!self.match(TOK_COMMA)) { break; }
+			}
+		}
+		self.consume(TOK_RPAREN, "expected ')' after parameter list");
+
+		ScriptChunk fnChunk = ScriptChunk(name);
+		ScriptFunction fn = ScriptFunction(name, params.length, fnChunk);
+		for (int i = 0; i < params.length; i++) {
+			fn.addParamName(params.get(i));
+		}
+		int fnIndex = self.rootChunk.addFunction(fn);
+
+		ScriptCompileFrame parentFrame = self.frame;
+		ScriptCompileFrame fnFrame = ScriptCompileFrame(fnChunk, parentFrame, true);
+		for (int i = 0; i < params.length; i++) {
+			fnFrame.localNames.push(params.get(i));
+			fnFrame.localDepths.push(0);
+		}
+		self.frame = fnFrame;
+
+		if (self.match(TOK_ARROW)) {
+			self.compileExpression();
+			self.emitAt(OP_RETURN, 0, self.peekLine());
+		} else {
+			self.consume(TOK_LBRACE, "expected '{' before function body");
+			while (!self.check(TOK_RBRACE) && !self.check(TOK_EOF)) {
+				self.compileDeclaration(false);
+			}
+			self.consume(TOK_RBRACE, "expected '}' after function body");
+			self.emitAt(OP_NULL, 0, self.peekLine());
+			self.emitAt(OP_RETURN, 0, self.peekLine());
+		}
+
+		for (int i = 0; i < fnFrame.captureNames.length; i++) {
+			fn.addCaptureName(fnFrame.captureNames.get(i));
+		}
+		self.frame = parentFrame;
+
+		ScriptValue fnVal = ScriptValue.makeFunction(name, -1, fnIndex, params.length, false);
+		int constIdx = self.frame.chunk.addConstant(fnVal);
+		if (fn.captureCount() == 0) {
+			self.emitAt(OP_CONST, constIdx, line);
+		} else {
+			for (int i = 0; i < fn.captureCount(); i++) {
+				string capName = fn.captureNameAt(i);
+				int slot = self.frame.resolveLocal(capName);
+				if (slot >= 0) {
+					self.emitAt(OP_GET_LOCAL, slot, line);
+				} else {
+					if (self.frame.isFunction) {
+						self.resolveEnclosingCapture(self.frame, capName);
+					}
+					int capConst = self.frame.chunk.addStringConstant(capName);
+					self.emitAt(OP_GET_GLOBAL, capConst, line);
+				}
+			}
+			self.emitPairAt(OP_MAKE_CLOSURE, constIdx, fn.captureCount(), line);
+		}
+		self.targetKind = TARGET_NONE;
+	}
+
+	private bool isObjectLiteralStart(bool keepTopExpr) {
+		if (!self.check(TOK_LBRACE)) { return false; }
+		ScriptTokenKind next = self.peekKindOffset(1);
+		if ((next == TOK_STRING || self.isPropertyNameToken(next)) && self.peekKindOffset(2) == TOK_COLON) {
+			return true;
+		}
+		return keepTopExpr && next == TOK_RBRACE && self.peekKindOffset(2) == TOK_EOF;
+	}
+
+	private bool compileStatement(bool keepTopExpr) {
+		if (self.check(TOK_LBRACE) && !self.isObjectLiteralStart(keepTopExpr)) {
+			self.compileBlock();
+			return false;
+		}
+		if (self.match(TOK_IF)) {
+			self.compileIfStatement();
+			return false;
+		}
+		if (self.match(TOK_WHILE)) {
+			self.compileWhileStatement();
+			return false;
+		}
+		if (self.match(TOK_FOR)) {
+			self.compileForStatement();
+			return false;
+		}
+		if (self.match(TOK_RETURN)) {
+			self.compileReturnStatement();
+			return false;
+		}
+		if (self.match(TOK_BREAK)) {
+			self.compileBreakStatement();
+			return false;
+		}
+		if (self.match(TOK_CONTINUE)) {
+			self.compileContinueStatement();
+			return false;
+		}
+		if (self.match(TOK_TRY)) {
+			self.compileTryStatement();
+			return false;
+		}
+		if (self.match(TOK_THROW)) {
+			self.compileThrowStatement();
+			return false;
+		}
+		self.compileExpression();
+		self.consumeOptionalSemicolon();
+		if (!keepTopExpr) {
+			self.emit(OP_POP, 0);
+			return false;
+		}
+		return true;
+	}
+
+	private void consumeOptionalSemicolon() {
+		if (self.match(TOK_SEMICOLON)) { return; }
+	}
+
+	private void compileBlock() {
+		self.consume(TOK_LBRACE, "expected '{'");
+		self.beginScope();
+		while (!self.check(TOK_RBRACE) && !self.check(TOK_EOF)) {
+			self.compileDeclaration(false);
+		}
+		self.consume(TOK_RBRACE, "expected '}'");
+		self.endScope();
+	}
+
+	private void compileIfStatement() {
+		int line = self.peekLine();
+		self.consume(TOK_LPAREN, "expected '(' after 'if'");
+		self.compileExpression();
+		self.consume(TOK_RPAREN, "expected ')' after if condition");
+		int elseJump = self.emitAt(OP_JUMP_IF_FALSE, 0, line);
+		self.emitAt(OP_POP, 0, line);
+		self.compileStatement(false);
+		if (self.match(TOK_ELSE)) {
+			int endJump = self.emitAt(OP_JUMP, 0, self.peekLine());
+			self.patchJump(elseJump);
+			self.emitAt(OP_POP, 0, self.peekLine());
+			self.compileStatement(false);
+			self.patchJump(endJump);
+		} else {
+			self.patchJump(elseJump);
+			self.emitAt(OP_POP, 0, self.peekLine());
+		}
+	}
+
+	private void pushLoop(int startIp, int continueTarget) {
+		self.frame.loopStartIps.push(startIp);
+		self.frame.loopScopeDepths.push(self.frame.scopeDepth);
+		self.frame.loopTryDepths.push(self.frame.tryDepth);
+		self.frame.loopContinueTargets.push(continueTarget);
+	}
+
+	private void patchLoopContinues(int loopIndex, int targetIp) {
+		int i = self.frame.continuePatchIps.length - 1;
+		while (i >= 0 && self.frame.continueLoopIndices.get(i) == loopIndex) {
+			self.frame.chunk.patchOperand(self.frame.continuePatchIps.get(i), targetIp);
+			self.frame.continuePatchIps.pop();
+			self.frame.continueLoopIndices.pop();
+			i--;
+		}
+	}
+
+	private void popLoopAndPatchBreaks(int exitIp) {
+		int loopIndex = self.frame.loopStartIps.length - 1;
+		int i = self.frame.breakPatchIps.length - 1;
+		while (i >= 0 && self.frame.breakLoopIndices.get(i) == loopIndex) {
+			self.frame.chunk.patchOperand(self.frame.breakPatchIps.get(i), exitIp);
+			self.frame.breakPatchIps.pop();
+			self.frame.breakLoopIndices.pop();
+			i--;
+		}
+		self.frame.loopStartIps.pop();
+		self.frame.loopScopeDepths.pop();
+		self.frame.loopTryDepths.pop();
+		self.frame.loopContinueTargets.pop();
+	}
+
+	private void emitLoopCleanup(int loopIndex, int line) {
+		int targetTryDepth = self.frame.loopTryDepths.get(loopIndex);
+		int tryPopCount = self.frame.tryDepth - targetTryDepth;
+		for (int i = 0; i < tryPopCount; i++) {
+			self.emitAt(OP_TRY_POP, 0, line);
+		}
+		int targetScopeDepth = self.frame.loopScopeDepths.get(loopIndex);
+		int popCount = 0;
+		for (int i = self.frame.localDepths.length - 1; i >= 0; i--) {
+			if (self.frame.localDepths.get(i) > targetScopeDepth) {
+				popCount++;
+			} else {
+				break;
+			}
+		}
+		for (int i = 0; i < popCount; i++) {
+			self.emitAt(OP_POP, 0, line);
+		}
+	}
+
+	private void compileWhileStatement() {
+		int line = self.peekLine();
+		int loopStart = self.currentIp();
+		self.consume(TOK_LPAREN, "expected '(' after 'while'");
+		self.compileExpression();
+		self.consume(TOK_RPAREN, "expected ')' after while condition");
+		int exitJump = self.emitAt(OP_JUMP_IF_FALSE, 0, line);
+		self.emitAt(OP_POP, 0, line);
+		self.pushLoop(loopStart, loopStart);
+		self.compileStatement(false);
+		self.emitAt(OP_LOOP, loopStart, self.peekLine());
+		self.patchJump(exitJump);
+		self.emitAt(OP_POP, 0, self.peekLine());
+		self.popLoopAndPatchBreaks(self.currentIp());
+	}
+
+	private bool isForInLoop() {
+		int offset = 0;
+		if (self.isTypeKeyword(self.peekKindOffset(offset)) || self.peekKindOffset(offset) == TOK_VAR || self.peekKindOffset(offset) == TOK_LET) {
+			offset++;
+		}
+		return self.peekKindOffset(offset) == TOK_IDENT && self.peekKindOffset(offset + 1) == TOK_IN;
+	}
+
+	private void compileForStatement() {
+		int line = self.peekLine();
+		bool hasParen = self.match(TOK_LPAREN);
+		if (!hasParen || self.isForInLoop()) {
+			self.compileForInStatement(hasParen, line);
+			return;
+		}
+		self.compileCStyleForStatement(line);
+	}
+
+	private void compileForInStatement(bool hasParen, int line) {
+		if (self.isTypeKeyword(self.peekKind()) || self.check(TOK_VAR) || self.check(TOK_LET)) {
+			self.advance();
+		}
+		string itemName = self.consumeIdentifier("expected loop variable name");
+		self.consume(TOK_IN, "expected 'in' in for-in loop");
+		self.beginScope();
+		self.compileExpression();
+		if (hasParen) {
+			self.consume(TOK_RPAREN, "expected ')' after for-in iterable");
+		}
+		int seqSlot = self.addLocal("$forSeq");
+		int zeroConst = self.frame.chunk.addConstant(ScriptValue.makeInt((int64_t)0));
+		self.emitAt(OP_CONST, zeroConst, line);
+		int idxSlot = self.addLocal("$forIdx");
+		self.emitAt(OP_GET_LOCAL, seqSlot, line);
+		self.emitAt(OP_LEN, 0, line);
+		int lenSlot = self.addLocal("$forLen");
+
+		int loopStart = self.currentIp();
+		self.emitAt(OP_GET_LOCAL, idxSlot, line);
+		self.emitAt(OP_GET_LOCAL, lenSlot, line);
+		self.emitAt(OP_LT, 0, line);
+		int exitJump = self.emitAt(OP_JUMP_IF_FALSE, 0, line);
+		self.emitAt(OP_POP, 0, line);
+
+		int loopIndex = self.frame.loopStartIps.length;
+		self.pushLoop(loopStart, -1);
+
+		self.beginScope();
+		self.emitAt(OP_GET_LOCAL, seqSlot, line);
+		self.emitAt(OP_GET_LOCAL, idxSlot, line);
+		self.emitAt(OP_INDEX_GET, 0, line);
+		self.addLocal(itemName);
+		self.compileStatement(false);
+		self.endScope();
+
+		int stepIp = self.currentIp();
+		self.patchLoopContinues(loopIndex, stepIp);
+		int oneConst = self.frame.chunk.addConstant(ScriptValue.makeInt((int64_t)1));
+		self.emitAt(OP_GET_LOCAL, idxSlot, line);
+		self.emitAt(OP_CONST, oneConst, line);
+		self.emitAt(OP_ADD, 0, line);
+		self.emitAt(OP_SET_LOCAL, idxSlot, line);
+		self.emitAt(OP_POP, 0, line);
+		self.emitAt(OP_LOOP, loopStart, line);
+
+		self.patchJump(exitJump);
+		self.emitAt(OP_POP, 0, line);
+		self.popLoopAndPatchBreaks(self.currentIp());
+		self.endScope();
+	}
+
+	private void compileCStyleForStatement(int line) {
+		self.beginScope();
+		if (!self.match(TOK_SEMICOLON)) {
+			if (self.check(TOK_VAR) || self.check(TOK_LET) || self.check(TOK_CONST)) {
+				ScriptTokenKind kind = self.peekKind();
+				self.advance();
+				self.compileVarDeclaration(kind);
+			} else if (self.isTypedVarStart()) {
+				ScriptTokenKind kind = self.peekKind();
+				self.advance();
+				self.compileVarDeclaration(kind);
+			} else {
+				self.compileExpression();
+				self.consume(TOK_SEMICOLON, "expected ';' after for initializer");
+				self.emitAt(OP_POP, 0, line);
+			}
+		}
+
+		int loopStart = self.currentIp();
+		int exitJump = -1;
+		if (!self.check(TOK_SEMICOLON)) {
+			self.compileExpression();
+			exitJump = self.emitAt(OP_JUMP_IF_FALSE, 0, self.peekLine());
+			self.emitAt(OP_POP, 0, self.peekLine());
+		}
+		self.consume(TOK_SEMICOLON, "expected ';' after for condition");
+
+		int stepStart = -1;
+		int bodyJump = -1;
+		if (!self.check(TOK_RPAREN)) {
+			bodyJump = self.emitAt(OP_JUMP, 0, self.peekLine());
+			stepStart = self.currentIp();
+			self.compileExpression();
+			self.emitAt(OP_POP, 0, self.peekLine());
+			self.emitAt(OP_LOOP, loopStart, self.peekLine());
+			self.patchJump(bodyJump);
+		}
+		self.consume(TOK_RPAREN, "expected ')' after for clauses");
+
+		int continueTarget = stepStart >= 0 ? stepStart : loopStart;
+		int loopIndex = self.frame.loopStartIps.length;
+		self.pushLoop(loopStart, continueTarget);
+		self.compileStatement(false);
+		self.patchLoopContinues(loopIndex, continueTarget);
+		self.emitAt(OP_LOOP, continueTarget, self.peekLine());
+
+		if (exitJump >= 0) {
+			self.patchJump(exitJump);
+			self.emitAt(OP_POP, 0, self.peekLine());
+		}
+		self.popLoopAndPatchBreaks(self.currentIp());
+		self.endScope();
+	}
+
+	private void compileBreakStatement() {
+		int line = self.peekLine();
+		if (self.frame.loopStartIps.length == 0) {
+			throw f"ScriptSyntaxError at line {line}: 'break' used outside of a loop";
+		}
+		self.consumeOptionalSemicolon();
+		int loopIndex = self.frame.loopStartIps.length - 1;
+		self.emitLoopCleanup(loopIndex, line);
+		int patchIp = self.emitAt(OP_JUMP, 0, line);
+		self.frame.breakPatchIps.push(patchIp);
+		self.frame.breakLoopIndices.push(loopIndex);
+	}
+
+	private void compileContinueStatement() {
+		int line = self.peekLine();
+		if (self.frame.loopStartIps.length == 0) {
+			throw f"ScriptSyntaxError at line {line}: 'continue' used outside of a loop";
+		}
+		self.consumeOptionalSemicolon();
+		int loopIndex = self.frame.loopStartIps.length - 1;
+		self.emitLoopCleanup(loopIndex, line);
+		int target = self.frame.loopContinueTargets.get(loopIndex);
+		if (target >= 0) {
+			self.emitAt(OP_LOOP, target, line);
+		} else {
+			int patchIp = self.emitAt(OP_JUMP, 0, line);
+			self.frame.continuePatchIps.push(patchIp);
+			self.frame.continueLoopIndices.push(loopIndex);
+		}
+	}
+
+	private void compileReturnStatement() {
+		int line = self.peekLine();
+		for (int i = 0; i < self.frame.tryDepth; i++) {
+			self.emitAt(OP_TRY_POP, 0, line);
+		}
+		if (self.check(TOK_SEMICOLON) || self.check(TOK_RBRACE) || self.check(TOK_EOF)) {
+			self.consumeOptionalSemicolon();
+			self.emitAt(OP_NULL, 0, line);
+		} else {
+			self.compileExpression();
+			self.consumeOptionalSemicolon();
+		}
+		self.emitAt(OP_RETURN, 0, line);
+	}
+
+	private void compileTryStatement() {
+		int line = self.peekLine();
+		int tryPushIp = self.emitAt(OP_TRY_PUSH, 0, line);
+		self.frame.tryDepth++;
+		self.compileBlock();
+		self.frame.tryDepth--;
+		self.emitAt(OP_TRY_POP, 0, self.peekLine());
+		int endJump = self.emitAt(OP_JUMP, 0, self.peekLine());
+
+		self.consume(TOK_CATCH, "expected 'catch' after 'try' block");
+		self.patchJump(tryPushIp);
+
+		string catchVar = "$caught";
+		if (self.match(TOK_LPAREN)) {
+			if ((self.isTypeKeyword(self.peekKind()) || self.check(TOK_VAR) || self.check(TOK_LET)) && self.peekKindOffset(1) == TOK_IDENT) {
+				self.advance();
+			}
+			catchVar = self.consumeIdentifier("expected catch variable name");
+			self.consume(TOK_RPAREN, "expected ')' after catch variable");
+		}
+
+		self.consume(TOK_LBRACE, "expected '{' before catch block");
+		self.beginScope();
+		self.addLocal(catchVar);
+		while (!self.check(TOK_RBRACE) && !self.check(TOK_EOF)) {
+			self.compileDeclaration(false);
+		}
+		self.consume(TOK_RBRACE, "expected '}' after catch block");
+		self.endScope();
+		self.patchJump(endJump);
+	}
+
+	private void compileThrowStatement() {
+		int line = self.peekLine();
+		self.compileExpression();
+		self.consumeOptionalSemicolon();
+		self.emitAt(OP_THROW, 0, line);
+	}
+
+	private void compileExpression() { self.compileAssignment(); }
+
+	private bool isCompoundAssignOp(ScriptTokenKind kind) { return kind == TOK_PLUS_EQUAL || kind == TOK_MINUS_EQUAL || kind == TOK_STAR_EQUAL || kind == TOK_SLASH_EQUAL || kind == TOK_PERCENT_EQUAL; }
+
+	private ScriptOpcode compoundOpToOpcode(ScriptTokenKind kind) {
+		if (kind == TOK_PLUS_EQUAL) { return OP_ADD; }
+		if (kind == TOK_MINUS_EQUAL) { return OP_SUB; }
+		if (kind == TOK_STAR_EQUAL) { return OP_MUL; }
+		if (kind == TOK_SLASH_EQUAL) { return OP_DIV; }
+		return OP_MOD;
+	}
+
+	private void compileAssignment() {
+		self.compileTernary();
+		ScriptTokenKind next = self.peekKind();
+		if (next != TOK_EQUAL && !self.isCompoundAssignOp(next)) {
+			return;
+		}
+		int line = self.peekLine();
+		ScriptAssignTargetKind kind = self.targetKind;
+		int slot = self.targetSlot;
+		int nameConst = self.targetNameConst;
+		if (kind == TARGET_NONE) {
+			throw f"ScriptSyntaxError at line {line}: invalid assignment target";
+		}
+		self.advance();
+		self.targetKind = TARGET_NONE;
+
+		if (next == TOK_EQUAL) {
+			self.frame.chunk.popLastInstruction();
+			self.compileAssignment();
+			if (kind == TARGET_LOCAL) {
+				self.emitAt(OP_SET_LOCAL, slot, line);
+			} else if (kind == TARGET_GLOBAL) {
+				self.emitAt(OP_SET_GLOBAL, nameConst, line);
+			} else if (kind == TARGET_INDEX) {
+				self.emitAt(OP_INDEX_SET, 0, line);
+			} else if (kind == TARGET_FIELD) {
+				self.emitAt(OP_FIELD_SET, nameConst, line);
+			}
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+
+		ScriptOpcode binOp = self.compoundOpToOpcode(next);
+		if (kind == TARGET_LOCAL) {
+			self.compileAssignment();
+			self.emitAt(binOp, 0, line);
+			self.emitAt(OP_SET_LOCAL, slot, line);
+		} else if (kind == TARGET_GLOBAL) {
+			self.compileAssignment();
+			self.emitAt(binOp, 0, line);
+			self.emitAt(OP_SET_GLOBAL, nameConst, line);
+		} else if (kind == TARGET_FIELD) {
+			self.frame.chunk.popLastInstruction();
+			self.emitAt(OP_DUP, 0, line);
+			self.emitAt(OP_FIELD_GET, nameConst, line);
+			self.compileAssignment();
+			self.emitAt(binOp, 0, line);
+			self.emitAt(OP_FIELD_SET, nameConst, line);
+		} else if (kind == TARGET_INDEX) {
+			self.frame.chunk.popLastInstruction();
+			self.emitAt(OP_DUP2, 0, line);
+			self.emitAt(OP_INDEX_GET, 0, line);
+			self.compileAssignment();
+			self.emitAt(binOp, 0, line);
+			self.emitAt(OP_INDEX_SET, 0, line);
+		}
+		self.targetKind = TARGET_NONE;
+	}
+
+	private void compileTernary() {
+		self.compileNullish();
+		if (!self.match(TOK_QUESTION)) { return; }
+		int line = self.peekLine();
+		self.targetKind = TARGET_NONE;
+		int elseJump = self.emitAt(OP_JUMP_IF_FALSE, 0, line);
+		self.emitAt(OP_POP, 0, line);
+		self.compileAssignment();
+		self.consume(TOK_COLON, "expected ':' in ternary expression");
+		int endJump = self.emitAt(OP_JUMP, 0, self.peekLine());
+		self.patchJump(elseJump);
+		self.emitAt(OP_POP, 0, self.peekLine());
+		self.compileAssignment();
+		self.patchJump(endJump);
+		self.targetKind = TARGET_NONE;
+	}
+
+	private void compileNullish() {
+		self.compileLogicalOr();
+		while (self.match(TOK_QUESTION_QUESTION)) {
+			int line = self.peekLine();
+			self.targetKind = TARGET_NONE;
+			self.emitAt(OP_DUP, 0, line);
+			self.emitAt(OP_NULL, 0, line);
+			self.emitAt(OP_EQ, 0, line);
+			int keepLeftJump = self.emitAt(OP_JUMP_IF_FALSE, 0, line);
+			self.emitAt(OP_POP, 0, line);
+			self.emitAt(OP_POP, 0, line);
+			self.compileLogicalOr();
+			int endJump = self.emitAt(OP_JUMP, 0, self.peekLine());
+			self.patchJump(keepLeftJump);
+			self.emitAt(OP_POP, 0, self.peekLine());
+			self.patchJump(endJump);
+			self.targetKind = TARGET_NONE;
+		}
+	}
+
+	private void compileLogicalOr() {
+		self.compileLogicalAnd();
+		while (self.match(TOK_OR_OR)) {
+			int line = self.peekLine();
+			self.targetKind = TARGET_NONE;
+			int rhsJump = self.emitAt(OP_JUMP_IF_FALSE, 0, line);
+			int endJump = self.emitAt(OP_JUMP, 0, line);
+			self.patchJump(rhsJump);
+			self.emitAt(OP_POP, 0, line);
+			self.compileLogicalAnd();
+			self.patchJump(endJump);
+			self.targetKind = TARGET_NONE;
+		}
+	}
+
+	private void compileLogicalAnd() {
+		self.compileEquality();
+		while (self.match(TOK_AND_AND)) {
+			int line = self.peekLine();
+			self.targetKind = TARGET_NONE;
+			int endJump = self.emitAt(OP_JUMP_IF_FALSE, 0, line);
+			self.emitAt(OP_POP, 0, line);
+			self.compileEquality();
+			self.patchJump(endJump);
+			self.targetKind = TARGET_NONE;
+		}
+	}
+
+	private void compileEquality() {
+		self.compileComparison();
+		while (self.check(TOK_EQ_EQ) || self.check(TOK_BANG_EQ)) {
+			ScriptTokenKind op = self.peekKind();
+			int line = self.peekLine();
+			self.advance();
+			self.targetKind = TARGET_NONE;
+			self.compileComparison();
+			self.emitAt(op == TOK_EQ_EQ ? OP_EQ : OP_NEQ, 0, line);
+			self.targetKind = TARGET_NONE;
+		}
+	}
+
+	private void compileComparison() {
+		self.compileAdditive();
+		while (self.check(TOK_LESS) || self.check(TOK_LESS_EQ) || self.check(TOK_GREATER) || self.check(TOK_GREATER_EQ)) {
+			ScriptTokenKind op = self.peekKind();
+			int line = self.peekLine();
+			self.advance();
+			self.targetKind = TARGET_NONE;
+			self.compileAdditive();
+			if (op == TOK_LESS) { self.emitAt(OP_LT, 0, line); } else if (op == TOK_LESS_EQ) { self.emitAt(OP_LTE, 0, line); } else if (op == TOK_GREATER) { self.emitAt(OP_GT, 0, line); } else { self.emitAt(OP_GTE, 0, line); }
+			self.targetKind = TARGET_NONE;
+		}
+	}
+
+	private void compileAdditive() {
+		self.compileMultiplicative();
+		while (self.check(TOK_PLUS) || self.check(TOK_MINUS)) {
+			ScriptTokenKind op = self.peekKind();
+			int line = self.peekLine();
+			self.advance();
+			self.targetKind = TARGET_NONE;
+			self.compileMultiplicative();
+			self.emitAt(op == TOK_PLUS ? OP_ADD : OP_SUB, 0, line);
+			self.targetKind = TARGET_NONE;
+		}
+	}
+
+	private void compileMultiplicative() {
+		self.compileUnary();
+		while (self.check(TOK_STAR) || self.check(TOK_SLASH) || self.check(TOK_PERCENT)) {
+			ScriptTokenKind op = self.peekKind();
+			int line = self.peekLine();
+			self.advance();
+			self.targetKind = TARGET_NONE;
+			self.compileUnary();
+			if (op == TOK_STAR) { self.emitAt(OP_MUL, 0, line); } else if (op == TOK_SLASH) { self.emitAt(OP_DIV, 0, line); } else { self.emitAt(OP_MOD, 0, line); }
+			self.targetKind = TARGET_NONE;
+		}
+	}
+
+	private void compileUnary() {
+		if (self.check(TOK_MINUS) || self.check(TOK_BANG) || self.check(TOK_PLUS)) {
+			ScriptTokenKind op = self.peekKind();
+			int line = self.peekLine();
+			self.advance();
+			self.compileUnary();
+			if (op == TOK_MINUS) { self.emitAt(OP_NEG, 0, line); } else if (op == TOK_BANG) { self.emitAt(OP_NOT, 0, line); }
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+		if (self.check(TOK_PLUS_PLUS) || self.check(TOK_MINUS_MINUS)) {
+			bool isInc = self.check(TOK_PLUS_PLUS);
+			int line = self.peekLine();
+			self.advance();
+			self.compilePostfix();
+			self.emitIncrement(isInc, true, line);
+			return;
+		}
+		self.compilePostfix();
+	}
+
+	private void emitIncrement(bool isInc, bool isPrefix, int line) {
+		ScriptAssignTargetKind kind = self.targetKind;
+		int slot = self.targetSlot;
+		int nameConst = self.targetNameConst;
+		if (kind != TARGET_LOCAL && kind != TARGET_GLOBAL) {
+			throw f"ScriptSyntaxError at line {line}: increment/decrement requires a variable";
+		}
+		int oneConst = self.frame.chunk.addConstant(ScriptValue.makeInt((int64_t)1));
+		ScriptOpcode mathOp = isInc ? OP_ADD : OP_SUB;
+		if (isPrefix) {
+			self.emitAt(OP_CONST, oneConst, line);
+			self.emitAt(mathOp, 0, line);
+			self.emitAt(kind == TARGET_LOCAL ? OP_SET_LOCAL : OP_SET_GLOBAL, kind == TARGET_LOCAL ? slot : nameConst, line);
+		} else {
+			self.emitAt(OP_DUP, 0, line);
+			self.emitAt(OP_CONST, oneConst, line);
+			self.emitAt(mathOp, 0, line);
+			self.emitAt(kind == TARGET_LOCAL ? OP_SET_LOCAL : OP_SET_GLOBAL, kind == TARGET_LOCAL ? slot : nameConst, line);
+			self.emitAt(OP_POP, 0, line);
+		}
+		self.targetKind = TARGET_NONE;
+	}
+
+	private void compilePostfix() {
+		self.compilePrimary();
+		while (true) {
+			if (self.match(TOK_LPAREN)) {
+				int line = self.peekLine();
+				int argc = self.compileArgumentList();
+				self.emitAt(OP_CALL, argc, line);
+				self.targetKind = TARGET_NONE;
+			} else if (self.match(TOK_DOT)) {
+				int line = self.peekLine();
+				string member = self.consumePropertyName("expected property or method name after '.'");
+				int nameConst = self.frame.chunk.addStringConstant(member);
+				if (self.match(TOK_LPAREN)) {
+					int argc = self.compileArgumentList();
+					self.emitPairAt(OP_CALL_METHOD, nameConst, argc, line);
+					self.targetKind = TARGET_NONE;
+				} else {
+					self.emitAt(OP_FIELD_GET, nameConst, line);
+					self.targetKind = TARGET_FIELD;
+					self.targetNameConst = nameConst;
+				}
+			} else if (self.match(TOK_LBRACKET)) {
+				int line = self.peekLine();
+				self.compileExpression();
+				self.consume(TOK_RBRACKET, "expected ']' after index expression");
+				self.emitAt(OP_INDEX_GET, 0, line);
+				self.targetKind = TARGET_INDEX;
+			} else if (self.check(TOK_PLUS_PLUS) || self.check(TOK_MINUS_MINUS)) {
+				bool isInc = self.check(TOK_PLUS_PLUS);
+				int line = self.peekLine();
+				self.advance();
+				self.emitIncrement(isInc, false, line);
+			} else {
+				break;
+			}
+		}
+	}
+
+	private int compileArgumentList() {
+		int argc = 0;
+		if (!self.check(TOK_RPAREN)) {
+			while (true) {
+				self.compileExpression();
+				argc++;
+				if (!self.match(TOK_COMMA)) { break; }
+			}
+		}
+		self.consume(TOK_RPAREN, "expected ')' after arguments");
+		return argc;
+	}
+
+	private void compilePrimary() {
+		int line = self.peekLine();
+		ScriptTokenKind kind = self.peekKind();
+
+		if (kind == TOK_INT) {
+			string raw = self.peekLexeme();
+			self.advance();
+			int64_t val = ScriptCompiler.parseIntLiteral(raw, line);
+			int idx = self.frame.chunk.addConstant(ScriptValue.makeInt(val));
+			self.emitAt(OP_CONST, idx, line);
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+		if (kind == TOK_FLOAT) {
+			string raw = self.peekLexeme();
+			self.advance();
+			double val = JSONNum.toDouble(raw.replace("_", ""));
+			int idx = self.frame.chunk.addConstant(ScriptValue.makeFloat(val));
+			self.emitAt(OP_CONST, idx, line);
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+		if (kind == TOK_STRING) {
+			string text = self.peekLexeme();
+			self.advance();
+			int idx = self.frame.chunk.addStringConstant(text);
+			self.emitAt(OP_CONST, idx, line);
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+		if (kind == TOK_FSTRING) {
+			string tmpl = self.peekLexeme();
+			self.advance();
+			self.compileFString(tmpl, line);
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+		if (kind == TOK_TRUE) {
+			self.advance();
+			self.emitAt(OP_TRUE, 0, line);
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+		if (kind == TOK_FALSE) {
+			self.advance();
+			self.emitAt(OP_FALSE, 0, line);
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+		if (kind == TOK_NULL) {
+			self.advance();
+			self.emitAt(OP_NULL, 0, line);
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+		if (kind == TOK_PRINT) {
+			self.advance();
+			self.consume(TOK_LPAREN, "expected '(' after 'print'");
+			int argc = self.compileArgumentList();
+			self.emitAt(OP_PRINT, argc, line);
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+		if (kind == TOK_LEN) {
+			self.advance();
+			self.consume(TOK_LPAREN, "expected '(' after 'len'");
+			self.compileExpression();
+			self.consume(TOK_RPAREN, "expected ')' after 'len' argument");
+			self.emitAt(OP_LEN, 0, line);
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+		if (kind == TOK_FN || kind == TOK_FUNCTION) {
+			self.advance();
+			string fnName = "";
+			if (self.check(TOK_IDENT)) {
+				fnName = self.peekLexeme();
+				self.advance();
+			} else {
+				self.anonCounter++;
+				fnName = f"<fn#{self.anonCounter}>";
+			}
+			self.compileFunctionBody(fnName, line);
+			return;
+		}
+		if (kind == TOK_LPAREN) {
+			self.advance();
+			self.compileExpression();
+			self.consume(TOK_RPAREN, "expected ')' after expression");
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+		if (kind == TOK_LBRACKET) {
+			self.advance();
+			int count = 0;
+			if (!self.check(TOK_RBRACKET)) {
+				while (true) {
+					if (self.check(TOK_RBRACKET)) { break; }
+					self.compileExpression();
+					count++;
+					if (!self.match(TOK_COMMA)) { break; }
+				}
+			}
+			self.consume(TOK_RBRACKET, "expected ']' after array elements");
+			self.emitAt(OP_MAKE_ARRAY, count, line);
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+		if (kind == TOK_LBRACE) {
+			self.advance();
+			int pairs = 0;
+			if (!self.check(TOK_RBRACE)) {
+				while (true) {
+					if (self.check(TOK_RBRACE)) { break; }
+					string key = "";
+					if (self.check(TOK_STRING)) {
+						key = self.peekLexeme();
+						self.advance();
+					} else {
+						key = self.consumePropertyName("expected object key");
+					}
+					int keyConst = self.frame.chunk.addStringConstant(key);
+					self.emitAt(OP_CONST, keyConst, self.peekLine());
+					self.consume(TOK_COLON, "expected ':' after object key");
+					self.compileExpression();
+					pairs++;
+					if (!self.match(TOK_COMMA)) { break; }
+				}
+			}
+			self.consume(TOK_RBRACE, "expected '}' after object literal");
+			self.emitAt(OP_MAKE_OBJECT, pairs, line);
+			self.targetKind = TARGET_NONE;
+			return;
+		}
+		if (kind == TOK_IDENT || self.isTypeKeyword(kind)) {
+			string name = self.peekLexeme();
+			self.advance();
+			int slot = self.frame.resolveLocal(name);
+			if (slot >= 0) {
+				self.emitAt(OP_GET_LOCAL, slot, line);
+				self.targetKind = TARGET_LOCAL;
+				self.targetSlot = slot;
+				return;
+			}
+			if (self.frame.isFunction) {
+				self.resolveEnclosingCapture(self.frame, name);
+			}
+			int nameConst = self.frame.chunk.addStringConstant(name);
+			self.emitAt(OP_GET_GLOBAL, nameConst, line);
+			self.targetKind = TARGET_GLOBAL;
+			self.targetNameConst = nameConst;
+			return;
+		}
+		string got = self.peekLexeme();
+		throw f"ScriptSyntaxError at line {line}: unexpected token '{got}' in expression";
+	}
+
+	private void compileFString(string tmpl, int line) {
+		var literal = StringBuilder();
+		bool hasPart = false;
+		int len = tmpl.length;
+		int i = 0;
+		while (i < len) {
+			char ch = tmpl[i];
+			if (ch == '\\' && i + 1 < len) {
+				char esc = tmpl[i + 1];
+				i += 2;
+				if (esc == 'n') { literal.appendChar('\n'); } else if (esc == 'r') { literal.appendChar('\r'); } else if (esc == 't') { literal.appendChar('\t'); } else if (esc == '\\') { literal.appendChar('\\'); } else if (esc == '"') { literal.appendChar('"'); } else if (esc == '\'') { literal.appendChar('\''); } else { literal.appendChar(esc); }
+				continue;
+			}
+			if (ch == '{') {
+				if (i + 1 < len && tmpl[i + 1] == '{') {
+					literal.appendChar('{');
+					i += 2;
+					continue;
+				}
+				if (!literal.isEmpty() || !hasPart) {
+					int litConst = self.frame.chunk.addStringConstant(literal.toString());
+					self.emitAt(OP_CONST, litConst, line);
+					if (hasPart) { self.emitAt(OP_ADD, 0, line); }
+					hasPart = true;
+					literal.clear();
+				}
+				int exprStart = i + 1;
+				int depth = 1;
+				i++;
+				while (i < len && depth > 0) {
+					char c = tmpl[i];
+					if (c == '"' || c == '\'') {
+						char q = c;
+						i++;
+						while (i < len) {
+							if (tmpl[i] == '\\' && i + 1 < len) {
+								i += 2;
+							} else if (tmpl[i] == q) {
+								i++;
+								break;
+							} else {
+								i++;
+							}
+						}
+					} else if (c == '{') {
+						depth++;
+						i++;
+					} else if (c == '}') {
+						depth--;
+						if (depth == 0) { break; }
+						i++;
+					} else {
+						i++;
+					}
+				}
+				if (depth != 0) {
+					throw f"ScriptSyntaxError at line {line}: unterminated interpolation in f-string";
+				}
+				string exprText = tmpl.substring(exprStart, i - exprStart);
+				i++;
+				if (exprText.trim().isEmpty()) {
+					throw f"ScriptSyntaxError at line {line}: empty interpolation in f-string";
+				}
+				self.compileEmbeddedExpression(exprText, line);
+				self.emitAt(OP_ADD, 0, line);
+				continue;
+			}
+			if (ch == '}' && i + 1 < len && tmpl[i + 1] == '}') {
+				literal.appendChar('}');
+				i += 2;
+				continue;
+			}
+			literal.appendChar(ch);
+			i++;
+		}
+		if (!literal.isEmpty() || !hasPart) {
+			int litConst = self.frame.chunk.addStringConstant(literal.toString());
+			self.emitAt(OP_CONST, litConst, line);
+			if (hasPart) { self.emitAt(OP_ADD, 0, line); }
+		}
+	}
+
+	private void compileEmbeddedExpression(string exprText, int line) {
+		ScriptTokenStream savedTokens = self.tokens;
+		int savedCursor = self.cursor;
+		ScriptTokenStream subTokens = ScriptLexer.tokenize(exprText);
+		self.tokens = subTokens;
+		self.cursor = 0;
+		self.compileExpression();
+		if (!self.check(TOK_EOF)) {
+			self.tokens = savedTokens;
+			self.cursor = savedCursor;
+			throw f"ScriptSyntaxError at line {line}: unexpected trailing tokens in f-string interpolation";
+		}
+		self.tokens = savedTokens;
+		self.cursor = savedCursor;
+		self.targetKind = TARGET_NONE;
+	}
+
+	private class int64_t parseIntLiteral(string raw, int line) {
+		string clean = raw.replace("_", "");
+		if (clean.isEmpty()) {
+			throw f"ScriptSyntaxError at line {line}: invalid integer literal";
+		}
+		int64_t base = (int64_t)10;
+		int start = 0;
+		if (clean.length > 2 && clean[0] == '0') {
+			char p = clean[1];
+			if (p == 'x' || p == 'X') { base = (int64_t)16; start = 2; } else if (p == 'o' || p == 'O') { base = (int64_t)8; start = 2; } else if (p == 'b' || p == 'B') { base = (int64_t)2; start = 2; }
+		}
+		if (start >= clean.length) {
+			throw f"ScriptSyntaxError at line {line}: invalid integer literal '{raw}'";
+		}
+		int64_t acc = (int64_t)0;
+		for (int i = start; i < clean.length; i++) {
+			char ch = clean[i];
+			int digit = -1;
+			if (ch >= '0' && ch <= '9') { digit = ch - '0'; } else if (ch >= 'a' && ch <= 'f') { digit = 10 + (ch - 'a'); } else if (ch >= 'A' && ch <= 'F') { digit = 10 + (ch - 'A'); }
+			if (digit < 0 || (int64_t)digit >= base) {
+				throw f"ScriptSyntaxError at line {line}: invalid digit in integer literal '{raw}'";
+			}
+			acc = acc * base + (int64_t)digit;
+		}
+		return acc;
+	}
+}

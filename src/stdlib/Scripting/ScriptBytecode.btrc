@@ -1,0 +1,484 @@
+//! Stack-based bytecode instructions, compiled chunks, functions, and disassembler.
+//!
+//! `ScriptChunk` holds a flat instruction stream paired with a constant pool
+//! and child `ScriptFunction` table. `disassemble()` formats any chunk and its
+//! functions into a human-readable instruction listing for debugging and tests.
+//!
+//! @example
+//!     import Library.Scripting.ScriptBytecode;
+//!     import Library.Scripting.ScriptValue;
+//!
+//!     ScriptChunk chunk = ScriptChunk("<demo>");
+//!     int c = chunk.addConstant(ScriptValue.makeInt(42LL));
+//!     chunk.emit(OP_CONST, c, 1);
+//!     chunk.emit(OP_HALT, 0, 1);
+//!     if (chunk.instructionCount() != 2) { return 1; }
+//!     if (!chunk.disassemble().contains("OP_CONST")) { return 1; }
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.StringBuilder;
+import Library.Scripting.ScriptValue;
+
+/// Bytecode opcodes executed by `ScriptVM`.
+enum ScriptOpcode {
+	/// Push constant at operand index onto the stack.
+	OP_CONST = 0,
+	/// Push `null` onto the stack.
+	OP_NULL = 1,
+	/// Push `true` onto the stack.
+	OP_TRUE = 2,
+	/// Push `false` onto the stack.
+	OP_FALSE = 3,
+	/// Discard the top stack value.
+	OP_POP = 4,
+	/// Duplicate the top stack value.
+	OP_DUP = 5,
+	/// Push local variable at frame slot index.
+	OP_GET_LOCAL = 6,
+	/// Store top of stack into local variable at frame slot index (leaving value on stack).
+	OP_SET_LOCAL = 7,
+	/// Push global (or captured closure) variable named by constant index.
+	OP_GET_GLOBAL = 8,
+	/// Update existing global (or captured closure) variable named by constant index (leaving value on stack).
+	OP_SET_GLOBAL = 9,
+	/// Pop top of stack and define global variable named by constant index.
+	OP_DEFINE_GLOBAL = 10,
+	/// Add two numbers or concatenate strings.
+	OP_ADD = 11,
+	/// Subtract two numbers.
+	OP_SUB = 12,
+	/// Multiply two numbers.
+	OP_MUL = 13,
+	/// Divide two numbers.
+	OP_DIV = 14,
+	/// Compute remainder of two numbers.
+	OP_MOD = 15,
+	/// Unary arithmetic negation.
+	OP_NEG = 16,
+	/// Unary logical negation.
+	OP_NOT = 17,
+	/// Structural equality comparison.
+	OP_EQ = 18,
+	/// Structural inequality comparison.
+	OP_NEQ = 19,
+	/// Less-than comparison.
+	OP_LT = 20,
+	/// Less-than-or-equal comparison.
+	OP_LTE = 21,
+	/// Greater-than comparison.
+	OP_GT = 22,
+	/// Greater-than-or-equal comparison.
+	OP_GTE = 23,
+	/// Unconditional jump to target instruction pointer.
+	OP_JUMP = 24,
+	/// Jump to target instruction pointer when top of stack is falsy (peeks stack).
+	OP_JUMP_IF_FALSE = 25,
+	/// Backward loop jump to target instruction pointer.
+	OP_LOOP = 26,
+	/// Call function value with `operand` arguments.
+	OP_CALL = 27,
+	/// Invoke method named by `operand` on receiver with `extraOperand` arguments.
+	OP_CALL_METHOD = 28,
+	/// Return top of stack from the current call frame.
+	OP_RETURN = 29,
+	/// Pop `operand` elements and push a new array value.
+	OP_MAKE_ARRAY = 30,
+	/// Pop `operand` key/value pairs and push a new object value.
+	OP_MAKE_OBJECT = 31,
+	/// Pop index and container, then push element value.
+	OP_INDEX_GET = 32,
+	/// Pop value, index, and container; assign element and push value.
+	OP_INDEX_SET = 33,
+	/// Pop container and push property named by constant index.
+	OP_FIELD_GET = 34,
+	/// Pop value and container; set property named by constant index and push value.
+	OP_FIELD_SET = 35,
+	/// Register an exception handler targeting catch IP at `operand`.
+	OP_TRY_PUSH = 36,
+	/// Pop the innermost active exception handler.
+	OP_TRY_POP = 37,
+	/// Pop value and throw it to the innermost active exception handler or host.
+	OP_THROW = 38,
+	/// Pop `operand` arguments, append formatted output line, and push `null`.
+	OP_PRINT = 39,
+	/// Pop value and push its integer length.
+	OP_LEN = 40,
+	/// Halt VM execution and return top of stack (or `null` when empty).
+	OP_HALT = 41,
+	/// Create a closure from function constant `operand` capturing `extraOperand` values from stack.
+	OP_MAKE_CLOSURE = 42,
+	/// Duplicate the top two stack values (`a, b -> a, b, a, b`).
+	OP_DUP2 = 43
+};
+
+/// A compiled script function owning its bytecode chunk and signature metadata.
+class ScriptFunction {
+	private string fnName;
+	private int fnArity;
+	private Vector<string> paramNames;
+	private Vector<string> captureNames;
+	private ScriptChunk fnChunk;
+
+	/// Creates a compiled script function container.
+	///
+	/// @param name display name of the function
+	/// @param arity declared parameter count
+	/// @param chunk compiled bytecode chunk for the function body
+	public ScriptFunction(string name, int arity, ScriptChunk chunk) {
+		self.fnName = name == null ? "<anonymous>" : name;
+		self.fnArity = arity;
+		self.paramNames = [];
+		self.captureNames = [];
+		self.fnChunk = chunk;
+	}
+
+	/// Returns the function name.
+	///
+	/// @returns function display name
+	public string name() { return self.fnName; }
+
+	/// Returns the declared parameter count.
+	///
+	/// @returns number of parameters
+	public int arity() { return self.fnArity; }
+
+	/// Returns the bytecode chunk for this function's body.
+	///
+	/// @returns the function's `ScriptChunk`
+	public ScriptChunk chunk() { return self.fnChunk; }
+
+	/// Records a parameter name in declaration order.
+	///
+	/// @param paramName parameter identifier
+	public void addParamName(string paramName) { self.paramNames.push(paramName); }
+
+	/// Returns the number of recorded parameter names.
+	///
+	/// @returns parameter count
+	public int paramCount() { return self.paramNames.length; }
+
+	/// Returns the parameter name at `index`.
+	///
+	/// @param index zero-based parameter index
+	/// @returns parameter identifier
+	public string paramNameAt(int index) { return self.paramNames.get(index); }
+
+	/// Records a captured lexical variable name for closures.
+	///
+	/// @param captureName identifier captured from an enclosing scope
+	public void addCaptureName(string captureName) { self.captureNames.push(captureName); }
+
+	/// Returns the number of captured lexical variables.
+	///
+	/// @returns captured variable count
+	public int captureCount() { return self.captureNames.length; }
+
+	/// Returns the captured variable name at `index`.
+	///
+	/// @param index zero-based capture index
+	/// @returns captured variable identifier
+	public string captureNameAt(int index) { return self.captureNames.get(index); }
+}
+
+/// A compiled bytecode unit containing instructions, source lines, constants, and child functions.
+class ScriptChunk {
+	private string chunkName;
+	private Vector<int> opcodes;
+	private Vector<int> operands;
+	private Vector<int> extraOperands;
+	private Vector<int> lines;
+	private Array<ScriptValue?> constantPool;
+	private int constantLen;
+	private Array<ScriptFunction?> functionTable;
+	private int functionLen;
+
+	/// Creates an empty bytecode chunk named `name`.
+	///
+	/// @param name human-readable chunk label (for example `"<script>"` or a function name)
+	public ScriptChunk(string name = "<script>") {
+		self.chunkName = name == null ? "<script>" : name;
+		self.opcodes = [];
+		self.operands = [];
+		self.extraOperands = [];
+		self.lines = [];
+		self.constantPool = Array(0);
+		self.constantLen = 0;
+		self.functionTable = Array(0);
+		self.functionLen = 0;
+	}
+
+	/// Returns the human-readable chunk label.
+	///
+	/// @returns chunk name
+	public string name() { return self.chunkName; }
+
+	/// Returns the number of bytecode instructions in this chunk.
+	///
+	/// @returns instruction count
+	public int instructionCount() { return self.opcodes.length; }
+
+	/// Appends a single-operand instruction and returns its instruction index.
+	///
+	/// @param op opcode to emit
+	/// @param operand primary integer operand (0 when unused)
+	/// @param line 1-based source line number
+	/// @returns emitted instruction index
+	public int emit(ScriptOpcode op, int operand, int line) { return self.emitPair(op, operand, 0, line); }
+
+	/// Appends a two-operand instruction and returns its instruction index.
+	///
+	/// @param op opcode to emit
+	/// @param operand primary integer operand
+	/// @param extraOperand secondary integer operand
+	/// @param line 1-based source line number
+	/// @returns emitted instruction index
+	public int emitPair(ScriptOpcode op, int operand, int extraOperand, int line) {
+		int ip = self.opcodes.length;
+		self.opcodes.push((int)op);
+		self.operands.push(operand);
+		self.extraOperands.push(extraOperand);
+		self.lines.push(line);
+		return ip;
+	}
+
+	/// Updates the primary operand of a previously emitted instruction (for jump patching).
+	///
+	/// @param ip instruction index to patch
+	/// @param operand new primary operand value
+	public void patchOperand(int ip, int operand) { self.operands.set(ip, operand); }
+
+	/// Removes the most recently emitted instruction from this chunk.
+	///
+	/// Used by the single-pass compiler when rewriting a load instruction into a store.
+	///
+	/// @throws when the chunk contains no instructions
+	public void popLastInstruction() {
+		if (self.opcodes.length == 0) { throw "ScriptChunk.popLastInstruction: chunk is empty"; }
+		self.opcodes.pop();
+		self.operands.pop();
+		self.extraOperands.pop();
+		self.lines.pop();
+	}
+
+	/// Returns the opcode stored at instruction pointer `ip`.
+	///
+	/// @param ip zero-based instruction index
+	/// @returns opcode value
+	public ScriptOpcode opcodeAt(int ip) { return (ScriptOpcode)self.opcodes.get(ip); }
+
+	/// Returns the primary operand stored at instruction pointer `ip`.
+	///
+	/// @param ip zero-based instruction index
+	/// @returns primary integer operand
+	public int operandAt(int ip) { return self.operands.get(ip); }
+
+	/// Returns the secondary operand stored at instruction pointer `ip`.
+	///
+	/// @param ip zero-based instruction index
+	/// @returns secondary integer operand
+	public int extraOperandAt(int ip) { return self.extraOperands.get(ip); }
+
+	/// Returns the 1-based source line associated with instruction pointer `ip`.
+	///
+	/// @param ip zero-based instruction index
+	/// @returns source line number
+	public int lineAt(int ip) { return self.lines.get(ip); }
+
+	private void ensureConstantCapacity(int required) {
+		if (required <= self.constantPool.length) { return; }
+		int nextCap = self.constantPool.length == 0 ? 8 : self.constantPool.length * 2;
+		while (nextCap < required) { nextCap = nextCap * 2; }
+		Array<ScriptValue?> grown = Array(nextCap);
+		for (int i = 0; i < self.constantLen; i++) {
+			grown.set(i, self.constantPool.get(i));
+		}
+		self.constantPool = grown;
+	}
+
+	/// Adds `value` to the constant pool and returns its index.
+	///
+	/// @param value constant value to store
+	/// @returns constant pool index
+	public int addConstant(ScriptValue value) {
+		self.ensureConstantCapacity(self.constantLen + 1);
+		int index = self.constantLen;
+		self.constantPool.set(index, value);
+		self.constantLen++;
+		return index;
+	}
+
+	/// Adds or reuses a string constant in the constant pool and returns its index.
+	///
+	/// @param text string literal or identifier name
+	/// @returns constant pool index
+	public int addStringConstant(string text) {
+		string safe = text == null ? "" : text;
+		for (int i = 0; i < self.constantLen; i++) {
+			ScriptValue? existing = self.constantPool.get(i);
+			if (existing != null && existing.isString() && existing.asString() == safe) {
+				return i;
+			}
+		}
+		return self.addConstant(ScriptValue.makeString(safe));
+	}
+
+	/// Returns the number of constants stored in this chunk.
+	///
+	/// @returns constant count
+	public int constantCount() { return self.constantLen; }
+
+	/// Reads the constant at `index`.
+	///
+	/// @param index zero-based constant index
+	/// @returns stored `ScriptValue`
+	/// @throws when `index` is out of bounds
+	public ScriptValue constantAt(int index) {
+		if (index < 0 || index >= self.constantLen) {
+			throw f"ScriptChunk constant index out of bounds: {index} (count={self.constantLen})";
+		}
+		ScriptValue? val = self.constantPool.get(index);
+		return val == null ? ScriptValue.makeNull() : val;
+	}
+
+	private void ensureFunctionCapacity(int required) {
+		if (required <= self.functionTable.length) { return; }
+		int nextCap = self.functionTable.length == 0 ? 4 : self.functionTable.length * 2;
+		while (nextCap < required) { nextCap = nextCap * 2; }
+		Array<ScriptFunction?> grown = Array(nextCap);
+		for (int i = 0; i < self.functionLen; i++) {
+			grown.set(i, self.functionTable.get(i));
+		}
+		self.functionTable = grown;
+	}
+
+	/// Registers a compiled `ScriptFunction` in this chunk's function table and returns its index.
+	///
+	/// @param fn compiled function object
+	/// @returns zero-based function table index
+	public int addFunction(ScriptFunction fn) {
+		self.ensureFunctionCapacity(self.functionLen + 1);
+		int index = self.functionLen;
+		self.functionTable.set(index, fn);
+		self.functionLen++;
+		return index;
+	}
+
+	/// Returns the number of compiled functions registered on this chunk.
+	///
+	/// @returns function count
+	public int functionCount() { return self.functionLen; }
+
+	/// Reads the compiled `ScriptFunction` at `index`.
+	///
+	/// @param index zero-based function table index
+	/// @returns stored `ScriptFunction`
+	/// @throws when `index` is out of bounds
+	public ScriptFunction functionAt(int index) {
+		if (index < 0 || index >= self.functionLen) {
+			throw f"ScriptChunk function index out of bounds: {index} (count={self.functionLen})";
+		}
+		ScriptFunction? fn = self.functionTable.get(index);
+		if (fn == null) { throw f"ScriptChunk missing function at index {index}"; }
+		return fn;
+	}
+
+	/// Returns the canonical mnemonic name of `op`.
+	///
+	/// @param op opcode enum value
+	/// @returns mnemonic string such as `"OP_CONST"`
+	class string opcodeName(ScriptOpcode op) {
+		if (op == OP_CONST) { return "OP_CONST"; }
+		if (op == OP_NULL) { return "OP_NULL"; }
+		if (op == OP_TRUE) { return "OP_TRUE"; }
+		if (op == OP_FALSE) { return "OP_FALSE"; }
+		if (op == OP_POP) { return "OP_POP"; }
+		if (op == OP_DUP) { return "OP_DUP"; }
+		if (op == OP_GET_LOCAL) { return "OP_GET_LOCAL"; }
+		if (op == OP_SET_LOCAL) { return "OP_SET_LOCAL"; }
+		if (op == OP_GET_GLOBAL) { return "OP_GET_GLOBAL"; }
+		if (op == OP_SET_GLOBAL) { return "OP_SET_GLOBAL"; }
+		if (op == OP_DEFINE_GLOBAL) { return "OP_DEFINE_GLOBAL"; }
+		if (op == OP_ADD) { return "OP_ADD"; }
+		if (op == OP_SUB) { return "OP_SUB"; }
+		if (op == OP_MUL) { return "OP_MUL"; }
+		if (op == OP_DIV) { return "OP_DIV"; }
+		if (op == OP_MOD) { return "OP_MOD"; }
+		if (op == OP_NEG) { return "OP_NEG"; }
+		if (op == OP_NOT) { return "OP_NOT"; }
+		if (op == OP_EQ) { return "OP_EQ"; }
+		if (op == OP_NEQ) { return "OP_NEQ"; }
+		if (op == OP_LT) { return "OP_LT"; }
+		if (op == OP_LTE) { return "OP_LTE"; }
+		if (op == OP_GT) { return "OP_GT"; }
+		if (op == OP_GTE) { return "OP_GTE"; }
+		if (op == OP_JUMP) { return "OP_JUMP"; }
+		if (op == OP_JUMP_IF_FALSE) { return "OP_JUMP_IF_FALSE"; }
+		if (op == OP_LOOP) { return "OP_LOOP"; }
+		if (op == OP_CALL) { return "OP_CALL"; }
+		if (op == OP_CALL_METHOD) { return "OP_CALL_METHOD"; }
+		if (op == OP_RETURN) { return "OP_RETURN"; }
+		if (op == OP_MAKE_ARRAY) { return "OP_MAKE_ARRAY"; }
+		if (op == OP_MAKE_OBJECT) { return "OP_MAKE_OBJECT"; }
+		if (op == OP_INDEX_GET) { return "OP_INDEX_GET"; }
+		if (op == OP_INDEX_SET) { return "OP_INDEX_SET"; }
+		if (op == OP_FIELD_GET) { return "OP_FIELD_GET"; }
+		if (op == OP_FIELD_SET) { return "OP_FIELD_SET"; }
+		if (op == OP_TRY_PUSH) { return "OP_TRY_PUSH"; }
+		if (op == OP_TRY_POP) { return "OP_TRY_POP"; }
+		if (op == OP_THROW) { return "OP_THROW"; }
+		if (op == OP_PRINT) { return "OP_PRINT"; }
+		if (op == OP_LEN) { return "OP_LEN"; }
+		if (op == OP_HALT) { return "OP_HALT"; }
+		if (op == OP_MAKE_CLOSURE) { return "OP_MAKE_CLOSURE"; }
+		if (op == OP_DUP2) { return "OP_DUP2"; }
+		return "OP_UNKNOWN";
+	}
+
+	/// Formats this chunk and all child functions into a readable bytecode disassembly.
+	///
+	/// @returns multi-line disassembly listing
+	public string disassemble() {
+		var sb = StringBuilder();
+		self.appendDisassembly(sb);
+		for (int i = 0; i < self.functionLen; i++) {
+			ScriptFunction fn = self.functionAt(i);
+			sb.appendChar('\n');
+			fn.chunk().appendDisassembly(sb);
+		}
+		return sb.toString();
+	}
+
+	private void appendDisassembly(StringBuilder sb) {
+		sb.append(f"== {self.chunkName} ==\n");
+		for (int ip = 0; ip < self.opcodes.length; ip++) {
+			ScriptOpcode op = self.opcodeAt(ip);
+			int arg = self.operands.get(ip);
+			int extra = self.extraOperands.get(ip);
+			int line = self.lines.get(ip);
+			string ipText = ScriptChunk.padFour(ip);
+			string name = ScriptChunk.opcodeName(op);
+			sb.append(f"{ipText} [L{line}] {name}");
+			if (op == OP_CONST || op == OP_GET_GLOBAL || op == OP_SET_GLOBAL || op == OP_DEFINE_GLOBAL || op == OP_FIELD_GET || op == OP_FIELD_SET) {
+				string preview = arg >= 0 && arg < self.constantLen ? self.constantAt(arg).toReprString() : "?";
+				sb.append(f" {arg} ({preview})");
+			} else if (op == OP_CALL_METHOD) {
+				string methodName = arg >= 0 && arg < self.constantLen ? self.constantAt(arg).toReprString() : "?";
+				sb.append(f" {methodName} argc={extra}");
+			} else if (op == OP_MAKE_CLOSURE) {
+				string fnPreview = arg >= 0 && arg < self.constantLen ? self.constantAt(arg).toReprString() : "?";
+				sb.append(f" {arg} ({fnPreview}) captures={extra}");
+			} else if (op == OP_GET_LOCAL || op == OP_SET_LOCAL || op == OP_JUMP || op == OP_JUMP_IF_FALSE || op == OP_LOOP || op == OP_CALL || op == OP_MAKE_ARRAY || op == OP_MAKE_OBJECT || op == OP_TRY_PUSH || op == OP_PRINT) {
+				sb.append(f" {arg}");
+			}
+			sb.appendChar('\n');
+		}
+	}
+
+	private class string padFour(int value) {
+		if (value < 10) { return f"000{value}"; }
+		if (value < 100) { return f"00{value}"; }
+		if (value < 1000) { return f"0{value}"; }
+		return f"{value}";
+	}
+}

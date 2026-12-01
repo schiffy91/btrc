@@ -1,0 +1,139 @@
+//! High-level embedded scripting engine combining compilation, sandboxing, and VM execution.
+//!
+//! `ScriptEngine` is the primary entry point for host applications embedding
+//! sandboxed btrc-syntax scripts. Create an engine with default deny-all
+//! `ScriptPermissions.sandboxed()` or from a JSON capability policy, register
+//! gated host callbacks, compile scripts once into reusable `ScriptChunk`
+//! bytecode, and evaluate or call functions repeatedly.
+//!
+//! @example
+//!     import Library.Core.Collections.Vector;
+//!     import Library.Scripting.ScriptBytecode;
+//!     import Library.Scripting.ScriptEngine;
+//!     import Library.Scripting.ScriptValue;
+//!
+//!     ScriptEngine engine = ScriptEngine();
+//!     ScriptChunk chunk = engine.compile("int square(int n) { return n * n; }");
+//!     engine.run(chunk);
+//!     Vector<ScriptValue> args = [ScriptValue.makeInt(9LL)];
+//!     ScriptValue answer = engine.call("square", args);
+//!     if (!answer.isInt() || answer.asInt() != 81LL) { return 1; }
+
+import Library.Core.Collections.Vector;
+import Library.Scripting.ScriptBytecode;
+import Library.Scripting.ScriptCompiler;
+import Library.Scripting.ScriptPermissions;
+import Library.Scripting.ScriptVM;
+import Library.Scripting.ScriptValue;
+
+/// High-level sandboxed scripting engine facade wrapping `ScriptCompiler` and `ScriptVM`.
+///
+/// Each engine owns an isolated `ScriptVM` and `ScriptPermissions` policy.
+/// Registered host callbacks survive `reset()`, while script globals, output,
+/// and resource counters are cleared.
+///
+/// @see ScriptPermissions
+/// @see ScriptVM
+class ScriptEngine {
+	private ScriptPermissions policy;
+	private ScriptVM vm;
+
+	/// Creates a sandboxed scripting engine with the default deny-all policy.
+	public ScriptEngine() {
+		self.policy = ScriptPermissions.sandboxed();
+		self.vm = ScriptVM(self.policy);
+	}
+
+	/// Creates a scripting engine configured with an explicit `ScriptPermissions` policy.
+	///
+	/// @param permissions sandbox capability policy and resource quotas
+	/// @returns configured `ScriptEngine`
+	class ScriptEngine withPermissions(ScriptPermissions permissions) {
+		var engine = ScriptEngine();
+		engine.policy = permissions == null ? ScriptPermissions.sandboxed() : permissions;
+		engine.vm = ScriptVM(engine.policy);
+		return engine;
+	}
+
+	/// Creates a scripting engine configured from a JSON capability policy string.
+	///
+	/// @param policyJson JSON policy document parsed by `ScriptPermissions.fromJson`
+	/// @returns configured `ScriptEngine`
+	/// @throws when `policyJson` is malformed or invalid
+	class ScriptEngine fromPermissionsJson(string policyJson) { return ScriptEngine.withPermissions(ScriptPermissions.fromJson(policyJson)); }
+
+	/// Returns the active sandbox capability policy for this engine.
+	///
+	/// @returns active `ScriptPermissions`
+	public ScriptPermissions permissions() { return self.policy; }
+
+	/// Compiles btrc-syntax script source into a reusable `ScriptChunk`.
+	///
+	/// @param source btrc-syntax script source text
+	/// @param chunkName optional chunk label used in disassembly output
+	/// @returns compiled `ScriptChunk`
+	/// @throws on lexical or syntax errors
+	public ScriptChunk compile(string source, string chunkName = "<script>") { return ScriptCompiler.compile(source, chunkName); }
+
+	/// Executes a pre-compiled `ScriptChunk` in this engine's VM.
+	///
+	/// @param chunk compiled bytecode chunk
+	/// @returns return value or last top-level expression value
+	/// @throws `ScriptSandboxViolation` or `ScriptRuntimeError` on failure
+	public ScriptValue run(ScriptChunk chunk) { return self.vm.run(chunk); }
+
+	/// Compiles and executes `source` in one step.
+	///
+	/// @param source btrc-syntax script source text
+	/// @returns return value or last top-level expression value
+	/// @throws on syntax errors, sandbox violations, or uncaught script exceptions
+	public ScriptValue eval(string source) {
+		ScriptChunk chunk = self.compile(source);
+		return self.vm.run(chunk);
+	}
+
+	/// Registers a host callback exposed globally as `name` and gated by `requiredCapability`.
+	///
+	/// @param name global function name inside scripts
+	/// @param requiredCapability capability category (`"file.read"`, `"file.write"`, `"net"`, `"env"`, `"process"`) or custom capability name
+	/// @param callback host callback implementation
+	public void registerHostFunction(string name, string requiredCapability, IScriptHostCallback callback) { self.vm.registerHostFunction(name, requiredCapability, callback); }
+
+	/// Calls a compiled script function or registered host function by name.
+	///
+	/// @param functionName global function name
+	/// @param args positional arguments
+	/// @returns return value produced by the function
+	/// @throws `ScriptSandboxViolation` or `ScriptRuntimeError` on failure
+	public ScriptValue call(string functionName, Vector<ScriptValue> args) { return self.vm.call(functionName, args); }
+
+	/// Reads a global variable from the VM, returning `null` when undefined.
+	///
+	/// @param name global variable name
+	/// @returns stored `ScriptValue` or null value
+	public ScriptValue getGlobal(string name) { return self.vm.getGlobal(name); }
+
+	/// Defines or updates a global variable in the VM.
+	///
+	/// @param name global variable name
+	/// @param value value to store
+	public void setGlobal(string name, ScriptValue value) { self.vm.setGlobal(name, value); }
+
+	/// Returns all output captured from script `print(...)` calls since creation or `reset()`.
+	///
+	/// @returns captured output text
+	public string output() { return self.vm.output(); }
+
+	/// Returns total bytecode instructions executed since creation or `reset()`.
+	///
+	/// @returns instruction count
+	public int instructionsExecuted() { return self.vm.instructionsExecuted(); }
+
+	/// Returns the currently tracked memory allocation count in bytes.
+	///
+	/// @returns tracked allocated bytes
+	public int memoryAllocatedBytes() { return self.vm.memoryAllocatedBytes(); }
+
+	/// Resets VM globals, loaded chunks, captured output, and resource counters while preserving permissions and registered host callbacks.
+	public void reset() { self.vm.reset(); }
+}

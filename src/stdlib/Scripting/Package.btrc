@@ -1,0 +1,5 @@
+//! Embedded sandboxed bytecode scripting engine for btrc host applications.
+//!
+//! Compiles btrc-syntax scripts into compact stack-based bytecode and executes
+//! them under explicit JSON-configured capability policies and resource limits
+//! (instructions, memory, call depth, and output).

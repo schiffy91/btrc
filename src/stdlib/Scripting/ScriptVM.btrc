@@ -1,0 +1,1296 @@
+//! Sandboxed stack-based bytecode virtual machine for embedded btrc scripts.
+//!
+//! `ScriptVM` executes `ScriptChunk` bytecode while enforcing instruction gas,
+//! tracked allocation memory, call-stack depth, captured output size, and
+//! host capability policies from `ScriptPermissions`.
+//!
+//! @example
+//!     import Library.Scripting.ScriptBytecode;
+//!     import Library.Scripting.ScriptCompiler;
+//!     import Library.Scripting.ScriptPermissions;
+//!     import Library.Scripting.ScriptVM;
+//!     import Library.Scripting.ScriptValue;
+//!
+//!     ScriptChunk chunk = ScriptCompiler.compile("var x = 6; x * 7");
+//!     ScriptVM vm = ScriptVM(ScriptPermissions.sandboxed());
+//!     ScriptValue result = vm.run(chunk);
+//!     if (!result.isInt() || result.asInt() != 42LL) { return 1; }
+
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Text.Strings;
+import Library.Scripting.ScriptBytecode;
+import Library.Scripting.ScriptPermissions;
+import Library.Scripting.ScriptValue;
+
+/// Host callback interface implemented by embedders to expose gated functions to scripts.
+interface IScriptHostCallback {
+	/// Invokes the host function with positional script arguments.
+	///
+	/// @param args positional arguments passed from the script
+	/// @returns value returned to the script caller
+	ScriptValue call(Vector<ScriptValue> args);
+}
+
+/// Registered host callback paired with its required sandbox capability tag.
+class ScriptHostEntry {
+	/// Global function name exposed inside scripts.
+	public string name;
+	/// Capability category or custom capability name checked before invocation.
+	public string requiredCapability;
+	/// Host callback implementation.
+	public IScriptHostCallback callback;
+
+	/// Creates a host function registration entry.
+	///
+	/// @param name script-visible function name
+	/// @param requiredCapability capability tag checked against `ScriptPermissions`
+	/// @param callback host callback implementation
+	public ScriptHostEntry(string name, string requiredCapability, IScriptHostCallback callback) {
+		self.name = name;
+		self.requiredCapability = requiredCapability == null ? "" : requiredCapability;
+		self.callback = callback;
+	}
+}
+
+/// Active call-stack activation record inside `ScriptVM`.
+class ScriptCallFrame {
+	/// Bytecode chunk executing in this frame.
+	public ScriptChunk chunk;
+	/// Loaded root chunk identifier owning child functions referenced by this frame.
+	public int chunkId;
+	/// Current instruction pointer inside `chunk`.
+	public int ip;
+	/// Base index in the VM operand stack for local slot 0.
+	public int slotBase;
+	/// Display name of the executing function or `<script>`.
+	public string fnName;
+	/// True for a top-level `run(chunk)` frame.
+	public bool isScriptRoot;
+	/// Captured closure variables when executing a closure, or null.
+	public Map<string, ScriptValue>? captures;
+
+	/// Creates a call frame activation record.
+	///
+	/// @param chunk bytecode chunk to execute
+	/// @param chunkId owning root chunk identifier
+	/// @param slotBase base stack index for slot 0
+	/// @param fnName display name of the frame
+	/// @param isScriptRoot true for a root chunk execution
+	/// @param captures closure captures or null
+	public ScriptCallFrame(ScriptChunk chunk, int chunkId, int slotBase, string fnName, bool isScriptRoot, Map<string, ScriptValue>? captures) {
+		self.chunk = chunk;
+		self.chunkId = chunkId;
+		self.ip = 0;
+		self.slotBase = slotBase;
+		self.fnName = fnName;
+		self.isScriptRoot = isScriptRoot;
+		self.captures = captures;
+	}
+}
+
+/// Registered `try`/`catch` unwind target on the VM exception handler stack.
+class ScriptTryHandler {
+	/// Call frame index where `OP_TRY_PUSH` executed.
+	public int frameIndex;
+	/// Operand stack height saved when `OP_TRY_PUSH` executed.
+	public int stackHeight;
+	/// Catch block instruction pointer inside `frames[frameIndex].chunk`.
+	public int catchIp;
+
+	/// Creates an exception unwind handler entry.
+	///
+	/// @param frameIndex call frame index
+	/// @param stackHeight operand stack height to restore
+	/// @param catchIp instruction pointer of the catch handler
+	public ScriptTryHandler(int frameIndex, int stackHeight, int catchIp) {
+		self.frameIndex = frameIndex;
+		self.stackHeight = stackHeight;
+		self.catchIp = catchIp;
+	}
+}
+
+/// Sandboxed bytecode virtual machine enforcing capability policies and resource budgets.
+class ScriptVM {
+	private ScriptPermissions policy;
+	private Array<ScriptValue?> stack;
+	private int stackLen;
+	private Array<ScriptCallFrame?> frames;
+	private int frameCount;
+	private Array<ScriptTryHandler?> handlers;
+	private int handlerCount;
+	private Array<ScriptChunk?> loadedChunks;
+	private int loadedChunkCount;
+	private Map<string, ScriptValue> globals;
+	private Map<string, ScriptHostEntry> hostFunctions;
+	private Vector<string> hostFunctionOrder;
+	private StringBuilder outputBuf;
+	private int outputBytes;
+	private int totalInstructions;
+	private int allocatedBytes;
+
+	/// Creates a virtual machine governed by `permissions`.
+	///
+	/// @param permissions sandbox capability policy and resource quotas
+	public ScriptVM(ScriptPermissions permissions) {
+		self.policy = permissions == null ? ScriptPermissions.sandboxed() : permissions;
+		self.stack = Array(64);
+		self.stackLen = 0;
+		self.frames = Array(16);
+		self.frameCount = 0;
+		self.handlers = Array(8);
+		self.handlerCount = 0;
+		self.loadedChunks = Array(4);
+		self.loadedChunkCount = 0;
+		self.globals = {};
+		self.hostFunctions = {};
+		self.hostFunctionOrder = [];
+		self.outputBuf = StringBuilder();
+		self.outputBytes = 0;
+		self.totalInstructions = 0;
+		self.allocatedBytes = 0;
+		self.installBuiltins();
+	}
+
+	private void installBuiltins() {
+		self.globals.put("typeof", ScriptValue.makeFunction("typeof", -1, -100, 1, false));
+		self.globals.put("str", ScriptValue.makeFunction("str", -1, -101, 1, false));
+		self.globals.put("string", ScriptValue.makeFunction("string", -1, -101, 1, false));
+		self.globals.put("int", ScriptValue.makeFunction("int", -1, -102, 1, false));
+		self.globals.put("toInt", ScriptValue.makeFunction("toInt", -1, -102, 1, false));
+		self.globals.put("float", ScriptValue.makeFunction("float", -1, -103, 1, false));
+		self.globals.put("double", ScriptValue.makeFunction("double", -1, -103, 1, false));
+		self.globals.put("toFloat", ScriptValue.makeFunction("toFloat", -1, -103, 1, false));
+		self.globals.put("bool", ScriptValue.makeFunction("bool", -1, -104, 1, false));
+		self.globals.put("abs", ScriptValue.makeFunction("abs", -1, -105, 1, false));
+		self.globals.put("min", ScriptValue.makeFunction("min", -1, -106, 2, false));
+		self.globals.put("max", ScriptValue.makeFunction("max", -1, -107, 2, false));
+	}
+
+	/// Returns the sandbox permissions policy governing this VM.
+	///
+	/// @returns active `ScriptPermissions`
+	public ScriptPermissions permissions() { return self.policy; }
+
+	/// Registers a host callback exposed globally as `name` and gated by `requiredCapability`.
+	///
+	/// Built-in capability categories automatically inspect the first string argument:
+	/// `"file.read"`, `"file.write"`, `"net"`, `"env"`, and `"process"`. Any other
+	/// capability string (or empty string, which defaults to `name`) is checked
+	/// against `ScriptPermissions.checkHostFunction`.
+	///
+	/// @param name global function name inside scripts
+	/// @param requiredCapability capability category or custom capability name
+	/// @param callback host callback implementation
+	public void registerHostFunction(string name, string requiredCapability, IScriptHostCallback callback) {
+		if (name == null || name.isEmpty()) { throw "ScriptVM.registerHostFunction: name cannot be empty"; }
+		if (!self.hostFunctions.has(name)) {
+			self.hostFunctionOrder.push(name);
+		}
+		self.hostFunctions.put(name, ScriptHostEntry(name, requiredCapability, callback));
+		self.globals.put(name, ScriptValue.makeFunction(name, -1, -1, -1, true));
+	}
+
+	/// Reads a global variable by name, returning `null` if undefined.
+	///
+	/// @param name global variable name
+	/// @returns stored `ScriptValue` or null value
+	public ScriptValue getGlobal(string name) {
+		if (name == null || !self.globals.has(name)) { return ScriptValue.makeNull(); }
+		return self.globals.get(name);
+	}
+
+	/// Defines or replaces a global variable.
+	///
+	/// @param name global variable name
+	/// @param value value to store
+	public void setGlobal(string name, ScriptValue value) {
+		if (name == null || name.isEmpty()) { return; }
+		self.globals.put(name, value == null ? ScriptValue.makeNull() : value);
+	}
+
+	/// Returns all text captured by `print(...)` calls since creation or `reset()`.
+	///
+	/// @returns captured output string
+	public string output() { return self.outputBuf.toString(); }
+
+	/// Returns the total number of bytecode instructions executed since creation or `reset()`.
+	///
+	/// @returns instruction count
+	public int instructionsExecuted() { return self.totalInstructions; }
+
+	/// Returns the currently tracked memory allocation count in bytes.
+	///
+	/// @returns tracked allocated bytes
+	public int memoryAllocatedBytes() { return self.allocatedBytes; }
+
+	/// Clears globals, loaded chunks, captured output, and resource counters while keeping registered host functions and permissions.
+	public void reset() {
+		self.clearExecutionState();
+		for (int i = 0; i < self.loadedChunkCount; i++) {
+			self.loadedChunks.set(i, null);
+		}
+		self.loadedChunkCount = 0;
+		self.globals = {};
+		self.outputBuf.clear();
+		self.outputBytes = 0;
+		self.totalInstructions = 0;
+		self.allocatedBytes = 0;
+		self.installBuiltins();
+		for (int i = 0; i < self.hostFunctionOrder.length; i++) {
+			string hostName = self.hostFunctionOrder.get(i);
+			self.globals.put(hostName, ScriptValue.makeFunction(hostName, -1, -1, -1, true));
+		}
+	}
+
+	private void clearExecutionState() {
+		for (int i = 0; i < self.stackLen; i++) {
+			self.stack.set(i, null);
+		}
+		self.stackLen = 0;
+		for (int i = 0; i < self.frameCount; i++) {
+			self.frames.set(i, null);
+		}
+		self.frameCount = 0;
+		for (int i = 0; i < self.handlerCount; i++) {
+			self.handlers.set(i, null);
+		}
+		self.handlerCount = 0;
+	}
+
+	private int registerChunk(ScriptChunk chunk) {
+		for (int i = 0; i < self.loadedChunkCount; i++) {
+			if (self.loadedChunks.get(i) == chunk) {
+				return i;
+			}
+		}
+		if (self.loadedChunkCount >= self.loadedChunks.length) {
+			Array<ScriptChunk?> grown = Array(self.loadedChunks.length * 2);
+			for (int i = 0; i < self.loadedChunkCount; i++) {
+				grown.set(i, self.loadedChunks.get(i));
+			}
+			self.loadedChunks = grown;
+		}
+		int id = self.loadedChunkCount;
+		self.loadedChunks.set(id, chunk);
+		self.loadedChunkCount++;
+		return id;
+	}
+
+	private ScriptChunk chunkById(int chunkId) {
+		if (chunkId < 0 || chunkId >= self.loadedChunkCount) {
+			throw f"ScriptRuntimeError: invalid chunk id {chunkId}";
+		}
+		ScriptChunk? chunk = self.loadedChunks.get(chunkId);
+		if (chunk == null) { throw f"ScriptRuntimeError: missing chunk {chunkId}"; }
+		return chunk;
+	}
+
+	private void push(ScriptValue value) {
+		if (self.stackLen >= self.stack.length) {
+			Array<ScriptValue?> grown = Array(self.stack.length * 2);
+			for (int i = 0; i < self.stackLen; i++) {
+				grown.set(i, self.stack.get(i));
+			}
+			self.stack = grown;
+		}
+		self.stack.set(self.stackLen, value);
+		self.stackLen++;
+	}
+
+	private ScriptValue pop() {
+		if (self.stackLen <= 0) { throw "ScriptRuntimeError: operand stack underflow"; }
+		self.stackLen--;
+		ScriptValue? val = self.stack.get(self.stackLen);
+		self.stack.set(self.stackLen, null);
+		return val == null ? ScriptValue.makeNull() : val;
+	}
+
+	private ScriptValue peek(int distance) {
+		int idx = self.stackLen - 1 - distance;
+		if (idx < 0 || idx >= self.stackLen) { throw "ScriptRuntimeError: operand stack peek out of bounds"; }
+		ScriptValue? val = self.stack.get(idx);
+		return val == null ? ScriptValue.makeNull() : val;
+	}
+
+	private void shrinkStack(int newLen) {
+		while (self.stackLen > newLen) {
+			self.stackLen--;
+			self.stack.set(self.stackLen, null);
+		}
+	}
+
+	private void pushFrame(ScriptCallFrame frame) {
+		if (self.frameCount >= self.frames.length) {
+			Array<ScriptCallFrame?> grown = Array(self.frames.length * 2);
+			for (int i = 0; i < self.frameCount; i++) {
+				grown.set(i, self.frames.get(i));
+			}
+			self.frames = grown;
+		}
+		self.frames.set(self.frameCount, frame);
+		self.frameCount++;
+	}
+
+	private ScriptCallFrame currentFrame() {
+		ScriptCallFrame? frame = self.frames.get(self.frameCount - 1);
+		if (frame == null) { throw "ScriptRuntimeError: empty call stack"; }
+		return frame;
+	}
+
+	private ScriptCallFrame popFrame() {
+		self.frameCount--;
+		ScriptCallFrame? frame = self.frames.get(self.frameCount);
+		self.frames.set(self.frameCount, null);
+		while (self.handlerCount > 0) {
+			ScriptTryHandler? top = self.handlers.get(self.handlerCount - 1);
+			if (top != null && top.frameIndex >= self.frameCount) {
+				self.handlerCount--;
+				self.handlers.set(self.handlerCount, null);
+			} else {
+				break;
+			}
+		}
+		if (frame == null) { throw "ScriptRuntimeError: empty call stack"; }
+		return frame;
+	}
+
+	private void pushHandler(ScriptTryHandler handler) {
+		if (self.handlerCount >= self.handlers.length) {
+			Array<ScriptTryHandler?> grown = Array(self.handlers.length * 2);
+			for (int i = 0; i < self.handlerCount; i++) {
+				grown.set(i, self.handlers.get(i));
+			}
+			self.handlers = grown;
+		}
+		self.handlers.set(self.handlerCount, handler);
+		self.handlerCount++;
+	}
+
+	private void popHandler() {
+		if (self.handlerCount <= 0) { return; }
+		self.handlerCount--;
+		self.handlers.set(self.handlerCount, null);
+	}
+
+	private void chargeMemory(int bytes) {
+		if (bytes <= 0) { return; }
+		int limit = self.policy.maxMemoryBytes();
+		if (bytes > limit - self.allocatedBytes) {
+			self.clearExecutionState();
+			throw f"ScriptSandboxViolation: memory limit exceeded (max {limit} bytes)";
+		}
+		self.allocatedBytes += bytes;
+	}
+
+	private void appendOutput(string line) {
+		int limit = self.policy.maxOutputBytes();
+		if (line.length > limit - self.outputBytes) {
+			self.clearExecutionState();
+			throw f"ScriptSandboxViolation: output limit exceeded (max {limit} bytes)";
+		}
+		self.outputBuf.append(line);
+		self.outputBytes += line.length;
+	}
+
+	/// Executes a compiled `ScriptChunk` from its entry point and returns its result value.
+	///
+	/// @param chunk compiled bytecode chunk
+	/// @returns return value or final top-level expression value (`null` when none)
+	/// @throws `ScriptSandboxViolation` when any sandbox quota or capability policy is violated, or `ScriptRuntimeError` on uncaught script exceptions
+	public ScriptValue run(ScriptChunk chunk) {
+		self.clearExecutionState();
+		int chunkId = self.registerChunk(chunk);
+		self.pushFrame(ScriptCallFrame(chunk, chunkId, 0, chunk.name(), true, null));
+		return self.executeLoop();
+	}
+
+	/// Invokes a named script function or registered host function with `args`.
+	///
+	/// @param functionName global name of the function to invoke
+	/// @param args positional arguments
+	/// @returns return value produced by the function
+	/// @throws `ScriptSandboxViolation` or `ScriptRuntimeError` on failure
+	public ScriptValue call(string functionName, Vector<ScriptValue> args) {
+		if (functionName == null || !self.globals.has(functionName)) {
+			throw f"ScriptRuntimeError: undefined function '{functionName}'";
+		}
+		ScriptValue callee = self.globals.get(functionName);
+		if (!callee.isFunction()) {
+			throw f"ScriptRuntimeError: '{functionName}' is not callable";
+		}
+		if (callee.isHostFunction()) {
+			Vector<ScriptValue> safeArgs = [];
+			if (args != null) {
+				for (int i = 0; i < args.length; i++) { safeArgs.push(args.get(i)); }
+			}
+			return self.invokeHostFunction(callee.functionName(), safeArgs);
+		}
+		if (callee.functionIndex() < 0) {
+			Vector<ScriptValue> safeArgs = [];
+			if (args != null) {
+				for (int i = 0; i < args.length; i++) { safeArgs.push(args.get(i)); }
+			}
+			return self.invokeBuiltin(callee.functionIndex(), safeArgs);
+		}
+
+		self.clearExecutionState();
+		int argc = args == null ? 0 : args.length;
+		ScriptChunk ownerChunk = self.chunkById(callee.functionChunkId());
+		ScriptFunction fn = ownerChunk.functionAt(callee.functionIndex());
+		if (argc != fn.arity()) {
+			throw f"ScriptRuntimeError: function '{fn.name()}' expects {fn.arity()} argument(s), got {argc}";
+		}
+		if (self.policy.maxCallDepth() < 1) {
+			throw f"ScriptSandboxViolation: call depth limit exceeded (max {self.policy.maxCallDepth()})";
+		}
+		self.push(callee);
+		for (int i = 0; i < argc; i++) {
+			self.push(args.get(i));
+		}
+		self.pushFrame(ScriptCallFrame(fn.chunk(), callee.functionChunkId(), 1, fn.name(), false, callee.functionCaptures()));
+		return self.executeLoop();
+	}
+
+	private void unwindOrThrow(ScriptValue thrown) {
+		if (self.handlerCount <= 0) {
+			self.clearExecutionState();
+			throw f"ScriptRuntimeError: {thrown.toDisplayString()}";
+		}
+		self.handlerCount--;
+		ScriptTryHandler? handler = self.handlers.get(self.handlerCount);
+		self.handlers.set(self.handlerCount, null);
+		if (handler == null) {
+			self.clearExecutionState();
+			throw f"ScriptRuntimeError: {thrown.toDisplayString()}";
+		}
+		while (self.frameCount > handler.frameIndex + 1) {
+			self.frameCount--;
+			self.frames.set(self.frameCount, null);
+		}
+		self.shrinkStack(handler.stackHeight);
+		self.push(thrown);
+		ScriptCallFrame target = self.currentFrame();
+		target.ip = handler.catchIp;
+	}
+
+	private void raiseRuntimeError(string message) { self.unwindOrThrow(ScriptValue.makeString(message)); }
+
+	private ScriptValue invokeHostFunction(string name, Vector<ScriptValue> args) {
+		if (!self.hostFunctions.has(name)) {
+			throw f"ScriptSandboxViolation: host function '{name}' is not registered";
+		}
+		ScriptHostEntry entry = self.hostFunctions.get(name);
+		string cap = entry.requiredCapability;
+		if (cap == "file.read" || cap == "fileRead" || cap == "allowFileRead") {
+			if (args.length < 1 || !args.get(0).isString()) {
+				throw f"ScriptSandboxViolation: host function '{name}' requires a string path argument";
+			}
+			self.policy.checkFileRead(args.get(0).asString());
+		} else if (cap == "file.write" || cap == "fileWrite" || cap == "allowFileWrite") {
+			if (args.length < 1 || !args.get(0).isString()) {
+				throw f"ScriptSandboxViolation: host function '{name}' requires a string path argument";
+			}
+			self.policy.checkFileWrite(args.get(0).asString());
+		} else if (cap == "net" || cap == "net.host" || cap == "netHost" || cap == "allowNetHosts") {
+			if (args.length < 1 || !args.get(0).isString()) {
+				throw f"ScriptSandboxViolation: host function '{name}' requires a string host or URL argument";
+			}
+			self.policy.checkNetHost(args.get(0).asString());
+		} else if (cap == "env" || cap == "env.read" || cap == "envVar" || cap == "allowEnvVars") {
+			if (args.length < 1 || !args.get(0).isString()) {
+				throw f"ScriptSandboxViolation: host function '{name}' requires a string environment variable name";
+			}
+			self.policy.checkEnvVar(args.get(0).asString());
+		} else if (cap == "process" || cap == "process.exec" || cap == "allowProcess") {
+			if (args.length < 1 || !args.get(0).isString()) {
+				throw f"ScriptSandboxViolation: host function '{name}' requires a string executable argument";
+			}
+			self.policy.checkProcess(args.get(0).asString());
+		} else {
+			string checkName = cap.isEmpty() ? name : cap;
+			self.policy.checkHostFunction(checkName);
+		}
+		ScriptValue result = entry.callback.call(args);
+		if (result == null) { return ScriptValue.makeNull(); }
+		if (result.isString() || result.isArray() || result.isObject()) {
+			self.chargeMemory(result.estimatedBytes());
+		}
+		return result;
+	}
+
+	private ScriptValue invokeBuiltin(int code, Vector<ScriptValue> args) {
+		if (code == -100) {
+			if (args.length != 1) { throw "typeof() expects 1 argument"; }
+			return ScriptValue.makeString(args.get(0).typeName());
+		}
+		if (code == -101) {
+			if (args.length != 1) { throw "str() expects 1 argument"; }
+			string text = args.get(0).toDisplayString();
+			self.chargeMemory(32 + text.length);
+			return ScriptValue.makeString(text);
+		}
+		if (code == -102) {
+			if (args.length != 1) { throw "int() expects 1 argument"; }
+			ScriptValue v = args.get(0);
+			if (v.isInt()) { return v; }
+			if (v.isFloat()) { return ScriptValue.makeInt((int64_t)v.asFloat()); }
+			if (v.isBool()) { return ScriptValue.makeInt(v.asBool() ? (int64_t)1 : (int64_t)0); }
+			if (v.isString()) { return ScriptValue.makeInt((int64_t)Strings.toInt(v.asString())); }
+			throw f"cannot convert {v.typeName()} to int";
+		}
+		if (code == -103) {
+			if (args.length != 1) { throw "float() expects 1 argument"; }
+			ScriptValue v = args.get(0);
+			if (v.isNumber()) { return ScriptValue.makeFloat(v.asFloat()); }
+			if (v.isBool()) { return ScriptValue.makeFloat(v.asBool() ? 1.0 : 0.0); }
+			if (v.isString()) { return ScriptValue.makeFloat(JSONNum.toDouble(v.asString().trim())); }
+			throw f"cannot convert {v.typeName()} to float";
+		}
+		if (code == -104) {
+			if (args.length != 1) { throw "bool() expects 1 argument"; }
+			return ScriptValue.makeBool(args.get(0).isTruthy());
+		}
+		if (code == -105) {
+			if (args.length != 1 || !args.get(0).isNumber()) { throw "abs() expects 1 numeric argument"; }
+			ScriptValue v = args.get(0);
+			if (v.isInt()) {
+				int64_t n = v.asInt();
+				return ScriptValue.makeInt(n < (int64_t)0 ? -n : n);
+			}
+			double d = v.asFloat();
+			return ScriptValue.makeFloat(d < 0.0 ? -d : d);
+		}
+		if (code == -106 || code == -107) {
+			if (args.length != 2 || !args.get(0).isNumber() || !args.get(1).isNumber()) {
+				throw "min/max expects 2 numeric arguments";
+			}
+			ScriptValue a = args.get(0);
+			ScriptValue b = args.get(1);
+			bool aLess = a.isInt() && b.isInt() ? a.asInt() < b.asInt() : a.asFloat() < b.asFloat();
+			if (code == -106) { return aLess ? a : b; }
+			return aLess ? b : a;
+		}
+		throw "unknown builtin function";
+	}
+
+	private ScriptValue executeLoop() {
+		int maxInstr = self.policy.maxInstructions();
+		while (self.frameCount > 0) {
+			ScriptCallFrame frame = self.currentFrame();
+			if (frame.ip < 0 || frame.ip >= frame.chunk.instructionCount()) {
+				self.clearExecutionState();
+				throw "ScriptRuntimeError: instruction pointer out of bounds";
+			}
+			if (self.totalInstructions >= maxInstr) {
+				self.clearExecutionState();
+				throw f"ScriptSandboxViolation: instruction limit exceeded (max {maxInstr})";
+			}
+			self.totalInstructions++;
+			int ip = frame.ip;
+			frame.ip = ip + 1;
+			ScriptOpcode op = frame.chunk.opcodeAt(ip);
+			int operand = frame.chunk.operandAt(ip);
+
+			if (op == OP_CONST) {
+				ScriptValue val = frame.chunk.constantAt(operand);
+				if (val.isFunction() && !val.isHostFunction() && val.functionChunkId() < 0) {
+					val = val.bindChunk(frame.chunkId);
+				}
+				self.push(val);
+			} else if (op == OP_NULL) {
+				self.push(ScriptValue.makeNull());
+			} else if (op == OP_TRUE) {
+				self.push(ScriptValue.makeBool(true));
+			} else if (op == OP_FALSE) {
+				self.push(ScriptValue.makeBool(false));
+			} else if (op == OP_POP) {
+				self.pop();
+			} else if (op == OP_DUP) {
+				self.push(self.peek(0));
+			} else if (op == OP_DUP2) {
+				ScriptValue b = self.peek(0);
+				ScriptValue a = self.peek(1);
+				self.push(a);
+				self.push(b);
+			} else if (op == OP_GET_LOCAL) {
+				int slot = frame.slotBase + operand;
+				if (slot < 0 || slot >= self.stackLen) {
+					self.raiseRuntimeError(f"local slot {operand} out of range");
+					continue;
+				}
+				ScriptValue? localVal = self.stack.get(slot);
+				self.push(localVal == null ? ScriptValue.makeNull() : localVal);
+			} else if (op == OP_SET_LOCAL) {
+				int slot = frame.slotBase + operand;
+				if (slot < 0 || slot >= self.stackLen) {
+					self.raiseRuntimeError(f"local slot {operand} out of range");
+					continue;
+				}
+				self.stack.set(slot, self.peek(0));
+			} else if (op == OP_GET_GLOBAL) {
+				string name = frame.chunk.constantAt(operand).asString();
+				Map<string, ScriptValue>? caps = frame.captures;
+				if (caps != null && caps.has(name)) {
+					self.push(caps.get(name));
+				} else if (self.globals.has(name)) {
+					self.push(self.globals.get(name));
+				} else {
+					self.raiseRuntimeError(f"undefined variable '{name}'");
+				}
+			} else if (op == OP_SET_GLOBAL) {
+				string name = frame.chunk.constantAt(operand).asString();
+				ScriptValue val = self.peek(0);
+				Map<string, ScriptValue>? caps = frame.captures;
+				if (caps != null && caps.has(name)) {
+					caps.put(name, val);
+				} else if (self.globals.has(name)) {
+					self.globals.put(name, val);
+				} else {
+					self.raiseRuntimeError(f"cannot assign to undefined variable '{name}'");
+				}
+			} else if (op == OP_DEFINE_GLOBAL) {
+				string name = frame.chunk.constantAt(operand).asString();
+				ScriptValue val = self.pop();
+				self.globals.put(name, val);
+			} else if (op == OP_ADD) {
+				ScriptValue right = self.pop();
+				ScriptValue left = self.pop();
+				if (left.isString() || right.isString()) {
+					string ls = left.toDisplayString();
+					string rs = right.toDisplayString();
+					self.chargeMemory(32 + ls.length + rs.length);
+					self.push(ScriptValue.makeString(ls + rs));
+				} else if (left.isInt() && right.isInt()) {
+					self.push(ScriptValue.makeInt(left.asInt() + right.asInt()));
+				} else if (left.isNumber() && right.isNumber()) {
+					self.push(ScriptValue.makeFloat(left.asFloat() + right.asFloat()));
+				} else {
+					self.raiseRuntimeError(f"cannot apply '+' to {left.typeName()} and {right.typeName()}");
+				}
+			} else if (op == OP_SUB) {
+				ScriptValue right = self.pop();
+				ScriptValue left = self.pop();
+				if (left.isInt() && right.isInt()) {
+					self.push(ScriptValue.makeInt(left.asInt() - right.asInt()));
+				} else if (left.isNumber() && right.isNumber()) {
+					self.push(ScriptValue.makeFloat(left.asFloat() - right.asFloat()));
+				} else {
+					self.raiseRuntimeError(f"cannot apply '-' to {left.typeName()} and {right.typeName()}");
+				}
+			} else if (op == OP_MUL) {
+				ScriptValue right = self.pop();
+				ScriptValue left = self.pop();
+				if (left.isInt() && right.isInt()) {
+					self.push(ScriptValue.makeInt(left.asInt() * right.asInt()));
+				} else if (left.isNumber() && right.isNumber()) {
+					self.push(ScriptValue.makeFloat(left.asFloat() * right.asFloat()));
+				} else {
+					self.raiseRuntimeError(f"cannot apply '*' to {left.typeName()} and {right.typeName()}");
+				}
+			} else if (op == OP_DIV) {
+				ScriptValue right = self.pop();
+				ScriptValue left = self.pop();
+				if (left.isInt() && right.isInt()) {
+					int64_t denom = right.asInt();
+					if (denom == (int64_t)0) {
+						self.raiseRuntimeError("division by zero");
+					} else {
+						self.push(ScriptValue.makeInt(left.asInt() / denom));
+					}
+				} else if (left.isNumber() && right.isNumber()) {
+					double denom = right.asFloat();
+					if (denom == 0.0) {
+						self.raiseRuntimeError("division by zero");
+					} else {
+						self.push(ScriptValue.makeFloat(left.asFloat() / denom));
+					}
+				} else {
+					self.raiseRuntimeError(f"cannot apply '/' to {left.typeName()} and {right.typeName()}");
+				}
+			} else if (op == OP_MOD) {
+				ScriptValue right = self.pop();
+				ScriptValue left = self.pop();
+				if (left.isInt() && right.isInt()) {
+					int64_t denom = right.asInt();
+					if (denom == (int64_t)0) {
+						self.raiseRuntimeError("modulo by zero");
+					} else {
+						self.push(ScriptValue.makeInt(left.asInt() % denom));
+					}
+				} else if (left.isNumber() && right.isNumber()) {
+					double denom = right.asFloat();
+					if (denom == 0.0) {
+						self.raiseRuntimeError("modulo by zero");
+					} else {
+						double num = left.asFloat();
+						double quot = (double)((long long)(num / denom));
+						self.push(ScriptValue.makeFloat(num - quot * denom));
+					}
+				} else {
+					self.raiseRuntimeError(f"cannot apply '%' to {left.typeName()} and {right.typeName()}");
+				}
+			} else if (op == OP_NEG) {
+				ScriptValue val = self.pop();
+				if (val.isInt()) {
+					self.push(ScriptValue.makeInt(-val.asInt()));
+				} else if (val.isFloat()) {
+					self.push(ScriptValue.makeFloat(-val.asFloat()));
+				} else {
+					self.raiseRuntimeError(f"cannot negate {val.typeName()}");
+				}
+			} else if (op == OP_NOT) {
+				self.push(ScriptValue.makeBool(!self.pop().isTruthy()));
+			} else if (op == OP_EQ) {
+				ScriptValue right = self.pop();
+				ScriptValue left = self.pop();
+				self.push(ScriptValue.makeBool(left.equals(right)));
+			} else if (op == OP_NEQ) {
+				ScriptValue right = self.pop();
+				ScriptValue left = self.pop();
+				self.push(ScriptValue.makeBool(!left.equals(right)));
+			} else if (op == OP_LT || op == OP_LTE || op == OP_GT || op == OP_GTE) {
+				ScriptValue right = self.pop();
+				ScriptValue left = self.pop();
+				self.executeComparison(op, left, right);
+			} else if (op == OP_JUMP || op == OP_LOOP) {
+				frame.ip = operand;
+			} else if (op == OP_JUMP_IF_FALSE) {
+				if (!self.peek(0).isTruthy()) {
+					frame.ip = operand;
+				}
+			} else if (op == OP_CALL) {
+				self.executeCall(operand);
+			} else if (op == OP_CALL_METHOD) {
+				string methodName = frame.chunk.constantAt(operand).asString();
+				int argc = frame.chunk.extraOperandAt(ip);
+				self.executeMethodCall(methodName, argc);
+			} else if (op == OP_RETURN) {
+				ScriptValue retVal = self.pop();
+				ScriptCallFrame finished = self.popFrame();
+				if (finished.isScriptRoot) {
+					self.clearExecutionState();
+					return retVal;
+				}
+				self.shrinkStack(finished.slotBase - 1);
+				if (self.frameCount == 0) {
+					self.clearExecutionState();
+					return retVal;
+				}
+				self.push(retVal);
+			} else if (op == OP_MAKE_ARRAY) {
+				int count = operand;
+				self.chargeMemory(32 + count * 16);
+				var arr = ScriptValue.makeArray();
+				int startIdx = self.stackLen - count;
+				for (int i = 0; i < count; i++) {
+					ScriptValue? item = self.stack.get(startIdx + i);
+					arr.arrayPush(item == null ? ScriptValue.makeNull() : item);
+				}
+				self.shrinkStack(startIdx);
+				self.push(arr);
+			} else if (op == OP_MAKE_OBJECT) {
+				int pairs = operand;
+				self.chargeMemory(64 + pairs * 32);
+				var obj = ScriptValue.makeObject();
+				int startIdx = self.stackLen - pairs * 2;
+				for (int i = 0; i < pairs; i++) {
+					ScriptValue? keyVal = self.stack.get(startIdx + i * 2);
+					ScriptValue? memberVal = self.stack.get(startIdx + i * 2 + 1);
+					string key = keyVal == null ? "" : keyVal.toDisplayString();
+					obj.objectSet(key, memberVal == null ? ScriptValue.makeNull() : memberVal);
+				}
+				self.shrinkStack(startIdx);
+				self.push(obj);
+			} else if (op == OP_INDEX_GET) {
+				ScriptValue indexVal = self.pop();
+				ScriptValue container = self.pop();
+				self.executeIndexGet(container, indexVal);
+			} else if (op == OP_INDEX_SET) {
+				ScriptValue value = self.pop();
+				ScriptValue indexVal = self.pop();
+				ScriptValue container = self.pop();
+				self.executeIndexSet(container, indexVal, value);
+			} else if (op == OP_FIELD_GET) {
+				string fieldName = frame.chunk.constantAt(operand).asString();
+				ScriptValue target = self.pop();
+				self.executeFieldGet(target, fieldName);
+			} else if (op == OP_FIELD_SET) {
+				string fieldName = frame.chunk.constantAt(operand).asString();
+				ScriptValue value = self.pop();
+				ScriptValue target = self.pop();
+				if (!target.isObject()) {
+					self.raiseRuntimeError(f"cannot set property '{fieldName}' on {target.typeName()}");
+				} else {
+					if (!target.objectHas(fieldName)) {
+						self.chargeMemory(32 + fieldName.length);
+					}
+					target.objectSet(fieldName, value);
+					self.push(value);
+				}
+			} else if (op == OP_TRY_PUSH) {
+				self.pushHandler(ScriptTryHandler(self.frameCount - 1, self.stackLen, operand));
+			} else if (op == OP_TRY_POP) {
+				self.popHandler();
+			} else if (op == OP_THROW) {
+				ScriptValue thrown = self.pop();
+				self.unwindOrThrow(thrown);
+			} else if (op == OP_PRINT) {
+				int argc = operand;
+				int startIdx = self.stackLen - argc;
+				var sb = StringBuilder();
+				for (int i = 0; i < argc; i++) {
+					if (i > 0) { sb.appendChar(' '); }
+					ScriptValue? argVal = self.stack.get(startIdx + i);
+					sb.append(argVal == null ? "null" : argVal.toDisplayString());
+				}
+				sb.appendChar('\n');
+				self.shrinkStack(startIdx);
+				self.appendOutput(sb.toString());
+				self.push(ScriptValue.makeNull());
+			} else if (op == OP_LEN) {
+				ScriptValue target = self.pop();
+				if (target.isString() || target.isArray() || target.isObject()) {
+					self.push(ScriptValue.makeInt((int64_t)target.length));
+				} else {
+					self.raiseRuntimeError(f"cannot read length of {target.typeName()}");
+				}
+			} else if (op == OP_MAKE_CLOSURE) {
+				int captureCount = frame.chunk.extraOperandAt(ip);
+				ScriptValue fnTemplate = frame.chunk.constantAt(operand).bindChunk(frame.chunkId);
+				ScriptChunk owner = self.chunkById(fnTemplate.functionChunkId());
+				ScriptFunction fn = owner.functionAt(fnTemplate.functionIndex());
+				self.chargeMemory(64 + captureCount * 32);
+				Map<string, ScriptValue> captures = {};
+				int startIdx = self.stackLen - captureCount;
+				for (int i = 0; i < captureCount; i++) {
+					ScriptValue? capVal = self.stack.get(startIdx + i);
+					captures.put(fn.captureNameAt(i), capVal == null ? ScriptValue.makeNull() : capVal);
+				}
+				self.shrinkStack(startIdx);
+				ScriptValue closureVal = ScriptValue.makeClosure(fn.name(), fnTemplate.functionChunkId(), fnTemplate.functionIndex(), fn.arity(), captures);
+				if (captures.has(fn.name()) && captures.get(fn.name()).isNull()) {
+					captures.put(fn.name(), closureVal);
+				}
+				self.push(closureVal);
+			} else if (op == OP_HALT) {
+				ScriptValue finalVal = self.stackLen > 0 ? self.pop() : ScriptValue.makeNull();
+				self.clearExecutionState();
+				return finalVal;
+			} else {
+				self.clearExecutionState();
+				throw "ScriptRuntimeError: unknown bytecode opcode";
+			}
+		}
+		return ScriptValue.makeNull();
+	}
+
+	private void executeComparison(ScriptOpcode op, ScriptValue left, ScriptValue right) {
+		if (left.isNumber() && right.isNumber()) {
+			bool result = false;
+			if (left.isInt() && right.isInt()) {
+				int64_t a = left.asInt();
+				int64_t b = right.asInt();
+				if (op == OP_LT) { result = a < b; } else if (op == OP_LTE) { result = a <= b; } else if (op == OP_GT) { result = a > b; } else { result = a >= b; }
+			} else {
+				double a = left.asFloat();
+				double b = right.asFloat();
+				if (op == OP_LT) { result = a < b; } else if (op == OP_LTE) { result = a <= b; } else if (op == OP_GT) { result = a > b; } else { result = a >= b; }
+			}
+			self.push(ScriptValue.makeBool(result));
+			return;
+		}
+		if (left.isString() && right.isString()) {
+			int cmp = Strings.compare(left.asString(), right.asString());
+			bool result = false;
+			if (op == OP_LT) { result = cmp < 0; } else if (op == OP_LTE) { result = cmp <= 0; } else if (op == OP_GT) { result = cmp > 0; } else { result = cmp >= 0; }
+			self.push(ScriptValue.makeBool(result));
+			return;
+		}
+		self.raiseRuntimeError(f"cannot compare {left.typeName()} and {right.typeName()}");
+	}
+
+	private void executeCall(int argc) {
+		int calleeIdx = self.stackLen - argc - 1;
+		if (calleeIdx < 0) {
+			self.raiseRuntimeError("invalid call stack state");
+			return;
+		}
+		ScriptValue? maybeCallee = self.stack.get(calleeIdx);
+		ScriptValue callee = maybeCallee == null ? ScriptValue.makeNull() : maybeCallee;
+		if (!callee.isFunction()) {
+			self.raiseRuntimeError(f"value of type '{callee.typeName()}' is not callable");
+			return;
+		}
+		if (callee.isHostFunction()) {
+			Vector<ScriptValue> args = [];
+			for (int i = 0; i < argc; i++) {
+				ScriptValue? argVal = self.stack.get(calleeIdx + 1 + i);
+				args.push(argVal == null ? ScriptValue.makeNull() : argVal);
+			}
+			self.shrinkStack(calleeIdx);
+			try {
+				ScriptValue result = self.invokeHostFunction(callee.functionName(), args);
+				self.push(result);
+			} catch (string err) {
+				if (err.startsWith("ScriptSandboxViolation")) {
+					self.clearExecutionState();
+					throw err;
+				}
+				self.raiseRuntimeError(err);
+			}
+			return;
+		}
+		if (callee.functionIndex() < 0) {
+			Vector<ScriptValue> args = [];
+			for (int i = 0; i < argc; i++) {
+				ScriptValue? argVal = self.stack.get(calleeIdx + 1 + i);
+				args.push(argVal == null ? ScriptValue.makeNull() : argVal);
+			}
+			self.shrinkStack(calleeIdx);
+			try {
+				ScriptValue result = self.invokeBuiltin(callee.functionIndex(), args);
+				self.push(result);
+			} catch (string err) {
+				if (err.startsWith("ScriptSandboxViolation")) {
+					self.clearExecutionState();
+					throw err;
+				}
+				self.raiseRuntimeError(err);
+			}
+			return;
+		}
+		if (self.frameCount >= self.policy.maxCallDepth()) {
+			int limit = self.policy.maxCallDepth();
+			self.clearExecutionState();
+			throw f"ScriptSandboxViolation: call depth limit exceeded (max {limit})";
+		}
+		ScriptChunk owner = self.chunkById(callee.functionChunkId());
+		ScriptFunction fn = owner.functionAt(callee.functionIndex());
+		if (argc != fn.arity()) {
+			self.raiseRuntimeError(f"function '{fn.name()}' expects {fn.arity()} argument(s), got {argc}");
+			return;
+		}
+		self.pushFrame(ScriptCallFrame(fn.chunk(), callee.functionChunkId(), calleeIdx + 1, fn.name(), false, callee.functionCaptures()));
+	}
+
+	private void executeIndexGet(ScriptValue container, ScriptValue indexVal) {
+		if (container.isArray()) {
+			if (!indexVal.isInt()) {
+				self.raiseRuntimeError("array index must be an integer");
+				return;
+			}
+			int idx = (int)indexVal.asInt();
+			if (idx < 0 || idx >= container.length) {
+				self.raiseRuntimeError(f"array index {idx} out of bounds (length {container.length})");
+				return;
+			}
+			self.push(container.arrayGet(idx));
+			return;
+		}
+		if (container.isObject()) {
+			string key = indexVal.toDisplayString();
+			self.push(container.objectGet(key));
+			return;
+		}
+		if (container.isString()) {
+			if (!indexVal.isInt()) {
+				self.raiseRuntimeError("string index must be an integer");
+				return;
+			}
+			string s = container.asString();
+			int idx = (int)indexVal.asInt();
+			if (idx < 0 || idx >= s.length) {
+				self.raiseRuntimeError(f"string index {idx} out of bounds (length {s.length})");
+				return;
+			}
+			self.chargeMemory(33);
+			self.push(ScriptValue.makeString(s.substring(idx, 1)));
+			return;
+		}
+		self.raiseRuntimeError(f"cannot index value of type '{container.typeName()}'");
+	}
+
+	private void executeIndexSet(ScriptValue container, ScriptValue indexVal, ScriptValue value) {
+		if (container.isArray()) {
+			if (!indexVal.isInt()) {
+				self.raiseRuntimeError("array index must be an integer");
+				return;
+			}
+			int idx = (int)indexVal.asInt();
+			if (idx < 0 || idx >= container.length) {
+				self.raiseRuntimeError(f"array index {idx} out of bounds (length {container.length})");
+				return;
+			}
+			container.arraySet(idx, value);
+			self.push(value);
+			return;
+		}
+		if (container.isObject()) {
+			string key = indexVal.toDisplayString();
+			if (!container.objectHas(key)) {
+				self.chargeMemory(32 + key.length);
+			}
+			container.objectSet(key, value);
+			self.push(value);
+			return;
+		}
+		self.raiseRuntimeError(f"cannot assign index on type '{container.typeName()}'");
+	}
+
+	private void executeFieldGet(ScriptValue target, string fieldName) {
+		if (fieldName == "length") {
+			if (target.isString() || target.isArray() || target.isObject()) {
+				self.push(ScriptValue.makeInt((int64_t)target.length));
+				return;
+			}
+		}
+		if (target.isObject()) {
+			self.push(target.objectGet(fieldName));
+			return;
+		}
+		self.raiseRuntimeError(f"cannot read property '{fieldName}' on type '{target.typeName()}'");
+	}
+
+	private void executeMethodCall(string methodName, int argc) {
+		int recvIdx = self.stackLen - argc - 1;
+		ScriptValue? maybeRecv = self.stack.get(recvIdx);
+		ScriptValue recv = maybeRecv == null ? ScriptValue.makeNull() : maybeRecv;
+
+		if (recv.isObject() && recv.objectHas(methodName) && recv.objectGet(methodName).isFunction()) {
+			self.stack.set(recvIdx, recv.objectGet(methodName));
+			self.executeCall(argc);
+			return;
+		}
+
+		Array<ScriptValue?> args = Array(argc);
+		for (int i = 0; i < argc; i++) {
+			args.set(i, self.stack.get(recvIdx + 1 + i));
+		}
+		self.shrinkStack(recvIdx);
+
+		if (recv.isString()) {
+			self.executeStringMethod(recv.asString(), methodName, args, argc);
+			return;
+		}
+		if (recv.isArray()) {
+			self.executeArrayMethod(recv, methodName, args, argc);
+			return;
+		}
+		if (recv.isObject()) {
+			self.executeObjectMethod(recv, methodName, args, argc);
+			return;
+		}
+		self.raiseRuntimeError(f"type '{recv.typeName()}' has no method '{methodName}'");
+	}
+
+	private ScriptValue argAt(Array<ScriptValue?> args, int index) {
+		ScriptValue? val = args.get(index);
+		return val == null ? ScriptValue.makeNull() : val;
+	}
+
+	private void executeStringMethod(string s, string method, Array<ScriptValue?> args, int argc) {
+		if (method == "contains") {
+			if (argc != 1) { self.raiseRuntimeError("string.contains expects 1 argument"); return; }
+			self.push(ScriptValue.makeBool(s.contains(self.argAt(args, 0).toDisplayString())));
+			return;
+		}
+		if (method == "startsWith") {
+			if (argc != 1) { self.raiseRuntimeError("string.startsWith expects 1 argument"); return; }
+			self.push(ScriptValue.makeBool(s.startsWith(self.argAt(args, 0).toDisplayString())));
+			return;
+		}
+		if (method == "endsWith") {
+			if (argc != 1) { self.raiseRuntimeError("string.endsWith expects 1 argument"); return; }
+			self.push(ScriptValue.makeBool(s.endsWith(self.argAt(args, 0).toDisplayString())));
+			return;
+		}
+		if (method == "indexOf") {
+			if (argc != 1) { self.raiseRuntimeError("string.indexOf expects 1 argument"); return; }
+			self.push(ScriptValue.makeInt((int64_t)s.indexOf(self.argAt(args, 0).toDisplayString())));
+			return;
+		}
+		if (method == "substring") {
+			if (argc < 1 || argc > 2) { self.raiseRuntimeError("string.substring expects 1 or 2 arguments"); return; }
+			int start = (int)self.argAt(args, 0).asInt();
+			if (start < 0) { start = 0; }
+			if (start > s.length) { start = s.length; }
+			int count = argc == 2 ? (int)self.argAt(args, 1).asInt() : s.length - start;
+			if (count < 0) { count = 0; }
+			if (count > s.length - start) { count = s.length - start; }
+			self.chargeMemory(32 + count);
+			self.push(ScriptValue.makeString(s.substring(start, count)));
+			return;
+		}
+		if (method == "split") {
+			if (argc != 1) { self.raiseRuntimeError("string.split expects 1 argument"); return; }
+			string delim = self.argAt(args, 0).toDisplayString();
+			Vector<string> parts = Strings.split(s, delim);
+			self.chargeMemory(32 + parts.length * 48 + s.length);
+			var arr = ScriptValue.makeArray();
+			for (int i = 0; i < parts.length; i++) {
+				arr.arrayPush(ScriptValue.makeString(parts.get(i)));
+			}
+			self.push(arr);
+			return;
+		}
+		if (method == "trim") {
+			if (argc != 0) { self.raiseRuntimeError("string.trim expects 0 arguments"); return; }
+			string trimmed = s.trim();
+			self.chargeMemory(32 + trimmed.length);
+			self.push(ScriptValue.makeString(trimmed));
+			return;
+		}
+		if (method == "toUpper") {
+			if (argc != 0) { self.raiseRuntimeError("string.toUpper expects 0 arguments"); return; }
+			self.chargeMemory(32 + s.length);
+			self.push(ScriptValue.makeString(s.toUpper()));
+			return;
+		}
+		if (method == "toLower") {
+			if (argc != 0) { self.raiseRuntimeError("string.toLower expects 0 arguments"); return; }
+			self.chargeMemory(32 + s.length);
+			self.push(ScriptValue.makeString(s.toLower()));
+			return;
+		}
+		if (method == "replace") {
+			if (argc != 2) { self.raiseRuntimeError("string.replace expects 2 arguments"); return; }
+			string oldStr = self.argAt(args, 0).toDisplayString();
+			string newStr = self.argAt(args, 1).toDisplayString();
+			int occurrences = oldStr.isEmpty() ? 0 : s.count(oldStr);
+			int delta = newStr.length > oldStr.length ? occurrences * (newStr.length - oldStr.length) : 0;
+			self.chargeMemory(32 + s.length + delta);
+			self.push(ScriptValue.makeString(s.replace(oldStr, newStr)));
+			return;
+		}
+		if (method == "charAt") {
+			if (argc != 1) { self.raiseRuntimeError("string.charAt expects 1 argument"); return; }
+			int idx = (int)self.argAt(args, 0).asInt();
+			if (idx < 0 || idx >= s.length) {
+				self.raiseRuntimeError(f"string.charAt index {idx} out of bounds");
+				return;
+			}
+			self.chargeMemory(33);
+			self.push(ScriptValue.makeString(s.substring(idx, 1)));
+			return;
+		}
+		self.raiseRuntimeError(f"string has no method '{method}'");
+	}
+
+	private void executeArrayMethod(ScriptValue arr, string method, Array<ScriptValue?> args, int argc) {
+		if (method == "push") {
+			if (argc != 1) { self.raiseRuntimeError("array.push expects 1 argument"); return; }
+			ScriptValue item = self.argAt(args, 0);
+			self.chargeMemory(24);
+			arr.arrayPush(item);
+			self.push(ScriptValue.makeInt((int64_t)arr.length));
+			return;
+		}
+		if (method == "pop") {
+			if (argc != 0) { self.raiseRuntimeError("array.pop expects 0 arguments"); return; }
+			if (arr.length == 0) {
+				self.raiseRuntimeError("cannot pop from empty array");
+				return;
+			}
+			self.push(arr.arrayPop());
+			return;
+		}
+		if (method == "contains") {
+			if (argc != 1) { self.raiseRuntimeError("array.contains expects 1 argument"); return; }
+			self.push(ScriptValue.makeBool(arr.arrayContains(self.argAt(args, 0))));
+			return;
+		}
+		if (method == "indexOf") {
+			if (argc != 1) { self.raiseRuntimeError("array.indexOf expects 1 argument"); return; }
+			self.push(ScriptValue.makeInt((int64_t)arr.arrayIndexOf(self.argAt(args, 0))));
+			return;
+		}
+		if (method == "join") {
+			if (argc != 1) { self.raiseRuntimeError("array.join expects 1 argument"); return; }
+			string sep = self.argAt(args, 0).toDisplayString();
+			var sb = StringBuilder();
+			int bytes = 32;
+			for (int i = 0; i < arr.length; i++) {
+				if (i > 0) {
+					bytes += sep.length;
+					if (bytes > self.policy.maxMemoryBytes() - self.allocatedBytes) {
+						self.clearExecutionState();
+						throw f"ScriptSandboxViolation: memory limit exceeded (max {self.policy.maxMemoryBytes()} bytes)";
+					}
+					sb.append(sep);
+				}
+				string piece = arr.arrayGet(i).toDisplayString();
+				bytes += piece.length;
+				if (bytes > self.policy.maxMemoryBytes() - self.allocatedBytes) {
+					self.clearExecutionState();
+					throw f"ScriptSandboxViolation: memory limit exceeded (max {self.policy.maxMemoryBytes()} bytes)";
+				}
+				sb.append(piece);
+			}
+			self.chargeMemory(bytes);
+			self.push(ScriptValue.makeString(sb.toString()));
+			return;
+		}
+		if (method == "slice") {
+			if (argc < 1 || argc > 2) { self.raiseRuntimeError("array.slice expects 1 or 2 arguments"); return; }
+			int start = (int)self.argAt(args, 0).asInt();
+			int end = argc == 2 ? (int)self.argAt(args, 1).asInt() : arr.length;
+			if (start < 0) { start = 0; }
+			if (end > arr.length) { end = arr.length; }
+			if (start > end) { start = end; }
+			self.chargeMemory(32 + (end - start) * 16);
+			var sliced = ScriptValue.makeArray();
+			for (int i = start; i < end; i++) {
+				sliced.arrayPush(arr.arrayGet(i));
+			}
+			self.push(sliced);
+			return;
+		}
+		if (method == "reverse") {
+			if (argc != 0) { self.raiseRuntimeError("array.reverse expects 0 arguments"); return; }
+			arr.arrayReverse();
+			self.push(arr);
+			return;
+		}
+		self.raiseRuntimeError(f"array has no method '{method}'");
+	}
+
+	private void executeObjectMethod(ScriptValue obj, string method, Array<ScriptValue?> args, int argc) {
+		if (method == "keys") {
+			if (argc != 0) { self.raiseRuntimeError("object.keys expects 0 arguments"); return; }
+			Vector<string> keys = obj.objectKeys();
+			self.chargeMemory(32 + keys.length * 32);
+			var arr = ScriptValue.makeArray();
+			for (int i = 0; i < keys.length; i++) {
+				arr.arrayPush(ScriptValue.makeString(keys.get(i)));
+			}
+			self.push(arr);
+			return;
+		}
+		if (method == "values") {
+			if (argc != 0) { self.raiseRuntimeError("object.values expects 0 arguments"); return; }
+			Vector<string> keys = obj.objectKeys();
+			self.chargeMemory(32 + keys.length * 16);
+			var arr = ScriptValue.makeArray();
+			for (int i = 0; i < keys.length; i++) {
+				arr.arrayPush(obj.objectGet(keys.get(i)));
+			}
+			self.push(arr);
+			return;
+		}
+		if (method == "has" || method == "contains") {
+			if (argc != 1) { self.raiseRuntimeError("object.has expects 1 argument"); return; }
+			self.push(ScriptValue.makeBool(obj.objectHas(self.argAt(args, 0).toDisplayString())));
+			return;
+		}
+		if (method == "remove") {
+			if (argc != 1) { self.raiseRuntimeError("object.remove expects 1 argument"); return; }
+			self.push(ScriptValue.makeBool(obj.objectRemove(self.argAt(args, 0).toDisplayString())));
+			return;
+		}
+		self.raiseRuntimeError(f"object has no method '{method}'");
+	}
+}

@@ -1,0 +1,610 @@
+//! Sandbox capability policies and resource limits for embedded scripts.
+//!
+//! `ScriptPermissions.sandboxed()` returns a deny-all capability policy with
+//! bounded instruction, memory, call-depth and output quotas. Host applications
+//! load explicit allowlists from JSON with `ScriptPermissions.fromJson(...)`
+//! and enforce them before performing file, network, environment, process or
+//! custom host operations.
+//!
+//! @example
+//!     import Library.Scripting.ScriptPermissions;
+//!
+//!     ScriptPermissions policy = ScriptPermissions.fromJson("{\"allowFileRead\": [\"/data/public\"], \"maxInstructions\": 5000}");
+//!     if (!policy.canReadFile("/data/public/readme.txt")) { return 1; }
+//!     if (policy.canReadFile("/data/public/../secret.txt")) { return 1; }
+//!     if (policy.maxInstructions() != 5000) { return 1; }
+
+import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Text.Strings;
+
+/// Capability allowlists and execution budgets for a sandboxed script engine.
+///
+/// All external capabilities are denied by default. File prefixes are
+/// canonicalized so `..` segments cannot escape an allowed directory, and
+/// prefix comparisons respect path-segment boundaries (`/data` does not permit
+/// `/data-evil`).
+class ScriptPermissions {
+	private Vector<string> fileReadPrefixes;
+	private Vector<string> fileWritePrefixes;
+	private Vector<string> netHosts;
+	private Vector<string> envVars;
+	private Vector<string> processExecutables;
+	private Vector<string> hostFunctions;
+	private int instructionLimit;
+	private int memoryByteLimit;
+	private int callDepthLimit;
+	private int outputByteLimit;
+
+	/// Creates a deny-all sandbox policy with default resource limits.
+	public ScriptPermissions() {
+		self.fileReadPrefixes = [];
+		self.fileWritePrefixes = [];
+		self.netHosts = [];
+		self.envVars = [];
+		self.processExecutables = [];
+		self.hostFunctions = [];
+		self.instructionLimit = 100000;
+		self.memoryByteLimit = 1048576;
+		self.callDepthLimit = 64;
+		self.outputByteLimit = 65536;
+	}
+
+	/// Creates the default deny-all sandbox capability policy.
+	///
+	/// @returns a new `ScriptPermissions` instance allowing no external capabilities
+	class ScriptPermissions sandboxed() { return ScriptPermissions(); }
+
+	/// Parses a sandbox capability policy from a JSON object string.
+	///
+	/// Recognized fields are `allowFileRead`, `allowFileWrite`, `allowNetHosts`,
+	/// `allowEnvVars`, `allowProcess`, `allowHostFunctions` (arrays of strings)
+	/// and `maxInstructions`, `maxMemoryBytes`, `maxCallDepth`, `maxOutputBytes`
+	/// (non-negative integers). Omitted fields keep their deny-all defaults.
+	///
+	/// @param json JSON policy object
+	/// @returns the parsed `ScriptPermissions` policy
+	/// @throws when `json` is malformed, not an object, or contains invalid field types or negative limits
+	class ScriptPermissions fromJson(string json) {
+		JSONValue doc = JSONValue.parse(json);
+		if (doc.isError() || !doc.isObject()) {
+			throw "ScriptPermissions.fromJson: expected a valid JSON object";
+		}
+		var policy = ScriptPermissions.sandboxed();
+		if (doc.has("allowFileRead")) {
+			policy.fileReadPrefixes = ScriptPermissions.readPathArray(doc.get("allowFileRead"), "allowFileRead");
+		}
+		if (doc.has("allowFileWrite")) {
+			policy.fileWritePrefixes = ScriptPermissions.readPathArray(doc.get("allowFileWrite"), "allowFileWrite");
+		}
+		if (doc.has("allowNetHosts")) {
+			policy.netHosts = ScriptPermissions.readHostArray(doc.get("allowNetHosts"), "allowNetHosts");
+		}
+		if (doc.has("allowEnvVars")) {
+			policy.envVars = ScriptPermissions.readStringArray(doc.get("allowEnvVars"), "allowEnvVars");
+		}
+		if (doc.has("allowProcess")) {
+			policy.processExecutables = ScriptPermissions.readStringArray(doc.get("allowProcess"), "allowProcess");
+		}
+		if (doc.has("allowHostFunctions")) {
+			policy.hostFunctions = ScriptPermissions.readStringArray(doc.get("allowHostFunctions"), "allowHostFunctions");
+		}
+		if (doc.has("maxInstructions")) {
+			policy.instructionLimit = ScriptPermissions.readNonNegativeInt(doc.get("maxInstructions"), "maxInstructions");
+		}
+		if (doc.has("maxMemoryBytes")) {
+			policy.memoryByteLimit = ScriptPermissions.readNonNegativeInt(doc.get("maxMemoryBytes"), "maxMemoryBytes");
+		}
+		if (doc.has("maxCallDepth")) {
+			policy.callDepthLimit = ScriptPermissions.readNonNegativeInt(doc.get("maxCallDepth"), "maxCallDepth");
+		}
+		if (doc.has("maxOutputBytes")) {
+			policy.outputByteLimit = ScriptPermissions.readNonNegativeInt(doc.get("maxOutputBytes"), "maxOutputBytes");
+		}
+		return policy;
+	}
+
+	private class Vector<string> readStringArray(JSONValue value, string fieldName) {
+		if (!value.isArray()) {
+			throw f"ScriptPermissions.fromJson: '{fieldName}' must be an array of strings";
+		}
+		Vector<string> result = [];
+		for (int i = 0; i < value.length; i++) {
+			JSONValue item = value.at(i);
+			if (!item.isString()) {
+				throw f"ScriptPermissions.fromJson: '{fieldName}[{i}]' must be a string";
+			}
+			string text = item.asString().trim();
+			if (!text.isEmpty()) {
+				result.push(text);
+			}
+		}
+		return result;
+	}
+
+	private class Vector<string> readPathArray(JSONValue value, string fieldName) {
+		Vector<string> raw = ScriptPermissions.readStringArray(value, fieldName);
+		Vector<string> result = [];
+		for (int i = 0; i < raw.length; i++) {
+			string canon = ScriptPermissions.canonicalizePath(raw.get(i));
+			if (!canon.isEmpty()) {
+				result.push(canon);
+			}
+		}
+		return result;
+	}
+
+	private class Vector<string> readHostArray(JSONValue value, string fieldName) {
+		Vector<string> raw = ScriptPermissions.readStringArray(value, fieldName);
+		Vector<string> result = [];
+		for (int i = 0; i < raw.length; i++) {
+			string normalized = ScriptPermissions.normalizeHost(raw.get(i));
+			if (!normalized.isEmpty()) {
+				result.push(normalized);
+			}
+		}
+		return result;
+	}
+
+	private class int readNonNegativeInt(JSONValue value, string fieldName) {
+		if (!value.isInt()) {
+			throw f"ScriptPermissions.fromJson: '{fieldName}' must be an integer";
+		}
+		int n = value.asInt();
+		if (n < 0) {
+			throw f"ScriptPermissions.fromJson: '{fieldName}' must be non-negative";
+		}
+		return n;
+	}
+
+	/// Canonicalizes a filesystem path by normalizing separators and resolving `.` and `..` segments.
+	///
+	/// @param rawPath path string to normalize
+	/// @returns canonicalized path, or "" when `rawPath` is null or empty
+	class string canonicalizePath(string rawPath) {
+		if (rawPath == null) { return ""; }
+		string trimmed = rawPath.trim();
+		if (trimmed.isEmpty()) { return ""; }
+		string unified = trimmed.replace("\\", "/");
+		bool isAbsolute = unified.startsWith("/");
+		Vector<string> parts = Strings.split(unified, "/");
+		Vector<string> stack = [];
+		for (int i = 0; i < parts.length; i++) {
+			string seg = parts.get(i);
+			if (seg.isEmpty() || seg == ".") {
+				continue;
+			}
+			if (seg == "..") {
+				if (stack.length > 0 && stack.get(stack.length - 1) != "..") {
+					stack.pop();
+				} else if (!isAbsolute) {
+					stack.push("..");
+				}
+				continue;
+			}
+			stack.push(seg);
+		}
+		if (stack.length == 0) {
+			return isAbsolute ? "/" : ".";
+		}
+		var sb = StringBuilder();
+		if (isAbsolute) { sb.appendChar('/'); }
+		for (int i = 0; i < stack.length; i++) {
+			if (i > 0) { sb.appendChar('/'); }
+			sb.append(stack.get(i));
+		}
+		return sb.toString();
+	}
+
+	/// Normalizes a hostname or extracts the host component from an `http://` or `https://` URL.
+	///
+	/// @param target hostname or URL
+	/// @returns lowercased hostname without scheme, port, or path; "" if invalid
+	class string normalizeHost(string target) {
+		if (target == null) { return ""; }
+		string text = target.trim().toLower();
+		if (text.isEmpty()) { return ""; }
+		if (text == "*") { return "*"; }
+		int schemeEnd = text.indexOf("://");
+		if (schemeEnd >= 0) {
+			text = text.substring(schemeEnd + 3, text.length - (schemeEnd + 3));
+		}
+		int slash = text.indexOf("/");
+		if (slash >= 0) {
+			text = text.substring(0, slash);
+		}
+		int query = text.indexOf("?");
+		if (query >= 0) {
+			text = text.substring(0, query);
+		}
+		int at = text.lastIndexOf("@");
+		if (at >= 0) {
+			text = text.substring(at + 1, text.length - (at + 1));
+		}
+		int colon = text.indexOf(":");
+		if (colon >= 0) {
+			text = text.substring(0, colon);
+		}
+		return text.trim();
+	}
+
+	private class bool pathMatchesPrefix(string canonicalPath, string canonicalPrefix) {
+		if (canonicalPath.isEmpty() || canonicalPrefix.isEmpty()) { return false; }
+		if (canonicalPrefix == "*") { return true; }
+		if (canonicalPath == canonicalPrefix) { return true; }
+		if (canonicalPrefix == "/") { return canonicalPath.startsWith("/"); }
+		return canonicalPath.startsWith(canonicalPrefix + "/");
+	}
+
+	private class bool containsPathTraversalSegment(string rawPath) {
+		if (rawPath == null) { return false; }
+		string unified = rawPath.replace("\\", "/");
+		Vector<string> parts = Strings.split(unified, "/");
+		for (int i = 0; i < parts.length; i++) {
+			if (parts.get(i) == "..") { return true; }
+		}
+		return false;
+	}
+
+	/// Returns the allowed file-read path prefixes.
+	///
+	/// @returns a copy of the allowed read prefixes
+	public Vector<string> allowFileRead() { return self.copyList(self.fileReadPrefixes); }
+
+	/// Returns the allowed file-write path prefixes.
+	///
+	/// @returns a copy of the allowed write prefixes
+	public Vector<string> allowFileWrite() { return self.copyList(self.fileWritePrefixes); }
+
+	/// Returns the allowed network hostnames.
+	///
+	/// @returns a copy of the allowed hostnames
+	public Vector<string> allowNetHosts() { return self.copyList(self.netHosts); }
+
+	/// Returns the allowed environment variable names.
+	///
+	/// @returns a copy of the allowed variable names
+	public Vector<string> allowEnvVars() { return self.copyList(self.envVars); }
+
+	/// Returns the allowed process executables.
+	///
+	/// @returns a copy of the allowed executable names or paths
+	public Vector<string> allowProcess() { return self.copyList(self.processExecutables); }
+
+	/// Returns the allowed host function capability names.
+	///
+	/// @returns a copy of the allowed host function capabilities
+	public Vector<string> allowHostFunctions() { return self.copyList(self.hostFunctions); }
+
+	/// Returns the maximum bytecode instructions permitted per run.
+	///
+	/// @returns instruction budget
+	public int maxInstructions() { return self.instructionLimit; }
+
+	/// Returns the maximum tracked allocation bytes permitted per VM.
+	///
+	/// @returns memory budget in bytes
+	public int maxMemoryBytes() { return self.memoryByteLimit; }
+
+	/// Returns the maximum nested function call depth permitted.
+	///
+	/// @returns call depth budget
+	public int maxCallDepth() { return self.callDepthLimit; }
+
+	/// Returns the maximum captured `print` output bytes permitted.
+	///
+	/// @returns output budget in bytes
+	public int maxOutputBytes() { return self.outputByteLimit; }
+
+	/// Adds an allowed file-read path prefix to this policy.
+	///
+	/// @param prefix directory or file path prefix to permit
+	/// @returns this policy for chaining
+	public ScriptPermissions addFileRead(string prefix) {
+		string canon = ScriptPermissions.canonicalizePath(prefix);
+		if (!canon.isEmpty()) { self.fileReadPrefixes.push(canon); }
+		return self;
+	}
+
+	/// Adds an allowed file-write path prefix to this policy.
+	///
+	/// @param prefix directory or file path prefix to permit
+	/// @returns this policy for chaining
+	public ScriptPermissions addFileWrite(string prefix) {
+		string canon = ScriptPermissions.canonicalizePath(prefix);
+		if (!canon.isEmpty()) { self.fileWritePrefixes.push(canon); }
+		return self;
+	}
+
+	/// Adds an allowed network hostname to this policy.
+	///
+	/// @param host hostname or `"*"`
+	/// @returns this policy for chaining
+	public ScriptPermissions addNetHost(string host) {
+		string normalized = ScriptPermissions.normalizeHost(host);
+		if (!normalized.isEmpty()) { self.netHosts.push(normalized); }
+		return self;
+	}
+
+	/// Adds an allowed environment variable name to this policy.
+	///
+	/// @param name variable name or `"*"`
+	/// @returns this policy for chaining
+	public ScriptPermissions addEnvVar(string name) {
+		if (name != null && !name.trim().isEmpty()) { self.envVars.push(name.trim()); }
+		return self;
+	}
+
+	/// Adds an allowed executable name or path to this policy.
+	///
+	/// @param executable executable name, path, or `"*"`
+	/// @returns this policy for chaining
+	public ScriptPermissions addProcess(string executable) {
+		if (executable != null && !executable.trim().isEmpty()) { self.processExecutables.push(executable.trim()); }
+		return self;
+	}
+
+	/// Adds an allowed host function capability name (or `"*"`) to this policy.
+	///
+	/// @param capability capability or host function name
+	/// @returns this policy for chaining
+	public ScriptPermissions addHostFunction(string capability) {
+		if (capability != null && !capability.trim().isEmpty()) { self.hostFunctions.push(capability.trim()); }
+		return self;
+	}
+
+	/// Sets the maximum bytecode instruction budget.
+	///
+	/// @param limit non-negative instruction limit
+	/// @returns this policy for chaining
+	/// @throws when `limit` is negative
+	public ScriptPermissions setMaxInstructions(int limit) {
+		if (limit < 0) { throw "ScriptPermissions.setMaxInstructions: limit must be non-negative"; }
+		self.instructionLimit = limit;
+		return self;
+	}
+
+	/// Sets the maximum tracked memory budget in bytes.
+	///
+	/// @param limit non-negative byte limit
+	/// @returns this policy for chaining
+	/// @throws when `limit` is negative
+	public ScriptPermissions setMaxMemoryBytes(int limit) {
+		if (limit < 0) { throw "ScriptPermissions.setMaxMemoryBytes: limit must be non-negative"; }
+		self.memoryByteLimit = limit;
+		return self;
+	}
+
+	/// Sets the maximum call-stack depth.
+	///
+	/// @param limit non-negative call depth limit
+	/// @returns this policy for chaining
+	/// @throws when `limit` is negative
+	public ScriptPermissions setMaxCallDepth(int limit) {
+		if (limit < 0) { throw "ScriptPermissions.setMaxCallDepth: limit must be non-negative"; }
+		self.callDepthLimit = limit;
+		return self;
+	}
+
+	/// Sets the maximum captured `print` output budget in bytes.
+	///
+	/// @param limit non-negative output byte limit
+	/// @returns this policy for chaining
+	/// @throws when `limit` is negative
+	public ScriptPermissions setMaxOutputBytes(int limit) {
+		if (limit < 0) { throw "ScriptPermissions.setMaxOutputBytes: limit must be non-negative"; }
+		self.outputByteLimit = limit;
+		return self;
+	}
+
+	/// Returns true when `path` is permitted for file reads after canonicalization.
+	///
+	/// @param path requested file path
+	/// @returns true when allowed
+	public bool canReadFile(string path) {
+		if (path == null || path.trim().isEmpty()) { return false; }
+		if (ScriptPermissions.containsPathTraversalSegment(path)) { return false; }
+		string canon = ScriptPermissions.canonicalizePath(path);
+		for (int i = 0; i < self.fileReadPrefixes.length; i++) {
+			if (ScriptPermissions.pathMatchesPrefix(canon, self.fileReadPrefixes.get(i))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// Verifies that reading `path` is allowed by this policy.
+	///
+	/// @param path requested file path
+	/// @throws `ScriptSandboxViolation` when the path is empty, contains `..` traversal, or falls outside `allowFileRead`
+	public void checkFileRead(string path) {
+		string shown = path == null ? "" : path;
+		if (ScriptPermissions.containsPathTraversalSegment(shown)) {
+			throw f"ScriptSandboxViolation: file read denied for path '{shown}' (path traversal '..' is forbidden)";
+		}
+		if (!self.canReadFile(shown)) {
+			string canon = ScriptPermissions.canonicalizePath(shown);
+			throw f"ScriptSandboxViolation: file read denied for path '{shown}' (canonical '{canon}' not in allowFileRead)";
+		}
+	}
+
+	/// Returns true when `path` is permitted for file writes after canonicalization.
+	///
+	/// @param path requested file path
+	/// @returns true when allowed
+	public bool canWriteFile(string path) {
+		if (path == null || path.trim().isEmpty()) { return false; }
+		if (ScriptPermissions.containsPathTraversalSegment(path)) { return false; }
+		string canon = ScriptPermissions.canonicalizePath(path);
+		for (int i = 0; i < self.fileWritePrefixes.length; i++) {
+			if (ScriptPermissions.pathMatchesPrefix(canon, self.fileWritePrefixes.get(i))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// Verifies that writing `path` is allowed by this policy.
+	///
+	/// @param path requested file path
+	/// @throws `ScriptSandboxViolation` when the path is empty, contains `..` traversal, or falls outside `allowFileWrite`
+	public void checkFileWrite(string path) {
+		string shown = path == null ? "" : path;
+		if (ScriptPermissions.containsPathTraversalSegment(shown)) {
+			throw f"ScriptSandboxViolation: file write denied for path '{shown}' (path traversal '..' is forbidden)";
+		}
+		if (!self.canWriteFile(shown)) {
+			string canon = ScriptPermissions.canonicalizePath(shown);
+			throw f"ScriptSandboxViolation: file write denied for path '{shown}' (canonical '{canon}' not in allowFileWrite)";
+		}
+	}
+
+	/// Returns true when `host` (or a URL targeting it) is permitted by `allowNetHosts`.
+	///
+	/// @param host hostname or URL
+	/// @returns true when allowed
+	public bool canConnectHost(string host) {
+		string normalized = ScriptPermissions.normalizeHost(host);
+		if (normalized.isEmpty() || normalized.contains(" ") || normalized.contains("\t") || normalized.contains("\n")) {
+			return false;
+		}
+		for (int i = 0; i < self.netHosts.length; i++) {
+			string allowed = self.netHosts.get(i);
+			if (allowed == "*" || allowed == normalized) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// Verifies that connecting to `host` is allowed by this policy.
+	///
+	/// @param host hostname or URL
+	/// @throws `ScriptSandboxViolation` when `host` is not in `allowNetHosts`
+	public void checkNetHost(string host) {
+		string shown = host == null ? "" : host;
+		if (!self.canConnectHost(shown)) {
+			string normalized = ScriptPermissions.normalizeHost(shown);
+			throw f"ScriptSandboxViolation: network access denied for host '{normalized}' (not in allowNetHosts)";
+		}
+	}
+
+	/// Returns true when environment variable `name` is permitted by `allowEnvVars`.
+	///
+	/// @param name environment variable name
+	/// @returns true when allowed
+	public bool canReadEnvVar(string name) {
+		if (name == null || name.isEmpty()) { return false; }
+		for (int i = 0; i < self.envVars.length; i++) {
+			string allowed = self.envVars.get(i);
+			if (allowed == "*" || allowed == name) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// Verifies that reading environment variable `name` is allowed by this policy.
+	///
+	/// @param name environment variable name
+	/// @throws `ScriptSandboxViolation` when `name` is not in `allowEnvVars`
+	public void checkEnvVar(string name) {
+		string shown = name == null ? "" : name;
+		if (!self.canReadEnvVar(shown)) {
+			throw f"ScriptSandboxViolation: environment variable access denied for '{shown}' (not in allowEnvVars)";
+		}
+	}
+
+	/// Returns true when executing `exe` is permitted by `allowProcess`.
+	///
+	/// @param exe executable name or path
+	/// @returns true when allowed
+	public bool canExecProcess(string exe) {
+		if (exe == null || exe.trim().isEmpty()) { return false; }
+		if (ScriptPermissions.containsPathTraversalSegment(exe)) { return false; }
+		string trimmed = exe.trim();
+		string canon = ScriptPermissions.canonicalizePath(trimmed);
+		for (int i = 0; i < self.processExecutables.length; i++) {
+			string allowed = self.processExecutables.get(i);
+			if (allowed == "*" || allowed == trimmed || ScriptPermissions.canonicalizePath(allowed) == canon) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// Verifies that spawning executable `exe` is allowed by this policy.
+	///
+	/// @param exe executable name or path
+	/// @throws `ScriptSandboxViolation` when `exe` is not in `allowProcess`
+	public void checkProcess(string exe) {
+		string shown = exe == null ? "" : exe;
+		if (ScriptPermissions.containsPathTraversalSegment(shown)) {
+			throw f"ScriptSandboxViolation: process execution denied for '{shown}' (path traversal '..' is forbidden)";
+		}
+		if (!self.canExecProcess(shown)) {
+			throw f"ScriptSandboxViolation: process execution denied for '{shown}' (not in allowProcess)";
+		}
+	}
+
+	/// Returns true when host capability `name` is permitted by `allowHostFunctions`.
+	///
+	/// @param name host capability or function name
+	/// @returns true when allowed
+	public bool canCallHostFunction(string name) {
+		if (name == null || name.isEmpty()) { return false; }
+		for (int i = 0; i < self.hostFunctions.length; i++) {
+			string allowed = self.hostFunctions.get(i);
+			if (allowed == "*" || allowed == name) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// Verifies that host capability `name` is allowed by this policy.
+	///
+	/// @param name host capability or function name
+	/// @throws `ScriptSandboxViolation` when `name` is not in `allowHostFunctions`
+	public void checkHostFunction(string name) {
+		string shown = name == null ? "" : name;
+		if (!self.canCallHostFunction(shown)) {
+			throw f"ScriptSandboxViolation: host function '{shown}' denied (not in allowHostFunctions)";
+		}
+	}
+
+	/// Serializes this policy back to compact JSON.
+	///
+	/// @returns JSON string matching the `fromJson` schema
+	public string toJson() {
+		var obj = JSONValue.makeObject();
+		obj.set("allowFileRead", ScriptPermissions.toJsonStringArray(self.fileReadPrefixes));
+		obj.set("allowFileWrite", ScriptPermissions.toJsonStringArray(self.fileWritePrefixes));
+		obj.set("allowNetHosts", ScriptPermissions.toJsonStringArray(self.netHosts));
+		obj.set("allowEnvVars", ScriptPermissions.toJsonStringArray(self.envVars));
+		obj.set("allowProcess", ScriptPermissions.toJsonStringArray(self.processExecutables));
+		obj.set("allowHostFunctions", ScriptPermissions.toJsonStringArray(self.hostFunctions));
+		obj.set("maxInstructions", JSONValue.makeInt(self.instructionLimit));
+		obj.set("maxMemoryBytes", JSONValue.makeInt(self.memoryByteLimit));
+		obj.set("maxCallDepth", JSONValue.makeInt(self.callDepthLimit));
+		obj.set("maxOutputBytes", JSONValue.makeInt(self.outputByteLimit));
+		return obj.stringify();
+	}
+
+	private Vector<string> copyList(Vector<string> source) {
+		Vector<string> result = [];
+		for (int i = 0; i < source.length; i++) {
+			result.push(source.get(i));
+		}
+		return result;
+	}
+
+	private class JSONValue toJsonStringArray(Vector<string> items) {
+		var arr = JSONValue.makeArray();
+		for (int i = 0; i < items.length; i++) {
+			arr.push(JSONValue.makeString(items.get(i)));
+		}
+		return arr;
+	}
+}

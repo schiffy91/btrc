@@ -1,0 +1,16 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_scripting"
+exports = [
+	"ScriptBytecode",
+	"ScriptCompiler",
+	"ScriptEngine",
+	"ScriptLexer",
+	"ScriptPermissions",
+	"ScriptVM",
+	"ScriptValue",
+]
+
+[dependencies]
+Core = { path = "../Core" }
