@@ -1,15 +1,17 @@
-/* Source literal semantics and strict-C11 spelling. */
+//! Source literal semantics, range checks, and strict-C11 spelling conversion.
 
 import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
 
+/// Parsed fields of a source integer literal.
 class IntegerLiteralInfo {
 	public bool valid;
 	public unsigned long long magnitude;
 	public string suffix;
 	public bool decimal;
 
+	/// Creates parsed integer-literal metadata.
 	public IntegerLiteralInfo(bool valid, unsigned long long magnitude, string suffix, bool decimal) {
 		self.valid = valid;
 		self.magnitude = magnitude;
@@ -18,10 +20,12 @@ class IntegerLiteralInfo {
 	}
 }
 
+/// Evaluates source integer literals under C11 typing rules and formats them as C11.
 class IntegerLiteral {
 	private string raw;
 	private IntegerLiteralInfo detailsValue;
 
+	/// Parses `raw` into magnitude, radix, and suffix metadata.
 	public IntegerLiteral(string raw) {
 		self.raw = raw;
 		IntegerLiteralInfo parsed = self.parseInfo();
@@ -95,20 +99,16 @@ class IntegerLiteral {
 		return IntegerLiteralInfo(true, magnitude, suffix, decimal);
 	}
 
-	/* The largest value of a signed or unsigned C integer type `bits` wide,
-	 * for 1 <= bits <= 64. */
+	/// Returns the largest value of a signed C integer type `bits` wide (`1 <= bits <= 64`).
 	class unsigned long long signedMaximum(int bits) { return bits >= 64 ? (unsigned long long)LLONG_MAX : (1ULL << (bits - 1)) - 1ULL; }
 
+	/// Returns the largest value of an unsigned C integer type `bits` wide (`1 <= bits <= 64`).
 	class unsigned long long unsignedMaximum(int bits) { return bits >= 64 ? ULLONG_MAX : (1ULL << bits) - 1ULL; }
 
-	/* Whether some C11 candidate type holds the literal. long long follows
-	 * long in every candidate list, so the answer does not depend on the
-	 * width of long. */
+	/// Reports whether at least one C11 integer candidate type holds the literal.
 	public bool representable() { return !self.typeName(64).isEmpty(); }
 
-	/* The first C11 candidate type that holds the literal, on a target whose
-	 * long is `longBits` wide (the selected row's sizeof_long); "" when none
-	 * does. int is 32 and long long 64 bits on every row. */
+	/// Returns the first C11 integer type holding the literal for a target with `longBits`-wide `long`, or `""`.
 	public string typeName(int longBits) {
 		if (!self.detailsValue.valid) { return ""; }
 		unsigned long long value = self.detailsValue.magnitude;
@@ -160,6 +160,7 @@ class IntegerLiteral {
 		return "";
 	}
 
+	/// Returns the literal's value when it fits in `int`, or `0` otherwise.
 	public int storedValue() {
 		if (!self.detailsValue.valid || self.detailsValue.magnitude > (unsigned long long)INT_MAX) {
 			return 0;
@@ -167,6 +168,7 @@ class IntegerLiteral {
 		return (int)self.detailsValue.magnitude;
 	}
 
+	/// Returns the parsed `IntegerLiteralInfo` for this literal.
 	public IntegerLiteralInfo details() { return self.detailsValue; }
 
 	private string binaryDigitsAsHex(string digits) {
@@ -194,6 +196,7 @@ class IntegerLiteral {
 		return result;
 	}
 
+	/// Formats the literal as strict C11, rewriting `0b` to hex and `0o` to leading-zero octal.
 	public string cSource(int storedValue) {
 		if (self.raw == "") { return Strings.fromInt(storedValue); }
 
@@ -217,11 +220,14 @@ class IntegerLiteral {
 	}
 }
 
+/// Evaluates source floating-point literals under C11 binary32 and binary64 rules.
 class FloatLiteral {
 	private string raw;
 
+	/// Creates a floating-point literal wrapper for `raw`.
 	public FloatLiteral(string raw) { self.raw = raw; }
 
+	/// Returns the literal spelling without a trailing `f` or `F` suffix.
 	public string numericBody() {
 		int length = self.raw.length;
 		if (length > 0 && (self.raw[length - 1] == 'f' || self.raw[length - 1] == 'F')) {
@@ -230,10 +236,10 @@ class FloatLiteral {
 		return self.raw;
 	}
 
+	/// Parses the literal spelling as a `double`.
 	public double doubleValue() { return strtod(self.numericBody(), NULL); }
 
-	// The value at the literal's C type (C11 6.4.4.2p4): a float literal
-	// rounds once, from its decimal spelling, to float.
+	/// Returns the literal rounded once to its C type (`float` or `double`, C11 6.4.4.2p4).
 	public double typedValue() {
 		if (self.narrow()) { return (double)strtof(self.numericBody(), NULL); }
 		return self.doubleValue();
@@ -301,10 +307,10 @@ class FloatLiteral {
 		return 0;
 	}
 
-	/* The decimal spelling rounds once, to binary32 (C11 6.4.4.2p4), so its
-	 * exact value decides against the exact binary32 midpoints: rounding
-	 * through the double first would move a spelling just inside either edge
-	 * onto the midpoint, where ties-to-even leaves the range. */
+	/// Checks a `float`-suffixed literal against exact binary32 overflow and underflow midpoints.
+	///
+	/// The decimal spelling rounds once to binary32 (C11 6.4.4.2p4) rather than
+	/// double-rounding through `double`.
 	public string narrowingProblem(double value) {
 		bool finite = value == value && value <= 1.7976931348623157e+308 && value >= -1.7976931348623157e+308;
 		if (!finite) {
@@ -327,6 +333,7 @@ class FloatLiteral {
 		return "";
 	}
 
+	/// Returns an overflow or underflow diagnostic for the literal, or `""` when representable.
 	public string problem() {
 		double value = self.doubleValue();
 		bool finite = value == value && value <= 1.7976931348623157e+308 && value >= -1.7976931348623157e+308;
@@ -340,22 +347,27 @@ class FloatLiteral {
 		return self.narrowingProblem(value);
 	}
 
+	/// Returns `"float"` when suffixed with `f`/`F`, or `"double"` otherwise.
 	public string typeName() { return self.narrow() ? "float" : "double"; }
 }
 
+/// Decoded value of a source character literal.
 class CharacterLiteralInfo {
 	public bool known;
 	public int value;
 
+	/// Creates character-literal decoding metadata.
 	public CharacterLiteralInfo(bool known, int value) {
 		self.known = known;
 		self.value = value;
 	}
 }
 
+/// Decodes single-character, escape, octal, and hex character literals.
 class CharacterLiteral {
 	private string raw;
 
+	/// Creates a character literal decoder for `raw`.
 	public CharacterLiteral(string raw) { self.raw = raw; }
 
 	private bool hexDigit(char value) { return (value >= '0' && value <= '9') || (value >= 'a' && value <= 'f') || (value >= 'A' && value <= 'F'); }
@@ -370,6 +382,7 @@ class CharacterLiteral {
 		return (int)value - (int)'A' + 10;
 	}
 
+	/// Decodes `raw` into a `CharacterLiteralInfo`, marking unknown escapes as `known = false`.
 	public CharacterLiteralInfo details() {
 		int length = self.raw.length;
 		if (length < 3) { return CharacterLiteralInfo(false, 0); }
@@ -418,11 +431,14 @@ class CharacterLiteral {
 	}
 }
 
+/// Formats decoded string text as an escaped C11 string literal.
 class StringLiteral {
 	private string value;
 
+	/// Creates a C string-literal formatter for decoded text `value`.
 	public StringLiteral(string value) { self.value = value; }
 
+	/// Returns `value` wrapped in double quotes with C escape sequences applied.
 	public string cSource() {
 		string escaped = self.value.replace("\\", "\\\\");
 		escaped = escaped.replace("\"", "\\\"");
@@ -433,20 +449,22 @@ class StringLiteral {
 	}
 }
 
-/* Adjacent string-literal pieces (C translation phases 5 and 6). */
+/// Decodes and splits adjacent string-literal pieces per C translation phases 5 and 6.
 class StringConstant {
-	/* The string-constant expressions: one literal, or adjacent pieces that
-	 * the C compiler concatenates. Every literal predicate asks this. */
+	/// Reports whether `node` is a single string literal or adjacent string concatenation node.
 	class bool isNode(Node? node) { return node != null && (node.kind == NK_STRING_LITERAL || node.kind == NK_STRING_CONCAT); }
 
+	/// Reports whether `value` is an ASCII hexadecimal digit.
 	class bool hexDigit(char value) { return (value >= '0' && value <= '9') || (value >= 'a' && value <= 'f') || (value >= 'A' && value <= 'F'); }
 
+	/// Returns the numeric value `0..15` of an ASCII hexadecimal digit.
 	class long long hexValue(char value) {
 		if (value >= '0' && value <= '9') { return (long long)value - (long long)'0'; }
 		if (value >= 'a' && value <= 'f') { return (long long)value - (long long)'a' + 10LL; }
 		return (long long)value - (long long)'A' + 10LL;
 	}
 
+	/// Returns the UTF-8 encoded byte length of Unicode code point `point`.
 	class int utf8Width(long long point) {
 		if (point < 128LL) { return 1; }
 		if (point < 2048LL) { return 2; }
@@ -454,9 +472,10 @@ class StringConstant {
 		return 4;
 	}
 
-	/* The decoded byte length of one "..." spelling, without terminator.
-	 * Each piece of an adjacent sequence decodes on its own, as C's phase 5
-	 * runs before phase 6 concatenates: "\x4" "1" is two characters. */
+	/// Computes the decoded byte length of one `"..."` piece without its NUL terminator.
+	///
+	/// Each piece of an adjacent sequence decodes independently so C phase 5
+	/// precedes phase 6 concatenation.
 	class int decodedLength(string raw) {
 		int start = 0;
 		int end = raw.length;
@@ -506,9 +525,10 @@ class StringConstant {
 		return length;
 	}
 
-	/* Split a macro replacement into adjacent "..." spellings and names.
-	 * Empty unless the text is one or more string-literal spellings and
-	 * identifiers separated by whitespace. */
+	/// Splits a macro replacement into adjacent `"..."` spellings and identifier names.
+	///
+	/// Returns an empty vector if any non-whitespace token outside comments is
+	/// neither a quoted string literal nor an identifier.
 	class Vector<string> pieces(string text) {
 		Vector<string> pieces = [];
 		int index = 0;

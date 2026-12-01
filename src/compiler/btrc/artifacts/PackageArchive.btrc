@@ -1,6 +1,7 @@
-/* Persist, authenticate, and publish precompiled user-package archive payloads
- * (mirrors src/compiler/python/artifacts/package_archive.py). A failure is
- * thrown as its message: the text the reference raises in PackageArchiveError. */
+//! Persistence, authentication, and atomic publication for precompiled package and stdlib archives.
+//!
+//! Mirrors `src/compiler/python/artifacts/package_archive.py` and `stdlib.py`.
+//! Failures throw the reference compiler's `PackageArchiveError` message text.
 
 import Library.Core.Data.JSON;
 import Library.Core.Text.Strings;
@@ -12,23 +13,28 @@ import Library.System.FileSystem.IO;
 import ../generated/hosted_abi/Tables.btrc;
 import ../pipeline/Models.btrc;
 
-/* Transactional publication boundary of this package (ArtifactPublisher in
- * artifacts/publication.py): regular-file payloads replace their
- * destinations in order, and the last one, the validator, commits them. */
+/// Transactional file publication boundary used by archive publishers.
+///
+/// Mirrors `ArtifactPublisher` in `artifacts/publication.py`: payload files
+/// replace their destinations in order, and the final manifest commits them.
 interface IArtifactPublisher {
+	/// Atomically publishes `contents` to `destinations` with Unix file `modes`.
 	void publish(string name, Vector<string> destinations, Vector<string> contents, Vector<int> modes);
+	/// Reports whether a publication named `name` is currently in progress in `directory`.
 	bool publicationInProgress(string directory, string name);
 }
 
-/* Own staging and atomic publication of one precompiled package archive generation. */
+/// Stages and atomically publishes one precompiled user-package archive generation.
 class PackageArchivePublisher {
 	private IArtifactPublisher publication;
 
+	/// Creates a package archive publisher backed by `publication`.
 	public PackageArchivePublisher(IArtifactPublisher publication) { self.publication = publication; }
 
+	/// Returns the publication lock name for `packageName`.
 	class string publicationName(string packageName) { return "btrc-pkg-" + packageName; }
 
-	/* A copy whose objects list their keys in code-point order at every depth. */
+	/// Returns a deep copy of `value` with object keys sorted in code-point order.
 	class JSONValue sortedJson(JSONValue value) {
 		if (value.isArray()) {
 			JSONValue items = JSONValue.makeArray();
@@ -43,7 +49,7 @@ class PackageArchivePublisher {
 		return fields;
 	}
 
-	/* Publish payload files first and their authenticated manifest last. */
+	/// Publishes header, implementation, and link-plan payloads first and the manifest last.
 	public void publish(string outputDir, string packageName, string headerName, string header, string implName, string impl, string linkPlanName, string linkPlanJson, string manifestName, JSONValue manifest) {
 		if (FileSystem.mkdirp(outputDir) != 0 || !FileSystem.isDir(outputDir)) { throw f"cannot create package archive directory '{outputDir}'"; }
 		string encodedManifest = PackageArchivePublisher.sortedJson(manifest).stringify();
@@ -53,39 +59,45 @@ class PackageArchivePublisher {
 		self.publication.publish(PackageArchivePublisher.publicationName(packageName), destinations, contents, modes);
 	}
 
+	/// Reports whether a publication for `packageName` is active in `outputDir`.
 	public bool publicationInProgress(string outputDir, string packageName) { return self.publication.publicationInProgress(outputDir, PackageArchivePublisher.publicationName(packageName)); }
 }
 
-/* Own precompiled package archive manifest schema, loading, and integrity checks. */
+/// Owns precompiled package archive manifest schema, loading, and integrity checks.
 class PackageArchiveManifest {
 	private PackageArchivePublisher publisher;
 	/* The compiler build identity stamped into, and required of, an archive. */
 	private string toolchain;
 
+	/// Creates a manifest verifier bound to `publisher` and expected `toolchain`.
 	public PackageArchiveManifest(PackageArchivePublisher publisher, string toolchain) {
 		self.publisher = publisher;
 		self.toolchain = toolchain;
 	}
 
+	/// Returns the supported package archive manifest schema version.
 	class int schema() { return 2; }
 
+	/// Returns the maximum manifest file size in bytes.
 	class long long maxBytes() { return 16777216LL; }
 
+	/// Returns the maximum size in bytes allowed for a single archive artifact.
 	class long long maxArtifactBytes() { return 536870912LL; }
 
+	/// Returns the manifest fields whose values must be arrays of strings.
 	class Vector<string> listFields() { return ["effect_clauses", "exports", "function_declarations", "functions", "generated_units", "global_decl_names", "gpu_kernels", "helpers", "native_units", "shared_helpers", "source_files", "types"]; }
 
-	/* Every top-level manifest key, as Python's PackageArchiveManifest._FIELDS. */
+	/// Returns every required top-level manifest key.
 	class Vector<string> allFields() {
 		Vector<string> names = ["artifacts", "error_return", "header_name", "impl_name", "link_plan_name", "macros", "package", "package_root", "package_source", "schema", "target", "target_spec", "toolchain"];
 		names.extend(PackageArchiveManifest.listFields());
 		return names;
 	}
 
-	/* The header, implementation, link plan and manifest names, in that order. */
+	/// Returns the header, implementation, link-plan, and manifest filenames for `packageName`.
 	class Vector<string> artifactNames(string packageName) { return [packageName + ".h", packageName + ".c", packageName + ".link.json", packageName + ".manifest"]; }
 
-	/* One digest over every source path and its content digest, in path order. */
+	/// Computes one SHA-256 digest over all source paths and their content digests in path order.
 	class string sourceHash(Map<string, string> sourceEntries) {
 		Vector<string> paths = sourceEntries.keys();
 		paths.sortBy((string left, string right) => Strings.lessThan(left, right));
@@ -100,6 +112,7 @@ class PackageArchiveManifest {
 		return digest.finish();
 	}
 
+	/// Finds the unique `.manifest` file inside `archiveDir` or throws if missing or ambiguous.
 	public string discoverManifestPath(string archiveDir) {
 		if (!FileSystem.isDir(archiveDir)) { throw f"package archive directory '{archiveDir}' does not exist"; }
 		Vector<string> manifests = [];
@@ -119,6 +132,7 @@ class PackageArchiveManifest {
 		return PathTools.join(archiveDir, manifests.get(0));
 	}
 
+	/// Reports whether `value` is a 64-character lowercase hexadecimal SHA-256 string.
 	class bool validSha256(JSONValue value) {
 		if (!value.isString()) { return false; }
 		string text = value.asString();
@@ -130,6 +144,7 @@ class PackageArchiveManifest {
 		return true;
 	}
 
+	/// Reports whether `value` is a valid ASCII C identifier string.
 	class bool validCIdentifier(JSONValue value) {
 		if (!value.isString()) { return false; }
 		string text = value.asString();
@@ -142,6 +157,7 @@ class PackageArchiveManifest {
 		return true;
 	}
 
+	/// Reports whether `macro` has valid `name`, `params`, and single-line `replacement` fields.
 	class bool validMacro(JSONValue macro) {
 		if (!macro.isObject() || macro.length != 3 || !macro.has("name") || !macro.has("params") || !macro.has("replacement")) { return false; }
 		if (!PackageArchiveManifest.validCIdentifier(macro.get("name")) || !macro.get("replacement").isString()) { return false; }
@@ -159,6 +175,7 @@ class PackageArchiveManifest {
 		return !replacement.contains("\n") && !replacement.contains("\r");
 	}
 
+	/// Reports whether `value` is a JSON array whose elements are all strings.
 	class bool stringList(JSONValue value) {
 		if (!value.isArray()) { return false; }
 		for (int index = 0; index < value.length; index++) {
@@ -167,6 +184,7 @@ class PackageArchiveManifest {
 		return true;
 	}
 
+	/// Validates every required field, type, and digest shape of a package archive `manifest`.
 	public bool valid(JSONValue manifest) {
 		Vector<string> fields = PackageArchiveManifest.allFields();
 		if (!manifest.isObject() || manifest.length != fields.length) { return false; }
@@ -202,7 +220,7 @@ class PackageArchiveManifest {
 		return true;
 	}
 
-	/* The bounded strict JSON in one regular file; an error value for anything else. */
+	/// Reads and parses strict UTF-8 JSON from a bounded regular file at `path`.
 	class JSONValue readJson(string path, long long maxBytes) {
 		RegularFileSnapshotOpen opened = RegularFileSnapshot.open(PathTools.absolute(path), maxBytes);
 		if (!opened.ok()) { return JSONValue.makeError(); }
@@ -213,8 +231,7 @@ class PackageArchiveManifest {
 		return JSONValue.parse(content.value().toString());
 	}
 
-	/* The SHA-256 of one stable regular file within the artifact size limit,
-	 * or "" for a file that is not one. */
+	/// Computes the SHA-256 digest of a regular file at `path`, or `""` if unreadable or invalid.
 	class string artifactHash(string path, bool allowEmpty, long long maxArtifactBytes) {
 		if (!FileSystem.isFile(path)) { return ""; }
 		RegularFileSnapshotOpen opened = RegularFileSnapshot.open(PathTools.absolute(path), maxArtifactBytes);
@@ -242,8 +259,7 @@ class PackageArchiveManifest {
 		return result;
 	}
 
-	/* Load and authenticate one precompiled package archive against toolchain,
-	 * target, and artifact digests. */
+	/// Loads and authenticates a package archive against toolchain, target, artifact, and source digests.
 	public JSONValue load(string archiveDir, string target) {
 		string manifestPath = self.discoverManifestPath(archiveDir);
 		JSONValue manifest = PackageArchiveManifest.readJson(manifestPath, PackageArchiveManifest.maxBytes());
@@ -280,18 +296,20 @@ class PackageArchiveManifest {
 	}
 }
 
-/* Own precompiled user-package archive serialization and publication. */
+/// Serializes, publishes, and loads precompiled user-package archives.
 class PackageArtifactRepository implements IBtrccPackageArchive {
 	private PackageArchivePublisher publisher;
 	private string toolchain;
 	private PackageArchiveManifest manifest;
 
+	/// Creates a package archive repository using `publication` and compiler `toolchain`.
 	public PackageArtifactRepository(IArtifactPublisher publication, string toolchain) {
 		self.publisher = PackageArchivePublisher(publication);
 		self.toolchain = toolchain;
 		self.manifest = PackageArchiveManifest(self.publisher, toolchain);
 	}
 
+	/// Stamps integrity metadata, publishes the archive artifacts to `outDir`, and returns the manifest.
 	public JSONValue publish(string outDir, string packageName, string packageRoot, Map<string, string> sourceEntries, string header, string implementation, string linkPlanJson, JSONValue metadata, string target) {
 		Vector<string> names = PackageArchiveManifest.artifactNames(packageName);
 		JSONValue record = JSONValue.makeObject();
@@ -321,19 +339,23 @@ class PackageArtifactRepository implements IBtrccPackageArchive {
 		return record;
 	}
 
+	/// Loads and authenticates the package archive in `archiveDir` for `target`.
 	public JSONValue load(string archiveDir, string target) { return self.manifest.load(archiveDir, target); }
 }
 
-/* Own staging and atomic publication of one precompiled stdlib archive generation
- * (mirrors StdlibArchivePublisher in src/compiler/python/artifacts/stdlib.py). */
+/// Stages and atomically publishes one precompiled stdlib archive generation.
+///
+/// Mirrors `StdlibArchivePublisher` in `src/compiler/python/artifacts/stdlib.py`.
 class StdlibArchivePublisher {
 	private IArtifactPublisher publication;
 
+	/// Creates a stdlib archive publisher backed by `publication`.
 	public StdlibArchivePublisher(IArtifactPublisher publication) { self.publication = publication; }
 
+	/// Returns the publication lock name for stdlib archives.
 	class string publicationName() { return "btrc-stdlib"; }
 
-	/* Publish payload files first and their authenticated manifest last. */
+	/// Publishes stdlib header and implementation files first and the manifest last.
 	public void publish(string outputDir, string headerName, string header, string implName, string impl, string manifestName, JSONValue manifest) {
 		if (FileSystem.mkdirp(outputDir) != 0 || !FileSystem.isDir(outputDir)) { throw f"cannot create stdlib archive directory '{outputDir}'"; }
 		string encodedManifest = PackageArchivePublisher.sortedJson(manifest).stringify();
@@ -343,46 +365,58 @@ class StdlibArchivePublisher {
 		self.publication.publish(StdlibArchivePublisher.publicationName(), destinations, contents, modes);
 	}
 
+	/// Reports whether a stdlib archive publication is currently active in `outputDir`.
 	public bool publicationInProgress(string outputDir) {
 		if (!FileSystem.isDir(outputDir)) { return false; }
 		return self.publication.publicationInProgress(outputDir, StdlibArchivePublisher.publicationName());
 	}
 }
 
-/* Own precompiled stdlib archive manifest schema, loading, and integrity checks
- * (mirrors StdlibArchiveManifest in src/compiler/python/artifacts/stdlib.py). */
+/// Owns precompiled stdlib archive manifest schema, loading, and integrity checks.
+///
+/// Mirrors `StdlibArchiveManifest` in `src/compiler/python/artifacts/stdlib.py`.
 class StdlibArchiveManifest {
 	private StdlibArchivePublisher publisher;
 	private string toolchain;
 
+	/// Creates a stdlib manifest verifier bound to `publisher` and expected `toolchain`.
 	public StdlibArchiveManifest(StdlibArchivePublisher publisher, string toolchain) {
 		self.publisher = publisher;
 		self.toolchain = toolchain;
 	}
 
+	/// Returns the supported stdlib archive manifest schema version.
 	class int schema() { return 7; }
 
+	/// Returns the maximum stdlib manifest file size in bytes.
 	class long long maxBytes() { return 16777216LL; }
 
+	/// Returns the maximum size in bytes allowed for a single stdlib artifact.
 	class long long maxArtifactBytes() { return 536870912LL; }
 
+	/// Returns the filename of the generated stdlib header.
 	class string headerName() { return "btrc_stdlib.h"; }
 
+	/// Returns the filename of the generated stdlib implementation unit.
 	class string implName() { return "btrc_stdlib.c"; }
 
+	/// Returns the filename of the generated stdlib manifest.
 	class string manifestName() { return "btrc_stdlib.manifest"; }
 
+	/// Returns the header and implementation filenames tracked in `artifacts`.
 	class Vector<string> artifactNames() { return [StdlibArchiveManifest.headerName(), StdlibArchiveManifest.implName()]; }
 
+	/// Returns the manifest fields whose values must be arrays of strings.
 	class Vector<string> listFields() { return ["effect_clauses", "function_declarations", "functions", "global_decl_names", "helpers", "shared_helpers", "types"]; }
 
-	/* Every top-level manifest key, as Python's StdlibArchiveManifest._FIELDS. */
+	/// Returns every required top-level stdlib manifest key.
 	class Vector<string> allFields() {
 		Vector<string> names = ["artifacts", "error_return", "macros", "schema", "stdlib_source", "target", "target_spec", "toolchain"];
 		names.extend(StdlibArchiveManifest.listFields());
 		return names;
 	}
 
+	/// Validates every required field, type, and digest shape of a stdlib `manifest`.
 	public bool valid(JSONValue manifest) {
 		Vector<string> fields = StdlibArchiveManifest.allFields();
 		if (!manifest.isObject() || manifest.length != fields.length) { return false; }
@@ -411,8 +445,7 @@ class StdlibArchiveManifest {
 		return true;
 	}
 
-	/* Load and authenticate one stdlib archive against compiler, target row,
-	 * canonical stdlib source, and artifact digests. */
+	/// Loads and authenticates a stdlib archive against toolchain, target, source, and artifact digests.
 	public JSONValue load(string stdlibDir, string stdlibSource, string target) {
 		if (self.publisher.publicationInProgress(stdlibDir)) { throw f"stdlib archive in '{stdlibDir}' is being updated; retry after the publication completes"; }
 		JSONValue manifest = PackageArchiveManifest.readJson(PathTools.join(stdlibDir, StdlibArchiveManifest.manifestName()), StdlibArchiveManifest.maxBytes());
@@ -444,21 +477,25 @@ class StdlibArchiveManifest {
 	}
 }
 
-/* Own precompiled stdlib archive serialization and publication
- * (mirrors StdlibArtifactRepository in src/compiler/python/artifacts/stdlib.py). */
+/// Serializes, publishes, and loads precompiled stdlib archives.
+///
+/// Mirrors `StdlibArtifactRepository` in `src/compiler/python/artifacts/stdlib.py`.
 class StdlibArtifactRepository implements IBtrccStdlibArchive {
 	private StdlibArchivePublisher publisher;
 	private string toolchain;
 	private StdlibArchiveManifest manifest;
 
+	/// Creates a stdlib archive repository using `publication` and compiler `toolchain`.
 	public StdlibArtifactRepository(IArtifactPublisher publication, string toolchain) {
 		self.publisher = StdlibArchivePublisher(publication);
 		self.toolchain = toolchain;
 		self.manifest = StdlibArchiveManifest(self.publisher, toolchain);
 	}
 
+	/// Returns the generated stdlib archive header filename.
 	public string headerName() { return StdlibArchiveManifest.headerName(); }
 
+	/// Stamps integrity metadata, publishes the stdlib archive to `outDir`, and returns the manifest.
 	public JSONValue publish(string outDir, string stdlibSource, string header, string implementation, JSONValue metadata, string target) {
 		string headerFile = StdlibArchiveManifest.headerName();
 		string implFile = StdlibArchiveManifest.implName();
@@ -478,5 +515,6 @@ class StdlibArtifactRepository implements IBtrccStdlibArchive {
 		return record;
 	}
 
+	/// Loads and authenticates the stdlib archive in `stdlibDir` for `stdlibSource` and `target`.
 	public JSONValue load(string stdlibDir, string stdlibSource, string target) { return self.manifest.load(stdlibDir, stdlibSource, target); }
 }

@@ -1,27 +1,30 @@
-/* TypeExpr shape transformations and callable signature construction. */
+//! `TypeExpr` shape transformations, generic type composition, and callable signature construction.
 
 import ../generated/ast/Node.btrc;
 
+/// Stateless helpers for copying and transforming `TypeExpr` AST nodes.
 class TypeShape {
+	/// Reports whether `typeExpr` names an intrinsic reference type.
 	class bool intrinsicReference(Node typeExpr) { return typeExpr.base == "Array" || typeExpr.base == "List" || typeExpr.base == "Map" || typeExpr.base == "Mutex" || typeExpr.base == "Set" || typeExpr.base == "Thread" || typeExpr.base == "Vector" || typeExpr.base == "__fn_ptr" || typeExpr.base == "__realtime_fn_ptr" || typeExpr.base == "string"; }
 
+	/// Copies `typeExpr` with a fresh generic-argument vector sharing its elements.
 	class Node clone(Node typeExpr) {
 		Vector<Node> args = [];
 		for a in typeExpr.genericArgs() { args.push(a); }
 		return TypeShape.copyWithArguments(typeExpr, args);
 	}
 
+	/// Copies `typeExpr` while replacing its generic arguments with `genericArgs`.
 	class Node copyWithArguments(Node typeExpr, Vector<Node> genericArgs) {
 		Node result = TypeShape.copyWithoutArraySize(typeExpr, genericArgs);
 		TypeShape.copyArrayExtents(result, typeExpr);
 		return result;
 	}
 
-	/* Copy `source`'s outermost array bound and its inner extents (r17) onto
-	 * `target`. The extents are copied only when written: a reader's shared
-	 * empty list is never stored in a field, and an unwritten list costs no
-	 * store. Inner extents travel with the outer bound, replacing any `target`
-	 * had, so every copy that sets `arraySize` goes through here. */
+	/// Copies `source`'s outermost array bound and inner extents onto `target`.
+	///
+	/// Extents are copied only when written so unwritten lazy storage stays null.
+	/// Inner extents always travel with the outer bound, replacing any `target` had.
 	class void copyArrayExtents(Node target, Node source) {
 		target.arraySize = source.arraySize;
 		if (source.elementsStorage != null) {
@@ -33,8 +36,7 @@ class TypeShape {
 		}
 	}
 
-	/* Everything but the fixed array extents, which a fresh Node leaves
-	 * unset. */
+	/// Copies all `TypeExpr` fields except fixed array extents using `genericArgs`.
 	class Node copyWithoutArraySize(Node typeExpr, Vector<Node> genericArgs) {
 		Node result = Node();
 		result.kind = NK_TYPE_EXPR;
@@ -56,8 +58,10 @@ class TypeShape {
 		return result;
 	}
 
+	/// Shallow-copies `typeExpr` preserving its generic arguments and array extents.
 	class Node copy(Node typeExpr) { return TypeShape.copyWithArguments(typeExpr, typeExpr.genericArgs()); }
 
+	/// Copies `typeExpr` with storage-class specifiers cleared.
 	class Node valueType(Node typeExpr) {
 		Node result = TypeShape.copy(typeExpr);
 		result.isStatic = false;
@@ -67,6 +71,7 @@ class TypeShape {
 		return result;
 	}
 
+	/// Deep-copies `typeExpr` and all nested generic-argument `TypeExpr` nodes.
 	class Node copyTree(Node typeExpr) {
 		Vector<Node> genericArgs = [];
 		int index = 0;
@@ -77,6 +82,7 @@ class TypeShape {
 		return TypeShape.copyWithArguments(typeExpr, genericArgs);
 	}
 
+	/// Strips one outer array layer from `typeExpr` and updates nullable depth.
 	class Node withoutOuterArray(Node typeExpr) {
 		Node result = TypeShape.copyWithoutArraySize(typeExpr, typeExpr.genericArgs());
 		if (!result.isArray) {
@@ -100,6 +106,7 @@ class TypeShape {
 		return result;
 	}
 
+	/// Removes up to `pointerCount` outer pointer layers and adjusts nullability.
 	class Node withoutOuterPointers(Node typeExpr, int pointerCount) {
 		Node result = TypeShape.copy(typeExpr);
 		int removed = 0;
@@ -125,6 +132,7 @@ class TypeShape {
 		return result;
 	}
 
+	/// Wraps `typeExpr` with one additional outer pointer level.
 	class Node withOuterPointer(Node typeExpr) {
 		Node result = TypeShape.copy(typeExpr);
 		result.pointerDepth++;
@@ -135,9 +143,12 @@ class TypeShape {
 	}
 }
 
+/// Composes generic type placeholders with concrete resolved types and nullability rules.
 class TypeComposition {
+	/// Reports whether a resolved `typeExpr` already has pointer, array, or intrinsic reference storage.
 	class bool resolvedReferenceShape(Node typeExpr) { return typeExpr.pointerDepth > 0 || typeExpr.isArray || TypeShape.intrinsicReference(typeExpr); }
 
+	/// Reports whether a nullable wrapper collapses its synthetic pointer layer into `typeExpr`.
 	class bool nullableCollapsesReferenceLayer(Node typeExpr, bool baseIsReference) {
 		if (!typeExpr.isNullable || typeExpr.pointerDepth <= 0) {
 			return false;
@@ -146,8 +157,9 @@ class TypeComposition {
 		return innerStorage > 1 || (baseIsReference && innerStorage > 0);
 	}
 
-	/* The non-null form of a `T?` reference, dropping the layer its `?` sugar
-	 * added. The reference compiler's TypeSystem.without_nullable. */
+	/// Returns the non-null form of a `T?` reference, dropping the layer added by `?`.
+	///
+	/// Mirrors the reference compiler's `TypeSystem.without_nullable`.
 	class Node withoutNullable(Node typeExpr) {
 		if (!typeExpr.isNullable || typeExpr.nullableOuterDepth != 0) { return typeExpr; }
 		bool intrinsic = typeExpr.base == "string" || typeExpr.base == "Thread" || typeExpr.base == "Mutex" || typeExpr.base == "__fn_ptr" || typeExpr.base == "__realtime_fn_ptr";
@@ -157,15 +169,15 @@ class TypeComposition {
 		return result;
 	}
 
-	/* The pointer depth an applied placeholder still contributes once its
-     * nullable outer layer collapses into the resolved reference. This is the
-     * single definition of that rule; compose() and every substitution
-     * consumer read it rather than restating the arithmetic. */
+	/// Computes the pointer depth `placeholder` contributes after nullable reference collapse.
+	///
+	/// This is the single definition shared by `compose` and substitution consumers.
 	class int appliedSubstitutionPointerDepth(Node placeholder, bool referenceShape) { return placeholder.pointerDepth - (TypeComposition.nullableCollapsesReferenceLayer(placeholder, referenceShape) ? 1 : 0); }
 
-	/* The composed pointer depth of one placeholder-to-resolved substitution. */
+	/// Computes the composed pointer depth of substituting `resolved` into `placeholder`.
 	class int substitutionPointerDepth(Node placeholder, Node resolved) { return resolved.pointerDepth + TypeComposition.appliedSubstitutionPointerDepth(placeholder, TypeComposition.resolvedReferenceShape(resolved)); }
 
+	/// Composes an applied placeholder `TypeExpr` onto a concrete `resolved` type.
 	class Node compose(Node applied, Node resolved, bool referenceShape) {
 		bool collapseApplied = TypeComposition.nullableCollapsesReferenceLayer(applied, referenceShape);
 		int appliedPointerDepth = TypeComposition.appliedSubstitutionPointerDepth(applied, referenceShape);
@@ -199,6 +211,7 @@ class TypeComposition {
 		return result;
 	}
 
+	/// Reports whether `typeExpr` denotes a scalar `string` or `string?` value.
 	class bool isSemanticScalarString(Node? typeExpr) {
 		if (typeExpr == null || typeExpr.base != "string" || typeExpr.genericArgs().length > 0 || typeExpr.isArray) {
 			return false;
@@ -211,9 +224,12 @@ class TypeComposition {
 	}
 }
 
+/// Builds internal `__fn_ptr` `TypeExpr` signatures from function declarations.
 class CallableSignature {
+	/// Copies a declaration parameter or return type without storage specifiers.
 	class Node component(Node declarationType) { return TypeShape.copyTree(TypeShape.valueType(declarationType)); }
 
+	/// Builds a `__fn_ptr` `TypeExpr` encoding `declaration`'s return and parameter types.
 	class Node sourceFunctionPointer(Node declaration) {
 		Node callable = Node();
 		callable.kind = NK_TYPE_EXPR;

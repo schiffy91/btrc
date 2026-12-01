@@ -1,11 +1,13 @@
-/* Cross-stage application models for the self-hosted compiler. */
+//! Cross-stage application models and persistence boundaries for the compiler pipeline.
 
 import Library.Core.Data.JSON;
 
 import ../frontend/Models.btrc;
 import ../frontend/Packages.btrc;
 
-/* The application may reuse emitted artifacts only after fresh resolution. */
+/// Holds freshly resolved source, package graph, and content identities for one compile.
+///
+/// The application may reuse emitted artifacts only after fresh resolution.
 class BtrccResolvedCompilation {
 	public FeResolvedSource source;
 	public FeResolvedPackages packages;
@@ -14,6 +16,7 @@ class BtrccResolvedCompilation {
 	public string nativeIdentity;
 	public Vector<string> inputPaths;
 
+	/// Creates a resolved compilation record from frontend outputs and cache identities.
 	public BtrccResolvedCompilation(FeResolvedSource source, FeResolvedPackages packages, string sourcePath, string contentIdentity, string nativeIdentity, Vector<string> inputPaths) {
 		self.source = source;
 		self.packages = packages;
@@ -24,14 +27,14 @@ class BtrccResolvedCompilation {
 	}
 }
 
-/* One module unit as stored: its record (the facts it published or
- * consulted) and its C text, kept apart so the text is never re-encoded. */
+/// One stored module unit carrying its fact record and emitted C text separately.
 class BtrccModuleUnitPayload {
 	public string record;
 	public string text;
 	public string interfaceHeader;
 	public string linkPlanFragment;
 
+	/// Creates a module-unit cache payload from its record, C text, and optional fragments.
 	public BtrccModuleUnitPayload(string record, string text, string interfaceHeader = "", string linkPlanFragment = "") {
 		self.record = record;
 		self.text = text;
@@ -40,41 +43,49 @@ class BtrccModuleUnitPayload {
 	}
 }
 
+/// Cache boundary for whole-program compilation outputs and verified module units.
 interface IBtrccArtifactCache {
+	/// Loads a cached compilation result for `identity`, or returns null on miss.
 	BtrccCompilationResult? load(string identity);
+	/// Stores a compilation result under `identity`.
 	void store(string identity, BtrccCompilationResult result);
-	/* Module units: one group's verified payload, or null for a miss. */
+	/// Loads a verified module-unit payload for `identity`, or returns null on miss.
 	BtrccModuleUnitPayload? loadModuleUnit(string identity);
+	/// Stores a module-unit payload under `identity`.
 	void storeModuleUnit(string identity, BtrccModuleUnitPayload payload);
 }
 
-/* Persistence boundary required by the precompiled package archive workflow
- * (PackageArchivePort in application/pipeline.py). Manifests and metadata are
- * JSON objects; a failure is thrown as its message. */
+/// Persistence boundary for publishing and authenticating precompiled package archives.
+///
+/// Mirrors `PackageArchivePort` in `application/pipeline.py`. Manifests and
+/// metadata are JSON objects; failures throw their message.
 interface IBtrccPackageArchive {
-	/* Publish one archive generation and return its authenticated manifest. */
+	/// Publishes one package archive generation and returns its authenticated manifest.
 	JSONValue publish(string outDir, string packageName, string packageRoot, Map<string, string> sourceEntries, string header, string implementation, string linkPlanJson, JSONValue metadata, string target);
-	/* Load and authenticate the archive in one directory for `target`. */
+	/// Loads and authenticates the package archive in `archiveDir` for `target`.
 	JSONValue load(string archiveDir, string target);
 }
 
-/* Persistence boundary required by the precompiled stdlib archive workflow
- * (StdlibArchivePort in application/pipeline.py). Manifests and metadata are
- * JSON objects; a failure is thrown as its message. */
+/// Persistence boundary for publishing and authenticating precompiled stdlib archives.
+///
+/// Mirrors `StdlibArchivePort` in `application/pipeline.py`. Manifests and
+/// metadata are JSON objects; failures throw their message.
 interface IBtrccStdlibArchive {
+	/// Returns the public header filename generated for a stdlib archive.
 	string headerName();
-	/* Publish one stdlib archive generation and return its authenticated manifest. */
+	/// Publishes one stdlib archive generation and returns its authenticated manifest.
 	JSONValue publish(string outDir, string stdlibSource, string header, string implementation, JSONValue metadata, string target);
-	/* Load and authenticate the stdlib archive in one directory for `stdlibSource` and `target`. */
+	/// Loads and authenticates the stdlib archive in `stdlibDir` for `stdlibSource` and `target`.
 	JSONValue load(string stdlibDir, string stdlibSource, string target);
 }
 
-/* One --build-stdlib request between its resolution and its publication. */
+/// Captures a resolved `--build-stdlib` request between resolution and publication.
 class BtrccStdlibBuild {
 	public string outDir;
 	public string stdlibSource;
 	public string target;
 
+	/// Creates a stdlib archive build descriptor for `outDir`, `stdlibSource`, and `target`.
 	public BtrccStdlibBuild(string outDir, string stdlibSource, string target) {
 		self.outDir = outDir;
 		self.stdlibSource = stdlibSource;
@@ -82,7 +93,7 @@ class BtrccStdlibBuild {
 	}
 }
 
-/* One --build-package request between its resolution and its publication. */
+/// Captures a resolved `--build-package` request between resolution and publication.
 class BtrccPackageBuild {
 	public string outDir;
 	public string packageName;
@@ -91,6 +102,7 @@ class BtrccPackageBuild {
 	/* Exported module names, in export order. */
 	public Vector<string> exports;
 
+	/// Creates a package archive build descriptor from resolved manifest metadata.
 	public BtrccPackageBuild(string outDir, string packageName, string packageRoot, string manifestPath, Vector<string> exports) {
 		self.outDir = outDir;
 		self.packageName = packageName;
@@ -100,6 +112,7 @@ class BtrccPackageBuild {
 	}
 }
 
+/// Parsed command-line and pipeline options for a single compiler invocation.
 class BtrccOptions {
 	public bool valid;
 	public bool includeStdlib;
@@ -149,6 +162,7 @@ class BtrccOptions {
 	public int inputIndex;
 	public string diagnostic;
 
+	/// Initializes options with strict imports, stdlib inclusion, and DCE enabled.
 	public BtrccOptions() {
 		self.valid = true;
 		self.includeStdlib = true;
@@ -163,6 +177,7 @@ class BtrccOptions {
 	}
 }
 
+/// Output, diagnostics, link plan, and split-unit metadata produced by compilation.
 class BtrccCompilationResult {
 	public bool success;
 	public string output;
@@ -181,6 +196,7 @@ class BtrccCompilationResult {
 	/* Successful source reads plus declared native/package inputs. */
 	public Vector<string> inputPaths = [];
 
+	/// Creates a compilation result with primary output, diagnostic text, and link plan.
 	public BtrccCompilationResult(bool success, string output, string diagnostic, string linkPlan) {
 		self.success = success;
 		self.output = output;

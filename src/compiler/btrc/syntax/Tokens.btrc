@@ -1,7 +1,8 @@
-/* Token data and the grammar-derived lexical vocabulary. */
+//! Token records and the grammar-derived lexical vocabulary.
 
-
+/// Stores grammar-derived keywords, annotations, and an operator trie.
 class TokenVocabulary {
+	/// Returns a stable JSON fingerprint of the registered vocabulary tables.
 	public string cacheIdentity() {
 		if (!self.cachedIdentity.isEmpty()) { return self.cachedIdentity; }
 		var identity = JSONValue.makeArray();
@@ -30,6 +31,7 @@ class TokenVocabulary {
 	private Vector<int> operatorTransitions;
 	private Vector<int> operatorTerminals;
 
+	/// Creates an empty lexical vocabulary with a root operator trie node.
 	public TokenVocabulary() {
 		self.keywordTokens = {};
 		self.orderedOperators = [];
@@ -47,11 +49,13 @@ class TokenVocabulary {
 		return offset;
 	}
 
+	/// Registers a keyword spelling and its token type name.
 	public void addKeyword(string spelling, string tokenName) {
 		self.cachedIdentity = "";
 		self.keywordTokens.put(spelling, tokenName);
 	}
 
+	/// Registers an operator spelling in priority order and inserts it into the trie.
 	public void addOperator(string spelling, string tokenName) {
 		self.cachedIdentity = "";
 		int ordinal = self.orderedOperators.length;
@@ -73,28 +77,34 @@ class TokenVocabulary {
 		if (self.operatorTerminals.get(node / 256) < 0) { self.operatorTerminals.set(node / 256, ordinal); }
 	}
 
+	/// Registers an annotation spelling and its token type name.
 	public void addAnnotation(string spelling, string tokenName) {
 		self.cachedIdentity = "";
 		self.annotationTokens.put(spelling, tokenName);
 	}
 
+	/// Returns the token type name for a keyword spelling, or `""` if unknown.
 	public string keywordToken(string spelling) {
 		if (!self.keywordTokens.has(spelling)) { return ""; }
 		return self.keywordTokens.get(spelling);
 	}
 
+	/// Returns the token type name for an annotation spelling, or `""` if unknown.
 	public string annotationToken(string spelling) {
 		if (!self.annotationTokens.has(spelling)) { return ""; }
 		return self.annotationTokens.get(spelling);
 	}
 
+	/// Returns the registered operator spelling at ordinal `index`.
 	public string operatorAt(int index) { return self.orderedOperators.get(index); }
 
+	/// Returns the token type name registered for operator `spelling`.
 	public string operatorToken(string spelling) { return self.operatorTokens.get(spelling); }
 
-	/* The parser registers longest-first spellings. Retain the same first-match
-	 * priority for other vocabulary owners, including later registrations.
-	 * The lexer owns sourceLength; never rescan the source to obtain its size. */
+	/// Matches the highest-priority operator at `offset` in `source`, or returns `-1`.
+	///
+	/// The parser registers longest-first spellings. Callers pass `sourceLength`
+	/// directly so the trie walk never rescans `source` for its length.
 	public int operatorIndexAt(string source, int offset, int sourceLength) {
 		if (offset < 0 || offset > sourceLength) { return -1; }
 		int node = 0;
@@ -111,12 +121,14 @@ class TokenVocabulary {
 	}
 }
 
+/// One lexed token with its type, raw spelling, and 1-based source location.
 class Token {
 	public string type;
 	public string value;
 	public int line;
 	public int col;
 
+	/// Creates a token with its type name, spelling, line, and column.
 	public Token(string type, string value, int line, int col) {
 		self.type = type;
 		self.value = value;
@@ -124,7 +136,7 @@ class Token {
 		self.col = col;
 	}
 
-	/* Python-compatible repr spelling used by diagnostics and inspection. */
+	/// Formats `value` using Python-compatible quoting for diagnostics and dumps.
 	public string valueRepr() {
 		bool hasSingle = self.value.indexOf("'") >= 0;
 		bool hasDouble = self.value.indexOf("\"") >= 0;
@@ -153,5 +165,6 @@ class Token {
 		return result + quote;
 	}
 
+	/// Formats the token as `Token(TYPE, 'value', line:col)`.
 	public string repr() { return f"Token({self.type}, {self.valueRepr()}, {self.line}:{self.col})"; }
 }

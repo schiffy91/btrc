@@ -1,12 +1,16 @@
-/* Checked process output owned by a concrete stream instance: the driver's
- * standard output and the inspection tools', which need nothing else of the
- * driver. */
+//! Checked process output owned by a concrete stream instance.
+//!
+//! Used by the compiler driver and standalone inspection tools for standard
+//! output writes with explicit error checking.
 
+/// Wraps a C `FILE*` stream with checked write and flush helpers.
 class BtrccOutput {
 	private FILE* stream;
 
+	/// Creates an output writer bound to `stream`.
 	public BtrccOutput(FILE* stream) { self.stream = stream; }
 
+	/// Writes `value` and an optional trailing newline without flushing.
 	public bool writeChunk(string value, bool trailingNewline) {
 		if (value == null || self.stream == NULL) { return false; }
 		int length = value.length;
@@ -19,12 +23,15 @@ class BtrccOutput {
 		return ferror(self.stream) == 0;
 	}
 
+	/// Flushes buffered bytes and reports whether the stream remains error-free.
 	public bool flush() {
 		if (self.stream == NULL || fflush(self.stream) != 0) { return false; }
 		return ferror(self.stream) == 0;
 	}
 
+	/// Writes `value`, appends an optional newline, and flushes the stream.
 	public bool write(string value, bool trailingNewline = false) { return self.writeChunk(value, trailingNewline) && self.flush(); }
 
+	/// Writes `value` followed by a newline and flushes the stream.
 	public bool writeLine(string value) { return self.write(value, true); }
 }

@@ -1,4 +1,4 @@
-/* Module units: one C unit per source compilation group, reused by key. */
+//! Module-unit compilation, per-group incremental reuse, and validation-record replay.
 
 import Library.System.Concurrency.WorkerPools;
 import Library.Crypto.Hash.SHA256;
@@ -16,9 +16,12 @@ import ./Models.btrc;
 
 /* Interface renderings keep what lowering reads from a foreign body: that it
  * exists and which parameters its leading statements consume. */
+/// Summarizes foreign callable bodies by their owned-transfer parameter indices.
 class ModuleUnitInterfaceSummary implements IAstInterfaceSummary {
+	/// Creates an interface summary callback for module-unit hashing.
 	public ModuleUnitInterfaceSummary() {}
 
+	/// Returns a canonical summary of the parameter indices consumed by `callable`.
 	public string callableBody(Node callable) {
 		Map<int, bool> consumed = DeclarationRegistry.ownedTransferParameters(callable);
 		Vector<int> indices = consumed.keys();
@@ -33,13 +36,16 @@ class ModuleUnitInterfaceSummary implements IAstInterfaceSummary {
  * or names, the unit's roots (entry, non-instance exports, global
  * initializers) and its generic-instance members, which are kept only where
  * some unit of the program needs them. */
+/// Tracks per-unit symbol dependency edges, entry roots, and generic-instance members.
 class ModuleUnitGraph {
 	public Map<string, Vector<string>> edges = {};
 	public Vector<string> roots = [];
 	public Map<string, bool> instances = {};
 
+	/// Creates an empty module-unit reachability graph.
 	public ModuleUnitGraph() {}
 
+	/// Collects all function and global identifiers referenced within IR subtree `root`.
 	class void references(IRNode? root, Map<string, bool> out) {
 		if (root == null) { return; }
 		Vector<IRNode> pending = [root];
@@ -54,6 +60,7 @@ class ModuleUnitGraph {
 	/* Adds this graph to a record or worker reply: one line per function, its
 	 * name then the names it references, tab-separated (C identifiers contain
 	 * neither separator). */
+	/// Serializes the graph's edges, roots, and instances into JSON object `root`.
 	public void writeTo(JSONValue root) {
 		Vector<string> lines = [];
 		Vector<string> sources = self.edges.keys();
@@ -71,6 +78,7 @@ class ModuleUnitGraph {
 	}
 
 	/* Reads what writeTo wrote into `graph`; false for anything malformed. */
+	/// Deserializes a graph written by `writeTo` into `graph`, returning false if malformed.
 	class bool readFrom(JSONValue root, ModuleUnitGraph graph) {
 		if (!root.get("graph-edges").isString()) { return false; }
 		string edges = root.get("graph-edges").asString();
@@ -91,6 +99,7 @@ class ModuleUnitGraph {
 		return true;
 	}
 
+	/// Builds the symbol reachability graph for lowered `unit` and its `instanceNames`.
 	class ModuleUnitGraph fromUnit(IRModule unit, Map<string, bool> instanceNames) {
 		ModuleUnitGraph graph = ModuleUnitGraph();
 		Map<string, bool> roots = {};
@@ -118,9 +127,11 @@ class ModuleUnitGraph {
  * text is final; the remaining fields are the program facts the unit
  * published or consulted, so a later build can decide whether reusing the
  * text is still exact without lowering the group again. */
+/// Captures a lowered module unit's published facts, consulted effects, and reachability graph.
 class ModuleUnitRecord {
 	/* Canonical nonnegative int, or -1. Check before multiplying so malformed
 	 * cache data cannot overflow the count or parameter representation. */
+	/// Parses a canonical non-negative decimal integer without overflow, or returns `-1`.
 	class int decimal(string text) {
 		if (text.isEmpty() || (text.length > 1 && text[0] == '0')) { return -1; }
 		int value = 0;
@@ -158,8 +169,10 @@ class ModuleUnitRecord {
 	public Vector<string> declarationRoots = [];
 	public string declarationDigest = "";
 
+	/// Creates an empty module-unit metadata record.
 	public ModuleUnitRecord() {}
 
+	/// Encodes `values` as a JSON array of strings.
 	class JSONValue stringsJson(Vector<string> values) {
 		JSONValue array = JSONValue.makeArray();
 		for value in values { array.push(JSONValue.makeString(value)); }
@@ -168,6 +181,7 @@ class ModuleUnitRecord {
 
 	/* One line per proven function: its name, then the calls its proof left,
 	 * tab-separated. */
+	/// Formats realtime proof call lists as tab-separated lines sorted by function name.
 	class string encodeProofs(Map<string, Vector<string>> proofs) {
 		Vector<string> names = proofs.keys();
 		names.sort();
@@ -181,6 +195,7 @@ class ModuleUnitRecord {
 		return Strings.join(lines, "\n");
 	}
 
+	/// Parses one tab-separated realtime proof line into `out`, returning false if malformed.
 	class bool decodeProofLine(string line, Map<string, Vector<string>> out) {
 		Vector<string> row = Strings.split(line, "\t");
 		if (row.get(0).isEmpty() || out.has(row.get(0))) { return false; }
@@ -197,6 +212,7 @@ class ModuleUnitRecord {
 	 * so reading a record back is a split per line with nothing to unescape.
 	 * Empty when a value cannot be carried in the format, and then nothing
 	 * is stored. */
+	/// Serializes this record to versioned cache text, or `""` if unencodable.
 	public string toText() {
 		Vector<string> lines = ["btrc-module-unit-record\t7", "group\t" + self.group];
 		Vector<string> flags = ["flags"];
@@ -248,12 +264,14 @@ class ModuleUnitRecord {
 		return Strings.join(lines, "\n");
 	}
 
+	/// Formats a tab-separated record line starting with `name` followed by `values`.
 	class string listLine(string name, Vector<string> values) {
 		Vector<string> row = [name];
 		row.extend(values);
 		return Strings.join(row, "\t");
 	}
 
+	/// Appends a counted `@<name>` multi-line section to `lines`.
 	class void section(Vector<string> lines, string name, string text) {
 		Vector<string> rows = [];
 		if (!text.isEmpty()) { rows = Strings.split(text, "\n"); }
@@ -261,6 +279,7 @@ class ModuleUnitRecord {
 		lines.extend(rows);
 	}
 
+	/// Parses a tab-separated list line prefixed with `name` into `out`.
 	class bool listFrom(string line, string name, Vector<string> out) {
 		Vector<string> row = Strings.split(line, "\t");
 		if (row.get(0) != name) { return false; }
@@ -273,6 +292,7 @@ class ModuleUnitRecord {
 
 	/* The row count of section `name` at `cursor[0]`, advancing past its header;
 	 * -1 when the header is not that section or the rows run past the end. */
+	/// Reads a `@<name>` section row count at `cursor[0]`, or returns `-1` if invalid.
 	class int sectionRows(Vector<string> lines, string name, Vector<int> cursor) {
 		int at = cursor.get(0);
 		if (at >= lines.length || !lines.get(at).startsWith("@" + name + "\t")) { return -1; }
@@ -282,6 +302,7 @@ class ModuleUnitRecord {
 		return count;
 	}
 
+	/// Extracts all string elements from JSON array `value` into `out`.
 	class bool stringsFrom(JSONValue value, Vector<string> out) {
 		if (!value.isArray()) { return false; }
 		for (int index = 0; index < value.length; index++) {
@@ -292,6 +313,7 @@ class ModuleUnitRecord {
 	}
 
 	/* A stored unit's record, or null for anything not exactly well formed. */
+	/// Parses and validates a `ModuleUnitRecord` from a cached `payload`, or returns null.
 	class ModuleUnitRecord? fromPayload(BtrccModuleUnitPayload? payload, string group) {
 		if (payload == null) { return null; }
 		Vector<string> lines = Strings.split(payload.record, "\n");
@@ -396,6 +418,7 @@ class ModuleUnitRecord {
  * a unit lowers only what its group owns and then takes, by name closure, the
  * shared declarations its own IR references. Every unit lowers the program's
  * whole directive list itself, in source order. */
+/// Holds shared type, forward, and extern declarations and merges only referenced slices per unit.
 class ModuleUnitDeclarations {
 	private IRModule shared;
 	/* Entry kinds: 0 forward, 1 enum, 2 function-pointer typedef, 3 typedef,
@@ -408,6 +431,7 @@ class ModuleUnitDeclarations {
 	/* --gpu-metallib: the MSL compiler emission hands GpuShaderEmitters. */
 	public GpuMetallibCompiler? gpuMetallibCompiler = null;
 
+	/// Indexes all shared declarations from `shared` for fast per-unit name closure.
 	public ModuleUnitDeclarations(IRModule shared) {
 		self.shared = shared;
 		int index = 0;
@@ -509,9 +533,11 @@ class ModuleUnitDeclarations {
 		}
 	}
 
+	/// Reports whether `value` can appear in a C identifier.
 	class bool identifierCharacter(char value) { return (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') || (value >= '0' && value <= '9') || value == '_'; }
 
 	/* Every identifier token of C text. */
+	/// Extracts every C identifier token from `text` into `out`.
 	class void collectText(string text, Map<string, bool> out) {
 		int length = text.length;
 		int index = 0;
@@ -523,6 +549,7 @@ class ModuleUnitDeclarations {
 		}
 	}
 
+	/// Collects C type and array-bound identifiers referenced by struct `field`.
 	class void collectField(IRStructField field, Map<string, bool> out) {
 		ModuleUnitDeclarations.collectText(field.cType, out);
 		ModuleUnitDeclarations.collectNode(field.arraySize, out);
@@ -533,6 +560,7 @@ class ModuleUnitDeclarations {
 	}
 
 	/* Referenced symbols and C types in an IR subtree. */
+	/// Collects referenced symbols and C type names across IR subtree `root`.
 	class void collectNode(IRNode? root, Map<string, bool> out) {
 		if (root == null) { return; }
 		Vector<IRNode> pending = [root];
@@ -573,6 +601,7 @@ class ModuleUnitDeclarations {
 	 * headers behind them dominate each unit's preprocessing and compile. */
 	private Map<string, Map<string, bool>> nativeHeaderNames = {};
 
+	/// Records which symbols each imported native header provides so unused includes can be trimmed.
 	public void configureNativeHeaders(Vector<FeNativeImportedDeclaration> imported) {
 		for native in imported {
 			/* A Java class's adapters call JNI through Library.Java's JNI.h. */
@@ -591,10 +620,12 @@ class ModuleUnitDeclarations {
 		}
 	}
 
+	/// Reports whether `word` is a C built-in type keyword or qualifier.
 	class bool builtinWord(string word) { return word == "struct" || word == "union" || word == "enum" || word == "const" || word == "volatile" || word == "restrict" || word == "signed" || word == "unsigned" || word == "char" || word == "short" || word == "int" || word == "long" || word == "float" || word == "double" || word == "void" || word == "bool" || word == "_Bool"; }
 
 	/* The runtime unit's module: `unit`'s helpers under its prologue, without
 	 * the native binding headers no helper reads. */
+	/// Builds the runtime-helper IR module from `unit` without unneeded native binding headers.
 	public IRModule runtimeModule(IRModule unit) {
 		IRModule runtime = IRModule();
 		for declaration in unit.preprocessorDecls { if (!self.nativeInclude(declaration)) { runtime.preprocessorDecls.push(declaration); } }
@@ -608,6 +639,7 @@ class ModuleUnitDeclarations {
 	 * any of them, names something the header declares; a header whose names
 	 * are unknown stays. The draft emission is the complete inventory of the
 	 * identifiers the C compiler will see. */
+	/// Drops native binding `#include` directives whose symbols are never referenced in `unit`.
 	public void trimNativeIncludes(IRModule unit) {
 		if (self.nativeHeaderNames.length == 0) { return; }
 		Vector<IRPreprocessorDecl> all = unit.preprocessorDecls;
@@ -632,6 +664,7 @@ class ModuleUnitDeclarations {
 		unit.preprocessorDecls = kept;
 	}
 
+	/// Hashes the closed set of shared declarations reachable from `roots`.
 	public string dependencyDigest(Vector<string> roots) {
 		Map<int, bool> included = {};
 		Vector<string> pending = [];
@@ -673,6 +706,7 @@ class ModuleUnitDeclarations {
 		else { unit.globalDecls.push(self.shared.globalDecls.get(position)); }
 	}
 
+	/// Merges referenced shared declarations into `unit` and returns the root symbol names.
 	public Vector<string> mergeInto(IRModule unit) {
 		Vector<Map<string, bool>> provided = [];
 		for (int kind = 0; kind < 8; kind++) { provided.push(self.unitProvided(unit, kind)); }
@@ -761,6 +795,7 @@ class ModuleUnitDeclarations {
 /* One group's state during a module-unit compile. A stale group's unit
  * lives in the worker that lowered it; the owner keeps what the worker
  * reported about it. */
+/// Tracks one compilation group's cache key, record, unit text, and decision state.
 class ModuleUnitGroupState {
 	public ErrorUnitInputs errorInputs = ErrorUnitInputs();
 	public string name;
@@ -782,6 +817,7 @@ class ModuleUnitGroupState {
 	public ModuleUnitGraph graph = ModuleUnitGraph();
 	public Map<string, bool> keptInstances = {};
 
+	/// Creates per-group compilation state for `name` and cache `key`.
 	public ModuleUnitGroupState(string name, string key) {
 		self.name = name;
 		self.key = key;
@@ -789,6 +825,7 @@ class ModuleUnitGroupState {
 }
 
 /* The finished units of one module-unit compile and how they were made. */
+/// Holds the final emitted primary unit, secondary units, paths, and reuse diagnostics.
 class ModuleUnitBuild {
 	public string primary = "";
 	public Vector<string> units = [];
@@ -801,10 +838,12 @@ class ModuleUnitBuild {
 	/* The compile's refusal, without its "error: " prefix; empty on success. */
 	public string failure = "";
 
+	/// Creates an empty module-unit build result.
 	public ModuleUnitBuild() {}
 }
 
 /* The analyzed program and services each module-unit lowering consumes. */
+/// Bundles the analyzed program and services shared by module-unit lowering and workers.
 class ModuleUnitProgram {
 	public Node program;
 	public Analyzed analyzed;
@@ -836,6 +875,7 @@ class ModuleUnitProgram {
 	 * group's digest is of its lines, in order, as groupSourceDigests takes. */
 	public Map<string, string> knownSourceDigests = {};
 
+	/// Creates the shared input bundle for a module-unit compilation.
 	public ModuleUnitProgram(Node program, Analyzed analyzed, SemanticAnalyzer analyzer, HostedAbiRepository hostedAbi, RuntimeHelperCatalog runtimeHelpers, FeResolvedSource resolved, string sourcePath, Map<string, bool>? stdlibKeys, string target) {
 		self.program = program;
 		self.analyzed = analyzed;
@@ -860,6 +900,7 @@ class ModuleUnitProgram {
  * whole-program lowering reads from every body are combined across units:
  * error effects are solved from every group's clauses. A reused unit whose
  * consulted effects or realtime proof changed is lowered again. */
+/// Lowers, validates, caches, and emits one C unit per compilation group.
 class ModuleUnitCompiler {
 	private ModuleUnitProgram input;
 	private BtrccOptions options;
@@ -873,6 +914,7 @@ class ModuleUnitCompiler {
 
 	/* `pools` starts worker processes where the host can fork; without it,
 	 * or with one worker, the owner answers every request itself. */
+	/// Creates a module-unit compiler for `input`, `options`, optional `store`, and worker `pools`.
 	public ModuleUnitCompiler(ModuleUnitProgram input, BtrccOptions options, IBtrccArtifactCache? store, IWorkerPoolFactory? pools) {
 		self.input = input;
 		self.options = options;
@@ -897,6 +939,7 @@ class ModuleUnitCompiler {
 
 	/* A C emitter for this program's units: GPU payloads compile with the
 	 * host's MSL compiler, when it composed one. */
+	/// Creates a `CEmitter` configured with the host's offline Metal compiler if present.
 	public CEmitter emitter() {
 		CEmitter emitter = CEmitter();
 		emitter.useMetallibCompiler(self.input.gpuMetallibCompiler);
@@ -905,6 +948,7 @@ class ModuleUnitCompiler {
 
 	/* The unit that defines every runtime helper of the program; a group's
 	 * unit is named for its path hash and so never takes this name. */
+	/// Returns the reserved unit stem `"unit-runtime"` for shared runtime helpers.
 	class string runtimeUnitName() { return "unit-runtime"; }
 
 	private string interfaceHeader(string group) {
@@ -913,6 +957,7 @@ class ModuleUnitCompiler {
 	}
 
 	/* A stable output name for a group's unit: its file stem and path hash. */
+	/// Computes a stable `<stem>-<hash>` output unit name for compilation `group`.
 	class string unitName(string group) {
 		string stem = group;
 		int slash = stem.lastIndexOf("/");
@@ -935,17 +980,20 @@ class ModuleUnitCompiler {
 	}
 
 	/* Lengths count UTF-8 bytes, matching the reference cache protocol. */
+	/// Appends a length-prefixed UTF-8 field to SHA-256 `digest`.
 	class void appendKeyField(SHA256 digest, string value) {
 		digest.appendText(Strings.fromInt(value.length) + ":");
 		digest.appendText(value);
 	}
 
+	/// Appends a source file path, line number, and text to cache-key `digest`.
 	class void appendSourceLine(SHA256 digest, string path, int line, string text) {
 		ModuleUnitCompiler.appendKeyField(digest, path);
 		ModuleUnitCompiler.appendKeyField(digest, Strings.fromInt(line));
 		ModuleUnitCompiler.appendKeyField(digest, text);
 	}
 
+	/// Hashes compiler options, target, and native defines into a module-unit context digest.
 	class string cacheContext(BtrccOptions options, string target, Map<string, string> nativeDefines) {
 		SHA256 digest = SHA256();
 		digest.appendText("btrc-module-context-v1\n");
@@ -966,6 +1014,7 @@ class ModuleUnitCompiler {
 		return digest.finish();
 	}
 
+	/// Computes the persistent cache key for `group` from context, source, and program digests.
 	class string cacheKey(string context, string group, string source, string program) {
 		SHA256 digest = SHA256();
 		digest.appendText("btrc-module-unit-v9\n");
@@ -993,21 +1042,28 @@ class ModuleUnitCompiler {
 	public Vector<string> lastDeclarationRoots = [];
 
 	/* The generic-instance members the last lowered group defines. */
+	/// Returns the generic-instance member names defined by the most recently lowered group.
 	public Map<string, bool> lastInstanceNames() { return self.lastInstances; }
 
 	/* The files whose declaration bodies or positions the last lowered group copied. */
+	/// Returns the source files consulted during the most recently lowered group.
 	public Map<string, bool> lastConsultedSources() { return self.lastConsulted; }
 
+	/// Returns the compilation's `HostedAbiRepository`.
 	public HostedAbiRepository hostedAbi() { return self.input.hostedAbi; }
 
 	/* The hosted names the compile's target row does not declare. */
+	/// Returns the hosted C symbols unavailable on the active target platform.
 	public Map<string, bool> unavailableHosted() { return self.input.hostedAbi.platformUnavailableNames(self.input.target); }
 
+	/// Returns the compilation's `RuntimeHelperCatalog`.
 	public RuntimeHelperCatalog runtimeHelpers() { return self.input.runtimeHelpers; }
 
+	/// Reports whether dead-code elimination is enabled for this build.
 	public bool runsDce() { return self.options.runDce; }
 
 	/* Debug builds map a unit's generated lines back to its own file. */
+	/// Sets `unit.debugCfile` to the group's output C filename when `--debug` is active.
 	public void prepareDebugPaths(IRModule unit, string group) {
 		if (self.options.debug) { unit.debugCfile = FeNativeLinkPlan.outputPrefix(self.options.unitsPrefix) + "." + ModuleUnitCompiler.unitName(group) + ".c"; }
 	}
@@ -1016,6 +1072,7 @@ class ModuleUnitCompiler {
 	 * the hosted and runtime allowlists. */
 	private Map<string, bool>? baseSafe = null;
 
+	/// Computes and caches the set of hosted and runtime names guaranteed realtime-safe.
 	public Map<string, bool> baseRealtimeSafe() {
 		Map<string, bool>? known = self.baseSafe;
 		if (known != null) { return known; }
@@ -1027,6 +1084,7 @@ class ModuleUnitCompiler {
 		return probe.realtimeSafeExternals;
 	}
 
+	/// Lowers only the declarations owned by `name` and merges required shared declarations.
 	public IRModule lowerGroup(string name, ModuleUnitDeclarations shared) {
 		BtrccPhaseTimer.mark("u-between");
 		IRLowerer lowerer = self.lowerer(name, true);
@@ -1112,6 +1170,7 @@ class ModuleUnitCompiler {
 		}
 	}
 
+	/// Adds hosted realtime-safe externals to `unit` when it defines any `@realtime` function.
 	public void addHostedRealtimeExternals(IRModule unit) {
 		bool hasRealtimeRoot = false;
 		for definition in unit.functions { if (definition.isRealtime) { hasRealtimeRoot = true; } }
@@ -1124,18 +1183,21 @@ class ModuleUnitCompiler {
 	 * nested call or array bound. Other functions still export full summaries. */
 	/* The context, the group's resolved lines with their original positions,
 	 * and the program interface and facts digests. */
+	/// Encodes a vector of strings as a length-prefixed fact row.
 	class string factRow(Vector<string> values) {
 		string row = "";
 		for value in values { row = row + Strings.fromInt(value.length) + ":" + value; }
 		return row;
 	}
 
+	/// Renders `arguments` canonically with a leading count for program-fact hashing.
 	class Vector<string> factArguments(Vector<Node> arguments, AstCanonicalRenderer renderer) {
 		Vector<string> values = [Strings.fromInt(arguments.length)];
 		for argument in arguments { values.push(renderer.render(argument)); }
 		return values;
 	}
 
+	/// Hashes named fact `sections` into a deterministic whole-program facts digest.
 	class string programFactsDigest(Map<string, Vector<string>> sections) {
 		var digest = SHA256();
 		digest.appendText("btrc-module-program-v1\n");
@@ -1148,6 +1210,7 @@ class ModuleUnitCompiler {
 		return digest.finish();
 	}
 
+	/// Combines a group's visible interface digest and program facts digest.
 	class string scopedProgramIdentity(string interfaceDigest, string program) {
 		var digest = SHA256();
 		digest.appendText("btrc-module-program-scope-v1\n");
@@ -1233,6 +1296,7 @@ class ModuleUnitCompiler {
 	}
 
 	/* The source file a combined line belongs to, or "". */
+	/// Maps a combined source `line` back to its originating user file path, or `""`.
 	public string fileOfLine(int line) {
 		FeLine? source = self.input.resolved.userLineForCombined(line);
 		if (source == null) { return ""; }
@@ -1364,6 +1428,7 @@ class ModuleUnitCompiler {
 	/* A worker's report with `usage=user:Nus,sys:Nus,maxrss:NKiB` appended:
 	 * what the worker process used over its whole life, as close() reaped
 	 * it. A host that reports no usage leaves the report as it was. */
+	/// Appends worker CPU and RSS usage metrics to timing `report` when available.
 	class string withUsage(string report, WorkerUsage? used) {
 		if (used == null) { return report; }
 		return f"{report} usage=user:{used.userMicros}us,sys:{used.systemMicros}us,maxrss:{used.maxResidentKibibytes}KiB";
@@ -1682,6 +1747,7 @@ class ModuleUnitCompiler {
 		}
 	}
 
+	/// Compiles all groups with incremental reuse, cross-unit effect solving, and C emission.
 	public ModuleUnitBuild compile() {
 		ModuleUnitProgram input = self.input;
 		ModuleUnitBuild build = ModuleUnitBuild();
@@ -2018,6 +2084,7 @@ class ModuleUnitCompiler {
  * and keeps their units, then answers the owner's realtime and finish
  * requests about them. It runs in a forked copy of the owner, which shares the
  * analyzed program and shared declarations, or in the owner itself. */
+/// Handles forked or in-process worker requests to lower, verify, and emit single groups.
 class ModuleUnitWorker implements IWorkerRequestHandler {
 	private ModuleUnitCompiler compiler;
 	private ModuleUnitDeclarations shared;
@@ -2032,12 +2099,14 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 	private Map<string, int> requestCounts = {};
 	private Map<string, int> busyMicros = {};
 
+	/// Creates a worker handler bound to `compiler` and `shared` declarations.
 	public ModuleUnitWorker(ModuleUnitCompiler compiler, ModuleUnitDeclarations shared) {
 		self.compiler = compiler;
 		self.shared = shared;
 		self.ownerProcess = Platform.pid();
 	}
 
+	/// Returns the worker operation names tracked in timing summaries.
 	class Vector<string> timedOperations() { return ["lower", "realtime", "finish"]; }
 
 	/* A forked worker under BTRC_TIMING starts its report at its first
@@ -2046,6 +2115,7 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 	 * operation's request count and busy time; the owner asks for the report
 	 * just before it closes the pool. An in-process worker's marks fold into
 	 * the owner's own report. */
+	/// Dispatches one serialized worker request (`lower`, `realtime`, `finish`, or `report`).
 	public string handle(string request) {
 		bool timed = BtrccPhaseTimer.enabled && Platform.pid() != self.ownerProcess;
 		if (timed && !self.timingStarted) {
@@ -2230,15 +2300,18 @@ class ModuleUnitWorker implements IWorkerRequestHandler {
 
 /* Nodes of some declarations by identity: each node's running pre-order
  * position, and where each declaration's positions start. */
+/// Maps AST nodes of indexed declarations to pre-order positions for validation replay.
 class ValidationNodeIndex {
 	private Map<Node, int> positions = {};
 	private Vector<int> starts = [];
 	private Vector<string> slots = [];
 	private int running = 0;
 
+	/// Creates an empty validation node index.
 	public ValidationNodeIndex() {}
 
 	/* Indexes a declaration's nodes, or only its type nodes. */
+	/// Indexes all nodes (or only `TypeExpr` nodes) of declaration `slot`.
 	public void add(string slot, Vector<Node> nodes, bool typesOnly) {
 		self.starts.push(self.running);
 		self.slots.push(slot);
@@ -2252,6 +2325,7 @@ class ValidationNodeIndex {
 	}
 
 	/* "file\tordinal\tindex" for an indexed node, or null. */
+	/// Returns `"file\tordinal\tindex"` for an indexed `node`, or null if absent.
 	public string? locate(Node node) {
 		if (!self.positions.has(node)) { return null; }
 		int position = self.positions.get(node);
@@ -2269,6 +2343,7 @@ class ValidationNodeIndex {
  * its ordinal among that file's declarations, and its pre-order index within
  * the declaration (AstStructure). A reused group's files are unchanged, so
  * its positions name the same nodes in every build. */
+/// Encodes and decodes semantic validation journals using stable declaration-relative positions.
 class ValidationRecordCodec {
 	private Map<string, string> slotOfDeclaration = {};
 	private Map<string, Node> declarationAt = {};
@@ -2286,6 +2361,7 @@ class ValidationRecordCodec {
 	private ValidationNodeIndex? everyIndex = null;
 
 	/* `files`: declaration identity -> the file it was read from. */
+	/// Assigns per-file declaration ordinals for every top-level declaration in `declarations`.
 	public ValidationRecordCodec(Vector<Node> declarations, Map<string, string> files) {
 		Map<string, int> ordinals = {};
 		Map<string, string> tags = {};
@@ -2305,6 +2381,7 @@ class ValidationRecordCodec {
 		}
 	}
 
+	/// Returns the `"file\tordinal"` slot identifying `declaration`.
 	public string slot(Node declaration) { return self.slotOfDeclaration.get(AstIdentity.key(declaration)); }
 
 	private Vector<Node> preorder(string slot) {
@@ -2326,6 +2403,7 @@ class ValidationRecordCodec {
 		return built;
 	}
 
+	/// Reports whether `declaration` or any of its methods declares default parameter values.
 	class bool hasDefaults(Node declaration) {
 		for parameter in declaration.params() { if (parameter.default_ != null) { return true; } }
 		for member in declaration.members() {
@@ -2373,6 +2451,7 @@ class ValidationRecordCodec {
 
 	/* One declaration's journal as record text, or null when a fact cannot be
 	 * named by position (a synthetic node) or a type cannot be encoded. */
+	/// Serializes `journal` for `declaration` to cache text, or returns null if unencodable.
 	public string? encode(Node declaration, ValidationJournal journal, Map<string, bool> foreign) {
 		string ownSlot = self.slot(declaration);
 		/* Every phase encodes the same declarations; index each once. */
@@ -2441,6 +2520,7 @@ class ValidationRecordCodec {
 	}
 
 	/* Text a record field can carry as is. */
+	/// Reports whether `text` contains no tabs or newlines and fits inline in a record field.
 	class bool plain(string text) { return text.indexOf("\t") < 0 && text.indexOf("\n") < 0; }
 
 	/* The node at fields[at .. at+3], or null when it names nothing here. */
@@ -2499,6 +2579,7 @@ class ValidationRecordCodec {
 
 	/* A declaration's record text resolved to this program's nodes, or null
 	 * when any fact no longer names a node of the recorded kind. */
+	/// Resolves serialized validation record `text` back into `ValidationFact` items, or null.
 	public Vector<ValidationFact>? decode(string text) {
 		Vector<ValidationFact> facts = [];
 		for line in Strings.split(text, "\n") {
@@ -2599,6 +2680,7 @@ class ValidationRecordCodec {
 }
 
 /* Pre-analysis interfaces shared by module lowering and validation replay. */
+/// Computes and caches pre-analysis interface headers and digests per compilation group.
 class ModuleUnitInterfaces {
 	public Map<string, string> fileOfDeclaration = {};
 	public Map<string, string> groupOfFile = {};
@@ -2613,6 +2695,7 @@ class ModuleUnitInterfaces {
 	private string othersDigest = "";
 	private IBtrccArtifactCache? store;
 
+	/// Builds declaration-to-group maps and interface digests for `program`.
 	public ModuleUnitInterfaces(Node program, Vector<Node> sourceDeclarations, FeResolvedSource resolved, BtrccOptions options, IBtrccArtifactCache? store, string nativeIdentity, string target) {
 		self.store = options.useCache ? store : null;
 		FeSourcePathPolicy paths = FeSourcePathPolicy();
@@ -2677,10 +2760,13 @@ class ModuleUnitInterfaces {
 		}
 	}
 
+	/// Builds the versioned validation cache context key for `options` and `target`.
 	class string context(BtrccOptions options, string target) { return f"validation-record-v12;target={target};strict={options.strictImports};stdlib={options.includeStdlib};stdlib-strict={options.stdlibStrict}"; }
 
+	/// Returns the version header prefix for cached module-interface text.
 	class string headerPrefix() { return "btrc-module-interface-v1\n"; }
 
+	/// Validates and hashes a cached interface `header`, or returns `""` if invalid.
 	class string headerDigest(string header) {
 		string prefix = ModuleUnitInterfaces.headerPrefix();
 		if (!header.startsWith(prefix) || !Bytes.fromString(header).isNulFreeUtf8()) { return ""; }
@@ -2701,6 +2787,7 @@ class ModuleUnitInterfaces {
 		return digest.finish();
 	}
 
+	/// Computes the cache key for one group's pre-analysis interface header.
 	class string cacheKey(string context, string group, string source) {
 		var digest = SHA256();
 		digest.appendText("validation-interface-v3\n");
@@ -2710,6 +2797,7 @@ class ModuleUnitInterfaces {
 		return digest.finish();
 	}
 
+	/// Computes the cache key for the program's native-header interface summary.
 	class string nativeKey(string context, string identity) {
 		var digest = SHA256();
 		digest.appendText("validation-natives-v2\n");
@@ -2718,6 +2806,7 @@ class ModuleUnitInterfaces {
 		return digest.finish();
 	}
 
+	/// Combines all group, native, and ungrouped interface digests into one program digest.
 	class string compose(Map<string, string> groups, string natives, string others) {
 		Vector<string> names = groups.keys();
 		names.sort();
@@ -2816,6 +2905,7 @@ class ModuleUnitInterfaces {
  * when every function and class of its group was validated live. With
  * BTRC_VERIFY_VALIDATION_RECORDS set, every declaration is validated live
  * and compared with its group's record. */
+/// Replays and persists per-group semantic validation records across incremental builds.
 class ValidationRecords implements IValidationRecords {
 	private ValidationRecordCodec codec;
 	private IBtrccArtifactCache store;
@@ -2851,6 +2941,7 @@ class ValidationRecords implements IValidationRecords {
 
 	/* A prepared snapshot lets the pipeline share pre-analysis provenance and
 	 * digests with lowering, including when persistent caching is disabled. */
+	/// Initializes validation record loading and journaling for `program`.
 	public ValidationRecords(Node program, Vector<Node> sourceDeclarations, FeResolvedSource resolved, BtrccOptions options, IBtrccArtifactCache store, string nativeIdentity, string target, ModuleUnitInterfaces? prepared = null) {
 		self.store = store;
 		self.verify = getenv("BTRC_VERIFY_VALIDATION_RECORDS") != null;
@@ -2902,6 +2993,7 @@ class ValidationRecords implements IValidationRecords {
 		self.loadedDependencies.put(group, dependencies.toString());
 	}
 
+	/// Records which bodies are unreached so replay matches the exact body coverage.
 	public void selectBodies(Map<Node, bool> unreached) {
 		self.unreachedBodies = unreached;
 		self.bodyCoverage = {};
@@ -2929,6 +3021,7 @@ class ValidationRecords implements IValidationRecords {
 	/* Phase, structural declaration slot, then the selected body mask. */
 	private string section(int phase, Node declaration) { return Strings.fromInt(phase) + "\t" + self.codec.slot(declaration) + "\t" + self.coverage(declaration); }
 
+	/// Returns cached validation facts for `(phase, declaration)`, or null on miss.
 	public Vector<ValidationFact>? recorded(int phase, Node declaration) {
 		if (self.verify) { return null; }
 		string group = self.groupOf(declaration);
@@ -2944,6 +3037,7 @@ class ValidationRecords implements IValidationRecords {
 		return facts;
 	}
 
+	/// Reports whether `(phase, declaration)` should record a fresh validation journal.
 	public bool journals(int phase, Node declaration) {
 		string group = self.groupOf(declaration);
 		if (phase == RECORD_PHASE_VALIDATE && getenv("BTRC_DEBUG_RECORDS") != null) {
@@ -2953,6 +3047,7 @@ class ValidationRecords implements IValidationRecords {
 		return self.verify || !self.loaded.has(group) || !self.loaded.get(group).has(self.section(phase, declaration));
 	}
 
+	/// Encodes and buffers `journal` after live validation of `(phase, declaration)`.
 	public bool finish(int phase, Node declaration, ValidationJournal journal) {
 		string group = self.groupOf(declaration);
 		if (!self.foreign.has(group)) { self.foreign.put(group, {}); }
@@ -2999,6 +3094,7 @@ class ValidationRecords implements IValidationRecords {
 		return false;
 	}
 
+	/// Reports whether `declaration`'s group has a verified reusable validation record.
 	public bool reusable(Node declaration) {
 		if (self.verify) { return false; }
 		string group = self.groupOf(declaration);
@@ -3046,6 +3142,7 @@ class ValidationRecords implements IValidationRecords {
 		return sections;
 	}
 
+	/// Returns cached validation facts for generic instance `section` of `template`, or null.
 	public Vector<ValidationFact>? recordedInstance(Node template, string section) {
 		string coveredSection = section + "\t" + self.coverage(template);
 		if (self.verify) { return null; }
@@ -3059,11 +3156,13 @@ class ValidationRecords implements IValidationRecords {
 		return facts;
 	}
 
+	/// Reports whether generic instances of `template` should be journaled.
 	public bool journalsInstance(Node template) {
 		string group = self.groupOf(template);
 		return !group.isEmpty() && !self.instancesUnwritable.has(group);
 	}
 
+	/// Encodes and buffers `journal` for generic instance `section` of `template`.
 	public bool finishInstance(Node template, string section, ValidationJournal journal) {
 		string coveredSection = section + "\t" + self.coverage(template);
 		string group = self.groupOf(template);
@@ -3105,6 +3204,7 @@ class ValidationRecords implements IValidationRecords {
 		return Strings.join(lines, "");
 	}
 
+	/// Marks `declaration`'s group record abandoned so it is voided on persist.
 	public void abandon(Node declaration) {
 		string group = self.groupOf(declaration);
 		if (!group.isEmpty()) { self.abandoned.put(group, true); }
@@ -3112,6 +3212,7 @@ class ValidationRecords implements IValidationRecords {
 
 	/* After analysis succeeded: stores every complete new record, and voids
 	 * any record a replay had to abandon. */
+	/// Writes completed validation records and voids abandoned ones after analysis succeeds.
 	public void persist() {
 		for group in self.abandoned.keys() { self.store.storeModuleUnit(self.keys.get(group), BtrccModuleUnitPayload("validation-record-void", "")); }
 		for group in self.writing.keys() {

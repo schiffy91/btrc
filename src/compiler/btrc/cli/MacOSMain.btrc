@@ -1,4 +1,5 @@
-/* Native macOS host composition; the portable Unix entry remains SDK-free. */
+//! Native macOS compiler entry point with SDK header, digest, worker pool, and Metal library support.
+
 import Library.Core.Bytes;
 import Library.System.Concurrency.HostWorkerPools;
 import Library.Crypto.Hash.NativeSHA256;
@@ -10,13 +11,15 @@ import ../frontend/NativeHeaderProcess.btrc;
 import ../ir/gpu/Msl.btrc;
 import ../ir/gpu/Shaders.btrc;
 
-/* --gpu-metallib on the macOS host: Xcode's offline tools compile each MSL
- * payload in a temporary directory (mirrors MslEmitter.metallib in
- * backend/msl_emitter.py). A tool that is missing or refuses the payload
- * throws the reference compiler's message. */
+/// Compiles Metal shading language source into a `.metallib` binary via `xcrun`.
+///
+/// Mirrors `MslEmitter.metallib` in `backend/msl_emitter.py`. Missing Xcode
+/// tools or compilation failures throw the reference compiler's message.
 class XcrunMetallibCompiler implements GpuMetallibCompiler {
+	/// Creates a macOS offline Metal library compiler.
 	public XcrunMetallibCompiler() {}
 
+	/// Compiles `source` under `languageVersion` and returns the `.metallib` payload bytes.
 	public Bytes compile(string source, string languageVersion) {
 		var opened = FileSystem.createTemporaryDirectory("btrc-metallib-");
 		if (!opened.ok()) { throw "--gpu-metallib: cannot create a temporary directory: " + opened.error().message(); }
@@ -33,7 +36,7 @@ class XcrunMetallibCompiler implements GpuMetallibCompiler {
 		return library;
 	}
 
-	/* One `xcrun -sdk macosx <tool>` run; five minutes bound each. */
+	/// Runs `xcrun -sdk macosx <tool>` with a 300-second timeout.
 	class void run(string tool, Vector<string> toolArguments) {
 		Vector<string> arguments = ["-sdk", "macosx", tool];
 		arguments.extend(toolArguments);
@@ -52,4 +55,5 @@ class XcrunMetallibCompiler implements GpuMetallibCompiler {
 	}
 }
 
+/// Runs the self-hosted compiler driver configured with native macOS host services.
 int main(Vector<string> arguments) { return BtrccDriver(arguments, FeNativeHeaderProcess.read, NativeSHA256(), HostWorkerPools(), XcrunMetallibCompiler()).run(); }

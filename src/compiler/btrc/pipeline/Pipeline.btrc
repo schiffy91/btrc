@@ -1,4 +1,4 @@
-/* Instance-owned orchestration for the self-hosted compiler pipeline. */
+//! Instance-owned orchestration for the six-stage self-hosted compiler pipeline.
 
 import Library.System.Concurrency.WorkerPools;
 import Library.System.FileSystem;
@@ -22,10 +22,12 @@ import ../analyzer/Reachability.btrc;
 
 /* Shape compiler IR into and out of plain persisted archive values
  * (mirrors StdlibArchiveAdapter in application/pipeline.py). */
+/// Shapes compiler IR into and out of persisted stdlib archive payloads.
 class StdlibArchiveAdapter {
 	private RuntimeHelperCatalog runtimeCatalog;
 	private IBtrccStdlibArchive? repository;
 
+	/// Creates a stdlib archive adapter using `runtimeCatalog` and an optional `repository`.
 	public StdlibArchiveAdapter(RuntimeHelperCatalog runtimeCatalog, IBtrccStdlibArchive? repository = null) {
 		self.runtimeCatalog = runtimeCatalog;
 		self.repository = repository;
@@ -37,9 +39,11 @@ class StdlibArchiveAdapter {
 		return repository;
 	}
 
+	/// Returns the runtime state group names owned by a stdlib archive.
 	class Vector<string> helperGroupNames() { return ["error_state", "arc_runtime", "string_registry"]; }
 
 	/* The mutable runtime state one archive must define exactly once. */
+	/// Returns the runtime helper names belonging to mutable-state `group`.
 	class Vector<string> helperGroup(string group) {
 		if (group == "error_state") { return ["__btrc_tls_state"]; }
 		if (group == "arc_runtime") { return ["__btrc_arc_lock_state", "__btrc_arc_shutdown_state", "__btrc_arc_snapshot_state", "__btrc_arc_snapshot_gate_state", "__btrc_arc_topology_state", "__btrc_suspect_state", "__btrc_suspect_capacity", "__btrc_arc_reverse_state", "__btrc_cycle_collector_state"]; }
@@ -47,6 +51,7 @@ class StdlibArchiveAdapter {
 	}
 
 	/* The entry points consumers reach that state through. */
+	/// Returns the public runtime entry points that access state `group`.
 	class Vector<string> apiRoots(string group) {
 		if (group == "error_state") { return ["__btrc_error_raise", "__btrc_error_caught", "__btrc_error_unhandled", "__btrc_error_guard", "__btrc_arc_hook_guard", "__btrc_error_reraise"]; }
 		if (group == "arc_runtime") { return ["__btrc_arc_retain", "__btrc_arc_retain_edge", "__btrc_arc_adopt_edge", "__btrc_arc_unlink_edge", "__btrc_arc_replace_edge", "__btrc_arc_release", "__btrc_arc_release_edge", "__btrc_arc_release_acyclic", "__btrc_arc_destroy_slot", "__btrc_arc_destroy_edge", "__btrc_arc_abandon", "__btrc_arc_invalidate", "__btrc_suspect", "__btrc_collect_cycles", "__btrc_poll_cycles", "__btrc_flush_cycles", "__btrc_arc_thread_state_cleanup", "__btrc_cycle_state_cleanup", "__btrc_arc_topology_begin", "__btrc_arc_topology_complete", "__btrc_arc_topology_cleanup"]; }
@@ -54,9 +59,11 @@ class StdlibArchiveAdapter {
 	}
 
 	/* The archive's thread API: one public function per helper. */
+	/// Returns the thread runtime helpers exported as single-function archive APIs.
 	class Vector<string> archiveApiNames() { return ["__btrc_thread_spawn", "__btrc_thread_join", "__btrc_thread_free"]; }
 
 	/* A JSON array of `names` in code-point order; duplicates stay. */
+	/// Encodes `names` as a JSON string array sorted in code-point order.
 	class JSONValue sortedNames(Vector<string> names) {
 		Vector<string> ordered = [];
 		for name in names { ordered.push(name); }
@@ -95,6 +102,7 @@ class StdlibArchiveAdapter {
 	 * archive owns that group's state and API whole. Returns the helpers the
 	 * archive defines once; a module that reaches no group keeps its helpers
 	 * and defines none. `structuredHeaders` are the headers its IR needs. */
+	/// Computes the closed set of runtime helpers an archive must define once for `module`.
 	public Map<string, bool> completeHelpers(IRModule module, Map<string, bool> structuredHeaders) {
 		Map<string, bool> archiveHelpers = {};
 		Map<string, bool> completed = {};
@@ -165,6 +173,7 @@ class StdlibArchiveAdapter {
 
 	/* A helper the archive does not define stays in the header, its functions
 	 * `static inline` so an unused one draws no warning. */
+	/// Marks top-level functions in `source` as `static inline` for header-only helpers.
 	public string inlineToplevelFunctions(string source) {
 		Vector<string> output = [];
 		for unit in RuntimeUnitState.splitToplevelUnits(source) {
@@ -190,6 +199,7 @@ class StdlibArchiveAdapter {
 
 	/* The header text of a helper the archive defines: its types and
 	 * directives, a prototype per function and an `extern` per object. */
+	/// Derives header prototypes and `extern` declarations for a shared runtime helper.
 	public string deriveSharedDeclarations(string source) {
 		Vector<string> output = [];
 		for unit in RuntimeUnitState.splitToplevelUnits(source) {
@@ -211,6 +221,7 @@ class StdlibArchiveAdapter {
 		return Strings.join(output, "\n");
 	}
 
+	/// Derives implementation-unit definitions for a shared runtime helper.
 	public string deriveSharedImplementation(string source) {
 		Vector<string> output = [];
 		for unit in RuntimeUnitState.splitToplevelUnits(source) {
@@ -221,6 +232,7 @@ class StdlibArchiveAdapter {
 
 	/* An API helper exports the one function it is named for; the rest of
 	 * its text stays private to the archive. */
+	/// Derives header declarations exposing only `publicName` from an archive API helper.
 	public string deriveArchiveApiDeclarations(string source, string publicName) {
 		Vector<string> output = [];
 		for unit in RuntimeUnitState.splitToplevelUnits(source) {
@@ -230,6 +242,7 @@ class StdlibArchiveAdapter {
 		return Strings.join(output, "\n");
 	}
 
+	/// Derives the implementation unit for an archive API helper exporting `publicName`.
 	public string deriveArchiveApiImplementation(string source, string publicName) {
 		Vector<string> output = [];
 		for unit in RuntimeUnitState.splitToplevelUnits(source) {
@@ -241,6 +254,7 @@ class StdlibArchiveAdapter {
 
 	/* What the archive provides, by name: the manifest fields a consumer
 	 * partitions its own module against. */
+	/// Builds the archive manifest metadata describing every symbol exported by `module`.
 	public JSONValue metadata(IRModule module, Vector<string> sharedHelpers) {
 		Map<string, bool> types = {};
 		for entry in module.enumDefs {
@@ -294,6 +308,7 @@ class StdlibArchiveAdapter {
 	 * include the archive's header instead: at `includeIndex`, or before the
 	 * module's first include when that is negative. Returns the index after
 	 * the include. */
+	/// Removes archive-provided declarations from `module` and inserts `#include` for `headerInclude`.
 	public int partition(IRModule module, JSONValue manifest, string headerInclude, int includeIndex) {
 		Map<string, bool> types = self.nameSet(manifest.get("types"));
 		Map<string, bool> functions = self.nameSet(manifest.get("functions"));
@@ -408,6 +423,7 @@ class StdlibArchiveAdapter {
 	/* Split helper sources between archive-owned definitions and header-local
 	 * inline helpers; appends header declarations in module order and returns
 	 * the names of helpers the archive defines once. */
+	/// Splits `module` helpers into archive definitions and header declarations, returning shared names.
 	public Vector<string> partitionHelpers(IRModule module, Map<string, bool> archiveHelpers, Vector<string> declarations) {
 		Vector<string> shared = [];
 		for (int index = 0; index < module.helpers.length; index++) {
@@ -448,6 +464,7 @@ class StdlibArchiveAdapter {
 	}
 
 	/* Transform, emit, and publish one precompiled stdlib archive. */
+	/// Transforms, emits, and publishes a precompiled stdlib archive into `outDir`.
 	public JSONValue publish(string outDir, IRModule module, string stdlibSource, string target) {
 		IBtrccStdlibArchive repository = self.configured();
 		Vector<string> declarations = [];
@@ -479,6 +496,7 @@ class StdlibArchiveAdapter {
 	}
 
 	/* Partition `module` against one verified precompiled stdlib archive. */
+	/// Partitions `module` against an authenticated precompiled stdlib archive in `archiveDir`.
 	public int consume(IRModule module, Vector<string> declaredNames, string archiveDir, string stdlibSource, string target, Map<string, bool> archiveHelpers) {
 		IBtrccStdlibArchive repository = self.configured();
 		JSONValue manifest = repository.load(archiveDir, stdlibSource, target);
@@ -495,11 +513,13 @@ class StdlibArchiveAdapter {
 /* Adapt compiler IR to and from persisted user-package archive payloads
  * (mirrors PackageArchiveAdapter in application/pipeline.py). A failure is
  * thrown as its message. */
+/// Adapts compiler IR to and from persisted user-package archive payloads.
 class PackageArchiveAdapter {
 	private IBtrccPackageArchive? repository;
 	private StdlibArchiveAdapter stdlibAdapter;
 	private RuntimeHelperCatalog runtimeCatalog;
 
+	/// Creates a package archive adapter backed by `repository` and `runtimeCatalog`.
 	public PackageArchiveAdapter(IBtrccPackageArchive? repository, RuntimeHelperCatalog runtimeCatalog) {
 		self.repository = repository;
 		self.stdlibAdapter = StdlibArchiveAdapter(runtimeCatalog);
@@ -543,6 +563,7 @@ class PackageArchiveAdapter {
 	}
 
 	/* Transform, emit, and publish one precompiled user-package archive. */
+	/// Transforms, emits, and publishes a precompiled user-package archive into `outDir`.
 	public JSONValue publish(string outDir, string packageName, string packageRoot, Vector<string> exports, Map<string, string> sourceEntries, IRModule module, FeNativeLinkPlan nativePlan, string target) {
 		Vector<string> declarations = [];
 		Vector<string> shared = self.transformModule(module, declarations);
@@ -606,6 +627,7 @@ class PackageArchiveAdapter {
 	 * `declaredNames` and `declaredFiles` name the program's own declarations
 	 * and the file each came from. The archive's helpers join
 	 * `archiveHelpers`; returns where the next archive's include goes. */
+	/// Partitions `module` against an authenticated package archive and returns the next include index.
 	public int consume(IRModule module, Vector<string> declaredNames, Vector<string> declaredFiles, string archiveDir, string target, int includeIndex, Map<string, bool> archiveHelpers) {
 		JSONValue manifest = self.configured().load(archiveDir, target);
 		self.rejectUserOverrides(declaredNames, declaredFiles, manifest);
@@ -622,6 +644,7 @@ class PackageArchiveAdapter {
 	}
 }
 
+/// Orchestrates resolution, parsing, semantic analysis, IR lowering, optimization, and emission.
 class CompilerPipeline {
 	private GrammarInfo grammar;
 	private FeStdlibRepository stdlib;
@@ -644,6 +667,7 @@ class CompilerPipeline {
 	private SourceMacroRules? macroRulesValue = null;
 	private Vector<FeConditionalEnvironment>? targetEnvironmentsValue = null;
 
+	/// Creates a compiler pipeline bound to `grammar`, `stdlibDirectory`, and source/header readers.
 	public CompilerPipeline(GrammarInfo grammar, string stdlibDirectory, FeSourceFileReader sourceFiles, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, FeDirectiveCache? directiveCache = null) {
 		self.grammar = grammar;
 		self.stdlib = FeStdlibRepository(stdlibDirectory, sourceFiles);
@@ -658,18 +682,23 @@ class CompilerPipeline {
 	private BtrccCompilationResult failure(string diagnostic) { return BtrccCompilationResult(false, "", diagnostic, ""); }
 
 	/* Where module-unit records persist between builds; null disables reuse. */
+	/// Sets the persistent cache store for module units, or disables reuse when null.
 	public void setModuleUnitStore(IBtrccArtifactCache? store) { self.moduleUnitStore = store; }
 
 	/* Where package archives persist; null leaves the workflow unconfigured. */
+	/// Sets the package archive repository used by `--build-package` and `--package-archive`.
 	public void setPackageArchive(IBtrccPackageArchive? repository) { self.packageArchive = repository; }
 
 	/* Where stdlib archives persist; null leaves the workflow unconfigured. */
+	/// Sets the stdlib archive repository used by `--build-stdlib` and `--stdlib`.
 	public void setStdlibArchive(IBtrccStdlibArchive? repository) { self.stdlibArchive = repository; }
 
 	/* Starts module-unit worker processes; null lowers every group here. */
+	/// Sets the worker pool factory for parallel module-unit lowering, or runs in-process when null.
 	public void setWorkerPools(IWorkerPoolFactory? pools) { self.workerPools = pools; }
 
 	/* Compiles MSL payloads for --gpu-metallib; null where the host cannot run xcrun. */
+	/// Sets the offline Metal library compiler used by `--gpu-metallib`.
 	public void setGpuMetallibCompiler(GpuMetallibCompiler? compiler) { self.gpuMetallibCompiler = compiler; }
 
 	/* A lexer or parser diagnostic ("<message> at <line>:<col>") at its own
@@ -747,6 +776,7 @@ class CompilerPipeline {
 	}
 
 	/* The #define/#undef name rules, shared by conditioning and the analyzer. */
+	/// Returns the cached `#define`/`#undef` naming rules shared by conditioning and analysis.
 	public SourceMacroRules macroRules() {
 		SourceMacroRules? existing = self.macroRulesValue;
 		if (existing != null) { return existing; }
@@ -757,6 +787,7 @@ class CompilerPipeline {
 
 	/* The environment every file of one compile is conditioned with: the
 	 * packages' target and every package -D name of their graph. */
+	/// Builds the preprocessor conditional environment for `packages` and its target.
 	public FeConditionalEnvironment conditionalEnvironment(FeResolvedPackages packages) { return FeConditionalEnvironment.forPackages(packages, self.macroRules(), self.hostedAbi.tables()); }
 
 	/* One environment per spec target, for the stdlib symbol-index union. */
@@ -769,6 +800,7 @@ class CompilerPipeline {
 		return built;
 	}
 
+	/// Resolves and compiles `source` from `sourcePath` under `options`.
 	public BtrccCompilationResult compile(string source, string sourcePath, BtrccOptions options) { return self.compileResolved(self.resolve(source, sourcePath, options), options); }
 
 	/* Every module file of a package that names no exports: the .btrc files
@@ -801,6 +833,7 @@ class CompilerPipeline {
 	/* Compile and publish one BTRC package into a linkable archive (mirrors
 	 * CompilationPipeline.build_package_archive). A successful result's output
 	 * is the completion message. */
+	/// Compiles the package at `packageDir` and publishes its archive to `outDir` for `target`.
 	public BtrccCompilationResult buildPackageArchive(string packageDir, string outDir, string target) {
 		FeCanonicalPath.reset();
 		string packageRoot = PathTools.absolute(packageDir);
@@ -853,6 +886,7 @@ class CompilerPipeline {
 	/* Compile and publish the canonical standard library into a linkable
 	 * archive (mirrors CompilationPipeline.build_stdlib_archive). A
 	 * successful result's output is the completion message. */
+	/// Compiles the standard library and publishes its archive to `outDir` for `target`.
 	public BtrccCompilationResult buildStdlibArchive(string outDir, string target) {
 		FeCanonicalPath.reset();
 		FePackageTarget targetObj = FePackageTarget.host();
@@ -966,6 +1000,7 @@ class CompilerPipeline {
 		return "";
 	}
 
+	/// Resolves imports, packages, native headers, and cache identities for `source`.
 	public BtrccResolvedCompilation resolve(string source, string sourcePath, BtrccOptions options) {
 		/* Canonical paths are memoized for one compile: a process that compiles
 		 * repeatedly must not answer from a tree that has changed since. */
@@ -990,6 +1025,7 @@ class CompilerPipeline {
 		return BtrccResolvedCompilation(resolved, packages, sourcePath, self.sourceFiles.contentIdentity(), nativeImporter.cacheIdentity(), inputs);
 	}
 
+	/// Runs parsing, analysis, lowering, optimization, and emission on a resolved compilation.
 	public BtrccCompilationResult compileResolved(BtrccResolvedCompilation input, BtrccOptions options) {
 		var resolved = input.source;
 		FeNativeDeclarationImporter? natives = self.pendingNatives;

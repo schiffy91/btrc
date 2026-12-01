@@ -1,4 +1,4 @@
-/* Public manifest for recursive-descent parsing. */
+//! Public manifest for recursive-descent parsing and source macro rules.
 
 import ../lexer/Stage.btrc;
 import ./Parser.btrc;

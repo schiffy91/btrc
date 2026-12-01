@@ -1,7 +1,9 @@
+//! Parsing, inspection, and naming rules for `#define` and `#undef` source directives.
 
 import ../syntax/Identity.btrc;
 import ../syntax/Tokens.btrc;
 
+/// Parses a `#define` or `#undef` directive and queries its parameters and replacement.
 class SourceMacroDefinition {
 	private string operationValue;
 	private string nameValue;
@@ -14,6 +16,7 @@ class SourceMacroDefinition {
 	/* Each malformed parameter, in order; M1 compares them. */
 	private Vector<string> invalidParametersValue;
 
+	/// Parses preprocessor directive line `sourceText` into macro metadata.
 	public SourceMacroDefinition(string sourceText) {
 		self.operationValue = "";
 		self.nameValue = "";
@@ -27,22 +30,31 @@ class SourceMacroDefinition {
 		self.parse(sourceText);
 	}
 
+	/// Reports whether the directive is a `#define`.
 	public bool isDefinition() { return self.operationValue == "define"; }
 
+	/// Reports whether the directive is an `#undef`.
 	public bool isUndef() { return self.operationValue == "undef"; }
 
+	/// Returns the defined or undefined macro name, or `""` if unrecognized.
 	public string name() { return self.nameValue; }
 
+	/// Returns the trimmed replacement text of a `#define` directive.
 	public string replacement() { return self.replacementValue; }
 
+	/// Reports whether a `#define` has a parameter list immediately following its name.
 	public bool functionLike() { return self.functionLikeValue; }
 
+	/// Reports whether a function-like macro accepts variadic `...` arguments.
 	public bool variadic() { return self.variadicValue; }
 
+	/// Reports whether all parameters in a function-like macro list were valid.
 	public bool parametersValid() { return self.parametersValidValue; }
 
+	/// Returns malformed parameter tokens in declaration order.
 	public Vector<string> invalidParameters() { return self.invalidParametersValue; }
 
+	/// Returns the exact parameter count for fixed-arity macros, or `-1` when variadic.
 	public int expectedArity() {
 		if (self.variadicValue) {
 			return -1;
@@ -50,6 +62,7 @@ class SourceMacroDefinition {
 		return self.parameterOrderValue.length;
 	}
 
+	/// Returns the minimum argument count accepted by a function-like macro.
 	public int minimumArity() {
 		int result = self.parameterOrderValue.length;
 		if (self.variadicValue && result > 0) {
@@ -58,6 +71,7 @@ class SourceMacroDefinition {
 		return result;
 	}
 
+	/// Reports whether this function-like macro accepts `argumentCount` arguments.
 	public bool acceptsArity(int argumentCount) {
 		if (!self.functionLikeValue || !self.parametersValidValue) {
 			return false;
@@ -68,6 +82,7 @@ class SourceMacroDefinition {
 		return argumentCount == self.expectedArity();
 	}
 
+	/// Returns a copy of the macro's named parameters in declaration order.
 	public Vector<string> parameterOrder() {
 		Vector<string> result = [];
 		for (int i = 0; i < self.parameterOrderValue.length; i++) {
@@ -76,6 +91,7 @@ class SourceMacroDefinition {
 		return result;
 	}
 
+	/// Lists unique non-parameter identifiers referenced in the replacement text.
 	public Vector<string> replacementIdentifiers() {
 		Vector<string> result = [];
 		string replacement = self.replacementValue;
@@ -109,6 +125,7 @@ class SourceMacroDefinition {
 		return result;
 	}
 
+	/// Reports whether `name` appears after `.` or `->` in the replacement text.
 	public bool replacementUsesMember(string name) {
 		string replacement = self.replacementValue;
 		int index = 0;
@@ -141,6 +158,7 @@ class SourceMacroDefinition {
 		return false;
 	}
 
+	/// Reports whether `name` appears as a bare identifier outside member access in the replacement.
 	public bool replacementUsesBareName(string name) {
 		string replacement = self.replacementValue;
 		int index = 0;
@@ -172,6 +190,7 @@ class SourceMacroDefinition {
 		return false;
 	}
 
+	/// Reports whether the replacement contains a token-pasting operator (`##`, digraph, or trigraph).
 	public bool usesTokenPaste() {
 		string replacement = self.replacementValue;
 		int index = 0;
@@ -197,6 +216,7 @@ class SourceMacroDefinition {
 		return false;
 	}
 
+	/// Returns the identifier if the unwrapped replacement is a single identifier, or `""`.
 	public string directReplacementIdentifier() {
 		string replacement = self.unwrapGroups(self.replacementValue);
 		if (replacement.length == 0 || !self.identifierStart(replacement[0])) {
@@ -210,6 +230,7 @@ class SourceMacroDefinition {
 		return replacement;
 	}
 
+	/// Returns the callee name when a function-like macro expands directly to one call, or `""`.
 	public string directCallName() {
 		if (!self.functionLikeValue) {
 			return "";
@@ -243,6 +264,7 @@ class SourceMacroDefinition {
 		return name;
 	}
 
+	/// Returns the top-level argument slices of a direct-call replacement, or an empty vector.
 	public Vector<string> directCallArguments() {
 		Vector<string> result = [];
 		if (self.directCallName() == "") {
@@ -294,6 +316,7 @@ class SourceMacroDefinition {
 		return self.unwrapGroups(replacement);
 	}
 
+	/// Strips matching outer parentheses and surrounding whitespace from `text`.
 	public string unwrapGroups(string text) {
 		string result = self.trim(text);
 		bool changed = true;
@@ -308,6 +331,7 @@ class SourceMacroDefinition {
 		return result;
 	}
 
+	/// Counts occurrences of identifier `name` outside quoted literals in `text`.
 	public int identifierCount(string text, string name) {
 		int count = 0;
 		int index = 0;
@@ -563,9 +587,10 @@ class SourceMacroDefinition {
 	}
 }
 
-/* The per-directive #define/#undef name rules and macro identity. Per-file
- * #if conditioning applies them to its own file's live directives and the
- * analyzer to the whole program, so both refuse a name with one message. */
+/// Enforces `#define`/`#undef` naming rules and C11 macro redefinition equivalence.
+///
+/// Shared between per-file `#if` conditioning and whole-program semantic analysis
+/// so both reject invalid macro names with the same diagnostics.
 class SourceMacroRules {
 	private TokenVocabulary vocabulary;
 	private Map<string, bool> hostedNames;
@@ -573,6 +598,7 @@ class SourceMacroRules {
 	/* Every predefined-macro row name and derived name, on any row (M3). */
 	private Map<string, bool> predefinedNames;
 
+	/// Creates macro naming rules from lexical keywords and hosted, foreign, and predefined tables.
 	public SourceMacroRules(TokenVocabulary vocabulary, Map<string, bool> hostedNames, Map<string, bool> foreignNames, Map<string, bool> predefinedNames) {
 		self.vocabulary = vocabulary;
 		self.hostedNames = hostedNames;
@@ -580,7 +606,7 @@ class SourceMacroRules {
 		self.predefinedNames = predefinedNames;
 	}
 
-	/* The compiler-reserved prefix of a declaration name, if any. */
+	/// Returns the compiler-reserved prefix matching `name`, or `""`.
 	class string compilerReservedPrefix(string name) {
 		for prefix in ["__btrc_", "__BTRC_", "__gpu_", "btrc_"] {
 			if (name.startsWith(prefix)) { return prefix; }
@@ -588,34 +614,32 @@ class SourceMacroRules {
 		return "";
 	}
 
-	/* Whether `name` is in the GPU driver ABI's btrc_gpu_ namespace
-	 * (src/runtime/gpu/btrc_gpu_driver.h). It stays compiler-reserved: no
-	 * source may declare a name in it. A native binding's header may declare
-	 * a function in it, which is how Library.GPU and a test's fake driver
-	 * bind the driver front (NameValidator.trustedNativeBinding). Mangling
-	 * keeps every generated symbol out of it (TypeIdentity.safeBase).
-	 * SourceMacroRules.gpu_driver_name is the reference twin. */
+	/// Reports whether `name` lies in the `btrc_gpu_` GPU driver ABI namespace.
+	///
+	/// Mirrors `SourceMacroRules.gpu_driver_name`. User code may not declare
+	/// names in this prefix; native headers bind `btrc_gpu_driver.h` entries.
 	class bool gpuDriverName(string name) { return name.startsWith("btrc_gpu_"); }
 
-	/* A macro name may not take BTRC_ either: the emitted C defines
-	 * BTRC_INCLUDE_*, BTRC_RT_* and BTRC_FREESTANDING. */
+	/// Returns the macro-reserved prefix matching `name`, including `BTRC_`, or `""`.
 	class string macroReservedPrefix(string name) {
 		string prefix = SourceMacroRules.compilerReservedPrefix(name);
 		if (!prefix.isEmpty()) { return prefix; }
 		return name.startsWith("BTRC_") ? "BTRC_" : "";
 	}
 
-	/* The runtime's embedder hook: btrc_rt.h defines it only under
-	 * #ifndef, so a program may #define it first. */
+	/// Reports whether `name` is an allowed runtime embedder `#define` override.
 	class bool runtimeOverride(string name) { return name == "BTRC_RT_ARENA_BYTES"; }
 
+	/// Reports whether `name` is a btrc language keyword.
 	public bool keyword(string name) { return !self.vocabulary.keywordToken(name).isEmpty(); }
 
+	/// Reports whether `name` is reserved for C headers or compiler flags.
 	public bool foreign(string name) { return self.foreignNames.has(name); }
 
+	/// Reports whether `name` is a compiler-owned hosted C symbol.
 	public bool hosted(string name) { return self.hostedNames.has(name); }
 
-	/* The message refusing #define/#undef of `name`, or "". */
+	/// Returns the diagnostic rejecting `#define`/`#undef` of `name`, or `""` if permitted.
 	public string violation(string name, bool define) {
 		if (name == "defined" || self.predefinedNames.has(name)) { return f"'{name}' cannot be #define'd or #undef'd (C11 6.10.8p2)"; }
 		if (self.keyword(name)) { return f"'{name}' is a reserved word and cannot be used as a name"; }
@@ -635,15 +659,17 @@ class SourceMacroRules {
 		return "";
 	}
 
+	/// Returns the C11 6.10.3p2 diagnostic for an incompatible macro redefinition.
 	class string redefinitionMessage(string name) { return f"Macro '{name}' is redefined with a different replacement; #undef it first (C11 6.10.3p2)"; }
 
-	/* C11 6.10.3p2: the same kind, parameters and normalized replacement. */
+	/// Reports whether two macro definitions are identical under C11 6.10.3p2.
 	class bool sameDefinition(SourceMacroDefinition first, SourceMacroDefinition second) {
 		if (first.functionLike() != second.functionLike() || first.variadic() != second.variadic() || first.parametersValid() != second.parametersValid()) { return false; }
 		if (!SourceMacroRules.sameNames(first.parameterOrder(), second.parameterOrder()) || !SourceMacroRules.sameNames(first.invalidParameters(), second.invalidParameters())) { return false; }
 		return SourceMacroRules.normalizedReplacement(first.replacement()) == SourceMacroRules.normalizedReplacement(second.replacement());
 	}
 
+	/// Reports whether two string vectors contain the same names in the same order.
 	class bool sameNames(Vector<string> left, Vector<string> right) {
 		if (left.length != right.length) { return false; }
 		for (int index = 0; index < left.length; index++) {
@@ -652,7 +678,7 @@ class SourceMacroRules {
 		return true;
 	}
 
-	/* The end of the quoted literal that starts at `index`. */
+	/// Advances past the quoted string or character literal starting at `index`.
 	class int skipQuoted(string text, int index) {
 		char quote = text[index];
 		int cursor = index + 1;
@@ -669,7 +695,7 @@ class SourceMacroRules {
 		return length;
 	}
 
-	/* Every comment outside literals becomes one space. */
+	/// Replaces comments outside quoted literals in `text` with single spaces.
 	class string withoutComments(string text) {
 		StringBuilder pieces = StringBuilder();
 		int length = text.length;
@@ -695,10 +721,10 @@ class SourceMacroRules {
 		return pieces.toString();
 	}
 
+	/// Reports whether `value` is horizontal or vertical ASCII whitespace.
 	class bool space(char value) { return value == ' ' || value == '\t' || value == '\f' || value == '\v' || value == '\r' || value == '\n'; }
 
-	/* Comments become one space, whitespace runs outside literals one
-	 * space, and both ends are trimmed. */
+	/// Normalizes macro replacement text by collapsing comments and whitespace runs outside literals.
 	class string normalizedReplacement(string raw) {
 		string text = SourceMacroRules.withoutComments(raw);
 		StringBuilder pieces = StringBuilder();

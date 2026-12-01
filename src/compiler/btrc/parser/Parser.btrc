@@ -1,14 +1,7 @@
-/* Stage 2 — recursive-descent parser (fat-node AST).
- *
- * Builds Node trees whose canon() reproduces the Python parser's AST
- * (verified via tools.compiler_codegen.main verify-ast). Node positions come from
- * the same tokens the Python parser uses. Faithful port of the cohesive
- * src/compiler/python/parser/parser.py owner.
- *
- * FIELD-ASSIGN DOUBLE-EVAL: `node.field = self.parseX()` evaluates parseX()
- * TWICE under btrc's ARC field-assign keep. Every such site hoists to a local
- * first: `Node v = self.parseX(); node.field = v;`.
- */
+//! Stage 2 recursive-descent parser producing the fat-node AST.
+//!
+//! Mirrors `src/compiler/python/parser/parser.py` so canonical AST dumps and
+//! source positions match the reference compiler.
 
 import Library.Core.Text.Strings;
 
@@ -20,11 +13,13 @@ import ../lexer/Lexer.btrc;
 
 /* A typedef may name its record after the body. Keep its first contextual
  * refusal until that name is available. */
+/// Buffers the first contextual error inside a `struct`/`union` body until its name is known.
 class RecordParseContext {
 	public string keyword;
 	public string diagnostic = "";
 	public Token? token = null;
 
+	/// Creates a record parse context for `keyword` (`struct` or `union`).
 	public RecordParseContext(string keyword) { self.keyword = keyword; }
 }
 
@@ -42,6 +37,7 @@ const int EXPRESSION_FRAME_LIST = 10;
 const int EXPRESSION_FRAME_INDEX = 11;
 const int EXPRESSION_FRAME_LAMBDA = 12;
 
+/// Represents one pending operator or postfix frame on the iterative expression stack.
 class ExpressionFrame {
 	public int kind;
 	public Node? node;
@@ -50,6 +46,7 @@ class ExpressionFrame {
 	public int precedence;
 	public Node? second = null;
 
+	/// Creates an expression stack frame with kind, operand node, token, operator text, and precedence.
 	public ExpressionFrame(int kind, Node? node, Token? token, string text, int precedence) {
 		self.kind = kind;
 		self.node = node;
@@ -59,6 +56,7 @@ class ExpressionFrame {
 	}
 }
 
+/// Hand-written recursive-descent parser for btrc source token streams.
 class Parser {
 	public Vector<Token> tokens;
 	public int pos;
@@ -80,6 +78,7 @@ class Parser {
 	 * has claimed yet. */
 	private Vector<Node> annotatedGpuParams;
 
+	/// Creates a parser positioned at the start of `tokens` using `grammar`.
 	public Parser(Vector<Token> tokens, GrammarInfo grammar) {
 		self.tokens = tokens;
 		self.pos = 0;
@@ -94,6 +93,7 @@ class Parser {
 
 	/* Take the lexer's side list (Lexer.docComments()). A parse without it
 	 * yields a program with no documentation. */
+	/// Attaches side-channel `Lexer.docComments()` blocks to declarations during parsing.
 	public void documentWith(Vector<Token> blocks) {
 		for block in blocks {
 			Node comment = Node();
@@ -139,6 +139,7 @@ class Parser {
 
 	/* ---- Token helpers ---- */
 
+	/// Returns the token at `pos + offset`, clamping past the end to the final token.
 	public Token peekAt(int offset) {
 		int p = self.pos + offset;
 		if (p < self.tokens.length) {
@@ -147,12 +148,16 @@ class Parser {
 		return self.tokens.get(self.tokens.length - 1);  // EOF
 	}
 
+	/// Returns the current lookahead token without advancing.
 	public Token peek() { return self.peekAt(0); }
 
+	/// Reports whether the current token has type `ty`.
 	public bool check(string ty) { return self.peek().type == ty; }
 
+	/// Reports whether the parser has reached the `EOF` token.
 	public bool atEnd() { return self.peek().type == "EOF"; }
 
+	/// Consumes and returns the current token, rejecting unexpected preprocessor directives.
 	public Token advance() {
 		Token t = self.peek();
 		if (t.type == "PREPROCESSOR") {
@@ -165,6 +170,7 @@ class Parser {
 		return t;
 	}
 
+	/// Consumes a token of type `ty` or records an expected-token parse error.
 	public Token expect(string ty) {
 		Token tok = self.peek();
 		if (tok.type == ty) {
@@ -176,6 +182,7 @@ class Parser {
 	}
 
 	/* A grammar keyword sitting where a declarator name belongs. */
+	/// Reports whether token index `p` is a language keyword where an identifier is required.
 	public bool isReservedName(int p) {
 		if (p < 0 || p >= self.tokens.length) { return false; }
 		Token token = self.tokens.get(p);
@@ -186,12 +193,14 @@ class Parser {
 
 	/* C11 type specifiers btrc defers (C row 24). They lex as identifiers, so
 	 * each is refused where a type, name or expression would begin. */
+	/// Returns the refusal message for deferred C11 specifiers like `_Atomic`, or `""`.
 	public string deferredCSpecifierMessage(string spelling) {
 		if (spelling == "_Atomic") { return "C11 '_Atomic' is not supported; use btrc's Atomic<T> for atomic storage"; }
 		if (spelling == "_Complex") { return "C11 '_Complex' is not supported; btrc has no complex types"; }
 		return "";
 	}
 
+	/// Records a diagnostic if `token` is a deferred C11 specifier or misplaced `auto`.
 	public void refuseDeferredCSpecifier(Token token) {
 		if (token.type == "AUTO" && self.peekAt(1).type == "IDENT" && self.peekAt(2).type == "EQ") {
 			self.failAt("'auto' is C11's storage class, not type inference; write 'var x = ...' or give a type", token);
@@ -209,6 +218,7 @@ class Parser {
 	/* A directive anywhere but at an item start is out of place, whatever
 	 * the item's own error would say (B1). The name is the longest
 	 * identifier after `#` and spaces. */
+	/// Reports a misplaced preprocessor directive error at `directive`.
 	public void failDirectivePlacement(Token directive) {
 		if (self.failed) { return; }
 		string text = directive.value;
@@ -225,6 +235,7 @@ class Parser {
 		self.pos = self.tokens.length - 1;
 	}
 
+	/// Records an `Expected <expected>, got ...` parse error at `actual`.
 	public void failExpected(string expected, Token actual) {
 		if (self.failed) { return; }
 		if (!self.interpolation && self.peek().type == "PREPROCESSOR") {
@@ -241,6 +252,7 @@ class Parser {
 		self.pos = self.tokens.length - 1;
 	}
 
+	/// Records a formatted parse error `message` at `actual`'s source position.
 	public void failAt(string message, Token actual) {
 		if (self.failed) { return; }
 		if (!self.interpolation && self.peek().type == "PREPROCESSOR") {
@@ -252,6 +264,7 @@ class Parser {
 		self.pos = self.tokens.length - 1;
 	}
 
+	/// Consumes the current token if its type is `ty` and reports whether it matched.
 	public bool matchTok(string ty) {
 		if (self.peek().type == ty) {
 			self.advance();
@@ -261,6 +274,7 @@ class Parser {
 	}
 
 	/* expect a '>' — handles splitting '>>' and '>>=' tokens. */
+	/// Consumes `>`, splitting `>>` or `>>=` tokens when closing nested generic lists.
 	public Token expectGt() {
 		Token tok = self.peek();
 		if (tok.type == "GT") {
@@ -288,10 +302,12 @@ class Parser {
 		return tok;
 	}
 
+	/// Reports whether token type `t` is a built-in type or storage-specifier keyword.
 	public bool isTypeKeyword(string t) { return t == "VOID" || t == "INT" || t == "FLOAT" || t == "DOUBLE" || t == "CHAR" || t == "SHORT" || t == "LONG" || t == "UNSIGNED" || t == "SIGNED" || t == "STRING" || t == "BOOL" || t == "STRUCT" || t == "ENUM" || t == "UNION" || t == "CONST" || t == "STATIC" || t == "EXTERN" || t == "VOLATILE" || t == "AUTO" || t == "REGISTER"; }
 
 	/* ---- Top level ---- */
 
+	/// Parses the full token stream into a `Program` AST node with bound doc comments.
 	public Node parseProgram() {
 		Node prog = Node();
 		prog.kind = NK_PROGRAM;
@@ -320,6 +336,7 @@ class Parser {
 	}
 
 	/* One top-level item; a declaration contributes one node per declarator. */
+	/// Parses one top-level declaration and appends its resulting AST node(s) to `declarations`.
 	public void parseTopLevelItemInto(Vector<Node> declarations) {
 		Token tok = self.peek();
 
@@ -417,6 +434,7 @@ class Parser {
 
 	/* ---- Import declaration ---- */
 
+	/// Parses an `import` declaration.
 	public Node parseImportDecl() {
 		Token tok = self.expect("IMPORT");
 		Node spec = self.parseImportSpec();
@@ -429,6 +447,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses a relative path, `Library.*`, package, or legacy `std.*` import specifier.
 	public Node parseImportSpec() {
 		if (self.check("PATH_SPEC")) {
 			Node n = Node();
@@ -470,6 +489,7 @@ class Parser {
 		return name;
 	}
 
+	/// Parses the module and symbol list following `std.` in a legacy import.
 	public Node parseStdSpec() {
 		if (self.check("STAR")) {
 			self.advance();
@@ -498,6 +518,7 @@ class Parser {
 
 	/* ---- Class declaration ---- */
 
+	/// Parses a `class` or `abstract class` declaration and its member list.
 	public Node parseClassDecl(bool isAbstract) {
 		if (isAbstract) {
 			self.expect("ABSTRACT");
@@ -539,6 +560,7 @@ class Parser {
 	}
 
 	/* One class member declaration; a field declaration adds one per declarator. */
+	/// Parses one class member (field, method, constructor, property, or inline record) into `members`.
 	public void parseClassMemberInto(Vector<Node> members, bool allowAbstract) {
 		Token tok = self.peek();
 		if (self.startsRecordBody()) {
@@ -651,6 +673,7 @@ class Parser {
 
 	/* `public int x, y;` declares one field per declarator, each with its own
 	 * initializer; the access specifier is copied to every one. */
+	/// Parses one or more comma-separated class field declarators into `members`.
 	public void parseFieldDeclsInto(Vector<Node> members, string access, Node typeExpr, Token nameTok, Token tok, Node specifier) {
 		int first = members.length;
 		self.parseDeclarators(members, typeExpr, nameTok, tok, specifier, true, true);
@@ -664,6 +687,7 @@ class Parser {
 		}
 	}
 
+	/// Parses the parameter list and body of a class method after its name.
 	public Node parseMethodRest(string access, Node returnType, string name, Node? gpu, bool isRealtime, int line, int col, int nameLine, int nameCol, bool isAbstract, bool isOverride, bool keepReturn) {
 		Node n = Node();
 		n.kind = NK_METHOD_DECL;
@@ -697,6 +721,7 @@ class Parser {
 		return n;
 	}
 
+	/// Reports whether the current `{` begins a property accessor block (`get`/`set`).
 	public bool isPropertyStart() {
 		int save = self.pos;
 		self.pos = self.pos + 1;
@@ -706,6 +731,7 @@ class Parser {
 		return result;
 	}
 
+	/// Parses a class property declaration with `get` and/or `set` accessors.
 	public Node parseProperty(string access, Node typeExpr, string name, int line, int col, int nameLine, int nameCol) {
 		self.expect("LBRACE");
 		Node n = Node();
@@ -757,6 +783,7 @@ class Parser {
 
 	/* `struct S { ... }`, `union U { ... }`, either with objects declared after
 	 * its body, or a tag forward. The `;` after a body is optional. */
+	/// Parses a `struct` or `union` declaration and any trailing variable declarators.
 	public void parseStructDeclsInto(Vector<Node> declarations) {
 		Token tok = self.advance();
 		Node n = Node();
@@ -809,6 +836,7 @@ class Parser {
 	}
 
 	/* Whether a declarator list follows a record body's closing brace. */
+	/// Reports whether a variable declarator list immediately follows a record body's `}`.
 	public bool startsRecordDeclarators() {
 		int offset = 0;
 		while (self.peekAt(offset).type == "STAR") { offset++; }
@@ -819,6 +847,7 @@ class Parser {
 		return offset == 0 && self.check("LPAREN") && self.peekAt(1).type == "STAR";
 	}
 
+	/// Records the first deferred diagnostic inside a record body onto `context`.
 	public void deferRecordError(RecordParseContext context, string message, Token token) {
 		if (context.diagnostic == "") {
 			context.diagnostic = message;
@@ -826,6 +855,7 @@ class Parser {
 		}
 	}
 
+	/// Flushes any deferred record diagnostic in `context` once `name` is known.
 	public void finishRecordMembers(RecordParseContext context, string name) {
 		Token? token = context.token;
 		if (token == null) { return; }
@@ -834,9 +864,11 @@ class Parser {
 		self.failAt(message, token);
 	}
 
+	/// Reports whether lookahead begins an inline `struct` or `union` body.
 	public bool startsRecordBody() { return (self.check("STRUCT") || self.check("UNION")) && (self.peekAt(1).type == "LBRACE" || (self.peekAt(1).type == "IDENT" && self.peekAt(2).type == "LBRACE")); }
 
 	/* Inline anonymous records retain their own member lists and have no tag. */
+	/// Parses fields and anonymous nested records inside a `struct` or `union` body.
 	public void parseRecordMembersInto(Vector<Node> fields, bool isUnion, RecordParseContext context) {
 		self.expect("LBRACE");
 		while (!self.check("RBRACE") && !self.atEnd()) {
@@ -869,6 +901,7 @@ class Parser {
 		self.expect("RBRACE");
 	}
 
+	/// Parses an anonymous nested `struct` or `union` member.
 	public Node parseAnonymousMember(RecordParseContext context) {
 		Token keyword = self.advance();
 		if (self.check("IDENT")) {
@@ -902,6 +935,7 @@ class Parser {
 	 * `start` is the member's first token and `annotation` its last mark, which
 	 * is read only when a flag is set: the marks belong to named fields, so an
 	 * unnamed member or bit-field that carries one is refused at the mark. */
+	/// Parses one field declaration line (possibly multiple declarators or bit-fields) into `fields`.
 	public Node? parseStructFieldsInto(Vector<Node> fields, bool isUnion, RecordParseContext context, Token start, Token annotation, bool isPosition, bool isFlat) {
 		Node ftype = self.parseType();
 		if ((isPosition || isFlat) && (self.check("SEMICOLON") || self.check("COLON"))) {
@@ -948,6 +982,7 @@ class Parser {
 	 * per declarator. An untagged record takes its first plain declarator's name as
 	 * its tag, and a plain declarator equal to the tag is dropped: it would
 	 * only repeat the record's own name. */
+	/// Parses a `typedef struct/union/enum { ... } Alias;` declaration into `declarations`.
 	public void parseTypedefRecordInto(Vector<Node> declarations, Token typedefTok) {
 		Token keywordTok = self.advance();
 		Node record = Node();
@@ -1018,6 +1053,7 @@ class Parser {
 
 	/* ---- Interface declaration ---- */
 
+	/// Parses an `interface` declaration and its method signatures.
 	public Node parseInterfaceDecl() {
 		Token tok = self.expect("INTERFACE");
 		Token nameTok = self.expect("IDENT");
@@ -1046,6 +1082,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses one method signature inside an `interface` body.
 	public Node parseMethodSig() {
 		bool sigKeep = false;
 		if (self.check("KEEP")) {
@@ -1073,6 +1110,7 @@ class Parser {
 
 	/* ---- Enum declaration ---- */
 
+	/// Parses a C-style `enum` declaration.
 	public Node parseEnumDecl() {
 		Token tok = self.expect("ENUM");
 		Node n = Node();
@@ -1093,6 +1131,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses comma-separated enum constants inside `{ ... }` into `values`.
 	public void parseEnumValuesInto(Vector<Node> values) {
 		self.expect("LBRACE");
 		while (!self.check("RBRACE") && !self.atEnd()) {
@@ -1105,6 +1144,7 @@ class Parser {
 		self.expect("RBRACE");
 	}
 
+	/// Parses one `enum` constant with its optional initializer expression.
 	public Node parseEnumValue() {
 		Token vnameTok = self.expect("IDENT");
 		Node ev = Node();
@@ -1119,6 +1159,7 @@ class Parser {
 		return ev;
 	}
 
+	/// Parses an algebraic `enum class` declaration and its variants.
 	public Node parseRichEnumDecl() {
 		Token tok = self.expect("ENUM");
 		self.expect("CLASS");
@@ -1143,6 +1184,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses one variant of an `enum class` with its optional payload fields.
 	public Node parseRichEnumVariant() {
 		Token vnameTok = self.expect("IDENT");
 		Node v = Node();
@@ -1163,6 +1205,7 @@ class Parser {
 	/* ---- Typedef declaration ---- */
 
 	/* `typedef int A, *B;` declares one alias per declarator, `*` bound to each. */
+	/// Parses a `typedef` declaration, emitting one alias node per declarator.
 	public void parseTypedefDeclsInto(Vector<Node> declarations) {
 		Token tok = self.expect("TYPEDEF");
 		if ((self.check("STRUCT") || self.check("UNION") || self.check("ENUM")) && (self.peekAt(1).type == "LBRACE" || (self.peekAt(1).type == "IDENT" && self.peekAt(2).type == "LBRACE"))) {
@@ -1204,6 +1247,7 @@ class Parser {
 		}
 	}
 
+	/// Consumes a single `PREPROCESSOR` token into a `PreprocessorDecl` node.
 	public Node parsePreprocessor() {
 		/* The one consumer of a directive token: advance() refuses it (B1). */
 		Token tok = self.peek();
@@ -1216,6 +1260,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses a top-level function declaration/definition or global variable declaration(s).
 	public void parseFunctionOrVarDeclInto(Vector<Node> declarations, Node? gpu, bool isRealtime, bool keepReturn) {
 		Token start = self.peek();
 		bool isGpu = gpu != null;
@@ -1290,6 +1335,7 @@ class Parser {
 
 	/* ---- Types ---- */
 
+	/// Reports whether `tok` can begin a type expression or `var` declaration.
 	public bool isTypeStartTok(Token tok) {
 		if (tok.type == "VAR") { return true; }
 		if (self.isTypeKeyword(tok.type)) { return true; }
@@ -1298,18 +1344,23 @@ class Parser {
 		return false;
 	}
 
+	/// Returns the token type at index `p`, or `"EOF"` when out of bounds.
 	public string tokenTypeAt(int p) {
 		if (p < 0 || p >= self.tokens.length) { return "EOF"; }
 		return self.tokens.get(p).type;
 	}
 
+	/// Reports whether token type `tt` is a C type qualifier or storage specifier.
 	public bool isTypeQualifier(string tt) { return tt == "CONST" || tt == "STATIC" || tt == "EXTERN" || tt == "VOLATILE" || tt == "AUTO" || tt == "REGISTER"; }
 
+	/// Reports whether token type `tt` is a single-token type base or identifier.
 	public bool isSimpleTypeBase(string tt) { return tt == "VOID" || tt == "INT" || tt == "FLOAT" || tt == "DOUBLE" || tt == "CHAR" || tt == "BOOL" || tt == "STRING" || tt == "IDENT"; }
 
+	/// Reports whether token type `tt` can validly follow a `<...>` generic argument list.
 	public bool isGenericFollow(string tt) { return tt == "IDENT" || tt == "STAR" || tt == "LPAREN" || tt == "RPAREN" || tt == "LBRACKET" || tt == "RBRACKET" || tt == "COMMA" || tt == "GT" || tt == "GT_GT" || tt == "SEMICOLON" || tt == "LBRACE" || tt == "EQ" || tt == "QUESTION" || tt == "FUNCTION" || tt == "EOF"; }
 
 	/* Return the position after a balanced <...> group, or -1. */
+	/// Scans a balanced `<...>` generic group starting at `p`, returning the end index or `-1`.
 	public int scanAngleGroup(int p) {
 		if (self.tokenTypeAt(p) != "LT") { return -1; }
 		int depth = 1;
@@ -1331,12 +1382,14 @@ class Parser {
 		return -1;
 	}
 
+	/// Reports whether `<` at index `p` starts a generic argument list rather than `<` comparison.
 	public bool isGenericStartAt(int p) {
 		int end = self.scanAngleGroup(p);
 		return end >= 0 && self.isGenericFollow(self.tokenTypeAt(end));
 	}
 
 	/* Return the position after a C-compatible integer base, or -1. */
+	/// Scans a multi-word C integer type base starting at `p`, returning the end index or `-1`.
 	public int scanIntegerBase(int p) {
 		string tt = self.tokenTypeAt(p);
 		if (tt == "UNSIGNED" || tt == "SIGNED") {
@@ -1371,6 +1424,7 @@ class Parser {
 		return -1;
 	}
 
+	/// Scans a parenthesized tuple type `(T1, T2, ...)` starting at `p`, or returns `-1`.
 	public int scanTupleType(int p) {
 		if (self.tokenTypeAt(p) != "LPAREN") { return -1; }
 		self.inspectGroup(p);
@@ -1386,6 +1440,7 @@ class Parser {
 	}
 
 	/* Non-mutating recognizer shared by declarations, casts, and lambdas. */
+	/// Non-mutating lookahead returning the token index after a `TypeExpr` at `p`, or `-1`.
 	public int scanTypeEnd(int p) {
 		while (self.isTypeQualifier(self.tokenTypeAt(p))) { p = p + 1; }
 
@@ -1416,6 +1471,7 @@ class Parser {
 		return p;
 	}
 
+	/// Parses a `TypeExpr` including qualifiers, base, generic args, pointers, arrays, and `?`.
 	public Node parseType() {
 		Token tok = self.peek();
 		self.refuseDeferredCSpecifier(tok);
@@ -1567,26 +1623,17 @@ class Parser {
 
 	/* A type, or an integer: a TypeExpr whose base is the literal's decimal
 	 * text, so `0x40` and `64` name the same argument. */
-	private bool isGenericExprInfix(string tt) {
-		return tt == "PLUS" || tt == "MINUS" || tt == "SLASH" || tt == "PERCENT"
-			|| tt == "AMP" || tt == "PIPE" || tt == "CARET" || tt == "LT_LT"
-			|| tt == "EQ_EQ" || tt == "BANG_EQ" || tt == "AMP_AMP" || tt == "PIPE_PIPE" || tt == "LT_EQ";
-	}
+	private bool isGenericExprInfix(string tt) { return tt == "PLUS" || tt == "MINUS" || tt == "SLASH" || tt == "PERCENT" || tt == "AMP" || tt == "PIPE" || tt == "CARET" || tt == "LT_LT" || tt == "EQ_EQ" || tt == "BANG_EQ" || tt == "AMP_AMP" || tt == "PIPE_PIPE" || tt == "LT_EQ"; }
 
-	private bool isGenericExprStarRhs(string tt) {
-		return tt == "IDENT" || tt == "INT_LIT" || tt == "CHAR_LIT" || tt == "TRUE" || tt == "FALSE"
-			|| tt == "LPAREN" || tt == "MINUS" || tt == "PLUS" || tt == "TILDE" || tt == "BANG" || tt == "SIZEOF";
-	}
+	private bool isGenericExprStarRhs(string tt) { return tt == "IDENT" || tt == "INT_LIT" || tt == "CHAR_LIT" || tt == "TRUE" || tt == "FALSE" || tt == "LPAREN" || tt == "MINUS" || tt == "PLUS" || tt == "TILDE" || tt == "BANG" || tt == "SIZEOF"; }
 
 	private bool isGenericConstExprStart() {
 		string tt = self.peek().type;
 		string nt = self.peekAt(1).type;
 		if (tt == "INT_LIT") {
-			return self.isGenericExprInfix(nt) || nt == "QUESTION"
-				|| (nt == "STAR" && self.isGenericExprStarRhs(self.peekAt(2).type));
+			return self.isGenericExprInfix(nt) || nt == "QUESTION" || (nt == "STAR" && self.isGenericExprStarRhs(self.peekAt(2).type));
 		}
-		if (tt == "CHAR_LIT" || tt == "TRUE" || tt == "FALSE" || tt == "SIZEOF"
-			|| tt == "MINUS" || tt == "PLUS" || tt == "TILDE" || tt == "BANG") {
+		if (tt == "CHAR_LIT" || tt == "TRUE" || tt == "FALSE" || tt == "SIZEOF" || tt == "MINUS" || tt == "PLUS" || tt == "TILDE" || tt == "BANG") {
 			return true;
 		}
 		if (tt == "LPAREN" && !self.isTupleTypeStart()) { return true; }
@@ -1619,6 +1666,7 @@ class Parser {
 		self.expectGt();
 	}
 
+	/// Parses one generic type or constant-expression argument inside `<...>`.
 	public Node parseGenericArg() {
 		Token startTok = self.peek();
 		if (self.isGenericConstExprStart()) {
@@ -1649,10 +1697,13 @@ class Parser {
 		return argument;
 	}
 
+	/// Reports whether the current token starts a tuple type.
 	public bool isTupleTypeStart() { return self.scanTupleType(self.pos) >= 0; }
 
+	/// Reports whether the current `<` starts a generic argument list.
 	public bool isGenericStart() { return self.isGenericStartAt(self.pos); }
 
+	/// Parses C-style `[size]` array extents following a declarator name onto `typeExpr`.
 	public void parseDeclaratorArraySuffix(Node typeExpr) {
 		if (!self.check("LBRACKET")) { return; }
 		if (typeExpr.isArray) {
@@ -1679,6 +1730,7 @@ class Parser {
 	/* Parse a declarator after its specifier: a name with an optional array
 	 * suffix, or a named function-pointer declarator. The declarator returns
 	 * as a Param node holding its name, name position and type. */
+	/// Parses a named identifier declarator or function-pointer declarator as a `Param` node.
 	public Node parseDeclaratorName(Node typeExpr) {
 		if (self.isFunctionPointerDeclarator(self.pos)) {
 			return self.parseFunctionPointerDeclarator(typeExpr, 1);
@@ -1698,11 +1750,14 @@ class Parser {
 
 	/* ---- Function-pointer declarators (C row 7) ---- */
 
+	/// Returns the diagnostic requiring a `typedef` when returning a function pointer.
 	class string functionPointerReturnMessage() { return "A function returning a function pointer needs a typedef: write 'typedef R (*Name)(...);' and return 'Name'"; }
 
+	/// Reports whether tokens at `p` begin a `(*...)` function-pointer declarator.
 	public bool isFunctionPointerDeclarator(int p) { return self.tokenTypeAt(p) == "LPAREN" && self.tokenTypeAt(p + 1) == "STAR"; }
 
 	/* Return the position after the balanced bracket group at p, or -1. */
+	/// Scans a balanced `(...)`, `[...]`, or `{...}` group starting at `p`, returning the end index or `-1`.
 	public int scanGroup(int p) {
 		int depth = 0;
 		while (p < self.tokens.length) {
@@ -1725,6 +1780,7 @@ class Parser {
 	 * sizeof). The shapes refused with a targeted diagnostic, a function
 	 * returning a function pointer (`(*get(void))(int)`), scan too, so the
 	 * parser reaches the refusal. */
+	/// Scans a named or abstract function-pointer declarator at `p`, returning its end index or `-1`.
 	public int scanFunctionPointerDeclarator(int p, bool named) {
 		if (!self.isFunctionPointerDeclarator(p)) { return -1; }
 		p = p + 1;
@@ -1741,6 +1797,7 @@ class Parser {
 
 	/* Scan a cast or sizeof type: a type expression, optionally followed by
 	 * an abstract function-pointer declarator. */
+	/// Scans a cast or `sizeof` type expression with optional abstract function-pointer suffix.
 	public int scanAbstractType(int p) {
 		int typeEnd = self.scanTypeEnd(p);
 		if (typeEnd >= 0 && self.isFunctionPointerDeclarator(typeEnd)) {
@@ -1749,6 +1806,7 @@ class Parser {
 		return typeEnd;
 	}
 
+	/// Parses a cast or `sizeof` type expression, including abstract function pointers.
 	public Node parseAbstractType() {
 		Node typeExpr = self.parseType();
 		if (self.isFunctionPointerDeclarator(self.pos)) {
@@ -1768,6 +1826,7 @@ class Parser {
 	 * qualified function pointer are refused: a typedef spells both, and a
 	 * typedef passes arraySuffix false because its alias cannot name an
 	 * array. */
+	/// Parses a `(*name)(params)` function-pointer declarator into a `Param` node.
 	public Node parseFunctionPointerDeclarator(Node result, int nameMode, bool arraySuffix = true) {
 		Node declarator = Node();
 		declarator.kind = NK_PARAM;
@@ -1823,6 +1882,7 @@ class Parser {
 
 	/* Parse a pointee's parameter-type list into the pointer type's generic
 	 * arguments; parameter names are documentation only. */
+	/// Parses a function pointer's parameter-type list into `functionType`'s generic args.
 	public void parseFunctionPointerParams(Node functionType) {
 		self.expect("LPAREN");
 		if (self.check("VOID") && self.peekAt(1).type == "RPAREN") { self.advance(); }
@@ -1860,6 +1920,7 @@ class Parser {
 	}
 
 	/* A void parameter type; `void (*f)(...)` is a function pointer's result. */
+	/// Reports whether `typeExpr` is bare unqualified `void`.
 	class bool isPlainVoid(Node typeExpr) { return typeExpr.base == "void" && typeExpr.pointerDepth == 0 && typeExpr.genericArgs().length == 0; }
 
 	/* Decide a statement `T (*name)(...)` per D20. The rule is syntactic,
@@ -1869,6 +1930,7 @@ class Parser {
 	 * A bare identifier head with `;` or another declarator after it
 	 * declares only when the parenthesized list is unmistakably a
 	 * parameter-type list; otherwise the statement is an expression. */
+	/// Decides syntactically whether `T (*name)(...)` is a declaration rather than an expression.
 	public bool isFunctionPointerDeclaration(int declarator) {
 		int end = self.scanFunctionPointerDeclarator(declarator, true);
 		if (end < 0) { return false; }
@@ -1880,6 +1942,7 @@ class Parser {
 
 	/* Whether start..end is an identifier with only `*`/`?` after it, a type
 	 * spelling that an expression could also have. */
+	/// Reports whether `start..end` is a bare identifier with only `*`/`?` suffixes.
 	public bool isBareTypeName(int start, int end) {
 		if (self.tokenTypeAt(start) != "IDENT") { return false; }
 		int p = start + 1;
@@ -1895,6 +1958,7 @@ class Parser {
 	 * or a list with an element an expression cannot spell (a built-in or
 	 * qualified type, generic arguments, or an identifier followed by a
 	 * name). */
+	/// Reports whether the parenthesized list at `p` is unmistakably a parameter-type list.
 	public bool isParameterTypeList(int p) {
 		if (self.tokenTypeAt(p + 1) == "VOID" && self.tokenTypeAt(p + 2) == "RPAREN") { return true; }
 		p = p + 1;
@@ -1910,6 +1974,7 @@ class Parser {
 	}
 
 	/* Return the position of the `,` or `)` that ends a list element. */
+	/// Returns the index of the `,` or `)` ending a parenthesized list element starting at `p`.
 	public int scanListElementEnd(int p) {
 		while (self.tokenTypeAt(p) != "COMMA" && self.tokenTypeAt(p) != "RPAREN" && self.tokenTypeAt(p) != "EOF") {
 			string tt = self.tokenTypeAt(p);
@@ -1933,6 +1998,7 @@ class Parser {
 	 * function-pointer declarator, and initializer to a deep copy of the
 	 * specifier (C11 6.7.6, PLAN.md D20), so `int *p, v;` makes `v` an `int`
 	 * and `int v, (*f)(int);` makes `f` a `CFunction<int, int>`. */
+	/// Parses one or more comma-separated declarators sharing declaration `specifier` into `into`.
 	public void parseDeclarators(Vector<Node> into, Node typeExpr, Token nameTok, Token start, Node specifier, bool initializers, bool arraySuffixes) {
 		Node first = Node();
 		first.kind = NK_VAR_DECL_STMT;
@@ -1990,6 +2056,7 @@ class Parser {
 	/* The type every declarator of a declaration starts from: the type as
 	 * parsed before its first declarator, without the `*`s that bind to that
 	 * declarator. A copy, so the first declarator may reshape its own. */
+	/// Extracts the shared declaration specifier from a first declarator's `TypeExpr`.
 	class Node declaratorSpecifier(Node typeExpr) {
 		Node specifier = Parser.copyTypeShape(typeExpr, false);
 		specifier.pointerDepth = 0;
@@ -1999,14 +2066,17 @@ class Parser {
 	}
 
 	/* A declarator's name as a token, for the declarator-list owner. */
+	/// Synthesizes an `IDENT` token from a parsed declarator node's name and position.
 	class Token declaratorNameToken(Node declarator) { return Token("IDENT", declarator.name, declarator.nameLine, declarator.nameCol); }
 
 	/* A deep copy of a declaration specifier (TypeExpr) for one more declarator. */
+	/// Deep-copies a `TypeExpr` declaration specifier for a subsequent declarator.
 	class Node copySpecifier(Node source) { return Parser.copyTypeShape(source, true); }
 
 	/* A deep copy of a TypeExpr; without `withArraySize` the copy has no array
 	 * extents, as a fresh node has none. Inner extents are copied only when
 	 * written, so a reader's shared empty list is never stored. */
+	/// Deep-copies a `TypeExpr`, optionally including its fixed array extents.
 	class Node copyTypeShape(Node source, bool withArraySize) {
 		Node duplicate = Node();
 		duplicate.kind = NK_TYPE_EXPR;
@@ -2039,6 +2109,7 @@ class Parser {
 	}
 
 	/* A later declarator's name; a keyword there is the reserved-word refusal. */
+	/// Consumes a declarator identifier name, issuing the reserved-word refusal on keywords.
 	public Token expectDeclaratorName() {
 		Token tok = self.peek();
 		if (tok.type == "IDENT" || self.isReservedName(self.pos)) { return self.expect("IDENT"); }
@@ -2047,14 +2118,18 @@ class Parser {
 	}
 
 	/* `var` infers one variable's type from its one initializer. */
+	/// Records an error when a `var` declaration attempts comma-separated declarators.
 	public void refuseVarDeclarators() {
 		if (self.check("COMMA")) { self.failAt(Parser.varDeclaratorsMessage(), self.peek()); }
 	}
 
+	/// Returns the diagnostic forbidding multiple declarators on a nullable declaration.
 	class string nullableDeclaratorsMessage() { return "A nullable declaration declares one variable: write one declaration per nullable variable"; }
 
+	/// Returns the diagnostic forbidding multiple declarators on a `var` declaration.
 	class string varDeclaratorsMessage() { return "'var' declares one variable: write one 'var' declaration per variable"; }
 
+	/// Returns the diagnostic forbidding a function declarator alongside other declarators.
 	class string functionBesideDeclaratorsMessage(string name) { return f"Function '{name}' must be declared on its own, not beside other declarators"; }
 
 	/* ---- Parameters ---- */
@@ -2062,6 +2137,7 @@ class Parser {
 	/* `(void)` is C's spelling of an empty list. Only a body-less function
      * prototype may omit parameter names (C11 6.9.1p5): its caller passes
      * allowUnnamed and refuses a body that follows an unnamed parameter. */
+	/// Parses a comma-separated function or method parameter list.
 	public Vector<Node> parseParamList(bool allowUnnamed = false) {
 		Vector<Node> params = [];
 		if (self.check("RPAREN")) { return params; }
@@ -2082,6 +2158,7 @@ class Parser {
 	 * stage words and `workgroup` are contextual: identifiers everywhere else.
 	 * After `compute`, `(` opens the workgroup clause only before
 	 * `workgroup =`; any other `(` starts the return type. */
+	/// Parses a `@gpu compute/vertex/pixel` annotation and optional compute workgroup clause.
 	public Node? parseGpuStage() {
 		if (!self.check("AT_GPU")) { return null; }
 		Token at = self.advance();
@@ -2118,17 +2195,23 @@ class Parser {
 		return stage;
 	}
 
+	/// Returns the diagnostic requiring a stage keyword after `@gpu`.
 	class string gpuStageRequiredMessage() { return "'@gpu' requires a stage: write '@gpu compute', '@gpu vertex' or '@gpu pixel'"; }
 
+	/// Returns the diagnostic requiring one to three positive integer workgroup extents.
 	class string gpuWorkgroupExtentsMessage() { return "'@gpu compute' workgroup must have one to three positive integer constants"; }
 
+	/// Returns the diagnostic restricting `@position` and `@flat` to struct fields.
 	class string fieldAnnotationPlacementMessage(string annotation) { return f"'{annotation}' is only allowed on a struct field"; }
 
+	/// Returns the diagnostic restricting `@specialize` to GPU entry-point parameters.
 	class string specializePlacementMessage() { return "'@specialize' is only allowed on a scalar or enum parameter of a GPU entry point"; }
 
+	/// Returns the diagnostic restricting `@vertex_input` to `@gpu vertex` parameters.
 	class string vertexInputPlacementMessage() { return "'@vertex_input' is only allowed on a parameter of a '@gpu vertex' function"; }
 
 	/* `@position` and `@flat` outside a struct field. */
+	/// Records an error if `@position` or `@flat` appears outside a struct field.
 	public void refuseFieldAnnotation() {
 		Token tok = self.peek();
 		if (tok.type == "AT_POSITION" || tok.type == "AT_FLAT") {
@@ -2138,6 +2221,7 @@ class Parser {
 
 	/* `@vertex_input` belongs to a parameter of a `@gpu vertex` function or
 	 * method: its own list claims the parameters it annotates. */
+	/// Validates `@vertex_input` and `@specialize` parameters against the enclosing `gpu` stage.
 	public void claimGpuParameters(Vector<Node> params, Node? gpu) {
 		bool vertexStage = gpu != null && gpu.kind_ == "vertex";
 		for param in params {
@@ -2172,6 +2256,7 @@ class Parser {
 		}
 	}
 
+	/// Parses one parameter with optional annotations, `keep`, type, name, and default value.
 	public Node parseParam(bool allowUnnamed = false) {
 		Token tok = self.peek();
 		self.refuseFieldAnnotation();
@@ -2241,8 +2326,10 @@ class Parser {
 		return p;
 	}
 
+	/// Returns the diagnostic forbidding unnamed parameters in function definitions.
 	class string unnamedParameterMessage() { return "Parameter name required: only a function prototype without a body may omit it"; }
 
+	/// Records an error if any parameter in `params` lacks a name on a function definition.
 	public void refuseUnnamedDefinition(Vector<Node> params) {
 		for param in params {
 			if (param.name.isEmpty()) {
@@ -2254,6 +2341,7 @@ class Parser {
 
 	/* ---- Statements ---- */
 
+	/// Parses a brace-delimited `{ ... }` block statement.
 	public Node parseBlock() {
 		Token lb = self.expect("LBRACE");
 		Node blk = Node();
@@ -2270,6 +2358,7 @@ class Parser {
 	}
 
 	/* One block item; a declaration splices one statement per declarator. */
+	/// Parses one statement or variable declaration inside a block into `statements`.
 	public void parseBlockItemInto(Vector<Node> statements) {
 		if (self.peekAt(1).type != "COLON" && self.isVarDeclStart()) {
 			self.parseVarDeclStmtsInto(statements);
@@ -2286,6 +2375,7 @@ class Parser {
 	 * positioned at the `;`. A declaration is not a statement in C (C11 6.8),
 	 * so it is refused as a body. for-in, parallel for, try/catch/finally and
 	 * switch keep requiring braces through parseBlock. */
+	/// Parses a braced block or single non-declaration statement as a control-flow body.
 	public Node parseBody() {
 		Token tok = self.peek();
 		if (tok.type == "LBRACE") { return self.parseBlock(); }
@@ -2311,6 +2401,7 @@ class Parser {
 		return blk;
 	}
 
+	/// Parses a single statement (control flow, jump, block, label, or expression statement).
 	public Node parseStatement() {
 		Token tok = self.peek();
 		self.refuseFieldAnnotation();
@@ -2410,6 +2501,7 @@ class Parser {
 		return self.parseExprStmt();
 	}
 
+	/// Parses a `return` statement with an optional return expression.
 	public Node parseReturnStmt() {
 		Token tok = self.expect("RETURN");
 		Node r = Node();
@@ -2424,6 +2516,7 @@ class Parser {
 		return r;
 	}
 
+	/// Parses an expression statement terminated by `;`.
 	public Node parseExprStmt() {
 		Token tok = self.peek();
 		Node e = self.parseExpression();
@@ -2436,6 +2529,7 @@ class Parser {
 		return es;
 	}
 
+	/// Parses a `throw` statement.
 	public Node parseThrow() {
 		Token tok = self.expect("THROW");
 		Node e = self.parseExpression();
@@ -2450,11 +2544,13 @@ class Parser {
 
 	/* ---- var-decl detection ---- */
 
+	/// Reports whether lookahead begins a local variable declaration.
 	public bool isVarDeclStart() {
 		if (self.check("VAR")) { return true; }
 		return self.lookaheadIsVarDecl();
 	}
 
+	/// Uses non-mutating type lookahead to distinguish declarations from expressions.
 	public bool lookaheadIsVarDecl() {
 		int typeEnd = self.scanTypeEnd(self.pos);
 		if (typeEnd < 0 || typeEnd >= self.tokens.length) {
@@ -2478,6 +2574,7 @@ class Parser {
 
 	/* A block-scope or C-for declaration up to its terminator, one
 	 * VarDeclStmt per declarator. */
+	/// Parses a local or `for`-header variable declaration into one or more `VarDeclStmt` nodes.
 	public void parseVarDeclStmtsInto(Vector<Node> statements) {
 		Token tok = self.peek();
 
@@ -2507,6 +2604,7 @@ class Parser {
 
 	/* ---- Control flow ---- */
 
+	/// Parses an `if` statement with optional `else if` and `else` branches.
 	public Node parseIfStmt() {
 		Token tok = self.expect("IF");
 		self.expect("LPAREN");
@@ -2537,6 +2635,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses a `while` loop statement.
 	public Node parseWhileStmt() {
 		Token tok = self.expect("WHILE");
 		self.expect("LPAREN");
@@ -2552,6 +2651,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses a `do { ... } while (...);` loop statement.
 	public Node parseDoWhileStmt() {
 		Token tok = self.expect("DO");
 		Node body = self.parseBody();
@@ -2569,6 +2669,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses either a C-style `for (init; cond; step)` or `for x in iterable` loop.
 	public Node parseForStmt() {
 		Token tok = self.expect("FOR");
 
@@ -2652,6 +2753,7 @@ class Parser {
 	 * more operands become a CommaExpr positioned at its first operand; one
 	 * operand stays a plain expression. The condition and every other
 	 * position keep `(a, b)` a tuple. */
+	/// Parses a C-style `for` initializer or step expression, allowing comma expressions.
 	public Node parseForHeaderExpression() {
 		Node first = self.parseExpression();
 		if (!self.check("COMMA")) { return first; }
@@ -2667,6 +2769,7 @@ class Parser {
 		return comma;
 	}
 
+	/// Parses a `parallel for` loop statement.
 	public Node parseParallelForStmt() {
 		Token tok = self.expect("PARALLEL");
 		self.expect("FOR");
@@ -2684,6 +2787,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses a `switch` statement and its `case`/`default` clauses.
 	public Node parseSwitchStmt() {
 		Token tok = self.expect("SWITCH");
 		self.expect("LPAREN");
@@ -2703,6 +2807,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses one `case` or `default` clause inside a `switch` statement.
 	public Node parseCaseClause() {
 		Token tok = self.peek();
 		Node n = Node();
@@ -2723,6 +2828,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses a `try`/`catch`/`finally` statement.
 	public Node parseTryCatch() {
 		Token tok = self.expect("TRY");
 		Node tryBlock = self.parseBlock();
@@ -2760,6 +2866,7 @@ class Parser {
 	 * an assignment, and last the construct that opened the operand resumes.
 	 * The tree is the one the reference parser's recursive descent builds. */
 
+	/// Parses an expression iteratively using an explicit operator-precedence frame stack.
 	public Node parseExpression() {
 		Vector<ExpressionFrame> frames = [ExpressionFrame(EXPRESSION_FRAME_ROOT, null, null, "", 0)];
 		Node value = self.parseOperand(frames);
@@ -2826,6 +2933,7 @@ class Parser {
 		return value;
 	}
 
+	/// Reports whether token type `t` is `=` or a compound assignment operator.
 	public bool isAssignOp(string t) { return t == "EQ" || t == "PLUS_EQ" || t == "MINUS_EQ" || t == "STAR_EQ" || t == "SLASH_EQ" || t == "PERCENT_EQ" || t == "AMP_EQ" || t == "PIPE_EQ" || t == "CARET_EQ" || t == "LT_LT_EQ" || t == "GT_GT_EQ"; }
 
 	private bool isPrefixOperator(string tt) { return tt == "BANG" || tt == "TILDE" || tt == "PLUS" || tt == "MINUS" || tt == "PLUS_PLUS" || tt == "MINUS_MINUS" || tt == "STAR" || tt == "AMP"; }
@@ -3035,6 +3143,7 @@ class Parser {
 		return assignment;
 	}
 
+	/// Constructs a `BinaryExpr` AST node for `left <op> right`.
 	public Node makeBinary(Node left, string op, Node right) {
 		Node n = Node();
 		n.kind = NK_BINARY_EXPR;
@@ -3089,8 +3198,10 @@ class Parser {
 
 	/* ---- Cast / sizeof ---- */
 
+	/// Reports whether token type `tt` can start the operand of a C-style cast.
 	public bool isCastFollow(string tt) { return tt == "IDENT" || tt == "INT_LIT" || tt == "FLOAT_LIT" || tt == "STRING_LIT" || tt == "CHAR_LIT" || tt == "FSTRING_LIT" || tt == "LPAREN" || tt == "SIZEOF" || tt == "STAR" || tt == "AMP" || tt == "BANG" || tt == "TILDE" || tt == "PLUS" || tt == "MINUS" || tt == "PLUS_PLUS" || tt == "MINUS_MINUS" || tt == "SELF" || tt == "TRUE" || tt == "FALSE" || tt == "NULL" || tt == "NEW" || tt == "SPAWN"; }
 
+	/// Reports whether `tt` can follow `(Ident)` as a cast without ambiguity with binary ops.
 	public bool isBareIdentCastFollow(string tt) {
 		if (tt == "PLUS" || tt == "MINUS" || tt == "STAR" || tt == "AMP") {
 			return false;
@@ -3098,6 +3209,7 @@ class Parser {
 		return self.isCastFollow(tt);
 	}
 
+	/// Reports whether the current `(` opens a C-style cast expression.
 	public bool isCast() {
 		int typeStart = self.pos + 1;
 		int typeEnd = self.scanAbstractType(typeStart);
@@ -3112,11 +3224,13 @@ class Parser {
 		return self.isCastFollow(follow);
 	}
 
+	/// Reports whether the tokens inside `sizeof(...)` parse as an abstract type.
 	public bool isSizeofType() {
 		int typeEnd = self.scanAbstractType(self.pos);
 		return typeEnd >= 0 && self.tokenTypeAt(typeEnd) == "RPAREN";
 	}
 
+	/// Parses `sizeof(Type)` or `sizeof(expr)`.
 	public Node parseSizeof() {
 		Token tok = self.expect("SIZEOF");
 		self.expect("LPAREN");
@@ -3135,6 +3249,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses the abstract type inside `sizeof(...)` into a `SizeofType` node.
 	public Node makeSizeofType() {
 		Node ty = self.parseAbstractType();
 		Node st = Node();
@@ -3143,6 +3258,7 @@ class Parser {
 		return st;
 	}
 
+	/// Parses the expression inside `sizeof(...)` into a `SizeofExpr` node.
 	public Node makeSizeofExprOp() {
 		Node e = self.parseExpression();
 		Node se = Node();
@@ -3179,6 +3295,7 @@ class Parser {
 		return self.expect("IDENT");
 	}
 
+	/// Parses a `.member` field, method, or tuple-index access postfix on `expr`.
 	public Node postfixDot(Node expr) {
 		self.advance();
 		string fieldName = "";
@@ -3203,6 +3320,7 @@ class Parser {
 
 	/* Whether a floating token is a plain `.N`, the spelling of a tuple
 	 * field: after `)` or `}` the lexer reads `.0` as one floating token. */
+	/// Reports whether a `FLOAT_LIT` token has the `.N` spelling of a tuple field access.
 	public bool tupleFieldToken(Token token) {
 		if (token.type != "FLOAT_LIT" || token.value.length < 2 || token.value[0] != '.') { return false; }
 		int index = 1;
@@ -3221,6 +3339,7 @@ class Parser {
 		self.failAt("Numeric literal '" + operand.raw + "' has no field '" + member + "'", at);
 	}
 
+	/// Parses a `.N` tuple-field token directly following `)` or `}` on `expr`.
 	public Node postfixTupleField(Node expr) {
 		Token field = self.advance();
 		self.refuseNumericMember(expr, field.value.substring(1, field.value.length - 1), field);
@@ -3234,6 +3353,7 @@ class Parser {
 		return fa;
 	}
 
+	/// Parses a null-safe `?.member` access postfix on `expr`.
 	public Node postfixQuestionDot(Node expr) {
 		self.advance();
 		string fieldName = self.memberName().value;
@@ -3248,6 +3368,7 @@ class Parser {
 		return fa;
 	}
 
+	/// Parses a pointer `->member` access postfix on `expr`.
 	public Node postfixArrow(Node expr) {
 		self.advance();
 		string fieldName = self.memberName().value;
@@ -3261,6 +3382,7 @@ class Parser {
 		return fa;
 	}
 
+	/// Parses a postfix `++` or `--` operator on `expr`.
 	public Node postfixIncDec(Node expr, string op) {
 		self.advance();
 		Node u = Node();
@@ -3275,6 +3397,7 @@ class Parser {
 
 	/* ---- Primary ---- */
 
+	/// Parses a primary expression (literal, identifier, grouping, lambda, `new`, `spawn`, collection).
 	public Node parsePrimary() {
 		Token tok = self.peek();
 		self.refuseDeferredCSpecifier(tok);
@@ -3424,6 +3547,7 @@ class Parser {
 	/* An encoding prefix (L, u, U or u8 touching its literal) is part of the
 	 * literal, not a macro piece, so it is never absorbed into a concatenation;
 	 * any other name is a piece. */
+	/// Reports whether `name` is an adjacent C string encoding prefix (`L`, `u`, `U`, `u8`) before `following`.
 	class bool isEncodingPrefix(Token name, Token following) {
 		bool prefix = name.value == "L" || name.value == "u" || name.value == "U" || name.value == "u8";
 		return prefix && following.type == "STRING_LIT" && following.line == name.line && following.col == name.col + name.value.length;
@@ -3433,6 +3557,7 @@ class Parser {
 	 * open with any run of macro pieces, so the run of names after it must
 	 * end at a literal that the run's last name does not prefix as its
 	 * encoding. */
+	/// Reports whether identifier `name` starts an adjacent string-literal concatenation.
 	public bool beginsAdjacentStrings(Token name) {
 		Token last = name;
 		int offset = 0;
@@ -3444,12 +3569,14 @@ class Parser {
 		return following.type == "STRING_LIT" && !Parser.isEncodingPrefix(last, following);
 	}
 
+	/// Returns the diagnostic forbidding adjacent concatenation with an f-string.
 	class string adjacentFStringMessage() { return "An f-string cannot be concatenated with an adjacent string literal"; }
 
 	/* Absorb the literals and macro names adjacent to first (C phase 6). A
 	 * lone literal stays NK_STRING_LITERAL. Each piece keeps its own token
 	 * spelling, so escapes never run across a piece boundary; the analyzer
 	 * resolves a name piece to the string literal its source macro expands to. */
+	/// Parses adjacent string literals and string-macro identifiers into a `StringConcat` node.
 	public Node parseAdjacentStrings(Node first, Token start) {
 		Vector<Node> parts = [first];
 		while (true) {
@@ -3495,6 +3622,7 @@ class Parser {
 		return tuple;
 	}
 
+	/// Parses positional and named call arguments into `target`.
 	public void parseArgListInto(Node target) {
 		if (self.check("RPAREN")) { return; }
 		bool more = true;
@@ -3553,6 +3681,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses a `new Type(...)` allocation expression.
 	public Node parseNewExpr() {
 		Token tok = self.expect("NEW");
 		Node typeExpr = self.parseType();
@@ -3567,6 +3696,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses a `spawn(...)` thread-launch expression.
 	public Node parseSpawnExpr() {
 		Token tok = self.expect("SPAWN");
 		self.expect("LPAREN");
@@ -3580,6 +3710,7 @@ class Parser {
 		return n;
 	}
 
+	/// Parses a `[...]` list literal or list comprehension expression.
 	public Node parseListLiteral() {
 		Token tok = self.expect("LBRACKET");
 		Node n = Node();
@@ -3657,6 +3788,7 @@ class Parser {
 		return designation;
 	}
 
+	/// Parses a `{...}` map literal, designated initializer, or brace initializer.
 	public Node parseMapOrBraceInitializer() {
 		Token tok = self.expect("LBRACE");
 		Node brace = Node();
@@ -3699,6 +3831,7 @@ class Parser {
 		return brace;
 	}
 
+	/// Constructs a `MapEntry` AST node from `key` and `value`.
 	public Node makeMapEntry(Node key, Node value) {
 		Node ent = Node();
 		ent.kind = NK_MAP_ENTRY;
@@ -3707,6 +3840,7 @@ class Parser {
 		return ent;
 	}
 
+	/// Parses a `key: value` entry inside a map literal.
 	public Node parseMapEntry() {
 		Node key = self.parseExpression();
 		self.expect("COLON");
@@ -3729,11 +3863,13 @@ class Parser {
 
 	/* ---- Lambdas ---- */
 
+	/// Reports whether lookahead begins a `<ReturnType> function(...)` lambda.
 	public bool isVerboseLambda() {
 		int typeEnd = self.scanTypeEnd(self.pos);
 		return typeEnd >= 0 && self.tokenTypeAt(typeEnd) == "FUNCTION";
 	}
 
+	/// Parses a verbose `<ReturnType> function(params) { ... }` lambda expression.
 	public Node parseVerboseLambda() {
 		Token tok = self.peek();
 		Node returnType = self.parseType();
@@ -3755,6 +3891,7 @@ class Parser {
 		return n;
 	}
 
+	/// Reports whether the current `(` begins a `(params) => expr` arrow lambda.
 	public bool isArrowLambda() {
 		if (!self.check("LPAREN")) { return false; }
 		self.inspectGroup(self.pos);
@@ -3779,6 +3916,7 @@ class Parser {
 		for unmatched in groups { self.groupArrows.put(unmatched, false); }
 	}
 
+	/// Parses an arrow lambda `(params) => body`.
 	public Node parseArrowLambda() {
 		Token tok = self.peek();
 		self.expect("LPAREN");
@@ -3808,6 +3946,7 @@ class Parser {
 
 	/* ---- F-string ---- */
 
+	/// Parses an `f"..."` token into literal text segments and interpolated expressions.
 	public Node parseFString(Token tok) {
 		string raw = tok.value;
 		Node n = Node();
@@ -3896,6 +4035,7 @@ class Parser {
 	}
 
 	/* Replace \" with " in an f-string interpolation source. */
+	/// Unescapes `\"` sequences inside an f-string interpolation slice.
 	public string replaceEscQuote(string s) {
 		string out = "";
 		int i = 0;
@@ -3935,6 +4075,7 @@ class Parser {
 		return col;
 	}
 
+	/// Lexes and parses an embedded f-string interpolation expression at `(line, col)`.
 	public Node parseSubExpr(string exprSrc, int line, int col) {
 		Lexer lx = Lexer(exprSrc + ";", self.grammar, line, col);
 		Vector<Token> subToks = lx.tokenize();

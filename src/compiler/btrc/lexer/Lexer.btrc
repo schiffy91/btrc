@@ -1,10 +1,11 @@
-/* Stateful grammar-driven lexer. Literal scanning stays with the cursor owner. */
+//! Stateful grammar-driven lexer for btrc source text.
 
 import Library.Core.Text.Strings;
 
 import ../syntax/Grammar.btrc;
 import ../syntax/Tokens.btrc;
 
+/// Scans btrc source into a token stream and side-channel documentation blocks.
 class Lexer {
 	private string source;
 	private int sourceLen;
@@ -21,8 +22,7 @@ class Lexer {
 	private bool complete;
 	public string diagnostic;
 
-	/* `line` and `col` position an embedded source, such as an f-string
-	 * interpolation, in its file. */
+	/// Creates a lexer positioned at `(line, col)` in `source` using `grammar`.
 	public Lexer(string source, GrammarInfo grammar, int line = 1, int col = 1) {
 		self.source = source;
 		self.sourceLen = source.length;
@@ -37,9 +37,10 @@ class Lexer {
 		self.diagnostic = "";
 	}
 
-	/* The blocks tokenize() recorded; the parser binds them to declarations. */
+	/// Returns the `DOC_COMMENT` and `MODULE_DOC_COMMENT` blocks collected by `tokenize`.
 	public Vector<Token> docComments() { return self.docBlocks; }
 
+	/// Scans the full source once and returns its tokens terminated by `EOF`.
 	public Vector<Token> tokenize() {
 		if (self.complete) { return self.tokens; }
 		while (!self.atEnd() && !self.failed) {

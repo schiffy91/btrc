@@ -1,16 +1,8 @@
-/* Runtime data discovery for the relocatable self-hosted compiler.
- *
- * BTRC_HOME is the only configuration override and names the data root itself:
- *
- *   $BTRC_HOME/language/grammar.ebnf
- *   $BTRC_HOME/stdlib/*.btrc
- *
- * Without that override, argv[0] is resolved to a real executable path and the
- * only accepted root is ../share/btrc relative to the executable directory.
- * Bare PATH lookups deliberately ignore empty and relative entries so a
- * compiler invocation never turns the current directory into an implicit
- * source of executable or language data.
- */
+//! Command-line driver, runtime data discovery, transactional publication, and caches for `btrcc`.
+//!
+//! `BTRC_HOME` is the only configuration override and names the data root
+//! holding `language/grammar.ebnf` and `stdlib/*.btrc`. Without it, `argv[0]`
+//! resolves to a real executable path and checks `../share/btrc`.
 
 import Library.System.Concurrency.WorkerPools;
 import Library.System.FileSystem;
@@ -30,6 +22,7 @@ import ../frontend/Models.btrc;
 import ../frontend/SourceIo.btrc;
 import ./Output.btrc;
 
+/// Holds resolved grammar and stdlib data paths or a discovery diagnostic.
 class BtrccDataPaths {
 	public bool valid;
 	public string root;
@@ -37,6 +30,7 @@ class BtrccDataPaths {
 	public string stdlib;
 	public string diagnostic;
 
+	/// Creates a resolved runtime data-path bundle.
 	public BtrccDataPaths(bool valid, string root, string grammar, string stdlib, string diagnostic) {
 		self.valid = valid;
 		self.root = root;
@@ -46,9 +40,11 @@ class BtrccDataPaths {
 	}
 }
 
+/// Discovers `btrcc`'s data directory from `BTRC_HOME` or the resolved executable path.
 class BtrccRuntimePaths {
 	private string executableArgument;
 
+	/// Creates a runtime path resolver for process `executableArgument` (`argv[0]`).
 	public BtrccRuntimePaths(string executableArgument) { self.executableArgument = executableArgument; }
 
 	private BtrccDataPaths failure(string diagnostic) { return new BtrccDataPaths(false, "", "", "", diagnostic); }
@@ -148,6 +144,7 @@ class BtrccRuntimePaths {
 		return self.validateRoot(configured, "BTRC_HOME");
 	}
 
+	/// Resolves and validates the grammar and stdlib paths for this compiler invocation.
 	public BtrccDataPaths resolve() {
 		char* configuredRaw = getenv("BTRC_HOME");
 		if (configuredRaw != NULL) {
@@ -178,26 +175,32 @@ class BtrccRuntimePaths {
 		return self.failure(installed.diagnostic + f"; no valid development data root at " + developmentRoot);
 	}
 
+	/// Resolves `argv[0]` to a canonical absolute executable path.
 	public string executablePath() { return self.resolveExecutable(self.executableArgument); }
 }
 
 /* Command-line model for the production self-hosted compiler driver. */
 
+/// Parses and validates command-line flags and positional arguments for `btrcc`.
 class BtrccCommandLine {
 	private Vector<string> arguments;
 	private bool targetRepeated = false;
 	private bool gpuTargetGiven = false;
 	private bool gpuTargetRepeated = false;
 
+	/// Creates a command-line parser for raw `arguments`.
 	public BtrccCommandLine(Vector<string> arguments) { self.arguments = arguments; }
 
+	/// Returns the raw command-line argument at `index`.
 	public string argument(int index) { return self.arguments.get(index); }
 
+	/// Returns the formatted CLI usage help text for `btrcc`.
 	public string usage() { return "usage: btrcc [--strict-imports | --relaxed-imports] " + "[--no-stdlib] [--stdlib DIR] [--stdlib-strict] [--no-dce] [--no-cache] [--target OS-ARCH[-ENV]] " + "[--emit-link-plan PATH] [--emit-units PREFIX [--module-units [--jobs N]]] [--emit-c | --emit-ir | --emit-optimized-ir | --emit-error-effects | --emit-gpu-ir] [--gpu-unchecked] [--gpu-target LIST] [--gpu-metallib] [--debug] [--package-archive DIR]... [-o PATH] [--] <file.btrc>\n" + "       btrcc --build-stdlib [-o] DIR [--target OS-ARCH[-ENV]]\n" + "       btrcc --build-package PKG_DIR -o DIR [--target OS-ARCH[-ENV]]\n" + "       btrcc --stdlib-dir\n\n" + "Strict imports are the default; --strict-imports explicitly " + "asserts that mode.\n" + "--relaxed-imports enables legacy implicit cross-file visibility " + "and stdlib composition.\n" + "--no-stdlib composes no stdlib implicitly: no Core prelude in strict mode, " + "no stdlib composition in relaxed mode; explicit imports still resolve.\n" + "--build-stdlib compiles the stdlib into a linkable archive (btrc_stdlib.h/.c/.manifest) in DIR and exits.\n" + "--stdlib references a prebuilt stdlib archive in DIR and emits program-only C.\n" + "--stdlib-strict checks all imported stdlib bodies, including unused functions and methods.\n" + "--emit-gpu-ir prints the canonical GPU IR of the program's entry points and stops.\n" + "--gpu-unchecked lowers no bounds guards in GPU code; out-of-range access is then undefined.\n" + "--gpu-target embeds the shader payloads of a comma-separated subset of msl, spirv, ptx and wgsl, or auto (default: the target platform's backends).\n" + "--gpu-metallib with msl embeds each MSL payload compiled by xcrun metal and metallib.\n" + "--target compiles for one of " + Strings.join(FePackageTarget.labels(), ", ") + " (x64 and arm64 are accepted architecture aliases; default: this host)."; }
 
 	/* Select the target after the argument errors and before any input is
 	 * read: the canonical label --target names, else the host's. Returns
 	 * the shared target message, or "" with options.target canonical. */
+	/// Canonicalizes `--target` or selects the host target, returning a diagnostic on error.
 	public string selectTarget(BtrccOptions options) {
 		if (self.targetRepeated) { return "--target may be specified only once"; }
 		if (!options.targetGiven) {
@@ -217,6 +220,7 @@ class BtrccCommandLine {
 	/* Check --gpu-target and --gpu-metallib against the payload targets once
 	 * the compile target is selected and before any input is read, as the
 	 * reference CLI does. Returns the shared message, or "". */
+	/// Validates and normalizes `--gpu-target` against the selected compile target.
 	public string selectGpuTarget(BtrccOptions options) {
 		if (self.gpuTargetRepeated) { return "--gpu-target may be specified only once"; }
 		try {
@@ -233,6 +237,7 @@ class BtrccCommandLine {
 		return options;
 	}
 
+	/// Parses all CLI options and returns a `BtrccOptions` record.
 	public BtrccOptions parse() {
 		BtrccOptions options = BtrccOptions();
 		int index = 0;
@@ -467,12 +472,14 @@ class BtrccCommandLine {
 
 /* One captured filesystem identity for output exclusion. The inspection is
  * metadata-only: a device or FIFO cannot block output validation. */
+/// Captures canonical path and file metadata for alias detection without opening devices.
 class BtrccPathIdentity {
 	public string path;
 	public FileSnapshot? snapshot = null;
 	public string diagnostic = "";
 
 	/* `directories` memoizes resolved parents across one validation pass. */
+	/// Resolves `requested` using an optional memoized parent directory map.
 	public BtrccPathIdentity(string requested, Map<string, string>? directories = null) {
 		if (directories != null && self.resolveThroughParent(requested, directories)) { return; }
 		self.path = PathTools.absolute(requested);
@@ -510,6 +517,7 @@ class BtrccPathIdentity {
 		return true;
 	}
 
+	/// Reports whether this path and `other` resolve to the same destination or file.
 	public bool aliases(BtrccPathIdentity other) {
 		if (self.path == other.path) { return true; }
 		if (Platform.isWindows() && self.path.toLower() == other.path.toLower()) { return true; }
@@ -520,7 +528,9 @@ class BtrccPathIdentity {
 /* Validate the entire output inventory before the first file is replaced.
  * This is the path-authority boundary for the pending generation publisher;
  * it is not itself a transaction or a substitute for publication locks. */
+/// Validates that requested outputs are distinct and do not alias any compilation input.
 class BtrccOutputPaths {
+	/// Checks `requested` output paths against each other and `inputs`, returning a diagnostic or `""`.
 	public string validate(Vector<string> requested, Vector<string> inputs) {
 		if (requested.length == 0) { return ""; }
 		Vector<BtrccPathIdentity> protected = [];
@@ -564,12 +574,14 @@ class BtrccOutputPaths {
  * Freeze path resolution before waiting, then revalidate under all locks.
  * Pending journals require the authorized generation owner; their contents
  * never supply recovery authority to this writer. */
+/// Acquires and validates advisory directory locks covering all output destinations.
 class BtrccPublicationLocks {
 	private Vector<AdvisoryFileLock> locks = [];
 	private Vector<BtrccPathIdentity> directories = [];
 	private Vector<BtrccPathIdentity> outputs = [];
 	private Vector<BtrccPathIdentity> parents = [];
 
+	/// Freezes resolved output destinations and acquires directory locks in deterministic order.
 	public string acquire(Vector<string> requested) {
 		Map<string, bool> names = {};
 		Map<string, string> directories = {};
@@ -603,12 +615,14 @@ class BtrccPublicationLocks {
 		return "";
 	}
 
+	/// Returns the frozen destination paths covered by the held locks.
 	public Vector<string> destinations() {
 		Vector<string> paths = [];
 		for output in self.outputs { paths.push(output.path); }
 		return paths;
 	}
 
+	/// Revalidates output paths and parent directories under held locks before writing.
 	public string validate(Vector<string> requested, Vector<string> inputs, Vector<string> ownedJournals = []) {
 		if (requested.length != self.outputs.length) { return "publication output inventory changed while acquiring locks"; }
 		Map<string, string> directories = {};
@@ -652,6 +666,7 @@ class BtrccPublicationLocks {
 		return BtrccOutputPaths().validate(requested, inputs);
 	}
 
+	/// Releases all held advisory directory locks.
 	public string close() {
 		string diagnostic = "";
 		while (self.locks.length > 0) {
@@ -666,16 +681,19 @@ class BtrccPublicationLocks {
 		return diagnostic;
 	}
 
+	/// Releases any remaining locks when the lock set is destroyed.
 	public void __del__() { self.close(); }
 }
 
 /* Independently authorized regular-file target. A retirement digest comes from
  * committed ownership, never from a publication journal. */
+/// Describes one authorized regular-file publication destination and optional retirement digest.
 class BtrccPublicationTarget {
 	public string path;
 	public bool absent;
 	public string previousDigest;
 
+	/// Creates a publication target for `path`, marking retirement when `absent` is true.
 	public BtrccPublicationTarget(string path, bool absent = false, string previousDigest = "") {
 		self.path = path;
 		self.absent = absent;
@@ -686,8 +704,13 @@ class BtrccPublicationTarget {
 /* Regular-file specialization of artifacts/publication.py. The supplied
  * inventory authorizes every path; journals only describe transaction state.
  * Directory and publication locks cover recovery, staging and publication. */
-interface IBtrccPublicationGuard { void validatePublicationAuthority(); }
+/// Callback interface verifying that a caller still owns durable publication authority.
+interface IBtrccPublicationGuard {
+	/// Asserts that durable publication authority is still held, throwing if lost.
+	void validatePublicationAuthority();
+}
 
+/// Transactionally stages, journals, recovers, and publishes regular output files.
 class BtrccFilePublication {
 	private string name;
 	private string directory;
@@ -699,6 +722,7 @@ class BtrccFilePublication {
 	private AdvisoryFileLock? transactionLock = null;
 	private IBtrccPublicationGuard? guard = null;
 
+	/// Creates a transactional file publication for `name`, `targets`, and protected `inputs`.
 	public BtrccFilePublication(string name, Vector<BtrccPublicationTarget> targets, Vector<string> inputs, Vector<BtrccPublicationTarget> prior = [], Vector<string> requested = [], IBtrccPublicationGuard? guard = null) {
 		if (name.isEmpty()) { throw "publication name is empty"; }
 		for (int index = 0; index < name.length; index++) {
@@ -1004,6 +1028,7 @@ class BtrccFilePublication {
 
 	/* Successful recovery retains the complete lock union so the generation
 	 * owner can prepare durable authority without an intervening writer. */
+	/// Acquires directory and transaction locks and recovers any interrupted publication journals.
 	public void recover() {
 		try { self.acquire(); self.recoverInventories(); }
 		catch (string error) {
@@ -1012,6 +1037,7 @@ class BtrccFilePublication {
 		}
 	}
 
+	/// Updates the authorized target inventory under held locks while preserving the anchor.
 	public void replaceInventory(Vector<BtrccPublicationTarget> targets) {
 		self.validateInventory(targets);
 		if (targets.get(0).path != self.targets.get(0).path) { throw "publication anchor changed"; }
@@ -1041,6 +1067,7 @@ class BtrccFilePublication {
 
 	/* A retained generation is verified under the same recovered lock union
 	 * as replacement, including its final ownership manifest. No stage is made. */
+	/// Verifies whether existing destinations already match `contents` and `modes` without rewriting.
 	public bool retain(Vector<string> contents, Vector<int> modes) {
 		if (contents.length != self.targets.length || modes.length != self.targets.length) { throw "publication payload inventory is inconsistent"; }
 		self.validate();
@@ -1124,6 +1151,7 @@ class BtrccFilePublication {
 		}
 	}
 
+	/// Stages `contents` with `modes`, journals the batch, and atomically replaces all destinations.
 	public void publish(Vector<string> contents, Vector<int> modes) {
 		if (contents.length != self.targets.length || modes.length != self.targets.length) { throw "publication payload inventory is inconsistent"; }
 		Vector<StagedFile> candidates = [];
@@ -1185,6 +1213,7 @@ class BtrccFilePublication {
 
 	/* Explicit callers report cleanup failures; the destructor only performs
 	 * best-effort fallback. Always consume every lease, including after error. */
+	/// Releases transaction and directory locks, returning any cleanup diagnostic.
 	public string releaseLocks() {
 		string diagnostic = "";
 		var lock = self.transactionLock;
@@ -1198,13 +1227,16 @@ class BtrccFilePublication {
 		return diagnostic;
 	}
 
+	/// Releases locks on destruction as a best-effort fallback.
 	public void __del__() { self.releaseLocks(); }
 }
 
 /* Package-archive publication through the regular-file transaction owner:
  * the payloads are staged, journaled and replaced under the archive
  * directory's locks, and the manifest commits them. */
+/// Implements `IArtifactPublisher` on top of `BtrccFilePublication`.
 class BtrccArtifactPublisher implements IArtifactPublisher {
+	/// Publishes archive payloads and manifest under directory and transaction locks.
 	public void publish(string name, Vector<string> destinations, Vector<string> contents, Vector<int> modes) {
 		Vector<BtrccPublicationTarget> targets = [];
 		for path in destinations { targets.push(BtrccPublicationTarget(PathTools.join(PathTools.absolute(PathTools.dirname(path)), PathTools.basename(path)))); }
@@ -1215,6 +1247,7 @@ class BtrccArtifactPublisher implements IArtifactPublisher {
 		if (!released.isEmpty()) { throw released; }
 	}
 
+	/// Reports whether a publication journal for `name` currently exists in `directory`.
 	public bool publicationInProgress(string directory, string name) {
 		string journal = PathTools.join(directory, "." + name + ".publish.journal");
 		var observed = FileSystem.inspectExact(journal);
@@ -1226,28 +1259,35 @@ class BtrccArtifactPublisher implements IArtifactPublisher {
 
 /* The text owns its lifetime; the digest is computed here, never supplied by
  * a cache manifest or indexed by a borrowed address. */
+/// Pairs an owned artifact payload string with its computed SHA-256 digest.
 class BtrccArtifactDigest {
 	private string content;
 	private string digest;
 
+	/// Computes and stores the SHA-256 digest of `content` using optional `provider`.
 	public BtrccArtifactDigest(string content, ISHA256Digest? provider = null) {
 		self.content = content;
 		self.digest = provider == null ? SHA256.digest(content) : provider.digest(content);
 	}
 
+	/// Reports whether this entry's stored content equals `content`.
 	public bool matches(string content) { return self.content == content; }
 
+	/// Returns the cached lowercase hex SHA-256 digest.
 	public string value() { return self.digest; }
 }
 
 /* Cache loading and publication share one inventory for one compilation.
  * Replacing a payload, even at the same slot, requires its own digest. */
+/// Caches artifact digests by output slot across one compilation's cache and publication steps.
 class BtrccArtifactDigests {
 	private Map<int, BtrccArtifactDigest> entries = {};
 	private ISHA256Digest? provider;
 
+	/// Creates an artifact digest cache backed by an optional SHA-256 `provider`.
 	public BtrccArtifactDigests(ISHA256Digest? provider = null) { self.provider = provider; }
 
+	/// Returns the SHA-256 digest of `content` at `slot`, recomputing if the payload changed.
 	public string digest(int slot, string content) {
 		string text = content == null ? "" : content;
 		if (self.entries.has(slot)) {
@@ -1259,11 +1299,13 @@ class BtrccArtifactDigests {
 		return current.value();
 	}
 
+	/// Drops all cached slot digests.
 	public void clear() { self.entries.clear(); }
 }
 
 /* Durable generation authority shared by both frontends. The private owner
  * lock precedes the union of current and interrupted output-directory locks. */
+/// Owns durable cross-process output generation manifests and stale-unit retirement.
 class BtrccGenerationOwner implements IBtrccPublicationGuard {
 	private PrivateDirectory? root = null;
 	private PrivateDirectory? entry = null;
@@ -1277,6 +1319,7 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 	private FeSourceFileReader? sourceFiles;
 	private BtrccArtifactDigests? artifactDigests;
 
+	/// Creates a generation owner optionally sharing source snapshots and artifact digests.
 	public BtrccGenerationOwner(FeSourceFileReader? sourceFiles = null, BtrccArtifactDigests? artifactDigests = null) {
 		self.sourceFiles = sourceFiles;
 		self.artifactDigests = artifactDigests;
@@ -1360,6 +1403,7 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 		return "";
 	}
 
+	/// Acquires the exclusive owner lease for `primary` and validates its generation state.
 	public string acquire(string primary, Vector<string> requested) {
 		if (primary.isEmpty()) { return ""; }
 		string configured = self.statePath();
@@ -1389,6 +1433,7 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 		return self.validate();
 	}
 
+	/// Verifies that the owner lease and recorded source inputs remain unchanged.
 	public string validate() {
 		var sourceFiles = self.sourceFiles;
 		if (sourceFiles != null) {
@@ -1437,6 +1482,7 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 		return self.validateCommitted(lease);
 	}
 
+	/// Asserts that durable publication authority is still held, throwing if lost.
 	public void validatePublicationAuthority() {
 		string expected = self.authority;
 		string diagnostic = self.validate();
@@ -1459,6 +1505,7 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 		}
 	}
 
+	/// Publishes `contents` to `requested`, retiring obsolete secondary outputs from prior generations.
 	public string publish(Vector<string> requested, Vector<string> contents, Vector<string> roles, Vector<string> inputs) {
 		var lease = self.lease;
 		var entry = self.entry;
@@ -1547,6 +1594,7 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 		return failure;
 	}
 
+	/// Releases the owner lease and private state directory handles.
 	public string close() {
 		string diagnostic = "";
 		var lease = self.lease;
@@ -1558,15 +1606,18 @@ class BtrccGenerationOwner implements IBtrccPublicationGuard {
 		return diagnostic;
 	}
 
+	/// Releases generation owner resources on destruction.
 	public void __del__() { self.close(); }
 }
 
 /* Secondary-only payloads are staged as one set before any replacement.
  * Named-primary outputs use BtrccGenerationOwner; this stdout path has no
  * generation anchor and provides per-file publication without rollback. */
+/// Stages and publishes secondary-only outputs when primary output goes to stdout.
 class BtrccPreparedOutputs {
 	private Vector<StagedFile> candidates = [];
 
+	/// Stages all secondary `contents` into temporary files beside `destinations`.
 	public string prepare(Vector<string> destinations, Vector<string> contents) {
 		if (destinations.length != contents.length) { return "compiler output payload inventory is inconsistent"; }
 		for (int index = 0; index < destinations.length; index++) {
@@ -1580,6 +1631,7 @@ class BtrccPreparedOutputs {
 		return "";
 	}
 
+	/// Atomically moves each staged file into its destination.
 	public string publish() {
 		for candidate in self.candidates {
 			var published = candidate.publish();
@@ -1591,6 +1643,7 @@ class BtrccPreparedOutputs {
 		return "";
 	}
 
+	/// Removes any unpublished staged files.
 	public string discard() {
 		string diagnostic = "";
 		for candidate in self.candidates {
@@ -1600,12 +1653,14 @@ class BtrccPreparedOutputs {
 		return diagnostic;
 	}
 
+	/// Discards remaining staged files on destruction.
 	public void __del__() { self.discard(); }
 }
 
 /* Optional scanner metadata, keyed by immutable content and compiler/grammar
  * identity. Each operation holds only its own entry lease; source validation
  * and dependency resolution remain with the frontend and publication owners. */
+/// Persists preprocessor directive scan ranges keyed by source and compiler identity.
 class BtrccDirectiveCache implements FeDirectiveCache {
 	private string directory;
 	private string compilerIdentity;
@@ -1615,6 +1670,7 @@ class BtrccDirectiveCache implements FeDirectiveCache {
 	private PrivateDirectory? root = null;
 	private ExclusiveFileLease? lease = null;
 
+	/// Creates a directive cache rooted at `directory` for `compilerIdentity`.
 	public BtrccDirectiveCache(string directory, string compilerIdentity) {
 		self.directory = directory;
 		self.compilerIdentity = compilerIdentity;
@@ -1687,6 +1743,7 @@ class BtrccDirectiveCache implements FeDirectiveCache {
 		return ranges;
 	}
 
+	/// Loads cached directive ranges for `source` and `grammar`, or returns null on miss.
 	public Vector<FeDirectiveRange>? load(string source, string grammar) {
 		Vector<FeDirectiveRange>? result = null;
 		try {
@@ -1697,6 +1754,7 @@ class BtrccDirectiveCache implements FeDirectiveCache {
 		return result;
 	}
 
+	/// Persists scanned directive `ranges` for `source` and `grammar`.
 	public void store(string source, string grammar, Vector<FeDirectiveRange> ranges) {
 		try {
 			string key = self.key(source, grammar);
@@ -1721,14 +1779,18 @@ class BtrccDirectiveCache implements FeDirectiveCache {
 		self.close();
 	}
 
+	/// Closes any open cache directory and lease handles on destruction.
 	public void __del__() { self.close(); }
 }
 
 /* Verify build-time source provenance against the actual executable and data.
  * Missing or stale receipts retain an executable-specific module identity. */
+/// Computes compiler and resource provenance identities for persistent caches.
 class BtrccCompilerIdentity {
+	/// Returns the relative data-root files included in the compiler cache identity.
 	class Vector<string> resources() { return ["language/grammar.ebnf", "stdlib/btrc.toml", "stdlib/btrc.lock", "stdlib/btrc.symbols"]; }
 
+	/// Reports whether `value` is a 64-character lowercase hex SHA-256 digest.
 	class bool digest(string value) {
 		if (value.length != 64) { return false; }
 		for (int index = 0; index < 64; index++) {
@@ -1738,6 +1800,7 @@ class BtrccCompilerIdentity {
 		return true;
 	}
 
+	/// Verifies a `.compiler-build` receipt against the binary and resources, falling back if stale.
 	class string fromReceipt(string text, string binaryDigest, Map<string, string> resources) {
 		string fallback = BtrccCompilerIdentity.binaryIdentity(binaryDigest, resources);
 		Vector<string> lines = Strings.split(text, "\n");
@@ -1774,6 +1837,7 @@ class BtrccCompilerIdentity {
 		return "source:" + fields.get("source");
 	}
 
+	/// Hashes `binaryDigest` together with the compiler's data-root `resources`.
 	class string binaryIdentity(string binaryDigest, Map<string, string> resources) {
 		var digest = SHA256();
 		digest.appendText("btrc-compiler-resources-v1\n");
@@ -1785,6 +1849,7 @@ class BtrccCompilerIdentity {
 		return "binary:" + binaryDigest + ":" + digest.finish();
 	}
 
+	/// Reads a bounded `.compiler-build` receipt file, or returns `""` if absent.
 	class string readReceipt(string path) {
 		var opened = RegularFileSnapshot.open(PathTools.absolute(path), 16384LL);
 		if (!opened.ok()) { return ""; }
@@ -1796,6 +1861,7 @@ class BtrccCompilerIdentity {
 		return content.value().toString();
 	}
 
+	/// Resolves the active compiler identity from the executable, receipt, and `dataRoot`.
 	class string resolve(string executable, string binaryDigest, string dataRoot, FeSourceFileReader files) {
 		string fallback = "binary:" + binaryDigest;
 		if (dataRoot.isEmpty()) { return fallback; }
@@ -1805,6 +1871,7 @@ class BtrccCompilerIdentity {
 		return BtrccCompilerIdentity.fromReceipt(text, binaryDigest, resources);
 	}
 
+	/// Hashes `compiler` identity and unit `identity` into a module-cache key.
 	class string moduleKey(string compiler, string identity) {
 		var digest = SHA256();
 		digest.appendText("btrc-module-cache-v1\n");
@@ -1816,6 +1883,7 @@ class BtrccCompilerIdentity {
 /* Optional persistent emitted generations. Each key has one private lease;
  * payloads are replaced first and the checksummed manifest is committed last.
  * An interrupted or corrupt cache is a miss, never publication authority. */
+/// Persists whole-program emitted C and verified module-unit payloads on disk.
 class BtrccArtifactCache implements IBtrccArtifactCache {
 	private string directory;
 	private string moduleDirectory;
@@ -1829,6 +1897,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 	private ExclusiveFileLease? lease = null;
 	private BtrccArtifactDigests? artifactDigests;
 
+	/// Creates an artifact cache scoped to `executable`, `unitsPrefix`, and `inputPath`.
 	public BtrccArtifactCache(string executable, FeSourceFileReader sourceFiles, string unitsPrefix, BtrccArtifactDigests? artifactDigests = null, string dataRoot = "", string inputPath = "") {
 		self.sourceFiles = sourceFiles;
 		self.artifactDigests = artifactDigests;
@@ -1843,6 +1912,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		self.moduleIdentity = BtrccCompilerIdentity.resolve(executable, self.compilerIdentity, dataRoot, sourceFiles);
 	}
 
+	/// Computes the on-disk directory storing persistent module-unit cache entries.
 	class string moduleCacheDirectory(string configured, string inputPath) {
 		if (!configured.isEmpty()) { return PathTools.join(PathTools.absolute(configured), "modules-v1"); }
 		string start = inputPath.isEmpty() ? PathTools.absolute(Platform.currentDirectory()) : PathTools.dirname(PathTools.absolute(inputPath));
@@ -1856,6 +1926,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		return PathTools.join(start, "build/btrc/modules-v1");
 	}
 
+	/// Returns a `FeDirectiveCache` sharing this cache's parent directory and identity.
 	public FeDirectiveCache directiveCache() { return BtrccDirectiveCache(PathTools.join(PathTools.dirname(self.directory), "selfhost-directives-v1"), self.compilerIdentity); }
 
 	/* The root stays open between entries: every module unit and validation
@@ -1980,6 +2051,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		return result;
 	}
 
+	/// Loads a verified whole-program compilation result for `identity`, or returns null on miss.
 	public BtrccCompilationResult? load(string identity) {
 		var digests = self.artifactDigests;
 		if (digests != null) { digests.clear(); }
@@ -2028,6 +2100,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		lease.replaceRegularChildDurably("manifest.json", Bytes.fromString(manifest.stringify()));
 	}
 
+	/// Stores a successful compilation `result` under `identity`.
 	public void store(string identity, BtrccCompilationResult result) {
 		try { if (result.success && self.open(identity)) { self.write(identity, result); } }
 		catch (string error) { }
@@ -2066,6 +2139,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		return BtrccModuleUnitPayload(record, contents.get(1));
 	}
 
+	/// Loads a verified module-unit payload for `identity`, or returns null on miss.
 	public BtrccModuleUnitPayload? loadModuleUnit(string identity) {
 		BtrccModuleUnitPayload? payload = null;
 		try {
@@ -2106,6 +2180,7 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		lease.replaceRegularChildDurably("record.txt", Bytes.fromString(framed));
 	}
 
+	/// Stores a module-unit `payload` under `identity`.
 	public void storeModuleUnit(string identity, BtrccModuleUnitPayload payload) {
 		try {
 			if (!payload.record.isEmpty() && self.open(identity, false, true)) {
@@ -2117,10 +2192,12 @@ class BtrccArtifactCache implements IBtrccArtifactCache {
 		self.close();
 	}
 
+	/// Closes open cache directory and lease handles on destruction.
 	public void __del__() { self.close(); }
 }
 
 /* Command-line application owner for the production self-hosted compiler. */
+/// Top-level CLI driver wiring runtime discovery, caching, compilation, and publication.
 class BtrccDriver {
 	private BtrccCommandLine commandLine;
 	private BtrccOutput output;
@@ -2133,6 +2210,7 @@ class BtrccDriver {
 	/* Host capabilities: the native header reader, an SDK digest, module-unit
 	 * worker processes where the host can fork, and the offline Metal library
 	 * compiler where the host has one. */
+	/// Creates a compiler driver with CLI `arguments` and optional host service providers.
 	public BtrccDriver(Vector<string> arguments, FeNativeHeaderReader nativeHeaderReader = (FeNativeHeaderReader)null, ISHA256Digest? artifactDigestProvider = null, IWorkerPoolFactory? workerPools = null, GpuMetallibCompiler? gpuMetallibCompiler = null) {
 		self.commandLine = BtrccCommandLine(arguments);
 		self.output = BtrccOutput(stdout);
@@ -2173,6 +2251,7 @@ class BtrccDriver {
 		return compiler.compile(source, sourcePath, options);
 	}
 
+	/// Executes the CLI command and returns the process exit status.
 	public int run() {
 		BtrccOptions options = self.commandLine.parse();
 		if (!options.valid) {

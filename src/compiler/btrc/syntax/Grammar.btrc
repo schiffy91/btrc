@@ -1,21 +1,24 @@
-/* Canonical grammar extraction for the self-hosted compiler. */
+//! Canonical grammar extraction for the self-hosted compiler.
 
 import Library.Core.Text.Strings;
 
 import ../generated/syntax/Operators.btrc;
 import ./Tokens.btrc;
 
+/// Holds the parsed lexical vocabulary and generated binary operator precedence table.
 class GrammarInfo {
 	public TokenVocabulary vocabulary;
 	public Map<string, int> binaryPrecedence = GeneratedInfixOperators.precedence();
 
+	/// Creates grammar metadata wrapping `vocabulary`.
 	public GrammarInfo(TokenVocabulary vocabulary) { self.vocabulary = vocabulary; }
 }
 
-/* Parses the declarative lexical tables in src/language/grammar.ebnf. */
+/// Parses the declarative lexical tables in `src/language/grammar.ebnf`.
 class EbnfGrammarParser {
 	private string source;
 
+	/// Creates a parser for EBNF grammar text `source`.
 	public EbnfGrammarParser(string source) { self.source = source; }
 
 	private string characterName(char value) {
@@ -150,6 +153,7 @@ class EbnfGrammarParser {
 		return result;
 	}
 
+	/// Extracts keywords, operators, and annotations from `@lexical` into a `GrammarInfo`.
 	public GrammarInfo parse() {
 		TokenVocabulary vocabulary = TokenVocabulary();
 		string lexical = self.braceBlock(self.source, "@lexical");

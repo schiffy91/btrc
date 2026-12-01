@@ -1,8 +1,9 @@
-/* Portable compiler host: SDK scanning awaits a real Windows process provider. */
+//! Portable Windows compiler entry point without native SDK header scanning.
 
 import ./Driver.btrc;
 import ../frontend/Models.btrc;
 
+/// Runs the self-hosted compiler driver on Windows hosts.
 int main(Vector<string> arguments) {
 	BtrccDriver driver = BtrccDriver(arguments, (FeNativeHeaderReader)null, null, null);
 	return driver.run();
