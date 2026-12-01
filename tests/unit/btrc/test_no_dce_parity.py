@@ -250,9 +250,11 @@ ANDROID_POSIX_STUBS = {
         "int ioctl(int fd, unsigned long request, ...);\n"
     ),
     "sys/resource.h": (
+        "typedef unsigned long long rlim_t;\n"
         "#define RLIMIT_CORE 4\n"
         "#define RLIMIT_NOFILE 7\n"
-        "struct rlimit { unsigned long long rlim_cur; unsigned long long rlim_max; };\n"
+        "#define RLIM_INFINITY (~(rlim_t)0)\n"
+        "struct rlimit { rlim_t rlim_cur; rlim_t rlim_max; };\n"
         "int getrlimit(int resource, struct rlimit *rlim);\n"
         "int setrlimit(int resource, const struct rlimit *rlim);\n"
     ),
