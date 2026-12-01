@@ -1287,7 +1287,11 @@ class TOMLDocument {
 	/// NUL byte or is not valid UTF-8
 	class string read(string path) {
 		if (path == null || path.isEmpty()) { throw "TOMLDocument.load requires a path"; }
+		#if defined(_WIN32)
 		FILE* handle = btrcCoreFopenUtf8(path, "rb");
+		#else
+		FILE* handle = fopen(path, "rb");
+		#endif
 		if (handle == NULL) { throw f"{path}: cannot open the TOML file"; }
 		Bytes data = Bytes();
 		char chunk[8192];

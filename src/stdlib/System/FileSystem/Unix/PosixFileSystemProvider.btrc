@@ -679,7 +679,7 @@ class FileSystemHostProvider {
 				struct stat named;
 				if (fstat(parent.stagingDirectory, &held) != 0) { code = errno; }
 				else if (fstatat(directory, parent.stagingName, &named, AT_SYMLINK_NOFOLLOW) != 0) { code = errno == ENOENT ? 0 : errno; }
-				else if (btrcPosixStatSameIdentity(&held, &named) != 0 && unlinkat(directory, parent.stagingName, AT_REMOVEDIR) != 0) { code = errno; }
+				else if (btrcPosixStatSameIdentity(&held, &named) != 0 && btrcPosixRemoveEmptyDirAt(directory, parent.stagingName) != 0) { code = errno; }
 			}
 			if (close(parent.stagingDirectory) != 0 && code == 0) { code = errno; }
 			parent.stagingDirectory = -1;

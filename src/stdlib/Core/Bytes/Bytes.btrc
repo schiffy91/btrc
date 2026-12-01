@@ -25,7 +25,6 @@
 
 import Library.Core.Text.Strings;
 import Library.Core.Collections.Array;
-import Library.Core.Math.Float;
 
 /// Byte order of multibyte samples in a buffer.
 enum ByteOrder { LITTLE_ENDIAN_ORDER, BIG_ENDIAN_ORDER };
@@ -390,12 +389,18 @@ class Bytes {
 		target.copyPackedWords(targetOffset, source, 2, order == BIG_ENDIAN_ORDER, PackedSample.binary16);
 	}
 
+	private class float binary32(uint word) {
+		float value = 0.0f;
+		memcpy(&value, &word, sizeof(value));
+		return value;
+	}
+
 	/// Reinterprets count binary32 samples into target, preserving their bits.
 	public void readF32Into(int offset, Array<float> target, int targetOffset, int count, ByteOrder order) {
 		if (target == null) { throw "Missing packed word destination"; }
 		var first = self.packedStart(offset, count, 4);
 		Span<const unsigned char> source = Span(first, count * 4);
-		target.copyPackedWords(targetOffset, source, 4, order == BIG_ENDIAN_ORDER, Float.fromBits);
+		target.copyPackedWords(targetOffset, source, 4, order == BIG_ENDIAN_ORDER, Bytes.binary32);
 	}
 
 	/// Appends the low 16 bits of `value` as two bytes, least significant first.
@@ -844,5 +849,26 @@ class PackedSample {
 	class uint unsigned32(uint word) { return word; }
 
 	/// Reads the low 16 bits of a word as an IEEE half-precision float.
-	class float binary16(uint word) { return Float.fromHalf((int)word); }
+	class float binary16(uint word) {
+		uint half = word & 0xFFFFu;
+		uint sign = (half & 0x8000u) << 16;
+		uint exponent = (half >> 10) & 0x1Fu;
+		uint fraction = half & 0x3FFu;
+		uint bits = sign;
+		if (exponent == 0x1Fu) {
+			bits = sign | 0x7F800000u | (fraction << 13);
+		} else if (exponent != 0u) {
+			bits = sign | ((exponent + 112u) << 23) | (fraction << 13);
+		} else if (fraction != 0u) {
+			uint shifts = 0u;
+			while ((fraction & 0x400u) == 0u) {
+				fraction <<= 1;
+				shifts++;
+			}
+			bits = sign | ((113u - shifts) << 23) | ((fraction & 0x3FFu) << 13);
+		}
+		float value = 0.0f;
+		memcpy(&value, &bits, sizeof(value));
+		return value;
+	}
 }

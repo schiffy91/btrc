@@ -215,7 +215,7 @@ class Blas {
 		operand.batchStride = (uint64_t)(batchStride * elementSize);
 		operand.rows = (uint32_t)matrix.rows;
 		operand.columns = (uint32_t)matrix.columns;
-		operand.rowStride = (uint32_t)matrix.rowStride;
+		operand.rowStride = (uint32_t)matrix.leadingDimension();
 		operand.transpose = matrix.transpose;
 		return operand;
 	}

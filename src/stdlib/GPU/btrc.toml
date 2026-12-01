@@ -94,6 +94,7 @@ borrowed-parameters = [
     "btrcCudaCollectiveDeviceCount.collective", "btrcCudaCollectiveSetBuffer.collective",
     "btrcCudaCollectiveAllReduceSum.collective", "btrcCudaCollectiveBroadcast.collective", "btrcCudaCollectiveError.collective",
 ]
+os = ["macos", "ios", "linux", "android", "windows"]
 
 [native.bindings.resources.BtrcCudaCollectiveHandle]
 ownership = "unique"

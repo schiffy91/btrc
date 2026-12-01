@@ -157,13 +157,13 @@ interface IWindow {
 	CallbackCancellation pollClose();
 }
 
-/// Receives a fresh snapshot when native window state changes.
 /// Receives display updates when a window moves across screens or display properties change.
 interface IWindowScreenHandler {
 	/// Delivers the updated window state snapshot.
 	void screenChanged(WindowState state);
 }
 
+/// Receives a fresh snapshot when native window state changes.
 interface IWindowStateHandler {
 	/// Receives a new window state snapshot.
 	void stateChanged(WindowState state);

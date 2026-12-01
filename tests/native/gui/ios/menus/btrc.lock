@@ -1,0 +1,1 @@
+{"manifest-hash":"00a9bbf76b39f2e629fd861b8f9070eaa860aa38f19d4c0e5d2e6bacd621943d","packages":[{"dependencies":{},"manifest-hash":"5940e370a4aeae80d7ad51526dd3a1543e49370219375aa9caf2871e047c4314","name":"iosMenuTest","source":{"path":"."}}],"root":"iosMenuTest","schema":3}

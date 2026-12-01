@@ -3,19 +3,53 @@
 #include <shobjidl.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include "../Trash.h"
+
+#ifndef LOAD_LIBRARY_SEARCH_SYSTEM32
+#define LOAD_LIBRARY_SEARCH_SYSTEM32 0x00000800u
+#endif
+
+static const GUID btrcClsidFileOperation = {
+    0x3ad05575u, 0x8857u, 0x4850u, { 0x92u, 0x77u, 0x11u, 0xb8u, 0x5bu, 0xdbu, 0x8eu, 0x09u }
+};
+static const GUID btrcIidIFileOperation = {
+    0x947aab5fu, 0x0a5cu, 0x4c13u, { 0xb4u, 0xd6u, 0x4bu, 0xf7u, 0x83u, 0x6fu, 0xc9u, 0xf8u }
+};
+static const GUID btrcIidIShellItem = {
+    0x43826d1eu, 0xe718u, 0x42eeu, { 0xbcu, 0x55u, 0xa1u, 0xe2u, 0x61u, 0xc3u, 0x7bu, 0xfeu }
+};
+static const GUID btrcIidIFileOperationProgressSink = {
+    0x04b0f1a7u, 0x9490u, 0x44bcu, { 0x96u, 0xe1u, 0x42u, 0x96u, 0xa3u, 0x12u, 0x52u, 0xe2u }
+};
+static const GUID btrcIidIUnknown = {
+    0x00000000u, 0x0000u, 0x0000u, { 0xc0u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x46u }
+};
+
+typedef HRESULT (WINAPI *BtrcCoInitializeExFn)(LPVOID, DWORD);
+typedef HRESULT (WINAPI *BtrcCoCreateInstanceFn)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *);
+typedef void (WINAPI *BtrcCoUninitializeFn)(void);
+typedef void (WINAPI *BtrcCoTaskMemFreeFn)(LPVOID);
+typedef HRESULT (WINAPI *BtrcSHCreateItemFromParsingNameFn)(PCWSTR, IBindCtx *, REFIID, void **);
 
 typedef struct {
     IFileOperationProgressSink api;
     LONG references;
     HRESULT status;
     BtrcTrashResult result;
+    BtrcCoTaskMemFreeFn coTaskMemFree;
 } TrashSink;
+
+static int btrcGuidEqual(REFIID a, const GUID *b) {
+    return a != NULL && memcmp(a, b, sizeof(GUID)) == 0;
+}
 
 static HRESULT STDMETHODCALLTYPE query(IFileOperationProgressSink *s, REFIID id, void **out) {
     if (!out) return E_POINTER;
     *out = NULL;
-    if (!IsEqualIID(id, &IID_IUnknown) && !IsEqualIID(id, &IID_IFileOperationProgressSink)) return E_NOINTERFACE;
+    if (!btrcGuidEqual(id, &btrcIidIUnknown) && !btrcGuidEqual(id, &btrcIidIFileOperationProgressSink)) {
+        return E_NOINTERFACE;
+    }
     *out = s;
     IFileOperationProgressSink_AddRef(s);
     return S_OK;
@@ -70,7 +104,7 @@ static HRESULT STDMETHODCALLTYPE afterDelete(IFileOperationProgressSink *s, DWOR
         PWSTR path = NULL;
         if (SUCCEEDED(IShellItem_GetDisplayName(newItem, SIGDN_FILESYSPATH, &path))) {
             sink->result->destination = utf8(path);
-            CoTaskMemFree(path);
+            if (sink->coTaskMemFree) sink->coTaskMemFree(path);
         }
     }
     return hr;
@@ -90,13 +124,45 @@ struct RecycleOperation {
 static DWORD WINAPI recycle(void *context) {
     struct RecycleOperation *request = context;
     BtrcTrashResult result = request->result;
-    HRESULT initialized = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    HMODULE ole32 = LoadLibraryExW(L"ole32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE shell32 = LoadLibraryExW(L"shell32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!ole32 || !shell32) {
+        if (shell32) FreeLibrary(shell32);
+        if (ole32) FreeLibrary(ole32);
+        result->fallback = "The Windows shell libraries are unavailable";
+        return 0;
+    }
+
+    BtrcCoInitializeExFn coInitializeEx = NULL;
+    BtrcCoCreateInstanceFn coCreateInstance = NULL;
+    BtrcCoUninitializeFn coUninitialize = NULL;
+    BtrcCoTaskMemFreeFn coTaskMemFree = NULL;
+    BtrcSHCreateItemFromParsingNameFn shCreateItem = NULL;
+
+    FARPROC symInit = GetProcAddress(ole32, "CoInitializeEx");
+    FARPROC symCreate = GetProcAddress(ole32, "CoCreateInstance");
+    FARPROC symUninit = GetProcAddress(ole32, "CoUninitialize");
+    FARPROC symFree = GetProcAddress(ole32, "CoTaskMemFree");
+    FARPROC symItem = GetProcAddress(shell32, "SHCreateItemFromParsingName");
+    if (!symInit || !symCreate || !symUninit || !symFree || !symItem) {
+        FreeLibrary(shell32);
+        FreeLibrary(ole32);
+        result->fallback = "The Windows shell recycle APIs are unavailable";
+        return 0;
+    }
+    memcpy(&coInitializeEx, &symInit, sizeof(coInitializeEx));
+    memcpy(&coCreateInstance, &symCreate, sizeof(coCreateInstance));
+    memcpy(&coUninitialize, &symUninit, sizeof(coUninitialize));
+    memcpy(&coTaskMemFree, &symFree, sizeof(coTaskMemFree));
+    memcpy(&shCreateItem, &symItem, sizeof(shCreateItem));
+
+    HRESULT initialized = coInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     HRESULT hr = initialized;
     IFileOperation *op = NULL;
     IShellItem *item = NULL;
-    TrashSink sink = {{&sinkMethods}, 1, E_ABORT, result};
-    if (SUCCEEDED(hr)) hr = CoCreateInstance(&CLSID_FileOperation, NULL, CLSCTX_INPROC_SERVER, &IID_IFileOperation, (void **)&op);
-    if (SUCCEEDED(hr)) hr = SHCreateItemFromParsingName(request->path, NULL, &IID_IShellItem, (void **)&item);
+    TrashSink sink = {{&sinkMethods}, 1, E_ABORT, result, coTaskMemFree};
+    if (SUCCEEDED(hr)) hr = coCreateInstance(&btrcClsidFileOperation, NULL, CLSCTX_INPROC_SERVER, &btrcIidIFileOperation, (void **)&op);
+    if (SUCCEEDED(hr)) hr = shCreateItem(request->path, NULL, &btrcIidIShellItem, (void **)&item);
     if (SUCCEEDED(hr)) hr = IFileOperation_SetOperationFlags(op, FOFX_RECYCLEONDELETE | FOFX_ADDUNDORECORD |
             FOFX_EARLYFAILURE | FOF_NOERRORUI | FOF_SILENT | FOF_NOCONFIRMATION);
     if (SUCCEEDED(hr)) hr = IFileOperation_DeleteItem(op, item, &sink.api);
@@ -113,7 +179,9 @@ static DWORD WINAPI recycle(void *context) {
     }
     if (item) IShellItem_Release(item);
     if (op) IFileOperation_Release(op);
-    if (SUCCEEDED(initialized)) CoUninitialize();
+    if (SUCCEEDED(initialized)) coUninitialize();
+    FreeLibrary(shell32);
+    FreeLibrary(ole32);
     return 0;
 }
 

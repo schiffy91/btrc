@@ -43,7 +43,7 @@ headers = [
 	"jni.h", "linux/*", "net/*", "netdb.h", "netinet/*", "poll.h", "pthread.h", "pty.h", "pwd.h",
 	"regex.h", "sched.h", "semaphore.h", "sound/*", "spawn.h", "sys/*", "termios.h", "unistd.h", "utime.h",
 ]
-loads = ["libaaudio.so"]
+loads = ["libaaudio.so", "libjnigraphics.so"]
 programs = ["/system/bin/sh"]
 classes = ["android.*", "dalvik.*", "java.*", "javax.*", "org.json.*", "org.w3c.*", "org.xml.*"]
 binaries = ["libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "libaaudio.so", "libjnigraphics.so", "libnativewindow.so", "libmediandk.so", "libEGL.so", "libGLESv2.so", "libGLESv3.so", "libvulkan.so"]
@@ -70,6 +70,11 @@ headers = [
 	"mach/*", "net/*", "netdb.h", "netinet/*", "objc/*", "poll.h", "pthread.h", "pwd.h", "regex.h",
 	"sched.h", "semaphore.h", "spawn.h", "sys/*", "termios.h", "unistd.h", "util.h", "utime.h",
 ]
+loads = [
+	"/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
+	"/System/Library/Frameworks/Foundation.framework/Foundation",
+	"/usr/lib/libobjc.A.dylib",
+]
 programs = ["/bin/sh"]
 binaries = ["/usr/lib/*", "/System/Library/*"]
 
@@ -92,6 +97,11 @@ headers = [
 	"net/*", "netdb.h", "netinet/*", "objc/*", "poll.h", "pthread.h", "pwd.h", "regex.h", "sched.h",
 	"semaphore.h", "spawn.h", "sys/*", "termios.h", "unistd.h", "utime.h",
 ]
+loads = [
+	"/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
+	"/System/Library/Frameworks/Foundation.framework/Foundation",
+	"/usr/lib/libobjc.A.dylib",
+]
 binaries = ["/usr/lib/*", "/System/Library/*"]
 
 # Windows: the system's own DLLs (by import library name), the Windows SDK's
@@ -107,9 +117,9 @@ libraries = [
 	"user32", "userenv", "uuid", "uxtheme", "version", "windowscodecs", "winhttp", "winmm", "winusb", "ws2_32",
 ]
 headers = [
-	"aclapi.h", "audioclient.h", "avrt.h", "bluetoothapis.h", "functiondiscoverykeys_devpkey.h",
+	"aclapi.h", "afunix.h", "audioclient.h", "avrt.h", "bluetoothapis.h", "functiondiscoverykeys_devpkey.h",
 	"hidpi.h", "hidsdi.h", "initguid.h", "ks.h", "ksmedia.h", "mmdeviceapi.h", "projectedfslib.h",
-	"sddl.h", "setupapi.h", "winusb.h", "ws2bth.h",
+	"sddl.h", "setupapi.h", "wincodec.h", "winusb.h", "ws2bth.h",
 	"bcrypt.h", "commctrl.h", "commdlg.h", "d3d11_1.h", "direct.h", "dwmapi.h", "dxgi1_2.h", "io.h", "objbase.h", "objidl.h", "ole2.h",
 	"oleauto.h", "process.h", "shellapi.h", "shlobj.h", "shlwapi.h", "shobjidl.h", "tlhelp32.h",
 	"uxtheme.h", "winbase.h", "wincrypt.h", "windef.h", "windows.h", "windowsx.h", "winhttp.h",
@@ -119,7 +129,7 @@ headers = [
 	"pwd.h", "regex.h", "sched.h", "sys/*", "termios.h", "unistd.h",
 ]
 loads = [
-	"advapi32.dll", "bcrypt.dll", "comctl32.dll", "crypt32.dll", "dwmapi.dll", "kernel32.dll", "ntdll.dll",
+	"advapi32.dll", "bcrypt.dll", "comctl32.dll", "crypt32.dll", "dwmapi.dll", "dxgi.dll", "kernel32.dll", "ntdll.dll",
 	"ole32.dll", "oleaut32.dll", "ProjectedFSLib.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "uxtheme.dll", "winhttp.dll",
 	"ws2_32.dll",
 ]
@@ -322,13 +332,6 @@ source = "https://github.com/unicode-org/unicodetools/tree/725fb6055cd42915c74bc
 "src/stdlib/Core/Text/Unicode/GraphemeData.h" = "8996d4574374a85fb6576cccf0d990cd46dd45264d2151eed2e4e27b0ae38c54"
 "src/stdlib/Core/Text/Unicode/UNICODE-LICENSE.txt" = "fe5c62b543e287981db198f2acfa0ca732d12591a1024536dc8fd85dacd77104"
 "src/stdlib/UI/Native/Linux/Wayland/KeysymCaseData.h" = "2a2be111180e220fe30ec8f7fd95a87410196646eb4f0b523527339c2ea87b43"
-
-[[standard-data]]
-name = "Unicode CLDR 46.1.0 plural rules"
-description = "Compiled cardinal and ordinal plural bytecode tables from CLDR 46.1.0 supplemental plurals.json and ordinals.json. First-party C11 code implements the evaluator."
-source = "https://github.com/unicode-org/cldr-json/tree/46.1.0/cldr-json/cldr-core/supplemental"
-[standard-data.sha256]
-"src/stdlib/Core/Text/Unicode/PluralData.h" = "12a3c9baba7586dba5de27c1fe4d2dc7956e5282dfadbf969abe4c9fb07c6659"
 
 [[standard-data]]
 name = "X.Org protocol keysym registry 2024.1"

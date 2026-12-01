@@ -316,8 +316,6 @@ class ShimViewNode implements IControlEventTarget, IShimActionTarget {
 	public string toolTip = "";
 	public int cursor = 0;
 	public CursorImage? pixelCursor = null;
-	public CursorImage? pixelCursor = null;
-	public CursorImage? pixelCursor = null;
 	private IShimView? _owner = null;
 	private ViewInteractionState? _state = null;
 	private long long _generation = 1LL;

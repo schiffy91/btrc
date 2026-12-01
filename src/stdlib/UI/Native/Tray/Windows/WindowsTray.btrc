@@ -1,13 +1,17 @@
+//! Native Windows notification-area tray icon implementation.
+
 import Library.Core.Collections.Vector;
 import Library.System.Process;
 import Library.UI.Native.Tray.ITray;
 import Library.UI.Native.Tray.TrayModel;
 
+/// Windows system-tray icon backed by `Shell_NotifyIconW`.
 class WindowsTray implements ITray {
 	private BtrcWin32Tray* _tray;
 	private Tray _model;
 	private bool _closed = false;
 
+	/// Creates and registers a Windows tray icon described by `model`.
 	public WindowsTray(Tray model) {
 		if (model == null) { throw "Tray model is required"; }
 		self._model = model;
@@ -44,6 +48,7 @@ class WindowsTray implements ITray {
 		Shell.run(command);
 	}
 
+	/// Processes pending tray window messages for up to `timeoutMs` milliseconds.
 	public bool pump(int timeoutMs) {
 		if (self._closed || self._tray == null || !btrcWin32TrayIsRunning(self._tray)) { return false; }
 		int ev = btrcWin32TrayPump(self._tray, timeoutMs);
@@ -55,30 +60,36 @@ class WindowsTray implements ITray {
 		return !self._closed && btrcWin32TrayIsRunning(self._tray);
 	}
 
+	/// Rebuilds the tray menu to reflect updated check states and dynamic labels.
 	public void refreshCheckItems() {
 		if (!self._closed) { self.rebuildMenu(); }
 	}
 
+	/// Updates the tray icon image from the file at `path`.
 	public void setIcon(string path) {
 		if (self._closed || self._tray == null) { return; }
 		self._model.iconPath = path;
 		btrcWin32TraySetIcon(self._tray, path);
 	}
 
+	/// Updates the hover tooltip text shown for the tray icon.
 	public void setTip(string text) {
 		if (self._closed || self._tray == null) { return; }
 		self._model.tooltip = text;
 		btrcWin32TraySetTip(self._tray, text);
 	}
 
+	/// Runs the tray message loop until `quit` or `close` stops it.
 	public void run() {
 		while (self.pump(50)) {}
 	}
 
+	/// Signals the tray message loop to stop.
 	public void quit() {
 		if (self._tray != null) { btrcWin32TrayQuit(self._tray); }
 	}
 
+	/// Removes the tray icon and releases its native Win32 resources.
 	public void close() {
 		if (self._closed) { return; }
 		self._closed = true;

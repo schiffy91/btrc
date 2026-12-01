@@ -7,23 +7,35 @@ import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUTexture;
 
+/// Classifies a recorded step inside a `GPUStageChain`.
 enum GPUStageStepKind {
+	/// Composable `@gpu stage` step eligible for kernel fusion.
 	GPU_STEP_STAGE = 0,
+	/// 2D `@gpu compute` pass acting as a fusion boundary.
 	GPU_STEP_COMPUTE_2D = 1,
+	/// 1D `@gpu compute` pass acting as a fusion boundary.
 	GPU_STEP_COMPUTE_1D = 2,
 };
 
-/* One recorded step inside a GPUStageChain with heap-owned argument snapshots. */
+/// One recorded step inside a `GPUStageChain` with heap-owned argument snapshots.
 class GPUStageStep {
+	/// Step kind controlling fusion and dispatch mode.
 	public GPUStageStepKind kind;
+	/// Shader descriptor for this step.
 	public const BtrcGpuShaderDescriptor* shader;
 	private BtrcGpuArguments _savedArgs;
+	/// Heap-copied uniform payload bytes, or null when the shader has no uniforms.
 	public unsigned char* uniformData = null;
+	/// Size in bytes of `uniformData`.
 	public uint32_t uniformSize = 0u;
+	/// Heap-copied auxiliary resource bindings, or null when none are bound.
 	public BtrcGpuBoundResource* resources = null;
+	/// Number of entries in `resources`.
 	public uint32_t resourceCount = 0u;
+	/// Number of auxiliary descriptor slots consumed during fusion partitioning.
 	public uint32_t auxSlotCount = 0u;
 
+	/// Records a step and snapshots its uniform block and bound resources.
 	public GPUStageStep(GPUStageStepKind kind, const BtrcGpuShaderDescriptor* shader, BtrcGpuArguments* args) {
 		self.kind = kind;
 		self.shader = shader;
@@ -59,6 +71,7 @@ class GPUStageStep {
 		}
 	}
 
+	/// Rebuilds a driver `BtrcGpuArguments` value pointing at the snapshotted buffers.
 	public BtrcGpuArguments toArguments() {
 		BtrcGpuArguments out = self._savedArgs;
 		out.uniforms[0] = self.uniformData;
@@ -67,6 +80,7 @@ class GPUStageStep {
 		return out;
 	}
 
+	/// Releases heap-owned uniform and resource snapshots held by this step.
 	public void dispose() {
 		if (self.uniformData != null) {
 			free(self.uniformData);

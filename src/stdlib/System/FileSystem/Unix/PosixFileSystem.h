@@ -147,4 +147,8 @@ static inline int btrcPosixStatSameIdentity(const struct stat *left, const struc
 	return (left->st_dev == right->st_dev && left->st_ino == right->st_ino) ? 1 : 0;
 }
 
+static inline int btrcPosixRemoveEmptyDirAt(int directory, const char *name) {
+	return unlinkat(directory, name, AT_REMOVEDIR);
+}
+
 #endif

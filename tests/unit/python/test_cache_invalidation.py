@@ -299,6 +299,7 @@ def _archive_manifest(stdlib_source: str, **overrides):
         "artifacts": {
             name: hashlib.sha256(b"").hexdigest() for name in (stdlib_archive.HEADER_NAME, stdlib_archive.IMPL_NAME)
         },
+        "error_return": True,
         "schema": stdlib_archive.MANIFEST_SCHEMA,
         "stdlib_source": _archive_service().manifest.source_hash(stdlib_source),
         "target": ARCHIVE_TARGET,

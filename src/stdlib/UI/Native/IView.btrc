@@ -4,7 +4,6 @@ import Library.Interop.Callback;
 import Library.Media.Image;
 import Library.UI.Native.App;
 
-/// Describes whether the native window can currently expose its content.
 /// Standard pointer cursor shapes selectable per view.
 enum ViewCursorKind {
 	VIEW_CURSOR_DEFAULT,
@@ -32,6 +31,7 @@ class CursorImage {
 	}
 }
 
+/// Describes whether the native window can currently expose its content.
 enum WindowExposure {
 	WINDOW_EXPOSURE_EXPOSED,
 	WINDOW_EXPOSURE_NOT_EXPOSED,

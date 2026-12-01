@@ -75,8 +75,9 @@ symbols = [
 	"btrcPosixStatSize",
 	"btrcPosixStatNlink",
 	"btrcPosixStatSameIdentity",
+	"btrcPosixRemoveEmptyDirAt",
 ]
-read-only-borrows = ["btrcPosixStatPair.path"]
+read-only-borrows = ["btrcPosixStatPair.path", "btrcPosixRemoveEmptyDirAt.name"]
 os = ["android", "ios", "linux", "macos"]
 
 [[native.bindings]]
@@ -312,6 +313,7 @@ symbols = ["BtrcTrashResult", "btrcMoveToTrash", "btrcTrashDestination", "btrcTr
 owned-results = ["btrcMoveToTrash"]
 read-only-borrows = ["btrcMoveToTrash.path"]
 borrowed-parameters = ["btrcTrashDestination.result", "btrcTrashError.result"]
+os = ["android", "ios", "linux", "macos", "windows"]
 
 [native.bindings.resources.BtrcTrashResult]
 ownership = "unique"
@@ -326,14 +328,9 @@ kind = "string"
 owner = "result"
 
 [[native.sources]]
-path = "Apple/Trash.m"
-language = "objective-c"
+path = "Apple/Trash.c"
+language = "c"
 standard = "c11"
-modules = ["Trash"]
-os = ["ios", "macos"]
-
-[[native.frameworks]]
-name = "Foundation"
 modules = ["Trash"]
 os = ["ios", "macos"]
 
@@ -348,21 +345,6 @@ os = ["linux"]
 path = "Windows/Trash.c"
 language = "c"
 standard = "c11"
-modules = ["Trash"]
-os = ["windows"]
-
-[[native.libraries]]
-name = "shell32"
-modules = ["Trash"]
-os = ["windows"]
-
-[[native.libraries]]
-name = "ole32"
-modules = ["Trash"]
-os = ["windows"]
-
-[[native.libraries]]
-name = "uuid"
 modules = ["Trash"]
 os = ["windows"]
 

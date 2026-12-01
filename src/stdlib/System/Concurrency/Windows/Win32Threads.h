@@ -3,13 +3,9 @@
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
-static inline void btrcSyncThreadYield(void) { (void)SwitchToThread(); }
-
 #endif
 #ifndef NOMINMAX
 #define NOMINMAX
-static inline void btrcSyncThreadYield(void) { (void)SwitchToThread(); }
-
 #endif
 #include <windows.h>
 #include <stdlib.h>

@@ -798,8 +798,6 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		self._hoveredViews.clear();
 		self._hoverTopId = 0;
 		self._pixelCursor = null;
-		self._pixelCursor = null;
-		self._pixelCursor = null;
 		self.applyCursor(0);
 	}
 
@@ -1063,7 +1061,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		if (self._window == null || self._closing || self._closed || event == null) { return; }
 		unsigned int type = event->type;
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_CLOSE_REQUESTED) { self._closeRequested = true; self._host.invalidation.mark(); return; }
-		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_RESIZED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_EXPOSED) {
+		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_RESIZED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_EXPOSED) {
 			self.layoutRoot(); self.refreshWindowState();
 			self._host.invalidation.mark();
 			return;
