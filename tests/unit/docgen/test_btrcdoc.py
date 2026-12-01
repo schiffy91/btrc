@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.harness.process_limits import TOOL_TIMEOUT
 from tests.harness.toolchains import host_c_compiler
 
 REPO = Path(__file__).resolve().parents[3]
@@ -90,7 +91,7 @@ def test_the_fixture_packages_render_the_golden_site(btrcdoc: Path, tmp_path: Pa
 
 def test_a_site_is_the_same_bytes_wherever_and_whenever_it_is_built(btrcdoc: Path, tmp_path: Path) -> None:
     copy = tmp_path / "elsewhere"
-    subprocess.run(["cp", "-R", str(SITE), str(copy)], check=True)
+    subprocess.run(["cp", "-R", str(SITE), str(copy)], check=True, timeout=TOOL_TIMEOUT)
     _run(btrcdoc, "build", "--out", tmp_path / "first", "--base", SITE, SITE)
     _run(btrcdoc, "build", "--out", tmp_path / "second", "--base", copy, copy)
 
@@ -366,12 +367,93 @@ def test_check_reports_a_stale_catalog(btrcdoc: Path, tmp_path: Path) -> None:
     assert _run(btrcdoc, "check", "--no-doctests", "--base", root, "--catalog", stale, root).returncode == 0
 
 
+def test_build_renders_markdown_guides_and_navigation(btrcdoc: Path, tmp_path: Path) -> None:
+    guides = tmp_path / "guides"
+    guides.mkdir()
+    (guides / "getting-started.md").write_text(
+        "# Getting started\n\n"
+        "Build a program with `btrcc` and read [Advanced topics](advanced.md#details).\n\n"
+        "## First steps\n\n"
+        "- Install the toolchain\n"
+        "- Compile a *sample* file\n\n"
+        "| Tool | Role |\n"
+        "| --- | --- |\n"
+        "| `btrcc` | **Compiler** |\n\n"
+        "```btrc\nint main() { return 0; }\n```\n",
+        encoding="utf-8",
+    )
+    (guides / "advanced.md").write_text(
+        "# Advanced topics\n\n"
+        "Go deeper with [Getting started](getting-started.md) and [External spec](../specs/none.md).\n\n"
+        "## Details\n\n"
+        "1. First rule\n"
+        "2. Second rule\n",
+        encoding="utf-8",
+    )
+    (guides / "wip.draft.md").write_text("# Draft\n\nSkipped.\n", encoding="utf-8")
+
+    out = tmp_path / "site"
+    result = _run(btrcdoc, "build", "--out", out, "--base", SITE, "--guides", guides, SITE)
+
+    assert result.returncode == 0, result.stderr
+    rendered = _tree(out)
+    assert {"guides/index.html", "guides/getting-started.html", "guides/advanced.html"} <= set(rendered)
+    assert "guides/wip.draft.html" not in rendered
+
+    index = rendered["index.html"].decode("utf-8")
+    assert '<a href="guides/index.html">Guides</a>' in index
+    assert '<h2>Guides</h2>\n<ul>\n<li><a href="guides/advanced.html">Advanced topics</a></li>' in index
+    assert '<h2 id="Guides">Guides</h2>' in index
+    assert '<td><a href="guides/getting-started.html">Getting started</a></td>' in index
+
+    guide = rendered["guides/getting-started.html"].decode("utf-8")
+    assert "<title>Getting started · btrc library reference</title>" in guide
+    assert '<li class="current"><a href="../guides/getting-started.html">Getting started</a></li>' in guide
+    assert '<a href="../guides/advanced.html#details">Advanced topics</a>' in guide
+    assert '<h2 id="first-steps">First steps</h2>' in guide
+    assert "<ul>\n<li>Install the toolchain</li>\n<li>Compile a <em>sample</em> file</li>\n</ul>" in guide
+    assert "<td><code>btrcc</code></td><td><strong>Compiler</strong></td>" in guide
+    assert "<pre><code>int main() { return 0; }</code></pre>" in guide
+
+    advanced = rendered["guides/advanced.html"].decode("utf-8")
+    assert '<a href="../guides/getting-started.html">Getting started</a>' in advanced
+    assert "../specs/none.md" not in advanced and "External spec" in advanced
+    assert "<ol>\n<li>First rule</li>\n<li>Second rule</li>\n</ol>" in advanced
+
+    search_index = rendered["assets/search-index.js"].decode("utf-8")
+    assert '["Getting started","guide","guides/getting-started.html",' in search_index
+
+
+def test_build_discovers_sibling_docs_guides_for_src_layout(btrcdoc: Path, tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    root = _package(
+        repo / "src/stdlib",
+        "//! Sample.\n\n/// One.\nint one() { return 1; }\n",
+    )
+    user_guides = repo / "docs/user"
+    user_guides.mkdir(parents=True)
+    (user_guides / "intro.md").write_text("# Introduction\n\nStart here.\n", encoding="utf-8")
+
+    out = tmp_path / "out"
+    result = _run(btrcdoc, "build", "--out", out, "--base", root, root)
+
+    assert result.returncode == 0, result.stderr
+    assert (out / "guides/intro.html").is_file()
+    assert "<title>Introduction · btrc library reference</title>" in (out / "guides/intro.html").read_text(
+        encoding="utf-8"
+    )
+
+
 @pytest.mark.parametrize(
     ("arguments", "message"),
     [
         ((), "btrcdoc: expected a command: build, check or catalog"),
         (("check", "--kind", "editor", "."), "btrcdoc: --kind is 'user' or 'compiler'"),
         (("check", "--targets", "no-such-file.toml", "."), "btrcdoc: cannot read the target table no-such-file.toml"),
+        (
+            ("build", "--out", "out", "--guides", "no-such-guides", "."),
+            "btrcdoc: cannot read the guides directory no-such-guides",
+        ),
     ],
 )
 def test_a_command_line_btrcdoc_cannot_run_is_a_usage_error(btrcdoc: Path, arguments: tuple, message: str) -> None:

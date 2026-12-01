@@ -44,12 +44,18 @@ class SiteRenderer {
 		self.files.push(SiteFile("assets/style.css", SiteRenderer.stylesheet()));
 		self.files.push(SiteFile("assets/search.js", SiteRenderer.script()));
 		self.files.push(SiteFile("assets/search-index.js", self.searchIndex()));
-		self.files.push(SiteFile("index.html", self.page("index.html", "Packages", null, self.overview())));
-		self.files.push(SiteFile("platforms.html", self.page("platforms.html", "Platform support", null, self.matrix())));
+		self.files.push(SiteFile("index.html", self.page("index.html", "Packages", null, null, self.overview())));
+		self.files.push(SiteFile("platforms.html", self.page("platforms.html", "Platform support", null, null, self.matrix())));
+		if (!self.model.guides.isEmpty()) {
+			self.files.push(SiteFile("guides/index.html", self.page("guides/index.html", "Guides", null, null, self.guidesOverview())));
+			for guide in self.model.guides {
+				self.files.push(SiteFile(guide.link, self.page(guide.link, guide.title, null, guide, self.guideBody(guide))));
+			}
+		}
 		for package in self.model.packages {
-			self.files.push(SiteFile(package.link, self.page(package.link, package.name, package, self.packageBody(package))));
+			self.files.push(SiteFile(package.link, self.page(package.link, package.name, package, null, self.packageBody(package))));
 			for module in package.modules {
-				self.files.push(SiteFile(module.link, self.page(module.link, module.name, package, self.moduleBody(package, module))));
+				self.files.push(SiteFile(module.link, self.page(module.link, module.name, package, null, self.moduleBody(package, module))));
 			}
 		}
 		self.files.sortBy((SiteFile left, SiteFile right) => Strings.lessThan(left.path, right.path));
@@ -116,8 +122,9 @@ class SiteRenderer {
 
 	/* ---- Page shell ---- */
 
-	private string page(string path, string heading, DocPackage? current, string body) {
+	private string page(string path, string heading, DocPackage? current, DocGuide? currentGuide, string body) {
 		string root = SiteRenderer.rootOf(path);
+		string guidesNav = self.model.guides.isEmpty() ? "" : SiteRenderer.anchor(root + "guides/index.html", "Guides");
 		Vector<string> lines = [
 			"<!DOCTYPE html>",
 			"<html lang=\"en\">",
@@ -130,12 +137,12 @@ class SiteRenderer {
 			"<body data-root=\"" + root + "\">",
 			"<header class=\"top\">",
 			"<a class=\"brand\" href=\"" + root + "index.html\">" + SiteRenderer.escape(self.title) + "</a>",
-			"<nav>" + SiteRenderer.anchor(root + "index.html", "Packages") + SiteRenderer.anchor(root + "platforms.html", "Platform support") + "</nav>",
+			"<nav>" + guidesNav + SiteRenderer.anchor(root + "index.html", "Packages") + SiteRenderer.anchor(root + "platforms.html", "Platform support") + "</nav>",
 			"<div class=\"search\"><input id=\"search\" type=\"search\" placeholder=\"Search\" autocomplete=\"off\" aria-label=\"Search the documentation\"><ol id=\"results\" hidden></ol></div>",
 			"</header>",
 			"<div class=\"layout\">",
 			"<aside class=\"sidebar\">",
-			self.sidebar(root, current),
+			self.sidebar(root, current, currentGuide),
 			"</aside>",
 			"<main>",
 			body,
@@ -149,8 +156,17 @@ class SiteRenderer {
 		return lines.join("\n") + "\n";
 	}
 
-	private string sidebar(string root, DocPackage? current) {
+	private string sidebar(string root, DocPackage? current, DocGuide? currentGuide) {
 		Vector<string> lines = [];
+		if (!self.model.guides.isEmpty()) {
+			lines.push("<h2>Guides</h2>");
+			lines.push("<ul>");
+			for guide in self.model.guides {
+				bool open = currentGuide != null && currentGuide.slug == guide.slug;
+				lines.push("<li" + (open ? " class=\"current\"" : "") + ">" + SiteRenderer.anchor(root + guide.link, SiteRenderer.escape(guide.title)) + "</li>");
+			}
+			lines.push("</ul>");
+		}
 		for domain in self.model.domains() {
 			lines.push("<h2>" + SiteRenderer.escape(domain) + "</h2>");
 			lines.push("<ul>");
@@ -235,6 +251,17 @@ class SiteRenderer {
 
 	private string overview() {
 		Vector<string> lines = ["<h1>" + SiteRenderer.escape(self.title) + "</h1>"];
+		if (!self.model.guides.isEmpty()) {
+			lines.push("<h2 id=\"Guides\">Guides</h2>");
+			lines.push("<table class=\"listing\">");
+			lines.push("<thead><tr><th>Guide</th><th>Summary</th></tr></thead>");
+			lines.push("<tbody>");
+			for guide in self.model.guides {
+				lines.push("<tr><td>" + SiteRenderer.anchor(guide.link, SiteRenderer.escape(guide.title)) + "</td><td>" + self.inlineMarkdown(guide.summary, "") + "</td></tr>");
+			}
+			lines.push("</tbody>");
+			lines.push("</table>");
+		}
 		for domain in self.model.domains() {
 			lines.push("<h2 id=\"" + SiteRenderer.escape(domain) + "\">" + SiteRenderer.escape(domain) + "</h2>");
 			lines.push("<table class=\"listing\">");
@@ -248,6 +275,323 @@ class SiteRenderer {
 			lines.push("</table>");
 		}
 		return lines.join("\n");
+	}
+
+	private string guidesOverview() {
+		string root = SiteRenderer.rootOf("guides/index.html");
+		Vector<string> lines = ["<h1>Guides</h1>", "<table class=\"listing\">", "<thead><tr><th>Guide</th><th>Summary</th></tr></thead>", "<tbody>"];
+		for guide in self.model.guides {
+			lines.push("<tr><td>" + SiteRenderer.anchor(root + guide.link, SiteRenderer.escape(guide.title)) + "</td><td>" + self.inlineMarkdown(guide.summary, root) + "</td></tr>");
+		}
+		lines.push("</tbody>");
+		lines.push("</table>");
+		return lines.join("\n");
+	}
+
+	/* ---- Guides (Markdown) ---- */
+
+	class string stripCarriageReturn(string line) {
+		if (line.endsWith("\r")) { return line.substring(0, line.length - 1); }
+		return line;
+	}
+
+	class int headingLevel(string trimmed) {
+		int level = 0;
+		while (level < trimmed.length && level < 6 && trimmed[level] == '#') { level = level + 1; }
+		if (level == 0 || level >= trimmed.length || trimmed[level] != ' ') { return 0; }
+		return level;
+	}
+
+	class string headingId(string text) {
+		string lower = text.toLower();
+		StringBuilder out = StringBuilder();
+		for (int index = 0; index < lower.length; index++) {
+			char c = lower[index];
+			if (Strings.isAlnum(c) || c == '-' || c == '_') {
+				out.append(lower.substring(index, 1));
+			} else if (c == ' ' || c == '\t') {
+				out.append("-");
+			}
+		}
+		return out.toString();
+	}
+
+	class int orderedPrefixLength(string trimmed) {
+		int index = 0;
+		while (index < trimmed.length && Strings.isDigit(trimmed[index])) { index = index + 1; }
+		if (index > 0 && index + 1 < trimmed.length && trimmed[index] == '.' && trimmed[index + 1] == ' ') { return index + 2; }
+		return 0;
+	}
+
+	class bool isRule(string trimmed) { return trimmed == "---" || trimmed == "***" || trimmed == "___"; }
+
+	class bool isTableSeparator(string line) {
+		string trimmed = line.trim();
+		if (!trimmed.startsWith("|") || !trimmed.contains("-")) { return false; }
+		for (int index = 0; index < trimmed.length; index++) {
+			char c = trimmed[index];
+			if (c != '|' && c != '-' && c != ':' && c != ' ' && c != '\t') { return false; }
+		}
+		return true;
+	}
+
+	class Vector<string> tableCells(string line) {
+		string trimmed = line.trim();
+		int start = trimmed.startsWith("|") ? 1 : 0;
+		int end = trimmed.length;
+		if (end > start && trimmed[end - 1] == '|') { end = end - 1; }
+		Vector<string> cells = [];
+		StringBuilder current = StringBuilder();
+		bool inCode = false;
+		for (int index = start; index < end; index++) {
+			char c = trimmed[index];
+			if (c == '`') {
+				inCode = !inCode;
+				current.append("`");
+			} else if (c == '\\' && index + 1 < end && trimmed[index + 1] == '|') {
+				current.append("|");
+				index = index + 1;
+			} else if (c == '|' && !inCode) {
+				cells.push(current.toString().trim());
+				current = StringBuilder();
+			} else {
+				current.append(trimmed.substring(index, 1));
+			}
+		}
+		cells.push(current.toString().trim());
+		return cells;
+	}
+
+	class bool isBlockStart(Vector<string> lines, int index) {
+		string trimmed = SiteRenderer.stripCarriageReturn(lines.get(index)).trim();
+		if (trimmed.isEmpty()) { return true; }
+		if (trimmed.startsWith("```")) { return true; }
+		if (SiteRenderer.headingLevel(trimmed) > 0) { return true; }
+		if (SiteRenderer.isRule(trimmed)) { return true; }
+		if (trimmed.startsWith(">")) { return true; }
+		if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) { return true; }
+		if (SiteRenderer.orderedPrefixLength(trimmed) > 0) { return true; }
+		if (trimmed.startsWith("|") && index + 1 < lines.length && SiteRenderer.isTableSeparator(SiteRenderer.stripCarriageReturn(lines.get(index + 1)))) { return true; }
+		return false;
+	}
+
+	class int findClosingBracket(string text, int openIndex) {
+		bool inCode = false;
+		for (int index = openIndex + 1; index < text.length; index++) {
+			char c = text[index];
+			if (c == '`') {
+				inCode = !inCode;
+			} else if (!inCode && c == ']') {
+				return index;
+			}
+		}
+		return -1;
+	}
+
+	class int findClosingEmphasis(string text, int start) {
+		for (int index = start; index < text.length; index++) {
+			if (text[index] != '*') { continue; }
+			if (index + 1 < text.length && text[index + 1] == '*') {
+				index = index + 1;
+				continue;
+			}
+			if (index > start && text[index - 1] != ' ') { return index; }
+		}
+		return -1;
+	}
+
+	private string guideLinkHref(string target, string root) {
+		if (target.isEmpty()) { return ""; }
+		string lower = target.toLower();
+		if (lower.startsWith("javascript:")) { return ""; }
+		int hash = target.find("#", 0);
+		string base = hash < 0 ? target : target.substring(0, hash);
+		string fragment = hash < 0 ? "" : target.substring(hash, target.length - hash);
+		if (base.isEmpty()) { return fragment; }
+		if (base.endsWith(".md")) {
+			if (base.contains("/")) { return ""; }
+			string slug = base.substring(0, base.length - 3);
+			if (self.model.hasGuide(slug)) { return root + "guides/" + slug + ".html" + fragment; }
+			return "";
+		}
+		return target;
+	}
+
+	private string inlineMarkdown(string text, string root) {
+		StringBuilder out = StringBuilder();
+		int index = 0;
+		int length = text.length;
+		while (index < length) {
+			char c = text[index];
+			if (c == '`') {
+				int close = text.find("`", index + 1);
+				if (close > index) {
+					out.append("<code>" + SiteRenderer.escape(text.substring(index + 1, close - index - 1)) + "</code>");
+					index = close + 1;
+					continue;
+				}
+			} else if (c == '[') {
+				int bracket = SiteRenderer.findClosingBracket(text, index);
+				if (bracket > index && bracket + 1 < length && text[bracket + 1] == '(') {
+					int closeParen = text.find(")", bracket + 2);
+					if (closeParen > bracket + 1) {
+						string label = text.substring(index + 1, bracket - index - 1);
+						string target = text.substring(bracket + 2, closeParen - bracket - 2).trim();
+						string renderedLabel = self.inlineMarkdown(label, root);
+						string href = self.guideLinkHref(target, root);
+						out.append(href.isEmpty() ? renderedLabel : SiteRenderer.anchor(SiteRenderer.escape(href), renderedLabel));
+						index = closeParen + 1;
+						continue;
+					}
+				}
+			} else if (c == '*' && index + 1 < length && text[index + 1] == '*') {
+				int close = text.find("**", index + 2);
+				if (close > index + 2 && text[index + 2] != ' ' && text[close - 1] != ' ') {
+					out.append("<strong>" + self.inlineMarkdown(text.substring(index + 2, close - index - 2), root) + "</strong>");
+					index = close + 2;
+					continue;
+				}
+			} else if (c == '*' && index + 1 < length && text[index + 1] != '*' && text[index + 1] != ' ') {
+				int close = SiteRenderer.findClosingEmphasis(text, index + 1);
+				if (close > index + 1) {
+					out.append("<em>" + self.inlineMarkdown(text.substring(index + 1, close - index - 1), root) + "</em>");
+					index = close + 1;
+					continue;
+				}
+			}
+			if (c == '&') {
+				out.append("&amp;");
+			} else if (c == '<') {
+				out.append("&lt;");
+			} else if (c == '>') {
+				out.append("&gt;");
+			} else if (c == '"') {
+				out.append("&quot;");
+			} else {
+				out.append(text.substring(index, 1));
+			}
+			index = index + 1;
+		}
+		return out.toString();
+	}
+
+	private string guideBody(DocGuide guide) {
+		string root = SiteRenderer.rootOf(guide.link);
+		Vector<string> lines = Strings.split(guide.markdown, "\n");
+		Vector<string> out = [];
+		int index = 0;
+		while (index < lines.length) {
+			string raw = SiteRenderer.stripCarriageReturn(lines.get(index));
+			string trimmed = raw.trim();
+			if (trimmed.isEmpty()) {
+				index = index + 1;
+				continue;
+			}
+			if (trimmed.startsWith("```")) {
+				Vector<string> code = [];
+				index = index + 1;
+				while (index < lines.length) {
+					string codeLine = SiteRenderer.stripCarriageReturn(lines.get(index));
+					if (codeLine.trim().startsWith("```")) {
+						index = index + 1;
+						break;
+					}
+					code.push(codeLine);
+					index = index + 1;
+				}
+				out.push("<pre><code>" + SiteRenderer.escape(code.join("\n")) + "</code></pre>");
+				continue;
+			}
+			int level = SiteRenderer.headingLevel(trimmed);
+			if (level > 0) {
+				string text = trimmed.substring(level + 1, trimmed.length - level - 1).trim();
+				string slug = SiteRenderer.headingId(text);
+				string tag = f"h{level}";
+				string open = slug.isEmpty() ? "<" + tag + ">" : "<" + tag + " id=\"" + SiteRenderer.escape(slug) + "\">";
+				out.push(open + self.inlineMarkdown(text, root) + "</" + tag + ">");
+				index = index + 1;
+				continue;
+			}
+			if (SiteRenderer.isRule(trimmed)) {
+				out.push("<hr>");
+				index = index + 1;
+				continue;
+			}
+			if (trimmed.startsWith(">")) {
+				Vector<string> quoted = [];
+				while (index < lines.length) {
+					string quoteLine = SiteRenderer.stripCarriageReturn(lines.get(index)).trim();
+					if (!quoteLine.startsWith(">")) { break; }
+					string inner = quoteLine.substring(1, quoteLine.length - 1).trim();
+					if (!inner.isEmpty()) { quoted.push(inner); }
+					index = index + 1;
+				}
+				out.push("<blockquote><p>" + self.inlineMarkdown(quoted.join(" "), root) + "</p></blockquote>");
+				continue;
+			}
+			if (trimmed.startsWith("|") && index + 1 < lines.length && SiteRenderer.isTableSeparator(SiteRenderer.stripCarriageReturn(lines.get(index + 1)))) {
+				Vector<string> heads = SiteRenderer.tableCells(raw);
+				StringBuilder headRow = StringBuilder();
+				for head in heads { headRow.append("<th>" + self.inlineMarkdown(head, root) + "</th>"); }
+				out.push("<table>");
+				out.push("<thead><tr>" + headRow.toString() + "</tr></thead>");
+				out.push("<tbody>");
+				index = index + 2;
+				while (index < lines.length) {
+					string rowLine = SiteRenderer.stripCarriageReturn(lines.get(index));
+					if (!rowLine.trim().startsWith("|")) { break; }
+					StringBuilder bodyRow = StringBuilder();
+					for cell in SiteRenderer.tableCells(rowLine) { bodyRow.append("<td>" + self.inlineMarkdown(cell, root) + "</td>"); }
+					out.push("<tr>" + bodyRow.toString() + "</tr>");
+					index = index + 1;
+				}
+				out.push("</tbody>");
+				out.push("</table>");
+				continue;
+			}
+			if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+				out.push("<ul>");
+				while (index < lines.length) {
+					string itemLine = SiteRenderer.stripCarriageReturn(lines.get(index)).trim();
+					if (!itemLine.startsWith("- ") && !itemLine.startsWith("* ")) { break; }
+					Vector<string> parts = [itemLine.substring(2, itemLine.length - 2).trim()];
+					index = index + 1;
+					while (index < lines.length && !SiteRenderer.isBlockStart(lines, index)) {
+						parts.push(SiteRenderer.stripCarriageReturn(lines.get(index)).trim());
+						index = index + 1;
+					}
+					out.push("<li>" + self.inlineMarkdown(parts.join(" "), root) + "</li>");
+				}
+				out.push("</ul>");
+				continue;
+			}
+			int orderedPrefix = SiteRenderer.orderedPrefixLength(trimmed);
+			if (orderedPrefix > 0) {
+				out.push("<ol>");
+				while (index < lines.length) {
+					string itemLine = SiteRenderer.stripCarriageReturn(lines.get(index)).trim();
+					int prefix = SiteRenderer.orderedPrefixLength(itemLine);
+					if (prefix == 0) { break; }
+					Vector<string> parts = [itemLine.substring(prefix, itemLine.length - prefix).trim()];
+					index = index + 1;
+					while (index < lines.length && !SiteRenderer.isBlockStart(lines, index)) {
+						parts.push(SiteRenderer.stripCarriageReturn(lines.get(index)).trim());
+						index = index + 1;
+					}
+					out.push("<li>" + self.inlineMarkdown(parts.join(" "), root) + "</li>");
+				}
+				out.push("</ol>");
+				continue;
+			}
+			Vector<string> paragraph = [trimmed];
+			index = index + 1;
+			while (index < lines.length && !SiteRenderer.isBlockStart(lines, index)) {
+				paragraph.push(SiteRenderer.stripCarriageReturn(lines.get(index)).trim());
+				index = index + 1;
+			}
+			out.push("<p>" + self.inlineMarkdown(paragraph.join(" "), root) + "</p>");
+		}
+		return out.join("\n");
 	}
 
 	private string matrix() {
@@ -426,6 +770,9 @@ class SiteRenderer {
 
 	private string searchIndex() {
 		Vector<string> rows = [];
+		for guide in self.model.guides {
+			rows.push("[" + SiteRenderer.json(guide.title) + ",\"guide\"," + SiteRenderer.json(guide.link) + "," + SiteRenderer.json(guide.summary) + "]");
+		}
 		for package in self.model.packages {
 			DocComment? packageDoc = package.doc;
 			rows.push("[" + SiteRenderer.json(package.name) + ",\"package\"," + SiteRenderer.json(package.link) + "," + SiteRenderer.json(packageDoc == null ? "" : packageDoc.summary) + "]");

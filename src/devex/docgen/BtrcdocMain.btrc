@@ -24,6 +24,7 @@ class BtrcdocCommand {
 		CLISpec build = CLISpec("build", "Write the static wiki for the packages under each root");
 		build.option("--out", "DIR", "Directory to write the site into", "", "", true);
 		build.option("--title", "TEXT", "Site title");
+		build.option("--guides", "DIR", "Directory of Markdown guides to include in the site");
 		BtrcdocCommand.shared(build);
 		CLISpec check = CLISpec("check", "Check documentation, doctests and the platform matrix");
 		check.option("--catalog", "FILE", "Fail when FILE differs from what 'catalog' would write");
@@ -77,6 +78,14 @@ class BtrcdocCommand {
 		if (!options.targets.isEmpty() && !FileSystem.isFile(options.targets)) {
 			Console.error(f"btrcdoc: cannot read the target table {options.targets}");
 			return 2;
+		}
+		if (parsed.command == "build") {
+			options.loadGuides = true;
+			options.guides = command.option("guides");
+			if (!options.guides.isEmpty() && !FileSystem.isDir(options.guides)) {
+				Console.error(f"btrcdoc: cannot read the guides directory {options.guides}");
+				return 2;
+			}
 		}
 		DocModel model = DocModel.load(options, command.positionals);
 		if (parsed.command == "build") { return self.build(model, command); }

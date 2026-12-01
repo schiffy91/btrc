@@ -382,6 +382,25 @@ class DocPackage {
 	}
 }
 
+/// One conceptual guide, loaded from a Markdown file.
+class DocGuide {
+	public string slug;
+	public string title;
+	public string summary;
+	public string path;
+	public string link;
+	public string markdown;
+
+	public DocGuide(string slug, string title, string summary, string path, string markdown) {
+		self.slug = slug;
+		self.title = title;
+		self.summary = summary;
+		self.path = path;
+		self.link = "guides/" + slug + ".html";
+		self.markdown = markdown;
+	}
+}
+
 /// How a model is loaded.
 class DocOptions {
 	/// `user` documents exported modules; `compiler` documents every file.
@@ -392,6 +411,10 @@ class DocOptions {
 	public string prefix = "Library";
 	/// The compilation-target table, or "" for none.
 	public string targets = "";
+	/// Directory of Markdown guides to include, or "" to auto-discover.
+	public string guides = "";
+	/// Whether to discover and load conceptual guides alongside packages.
+	public bool loadGuides = false;
 
 	public DocOptions() {}
 }
@@ -400,6 +423,7 @@ class DocOptions {
 class DocModel {
 	public DocOptions options;
 	public Vector<DocPackage> packages;
+	public Vector<DocGuide> guides;
 	public Vector<DocProblem> problems;
 	public Vector<PlatformNote> notes;
 	/// The platforms the toolchain can target; meaningful when `hasTargets`.
@@ -413,6 +437,7 @@ class DocModel {
 	public DocModel(DocOptions options) {
 		self.options = options;
 		self.packages = [];
+		self.guides = [];
 		self.problems = [];
 		self.notes = [];
 		self.targetPlatforms = [];
@@ -430,12 +455,22 @@ class DocModel {
 		DocModel model = DocModel(options);
 		model.readTargets();
 		for root in roots { model.addRoot(DocModel.trimmed(root)); }
+		if (options.loadGuides || !options.guides.isEmpty()) { model.readGuides(roots); }
 		model.packages.sortBy((DocPackage left, DocPackage right) => Strings.lessThan(left.path, right.path));
 		model.index();
 		model.validate();
 		model.evaluatePlatforms();
 		model.problems.sortBy((DocProblem left, DocProblem right) => left.before(right));
 		return model;
+	}
+
+	/// @param slug a guide filename without `.md`
+	/// @returns whether the model includes a guide with that slug
+	public bool hasGuide(string slug) {
+		for guide in self.guides {
+			if (guide.slug == slug) { return true; }
+		}
+		return false;
 	}
 
 	/// @param path where the problem is
@@ -492,6 +527,83 @@ class DocModel {
 			string system = table.value("operating_system");
 			if (!system.isEmpty() && !self.targetPlatforms.contains(system)) { self.targetPlatforms.push(system); }
 		}
+	}
+
+	private string discoverGuidesDir(Vector<string> roots) {
+		if (!self.options.guides.isEmpty()) { return DocModel.trimmed(self.options.guides); }
+		string subdir = PathTools.joinFor("docs", self.options.kind, false);
+		for raw in roots {
+			string root = DocModel.trimmed(raw);
+			string local = PathTools.joinFor(root, "guides", false);
+			if (FileSystem.isDir(local)) { return local; }
+			string parent = PathTools.dirnameFor(root, false);
+			if (PathTools.basenameFor(parent, false) == "src") {
+				string candidate = PathTools.joinFor(PathTools.dirnameFor(parent, false), subdir, false);
+				if (FileSystem.isDir(candidate)) { return candidate; }
+			}
+			string grand = PathTools.dirnameFor(parent, false);
+			if (PathTools.basenameFor(grand, false) == "src") {
+				string candidate = PathTools.joinFor(PathTools.dirnameFor(grand, false), subdir, false);
+				if (FileSystem.isDir(candidate)) { return candidate; }
+			}
+		}
+		return "";
+	}
+
+	private void readGuides(Vector<string> roots) {
+		string directory = self.discoverGuidesDir(roots);
+		if (directory.isEmpty() || !FileSystem.isDir(directory)) { return; }
+		Vector<string> names = FileSystem.listDir(directory);
+		names.sortBy((string left, string right) => Strings.lessThan(left, right));
+		for name in names {
+			if (name.startsWith(".") || !name.endsWith(".md") || name.endsWith(".draft.md")) { continue; }
+			string filePath = PathTools.joinFor(directory, name, false);
+			if (!FileSystem.isFile(filePath)) { continue; }
+			string slug = name.substring(0, name.length - 3);
+			string markdown = FileSystem.readText(filePath);
+			self.guides.push(DocGuide(slug, DocModel.guideTitle(slug, markdown), DocModel.guideSummary(markdown), filePath, markdown));
+		}
+	}
+
+	class string guideTitle(string slug, string markdown) {
+		bool fenced = false;
+		for raw in Strings.split(markdown, "\n") {
+			string line = raw.trim();
+			if (line.startsWith("```")) {
+				fenced = !fenced;
+				continue;
+			}
+			if (fenced) { continue; }
+			if (line.startsWith("# ")) {
+				string heading = line.substring(2, line.length - 2).trim();
+				if (!heading.isEmpty()) { return heading; }
+			}
+		}
+		return slug.replace("-", " ");
+	}
+
+	class string guideSummary(string markdown) {
+		Vector<string> paragraph = [];
+		bool fenced = false;
+		for raw in Strings.split(markdown, "\n") {
+			string line = raw.trim();
+			if (line.startsWith("```")) {
+				if (!paragraph.isEmpty()) { break; }
+				fenced = !fenced;
+				continue;
+			}
+			if (fenced) { continue; }
+			if (line.isEmpty()) {
+				if (!paragraph.isEmpty()) { break; }
+				continue;
+			}
+			if (line.startsWith("#") || line.startsWith("|") || line.startsWith(">") || line.startsWith("- ") || line.startsWith("* ") || line == "---") {
+				if (!paragraph.isEmpty()) { break; }
+				continue;
+			}
+			paragraph.push(line);
+		}
+		return DocTagReader.oneLine(paragraph.join("\n"));
 	}
 
 	/* Every file under `directory`, sorted, with hidden entries skipped. */
