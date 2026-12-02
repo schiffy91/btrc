@@ -71,8 +71,8 @@ def test_import_insert_for_stdlib_name():
 
 
 def test_strict_visibility_failure_offers_exact_stdlib_import():
-    source = "int main() { Vector<int> items = []; return items.length; }\n"
-    uri = "file:///strict-Vector.btrc"
+    source = 'int main() { return Regex.isMatch("a", "a") ? 0 : 1; }\n'
+    uri = "file:///strict-Regex.btrc"
 
     result = compute_diagnostics(uri, source)
     actions = _actions(result, uri, 0)
@@ -81,14 +81,14 @@ def test_strict_visibility_failure_offers_exact_stdlib_import():
     action = next(
         action
         for action in actions
-        if action.title.startswith("Add import") and "Library.Core.Collections.Vector" in action.title
+        if action.title.startswith("Add import") and "Library.Core.Text.Regex" in action.title
     )
-    assert action.edit.changes[uri][0].new_text == "import Library.Core.Collections.Vector;\n"
+    assert action.edit.changes[uri][0].new_text == "import Library.Core.Text.Regex;\n"
 
 
 def test_explicit_stdlib_import_has_no_visibility_error_or_import_action():
-    source = "import Library.Core.Collections.Vector;\nint main() { Vector<int> items = []; return items.length; }\n"
-    uri = "file:///strict-vector-imported.btrc"
+    source = 'import Library.Core.Text.Regex;\nint main() { return Regex.isMatch("a", "a") ? 0 : 1; }\n'
+    uri = "file:///strict-regex-imported.btrc"
 
     result = compute_diagnostics(uri, source)
     actions = _actions(result, uri, 1)

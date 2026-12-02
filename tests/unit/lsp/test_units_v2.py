@@ -103,7 +103,7 @@ def test_missing_import_diagnosed_on_import_line(tmp_path):
 
 def test_visibility_diagnostics_are_scoped_to_the_active_file(tmp_path):
     library = tmp_path / "library.btrc"
-    library_source = "int count(Vector<int> values) { return values.len; }\n"
+    library_source = 'bool matches(string text) { return Regex.isMatch("a", text); }\n'
     library.write_text(library_source)
     main = tmp_path / "Main.btrc"
     main_source = "import ./library.btrc;\nint main() { return 0; }\n"

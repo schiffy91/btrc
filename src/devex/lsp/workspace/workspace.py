@@ -375,6 +375,21 @@ class Workspace:
             and not (unit.defined_names & user_names)
         ]
 
+        # Match compiler strict-import mode: every non-stdlib file in the
+        # composition automatically imports each unshadowed Core prelude module.
+        prelude_paths = {os.path.abspath(path) for path in self._stdlib.prelude_files()}
+        if prelude_paths and not self._is_stdlib_path(active.path):
+            user_units = [unit for unit in (active, *imported) if not self._is_stdlib_path(unit.path)]
+            user_defined_names: set[str] = set()
+            for unit in user_units:
+                user_defined_names |= unit.defined_names
+            for unit in self.stdlib_units():
+                prelude_path = os.path.abspath(unit.path)
+                if prelude_path not in prelude_paths or (unit.defined_names & user_defined_names):
+                    continue
+                for user_unit in user_units:
+                    graph.add_import(user_unit.path, prelude_path)
+
         # Use the compiler's native import plan, including typed declarations,
         # ownership effects, and SDK identity. Symbol-name suppression hides real
         # errors and cannot supply return types or read-only borrow contracts.
@@ -398,6 +413,14 @@ class Workspace:
             native_declarations=native.declarations,
             native_identity=native.cache_identity,
         )
+
+    def _is_stdlib_path(self, path: str) -> bool:
+        stdlib_root = os.path.realpath(self._stdlib.directory())
+        canonical = os.path.realpath(path)
+        try:
+            return os.path.commonpath((canonical, stdlib_root)) == stdlib_root
+        except ValueError:
+            return False
 
     def project_manifest(self, path: str) -> str | None:
         """Return the package-project boundary governing ``path``."""

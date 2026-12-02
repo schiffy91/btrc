@@ -16,12 +16,27 @@ def test_clean_source_has_no_diagnostics():
     assert r.ast is not None and r.analyzed is not None
 
 
-def test_unimported_stdlib_symbol_reports_strict_visibility_error():
-    r = analyze("int main() { Vector<int> xs = []; return xs.length; }\n")
-
-    assert any("Vector.btrc" in message and "'Vector' is defined in" in message for message in _msgs(r))
+def test_core_prelude_symbols_are_visible_without_explicit_import():
+    r = analyze(
+        "int main() {\n"
+        "    Vector<int> xs = [];\n"
+        "    Map<string, int> m = {};\n"
+        "    string s = Strings.fromInt(xs.length + m.length);\n"
+        "    JSONValue j = JSONValue.makeNull();\n"
+        "    long long t = MonotonicClock.milliseconds();\n"
+        "    return s.length + (j.isNull() ? 0 : 1) + (t >= 0LL ? 0 : 1);\n"
+        "}\n"
+    )
+    assert r.diagnostics == []
     assert r.analyzed is not None
     assert "Vector" in r.analyzed.class_table
+
+
+def test_unimported_stdlib_symbol_reports_strict_visibility_error():
+    r = analyze('int main() { return Regex.isMatch("a", "a") ? 0 : 1; }\n')
+
+    assert any("Regex.btrc" in message and "'Regex' is defined in" in message for message in _msgs(r))
+    assert r.analyzed is not None
 
 
 def test_explicit_stdlib_import_preserves_seeded_analysis_context():
