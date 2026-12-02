@@ -174,13 +174,14 @@ Items already identified in repository metadata and verification runs that belon
 
 ---
 
-## 4. Additional High-Leverage Ideas to Consider Next
+## 4. Potential Future Investigations
 
-Architectural capabilities that compound directly with `--formal`, `btrc quality`, and `btrc`'s vertically integrated stack:
+Exploratory ideas worth investigating once Sections 1 through 3 are underway; none are committed scope yet, and each compounds directly with `--formal`, `btrc quality`, and `btrc`'s vertically integrated stack:
 
 - [ ] **Deterministic simulation testing (`--sim-seed=<N>`):** because `Library.System`, `Library.Net`, `Library.UI`, and `Library.Hardware` already route OS interaction through `[[package.providers]]`, adding a deterministic virtual provider (virtual clock, virtual filesystem with fault injection, virtual packet-dropping/reordering network, deterministic task scheduler) unlocks FoundationDB/Antithesis-style simulation testing across `Daemon`, `FUSE`, `Net.TLS`, `Net.HTTP`, `UI`, and `SVM`. Any failure reproduces bit-for-bit from one 64-bit seed.
 - [ ] **Scoped `arena` / region allocators for `@realtime` and frame loops:** combine opt-in scoped bump arenas with `@realtime` and `unique` so audio callbacks, 120 Hz UI layout/render passes, and 3D frame loops allocate temporary objects at O(1) cost with zero ARC traffic and zero cycle-collector pause risk.
 - [ ] **Unified machine-readable diagnostics (`--diagnostics-format=json`):** extend structured JSON output beyond `--formal` to every compiler error, warning, fix-it hint, runtime exception trace, and ARC cycle-leak graph (reporting the exact object cycle path in JSON) so AI agents fix compiler and memory bugs in one iteration without scraping text.
-- [ ] **Automated Profile-Guided Optimization (`btrc build --pgo`) and LTO:** use `btrc bench` workloads to drive automated Clang/GCC PGO and ThinLTO builds for `btrcc` itself and downstream apps (`photo-editor`, `SVM`, `semu`, `btrsmith`).
-- [ ] **First-party reproducible release and upgrade tooling:** extend `btrc.lock` + `btrc.proof` + `src.devex.migrate` into a one-command downstream upgrade workflow (`btrc upgrade --check`) that applies codemods, verifies lockfiles and proof receipts, and runs smoke checks across dependent repositories.
+- [ ] **Automated Profile-Guided Optimization (`btrc build --pgo`) and ThinLTO:** use `btrc bench` workloads to drive automated Clang/GCC PGO and ThinLTO builds for `btrcc` itself and downstream apps (`photo-editor`, `SVM`, `semu`, `btrsmith`).
+- [ ] **Cross-target formal equivalence between CPU and GPU kernels:** extend `--formal` so `@gpu compute` and `@gpu stage` kernels can be checked against pure-CPU reference implementations for bounds safety, race-free `SharedMemory` indexing, and bounded numerical error across Metal, SPIR-V, PTX, and WGSL.
+- [ ] **First-party reproducible release and upgrade tooling (`btrc upgrade --check`):** combine `btrc.lock`, `btrc.proof`, and `src.devex.migrate` into a one-command downstream upgrade workflow that applies codemods, verifies lockfiles and proof receipts, and runs smoke checks across dependent repositories.
 - [ ] **Interactive ARC & GPU debugger (`src/devex/debug/`):** build on existing LLDB/DWARF integration to inspect live ARC retain-count histories, cycle-collector roots, and GPU buffer/shader state directly from VS Code and CLI.
