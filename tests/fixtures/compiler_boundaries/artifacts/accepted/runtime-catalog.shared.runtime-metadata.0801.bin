@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":729,"category":"os","dependencies":[],"headers":[],"name":"__btrc_win_fs_reserve_temporary_directory","provided_objects":[],"provided_types":[],"python_order":729,"realtime_effect":"io","source_sha256":"b422a0bb1b0f211f689683bf9b05efb6217f19719c03036d228ab3d4cf0562b2","source_size":86,"source_visible":true}

@@ -128,15 +128,73 @@ class SelfhostCompilerBuild:
         output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".compiler-native-", dir=output.parent) as temporary:
             staged = Path(temporary) / output.name
-            arguments = [
-                str(generated_c) if arg == "{input}" else str(staged) if arg == "{output}" else arg for arg in command
-            ]
+            extra_inputs, extra_links = self._compile_runtime_objects(
+                generated_c, fields["target"], command, Path(temporary)
+            )
+            arguments: list[str] = []
+            for arg in command:
+                if arg == "{input}":
+                    arguments.append(str(generated_c))
+                    arguments.extend(extra_inputs)
+                elif arg == "{output}":
+                    arguments.append(str(staged))
+                else:
+                    arguments.append(arg)
+            arguments.extend(extra_links)
             self._run(arguments, check=True)
             after = self._file_state(generated_c)
             if before != after or fields["c"] != CompilerBuildIdentity.file_digest(generated_c):
                 raise ValueError("generated C changed during native compilation")
             fields["binary"] = CompilerBuildIdentity.file_digest(staged)
             self._publish(staged, output, fields)
+
+    def _compile_runtime_objects(
+        self, generated_c: Path, target: str, command: list[str], temporary: Path
+    ) -> tuple[list[str], list[str]]:
+        from src.runtime.link_plan.native_plan import RuntimeObjects
+
+        rows = RuntimeObjects.selected([generated_c.read_text(encoding="utf-8", errors="replace")])
+        if not rows:
+            return [], []
+        operating_system = target.split("-", 1)[0]
+        base: list[str] = []
+        skip_next = False
+        for index, arg in enumerate(command):
+            if skip_next:
+                skip_next = False
+                continue
+            if arg in ("-o", "{output}", "{input}"):
+                if arg == "-o":
+                    skip_next = True
+                continue
+            if arg == "-I" and index + 1 < len(command) and "windows-posix" in command[index + 1]:
+                skip_next = True
+                continue
+            if arg == "-include" and index + 1 < len(command) and "btrc_win_compat.h" in command[index + 1]:
+                skip_next = True
+                continue
+            if arg.startswith("-l"):
+                continue
+            base.append(arg)
+        objects: list[str] = []
+        for idx, source in enumerate(RuntimeObjects.sources(rows)):
+            obj = temporary / f"runtime_{idx}.o"
+            self._run(
+                [
+                    *base,
+                    "-I",
+                    str(RuntimeObjects.DIRECTORY),
+                    "-I",
+                    str(RuntimeObjects.WIN32_DIRECTORY),
+                    "-c",
+                    str(source),
+                    "-o",
+                    str(obj),
+                ],
+                check=True,
+            )
+            objects.append(str(obj))
+        return objects, RuntimeObjects.library_flags(rows, operating_system)
 
     @staticmethod
     def _file_state(path: Path) -> tuple:

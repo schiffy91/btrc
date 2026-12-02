@@ -1134,7 +1134,8 @@ def test_detached_gate_explicitly_forwards_binary_standard_streams(tmp_path, mon
         # cannot supply its standard handles through console inheritance.
         for stream in ("stdin", "stdout", "stderr"):
             kwargs.setdefault(stream, subprocess.DEVNULL)
-        return real_run(command, **kwargs, timeout=10)
+        kwargs.setdefault("timeout", 10)
+        return real_run(command, **kwargs)
 
     monkeypatch.setattr(executor_module.subprocess, "run", detached_run)
     stdin_path = tmp_path / "stdin.bin"

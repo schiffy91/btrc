@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":759,"category":"os","dependencies":[],"headers":["dirent.h","stddef.h"],"name":"__btrc_posix_dir_open","provided_objects":[],"provided_types":[],"python_order":759,"realtime_effect":"io","source_sha256":"fe7c9b6c14d8b988281665ff6116ffad3fe2208949f804967ab3fd63acfa9cf1","source_size":169,"source_visible":true}

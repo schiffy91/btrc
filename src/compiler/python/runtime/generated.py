@@ -12868,6 +12868,1749 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         source_visible=False,
         realtime_effect='unknown',
     ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_linux_process_thread_count',
+        c_source=(
+            'static int __btrc_linux_process_thread_count(void) {\n#if defined(__linux'
+            '__) || defined(__ANDROID__)\n    DIR* tasks = opendir("/proc/self/task");'
+            '\n    if (tasks == NULL) return -1;\n    int count = 0;\n    errno = 0;\n   '
+            ' struct dirent* entry = readdir(tasks);\n    while (entry != NULL) {\n    '
+            "    if (entry->d_name[0] != '.') count = count + 1;\n        errno = 0;\n "
+            '       entry = readdir(tasks);\n    }\n    int read_error = errno;\n    clo'
+            'sedir(tasks);\n    return read_error == 0 ? count : -1;\n#else\n    return '
+            '-1;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('dirent.h', 'errno.h', 'stddef.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_apple_process_thread_count',
+        c_source=(
+            '#if defined(__APPLE__)\n#include <libproc.h>\n#include <sys/proc_info.h>\n#'
+            'endif\nstatic int __btrc_apple_process_thread_count(void) {\n#if defined(_'
+            '_APPLE__)\n    struct proc_taskinfo info;\n    int size = (int)sizeof(stru'
+            'ct proc_taskinfo);\n    if ((int)proc_pidinfo(getpid(), (int)PROC_PIDTASK'
+            'INFO, 0ULL, &info, size) != size)\n        return -1;\n    return (int)inf'
+            'o.pti_threadnum;\n#else\n    return -1;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('unistd.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_posix_send_nosigpipe',
+        c_source=(
+            'static ssize_t __btrc_posix_send_nosigpipe(int descriptor, const void* d'
+            'ata, size_t count) {\n#if defined(_WIN32)\n    (void)descriptor; (void)dat'
+            'a; (void)count;\n    errno = ENOSYS;\n    return (ssize_t)-1;\n#elif define'
+            'd(MSG_NOSIGNAL)\n    return send(descriptor, data, count, MSG_NOSIGNAL);\n'
+            '#else\n    return send(descriptor, data, count, 0);\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('errno.h', 'stddef.h', 'sys/socket.h', 'sys/types.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_posix_descriptor_limit_bound',
+        c_source=(
+            'static int __btrc_posix_descriptor_limit_bound(void) {\n#if defined(_WIN3'
+            '2)\n    return -1;\n#else\n    struct rlimit limit;\n    if (getrlimit(RLIMI'
+            'T_NOFILE, &limit) != 0) return -1;\n    if (limit.rlim_max == RLIM_INFINI'
+            'TY || limit.rlim_max > (rlim_t)1048576) return 1048576;\n    if (limit.rl'
+            'im_max < (rlim_t)3) return 3;\n    return (int)limit.rlim_max;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/resource.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_posix_environ',
+        c_source=(
+            'static char** __btrc_posix_environ(void) {\n#if defined(_WIN32)\n    retur'
+            'n NULL;\n#else\n    extern char** environ;\n    return environ;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('stddef.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_posix_exit_code',
+        c_source=(
+            'static int __btrc_posix_exit_code(int raw) {\n#if defined(_WIN32)\n    ret'
+            'urn raw;\n#else\n    if (raw == -1) return 127;\n    if (WIFEXITED(raw)) re'
+            'turn WEXITSTATUS(raw);\n    if (WIFSIGNALED(raw)) return 128 + WTERMSIG(r'
+            'aw);\n    return raw;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/wait.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_posix_terminating_signal',
+        c_source=(
+            'static int __btrc_posix_terminating_signal(int raw) {\n#if defined(_WIN32'
+            ')\n    (void)raw;\n    return 0;\n#else\n    if (raw == -1 || !WIFSIGNALED(r'
+            'aw)) return 0;\n    return WTERMSIG(raw);\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/wait.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_posix_suppress_sigpipe',
+        c_source=(
+            'static void __btrc_posix_suppress_sigpipe(int descriptor) {\n#if defined('
+            '__APPLE__)\n    if (descriptor >= 0) fcntl(descriptor, F_SETNOSIGPIPE, 1)'
+            ';\n#else\n    (void)descriptor;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('fcntl.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_posix_write_no_sigpipe',
+        c_source=(
+            'static ssize_t __btrc_posix_write_no_sigpipe(int descriptor, const char*'
+            ' data, size_t count) {\n#if defined(_WIN32)\n    (void)descriptor; (void)d'
+            'ata; (void)count;\n    errno = ENOSYS;\n    return (ssize_t)-1;\n#elif defi'
+            'ned(__APPLE__)\n    return write(descriptor, data, count);\n#else\n    int '
+            'pipe_signal = (int)SIGPIPE;\n    sigset_t pipe_mask;\n    sigset_t previou'
+            's_mask;\n    sigset_t pending_before;\n    sigemptyset(&pipe_mask);\n    si'
+            'gaddset(&pipe_mask, pipe_signal);\n    int was_pending = 0;\n    if (sigpe'
+            'nding(&pending_before) == 0) {\n        was_pending = sigismember(&pendin'
+            'g_before, pipe_signal) == 1 ? 1 : 0;\n    }\n    int masked = pthread_sigm'
+            'ask(SIG_BLOCK, &pipe_mask, &previous_mask) == 0 ? 1 : 0;\n    ssize_t wri'
+            'tten = write(descriptor, data, count);\n    int saved_errno = errno;\n    '
+            'if (written < (ssize_t)0 && saved_errno == EPIPE && !was_pending) {\n    '
+            '    sigset_t pending_after;\n        if (sigpending(&pending_after) == 0 '
+            '&& sigismember(&pending_after, pipe_signal) == 1) {\n            int cons'
+            'umed = 0;\n            sigwait(&pipe_mask, &consumed);\n        }\n    }\n  '
+            '  if (masked) {\n        pthread_sigmask(SIG_SETMASK, &previous_mask, NUL'
+            'L);\n    }\n    errno = saved_errno;\n    return written;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('errno.h', 'signal.h', 'stddef.h', 'unistd.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_fopen_utf8',
+        c_source=(
+            '#if defined(_WIN32)\nstatic wchar_t* __btrc_utf8_to_wide_strict(const cha'
+            'r* text) {\n    if (text == NULL) return NULL;\n    size_t units = 0;\n    '
+            'const unsigned char* cursor = (const unsigned char*)text;\n    while (*cu'
+            'rsor != 0) {\n        unsigned int c0 = *cursor;\n        if (c0 < 0x80u) '
+            '{\n            units += 1;\n            cursor += 1;\n        } else if ((c'
+            '0 & 0xE0u) == 0xC0u) {\n            unsigned int c1 = cursor[1];\n        '
+            '    if ((c1 & 0xC0u) != 0x80u) return NULL;\n            unsigned int cp '
+            '= ((c0 & 0x1Fu) << 6) | (c1 & 0x3Fu);\n            if (cp < 0x80u) return'
+            ' NULL;\n            units += 1;\n            cursor += 2;\n        } else i'
+            'f ((c0 & 0xF0u) == 0xE0u) {\n            unsigned int c1 = cursor[1];\n   '
+            '         if ((c1 & 0xC0u) != 0x80u) return NULL;\n            unsigned in'
+            't c2 = cursor[2];\n            if ((c2 & 0xC0u) != 0x80u) return NULL;\n  '
+            '          unsigned int cp = ((c0 & 0x0Fu) << 12) | ((c1 & 0x3Fu) << 6) |'
+            ' (c2 & 0x3Fu);\n            if (cp < 0x800u || (cp >= 0xD800u && cp <= 0x'
+            'DFFFu)) return NULL;\n            units += 1;\n            cursor += 3;\n  '
+            '      } else if ((c0 & 0xF8u) == 0xF0u) {\n            unsigned int c1 = '
+            'cursor[1];\n            if ((c1 & 0xC0u) != 0x80u) return NULL;\n         '
+            '   unsigned int c2 = cursor[2];\n            if ((c2 & 0xC0u) != 0x80u) r'
+            'eturn NULL;\n            unsigned int c3 = cursor[3];\n            if ((c3'
+            ' & 0xC0u) != 0x80u) return NULL;\n            unsigned int cp = ((c0 & 0x'
+            '07u) << 18) | ((c1 & 0x3Fu) << 12) | ((c2 & 0x3Fu) << 6) | (c3 & 0x3Fu);'
+            '\n            if (cp < 0x10000u || cp > 0x10FFFFu) return NULL;\n         '
+            '   units += 2;\n            cursor += 4;\n        } else {\n            ret'
+            'urn NULL;\n        }\n    }\n    wchar_t* out = (wchar_t*)malloc((units + 1'
+            'u) * sizeof(wchar_t));\n    if (out == NULL) return NULL;\n    size_t pos '
+            '= 0;\n    cursor = (const unsigned char*)text;\n    while (*cursor != 0) {'
+            '\n        unsigned int c0 = *cursor;\n        if (c0 < 0x80u) {\n          '
+            '  out[pos++] = (wchar_t)c0;\n            cursor += 1;\n        } else if ('
+            '(c0 & 0xE0u) == 0xC0u) {\n            unsigned int cp = ((c0 & 0x1Fu) << '
+            '6) | ((unsigned int)cursor[1] & 0x3Fu);\n            out[pos++] = (wchar_'
+            't)cp;\n            cursor += 2;\n        } else if ((c0 & 0xF0u) == 0xE0u)'
+            ' {\n            unsigned int cp = ((c0 & 0x0Fu) << 12) | (((unsigned int)'
+            'cursor[1] & 0x3Fu) << 6) | ((unsigned int)cursor[2] & 0x3Fu);\n          '
+            '  out[pos++] = (wchar_t)cp;\n            cursor += 3;\n        } else {\n  '
+            '          unsigned int cp = ((c0 & 0x07u) << 18) | (((unsigned int)curso'
+            'r[1] & 0x3Fu) << 12)\n                | (((unsigned int)cursor[2] & 0x3Fu'
+            ') << 6) | ((unsigned int)cursor[3] & 0x3Fu);\n            cp -= 0x10000u;'
+            '\n            out[pos++] = (wchar_t)(0xD800u + (cp >> 10));\n            o'
+            'ut[pos++] = (wchar_t)(0xDC00u + (cp & 0x3FFu));\n            cursor += 4;'
+            '\n        }\n    }\n    out[pos] = 0;\n    return out;\n}\n#endif\nstatic FILE*'
+            ' __btrc_fopen_utf8(const char* path, const char* mode) {\n    if (path =='
+            ' NULL || mode == NULL) return NULL;\n#if defined(_WIN32)\n    wchar_t* wpa'
+            'th = __btrc_utf8_to_wide_strict(path);\n    wchar_t* wmode = __btrc_utf8_'
+            'to_wide_strict(mode);\n    FILE* handle = NULL;\n    if (wpath != NULL && '
+            'wmode != NULL) handle = _wfopen(wpath, wmode);\n    free(wpath);\n    free'
+            '(wmode);\n    return handle;\n#else\n    return fopen(path, mode);\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('stdio.h', 'stdlib.h', 'wchar.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_trash_move',
+        c_source=(
+            'struct BtrcTrashResultStorage {\n    char* destination;\n    char* message'
+            ';\n    const char* fallback;\n};\nextern struct BtrcTrashResultStorage* btr'
+            'cMoveToTrash(const char* path);\nstatic int __btrc_trash_move(const char*'
+            ' path, char** destination_out, char** error_out) {\n    if (destination_o'
+            'ut != NULL) *destination_out = NULL;\n    if (error_out != NULL) *error_o'
+            'ut = NULL;\n    struct BtrcTrashResultStorage* result = btrcMoveToTrash(p'
+            'ath);\n    if (result == NULL) return -1;\n    const char* error = result-'
+            '>message != NULL ? result->message : result->fallback;\n    if (error != '
+            'NULL) {\n        if (error_out != NULL) {\n            size_t len = strlen'
+            '(error);\n            char* copy = (char*)malloc(len + 1u);\n            i'
+            'f (copy != NULL) memcpy(copy, error, len + 1u);\n            *error_out ='
+            ' copy;\n        }\n        free(result->destination);\n        free(result-'
+            '>message);\n        free(result);\n        return 1;\n    }\n    if (destina'
+            'tion_out != NULL) {\n        *destination_out = result->destination;\n    '
+            '} else {\n        free(result->destination);\n    }\n    free(result->messa'
+            'ge);\n    free(result);\n    return 0;\n}'
+        ),
+        depends_on=(),
+        required_headers=('stdlib.h', 'string.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_descriptor_cloexec',
+        c_source=(
+            'static int __btrc_posix_descriptor_cloexec(int descriptor) {\n#if defined'
+            '(_WIN32)\n    (void)descriptor;\n    return 0;\n#else\n    int flags = fcntl'
+            '(descriptor, F_GETFD, 0);\n    return (flags >= 0 && fcntl(descriptor, F_'
+            'SETFD, flags | FD_CLOEXEC) == 0) ? 1 : 0;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('fcntl.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_descriptor_nonblocking',
+        c_source=(
+            'static int __btrc_posix_descriptor_nonblocking(int descriptor) {\n#if def'
+            'ined(_WIN32)\n    (void)descriptor;\n    return 0;\n#else\n    int flags = f'
+            'cntl(descriptor, F_GETFL, 0);\n    return (flags >= 0 && fcntl(descriptor'
+            ', F_SETFL, flags | O_NONBLOCK) == 0) ? 1 : 0;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('fcntl.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_path_exists',
+        c_source=(
+            'static int __btrc_posix_path_exists(const char* path) {\n    if (path == '
+            'NULL) return 0;\n    struct stat st;\n    return stat(path, &st) == 0 ? 1 '
+            ': 0;\n}'
+        ),
+        depends_on=(),
+        required_headers=('stddef.h', 'sys/stat.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_fill_snapshot_fields',
+        c_source=(
+            'static void __btrc_posix_fill_snapshot_fields(\n        const struct stat'
+            '* status,\n        int* kind_out,\n        long long* size_out,\n        un'
+            'signed long long* dev_out,\n        unsigned long long* ino_out,\n        '
+            'unsigned long long* mode_out,\n        unsigned long long* mtime_sec_out,'
+            '\n        unsigned long long* mtime_nsec_out,\n        unsigned long long*'
+            ' ctime_sec_out,\n        unsigned long long* ctime_nsec_out) {\n#if define'
+            'd(_WIN32)\n    (void)status;\n    *kind_out = 3;\n    *size_out = 0LL;\n    '
+            '*dev_out = 0ULL;\n    *ino_out = 0ULL;\n    *mode_out = 0ULL;\n    *mtime_s'
+            'ec_out = 0ULL;\n    *mtime_nsec_out = 0ULL;\n    *ctime_sec_out = 0ULL;\n  '
+            '  *ctime_nsec_out = 0ULL;\n#else\n    int kind = 3;\n    if (S_ISREG(status'
+            '->st_mode)) kind = 0;\n    else if (S_ISDIR(status->st_mode)) kind = 1;\n '
+            '   else if (S_ISLNK(status->st_mode)) kind = 2;\n    const struct timespe'
+            'c* modified = (const struct timespec*)&status->st_mtime;\n    const struc'
+            't timespec* changed = (const struct timespec*)&status->st_ctime;\n    *ki'
+            'nd_out = kind;\n    *size_out = (long long)status->st_size;\n    *dev_out '
+            '= (unsigned long long)status->st_dev;\n    *ino_out = (unsigned long long'
+            ')status->st_ino;\n    *mode_out = (unsigned long long)status->st_mode;\n  '
+            '  *mtime_sec_out = (unsigned long long)modified->tv_sec;\n    *mtime_nsec'
+            '_out = (unsigned long long)modified->tv_nsec;\n    *ctime_sec_out = (unsi'
+            'gned long long)changed->tv_sec;\n    *ctime_nsec_out = (unsigned long lon'
+            'g)changed->tv_nsec;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/stat.h', 'time.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_describe_stream',
+        c_source=(
+            'static int __btrc_posix_describe_stream(\n        FILE* stream,\n        i'
+            'nt* native_err,\n        int* kind_out,\n        long long* size_out,\n    '
+            '    unsigned long long* dev_out,\n        unsigned long long* ino_out,\n  '
+            '      unsigned long long* mode_out,\n        unsigned long long* mtime_se'
+            'c_out,\n        unsigned long long* mtime_nsec_out,\n        unsigned long'
+            ' long* ctime_sec_out,\n        unsigned long long* ctime_nsec_out) {\n#if '
+            'defined(_WIN32)\n    (void)stream; (void)kind_out; (void)size_out; (void)'
+            'dev_out; (void)ino_out;\n    (void)mode_out; (void)mtime_sec_out; (void)m'
+            'time_nsec_out; (void)ctime_sec_out; (void)ctime_nsec_out;\n    *native_er'
+            'r = ENOSYS;\n    return 1;\n#else\n    struct stat status;\n    errno = 0;\n '
+            '   if (fstat(fileno(stream), &status) != 0) {\n        *native_err = errn'
+            'o;\n        return 1;\n    }\n    __btrc_posix_fill_snapshot_fields(\n      '
+            '  &status, kind_out, size_out, dev_out, ino_out, mode_out,\n        mtime'
+            '_sec_out, mtime_nsec_out, ctime_sec_out, ctime_nsec_out);\n    return 0;\n'
+            '#endif\n}'
+        ),
+        depends_on=('__btrc_posix_fill_snapshot_fields',),
+        required_headers=('errno.h', 'stdio.h', 'sys/stat.h', 'unistd.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_protected_stage_source',
+        c_source=(
+            '#if defined(__APPLE__)\n#include <sys/acl.h>\nstatic int __btrc_posix_stag'
+            'e_acl_protected(int descriptor) {\n    filesec_t security = filesec_init('
+            ');\n    if (security == NULL) return 0;\n    struct stat status;\n    int p'
+            'resent = 0;\n    acl_t acl = NULL;\n    int ok = fstatx_np(descriptor, &st'
+            'atus, security) == 0\n        && filesec_query_property(security, FILESEC'
+            '_ACL, &present) == 0;\n    if (ok && present) {\n        ok = filesec_get_'
+            'property(security, FILESEC_ACL, &acl) == 0 && acl != NULL;\n        if (o'
+            'k) {\n            acl_entry_t entry;\n            int index = ACL_FIRST_EN'
+            'TRY;\n            while (acl_get_entry(acl, index, &entry) == 0) {\n      '
+            '          acl_tag_t tag;\n                if (acl_get_tag_type(entry, &ta'
+            'g) != 0 || tag != ACL_EXTENDED_DENY) {\n                    ok = 0;\n     '
+            '               break;\n                }\n                index = ACL_NEXT'
+            '_ENTRY;\n            }\n        }\n    }\n    if (acl != NULL) acl_free(acl)'
+            ';\n    filesec_free(security);\n    return ok;\n}\n#endif\nstatic int __btrc_'
+            'posix_protected_stage_source(int descriptor, int private_area) {\n#if def'
+            'ined(_WIN32)\n    (void)descriptor; (void)private_area;\n    return 0;\n#el'
+            'se\n    struct stat status;\n    if (fstat(descriptor, &status) != 0 || !S'
+            '_ISDIR(status.st_mode)) return 0;\n    if (private_area) {\n        if (st'
+            'atus.st_uid != geteuid() || (status.st_mode & 0777) != 0700) return 0;\n '
+            '   } else if ((status.st_uid != geteuid() && status.st_uid != 0) || (sta'
+            'tus.st_mode & 0022) != 0) {\n        return 0;\n    }\n#if defined(__APPLE_'
+            '_)\n    return __btrc_posix_stage_acl_protected(descriptor);\n#else\n    re'
+            'turn 1;\n#endif\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('stddef.h', 'sys/stat.h', 'unistd.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_monotonic_seed',
+        c_source=(
+            'static int __btrc_posix_monotonic_seed(void) {\n#if defined(_WIN32)\n    r'
+            'eturn 0;\n#else\n    struct timespec now;\n    if (clock_gettime(CLOCK_MONO'
+            'TONIC, &now) == 0) return (int)now.tv_nsec;\n    return 0;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('time.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_search_access_flag',
+        c_source=(
+            'static int __btrc_posix_search_access_flag(void) {\n#if defined(__linux__'
+            ') || defined(__ANDROID__)\n#ifdef O_PATH\n    return (int)O_PATH;\n#else\n  '
+            '  return (int)O_RDONLY;\n#endif\n#elif defined(__APPLE__)\n    return (int)'
+            'O_SEARCH;\n#else\n    return (int)O_RDONLY;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('fcntl.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_snapshot_from_stat',
+        c_source=(
+            'static void __btrc_posix_snapshot_from_stat(const struct stat* status, l'
+            'ong long* fields) {\n    int kind = 3;\n    long long size = 0LL;\n    unsi'
+            'gned long long dev = 0ULL;\n    unsigned long long ino = 0ULL;\n    unsign'
+            'ed long long mode = 0ULL;\n    unsigned long long mtime_sec = 0ULL;\n    u'
+            'nsigned long long mtime_nsec = 0ULL;\n    unsigned long long ctime_sec = '
+            '0ULL;\n    unsigned long long ctime_nsec = 0ULL;\n    __btrc_posix_fill_sn'
+            'apshot_fields(\n        status, &kind, &size, &dev, &ino, &mode,\n        '
+            '&mtime_sec, &mtime_nsec, &ctime_sec, &ctime_nsec);\n    fields[0] = (long'
+            ' long)kind;\n    fields[1] = size;\n    fields[2] = (long long)dev;\n    fi'
+            'elds[3] = (long long)ino;\n    fields[4] = (long long)mode;\n    fields[5]'
+            ' = (long long)mtime_sec;\n    fields[6] = (long long)mtime_nsec;\n    fiel'
+            'ds[7] = (long long)ctime_sec;\n    fields[8] = (long long)ctime_nsec;\n   '
+            ' fields[12] = 0LL;\n}'
+        ),
+        depends_on=('__btrc_posix_fill_snapshot_fields',),
+        required_headers=('sys/stat.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_stat_pair',
+        c_source=(
+            'static int __btrc_posix_stat_pair(\n        const char* path,\n        int'
+            '* found_out,\n        int* mode_out,\n        long long* size_out,\n       '
+            ' int* uid_out,\n        int* gid_out,\n        long long* mtime_out,\n     '
+            '   int* err_out,\n        int* link_found_out,\n        int* link_mode_out'
+            ',\n        int* link_err_out) {\n#if defined(_WIN32)\n    (void)path;\n    *'
+            'found_out = 0; *mode_out = 0; *size_out = 0LL; *uid_out = 0; *gid_out = '
+            '0;\n    *mtime_out = 0LL; *err_out = ENOSYS; *link_found_out = 0; *link_m'
+            'ode_out = 0; *link_err_out = ENOSYS;\n    return 0;\n#else\n    struct stat'
+            ' st;\n    errno = 0;\n    int ok = stat(path, &st) == 0 ? 1 : 0;\n    *foun'
+            'd_out = ok;\n    *err_out = ok ? 0 : errno;\n    *mode_out = ok ? (int)st.'
+            'st_mode : 0;\n    *size_out = ok ? (long long)st.st_size : 0LL;\n    *uid_'
+            'out = ok ? (int)st.st_uid : 0;\n    *gid_out = ok ? (int)st.st_gid : 0;\n '
+            '   *mtime_out = ok ? (long long)st.st_mtime : 0LL;\n    struct stat lst;\n'
+            '    errno = 0;\n    int lok = lstat(path, &lst) == 0 ? 1 : 0;\n    *link_f'
+            'ound_out = lok;\n    *link_err_out = lok ? 0 : errno;\n    *link_mode_out '
+            '= lok ? (int)lst.st_mode : 0;\n    return ok;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('errno.h', 'sys/stat.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_stat_is_link',
+        c_source=(
+            'static int __btrc_posix_stat_is_link(const struct stat* status) {\n#if de'
+            'fined(_WIN32)\n    (void)status;\n    return 0;\n#else\n    return S_ISLNK(s'
+            'tatus->st_mode) ? 1 : 0;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/stat.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_stat_is_reg',
+        c_source=(
+            'static int __btrc_posix_stat_is_reg(const struct stat* status) {\n    ret'
+            'urn S_ISREG(status->st_mode) ? 1 : 0;\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/stat.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_stat_is_dir',
+        c_source=(
+            'static int __btrc_posix_stat_is_dir(const struct stat* status) {\n    ret'
+            'urn S_ISDIR(status->st_mode) ? 1 : 0;\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/stat.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_stat_mode_perm',
+        c_source=(
+            'static int __btrc_posix_stat_mode_perm(const struct stat* status) {\n    '
+            'return (int)(status->st_mode & (mode_t)0777);\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/stat.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_stat_mode',
+        c_source=(
+            'static unsigned long long __btrc_posix_stat_mode(const struct stat* stat'
+            'us) {\n    return (unsigned long long)status->st_mode;\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/stat.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_stat_uid',
+        c_source=(
+            'static unsigned long long __btrc_posix_stat_uid(const struct stat* statu'
+            's) {\n    return (unsigned long long)status->st_uid;\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/stat.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_stat_size',
+        c_source=(
+            'static long long __btrc_posix_stat_size(const struct stat* status) {\n   '
+            ' return (long long)status->st_size;\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/stat.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_stat_nlink',
+        c_source=(
+            'static long long __btrc_posix_stat_nlink(const struct stat* status) {\n  '
+            '  return (long long)status->st_nlink;\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/stat.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_stat_same_identity',
+        c_source=(
+            'static int __btrc_posix_stat_same_identity(const struct stat* left, cons'
+            't struct stat* right) {\n    return (left->st_dev == right->st_dev && lef'
+            't->st_ino == right->st_ino) ? 1 : 0;\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/stat.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_remove_empty_dir_at',
+        c_source=(
+            'static int __btrc_posix_remove_empty_dir_at(int directory, const char* n'
+            'ame) {\n#if defined(_WIN32)\n    (void)directory; (void)name;\n    errno = '
+            'ENOSYS;\n    return -1;\n#else\n    return unlinkat(directory, name, AT_REM'
+            'OVEDIR);\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('errno.h', 'fcntl.h', 'unistd.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_os_pid',
+        c_source=(
+            'static int __btrc_os_pid(void) {\n    return (int)getpid();\n}'
+        ),
+        depends_on=(),
+        required_headers=('unistd.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_uid',
+        c_source=(
+            'static int __btrc_posix_uid(void) {\n#if defined(_WIN32)\n    return 0;\n#e'
+            'lse\n    return (int)getuid();\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('unistd.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_euid',
+        c_source=(
+            'static int __btrc_posix_euid(void) {\n#if defined(_WIN32)\n    return 0;\n#'
+            'else\n    return (int)geteuid();\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('unistd.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_os_set_umask',
+        c_source=(
+            'static int __btrc_os_set_umask(int mask) {\n    return (int)umask((mode_t'
+            ')mask);\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/stat.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_disable_core_dumps',
+        c_source=(
+            'static int __btrc_posix_disable_core_dumps(void) {\n#if defined(_WIN32)\n '
+            '   return 1;\n#else\n    struct rlimit limit;\n    limit.rlim_cur = 0;\n    '
+            'limit.rlim_max = 0;\n    return setrlimit(RLIMIT_CORE, &limit) == 0 ? 1 :'
+            ' 0;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('sys/resource.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_hostname',
+        c_source=(
+            'static int __btrc_posix_hostname(char* buffer, int capacity) {\n#if defin'
+            'ed(_WIN32)\n    (void)buffer; (void)capacity;\n    return -1;\n#else\n    if'
+            ' (buffer == NULL || capacity <= 1) return -1;\n    if (gethostname(buffer'
+            ", (size_t)(capacity - 1)) != 0) return -1;\n    buffer[capacity - 1] = '\\"
+            "0';\n    return 0;\n#endif\n}"
+        ),
+        depends_on=(),
+        required_headers=('stddef.h', 'unistd.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_os_current_directory',
+        c_source=(
+            'static char* __btrc_os_current_directory(void) {\n    int capacity = 256;'
+            '\n    char* buffer = (char*)malloc((size_t)capacity);\n    if (buffer == N'
+            'ULL) return NULL;\n    while (getcwd(buffer, (size_t)capacity) == NULL) {'
+            '\n        if (errno != ERANGE || capacity > 1073741823) {\n            fre'
+            'e(buffer);\n            return NULL;\n        }\n        capacity *= 2;\n   '
+            '     char* grown = (char*)realloc(buffer, (size_t)capacity);\n        if '
+            '(grown == NULL) {\n            free(buffer);\n            return NULL;\n   '
+            '     }\n        buffer = grown;\n    }\n    return buffer;\n}'
+        ),
+        depends_on=(),
+        required_headers=('errno.h', 'stdlib.h', 'unistd.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_os_program_name',
+        c_source=(
+            '#if defined(__APPLE__)\n#include <crt_externs.h>\n#include <mach-o/dyld.h>'
+            '\n#endif\nstatic char* __btrc_os_program_name(void) {\n#if defined(_WIN32)\n'
+            '    return btrcWinProgramName();\n#elif defined(__linux__)\n    int open_f'
+            'lags = O_RDONLY;\n#ifdef O_CLOEXEC\n    open_flags |= O_CLOEXEC;\n#endif\n  '
+            '  int fd = open("/proc/self/cmdline", open_flags);\n#ifndef O_CLOEXEC\n   '
+            ' if (fd >= 0) (void)fcntl(fd, F_SETFD, FD_CLOEXEC);\n#endif\n    if (fd >='
+            ' 0) {\n        int capacity = 256;\n        int length = 0;\n        char* '
+            'buffer = (char*)malloc((size_t)capacity);\n        if (buffer == NULL) {\n'
+            '            close(fd);\n            return NULL;\n        }\n        int sa'
+            'w_nul = 0;\n        while (!saw_nul && capacity <= 1048576) {\n           '
+            ' ssize_t got = read(fd, buffer + length, (size_t)(capacity - 1 - length)'
+            ');\n            if (got < 0) {\n                if (errno == EINTR) contin'
+            'ue;\n                break;\n            }\n            if (got == 0) break'
+            ';\n            int limit = length + (int)got;\n            while (length <'
+            " limit) {\n                if (buffer[length] == '\\0') {\n                "
+            '    saw_nul = 1;\n                    break;\n                }\n          '
+            '      length++;\n            }\n            if (!saw_nul && length >= capa'
+            'city - 1) {\n                capacity *= 2;\n                char* grown ='
+            ' (char*)realloc(buffer, (size_t)capacity);\n                if (grown == '
+            'NULL) {\n                    free(buffer);\n                    close(fd);'
+            '\n                    return NULL;\n                }\n                buff'
+            'er = grown;\n            }\n        }\n        close(fd);\n        if (lengt'
+            "h > 0) {\n            buffer[length] = '\\0';\n            return buffer;\n "
+            '       }\n        free(buffer);\n    }\n    int exe_cap = 256;\n    while (e'
+            'xe_cap >= 2 && exe_cap <= 1048576) {\n        char* exe_buf = (char*)mall'
+            'oc((size_t)exe_cap);\n        if (exe_buf == NULL) return NULL;\n        s'
+            'size_t exe_len = readlink("/proc/self/exe", exe_buf, (size_t)(exe_cap - '
+            '1));\n        if (exe_len < 0) {\n            free(exe_buf);\n            r'
+            'eturn NULL;\n        }\n        if (exe_len < (ssize_t)(exe_cap - 1)) {\n  '
+            "          exe_buf[(int)exe_len] = '\\0';\n            return exe_buf;\n    "
+            '    }\n        free(exe_buf);\n        exe_cap *= 2;\n    }\n    return NULL'
+            ';\n#elif defined(__APPLE__)\n    char** arguments = *_NSGetArgv();\n    if '
+            '(arguments != NULL && arguments[0] != NULL) {\n        size_t size = strl'
+            'en(arguments[0]) + 1u;\n        char* name = (char*)malloc(size);\n       '
+            ' if (name != NULL) memcpy(name, arguments[0], size);\n        return name'
+            ';\n    }\n    uint32_t size = 0;\n    (void)_NSGetExecutablePath(NULL, &siz'
+            'e);\n    if (size == 0 || size > 1048576u) return NULL;\n    char* buffer '
+            '= (char*)malloc((size_t)size);\n    if (buffer == NULL) return NULL;\n    '
+            'if (_NSGetExecutablePath(buffer, &size) != 0) {\n        free(buffer);\n  '
+            '      return NULL;\n    }\n    return buffer;\n#else\n    return NULL;\n#endi'
+            'f\n}'
+        ),
+        depends_on=(),
+        required_headers=('errno.h', 'fcntl.h', 'stdint.h', 'stdlib.h', 'string.h', 'unistd.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_os_set_env',
+        c_source=(
+            'static int __btrc_os_set_env(const char* name, const char* value, int ov'
+            'erwrite) {\n    return setenv(name, value, overwrite) == 0 ? 1 : 0;\n}'
+        ),
+        depends_on=(),
+        required_headers=('stdlib.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_os_unset_env',
+        c_source=(
+            'static int __btrc_os_unset_env(const char* name) {\n    return unsetenv(n'
+            'ame) == 0 ? 1 : 0;\n}'
+        ),
+        depends_on=(),
+        required_headers=('stdlib.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_apple_preferred_languages',
+        c_source=(
+            '#if defined(__APPLE__)\n#include <dlfcn.h>\n#endif\nstatic size_t __btrc_ap'
+            'ple_preferred_languages(char* buf, size_t cap) {\n    if (buf == NULL || '
+            "cap == 0u) return 0u;\n    buf[0] = '\\0';\n#if defined(__APPLE__)\n    void"
+            '* cf = dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreF'
+            'oundation", RTLD_LAZY | RTLD_LOCAL);\n    if (cf == NULL) return 0u;\n\n   '
+            ' typedef const void* (*__btrc_cf_copy_preferred_fn)(void);\n    typedef l'
+            'ong (*__btrc_cf_array_count_fn)(const void*);\n    typedef const void* (*'
+            '__btrc_cf_array_value_fn)(const void*, long);\n    typedef unsigned char '
+            '(*__btrc_cf_string_cstr_fn)(const void*, char*, long, uint32_t);\n    typ'
+            'edef void (*__btrc_cf_release_fn)(const void*);\n\n    __btrc_cf_copy_pref'
+            'erred_fn copy_preferred = NULL;\n    __btrc_cf_array_count_fn array_count'
+            ' = NULL;\n    __btrc_cf_array_value_fn array_value = NULL;\n    __btrc_cf_'
+            'string_cstr_fn string_cstr = NULL;\n    __btrc_cf_release_fn cf_release ='
+            ' NULL;\n\n    void* sym_copy = dlsym(cf, "CFLocaleCopyPreferredLanguages")'
+            ';\n    void* sym_count = dlsym(cf, "CFArrayGetCount");\n    void* sym_valu'
+            'e = dlsym(cf, "CFArrayGetValueAtIndex");\n    void* sym_cstr = dlsym(cf, '
+            '"CFStringGetCString");\n    void* sym_release = dlsym(cf, "CFRelease");\n '
+            '   if (sym_copy == NULL || sym_count == NULL || sym_value == NULL || sym'
+            '_cstr == NULL || sym_release == NULL)\n        return 0u;\n    memcpy(&cop'
+            'y_preferred, &sym_copy, sizeof(copy_preferred));\n    memcpy(&array_count'
+            ', &sym_count, sizeof(array_count));\n    memcpy(&array_value, &sym_value,'
+            ' sizeof(array_value));\n    memcpy(&string_cstr, &sym_cstr, sizeof(string'
+            '_cstr));\n    memcpy(&cf_release, &sym_release, sizeof(cf_release));\n\n   '
+            ' const void* langs = copy_preferred();\n    if (langs == NULL) return 0u;'
+            '\n    long count = array_count(langs);\n    size_t used = 0u;\n    for (lon'
+            'g i = 0; i < count; i++) {\n        const void* item = array_value(langs,'
+            ' i);\n        if (item == NULL) continue;\n        char tag[128];\n        '
+            'if (!string_cstr(item, tag, (long)sizeof(tag), 0x08000100u)) continue;\n '
+            '       size_t tlen = strlen(tag);\n        if (tlen == 0u) continue;\n    '
+            '    size_t need = tlen + (used > 0u ? 1u : 0u);\n        if (used + need '
+            "+ 1u > cap) break;\n        if (used > 0u) buf[used++] = '\\n';\n        me"
+            "mcpy(buf + used, tag, tlen);\n        used += tlen;\n        buf[used] = '"
+            "\\0';\n    }\n    cf_release(langs);\n    return used;\n#else\n    return 0u;\n"
+            '#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('stddef.h', 'stdint.h', 'string.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_path_exists',
+        c_source=(
+            'int __btrc_win_path_exists(const char *path);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_describe_stream',
+        c_source=(
+            'int __btrc_win_describe_stream(FILE *handle, long long *fields);'
+        ),
+        depends_on=(),
+        required_headers=('stdio.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_check_private',
+        c_source=(
+            'int __btrc_win_fs_check_private(void *handle, int require_protected);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_chmod_path',
+        c_source=(
+            'int __btrc_win_fs_chmod_path(const char *path, int mode);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_close',
+        c_source=(
+            'int __btrc_win_fs_close(void *handle);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_create_symlink',
+        c_source=(
+            'int __btrc_win_fs_create_symlink(const char *target, const char *link);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_delete',
+        c_source=(
+            'int __btrc_win_fs_delete(void *handle, int ignore_read_only);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_describe_handle',
+        c_source=(
+            'int __btrc_win_fs_describe_handle(void *handle, long long *fields);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_directory_close',
+        c_source=(
+            'void __btrc_win_fs_directory_close(void *cursor);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_directory_next',
+        c_source=(
+            'int __btrc_win_fs_directory_next(void *cursor, char **name);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_directory_open',
+        c_source=(
+            'void *__btrc_win_fs_directory_open(void *directory);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_duplicate',
+        c_source=(
+            'int __btrc_win_fs_duplicate(void *handle, void **copy);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_flush',
+        c_source=(
+            'int __btrc_win_fs_flush(void *handle);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_flush_directory',
+        c_source=(
+            'int __btrc_win_fs_flush_directory(void *handle);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_free',
+        c_source=(
+            'void __btrc_win_fs_free(void *pointer);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='allocation',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_full_path',
+        c_source=(
+            'int __btrc_win_fs_full_path(const char *path, char **full);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_known_folder',
+        c_source=(
+            'int __btrc_win_fs_known_folder(int which, char **path);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_lock',
+        c_source=(
+            'int __btrc_win_fs_lock(void *handle, int wait);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='blocking',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_message',
+        c_source=(
+            'char *__btrc_win_fs_message(int code);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='allocation',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_mkdir_path',
+        c_source=(
+            'int __btrc_win_fs_mkdir_path(const char *path, int mode);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_open_at',
+        c_source=(
+            'int __btrc_win_fs_open_at(void *parent, const char *name, int purpose, i'
+            'nt disposition,\n    int shape, void *descriptor, void **handle);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_open_barrier',
+        c_source=(
+            'int __btrc_win_fs_open_barrier(const char *path, void **handle);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_open_path',
+        c_source=(
+            'int __btrc_win_fs_open_path(const char *path, int purpose, int dispositi'
+            'on,\n    void *descriptor, void **handle);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_open_root',
+        c_source=(
+            'int __btrc_win_fs_open_root(const char *path, void **handle, int *consum'
+            'ed);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_open_stage_at',
+        c_source=(
+            'int __btrc_win_fs_open_stage_at(void *parent, const char *name, int crea'
+            'te,\n    void *descriptor, void **handle);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_private_descriptor',
+        c_source=(
+            'int __btrc_win_fs_private_descriptor(int container, void **descriptor);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='allocation',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_process_id',
+        c_source=(
+            'int __btrc_win_fs_process_id(void);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_read_at',
+        c_source=(
+            'int __btrc_win_fs_read_at(void *handle, long long offset, char *buffer, '
+            'int count, int *received);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_read_link',
+        c_source=(
+            'int __btrc_win_fs_read_link(const char *path, char **target);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_real_path_dup',
+        c_source=(
+            'char *__btrc_win_fs_real_path_dup(const char *path);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_remove_recursive_path',
+        c_source=(
+            'int __btrc_win_fs_remove_recursive_path(const char *path);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_rename_at',
+        c_source=(
+            'int __btrc_win_fs_rename_at(void *handle, void *directory, const char *n'
+            'ame, int replace);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_rename_path',
+        c_source=(
+            'int __btrc_win_fs_rename_path(const char *source, const char *destinatio'
+            'n);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_reserve_temporary_directory',
+        c_source=(
+            'int __btrc_win_fs_reserve_temporary_directory(const char *template_path,'
+            ' char **path);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_root_length',
+        c_source=(
+            'int __btrc_win_fs_root_length(const char *path);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_same_name',
+        c_source=(
+            'int __btrc_win_fs_same_name(const char *left, const char *right);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_stat_pair',
+        c_source=(
+            'int __btrc_win_fs_stat_pair(const char *path, int *found_out, int *mode_'
+            'out,\n    long long *size_out, int *uid_out, int *gid_out, long long *mti'
+            'me_out,\n    int *err_out, int *link_found_out, int *link_mode_out, int *'
+            'link_err_out);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_temporary_root',
+        c_source=(
+            'int __btrc_win_fs_temporary_root(char **path);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_ticks',
+        c_source=(
+            'long long __btrc_win_fs_ticks(void);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_unlink_path',
+        c_source=(
+            'int __btrc_win_fs_unlink_path(const char *path);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_unlock',
+        c_source=(
+            'int __btrc_win_fs_unlock(void *handle);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_valid_component',
+        c_source=(
+            'int __btrc_win_fs_valid_component(const char *name);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_write_all',
+        c_source=(
+            'int __btrc_win_fs_write_all(void *handle, const char *data, int count);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_fs_write_temp_and_replace',
+        c_source=(
+            'int __btrc_win_fs_write_temp_and_replace(const char *path, const char *c'
+            'andidate,\n    const char *data, int total);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_hostname',
+        c_source=(
+            'char *__btrc_win_hostname(void);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_win_preferred_languages',
+        c_source=(
+            'size_t __btrc_win_preferred_languages(char *buf, size_t cap);'
+        ),
+        depends_on=(),
+        required_headers=('stddef.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_find_executable',
+        c_source=(
+            'char *__btrc_win_find_executable(const char *executable, const char *cwd'
+            ',\n    char **env_overrides, int env_count, char **env_unsets, int unset_'
+            'count);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_pipe_open',
+        c_source=(
+            'void *__btrc_win_pipe_open(const char *executable, char **argv, int argc'
+            ',\n    const char *error_log, const char *cwd, char **env_overrides, int '
+            'env_count,\n    char **env_unsets, int unset_count, int *error_code_out);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='blocking',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_pipe_pid',
+        c_source=(
+            'int __btrc_win_pipe_pid(void *session);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_pipe_write',
+        c_source=(
+            'int __btrc_win_pipe_write(void *session, const char *data, int length);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='blocking',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_pipe_read',
+        c_source=(
+            'int __btrc_win_pipe_read(void *session, int timeout_ms);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='blocking',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_pipe_copy_read_bytes',
+        c_source=(
+            'char *__btrc_win_pipe_copy_read_bytes(void *session, int *length_out);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='allocation',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_pipe_close_input',
+        c_source=(
+            'void __btrc_win_pipe_close_input(void *session);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_pipe_wait',
+        c_source=(
+            'int __btrc_win_pipe_wait(void *session, int timeout_ms);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='blocking',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_pipe_kill',
+        c_source=(
+            'void __btrc_win_pipe_kill(void *session);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_pipe_release',
+        c_source=(
+            'void __btrc_win_pipe_release(void *session);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='blocking',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_bg_start',
+        c_source=(
+            'int __btrc_win_bg_start(const char *executable, char **argv, int argc, c'
+            'onst char *cwd,\n    char **env_overrides, int env_count, char **env_unse'
+            'ts, int unset_count,\n    int stdout_mode, int stderr_mode, int stdin_mod'
+            'e, int *error_code_out);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='blocking',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_bg_reap',
+        c_source=(
+            'int __btrc_win_bg_reap(int child_pid, int blocking, int *raw_status_out)'
+            ';'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='blocking',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_bg_signal',
+        c_source=(
+            'int __btrc_win_bg_signal(int child_pid, int kind);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_win_bg_kill_and_reap',
+        c_source=(
+            'void __btrc_win_bg_kill_and_reap(int child_pid);'
+        ),
+        depends_on=(),
+        required_headers=(),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='blocking',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_posix_poll',
+        c_source=(
+            'static int __btrc_posix_poll(struct pollfd* fds, nfds_t count, int timeo'
+            'ut_ms) {\n#if defined(_WIN32)\n    (void)fds; (void)count; (void)timeout_m'
+            's;\n    errno = ENOSYS;\n    return -1;\n#else\n    return poll(fds, count, '
+            'timeout_ms);\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('errno.h', 'poll.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='blocking',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_posix_wait4',
+        c_source=(
+            'static pid_t __btrc_posix_wait4(pid_t pid, int* status, int options, str'
+            'uct rusage* usage) {\n#if defined(_WIN32)\n    (void)pid; (void)status; (v'
+            'oid)options; (void)usage;\n    errno = ENOSYS;\n    return (pid_t)-1;\n#els'
+            'e\n    return wait4(pid, status, options, usage);\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('errno.h', 'sys/resource.h', 'sys/time.h', 'sys/wait.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='blocking',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='process',
+        name='__btrc_posix_online_cpus',
+        c_source=(
+            'static long __btrc_posix_online_cpus(void) {\n#if defined(_WIN32)\n    ret'
+            'urn 1L;\n#else\n    return sysconf(_SC_NPROCESSORS_ONLN);\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('unistd.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_dir_open',
+        c_source=(
+            'static DIR* __btrc_posix_dir_open(const char* path) {\n#if defined(_WIN32'
+            ')\n    (void)path;\n    return NULL;\n#else\n    return path == NULL ? NULL '
+            ': opendir(path);\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('dirent.h', 'stddef.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_dir_fdopen',
+        c_source=(
+            'static DIR* __btrc_posix_dir_fdopen(int descriptor) {\n#if defined(_WIN32'
+            ')\n    (void)descriptor;\n    return NULL;\n#else\n    return fdopendir(desc'
+            'riptor);\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('dirent.h', 'stddef.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='io',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='os',
+        name='__btrc_posix_flock',
+        c_source=(
+            'static int __btrc_posix_flock(int descriptor, int operation) {\n#if defin'
+            'ed(_WIN32)\n    (void)descriptor; (void)operation;\n    errno = ENOSYS;\n  '
+            '  return -1;\n#else\n    return flock(descriptor, operation);\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('errno.h', 'sys/file.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='blocking',
+    ),
 )
 
 INTRINSIC_EFFECT_ROWS: tuple[GeneratedIntrinsicEffectRow, ...] = (

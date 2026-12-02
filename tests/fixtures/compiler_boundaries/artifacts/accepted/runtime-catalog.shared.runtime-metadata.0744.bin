@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":684,"category":"os","dependencies":[],"headers":["errno.h","fcntl.h","unistd.h"],"name":"__btrc_posix_remove_empty_dir_at","provided_objects":[],"provided_types":[],"python_order":684,"realtime_effect":"io","source_sha256":"2b26c3a042db9c989ab913ec7d133d2f4bbb7c750f4545efbc6a4a6c58a8f2d9","source_size":233,"source_visible":true}

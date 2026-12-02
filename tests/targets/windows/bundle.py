@@ -253,8 +253,50 @@ def build(output, target, btrcc, *, root=ROOT, compiler_receipt=None):
     flags = ["zig", "cc", "-target", zig_target, *compiler_flags(root=root)]
 
     def compile_c(program, source, origin, frontend):
+        from src.runtime.link_plan.native_plan import RuntimeObjects
+
         executable = output / f"{program}.exe"
-        run_build_command([*flags, str(source), "-o", str(executable), "-lm"], cwd=root)
+        runtime_rows = RuntimeObjects.selected([Path(source).read_text(encoding="utf-8", errors="replace")])
+        runtime_objects = []
+        for runtime_source in RuntimeObjects.sources(runtime_rows):
+            obj = output / f"{runtime_source.stem}.o"
+            if not obj.is_file():
+                run_build_command(
+                    [
+                        "zig",
+                        "cc",
+                        "-target",
+                        zig_target,
+                        "-std=c11",
+                        "-O2",
+                        "-Wall",
+                        "-Wextra",
+                        "-Werror",
+                        "-pedantic",
+                        "-I",
+                        str(RuntimeObjects.DIRECTORY),
+                        "-I",
+                        str(RuntimeObjects.WIN32_DIRECTORY),
+                        "-c",
+                        str(runtime_source),
+                        "-o",
+                        str(obj),
+                    ],
+                    cwd=root,
+                )
+            runtime_objects.append(str(obj))
+        run_build_command(
+            [
+                *flags,
+                str(source),
+                *runtime_objects,
+                "-o",
+                str(executable),
+                "-lm",
+                *RuntimeObjects.library_flags(runtime_rows, "windows"),
+            ],
+            cwd=root,
+        )
         if pe_machine(executable) != machine:
             raise ValueError(f"wrong PE machine for {program}")
         programs[program] = {

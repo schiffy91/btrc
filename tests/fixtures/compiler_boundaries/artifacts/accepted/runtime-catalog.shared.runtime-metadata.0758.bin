@@ -1,0 +1,1 @@
+{"asset":"process.c","btrc_order":661,"category":"process","dependencies":[],"headers":["fcntl.h"],"name":"__btrc_posix_suppress_sigpipe","provided_objects":[],"provided_types":[],"python_order":661,"realtime_effect":"io","source_sha256":"da01c7d37eab11fa4af8e4c8a6709bac82fa4009719932b7fdca65a2bb44b976","source_size":182,"source_visible":true}

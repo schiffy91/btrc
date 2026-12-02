@@ -571,7 +571,7 @@ class ErrorEffectAnalysis:
                 # A handler's own code runs only when the handler is reached,
                 # up to the next label of its list. Code that can fall into the
                 # label runs either way, so it keeps the enclosing region.
-                entered = index > 0 and not IRStatementSequence([statements[index - 1]]).may_fall_through()
+                entered = index > 0 and not IRStatementSequence._statement_may_fall_through(statements[index - 1])
                 current = flow.handlers.get(statement.name, region) if entered else region
                 continue
             label = self.guard_label(function, statement)
@@ -729,14 +729,15 @@ class ErrorEffectAnalysis:
         seen: set[str] = set()
         while True:
             successor = ""
-            for statement in statements[start:]:
+            for index in range(start, len(statements)):
+                statement = statements[index]
                 if isinstance(statement, (IRLabel, IRGoto)):
                     successor = statement.name
                     break
                 if isinstance(statement, IRReturn):
                     # A pad that returns hands the error to the caller.
                     return self.EXIT
-                if not IRStatementSequence([statement]).may_fall_through():
+                if not IRStatementSequence._statement_may_fall_through(statement):
                     return ""
             if not successor:
                 return ""

@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":755,"category":"process","dependencies":[],"headers":[],"name":"__btrc_win_bg_kill_and_reap","provided_objects":[],"provided_types":[],"python_order":755,"realtime_effect":"blocking","source_sha256":"64a5e411b6b4241a1d11a12ed8c85ed9abc326817fe07e280b5d2949ec4f994d","source_size":48,"source_visible":true}

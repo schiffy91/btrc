@@ -1042,6 +1042,11 @@ static BtrcGpuBuffer* front_upload_file(BtrcGpuDevice* handle, const char* path,
     return buffer;
 }
 
+static const char* front_path_tail(const char* path) {
+    size_t length = path != NULL ? strlen(path) : 0u;
+    return length > 120u ? path + (length - 120u) : path;
+}
+
 #if !defined(_WIN32)
 
 typedef struct FrontFileSource {
@@ -1068,11 +1073,11 @@ BtrcGpuBuffer* btrc_gpu_buffer_map_file(BtrcGpuDevice* handle, const char* path,
     if (!front_check_buffer_descriptor(device, &descriptor, error)) { return NULL; }
     file = open(path, O_RDONLY);
     if (file < 0) {
-        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "cannot open '%.120s': %.60s", path, strerror(errno));
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "cannot open '%.120s': %.60s", front_path_tail(path), strerror(errno));
         return NULL;
     }
     if (fstat(file, &status) != 0 || status.st_size < 0 || !front_range_fits(offset, size, (uint64_t)status.st_size)) {
-        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "bytes %llu to %llu lie outside '%.120s'", (unsigned long long)offset, (unsigned long long)(offset + size), path);
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "bytes %llu to %llu lie outside '%.120s'", (unsigned long long)offset, (unsigned long long)(offset + size), front_path_tail(path));
         (void)close(file);
         return NULL;
     }
@@ -1153,11 +1158,11 @@ BtrcGpuBuffer* btrc_gpu_buffer_map_file(BtrcGpuDevice* handle, const char* path,
     if (!front_check_buffer_descriptor(device, &descriptor, error)) { return NULL; }
     file = front_open_file(path);
     if (file == INVALID_HANDLE_VALUE) {
-        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "cannot open '%.120s': Win32 error %lu", path, (unsigned long)GetLastError());
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "cannot open '%.120s': Win32 error %lu", front_path_tail(path), (unsigned long)GetLastError());
         return NULL;
     }
     if (GetFileType(file) != FILE_TYPE_DISK || !GetFileSizeEx(file, &length) || length.QuadPart < 0 || !front_range_fits(offset, size, (uint64_t)length.QuadPart)) {
-        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "bytes %llu to %llu lie outside '%.120s'", (unsigned long long)offset, (unsigned long long)(offset + size), path);
+        front_fail(error, BTRC_GPU_INVALID_ARGUMENT, "bytes %llu to %llu lie outside '%.120s'", (unsigned long long)offset, (unsigned long long)(offset + size), front_path_tail(path));
         (void)CloseHandle(file);
         return NULL;
     }
@@ -1165,7 +1170,7 @@ BtrcGpuBuffer* btrc_gpu_buffer_map_file(BtrcGpuDevice* handle, const char* path,
     mapping = CreateFileMappingW(file, NULL, PAGE_READONLY, 0, 0, NULL);
     (void)CloseHandle(file);
     if (mapping == NULL) {
-        front_fail(error, BTRC_GPU_INTERNAL, "cannot map '%.120s': Win32 error %lu", path, (unsigned long)GetLastError());
+        front_fail(error, BTRC_GPU_INTERNAL, "cannot map '%.120s': Win32 error %lu", front_path_tail(path), (unsigned long)GetLastError());
         return NULL;
     }
     GetSystemInfo(&system);

@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":709,"category":"os","dependencies":[],"headers":[],"name":"__btrc_win_fs_flush_directory","provided_objects":[],"provided_types":[],"python_order":709,"realtime_effect":"io","source_sha256":"6913c3848f7718c3836e4518a6f764803cec91d7eaebbf8c5a119191b645b253","source_size":48,"source_visible":true}

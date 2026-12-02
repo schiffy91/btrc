@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":695,"category":"os","dependencies":[],"headers":["stddef.h","stdint.h","string.h"],"name":"__btrc_apple_preferred_languages","provided_objects":[],"provided_types":[],"python_order":695,"realtime_effect":"io","source_sha256":"9302c45c6e1c451c3b2e241d2c6dd9733a3edf181ea59f9386906cf1e3b62653","source_size":2384,"source_visible":true}

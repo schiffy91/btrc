@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":760,"category":"os","dependencies":[],"headers":["dirent.h","stddef.h"],"name":"__btrc_posix_dir_fdopen","provided_objects":[],"provided_types":[],"python_order":760,"realtime_effect":"io","source_sha256":"e5c9e516964103afe447cef051d5f4bccbea270b00f9db75ea2657bc7e0e9370","source_size":161,"source_visible":true}

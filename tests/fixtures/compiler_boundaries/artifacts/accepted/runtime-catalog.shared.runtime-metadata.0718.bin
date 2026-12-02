@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":663,"category":"os","dependencies":[],"headers":["stdio.h","stdlib.h","wchar.h"],"name":"__btrc_fopen_utf8","provided_objects":[],"provided_types":[],"python_order":663,"realtime_effect":"io","source_sha256":"2672d9acb94bb12eac904c5f7e835d2c7fa0fe76f3e2954e854cd065114c39e8","source_size":3312,"source_visible":true}

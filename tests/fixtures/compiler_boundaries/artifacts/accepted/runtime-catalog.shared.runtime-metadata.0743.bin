@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":670,"category":"os","dependencies":[],"headers":["stddef.h","sys/stat.h","unistd.h"],"name":"__btrc_posix_protected_stage_source","provided_objects":[],"provided_types":[],"python_order":670,"realtime_effect":"io","source_sha256":"e1e017a17bd93e660448f6d3a9ab53f0b1c15bd4921cc9b1b6dbb0869e6235d8","source_size":1607,"source_visible":true}

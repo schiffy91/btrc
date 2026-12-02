@@ -13,7 +13,7 @@ class SystemImageDecoderProvider {
 		int w = 0;
 		int h = 0;
 		int status = 0;
-		unsigned char* raw = btrcAndroidDecodeRGBA8(encoded.raw(), (size_t)encoded.length, limits.maxWidth(), limits.maxHeight(), (unsigned long long)limits.maxPixels(), &w, &h, &status);
+		unsigned char* raw = btrcAndroidDecodeRGBA8((const unsigned char*)encoded.rawPointer(), (size_t)encoded.length, limits.maximumWidth(), limits.maximumHeight(), (unsigned long long)limits.maximumPixels(), &w, &h, &status);
 		if (raw != null && status == 0 && w > 0 && h > 0) {
 			Image out = Image(w, h);
 			size_t total = (size_t)w * (size_t)h * (size_t)4;

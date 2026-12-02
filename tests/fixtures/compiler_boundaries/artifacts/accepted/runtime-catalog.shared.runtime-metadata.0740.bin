@@ -1,0 +1,1 @@
+{"asset":"process.c","btrc_order":758,"category":"process","dependencies":[],"headers":["unistd.h"],"name":"__btrc_posix_online_cpus","provided_objects":[],"provided_types":[],"python_order":758,"realtime_effect":"io","source_sha256":"3529ae2602f6d2f842ca874102c05a35944929ce2e383a9e2c8d3758605d5c3d","source_size":136,"source_visible":true}

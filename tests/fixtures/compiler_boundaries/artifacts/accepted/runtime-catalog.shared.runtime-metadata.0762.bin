@@ -1,0 +1,1 @@
+{"asset":"process.c","btrc_order":662,"category":"process","dependencies":[],"headers":["errno.h","signal.h","stddef.h","unistd.h"],"name":"__btrc_posix_write_no_sigpipe","provided_objects":[],"provided_types":[],"python_order":662,"realtime_effect":"io","source_sha256":"9b4239ec513573b0f65a686e5b455e1c0921e8b040f67ab74fd329b01e71b6fa","source_size":1215,"source_visible":true}

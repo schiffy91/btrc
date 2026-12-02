@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":750,"category":"process","dependencies":[],"headers":[],"name":"__btrc_win_pipe_kill","provided_objects":[],"provided_types":[],"python_order":750,"realtime_effect":"io","source_sha256":"6f1af514dacb6b08bbf99e2c3324fb2c7b68b574a6f488ed5c66cff76abab323","source_size":41,"source_visible":true}

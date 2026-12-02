@@ -443,7 +443,8 @@ def test_recursive_delete_is_descriptor_relative_and_nofollow() -> None:
     tree_owner = posix.split("class int removeTreeAt(", 1)[1].split("\n\t}\n", 1)[0]
     assert "AT_SYMLINK_NOFOLLOW" in tree_owner
     assert "O_NOFOLLOW" in tree_owner
-    assert "fdopendir" in tree_owner
+    assert "__btrc_posix_dir_fdopen(" in tree_owner
+    assert "fdopendir(" in (ROOT / "src/runtime/core/os.c").read_text()
     assert "unlinkat" in tree_owner
     assert "(mode_t)S_IWUSR | (mode_t)S_IXUSR" in tree_owner
     assert posix.count("AT_REMOVEDIR") == tree_owner.count("AT_REMOVEDIR") == 1
@@ -480,7 +481,7 @@ def test_windows_recursive_delete_is_handle_relative_and_never_follows_reparse_p
     win_provider = FILESYSTEM_WINDOWS.read_text()
     win_remove = win_provider.split("class int removeRecursivePath(", 1)[1].split("\n\t}\n", 1)[0]
     assert "if (isCanonicalRoot) { return -1; }" in win_remove
-    assert "btrcWinRemoveRecursivePath(path)" in win_remove
+    assert "__btrc_win_fs_remove_recursive_path(path)" in win_remove
 
     win_header = FILESYSTEM_WIN32_H.read_text()
     assert "btrcWinOpenRoot(full, &current, &consumed)" in win_header
@@ -488,7 +489,7 @@ def test_windows_recursive_delete_is_handle_relative_and_never_follows_reparse_p
 
     handles = FILESYSTEM_WINDOWS.read_text()
     parent = handles.split("class NativePrivateDirOpen openPrivateDirectory(", 1)[1].split("\n\t}\n", 1)[0]
-    assert "btrcWinOpenRoot(" in parent and "btrcWinOpenAt(current, part" in parent
+    assert "__btrc_win_fs_open_root(" in parent and "__btrc_win_fs_open_at(current, part" in parent
     assert "validComponentName(" in handles and "FileSystemError.invalid(" in parent
 
     provider = (ROOT / "src/runtime/windows-win32/windows_filesystem.h").read_text()

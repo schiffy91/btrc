@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":668,"category":"os","dependencies":[],"headers":["sys/stat.h","time.h"],"name":"__btrc_posix_fill_snapshot_fields","provided_objects":[],"provided_types":[],"python_order":668,"realtime_effect":"safe","source_sha256":"74fcfe281d5529f8ab8b9e16fd121eb21c6927c926e2cf8738f782354e56bf2b","source_size":1468,"source_visible":false}

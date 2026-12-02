@@ -1,0 +1,1 @@
+{"asset":"process.c","btrc_order":654,"category":"process","dependencies":[],"headers":["dirent.h","errno.h","stddef.h"],"name":"__btrc_linux_process_thread_count","provided_objects":[],"provided_types":[],"python_order":654,"realtime_effect":"io","source_sha256":"743060de810397d0df3e47788cc7b3f67db6dd2de2fd54893ebdd56deb0b55a2","source_size":516,"source_visible":true}

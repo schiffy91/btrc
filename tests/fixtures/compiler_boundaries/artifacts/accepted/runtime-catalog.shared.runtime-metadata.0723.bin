@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":693,"category":"os","dependencies":[],"headers":["stdlib.h"],"name":"__btrc_os_set_env","provided_objects":[],"provided_types":[],"python_order":693,"realtime_effect":"io","source_sha256":"696eb6fd7c4223d5527238e5d92ea7c6052006ddcd4b7836235fe4d10a924bf7","source_size":140,"source_visible":true}

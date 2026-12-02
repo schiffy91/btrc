@@ -95,36 +95,12 @@ symbols = ["BtrcSyncMutex", "BtrcSyncCond", "btrcSyncMutexAlloc", "btrcSyncMutex
 os = ["windows"]
 
 [[native.bindings]]
-module = "Unix.WorkerPoolProvider"
-header = "Unix/PosixWorkerPool.h"
-language = "c"
-standard = "c11"
-symbols = ["wait4", "rusage", "MSG_NOSIGNAL", "socketpair", "AF_UNIX", "SOCK_STREAM", "sysconf", "_SC_NPROCESSORS_ONLN"]
-os = ["linux", "macos"]
-
-[[native.bindings]]
-module = "Linux.ProcessThreadsProvider"
-header = "Linux/ProcessThreads.h"
-language = "c"
-standard = "c11"
-symbols = ["btrcProcTaskThreadCount"]
-os = ["linux"]
-
-[[native.bindings]]
 module = "Android.ProcessThreadsProvider"
 header = "LinuxKernel/ProcessThreads.h"
 language = "c"
 standard = "c11"
 symbols = ["btrcProcTaskThreadCount"]
 os = ["android"]
-
-[[native.bindings]]
-module = "MacOS.ProcessThreadsProvider"
-header = "MacOS/ProcessThreads.h"
-language = "c"
-standard = "c11"
-symbols = ["proc_taskinfo", "proc_pidinfo", "PROC_PIDTASKINFO"]
-os = ["macos"]
 
 [[native.bindings]]
 module = "IOS.ProcessThreadsProvider"

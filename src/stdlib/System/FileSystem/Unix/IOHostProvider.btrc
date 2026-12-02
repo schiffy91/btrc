@@ -1,11 +1,11 @@
 /* Unix host provider for System.FileSystem.IO. */
 
 class IOHostProvider {
-	class bool closeOnExec(int descriptor) { return btrcPosixDescriptorCloseOnExec(descriptor) != 0; }
+	class bool closeOnExec(int descriptor) { return __btrc_posix_descriptor_cloexec(descriptor) != 0; }
 
-	class bool nonblocking(int descriptor) { return btrcPosixDescriptorNonblocking(descriptor) != 0; }
+	class bool nonblocking(int descriptor) { return __btrc_posix_descriptor_nonblocking(descriptor) != 0; }
 
-	class bool pathExists(string path) { return btrcPosixPathExists(path) != 0; }
+	class bool pathExists(string path) { return __btrc_posix_path_exists(path) != 0; }
 
 	class FILE* openStream(string path, string mode) { return path == null || mode == null ? NULL : fopen(path, mode); }
 
@@ -20,7 +20,7 @@ class IOHostProvider {
 		unsigned long long mtimeNsec = 0ULL;
 		unsigned long long ctimeSec = 0ULL;
 		unsigned long long ctimeNsec = 0ULL;
-		if (btrcPosixDescribeStream(handle, &nativeErr, &kind, &size, &dev, &ino, &mode, &mtimeSec, &mtimeNsec, &ctimeSec, &ctimeNsec) != 0) {
+		if (__btrc_posix_describe_stream(handle, &nativeErr, &kind, &size, &dev, &ino, &mode, &mtimeSec, &mtimeNsec, &ctimeSec, &ctimeNsec) != 0) {
 			return nativeErr > 0 ? nativeErr : 1;
 		}
 		fields[0] = (long long)kind;

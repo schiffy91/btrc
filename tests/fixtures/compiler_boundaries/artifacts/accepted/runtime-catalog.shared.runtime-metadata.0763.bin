@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":664,"category":"os","dependencies":[],"headers":["stdlib.h","string.h"],"name":"__btrc_trash_move","provided_objects":[],"provided_types":[],"python_order":664,"realtime_effect":"io","source_sha256":"16f7a2a969d2e26135450b3e6b809186546826d6f56807c73c84dc9ab6f41227","source_size":1118,"source_visible":true}

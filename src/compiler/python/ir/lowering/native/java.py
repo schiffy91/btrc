@@ -89,6 +89,12 @@ class JavaNativeLowerer:
 
     _JAVA_ENVIRONMENT = "__btrc_java_env"
 
+    def _java_leaf_call(self, callee: str, *arguments):
+        """A JNI runtime helper call that never reenters BTRC or raises a BTRC error."""
+        call = IRCall(callee, list(arguments))
+        self._exceptions.native_leaf(call)
+        return call
+
     def _java_env_call(self, slot, *arguments):
         """A call through the current thread's JNI function table."""
         environment = IRVar(self._JAVA_ENVIRONMENT)
@@ -708,13 +714,11 @@ class JavaNativeLowerer:
                         [
                             locked("pthread_mutex_unlock"),
                             IRExprStmt(
-                                IRCall(
+                                self._java_leaf_call(
                                     "btrcJavaThrow",
-                                    [
-                                        IRVar("env"),
-                                        IRLiteral('"java/lang/IllegalStateException"'),
-                                        IRLiteral(json.dumps(f"Java natives {natives.class_name} are not registered")),
-                                    ],
+                                    IRVar("env"),
+                                    IRLiteral('"java/lang/IllegalStateException"'),
+                                    IRLiteral(json.dumps(f"Java natives {natives.class_name} are not registered")),
                                 )
                             ),
                             IRReturn(IRLiteral("NULL")),
@@ -1047,15 +1051,19 @@ class JavaNativeLowerer:
             if method.result in ("string", "object")
             else IRCast(result_c, IRLiteral("0"))
         )
-        unpin = IRExprStmt(IRCall(f"{prefix}_unpin", [holder]))
-        restore = IRExprStmt(IRCall("btrcJavaLeave", [previous]))
+
+        def unpin():
+            return IRExprStmt(self._java_leaf_call(f"{prefix}_unpin", holder))
+
+        def restore():
+            return IRExprStmt(self._java_leaf_call("btrcJavaLeave", previous))
 
         def pop_frame():
             return IRExprStmt(self._java_env_call("PopLocalFrame", IRLiteral("NULL")))
 
         def to_java(undo):
             """Back to Java with its exception pending, after unwinding what this call made."""
-            return IRBlock([*undo, pop_frame(), unpin, restore, IRReturn(zero)])
+            return IRBlock([*undo, pop_frame(), unpin(), restore(), IRReturn(zero)])
 
         body = [] if not method.static_member else [IRExprStmt(IRCast(CType("void"), target))]
         body.extend(
@@ -1069,7 +1077,7 @@ class JavaNativeLowerer:
                 IRVarDecl(CType("JNIEnv*"), self._JAVA_ENVIRONMENT, init=IRCall("btrcJavaEnvironment", [])),
                 IRIf(
                     IRBinOp(self._java_env_call("PushLocalFrame", IRLiteral("2")), "!=", IRLiteral("0")),
-                    IRBlock([unpin, restore, IRReturn(zero)]),
+                    IRBlock([unpin(), restore(), IRReturn(zero)]),
                 ),
                 *self._java_frame_slot(),
             ]
@@ -1151,18 +1159,16 @@ class JavaNativeLowerer:
                     [
                         *undo,
                         IRExprStmt(
-                            IRCall(
+                            self._java_leaf_call(
                                 "btrcJavaThrow",
-                                [
-                                    IRVar("env"),
-                                    IRLiteral('"java/lang/NullPointerException"'),
-                                    IRLiteral(json.dumps(f"{what}: argument{argument} is null")),
-                                ],
+                                IRVar("env"),
+                                IRLiteral('"java/lang/NullPointerException"'),
+                                IRLiteral(json.dumps(f"{what}: argument{argument} is null")),
                             )
                         ),
                         pop_frame(),
-                        unpin,
-                        restore,
+                        unpin(),
+                        restore(),
                         IRReturn(zero),
                     ]
                 )
@@ -1363,16 +1369,14 @@ class JavaNativeLowerer:
         refused = IRBlock(
             [
                 pop_frame(),
-                unpin,
-                restore,
+                unpin(),
+                restore(),
                 IRExprStmt(
-                    IRCall(
+                    self._java_leaf_call(
                         "btrcJavaThrow",
-                        [
-                            IRVar("env"),
-                            IRLiteral('"java/lang/IllegalStateException"'),
-                            IRLiteral(json.dumps(f"Java natives {natives.class_name} are not registered")),
-                        ],
+                        IRVar("env"),
+                        IRLiteral('"java/lang/IllegalStateException"'),
+                        IRLiteral(json.dumps(f"Java natives {natives.class_name} are not registered")),
                     )
                 ),
                 IRReturn(zero),
@@ -1392,7 +1396,7 @@ class JavaNativeLowerer:
             if method.result != "V":
                 inner.append(IRVarDecl(result_c, returned.name, init=IRCast(result_c, result)))
             inner.append(pop_frame())
-        inner.extend([unpin, restore, IRReturn(returned if method.result != "V" else None)])
+        inner.extend([unpin(), restore(), IRReturn(returned if method.result != "V" else None)])
         failure = None
         if natives.failure == "throw":
             message = IRVar("__btrc_java_failure")
@@ -1427,10 +1431,12 @@ class JavaNativeLowerer:
                         )
                     ),
                     pop_frame(),
-                    unpin,
-                    restore,
+                    unpin(),
+                    restore(),
                     IRExprStmt(
-                        IRCall("btrcJavaThrow", [IRVar("env"), IRLiteral('"java/lang/RuntimeException"'), message])
+                        self._java_leaf_call(
+                            "btrcJavaThrow", IRVar("env"), IRLiteral('"java/lang/RuntimeException"'), message
+                        )
                     ),
                     IRReturn(zero),
                 ]

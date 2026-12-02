@@ -177,6 +177,8 @@ class FunctionFacts:
     alias_escaped: set[str] = field(default_factory=set)
     var_use_counts: dict[str, int] = field(default_factory=dict)
     cleanup_triples: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
+    decl_counts: dict[str, int] = field(default_factory=dict)
+    occupied: set[str] = field(default_factory=set)
 
     def is_stable_var(self, name: str) -> bool:
         """Whether ``name`` is a non-global, non-temp, non-escaping, unmutated binding."""
@@ -626,7 +628,8 @@ class ArcElisionPass:
         return False
 
     def _collect_var_facts(self, fn: IRFunctionDef) -> FunctionFacts:
-        facts = FunctionFacts(params={p.name for p in fn.params})
+        params = {p.name for p in fn.params}
+        facts = FunctionFacts(params=params, occupied=set(params))
         if fn.body is None:
             return facts
 
@@ -654,7 +657,10 @@ class ArcElisionPass:
         for node in IRNode.walk_value(fn.body):
             if isinstance(node, IRVar):
                 facts.var_use_counts[node.name] = facts.var_use_counts.get(node.name, 0) + 1
+                facts.occupied.add(node.name)
             elif isinstance(node, IRVarDecl):
+                facts.decl_counts[node.name] = facts.decl_counts.get(node.name, 0) + 1
+                facts.occupied.add(node.name)
                 if not node.is_static and not node.is_extern:
                     facts.local_vars.add(node.name)
                 if node.init is not None and id(node) not in cleanup_load_ids:
@@ -1615,15 +1621,12 @@ class ArcElisionPass:
         return decl_counts, occupied
 
     @classmethod
-    def _collect_safe_alias_temps(
+    def _collect_alias_temp_assignments(
         cls,
         root: IRNode,
-        target: str,
-        facts: FunctionFacts,
         ignored_stmt_ids: set[int],
-    ) -> set[str]:
-        """Return compiler temps (``__btrc_call_operand_*`` / ``__btrc_storage_receiver_*``)
-        whose every non-NULL assignment in ``root`` copies directly from ``target`` or another safe alias."""
+    ) -> dict[str, list[IRNode]]:
+        """Collect non-NULL RHS values assigned to compiler operand/storage-receiver temps in ``root``."""
         assignments: dict[str, list[IRNode]] = {}
 
         def visit(node: IRNode | None) -> None:
@@ -1742,8 +1745,18 @@ class ArcElisionPass:
                 visit(node.value)
 
         visit(root)
+        return assignments
+
+    @staticmethod
+    def _resolve_safe_alias_temps(
+        assignments: dict[str, list[IRNode]],
+        target: str,
+        facts: FunctionFacts,
+    ) -> set[str]:
         group: set[str] = {target}
         aliases: set[str] = set()
+        if not assignments:
+            return aliases
         changed = True
         while changed:
             changed = False
@@ -1756,6 +1769,19 @@ class ArcElisionPass:
                     group.add(name)
                     changed = True
         return aliases
+
+    @classmethod
+    def _collect_safe_alias_temps(
+        cls,
+        root: IRNode,
+        target: str,
+        facts: FunctionFacts,
+        ignored_stmt_ids: set[int],
+    ) -> set[str]:
+        """Return compiler temps (``__btrc_call_operand_*`` / ``__btrc_storage_receiver_*``)
+        whose every non-NULL assignment in ``root`` copies directly from ``target`` or another safe alias."""
+        assignments = cls._collect_alias_temp_assignments(root, ignored_stmt_ids)
+        return cls._resolve_safe_alias_temps(assignments, target, facts)
 
     @classmethod
     def _node_escapes_group(
@@ -2432,13 +2458,17 @@ class ArcElisionPass:
         for fn in self._module.function_defs:
             if fn.body is None or fn.name in summary.destructor_reachable or fn.role != "":
                 continue
-            facts = self._collect_var_facts(fn)
-            decl_counts, _ = self._collect_decl_counts_and_occupied(fn)
+            class_params: list[tuple[int, str, str]] = []
             for p_idx, param in enumerate(fn.params):
                 cls_name = self._strip_class_ptr_type(param.c_type.text)
-                if not cls_name:
-                    continue
-                pname = param.name
+                if cls_name:
+                    class_params.append((p_idx, param.name, cls_name))
+            if not class_params:
+                continue
+            facts = self._collect_var_facts(fn)
+            decl_counts = facts.decl_counts
+            used_params: list[tuple[int, str, str]] = []
+            for p_idx, pname, cls_name in class_params:
                 if (
                     pname in facts.escaped
                     or pname in facts.non_cleanup_assigned
@@ -2446,7 +2476,17 @@ class ArcElisionPass:
                     or decl_counts.get(pname, 0) > 0
                 ):
                     continue
-                safe_aliases = self._collect_safe_alias_temps(fn.body, pname, facts, empty_ignored)
+                if facts.var_use_counts.get(pname, 0) == 0:
+                    key = (fn.name, p_idx)
+                    candidates.add(key)
+                    param_deps[key] = set()
+                else:
+                    used_params.append((p_idx, pname, cls_name))
+            if not used_params:
+                continue
+            assignments = self._collect_alias_temp_assignments(fn.body, empty_ignored)
+            for p_idx, pname, cls_name in used_params:
+                safe_aliases = self._resolve_safe_alias_temps(assignments, pname, facts)
                 deps: set[tuple[str, int]] = set()
                 if not self._node_escapes_group(
                     fn.body,
@@ -2803,16 +2843,37 @@ class ArcElisionPass:
         if not promotable:
             return
 
+        promotable_new_names = {f"{cls}_new" for cls in promotable}
         promoted_classes: set[str] = set()
         for fn in self._module.function_defs:
             if fn.body is None or not isinstance(fn.body, IRBlock) or fn.name in summary.destructor_reachable:
                 continue
-            if self._has_user_label(fn.body):
+            non_loop_blocks = self._collect_non_loop_blocks(fn.body)
+            has_candidate = False
+            for block in non_loop_blocks:
+                for st in block.stmts:
+                    if isinstance(st, IRVarDecl) and isinstance(st.init, IRCall):
+                        if isinstance(st.init.callee, str) and st.init.callee in promotable_new_names:
+                            has_candidate = True
+                            break
+                    else:
+                        assigned = self.extract_stmt_assign(st)
+                        if (
+                            assigned is not None
+                            and isinstance(assigned[1], IRCall)
+                            and isinstance(assigned[1].callee, str)
+                            and assigned[1].callee in promotable_new_names
+                        ):
+                            has_candidate = True
+                            break
+                if has_candidate:
+                    break
+            if not has_candidate or self._has_user_label(fn.body):
                 continue
             facts = self._collect_var_facts(fn)
-            decl_counts, occupied = self._collect_decl_counts_and_occupied(fn)
+            decl_counts = facts.decl_counts
+            occupied = facts.occupied
             full_triples = self._collect_full_cleanup_triples(fn.body, facts.params)
-            non_loop_blocks = self._collect_non_loop_blocks(fn.body)
             stack_counter = 1
 
             for block in non_loop_blocks:

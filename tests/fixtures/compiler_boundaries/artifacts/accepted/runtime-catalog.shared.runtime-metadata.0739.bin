@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":671,"category":"os","dependencies":[],"headers":["time.h"],"name":"__btrc_posix_monotonic_seed","provided_objects":[],"provided_types":[],"python_order":671,"realtime_effect":"io","source_sha256":"841a74da2bbeb1cc1218ef54a913b13958c826f49b36c63194c68c89e9bbc340","source_size":210,"source_visible":true}

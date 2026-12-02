@@ -7,12 +7,13 @@ they are absent.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 
 import pytest
 
 from src.compiler.python.backend.msl_emitter import MetalToolchainError, MslEmitter
-from tests.unit.python.metal_native_fixtures import REQUIRES_METAL_COMPILER, MetalNativeBuild
+from tests.unit.python.metal_native_fixtures import REQUIRES_METAL_COMPILER
 from tests.unit.python.metal_native_fixtures import metal_build as metal_build
 from tests.unit.python.msl_module_fixtures import MslFixtures
 
@@ -21,8 +22,14 @@ def metal_compiler_runs() -> bool:
     if sys.platform != "darwin":
         return False
     try:
-        probe = MetalNativeBuild.run_tool(["xcrun", "-sdk", "macosx", "metal", "--version"], timeout=60)
-    except OSError:
+        probe = subprocess.run(
+            ["xcrun", "-sdk", "macosx", "metal", "--version"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+    except OSError, subprocess.TimeoutExpired:
         return False
     return probe.returncode == 0
 

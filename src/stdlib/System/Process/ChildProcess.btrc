@@ -31,7 +31,6 @@ import Library.Core.Time.Timer;
 import Library.System.Platform;
 import Library.System.Process.Command;
 import Library.System.Process.ShellWords;
-import Library.System.Terminal.Console;
 
 /// How a waited-for process ended: its exit code, or the signal that ended
 /// it.
@@ -446,7 +445,7 @@ class UnixShell {
 	public UnixShell() {}
 
 	/// Writes a line to the process's stderr.
-	class void logError(string message) { Console.error(message); }
+	class void logError(string message) { fprintf(stderr, "%s\n", __btrc_string_or_empty(message)); }
 
 	/// Runs a command line through `/bin/sh -c` and returns its result.
 	///
@@ -492,6 +491,13 @@ class UnixShell {
 		if (Platform.isWindows()) {
 			Vector<string> noUnsets = [];
 			ChildProcess.validateEnvironment(env, noUnsets);
+			for item in env {
+				int split = item.find("=", 0);
+				string name = item.substring(0, split);
+				if (!ShellWords.isEnvName(name)) {
+					throw f"invalid environment variable name: {name}";
+				}
+			}
 			child = ChildProcess.failure(visible, "UnixShell.run is unavailable on Windows: there is no POSIX /bin/sh; use ChildProcess.run with an argument vector\n");
 		} else {
 			bool hasStdin = (stdin != null && !stdin.isEmpty()) || stdinBytes != null;

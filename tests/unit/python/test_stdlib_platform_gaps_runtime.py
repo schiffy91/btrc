@@ -741,7 +741,7 @@ int main() {
 	return host.length >= 0 ? 0 : 1;
 }
 """,
-        ["Win32Platform.c"],
+        [],
     ),
     (
         "gap18_system_process",
@@ -759,7 +759,7 @@ int main() {
 	return 0;
 }
 """,
-        ["Win32Process.c"],
+        [],
     ),
     (
         "gap19_system_terminal_conpty",
@@ -844,6 +844,12 @@ def test_windows_x86_64_transpile_and_strict_c11_compile(
     source_names = [unit.path.name for unit in plan.units]
     for unit_name in expected_units:
         assert unit_name in source_names, f"{case_name}: expected {unit_name} in {source_names}"
+    if case_name in {"gap17_system_platform", "gap18_system_process"}:
+        from src.runtime.link_plan.native_plan import RuntimeObjects
+
+        runtime_rows = RuntimeObjects.selected([c_path.read_text(encoding="utf-8")])
+        assert [row.source for row in runtime_rows] == ["windows_os.c"], f"{case_name}: {runtime_rows}"
+        assert "ole32" not in RuntimeObjects.library_flags(runtime_rows, "windows")
 
     # Verify zero ole32.dll leakage on non-COM/non-WIC/non-UI daemon/process/platform/tls/socket units.
     if case_name in {

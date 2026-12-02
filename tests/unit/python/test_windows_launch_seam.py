@@ -70,7 +70,7 @@ def zig_compile(target: str, sources: list[Path], output: Path, *libraries: str)
         env=env,
         capture_output=True,
         text=True,
-        timeout=TOOL_TIMEOUT,
+        timeout=max(TOOL_TIMEOUT, 180),
         check=False,
     )
     assert built.returncode == 0, built.stderr
@@ -95,7 +95,7 @@ def probe(tmp_path_factory) -> Path:
         ],
         capture_output=True,
         text=True,
-        timeout=TOOL_TIMEOUT,
+        timeout=max(TOOL_TIMEOUT, 180),
         check=False,
     )
     assert built.returncode == 0, built.stderr
@@ -417,10 +417,25 @@ def test_the_windows_harness_exercises_every_seam_section():
     }
     manifest = RuntimeManifest.load(CORE / "manifest.toml")
     declared = {helper.name for helper in manifest.helpers if helper.asset == "windows_os.h"}
-    assert set(uses) == declared
+    launch_declared = {name for name in declared if name.startswith("__btrc_windows_")}
+    os_service_declared = {name for name in declared if name.startswith("__btrc_win_")}
+    assert launch_declared | os_service_declared == declared
+    assert set(uses) == launch_declared
     for section, spellings in uses.items():
         for spelling in spellings:
             assert spelling in harness, f"{section}: the harness never uses {spelling}"
+    stdlib_providers = "\n".join(
+        (REPO / path).read_text(encoding="utf-8")
+        for path in (
+            "src/stdlib/System/FileSystem/Windows/IOHostProvider.btrc",
+            "src/stdlib/System/FileSystem/Windows/Win32FileSystemProvider.btrc",
+            "src/stdlib/System/Platform/Windows/PlatformProvider.btrc",
+            "src/stdlib/System/Platform/Windows/LocaleProvider.btrc",
+            "src/stdlib/System/Process/Windows/ProcessHostProvider.btrc",
+        )
+    )
+    for section in sorted(os_service_declared):
+        assert f"{section}(" in stdlib_providers, f"{section}: no Windows stdlib provider calls it"
 
 
 @pytest.mark.parametrize("target", sorted(TARGETS))

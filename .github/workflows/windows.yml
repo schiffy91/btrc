@@ -277,7 +277,8 @@ jobs:
             echo "::error::the Windows self-host transpile emitted $(grep -c '^warning:' build/btrcc-windows.stderr) analyzer warnings"
             exit 1
           fi
-          zig cc -target "$ZIG_TARGET" -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I src/runtime/windows-posix -include "$WIN_COMPAT_HEADER" dist/btrcc-windows.c -o build/btrcc/windows-x64/btrcc.exe -lm
+          zig cc -target "$ZIG_TARGET" -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I src/runtime/core -I src/runtime/windows-win32 -c src/runtime/windows-win32/windows_os.c -o build/btrcc/windows-x64/windows_os.o
+          zig cc -target "$ZIG_TARGET" -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I src/runtime/windows-posix -include "$WIN_COMPAT_HEADER" dist/btrcc-windows.c build/btrcc/windows-x64/windows_os.o -o build/btrcc/windows-x64/btrcc.exe -lm -lkernel32 -ladvapi32
           python -m src.compiler.python.main bundle --binary build/btrcc/windows-x64/btrcc.exe --target windows-x64 --output-dir dist --source-root .
           test -f dist/btrcc-windows-x64/bin/btrcc.exe
           test -f dist/btrcc-windows-x64.zip

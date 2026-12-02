@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":705,"category":"os","dependencies":[],"headers":[],"name":"__btrc_win_fs_directory_next","provided_objects":[],"provided_types":[],"python_order":705,"realtime_effect":"io","source_sha256":"bd2cd7a783d5dc9bc833333edd8ec0ceaecff0c8ddb7563efeea1cdd4b7f8cdf","source_size":60,"source_visible":true}

@@ -785,6 +785,7 @@ class BoundaryManifest:
             "asset.errors_c",
             "asset.gpu_c",
             "asset.mutex_c",
+            "asset.os_c",
             "asset.process_c",
             "asset.strings_c",
             "asset.threads_c",
@@ -1284,6 +1285,7 @@ class _BoundaryCaptureSession:
             "asset.errors_c": "errors.c",
             "asset.gpu_c": "gpu.c",
             "asset.mutex_c": "mutex.c",
+            "asset.os_c": "os.c",
             "asset.process_c": "process.c",
             "asset.strings_c": "strings.c",
             "asset.threads_c": "threads.c",
@@ -1308,7 +1310,13 @@ class _BoundaryCaptureSession:
                 channels[channel] = (
                     b""
                     if channel
-                    in {"asset.collections_c", "asset.errors_c", "asset.trycatch_c", "asset.windows_daemon_image_h"}
+                    in {
+                        "asset.collections_c",
+                        "asset.errors_c",
+                        "asset.os_c",
+                        "asset.trycatch_c",
+                        "asset.windows_daemon_image_h",
+                    }
                     and not asset.exists()
                     else asset.read_bytes()
                 )
@@ -1402,6 +1410,8 @@ class _BoundaryCaptureSession:
         # The error-return runtime joined after the frozen baseline.
         if (root / "errors.c").is_file():
             asset_names += ("errors.c",)
+        if (root / "os.c").is_file():
+            asset_names += ("os.c",)
         if RuntimeManifest._resolve_asset_path(root, "windows_daemon_image.h").is_file():
             asset_names += ("windows_daemon_image.h",)
         source_by_name = {}

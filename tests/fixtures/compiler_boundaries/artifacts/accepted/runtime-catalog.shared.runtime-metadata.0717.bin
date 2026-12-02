@@ -1,0 +1,1 @@
+{"asset":"process.c","btrc_order":655,"category":"process","dependencies":[],"headers":["unistd.h"],"name":"__btrc_apple_process_thread_count","provided_objects":[],"provided_types":[],"python_order":655,"realtime_effect":"io","source_sha256":"d499df3ca01d6e0aa8a7bb6ab95379ee37f98107ee8d525eb5e782622007a211","source_size":406,"source_visible":true}

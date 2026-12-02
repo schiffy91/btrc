@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":687,"category":"os","dependencies":[],"headers":["unistd.h"],"name":"__btrc_posix_euid","provided_objects":[],"provided_types":[],"python_order":687,"realtime_effect":"io","source_sha256":"ef4f1266a5d1d63ece6c63a395364b0a423352a2a05ccc8dc9802c6432628b38","source_size":112,"source_visible":true}

@@ -1,4 +1,5 @@
 /* Linux thread count: each thread of the process is one /proc/self/task entry. */
+
 class ProcessThreadsProvider {
-	class int count() { return btrcProcTaskThreadCount(); }
+	class int count() { return __btrc_linux_process_thread_count(); }
 }

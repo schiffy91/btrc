@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":717,"category":"os","dependencies":[],"headers":[],"name":"__btrc_win_fs_open_barrier","provided_objects":[],"provided_types":[],"python_order":717,"realtime_effect":"io","source_sha256":"18ff75d2b43e2b2d85de4481005e0fc7ccda63cf4ce88b3bd958ff662b87cfdd","source_size":64,"source_visible":true}

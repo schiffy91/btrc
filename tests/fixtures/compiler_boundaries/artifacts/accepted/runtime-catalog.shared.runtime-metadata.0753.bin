@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":682,"category":"os","dependencies":[],"headers":["sys/stat.h"],"name":"__btrc_posix_stat_nlink","provided_objects":[],"provided_types":[],"python_order":682,"realtime_effect":"safe","source_sha256":"975ae85b66af5771a7164659edd60bb7ba532794947616b4e96aaaa913aabd5a","source_size":111,"source_visible":true}

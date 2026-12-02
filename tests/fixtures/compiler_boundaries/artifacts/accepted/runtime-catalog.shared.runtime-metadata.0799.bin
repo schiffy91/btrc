@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":727,"category":"os","dependencies":[],"headers":[],"name":"__btrc_win_fs_rename_at","provided_objects":[],"provided_types":[],"python_order":727,"realtime_effect":"io","source_sha256":"b04dddd923ddc91d2be6bcaa075549b1059fc3a7575716eefc573ab47ca9d843","source_size":90,"source_visible":true}

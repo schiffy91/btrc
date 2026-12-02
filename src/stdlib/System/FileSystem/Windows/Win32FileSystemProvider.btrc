@@ -6,6 +6,58 @@ import Library.System.FileSystem.FileSystemTypes;
 import Library.System.FileSystem.IO;
 import Library.System.Platform;
 
+enum Win32FileSystemConstant {
+	WIN_FIELD_KIND = 0,
+	WIN_FIELD_LINKS = 11,
+	WIN_FIELD_FILE_ID_HIGH = 12,
+	WIN_FIELD_DELETE_PENDING = 13,
+	WIN_FIELD_COUNT = 14,
+	WIN_FOLDER_LOCAL_APP_DATA = 0,
+	WIN_FOLDER_ROAMING_APP_DATA = 1,
+	WIN_KIND_DIRECTORY = 1,
+	WIN_PURPOSE_INSPECT = 0,
+	WIN_PURPOSE_READ = 1,
+	WIN_PURPOSE_LIST = 2,
+	WIN_PURPOSE_REMOVE = 3,
+	WIN_PURPOSE_LOCK = 4,
+	WIN_PURPOSE_WRITE = 5,
+	WIN_PURPOSE_PRIVATE_DIRECTORY = 6,
+	WIN_SHAPE_ANY = 0,
+	WIN_SHAPE_DIRECTORY = 1,
+	WIN_SHAPE_FILE = 2,
+	WIN_STATUS_INVALID = -1,
+	WIN_STATUS_UNSUPPORTED = -2,
+	WIN_STATUS_WRONG_TYPE = -3,
+	WIN_STATUS_INSECURE = -4,
+	WIN_ERROR_INVALID_FUNCTION = 1,
+	WIN_ERROR_FILE_NOT_FOUND = 2,
+	WIN_ERROR_PATH_NOT_FOUND = 3,
+	WIN_ERROR_TOO_MANY_OPEN_FILES = 4,
+	WIN_ERROR_ACCESS_DENIED = 5,
+	WIN_ERROR_NOT_ENOUGH_MEMORY = 8,
+	WIN_ERROR_OUTOFMEMORY = 14,
+	WIN_ERROR_NO_MORE_FILES = 18,
+	WIN_ERROR_WRITE_PROTECT = 19,
+	WIN_ERROR_READ_FAULT = 30,
+	WIN_ERROR_GEN_FAILURE = 31,
+	WIN_ERROR_SHARING_VIOLATION = 32,
+	WIN_ERROR_LOCK_VIOLATION = 33,
+	WIN_ERROR_HANDLE_DISK_FULL = 39,
+	WIN_ERROR_NOT_SUPPORTED = 50,
+	WIN_ERROR_FILE_EXISTS = 80,
+	WIN_ERROR_INVALID_PARAMETER = 87,
+	WIN_ERROR_DISK_FULL = 112,
+	WIN_ERROR_CALL_NOT_IMPLEMENTED = 120,
+	WIN_ERROR_INSUFFICIENT_BUFFER = 122,
+	WIN_ERROR_INVALID_NAME = 123,
+	WIN_ERROR_BAD_PATHNAME = 161,
+	WIN_ERROR_ALREADY_EXISTS = 183,
+	WIN_ERROR_FILENAME_EXCED_RANGE = 206,
+	WIN_ERROR_DIRECTORY = 267,
+	WIN_ERROR_NO_UNICODE_TRANSLATION = 1113,
+	WIN_ERROR_PRIVILEGE_NOT_HELD = 1314
+};
+
 class NativeFileOpen {
 	private NativeFileState? _state;
 	private FileSnapshot? _openedSnapshot;
@@ -360,20 +412,20 @@ class NativeDirCursor {
 			return;
 		}
 		void* handle = null;
-		int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_LIST, 0, null, &handle);
+		int status = __btrc_win_fs_open_path(path, WIN_PURPOSE_LIST, 0, null, &handle);
 		if (status != 0 || handle == null) {
 			self.didFail = true;
 			return;
 		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
-		if (btrcWinDescribeHandle(handle, fields) != 0 || (int)fields[BTRC_WIN_FIELD_KIND] != BTRC_WIN_KIND_DIRECTORY) {
-			btrcWinClose(handle);
+		long long fields[WIN_FIELD_COUNT];
+		if (__btrc_win_fs_describe_handle(handle, fields) != 0 || (int)fields[WIN_FIELD_KIND] != WIN_KIND_DIRECTORY) {
+			__btrc_win_fs_close(handle);
 			self.didFail = true;
 			return;
 		}
-		void* cursorHandle = btrcWinDirectoryOpen(handle);
+		void* cursorHandle = __btrc_win_fs_directory_open(handle);
 		if (cursorHandle == null) {
-			btrcWinClose(handle);
+			__btrc_win_fs_close(handle);
 			self.didFail = true;
 			return;
 		}
@@ -391,11 +443,11 @@ class NativeDirCursor {
 	public bool next() {
 		if (self.didFail || self.closed) { return false; }
 		char* rawName = null;
-		int status = btrcWinDirectoryNext(self.cursor, &rawName);
+		int status = __btrc_win_fs_directory_next(self.cursor, &rawName);
 		if (status != 0) { self.didFail = true; return false; }
 		if (rawName == null) { return false; }
 		self.currentName = Strings.copy(rawName);
-		btrcWinFree(rawName);
+		__btrc_win_fs_free(rawName);
 		return true;
 	}
 
@@ -403,11 +455,11 @@ class NativeDirCursor {
 		if (self.closed) { return !self.didFail; }
 		self.closed = true;
 		if (self.cursor != null) {
-			btrcWinDirectoryClose(self.cursor);
+			__btrc_win_fs_directory_close(self.cursor);
 			self.cursor = null;
 		}
 		if (self.dirHandle != null) {
-			btrcWinClose(self.dirHandle);
+			__btrc_win_fs_close(self.dirHandle);
 			self.dirHandle = null;
 		}
 		return !self.didFail;
@@ -417,12 +469,12 @@ class NativeDirCursor {
 }
 
 class FileSystemHostProvider {
-	class FileSystemError resourceExhausted(string operation, string path, string message) { return FileSystemError(FS_RESOURCE_EXHAUSTED, operation, path, ERROR_NOT_ENOUGH_MEMORY, message); }
+	class FileSystemError resourceExhausted(string operation, string path, string message) { return FileSystemError(FS_RESOURCE_EXHAUSTED, operation, path, WIN_ERROR_NOT_ENOUGH_MEMORY, message); }
 
-	class FileSystemError ioError(string operation, string path, string message) { return FileSystemError(FS_IO, operation, path, ERROR_GEN_FAILURE, message); }
+	class FileSystemError ioError(string operation, string path, string message) { return FileSystemError(FS_IO, operation, path, WIN_ERROR_GEN_FAILURE, message); }
 
 	class string winMessageText(int nativeCode) {
-		char* raw = btrcWinMessage(nativeCode);
+		char* raw = __btrc_win_fs_message(nativeCode);
 		if (raw == null) { return "Windows filesystem error"; }
 		string copied = Strings.copy(raw);
 		free(raw);
@@ -430,50 +482,51 @@ class FileSystemHostProvider {
 	}
 
 	class FileSystemError errorFromNative(string operation, string path, int nativeCode) {
-		if (nativeCode == BTRC_WIN_STATUS_INVALID) { return FileSystemError.invalid(operation, path); }
-		if (nativeCode == BTRC_WIN_STATUS_UNSUPPORTED) { return FileSystemError.unsupported(operation, path); }
-		if (nativeCode == BTRC_WIN_STATUS_WRONG_TYPE) { return FileSystemError.wrongType(operation, path); }
+		if (nativeCode == WIN_STATUS_INVALID) { return FileSystemError.invalid(operation, path); }
+		if (nativeCode == WIN_STATUS_UNSUPPORTED) { return FileSystemError.unsupported(operation, path); }
+		if (nativeCode == WIN_STATUS_WRONG_TYPE) { return FileSystemError.wrongType(operation, path); }
+		if (nativeCode == WIN_STATUS_INSECURE) { return FileSystemError(FS_ACCESS_DENIED, operation, path, nativeCode, "filesystem entry is not private to the current user"); }
 		string message = FileSystemHostProvider.winMessageText(nativeCode);
-		if (nativeCode == ERROR_FILE_NOT_FOUND || nativeCode == ERROR_PATH_NOT_FOUND) {
+		if (nativeCode == WIN_ERROR_FILE_NOT_FOUND || nativeCode == WIN_ERROR_PATH_NOT_FOUND) {
 			return FileSystemError(FS_NOT_FOUND, operation, path, nativeCode, message);
 		}
-		if (nativeCode == ERROR_ACCESS_DENIED || nativeCode == ERROR_PRIVILEGE_NOT_HELD) {
+		if (nativeCode == WIN_ERROR_ACCESS_DENIED || nativeCode == WIN_ERROR_WRITE_PROTECT || nativeCode == WIN_ERROR_PRIVILEGE_NOT_HELD) {
 			return FileSystemError(FS_ACCESS_DENIED, operation, path, nativeCode, message);
 		}
-		if (nativeCode == ERROR_SHARING_VIOLATION || nativeCode == ERROR_LOCK_VIOLATION) {
+		if (nativeCode == WIN_ERROR_SHARING_VIOLATION || nativeCode == WIN_ERROR_LOCK_VIOLATION) {
 			return FileSystemError(FS_ACCESS_DENIED, operation, path, nativeCode, message);
 		}
-		if (nativeCode == ERROR_DIRECTORY) {
+		if (nativeCode == WIN_ERROR_DIRECTORY) {
 			return FileSystemError(FS_WRONG_TYPE, operation, path, nativeCode, message);
 		}
-		if (nativeCode == ERROR_INVALID_NAME || nativeCode == ERROR_BAD_PATHNAME || nativeCode == ERROR_INVALID_PARAMETER || nativeCode == ERROR_FILENAME_EXCED_RANGE) {
+		if (nativeCode == WIN_ERROR_INVALID_NAME || nativeCode == WIN_ERROR_BAD_PATHNAME || nativeCode == WIN_ERROR_INVALID_PARAMETER || nativeCode == WIN_ERROR_FILENAME_EXCED_RANGE || nativeCode == WIN_ERROR_NO_UNICODE_TRANSLATION) {
 			return FileSystemError(FS_INVALID_ARGUMENT, operation, path, nativeCode, message);
 		}
-		if (nativeCode == ERROR_NOT_ENOUGH_MEMORY || nativeCode == ERROR_OUTOFMEMORY || nativeCode == ERROR_TOO_MANY_OPEN_FILES) {
+		if (nativeCode == WIN_ERROR_NOT_ENOUGH_MEMORY || nativeCode == WIN_ERROR_OUTOFMEMORY || nativeCode == WIN_ERROR_TOO_MANY_OPEN_FILES || nativeCode == WIN_ERROR_HANDLE_DISK_FULL || nativeCode == WIN_ERROR_DISK_FULL) {
 			return FileSystemError(FS_RESOURCE_EXHAUSTED, operation, path, nativeCode, message);
 		}
-		if (nativeCode == ERROR_NOT_SUPPORTED || nativeCode == ERROR_CALL_NOT_IMPLEMENTED) {
+		if (nativeCode == WIN_ERROR_INVALID_FUNCTION || nativeCode == WIN_ERROR_NOT_SUPPORTED || nativeCode == WIN_ERROR_CALL_NOT_IMPLEMENTED) {
 			return FileSystemError(FS_UNSUPPORTED, operation, path, nativeCode, message);
 		}
 		return FileSystemError(FS_IO, operation, path, nativeCode, message);
 	}
 
 	class FileSnapshotResult describeFields(void* handle, string operation, string path, long long* fields) {
-		for (int i = 0; i < BTRC_WIN_FIELD_COUNT; i++) { fields[i] = 0LL; }
-		int status = btrcWinDescribeHandle(handle, fields);
+		for (int i = 0; i < WIN_FIELD_COUNT; i++) { fields[i] = 0LL; }
+		int status = __btrc_win_fs_describe_handle(handle, fields);
 		if (status != 0) {
 			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative(operation, path, status));
 		}
-		if (fields[BTRC_WIN_FIELD_FILE_ID_HIGH] != 0LL) {
+		if (fields[WIN_FIELD_FILE_ID_HIGH] != 0LL) {
 			return FileSnapshotResult.Err(FileSystemError.unsupported(operation, path));
 		}
-		if (fields[BTRC_WIN_FIELD_DELETE_PENDING] != 0LL) {
-			return FileSnapshotResult.Err(FileSystemError(FS_NOT_FOUND, operation, path, ERROR_FILE_NOT_FOUND, "target file is marked for deletion"));
+		if (fields[WIN_FIELD_DELETE_PENDING] != 0LL) {
+			return FileSnapshotResult.Err(FileSystemError(FS_NOT_FOUND, operation, path, WIN_ERROR_FILE_NOT_FOUND, "target file is marked for deletion"));
 		}
 		return FileSnapshotResult.Ok(FileSnapshot.fromFields(fields));
 	}
 
-	class bool validComponentName(string name) { return name != null && !name.isEmpty() && btrcWinValidComponent(name) != 0; }
+	class bool validComponentName(string name) { return name != null && !name.isEmpty() && __btrc_win_fs_valid_component(name) != 0; }
 
 	class string joinWindowsPath(string basePath, string name) {
 		if (basePath.endsWith("/") || basePath.endsWith("\\")) { return basePath + name; }
@@ -485,13 +538,13 @@ class FileSystemHostProvider {
 			return FileSnapshotResult.Err(FileSystemError.invalid("inspect path", path));
 		}
 		void* handle = null;
-		int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_INSPECT, 0, null, &handle);
+		int status = __btrc_win_fs_open_path(path, WIN_PURPOSE_INSPECT, 0, null, &handle);
 		if (status != 0) {
 			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("inspect path", path, status));
 		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
+		long long fields[WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "inspect path", path, fields);
-		btrcWinClose(handle);
+		__btrc_win_fs_close(handle);
 		return described;
 	}
 
@@ -500,23 +553,23 @@ class FileSystemHostProvider {
 			return NativeFileOpen.Err(FileSystemError.invalid("open exact file", path));
 		}
 		void* handle = null;
-		int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_READ, 0, null, &handle);
+		int status = __btrc_win_fs_open_path(path, WIN_PURPOSE_READ, 0, null, &handle);
 		if (status != 0) {
 			return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("open exact file", path, status));
 		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
+		long long fields[WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "open exact file", path, fields);
 		if (!described.ok()) {
-			btrcWinClose(handle);
+			__btrc_win_fs_close(handle);
 			return NativeFileOpen.Err(described.error());
 		}
 		FileSnapshot snapshot = described.value();
 		if (snapshot.kind() == FILE_SYMLINK) {
-			btrcWinClose(handle);
+			__btrc_win_fs_close(handle);
 			return NativeFileOpen.Err(FileSystemError.symlink("open exact file", path));
 		}
 		if (snapshot.kind() != FILE_REGULAR) {
-			btrcWinClose(handle);
+			__btrc_win_fs_close(handle);
 			return NativeFileOpen.Err(FileSystemError.wrongType("open exact file", path));
 		}
 		return NativeFileOpen.Ok(NativeFileState(handle), snapshot);
@@ -526,7 +579,7 @@ class FileSystemHostProvider {
 		if (!state.isOpen()) {
 			return FileSnapshotResult.Err(FileSystemError.closed("inspect open file", path));
 		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
+		long long fields[WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(state.handle, "inspect open file", path, fields);
 		if (!described.ok()) { return described; }
 		if (described.value().kind() != FILE_REGULAR) {
@@ -550,7 +603,7 @@ class FileSystemHostProvider {
 			return FileReadResult.Failed(FileSystemHostProvider.resourceExhausted("read file", path, "out of memory reading file chunk"));
 		}
 		int received = 0;
-		int status = btrcWinReadAt(state.handle, offset, raw, maximumBytes, &received);
+		int status = __btrc_win_fs_read_at(state.handle, offset, raw, maximumBytes, &received);
 		if (status != 0) {
 			free(raw);
 			return FileReadResult.Failed(FileSystemHostProvider.errorFromNative("read file", path, status));
@@ -569,16 +622,16 @@ class FileSystemHostProvider {
 		if (!state.isOpen()) { return FileSystemCloseResult.AlreadyClosed(); }
 		void* handle = state.handle;
 		state.handle = null;
-		int status = btrcWinClose(handle);
+		int status = __btrc_win_fs_close(handle);
 		if (status != 0) {
 			return FileSystemCloseResult.Failed(FileSystemHostProvider.errorFromNative("close file", path, status));
 		}
 		return FileSystemCloseResult.Closed();
 	}
 
-	class NativeDirOpen openDirectoryExact(string path) { return FileSystemHostProvider.openDirectoryForPurpose(path, BTRC_WIN_PURPOSE_LIST); }
+	class NativeDirOpen openDirectoryExact(string path) { return FileSystemHostProvider.openDirectoryForPurpose(path, WIN_PURPOSE_LIST); }
 
-	class NativeDirOpen openPublicationDirectory(string path, string destination, int mode) { return FileSystemHostProvider.openDirectoryForPurpose(path, BTRC_WIN_PURPOSE_PRIVATE_DIRECTORY); }
+	class NativeDirOpen openPublicationDirectory(string path, string destination, int mode) { return FileSystemHostProvider.openDirectoryForPurpose(path, WIN_PURPOSE_PRIVATE_DIRECTORY); }
 
 	class FileSystemCloseResult closePublicationDirectory(NativeDirectoryState parent, string path) { return FileSystemHostProvider.closeDirectory(parent, path); }
 
@@ -587,29 +640,29 @@ class FileSystemHostProvider {
 			return NativeDirOpen.Err(FileSystemError.invalid("open directory", path));
 		}
 		void* handle = null;
-		int status = btrcWinOpenPath(path, purpose, 0, null, &handle);
+		int status = __btrc_win_fs_open_path(path, purpose, 0, null, &handle);
 		if (status != 0) {
 			return NativeDirOpen.Err(FileSystemHostProvider.errorFromNative("open directory", path, status));
 		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
+		long long fields[WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "open directory", path, fields);
 		if (!described.ok()) {
-			btrcWinClose(handle);
+			__btrc_win_fs_close(handle);
 			return NativeDirOpen.Err(described.error());
 		}
 		FileSnapshot snapshot = described.value();
 		if (snapshot.kind() == FILE_SYMLINK) {
-			btrcWinClose(handle);
+			__btrc_win_fs_close(handle);
 			return NativeDirOpen.Err(FileSystemError.symlink("open directory", path));
 		}
 		if (snapshot.kind() != FILE_DIRECTORY) {
-			btrcWinClose(handle);
+			__btrc_win_fs_close(handle);
 			return NativeDirOpen.Err(FileSystemError.wrongType("open directory", path));
 		}
-		if (purpose != BTRC_WIN_PURPOSE_LIST) { return NativeDirOpen.Ok(NativeDirectoryState(handle), snapshot); }
-		void* cursor = btrcWinDirectoryOpen(handle);
+		if (purpose != WIN_PURPOSE_LIST) { return NativeDirOpen.Ok(NativeDirectoryState(handle), snapshot); }
+		void* cursor = __btrc_win_fs_directory_open(handle);
 		if (cursor == null) {
-			btrcWinClose(handle);
+			__btrc_win_fs_close(handle);
 			return NativeDirOpen.Err(FileSystemHostProvider.resourceExhausted("open directory", path, "could not allocate directory enumeration cursor"));
 		}
 		NativeDirectoryState state = NativeDirectoryState(handle);
@@ -621,44 +674,44 @@ class FileSystemHostProvider {
 
 	class string absolutePublicationDirectory(string path) {
 		char* full = null;
-		if (btrcWinFullPath(path, &full) != 0 || full == null) { return ""; }
+		if (__btrc_win_fs_full_path(path, &full) != 0 || full == null) { return ""; }
 		string absolute = Strings.copy(full);
-		btrcWinFree(full);
+		__btrc_win_fs_free(full);
 		return absolute;
 	}
 
-	class string publicationSeed() { return f"{btrcWinProcessId()}-{btrcWinTicks()}"; }
+	class string publicationSeed() { return f"{__btrc_win_fs_process_id()}-{__btrc_win_fs_ticks()}"; }
 
-	class bool isStageCollision(int code) { return code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS; }
+	class bool isStageCollision(int code) { return code == WIN_ERROR_ALREADY_EXISTS || code == WIN_ERROR_FILE_EXISTS; }
 
 	class NativeFileOpen stageTextAt(NativeDirectoryState parent, string name, string text, int mode) {
 		void* descriptor = null;
 		int status = 0;
-		if ((mode & 0o077) == 0) { status = btrcWinPrivateDescriptor(0, &descriptor); }
+		if ((mode & 0o077) == 0) { status = __btrc_win_fs_private_descriptor(0, &descriptor); }
 		if (status != 0) { return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("secure candidate", name, status)); }
 		void* writer = null;
-		status = btrcWinOpenStageAt(parent.handle, name, 1, descriptor, &writer);
-		btrcWinFree(descriptor);
+		status = __btrc_win_fs_open_stage_at(parent.handle, name, 1, descriptor, &writer);
+		__btrc_win_fs_free(descriptor);
 		if (status != 0) { return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("create candidate", name, status)); }
 
-		long long fields[BTRC_WIN_FIELD_COUNT];
+		long long fields[WIN_FIELD_COUNT];
 		var created = FileSystemHostProvider.describeFields(writer, "inspect candidate", name, fields);
 		if (!created.ok()) {
-			btrcWinDelete(writer, 0);
-			btrcWinClose(writer);
+			__btrc_win_fs_delete(writer, 0);
+			__btrc_win_fs_close(writer);
 			return NativeFileOpen.Err(created.error());
 		}
-		status = btrcWinWriteAll(writer, text, text.length);
-		if (status == 0) { status = btrcWinFlush(writer); }
+		status = __btrc_win_fs_write_all(writer, text, text.length);
+		if (status == 0) { status = __btrc_win_fs_flush(writer); }
 		void* pin = null;
-		if (status == 0) { status = btrcWinOpenAt(parent.handle, name, BTRC_WIN_PURPOSE_INSPECT, 0, BTRC_WIN_SHAPE_FILE, null, &pin); }
+		if (status == 0) { status = __btrc_win_fs_open_at(parent.handle, name, WIN_PURPOSE_INSPECT, 0, WIN_SHAPE_FILE, null, &pin); }
 		if (status != 0) {
-			btrcWinDelete(writer, 0);
-			btrcWinClose(writer);
+			__btrc_win_fs_delete(writer, 0);
+			__btrc_win_fs_close(writer);
 			return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("stage candidate", name, status));
 		}
 		/* Windows can defer the final timestamp until the last writing handle closes. */
-		int closed = btrcWinClose(writer);
+		int closed = __btrc_win_fs_close(writer);
 		NativeFileState handle = NativeFileState(pin);
 		var finalVersion = closed == 0 ? FileSystemHostProvider.snapshotFile(handle, name) : FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("close candidate", name, closed));
 		if (finalVersion.ok()) {
@@ -673,7 +726,7 @@ class FileSystemHostProvider {
 
 	class NativeFileOpen openStageForMutation(NativeDirectoryState parent, string name) {
 		void* file = null;
-		int status = btrcWinOpenStageAt(parent.handle, name, 0, null, &file);
+		int status = __btrc_win_fs_open_stage_at(parent.handle, name, 0, null, &file);
 		if (status != 0) { return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("open staged file", name, status)); }
 		NativeFileState handle = NativeFileState(file);
 		var current = FileSystemHostProvider.snapshotFile(handle, name);
@@ -687,7 +740,7 @@ class FileSystemHostProvider {
 	class bool discardStageAt(NativeDirectoryState parent, string name, FileSnapshot expected) {
 		var opened = FileSystemHostProvider.openStageForMutation(parent, name);
 		if (!opened.ok()) { return opened.error().kind() == FS_NOT_FOUND; }
-		bool removed = opened.openedSnapshot().sameObject(expected) && btrcWinDelete(opened.state().handle, 1) == 0;
+		bool removed = opened.openedSnapshot().sameObject(expected) && __btrc_win_fs_delete(opened.state().handle, 1) == 0;
 		var closed = FileSystemHostProvider.closeFile(opened.state(), name);
 		return removed && closed.ok();
 	}
@@ -703,7 +756,7 @@ class FileSystemHostProvider {
 			FileSystemHostProvider.closeFile(opened.state(), name);
 			return DurableReplaceResult.Failed(FileSystemError.changed("validate publication candidate", name));
 		}
-		int status = btrcWinRenameAt(opened.state().handle, parent.handle, destination, 1);
+		int status = __btrc_win_fs_rename_at(opened.state().handle, parent.handle, destination, 1);
 		var closed = FileSystemHostProvider.closeFile(opened.state(), name);
 		if (status != 0) { return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("publish candidate", destination, status)); }
 		if (!closed.ok()) { return DurableReplaceResult.DurabilityUncertain(closed.error()); }
@@ -712,24 +765,24 @@ class FileSystemHostProvider {
 
 	class FileSystemError? flushExact(string path, FileSnapshot expected) {
 		void* handle = null;
-		int status = btrcWinOpenBarrier(path, &handle);
+		int status = __btrc_win_fs_open_barrier(path, &handle);
 		if (status != 0) { return FileSystemHostProvider.errorFromNative("open flush barrier", path, status); }
-		long long fields[BTRC_WIN_FIELD_COUNT];
+		long long fields[WIN_FIELD_COUNT];
 		var opened = FileSystemHostProvider.describeFields(handle, "inspect flush barrier", path, fields);
 		FileSystemError? error = null;
 		if (!opened.ok()) { error = opened.error(); }
 		else if (!expected.sameVersion(opened.value())) { error = FileSystemError.changed("open flush barrier", path); }
 		else {
-			status = expected.kind() == FILE_DIRECTORY ? btrcWinFlushDirectory(handle) : btrcWinFlush(handle);
+			status = expected.kind() == FILE_DIRECTORY ? __btrc_win_fs_flush_directory(handle) : __btrc_win_fs_flush(handle);
 			if (status != 0) { error = FileSystemHostProvider.errorFromNative("flush", path, status); }
 		}
-		int closed = btrcWinClose(handle);
+		int closed = __btrc_win_fs_close(handle);
 		if (error == null && closed != 0) { return FileSystemHostProvider.errorFromNative("close flush barrier", path, closed); }
 		return error;
 	}
 
 	class FileSystemError? flushPublicationDirectory(NativeDirectoryState parent, string path) {
-		int status = btrcWinFlushDirectory(parent.handle);
+		int status = __btrc_win_fs_flush_directory(parent.handle);
 		if (status != 0) { return FileSystemHostProvider.errorFromNative("flush directory", path, status); }
 		return null;
 	}
@@ -738,7 +791,7 @@ class FileSystemHostProvider {
 		if (!state.isOpen()) {
 			return FileSnapshotResult.Err(FileSystemError.closed("inspect open directory", path));
 		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
+		long long fields[WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(state.handle, "inspect open directory", path, fields);
 		if (!described.ok()) { return described; }
 		if (described.value().kind() != FILE_DIRECTORY) {
@@ -753,27 +806,27 @@ class FileSystemHostProvider {
 		}
 		while (true) {
 			char* rawName = null;
-			int status = btrcWinDirectoryNext(state.cursor, &rawName);
+			int status = __btrc_win_fs_directory_next(state.cursor, &rawName);
 			if (status == 0 && rawName == null) { return NativeDirectoryNext.Done(); }
 			if (status != 0) {
 				return NativeDirectoryNext.Err(FileSystemHostProvider.errorFromNative("read directory entry", path, status));
 			}
 			string entryName = Strings.copy(rawName);
-			btrcWinFree(rawName);
+			__btrc_win_fs_free(rawName);
 			if (entryName == "." || entryName == "..") { continue; }
 			if (!FileSystemHostProvider.validComponentName(entryName)) {
 				return NativeDirectoryNext.Err(FileSystemError.invalid("read directory entry", path));
 			}
 			string childPath = FileSystemHostProvider.joinWindowsPath(path, entryName);
 			void* childHandle = null;
-			int openStatus = btrcWinOpenAt(state.handle, entryName, BTRC_WIN_PURPOSE_INSPECT, 0, BTRC_WIN_SHAPE_ANY, null, &childHandle);
+			int openStatus = __btrc_win_fs_open_at(state.handle, entryName, WIN_PURPOSE_INSPECT, 0, WIN_SHAPE_ANY, null, &childHandle);
 			if (openStatus != 0) {
-				if (openStatus == ERROR_FILE_NOT_FOUND || openStatus == ERROR_PATH_NOT_FOUND) { continue; }
+				if (openStatus == WIN_ERROR_FILE_NOT_FOUND || openStatus == WIN_ERROR_PATH_NOT_FOUND) { continue; }
 				return NativeDirectoryNext.Err(FileSystemHostProvider.errorFromNative("inspect directory entry", childPath, openStatus));
 			}
-			long long fields[BTRC_WIN_FIELD_COUNT];
+			long long fields[WIN_FIELD_COUNT];
 			FileSnapshotResult described = FileSystemHostProvider.describeFields(childHandle, "inspect directory entry", childPath, fields);
-			btrcWinClose(childHandle);
+			__btrc_win_fs_close(childHandle);
 			if (!described.ok()) {
 				if (described.error().kind() == FS_NOT_FOUND) { continue; }
 				return NativeDirectoryNext.Err(described.error());
@@ -790,16 +843,16 @@ class FileSystemHostProvider {
 			return FileSnapshotResult.Err(FileSystemError.invalid("inspect directory entry", entryPath));
 		}
 		void* childHandle = null;
-		int status = btrcWinOpenAt(state.handle, entryName, BTRC_WIN_PURPOSE_INSPECT, 0, BTRC_WIN_SHAPE_ANY, null, &childHandle);
+		int status = __btrc_win_fs_open_at(state.handle, entryName, WIN_PURPOSE_INSPECT, 0, WIN_SHAPE_ANY, null, &childHandle);
 		if (status != 0) {
-			if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) {
+			if (status == WIN_ERROR_FILE_NOT_FOUND || status == WIN_ERROR_PATH_NOT_FOUND) {
 				return FileSnapshotResult.Err(FileSystemError.changed("inspect directory entry", entryPath, status));
 			}
 			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("inspect directory entry", entryPath, status));
 		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
+		long long fields[WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(childHandle, "inspect directory entry", entryPath, fields);
-		btrcWinClose(childHandle);
+		__btrc_win_fs_close(childHandle);
 		if (!described.ok()) { return described; }
 		if (!described.value().sameVersion(expected)) {
 			return FileSnapshotResult.Err(FileSystemError.changed("inspect directory entry", entryPath));
@@ -815,27 +868,19 @@ class FileSystemHostProvider {
 			return NativeFileOpen.Err(expected.kind() == FILE_SYMLINK ? FileSystemError.symlink("open directory file", entryPath) : FileSystemError.wrongType("open directory file", entryPath));
 		}
 		void* childHandle = null;
-		int status = btrcWinOpenAt(state.handle, entryName, BTRC_WIN_PURPOSE_READ, 0, BTRC_WIN_SHAPE_FILE, null, &childHandle);
+		int status = __btrc_win_fs_open_at(state.handle, entryName, WIN_PURPOSE_READ, 0, WIN_SHAPE_FILE, null, &childHandle);
 		if (status != 0) {
 			return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative("open directory file", entryPath, status).asChange("open directory file", entryPath));
 		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
+		long long fields[WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(childHandle, "open directory file", entryPath, fields);
 		if (!described.ok()) {
-			btrcWinClose(childHandle);
+			__btrc_win_fs_close(childHandle);
 			return NativeFileOpen.Err(described.error().asChange("open directory file", entryPath));
 		}
 		FileSnapshot snapshot = described.value();
-		if (snapshot.kind() == FILE_SYMLINK) {
-			btrcWinClose(childHandle);
-			return NativeFileOpen.Err(FileSystemError.symlink("open directory file", entryPath));
-		}
-		if (snapshot.kind() != FILE_REGULAR) {
-			btrcWinClose(childHandle);
-			return NativeFileOpen.Err(FileSystemError.wrongType("open directory file", entryPath));
-		}
-		if (!snapshot.sameVersion(expected)) {
-			btrcWinClose(childHandle);
+		if (snapshot.kind() != FILE_REGULAR || !snapshot.sameVersion(expected)) {
+			__btrc_win_fs_close(childHandle);
 			return NativeFileOpen.Err(FileSystemError.changed("open directory file", entryPath));
 		}
 		return NativeFileOpen.Ok(NativeFileState(childHandle), snapshot);
@@ -849,32 +894,24 @@ class FileSystemHostProvider {
 			return NativeDirOpen.Err(expected.kind() == FILE_SYMLINK ? FileSystemError.symlink("open child directory", entryPath) : FileSystemError.wrongType("open child directory", entryPath));
 		}
 		void* childHandle = null;
-		int status = btrcWinOpenAt(state.handle, entryName, BTRC_WIN_PURPOSE_LIST, 0, BTRC_WIN_SHAPE_DIRECTORY, null, &childHandle);
+		int status = __btrc_win_fs_open_at(state.handle, entryName, WIN_PURPOSE_LIST, 0, WIN_SHAPE_DIRECTORY, null, &childHandle);
 		if (status != 0) {
 			return NativeDirOpen.Err(FileSystemHostProvider.errorFromNative("open child directory", entryPath, status).asChange("open child directory", entryPath));
 		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
+		long long fields[WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(childHandle, "open child directory", entryPath, fields);
 		if (!described.ok()) {
-			btrcWinClose(childHandle);
+			__btrc_win_fs_close(childHandle);
 			return NativeDirOpen.Err(described.error().asChange("open child directory", entryPath));
 		}
 		FileSnapshot snapshot = described.value();
-		if (snapshot.kind() == FILE_SYMLINK) {
-			btrcWinClose(childHandle);
-			return NativeDirOpen.Err(FileSystemError.symlink("open child directory", entryPath));
-		}
-		if (snapshot.kind() != FILE_DIRECTORY) {
-			btrcWinClose(childHandle);
-			return NativeDirOpen.Err(FileSystemError.wrongType("open child directory", entryPath));
-		}
-		if (!snapshot.sameVersion(expected)) {
-			btrcWinClose(childHandle);
+		if (snapshot.kind() != FILE_DIRECTORY || !snapshot.sameVersion(expected)) {
+			__btrc_win_fs_close(childHandle);
 			return NativeDirOpen.Err(FileSystemError.changed("open child directory", entryPath));
 		}
-		void* cursor = btrcWinDirectoryOpen(childHandle);
+		void* cursor = __btrc_win_fs_directory_open(childHandle);
 		if (cursor == null) {
-			btrcWinClose(childHandle);
+			__btrc_win_fs_close(childHandle);
 			return NativeDirOpen.Err(FileSystemHostProvider.resourceExhausted("open child directory", entryPath, "could not allocate directory enumeration cursor"));
 		}
 		NativeDirectoryState childState = NativeDirectoryState(childHandle);
@@ -888,8 +925,8 @@ class FileSystemHostProvider {
 		void* handle = state.handle;
 		state.cursor = null;
 		state.handle = null;
-		if (cursor != null) { btrcWinDirectoryClose(cursor); }
-		int status = btrcWinClose(handle);
+		if (cursor != null) { __btrc_win_fs_directory_close(cursor); }
+		int status = __btrc_win_fs_close(handle);
 		if (status != 0) {
 			return FileSystemCloseResult.Failed(FileSystemHostProvider.errorFromNative("close directory", path, status));
 		}
@@ -901,12 +938,12 @@ class FileSystemHostProvider {
 	class string reserveTemporaryDir(string prefix) {
 		if (!FileSystemHostProvider.validTemporaryPrefix(prefix)) { return ""; }
 		char* rawRoot = null;
-		if (btrcWinTemporaryRoot(&rawRoot) != 0 || rawRoot == null) {
-			if (rawRoot != null) { btrcWinFree(rawRoot); }
+		if (__btrc_win_fs_temporary_root(&rawRoot) != 0 || rawRoot == null) {
+			if (rawRoot != null) { __btrc_win_fs_free(rawRoot); }
 			return "";
 		}
 		string root = Strings.copy(rawRoot);
-		btrcWinFree(rawRoot);
+		__btrc_win_fs_free(rawRoot);
 		int status = 0;
 		return FileSystemHostProvider.reserveTemporaryUnder(root, prefix, &status);
 	}
@@ -925,14 +962,14 @@ class FileSystemHostProvider {
 	class string reserveTemporaryUnder(string root, string prefix, int* statusOut) {
 		string templatePath = (root.endsWith("/") || root.endsWith("\\")) ? (root + prefix + ".XXXXXX") : (root + "\\" + prefix + ".XXXXXX");
 		char* rawReserved = null;
-		int status = btrcWinReserveTemporaryDirectory(templatePath, &rawReserved);
+		int status = __btrc_win_fs_reserve_temporary_directory(templatePath, &rawReserved);
 		if (status != 0 || rawReserved == null) {
-			if (rawReserved != null) { btrcWinFree(rawReserved); }
-			*statusOut = status != 0 ? status : ERROR_GEN_FAILURE;
+			if (rawReserved != null) { __btrc_win_fs_free(rawReserved); }
+			*statusOut = status != 0 ? status : WIN_ERROR_GEN_FAILURE;
 			return "";
 		}
 		string reserved = Strings.copy(rawReserved);
-		btrcWinFree(rawReserved);
+		__btrc_win_fs_free(rawReserved);
 		return reserved;
 	}
 
@@ -942,11 +979,11 @@ class FileSystemHostProvider {
 		}
 		string path = FileSystemHostProvider.reserveTemporaryDir(prefix);
 		if (path.isEmpty()) {
-			return NativeTempDirOpen.Err(FileSystemError(FS_IO, "create temporary directory", prefix, ERROR_GEN_FAILURE, "could not create temporary directory"));
+			return NativeTempDirOpen.Err(FileSystemError(FS_IO, "create temporary directory", prefix, WIN_ERROR_GEN_FAILURE, "could not create temporary directory"));
 		}
 		NativeDirOpen opened = FileSystemHostProvider.openDirectoryExact(path);
 		if (!opened.ok()) {
-			btrcWinRemoveRecursivePath(path);
+			__btrc_win_fs_remove_recursive_path(path);
 			return NativeTempDirOpen.Err(opened.error());
 		}
 		return NativeTempDirOpen.Ok(path, opened.state(), opened.openedSnapshot());
@@ -956,16 +993,16 @@ class FileSystemHostProvider {
 		FileSystemCloseResult closedLease = FileSystemHostProvider.closeDirectory(lease, path);
 		if (closedLease.isFailed()) { return closedLease; }
 		void* handle = null;
-		int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_INSPECT, 0, null, &handle);
-		if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) {
+		int status = __btrc_win_fs_open_path(path, WIN_PURPOSE_INSPECT, 0, null, &handle);
+		if (status == WIN_ERROR_FILE_NOT_FOUND || status == WIN_ERROR_PATH_NOT_FOUND) {
 			return FileSystemCloseResult.Closed();
 		}
 		if (status != 0) {
 			return FileSystemCloseResult.Failed(FileSystemHostProvider.errorFromNative("remove temporary directory", path, status));
 		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
+		long long fields[WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "remove temporary directory", path, fields);
-		btrcWinClose(handle);
+		__btrc_win_fs_close(handle);
 		if (!described.ok()) {
 			if (described.error().kind() == FS_NOT_FOUND) { return FileSystemCloseResult.Closed(); }
 			return FileSystemCloseResult.Failed(described.error());
@@ -974,43 +1011,102 @@ class FileSystemHostProvider {
 		if (current.kind() != FILE_DIRECTORY || !current.sameObject(openedSnapshot)) {
 			return FileSystemCloseResult.Failed(FileSystemError.changed("remove temporary directory", path));
 		}
-		if (btrcWinRemoveRecursivePath(path) != 0) {
-			return FileSystemCloseResult.Failed(FileSystemError(FS_IO, "remove temporary directory", path, ERROR_GEN_FAILURE, "could not remove temporary directory"));
+		if (__btrc_win_fs_remove_recursive_path(path) != 0) {
+			return FileSystemCloseResult.Failed(FileSystemError(FS_IO, "remove temporary directory", path, WIN_ERROR_GEN_FAILURE, "could not remove temporary directory"));
 		}
 		return FileSystemCloseResult.Closed();
 	}
 
+	class FileSnapshotResult inspectAtWin(void* directory, string name, string path, string operation) {
+		void* handle = null;
+		int status = __btrc_win_fs_open_at(directory, name, WIN_PURPOSE_INSPECT, 0, WIN_SHAPE_ANY, null, &handle);
+		if (status != 0) {
+			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative(operation, path, status));
+		}
+		long long fields[WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, operation, path, fields);
+		__btrc_win_fs_close(handle);
+		return described;
+	}
+
+	class bool isPrivateRegularWin(void* handle, long long* fields) { return fields[WIN_FIELD_KIND] == 0LL && fields[WIN_FIELD_LINKS] == 1LL && __btrc_win_fs_check_private(handle, 0) == 0; }
+
+	class FileSystemError insecureRegularWin(string operation, string path) { return FileSystemError(FS_ACCESS_DENIED, operation, path, EPERM, "private file must be owned by the current user, have one link, and have an access list that admits only that user"); }
+
+	class NativeFileOpen openPrivateChildWin(void* directory, string childName, string childPath, int purpose, string operation) {
+		void* handle = null;
+		int status = __btrc_win_fs_open_at(directory, childName, purpose, 0, WIN_SHAPE_ANY, null, &handle);
+		if (status != 0 || handle == null) {
+			return NativeFileOpen.Err(FileSystemHostProvider.errorFromNative(operation, childPath, status));
+		}
+		long long fields[WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, operation, childPath, fields);
+		if (!described.ok()) {
+			__btrc_win_fs_close(handle);
+			return NativeFileOpen.Err(described.error());
+		}
+		FileKind kind = described.value().kind();
+		if (kind == FILE_SYMLINK) {
+			__btrc_win_fs_close(handle);
+			return NativeFileOpen.Err(FileSystemError.symlink(operation, childPath));
+		}
+		if (kind != FILE_REGULAR) {
+			__btrc_win_fs_close(handle);
+			return NativeFileOpen.Err(FileSystemError.wrongType(operation, childPath));
+		}
+		if (!FileSystemHostProvider.isPrivateRegularWin(handle, fields)) {
+			__btrc_win_fs_close(handle);
+			return NativeFileOpen.Err(FileSystemHostProvider.insecureRegularWin(operation, childPath));
+		}
+		return NativeFileOpen.Ok(NativeFileState(handle), described.value());
+	}
+
 	class NativePrivateDirOpen openLeafWin(void* parent, string component, string fullPath, bool closeParent) {
-		void* descriptor = null;
-		int dStatus = btrcWinPrivateDescriptor(1, &descriptor);
-		if (dStatus != 0) {
-			if (closeParent && parent != null) { btrcWinClose(parent); }
-			return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("open private directory", fullPath, dStatus));
-		}
 		void* child = null;
-		int cStatus = btrcWinOpenAt(parent, component, BTRC_WIN_PURPOSE_PRIVATE_DIRECTORY, 1, BTRC_WIN_SHAPE_DIRECTORY, descriptor, &child);
-		if (cStatus == ERROR_ALREADY_EXISTS || cStatus == ERROR_FILE_EXISTS) {
-			cStatus = btrcWinOpenAt(parent, component, BTRC_WIN_PURPOSE_PRIVATE_DIRECTORY, 0, BTRC_WIN_SHAPE_DIRECTORY, null, &child);
+		int cStatus = __btrc_win_fs_open_at(parent, component, WIN_PURPOSE_PRIVATE_DIRECTORY, 0, WIN_SHAPE_DIRECTORY, null, &child);
+		if (cStatus == WIN_ERROR_FILE_NOT_FOUND) {
+			void* descriptor = null;
+			int dStatus = __btrc_win_fs_private_descriptor(1, &descriptor);
+			if (dStatus != 0) {
+				if (closeParent && parent != null) { __btrc_win_fs_close(parent); }
+				return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("create private directory", fullPath, dStatus));
+			}
+			cStatus = __btrc_win_fs_open_at(parent, component, WIN_PURPOSE_PRIVATE_DIRECTORY, 1, WIN_SHAPE_DIRECTORY, descriptor, &child);
+			__btrc_win_fs_free(descriptor);
+			if (cStatus == WIN_ERROR_ALREADY_EXISTS || cStatus == WIN_ERROR_FILE_EXISTS) {
+				cStatus = __btrc_win_fs_open_at(parent, component, WIN_PURPOSE_PRIVATE_DIRECTORY, 0, WIN_SHAPE_DIRECTORY, null, &child);
+			}
 		}
-		btrcWinFree(descriptor);
-		if (closeParent && parent != null) { btrcWinClose(parent); }
-		if (cStatus != 0) {
+		if (cStatus == WIN_STATUS_WRONG_TYPE) {
+			FileSnapshotResult named = FileSystemHostProvider.inspectAtWin(parent, component, fullPath, "inspect private directory");
+			if (closeParent && parent != null) { __btrc_win_fs_close(parent); }
+			if (named.ok() && named.value().kind() == FILE_SYMLINK) {
+				return NativePrivateDirOpen.Err(FileSystemError.symlink("open private directory", fullPath));
+			}
+			return NativePrivateDirOpen.Err(FileSystemError.wrongType("open private directory", fullPath));
+		}
+		if (closeParent && parent != null) { __btrc_win_fs_close(parent); }
+		if (cStatus != 0 || child == null) {
 			return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("open private directory", fullPath, cStatus));
 		}
-		int pStatus = btrcWinCheckPrivate(child, 1);
-		if (pStatus != 0) {
-			btrcWinClose(child);
-			return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("open private directory", fullPath, pStatus));
-		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
+		long long fields[WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(child, "open private directory", fullPath, fields);
 		if (!described.ok()) {
-			btrcWinClose(child);
+			__btrc_win_fs_close(child);
 			return NativePrivateDirOpen.Err(described.error());
 		}
+		if (described.value().kind() == FILE_SYMLINK) {
+			__btrc_win_fs_close(child);
+			return NativePrivateDirOpen.Err(FileSystemError.symlink("open private directory", fullPath));
+		}
 		if (described.value().kind() != FILE_DIRECTORY) {
-			btrcWinClose(child);
+			__btrc_win_fs_close(child);
 			return NativePrivateDirOpen.Err(FileSystemError.wrongType("open private directory", fullPath));
+		}
+		int pStatus = __btrc_win_fs_check_private(child, 1);
+		if (pStatus != 0) {
+			__btrc_win_fs_close(child);
+			return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("open private directory", fullPath, pStatus));
 		}
 		return NativePrivateDirOpen.Ok(NativePrivateDirectoryState(child));
 	}
@@ -1019,9 +1115,13 @@ class FileSystemHostProvider {
 		if (absolutePath == null || absolutePath.isEmpty()) {
 			return NativePrivateDirOpen.Err(FileSystemError.invalid("open private directory", absolutePath));
 		}
+		int rootLen = __btrc_win_fs_root_length(absolutePath);
+		if (rootLen <= 0 || absolutePath.length <= rootLen || absolutePath[absolutePath.length - 1] == '\\' || absolutePath[absolutePath.length - 1] == '/') {
+			return NativePrivateDirOpen.Err(FileSystemError.invalid("open private directory", absolutePath));
+		}
 		void* current = null;
 		int consumed = 0;
-		int rootStatus = btrcWinOpenRoot(absolutePath, &current, &consumed);
+		int rootStatus = __btrc_win_fs_open_root(absolutePath, &current, &consumed);
 		if (rootStatus != 0 || current == null) {
 			return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("open private directory", absolutePath, rootStatus));
 		}
@@ -1029,42 +1129,52 @@ class FileSystemHostProvider {
 		string tail = consumed < absolutePath.length ? absolutePath.substring(consumed, absolutePath.length - consumed) : "";
 		int start = 0;
 		while (start < tail.length) {
-			while (start < tail.length && (tail[start] == '\\' || tail[start] == '/')) { start++; }
-			if (start >= tail.length) { break; }
 			int end = start;
 			while (end < tail.length && tail[end] != '\\' && tail[end] != '/') { end++; }
 			string part = tail.substring(start, end - start);
-			if (!FileSystemHostProvider.validComponentName(part)) {
-				btrcWinClose(current);
+			if (part.isEmpty() || part == "." || part == ".." || !FileSystemHostProvider.validComponentName(part)) {
+				__btrc_win_fs_close(current);
 				return NativePrivateDirOpen.Err(FileSystemError.invalid("open private directory", absolutePath));
 			}
 			components.push(part);
 			start = end + 1;
 		}
 		if (components.isEmpty()) {
-			int pStatus = btrcWinCheckPrivate(current, 0);
-			if (pStatus != 0) {
-				btrcWinClose(current);
-				return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("open private directory", absolutePath, pStatus));
-			}
-			long long fields[BTRC_WIN_FIELD_COUNT];
-			FileSnapshotResult described = FileSystemHostProvider.describeFields(current, "open private directory", absolutePath, fields);
-			if (!described.ok()) {
-				btrcWinClose(current);
-				return NativePrivateDirOpen.Err(described.error());
-			}
-			return NativePrivateDirOpen.Ok(NativePrivateDirectoryState(current));
+			__btrc_win_fs_close(current);
+			return NativePrivateDirOpen.Err(FileSystemError.invalid("open private directory", absolutePath));
 		}
 		for (int i = 0; i < components.length - 1; i++) {
 			string part = components[i];
 			void* next = null;
-			int status = btrcWinOpenAt(current, part, BTRC_WIN_PURPOSE_PRIVATE_DIRECTORY, 0, BTRC_WIN_SHAPE_DIRECTORY, null, &next);
-			if (status == ERROR_ACCESS_DENIED) {
-				status = btrcWinOpenAt(current, part, BTRC_WIN_PURPOSE_LIST, 0, BTRC_WIN_SHAPE_DIRECTORY, null, &next);
+			int status = __btrc_win_fs_open_at(current, part, WIN_PURPOSE_PRIVATE_DIRECTORY, 0, WIN_SHAPE_DIRECTORY, null, &next);
+			if (status == WIN_ERROR_ACCESS_DENIED) {
+				status = __btrc_win_fs_open_at(current, part, WIN_PURPOSE_LIST, 0, WIN_SHAPE_DIRECTORY, null, &next);
 			}
-			btrcWinClose(current);
+			if (status == WIN_STATUS_WRONG_TYPE) {
+				FileSnapshotResult named = FileSystemHostProvider.inspectAtWin(current, part, absolutePath, "inspect private directory ancestor");
+				__btrc_win_fs_close(current);
+				if (named.ok() && named.value().kind() == FILE_SYMLINK) {
+					return NativePrivateDirOpen.Err(FileSystemError.symlink("open private directory ancestor", absolutePath));
+				}
+				return NativePrivateDirOpen.Err(FileSystemError.wrongType("open private directory ancestor", absolutePath));
+			}
+			__btrc_win_fs_close(current);
 			if (status != 0 || next == null) {
 				return NativePrivateDirOpen.Err(FileSystemHostProvider.errorFromNative("open private directory ancestor", absolutePath, status));
+			}
+			long long ancestorFields[WIN_FIELD_COUNT];
+			FileSnapshotResult ancestorDescribed = FileSystemHostProvider.describeFields(next, "inspect private directory ancestor", absolutePath, ancestorFields);
+			if (!ancestorDescribed.ok()) {
+				__btrc_win_fs_close(next);
+				return NativePrivateDirOpen.Err(ancestorDescribed.error());
+			}
+			if (ancestorDescribed.value().kind() == FILE_SYMLINK) {
+				__btrc_win_fs_close(next);
+				return NativePrivateDirOpen.Err(FileSystemError.symlink("open private directory ancestor", absolutePath));
+			}
+			if (ancestorDescribed.value().kind() != FILE_DIRECTORY) {
+				__btrc_win_fs_close(next);
+				return NativePrivateDirOpen.Err(FileSystemError.wrongType("open private directory ancestor", absolutePath));
 			}
 			current = next;
 		}
@@ -1087,22 +1197,34 @@ class FileSystemHostProvider {
 		if (!state.isOpen()) {
 			return FileSnapshotResult.Err(FileSystemError.closed("validate private directory", path));
 		}
-		int pStatus = btrcWinCheckPrivate(state.handle, 1);
-		if (pStatus != 0) {
-			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("validate private directory", path, pStatus));
-		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
+		long long fields[WIN_FIELD_COUNT];
 		FileSnapshotResult described = FileSystemHostProvider.describeFields(state.handle, "validate private directory", path, fields);
 		if (!described.ok()) { return described; }
-		FileSnapshotResult pathSnap = FileSystemHostProvider.inspectExact(path);
-		if (!pathSnap.ok()) { return pathSnap; }
-		if (!described.value().sameObject(pathSnap.value())) {
+		void* named = null;
+		int namedStatus = __btrc_win_fs_open_path(path, WIN_PURPOSE_INSPECT, 0, null, &named);
+		if (namedStatus != 0 || named == null) {
+			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("validate private directory", path, namedStatus).asChange("validate private directory", path));
+		}
+		long long namedFields[WIN_FIELD_COUNT];
+		FileSnapshotResult pathSnap = FileSystemHostProvider.describeFields(named, "validate private directory", path, namedFields);
+		if (!pathSnap.ok()) {
+			__btrc_win_fs_close(named);
+			return FileSnapshotResult.Err(pathSnap.error().asChange("validate private directory", path));
+		}
+		if (described.value().kind() != FILE_DIRECTORY || pathSnap.value().kind() != FILE_DIRECTORY || !described.value().sameObject(pathSnap.value())) {
+			__btrc_win_fs_close(named);
 			return FileSnapshotResult.Err(FileSystemError.changed("validate private directory", path));
+		}
+		int pStatus = __btrc_win_fs_check_private(state.handle, 1);
+		int namedPrivate = __btrc_win_fs_check_private(named, 1);
+		__btrc_win_fs_close(named);
+		if (pStatus != 0 || namedPrivate != 0) {
+			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("validate private directory", path, pStatus != 0 ? pStatus : namedPrivate));
 		}
 		return described;
 	}
 
-	class bool validDataChildNameForLease(string childName, string lockName) { return FileSystemHostProvider.validComponentName(childName) && lockName != null && btrcWinSameName(childName, lockName) == 0; }
+	class bool validDataChildNameForLease(string childName, string lockName) { return FileSystemHostProvider.validComponentName(childName) && lockName != null && __btrc_win_fs_same_name(childName, lockName) == 0; }
 
 	class NativeLeaseOpen acquireExclusiveLease(NativePrivateDirectoryState state, string basePath, string childName, bool wait) {
 		if (!state.isOpen()) {
@@ -1111,64 +1233,83 @@ class FileSystemHostProvider {
 		if (!FileSystemHostProvider.validComponentName(childName)) {
 			return NativeLeaseOpen.Err(FileSystemError.invalid("acquire exclusive file lease", basePath));
 		}
+		string lockName = Strings.copy(childName);
+		string lockPath = FileSystemHostProvider.joinWindowsPath(basePath, lockName);
+		if (state.leaseLock != null) {
+			return NativeLeaseOpen.Err(FileSystemError(FS_RESOURCE_EXHAUSTED, "acquire exclusive file lease", lockPath, EAGAIN, "this private directory already owns an exclusive file lease"));
+		}
 		void* duplicateHandle = null;
-		int dupStatus = btrcWinDuplicate(state.handle, &duplicateHandle);
+		int dupStatus = __btrc_win_fs_duplicate(state.handle, &duplicateHandle);
 		if (dupStatus != 0 || duplicateHandle == null) {
 			return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("acquire exclusive file lease", basePath, dupStatus));
 		}
-		int pStatus = btrcWinCheckPrivate(duplicateHandle, 1);
+		int pStatus = __btrc_win_fs_check_private(duplicateHandle, 1);
 		if (pStatus != 0) {
-			btrcWinClose(duplicateHandle);
+			__btrc_win_fs_close(duplicateHandle);
 			return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("acquire exclusive file lease", basePath, pStatus));
 		}
-		string lockName = childName + ".lock";
-		string lockPath = FileSystemHostProvider.joinWindowsPath(basePath, lockName);
-		void* descriptor = null;
-		int dStatus = btrcWinPrivateDescriptor(0, &descriptor);
-		if (dStatus != 0) {
-			btrcWinClose(duplicateHandle);
-			return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("acquire exclusive file lease", lockPath, dStatus));
-		}
 		void* lockHandle = null;
-		int openStatus = btrcWinOpenAt(duplicateHandle, lockName, BTRC_WIN_PURPOSE_LOCK, 1, BTRC_WIN_SHAPE_FILE, descriptor, &lockHandle);
-		if (openStatus == ERROR_ALREADY_EXISTS || openStatus == ERROR_FILE_EXISTS) {
-			openStatus = btrcWinOpenAt(duplicateHandle, lockName, BTRC_WIN_PURPOSE_LOCK, 0, BTRC_WIN_SHAPE_FILE, null, &lockHandle);
+		NativeFileOpen existing = FileSystemHostProvider.openPrivateChildWin(duplicateHandle, lockName, lockPath, WIN_PURPOSE_LOCK, "open exclusive lease file");
+		if (existing.ok()) {
+			lockHandle = existing.state().handle;
+			existing.state().handle = null;
+		} else if (existing.error().kind() != FS_NOT_FOUND) {
+			__btrc_win_fs_close(duplicateHandle);
+			return NativeLeaseOpen.Err(existing.error());
+		} else {
+			void* descriptor = null;
+			int dStatus = __btrc_win_fs_private_descriptor(0, &descriptor);
+			if (dStatus != 0) {
+				__btrc_win_fs_close(duplicateHandle);
+				return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("create exclusive lease file", lockPath, dStatus));
+			}
+			int createStatus = __btrc_win_fs_open_at(duplicateHandle, lockName, WIN_PURPOSE_LOCK, 1, WIN_SHAPE_FILE, descriptor, &lockHandle);
+			__btrc_win_fs_free(descriptor);
+			if (createStatus == WIN_ERROR_ALREADY_EXISTS || createStatus == WIN_ERROR_FILE_EXISTS) {
+				NativeFileOpen reopened = FileSystemHostProvider.openPrivateChildWin(duplicateHandle, lockName, lockPath, WIN_PURPOSE_LOCK, "open exclusive lease file");
+				if (!reopened.ok()) {
+					__btrc_win_fs_close(duplicateHandle);
+					return NativeLeaseOpen.Err(reopened.error());
+				}
+				lockHandle = reopened.state().handle;
+				reopened.state().handle = null;
+			} else if (createStatus != 0 || lockHandle == null) {
+				__btrc_win_fs_close(duplicateHandle);
+				return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("create exclusive lease file", lockPath, createStatus));
+			}
 		}
-		btrcWinFree(descriptor);
-		if (openStatus != 0 || lockHandle == null) {
-			btrcWinClose(duplicateHandle);
-			return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("acquire exclusive file lease", lockPath, openStatus));
-		}
-		int lpStatus = btrcWinCheckPrivate(lockHandle, 1);
-		if (lpStatus != 0) {
-			btrcWinClose(lockHandle);
-			btrcWinClose(duplicateHandle);
-			return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("acquire exclusive file lease", lockPath, lpStatus));
-		}
-		int lockStatus = btrcWinLock(lockHandle, wait ? 1 : 0);
-		if (lockStatus != 0) {
-			btrcWinClose(lockHandle);
-			btrcWinClose(duplicateHandle);
-			return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("acquire exclusive file lease", lockPath, lockStatus));
-		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
-		FileSnapshotResult described = FileSystemHostProvider.describeFields(lockHandle, "acquire exclusive file lease", lockPath, fields);
+		long long fields[WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(lockHandle, "validate exclusive lease file", lockPath, fields);
 		if (!described.ok()) {
-			btrcWinUnlock(lockHandle);
-			btrcWinClose(lockHandle);
-			btrcWinClose(duplicateHandle);
+			__btrc_win_fs_close(lockHandle);
+			__btrc_win_fs_close(duplicateHandle);
 			return NativeLeaseOpen.Err(described.error());
 		}
-		if (state.leaseLock != null) {
-			btrcWinUnlock(state.leaseLock);
-			btrcWinClose(state.leaseLock);
-			state.leaseLock = null;
+		if (!FileSystemHostProvider.isPrivateRegularWin(lockHandle, fields)) {
+			__btrc_win_fs_close(lockHandle);
+			__btrc_win_fs_close(duplicateHandle);
+			return NativeLeaseOpen.Err(FileSystemHostProvider.insecureRegularWin("validate exclusive lease file", lockPath));
 		}
-		if (state.leaseDirectory != null) {
-			btrcWinClose(state.leaseDirectory);
-			state.leaseDirectory = null;
+		int lockStatus = __btrc_win_fs_lock(lockHandle, wait ? 1 : 0);
+		if (lockStatus == WIN_ERROR_LOCK_VIOLATION) {
+			__btrc_win_fs_close(lockHandle);
+			__btrc_win_fs_close(duplicateHandle);
+			return NativeLeaseOpen.Err(FileSystemError(FS_RESOURCE_EXHAUSTED, "acquire exclusive file lease", lockPath, lockStatus, "exclusive file lease is already held"));
+		}
+		if (lockStatus != 0) {
+			__btrc_win_fs_close(lockHandle);
+			__btrc_win_fs_close(duplicateHandle);
+			return NativeLeaseOpen.Err(FileSystemHostProvider.errorFromNative("acquire exclusive file lease", lockPath, lockStatus));
+		}
+		FileSnapshotResult current = FileSystemHostProvider.inspectAtWin(duplicateHandle, lockName, lockPath, "validate acquired exclusive file lease");
+		if (!current.ok() || current.value().kind() != FILE_REGULAR || !current.value().sameObject(described.value())) {
+			__btrc_win_fs_unlock(lockHandle);
+			__btrc_win_fs_close(lockHandle);
+			__btrc_win_fs_close(duplicateHandle);
+			return NativeLeaseOpen.Err(current.ok() ? FileSystemError.changed("validate acquired exclusive file lease", lockPath) : current.error().asChange("validate acquired exclusive file lease", lockPath));
 		}
 		state.leaseGeneration = state.leaseGeneration + 1;
+		if (state.leaseGeneration <= 0) { state.leaseGeneration = 1; }
 		state.leaseDirectory = duplicateHandle;
 		state.leaseLock = lockHandle;
 		state.leaseName = lockName;
@@ -1178,19 +1319,13 @@ class FileSystemHostProvider {
 	class FileSystemCloseResult closePrivateDirectory(NativePrivateDirectoryState state, string path) {
 		if (!state.isOpen()) { return FileSystemCloseResult.AlreadyClosed(); }
 		if (state.leaseLock != null) {
-			btrcWinUnlock(state.leaseLock);
-			btrcWinClose(state.leaseLock);
-			state.leaseLock = null;
-		}
-		if (state.leaseDirectory != null) {
-			btrcWinClose(state.leaseDirectory);
-			state.leaseDirectory = null;
+			return FileSystemCloseResult.Failed(FileSystemError(FS_RESOURCE_EXHAUSTED, "close private directory", path, EAGAIN, "private directory still owns an exclusive file lease"));
 		}
 		void* handle = state.handle;
 		state.handle = null;
 		state.leaseGeneration = state.leaseGeneration + 1;
 		state.leaseName = "";
-		int status = btrcWinClose(handle);
+		int status = __btrc_win_fs_close(handle);
 		if (status != 0) {
 			return FileSystemCloseResult.Failed(FileSystemHostProvider.errorFromNative("close private directory", path, status));
 		}
@@ -1207,49 +1342,59 @@ class FileSystemHostProvider {
 		if (maximumBytes < 0 || !FileSystemHostProvider.validDataChildNameForLease(childName, lockName)) {
 			return PrivateFileRead.Failed(FileSystemError.invalid("read private file", childPath));
 		}
-		void* fileHandle = null;
-		int status = btrcWinOpenAt(state.leaseDirectory, childName, BTRC_WIN_PURPOSE_READ, 0, BTRC_WIN_SHAPE_FILE, null, &fileHandle);
-		if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) {
-			return PrivateFileRead.Missing();
+		NativeFileOpen opened = FileSystemHostProvider.openPrivateChildWin(state.leaseDirectory, childName, childPath, WIN_PURPOSE_READ, "read private file");
+		if (!opened.ok()) {
+			if (opened.error().kind() == FS_NOT_FOUND) { return PrivateFileRead.Missing(); }
+			return PrivateFileRead.Failed(opened.error());
 		}
-		if (status != 0 || fileHandle == null) {
-			return PrivateFileRead.Failed(FileSystemHostProvider.errorFromNative("read private file", childPath, status));
-		}
-		int pStatus = btrcWinCheckPrivate(fileHandle, 1);
-		if (pStatus != 0) {
-			btrcWinClose(fileHandle);
-			return PrivateFileRead.Failed(FileSystemHostProvider.errorFromNative("read private file", childPath, pStatus));
-		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
-		FileSnapshotResult described = FileSystemHostProvider.describeFields(fileHandle, "read private file", childPath, fields);
-		if (!described.ok()) {
-			btrcWinClose(fileHandle);
-			return PrivateFileRead.Failed(described.error());
-		}
-		FileSnapshot snap = described.value();
-		if (snap.size() > (long long)maximumBytes) {
-			btrcWinClose(fileHandle);
-			return PrivateFileRead.Failed(FileSystemError(FS_INVALID_ARGUMENT, "read private file", childPath, ERROR_INSUFFICIENT_BUFFER, "private file exceeds configured size limit"));
+		void* fileHandle = opened.state().handle;
+		opened.state().handle = null;
+		FileSnapshot beforeSnapshot = opened.openedSnapshot();
+		long long byteCount = beforeSnapshot.size();
+		if (byteCount < 0LL || byteCount > (long long)maximumBytes || byteCount > 2147483646LL) {
+			__btrc_win_fs_close(fileHandle);
+			return PrivateFileRead.Failed(FileSystemError(FS_RESOURCE_EXHAUSTED, "read private file", childPath, EFBIG, "private file exceeds the caller's byte budget"));
 		}
 		Bytes content = Bytes();
-		if (snap.size() > 0LL) {
-			int want = (int)snap.size();
-			char* raw = (char*)malloc((size_t)want);
-			if (raw == null) {
-				btrcWinClose(fileHandle);
-				return PrivateFileRead.Failed(FileSystemHostProvider.resourceExhausted("read private file", childPath, "out of memory reading private file"));
-			}
-			int received = 0;
-			int readStatus = btrcWinReadAt(fileHandle, 0LL, raw, want, &received);
-			if (readStatus != 0 || received != want) {
-				free(raw);
-				btrcWinClose(fileHandle);
-				return PrivateFileRead.Failed(FileSystemHostProvider.errorFromNative("read private file", childPath, readStatus != 0 ? readStatus : ERROR_READ_FAULT));
-			}
-			content.appendRaw(raw, received);
-			free(raw);
+		int want = (int)byteCount;
+		char* raw = (char*)malloc((size_t)want + (size_t)1);
+		if (raw == null) {
+			__btrc_win_fs_close(fileHandle);
+			return PrivateFileRead.Failed(FileSystemHostProvider.resourceExhausted("read private file", childPath, "out of memory reading private file"));
 		}
-		btrcWinClose(fileHandle);
+		int offset = 0;
+		while (offset < want) {
+			int received = 0;
+			int readStatus = __btrc_win_fs_read_at(fileHandle, (long long)offset, raw + offset, want - offset, &received);
+			if (readStatus != 0 || received <= 0) {
+				free(raw);
+				__btrc_win_fs_close(fileHandle);
+				return PrivateFileRead.Failed(readStatus != 0 ? FileSystemHostProvider.errorFromNative("read private file", childPath, readStatus) : FileSystemError.changed("read private file", childPath));
+			}
+			offset = offset + received;
+		}
+		int extra = 0;
+		int trailing = __btrc_win_fs_read_at(fileHandle, (long long)want, raw + want, 1, &extra);
+		if (trailing != 0 || extra != 0) {
+			free(raw);
+			__btrc_win_fs_close(fileHandle);
+			return PrivateFileRead.Failed(trailing != 0 ? FileSystemHostProvider.errorFromNative("read private file", childPath, trailing) : FileSystemError.changed("read private file", childPath));
+		}
+		long long afterFields[WIN_FIELD_COUNT];
+		FileSnapshotResult openedAfter = FileSystemHostProvider.describeFields(fileHandle, "validate read private file", childPath, afterFields);
+		FileSnapshotResult namedAfter = FileSystemHostProvider.inspectAtWin(state.leaseDirectory, childName, childPath, "validate read private file");
+		__btrc_win_fs_close(fileHandle);
+		if (!openedAfter.ok() || !namedAfter.ok()) {
+			free(raw);
+			FileSystemError failure = !openedAfter.ok() ? openedAfter.error() : namedAfter.error();
+			return PrivateFileRead.Failed(failure.asChange("validate read private file", childPath));
+		}
+		if (!beforeSnapshot.sameVersion(openedAfter.value()) || !beforeSnapshot.sameVersion(namedAfter.value())) {
+			free(raw);
+			return PrivateFileRead.Failed(FileSystemError.changed("validate read private file", childPath));
+		}
+		if (want > 0) { content.appendRaw(raw, want); }
+		free(raw);
 		return PrivateFileRead.Data(content);
 	}
 
@@ -1262,14 +1407,14 @@ class FileSystemHostProvider {
 			return DurableReplaceResult.Failed(FileSystemError.invalid("replace private file", childPath));
 		}
 		void* descriptor = null;
-		int dStatus = btrcWinPrivateDescriptor(0, &descriptor);
+		int dStatus = __btrc_win_fs_private_descriptor(0, &descriptor);
 		if (dStatus != 0) {
 			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("replace private file", childPath, dStatus));
 		}
-		string tempName = f".{childName}.tmp.{btrcWinProcessId()}.{btrcWinTicks()}";
+		string tempName = f".{childName}.tmp.{__btrc_win_fs_process_id()}.{__btrc_win_fs_ticks()}";
 		void* tempHandle = null;
-		int openStatus = btrcWinOpenAt(state.leaseDirectory, tempName, BTRC_WIN_PURPOSE_WRITE, 1, BTRC_WIN_SHAPE_FILE, descriptor, &tempHandle);
-		btrcWinFree(descriptor);
+		int openStatus = __btrc_win_fs_open_at(state.leaseDirectory, tempName, WIN_PURPOSE_WRITE, 1, WIN_SHAPE_FILE, descriptor, &tempHandle);
+		__btrc_win_fs_free(descriptor);
 		if (openStatus != 0 || tempHandle == null) {
 			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("replace private file", childPath, openStatus));
 		}
@@ -1280,27 +1425,34 @@ class FileSystemHostProvider {
 			int count = total - offset;
 			if (count > 4096) { count = 4096; }
 			for (int i = 0; i < count; i++) { chunk[i] = (char)content.get(offset + i); }
-			int writeStatus = btrcWinWriteAll(tempHandle, chunk, count);
+			int writeStatus = __btrc_win_fs_write_all(tempHandle, chunk, count);
 			if (writeStatus != 0) {
-				btrcWinDelete(tempHandle, 1);
-				btrcWinClose(tempHandle);
+				__btrc_win_fs_delete(tempHandle, 0);
+				__btrc_win_fs_close(tempHandle);
 				return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("replace private file", childPath, writeStatus));
 			}
 			offset = offset + count;
 		}
-		int flushStatus = btrcWinFlush(tempHandle);
+		int flushStatus = __btrc_win_fs_flush(tempHandle);
 		if (flushStatus != 0) {
-			btrcWinDelete(tempHandle, 1);
-			btrcWinClose(tempHandle);
+			__btrc_win_fs_delete(tempHandle, 0);
+			__btrc_win_fs_close(tempHandle);
 			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("replace private file", childPath, flushStatus));
 		}
-		int renameStatus = btrcWinRenameAt(tempHandle, state.leaseDirectory, childName, 1);
+		int renameStatus = __btrc_win_fs_rename_at(tempHandle, state.leaseDirectory, childName, 1);
 		if (renameStatus != 0) {
-			btrcWinDelete(tempHandle, 1);
-			btrcWinClose(tempHandle);
+			__btrc_win_fs_delete(tempHandle, 0);
+			__btrc_win_fs_close(tempHandle);
 			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("replace private file", childPath, renameStatus));
 		}
-		btrcWinClose(tempHandle);
+		int postFlush = __btrc_win_fs_flush(tempHandle);
+		int closeStatus = __btrc_win_fs_close(tempHandle);
+		if (postFlush != 0) {
+			return DurableReplaceResult.DurabilityUncertain(FileSystemHostProvider.errorFromNative("sync durable replacement", childPath, postFlush));
+		}
+		if (closeStatus != 0) {
+			return DurableReplaceResult.DurabilityUncertain(FileSystemHostProvider.errorFromNative("close durable replacement", childPath, closeStatus));
+		}
 		return DurableReplaceResult.Committed();
 	}
 
@@ -1312,18 +1464,21 @@ class FileSystemHostProvider {
 		if (!FileSystemHostProvider.validDataChildNameForLease(childName, lockName)) {
 			return DurableReplaceResult.Failed(FileSystemError.invalid("remove private file", childPath));
 		}
-		void* target = null;
-		int status = btrcWinOpenAt(state.leaseDirectory, childName, BTRC_WIN_PURPOSE_REMOVE, 0, BTRC_WIN_SHAPE_FILE, null, &target);
-		if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) {
-			return DurableReplaceResult.Committed();
+		NativeFileOpen opened = FileSystemHostProvider.openPrivateChildWin(state.leaseDirectory, childName, childPath, WIN_PURPOSE_REMOVE, "remove private file");
+		if (opened.ok()) {
+			void* target = opened.state().handle;
+			opened.state().handle = null;
+			int deleteStatus = __btrc_win_fs_delete(target, 0);
+			__btrc_win_fs_close(target);
+			if (deleteStatus != 0) {
+				return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("remove private file", childPath, deleteStatus));
+			}
+		} else if (opened.error().kind() != FS_NOT_FOUND) {
+			return DurableReplaceResult.Failed(opened.error());
 		}
-		if (status != 0 || target == null) {
-			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("remove private file", childPath, status));
-		}
-		int deleteStatus = btrcWinDelete(target, 1);
-		btrcWinClose(target);
-		if (deleteStatus != 0) {
-			return DurableReplaceResult.Failed(FileSystemHostProvider.errorFromNative("remove private file", childPath, deleteStatus));
+		int flushed = __btrc_win_fs_flush(state.leaseLock);
+		if (flushed != 0) {
+			return DurableReplaceResult.DurabilityUncertain(FileSystemHostProvider.errorFromNative("sync removed private file", childPath, flushed));
 		}
 		return DurableReplaceResult.Committed();
 	}
@@ -1331,14 +1486,26 @@ class FileSystemHostProvider {
 	class FileSnapshotResult validateLeaseFor(NativePrivateDirectoryState state, string basePath, int generation, string lockName) {
 		string lockPath = FileSystemHostProvider.joinWindowsPath(basePath, lockName);
 		if (!FileSystemHostProvider.leaseActive(state, generation, lockName)) {
-			return FileSnapshotResult.Err(FileSystemError.closed("validate private directory lease", lockPath));
+			return FileSnapshotResult.Err(FileSystemError.closed("validate exclusive lease", lockPath));
 		}
-		int pStatus = btrcWinCheckPrivate(state.leaseDirectory, 1);
+		int pStatus = __btrc_win_fs_check_private(state.leaseDirectory, 1);
 		if (pStatus != 0) {
-			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("validate private directory lease", basePath, pStatus));
+			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative("validate exclusive lease", basePath, pStatus));
 		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
-		return FileSystemHostProvider.describeFields(state.leaseLock, "validate private directory lease", lockPath, fields);
+		long long openedFields[WIN_FIELD_COUNT];
+		FileSnapshotResult opened = FileSystemHostProvider.describeFields(state.leaseLock, "validate exclusive lease", lockPath, openedFields);
+		if (!opened.ok()) { return opened; }
+		NativeFileOpen named = FileSystemHostProvider.openPrivateChildWin(state.leaseDirectory, lockName, lockPath, WIN_PURPOSE_INSPECT, "validate exclusive lease");
+		if (!named.ok()) {
+			return FileSnapshotResult.Err(named.error().asChange("validate exclusive lease", lockPath));
+		}
+		FileSnapshot namedSnap = named.openedSnapshot();
+		__btrc_win_fs_close(named.state().handle);
+		named.state().handle = null;
+		if (!FileSystemHostProvider.isPrivateRegularWin(state.leaseLock, openedFields) || !opened.value().sameObject(namedSnap)) {
+			return FileSnapshotResult.Err(FileSystemError.changed("validate exclusive lease", lockPath));
+		}
+		return opened;
 	}
 
 	class FileSystemCloseResult releaseExclusiveLease(NativePrivateDirectoryState state, string basePath, int generation, string lockName) {
@@ -1352,9 +1519,9 @@ class FileSystemHostProvider {
 		state.leaseDirectory = null;
 		state.leaseGeneration = state.leaseGeneration + 1;
 		state.leaseName = "";
-		int uStatus = btrcWinUnlock(lockHandle);
-		int cLock = btrcWinClose(lockHandle);
-		int cDir = btrcWinClose(dirHandle);
+		int uStatus = __btrc_win_fs_unlock(lockHandle);
+		int cLock = __btrc_win_fs_close(lockHandle);
+		int cDir = __btrc_win_fs_close(dirHandle);
 		if (uStatus != 0 || cLock != 0 || cDir != 0) {
 			int code = uStatus != 0 ? uStatus : (cLock != 0 ? cLock : cDir);
 			return FileSystemCloseResult.Failed(FileSystemHostProvider.errorFromNative("release exclusive file lease", lockPath, code));
@@ -1362,46 +1529,91 @@ class FileSystemHostProvider {
 		return FileSystemCloseResult.Closed();
 	}
 
+	class FileSnapshotResult inspectPathFieldsWin(string path, string operation, long long* fields) {
+		void* handle = null;
+		int status = __btrc_win_fs_open_path(path, WIN_PURPOSE_INSPECT, 0, null, &handle);
+		if (status != 0 || handle == null) {
+			return FileSnapshotResult.Err(FileSystemHostProvider.errorFromNative(operation, path, status));
+		}
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, operation, path, fields);
+		__btrc_win_fs_close(handle);
+		return described;
+	}
+
 	class NativeLockOpen acquireAdvisoryLock(string path, bool wait) {
 		if (path == null || path.isEmpty()) {
 			return NativeLockOpen.Err(FileSystemError.invalid("acquire advisory lock", path));
 		}
+		long long beforeFields[WIN_FIELD_COUNT];
+		FileSnapshotResult before = FileSystemHostProvider.inspectPathFieldsWin(path, "inspect advisory lock", beforeFields);
+		bool existed = before.ok();
+		if (!existed && before.error().kind() != FS_NOT_FOUND) {
+			return NativeLockOpen.Err(before.error());
+		}
+		if (existed && before.value().kind() == FILE_SYMLINK) {
+			return NativeLockOpen.Err(FileSystemError.symlink("acquire advisory lock", path));
+		}
+		if (existed && (before.value().kind() != FILE_REGULAR || beforeFields[WIN_FIELD_LINKS] != 1LL)) {
+			return NativeLockOpen.Err(FileSystemError.wrongType("acquire advisory lock", path));
+		}
 		void* descriptor = null;
-		int dStatus = btrcWinPrivateDescriptor(0, &descriptor);
+		int dStatus = __btrc_win_fs_private_descriptor(0, &descriptor);
 		if (dStatus != 0) {
-			return NativeLockOpen.Err(FileSystemHostProvider.errorFromNative("acquire advisory lock", path, dStatus));
+			return NativeLockOpen.Err(FileSystemHostProvider.errorFromNative("open advisory lock", path, dStatus));
 		}
 		void* handle = null;
-		int openStatus = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_LOCK, 1, descriptor, &handle);
-		btrcWinFree(descriptor);
+		int openStatus = __btrc_win_fs_open_path(path, WIN_PURPOSE_LOCK, 1, descriptor, &handle);
+		__btrc_win_fs_free(descriptor);
 		if (openStatus != 0 || handle == null) {
-			return NativeLockOpen.Err(FileSystemHostProvider.errorFromNative("acquire advisory lock", path, openStatus));
+			return NativeLockOpen.Err(FileSystemHostProvider.errorFromNative("open advisory lock", path, openStatus));
 		}
-		int lockStatus = btrcWinLock(handle, wait ? 1 : 0);
+		long long openedFields[WIN_FIELD_COUNT];
+		FileSnapshotResult opened = FileSystemHostProvider.describeFields(handle, "validate advisory lock", path, openedFields);
+		if (!opened.ok()) {
+			__btrc_win_fs_close(handle);
+			return NativeLockOpen.Err(opened.error());
+		}
+		long long currentFields[WIN_FIELD_COUNT];
+		FileSnapshotResult current = FileSystemHostProvider.inspectPathFieldsWin(path, "validate advisory lock", currentFields);
+		if (!current.ok()) {
+			__btrc_win_fs_close(handle);
+			return NativeLockOpen.Err(current.error());
+		}
+		if (opened.value().kind() != FILE_REGULAR || current.value().kind() != FILE_REGULAR || openedFields[WIN_FIELD_LINKS] != 1LL || currentFields[WIN_FIELD_LINKS] != 1LL || !opened.value().sameObject(current.value()) || (existed && !opened.value().sameObject(before.value()))) {
+			__btrc_win_fs_close(handle);
+			return NativeLockOpen.Err(FileSystemError.changed("validate advisory lock", path));
+		}
+		int lockStatus = __btrc_win_fs_lock(handle, wait ? 1 : 0);
+		if (lockStatus == WIN_ERROR_LOCK_VIOLATION) {
+			__btrc_win_fs_close(handle);
+			return NativeLockOpen.Err(FileSystemError(FS_RESOURCE_EXHAUSTED, "acquire advisory lock", path, lockStatus, "advisory lock is already held"));
+		}
 		if (lockStatus != 0) {
-			btrcWinClose(handle);
+			__btrc_win_fs_close(handle);
 			return NativeLockOpen.Err(FileSystemHostProvider.errorFromNative("acquire advisory lock", path, lockStatus));
 		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
-		FileSnapshotResult described = FileSystemHostProvider.describeFields(handle, "acquire advisory lock", path, fields);
-		if (!described.ok()) {
-			btrcWinUnlock(handle);
-			btrcWinClose(handle);
-			return NativeLockOpen.Err(described.error());
+		NativeAdvisoryLockState state = NativeAdvisoryLockState(handle);
+		FileSnapshotResult checked = FileSystemHostProvider.validateAdvisoryLock(state, path, opened.value());
+		if (!checked.ok()) {
+			FileSystemHostProvider.closeAdvisoryLock(state, path);
+			return NativeLockOpen.Err(checked.error());
 		}
-		return NativeLockOpen.Ok(NativeAdvisoryLockState(handle), described.value());
+		return NativeLockOpen.Ok(state, opened.value());
 	}
 
 	class FileSnapshotResult validateAdvisoryLock(NativeAdvisoryLockState state, string path, FileSnapshot identity) {
 		if (!state.isOpen()) {
 			return FileSnapshotResult.Err(FileSystemError.closed("validate advisory lock", path));
 		}
-		long long fields[BTRC_WIN_FIELD_COUNT];
-		FileSnapshotResult described = FileSystemHostProvider.describeFields(state.handle, "validate advisory lock", path, fields);
+		long long openedFields[WIN_FIELD_COUNT];
+		FileSnapshotResult described = FileSystemHostProvider.describeFields(state.handle, "validate advisory lock", path, openedFields);
 		if (!described.ok()) { return described; }
-		FileSnapshotResult pathSnap = FileSystemHostProvider.inspectExact(path);
-		if (!pathSnap.ok()) { return pathSnap; }
-		if (!identity.sameObject(described.value()) || !identity.sameObject(pathSnap.value())) {
+		long long currentFields[WIN_FIELD_COUNT];
+		FileSnapshotResult pathSnap = FileSystemHostProvider.inspectPathFieldsWin(path, "validate advisory lock", currentFields);
+		if (!pathSnap.ok()) {
+			return FileSnapshotResult.Err(pathSnap.error().asChange("validate advisory lock", path));
+		}
+		if (described.value().kind() != FILE_REGULAR || pathSnap.value().kind() != FILE_REGULAR || openedFields[WIN_FIELD_LINKS] != 1LL || currentFields[WIN_FIELD_LINKS] != 1LL || !identity.sameObject(described.value()) || !identity.sameObject(pathSnap.value())) {
 			return FileSnapshotResult.Err(FileSystemError.changed("validate advisory lock", path));
 		}
 		return pathSnap;
@@ -1411,15 +1623,15 @@ class FileSystemHostProvider {
 		if (!state.isOpen()) { return FileSystemCloseResult.AlreadyClosed(); }
 		void* handle = state.handle;
 		state.handle = null;
-		int uStatus = btrcWinUnlock(handle);
-		int cStatus = btrcWinClose(handle);
+		int uStatus = __btrc_win_fs_unlock(handle);
+		int cStatus = __btrc_win_fs_close(handle);
 		if (uStatus != 0 || cStatus != 0) {
 			return FileSystemCloseResult.Failed(FileSystemHostProvider.errorFromNative("close advisory lock", path, uStatus != 0 ? uStatus : cStatus));
 		}
 		return FileSystemCloseResult.Closed();
 	}
 
-	class bool probeStatus(string path, int* foundOut, int* modeOut, long long* sizeOut, int* uidOut, int* gidOut, long long* mtimeOut, int* errOut, int* linkFoundOut, int* linkModeOut, int* linkErrOut) { return btrcWinStatPair(path, foundOut, modeOut, sizeOut, uidOut, gidOut, mtimeOut, errOut, linkFoundOut, linkModeOut, linkErrOut) != 0; }
+	class bool probeStatus(string path, int* foundOut, int* modeOut, long long* sizeOut, int* uidOut, int* gidOut, long long* mtimeOut, int* errOut, int* linkFoundOut, int* linkModeOut, int* linkErrOut) { return __btrc_win_fs_stat_pair(path, foundOut, modeOut, sizeOut, uidOut, gidOut, mtimeOut, errOut, linkFoundOut, linkModeOut, linkErrOut) != 0; }
 
 	class bool isDirMode(int mode) { return (mode & 0xF000) == 0o040000; }
 
@@ -1437,16 +1649,16 @@ class FileSystemHostProvider {
 
 	class int chmodPath(string path, int mode) {
 		if (path == null) { return -1; }
-		return btrcWinChmodPath(path, mode);
+		return __btrc_win_fs_chmod_path(path, mode);
 	}
 
 	class int mkdirPath(string path, int mode) {
 		if (path == null) { return -1; }
-		return btrcWinMkdirPath(path, mode);
+		return __btrc_win_fs_mkdir_path(path, mode);
 	}
 
 	class int mkdirParentLoops(string path) {
-		int root = btrcWinRootLength(path);
+		int root = __btrc_win_fs_root_length(path);
 		return root > 0 ? root : 1;
 	}
 
@@ -1455,39 +1667,39 @@ class FileSystemHostProvider {
 	class int removeRecursivePath(string path, string parent, string name, bool isCanonicalRoot) {
 		if (parent == null || name == null) {}
 		if (isCanonicalRoot) { return -1; }
-		return btrcWinRemoveRecursivePath(path);
+		return __btrc_win_fs_remove_recursive_path(path);
 	}
 
 	class int symlinkPath(string target, string linkPath) {
 		if (target == null || linkPath == null) { return -1; }
-		return btrcWinCreateSymlink(target, linkPath) == 0 ? 0 : -1;
+		return __btrc_win_fs_create_symlink(target, linkPath) == 0 ? 0 : -1;
 	}
 
 	class string readLinkPath(string path) {
 		if (path == null) { return ""; }
 		char* target = null;
-		if (btrcWinReadLink(path, &target) != 0 || target == null) { return ""; }
+		if (__btrc_win_fs_read_link(path, &target) != 0 || target == null) { return ""; }
 		string result = Strings.copy(target);
-		btrcWinFree(target);
+		__btrc_win_fs_free(target);
 		return result;
 	}
 
 	class string realPath(string path) {
 		if (path == null) { return ""; }
-		char* result = btrcWinRealPathDup(path);
+		char* result = __btrc_win_fs_real_path_dup(path);
 		if (result == null) { return ""; }
 		string copied = Strings.copy(result);
-		btrcWinFree(result);
+		__btrc_win_fs_free(result);
 		return copied;
 	}
 
-	class int renamePath(string source, string destination) { return btrcWinRenamePath(source, destination); }
+	class int renamePath(string source, string destination) { return __btrc_win_fs_rename_path(source, destination); }
 
-	class int removeFilePath(string path) { return btrcWinUnlinkPath(path); }
+	class int removeFilePath(string path) { return __btrc_win_fs_unlink_path(path); }
 
 	class bool removeIfExistsPath(string path, bool isMissing) {
 		if (isMissing) { return true; }
-		if (btrcWinUnlinkPath(path) == 0) { return true; }
+		if (__btrc_win_fs_unlink_path(path) == 0) { return true; }
 		return errno == ENOENT;
 	}
 
@@ -1500,8 +1712,8 @@ class FileSystemHostProvider {
 			if (raw == null) { return false; }
 			for (int i = 0; i < total; i++) { raw[i] = (char)content.get(i); }
 		}
-		string candidate = dir.isEmpty() ? f".{base}.tmp.{btrcWinProcessId()}.{btrcWinTicks()}" : ((dir.endsWith("/") || dir.endsWith("\\")) ? f"{dir}.{base}.tmp.{btrcWinProcessId()}.{btrcWinTicks()}" : f"{dir}\\{base}.tmp.{btrcWinProcessId()}.{btrcWinTicks()}");
-		int ok = btrcWinWriteTempAndReplace(path, candidate, raw == null ? "" : raw, total);
+		string candidate = dir.isEmpty() ? f".{base}.tmp.{__btrc_win_fs_process_id()}.{__btrc_win_fs_ticks()}" : ((dir.endsWith("/") || dir.endsWith("\\")) ? f"{dir}.{base}.tmp.{__btrc_win_fs_process_id()}.{__btrc_win_fs_ticks()}" : f"{dir}\\{base}.tmp.{__btrc_win_fs_process_id()}.{__btrc_win_fs_ticks()}");
+		int ok = __btrc_win_fs_write_temp_and_replace(path, candidate, raw == null ? "" : raw, total);
 		if (raw != null) { free(raw); }
 		return ok != 0;
 	}
@@ -1521,26 +1733,26 @@ class FileSystemHostProvider {
 		return Strings.copy(raw);
 	}
 
-	class bool normalizedApplicationRoot(string path) { return path != null && !path.isEmpty() && btrcWinRootLength(path) > 0; }
+	class bool normalizedApplicationRoot(string path) { return path != null && !path.isEmpty() && __btrc_win_fs_root_length(path) > 0; }
 
 	class NativeAppDirResolve resolveWindowsApplicationDirectories(int maximumBytes) {
 		char* localRaw = null;
-		int localStatus = btrcWinKnownFolder(BTRC_WIN_FOLDER_LOCAL_APP_DATA, &localRaw);
+		int localStatus = __btrc_win_fs_known_folder(WIN_FOLDER_LOCAL_APP_DATA, &localRaw);
 		if (localStatus != 0 || localRaw == null) {
-			if (localRaw != null) { btrcWinFree(localRaw); }
+			if (localRaw != null) { __btrc_win_fs_free(localRaw); }
 			return NativeAppDirResolve.Err(FileSystemHostProvider.errorFromNative("resolve application directories", "", localStatus));
 		}
 		string localData = Strings.copy(localRaw);
-		btrcWinFree(localRaw);
+		__btrc_win_fs_free(localRaw);
 
 		char* roamingRaw = null;
-		int roamStatus = btrcWinKnownFolder(BTRC_WIN_FOLDER_ROAMING_APP_DATA, &roamingRaw);
+		int roamStatus = __btrc_win_fs_known_folder(WIN_FOLDER_ROAMING_APP_DATA, &roamingRaw);
 		if (roamStatus != 0 || roamingRaw == null) {
-			if (roamingRaw != null) { btrcWinFree(roamingRaw); }
+			if (roamingRaw != null) { __btrc_win_fs_free(roamingRaw); }
 			return NativeAppDirResolve.Err(FileSystemHostProvider.errorFromNative("resolve application directories", "", roamStatus));
 		}
 		string roamingData = Strings.copy(roamingRaw);
-		btrcWinFree(roamingRaw);
+		__btrc_win_fs_free(roamingRaw);
 
 		string suffix = localData.endsWith("\\") ? "Cache" : "\\Cache";
 		if (localData.length > maximumBytes - suffix.length || roamingData.length > maximumBytes) {
@@ -1549,5 +1761,5 @@ class FileSystemHostProvider {
 		return NativeAppDirResolve.Ok(localData, roamingData, localData + suffix);
 	}
 
-	class FileSystemError applicationDirectoryTooLong(string message) { return FileSystemError(FS_INVALID_ARGUMENT, "resolve application directories", "", ERROR_FILENAME_EXCED_RANGE, message); }
+	class FileSystemError applicationDirectoryTooLong(string message) { return FileSystemError(FS_INVALID_ARGUMENT, "resolve application directories", "", WIN_ERROR_FILENAME_EXCED_RANGE, message); }
 }

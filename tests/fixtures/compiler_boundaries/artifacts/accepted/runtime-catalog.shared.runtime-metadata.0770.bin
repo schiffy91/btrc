@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":698,"category":"os","dependencies":[],"headers":[],"name":"__btrc_win_fs_check_private","provided_objects":[],"provided_types":[],"python_order":698,"realtime_effect":"io","source_sha256":"4db6583265536c46e1c69a3d988134690f6a29d3e85cd2ba4494f7f00d3aa7bf","source_size":69,"source_visible":true}

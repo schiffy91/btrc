@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":689,"category":"os","dependencies":[],"headers":["sys/resource.h"],"name":"__btrc_posix_disable_core_dumps","provided_objects":[],"provided_types":[],"python_order":689,"realtime_effect":"io","source_sha256":"b150aedbd3be0c8ab29e63a8aaa3b816e779ee4487b58db4e436a1d4e0af6cb9","source_size":228,"source_visible":true}

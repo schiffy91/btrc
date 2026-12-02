@@ -1,0 +1,1 @@
+{"asset":"process.c","btrc_order":660,"category":"process","dependencies":[],"headers":["sys/wait.h"],"name":"__btrc_posix_terminating_signal","provided_objects":[],"provided_types":[],"python_order":660,"realtime_effect":"safe","source_sha256":"fef05cddc323bc7a0c4f2505d2a40fbbe37e5e4ee21eace352f506cab94715c3","source_size":193,"source_visible":true}

@@ -66,6 +66,63 @@ static void write_number(const char *name, int value) {
     }
 }
 
+extern int btrcAudioAndroidInstall(JavaVM *, jobject) __attribute__((weak));
+
+static int execute_request(void) {
+    if (!freopen("stdin", "rb", stdin) || !freopen("stdout", "wb", stdout)
+        || !freopen("stderr", "wb", stderr)) {
+        _exit(121);
+    }
+    FILE *request = fopen("request.bin", "rb");
+    if (!request) {
+        _exit(120);
+    }
+    uint32_t argc = read_number(request);
+    if (argc == 0 || argc > 256) {
+        _exit(120);
+    }
+    char **argv = calloc((size_t)argc + 1, sizeof *argv);
+    if (!argv) {
+        _exit(120);
+    }
+    for (uint32_t i = 0; i < argc; ++i) {
+        argv[i] = read_string(request);
+    }
+    uint32_t environment = read_number(request);
+    if (environment > 256) {
+        _exit(120);
+    }
+    for (uint32_t i = 0; i < environment; ++i) {
+        char *key = read_string(request);
+        char *value = read_string(request);
+        if (setenv(key, value, 1) != 0) {
+            _exit(120);
+        }
+        free(key);
+        free(value);
+    }
+    fclose(request);
+    /* Launching the activity is not entry into fixture code. Publish
+     * readiness only after streams/argv/environment are prepared, then
+     * wait for the host to start the independent execution budget. */
+    struct timespec ready, now;
+    if (clock_gettime(CLOCK_MONOTONIC, &ready) != 0) { _exit(121); }
+    write_number("ready", 1);
+    while (access("start", F_OK) != 0) {
+        if (errno != ENOENT || clock_gettime(CLOCK_MONOTONIC, &now) != 0
+            || now.tv_sec - ready.tv_sec >= 30) { _exit(121); }
+        struct timespec pause = {0, 10000000};
+        while (nanosleep(&pause, &pause) != 0 && errno == EINTR) {}
+    }
+    int result = btrc_program_main((int)argc, argv);
+    fflush(NULL);
+    for (uint32_t i = 0; i < argc; ++i) {
+        free(argv[i]);
+    }
+    free(argv);
+    return result;
+}
+
 static void *run_program(void *context) {
     char *directory = context;
     /* The adapter creates files/ before launch; this is a fresh sandbox. */
@@ -73,56 +130,19 @@ static void *run_program(void *context) {
         _exit(121);
     }
     free(directory);
+    /* Programs that registered the live ART JavaVM (e.g. Android AudioManager
+     * and AAudio over Binder) cannot call JNI or Binder after fork() in a
+     * multithreaded ART process; run them directly on this worker thread. */
+    if (btrcAudioAndroidInstall) {
+        int result = execute_request();
+        write_number("signal", 0);
+        write_number("exit_status", result & 0xff);
+        finish_fixture();
+        return NULL;
+    }
     pid_t child = fork();
     if (child == 0) {
-        if (!freopen("stdin", "rb", stdin) || !freopen("stdout", "wb", stdout)
-            || !freopen("stderr", "wb", stderr)) {
-            _exit(121);
-        }
-        FILE *request = fopen("request.bin", "rb");
-        if (!request) {
-            _exit(120);
-        }
-        uint32_t argc = read_number(request);
-        if (argc == 0 || argc > 256) {
-            _exit(120);
-        }
-        char **argv = calloc((size_t)argc + 1, sizeof *argv);
-        if (!argv) {
-            _exit(120);
-        }
-        for (uint32_t i = 0; i < argc; ++i) {
-            argv[i] = read_string(request);
-        }
-        uint32_t environment = read_number(request);
-        if (environment > 256) {
-            _exit(120);
-        }
-        for (uint32_t i = 0; i < environment; ++i) {
-            char *key = read_string(request);
-            char *value = read_string(request);
-            if (setenv(key, value, 1) != 0) {
-                _exit(120);
-            }
-            free(key);
-            free(value);
-        }
-        fclose(request);
-        /* Launching the activity is not entry into fixture code. Publish
-         * readiness only after streams/argv/environment are prepared, then
-         * wait for the host to start the independent execution budget. */
-        struct timespec ready, now;
-        if (clock_gettime(CLOCK_MONOTONIC, &ready) != 0) { _exit(121); }
-        write_number("ready", 1);
-        while (access("start", F_OK) != 0) {
-            if (errno != ENOENT || clock_gettime(CLOCK_MONOTONIC, &now) != 0
-                || now.tv_sec - ready.tv_sec >= 30) { _exit(121); }
-            struct timespec pause = {0, 10000000};
-            while (nanosleep(&pause, &pause) != 0 && errno == EINTR) {}
-        }
-        int result = btrc_program_main((int)argc, argv);
-        fflush(NULL);
-        _exit(result);
+        _exit(execute_request());
     }
     int status = 0;
     if (child < 0) {
@@ -148,8 +168,6 @@ static void *run_program(void *context) {
     finish_fixture();
     return NULL;
 }
-
-extern int btrcAudioAndroidInstall(JavaVM *, jobject) __attribute__((weak));
 
 void android_main(struct android_app *app) {
     if (btrcAudioAndroidInstall && btrcAudioAndroidInstall(app->activity->vm, app->activity->clazz)) _exit(122);

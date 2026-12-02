@@ -1,0 +1,1 @@
+{"asset":"process.c","btrc_order":756,"category":"process","dependencies":[],"headers":["errno.h","poll.h"],"name":"__btrc_posix_poll","provided_objects":[],"provided_types":[],"python_order":756,"realtime_effect":"blocking","source_sha256":"d8f3a09837f6747b0835a7d7026f24c5d8aebc8b019262280f40fd5f40e1816e","source_size":237,"source_visible":true}

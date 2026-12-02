@@ -36,7 +36,11 @@ int main() {
 	if (platform == 1 || platform == 2 || platform == 3 || platform == 4) {
 		Expect.isFalse(limited.ok());
 		Expect.isTrue(limited.error().kind() == FS_INVALID_ARGUMENT);
+#if defined(_WIN32)
+		Expect.isTrue(limited.error().nativeCode() == 206);
+#else
 		Expect.isTrue(limited.error().nativeCode() == ENAMETOOLONG);
+#endif
 
 		ApplicationDirectoryResolve resolved = ApplicationDirectories.resolveStandard();
 		Expect.isTrue(resolved.ok());

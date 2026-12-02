@@ -1288,7 +1288,7 @@ class TOMLDocument {
 	class string read(string path) {
 		if (path == null || path.isEmpty()) { throw "TOMLDocument.load requires a path"; }
 #if defined(_WIN32)
-		FILE* handle = btrcCoreFopenUtf8(path, "rb");
+		FILE* handle = __btrc_fopen_utf8(path, "rb");
 #else
 		FILE* handle = fopen(path, "rb");
 #endif

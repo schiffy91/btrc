@@ -19,6 +19,7 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
@@ -4169,3 +4170,5 @@ int __btrc_windows_launch_close(__btrc_windows_launch_owner_t **launch,
 }
 
 #endif
+
+#include "windows_os_services.h"

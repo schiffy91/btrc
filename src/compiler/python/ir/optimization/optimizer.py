@@ -727,11 +727,22 @@ class IROptimizer:
         function_references: set[str],
         global_references: set[str],
     ) -> None:
-        self._collect_callable_references(value, self._function_names, function_references)
-        self._collect_value_references(value, self._global_names, global_references)
+        function_names = self._function_names
+        global_names = self._global_names
         for node in IRNode.walk_value(value):
-            if isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee in self._global_names:
-                global_references.add(node.callee)
+            if isinstance(node, IRCall):
+                callee = node.callee
+                if isinstance(callee, str):
+                    if callee in function_names:
+                        function_references.add(callee)
+                    if callee in global_names:
+                        global_references.add(callee)
+            elif isinstance(node, IRVar):
+                if node.name in global_names:
+                    global_references.add(node.name)
+            elif isinstance(node, IRFunctionRef):
+                if node.name in function_names:
+                    function_references.add(node.name)
 
     @classmethod
     def _is_global_root(cls, declaration: IRGlobalDecl) -> bool:
@@ -812,13 +823,14 @@ class IROptimizer:
 
     def _collect_runtime_provider_references(self, root: object, used: set[str]) -> None:
         """Root catalog providers named by structured C declarations."""
-        type_names = {
-            identifier
-            for node in IRNode.walk_value(root)
-            if isinstance(node, CType)
-            for identifier in self._C_IDENTIFIER.findall(node.text)
-        }
-        object_names = {node.name for node in IRNode.walk_value(root) if isinstance(node, IRVar)}
+        type_names: set[str] = set()
+        object_names: set[str] = set()
+        findall = self._C_IDENTIFIER.findall
+        for node in IRNode.walk_value(root):
+            if isinstance(node, CType):
+                type_names.update(findall(node.text))
+            elif isinstance(node, IRVar):
+                object_names.add(node.name)
         used.update(self._runtime_catalog.helper_names_providing_types(type_names))
         used.update(self._runtime_catalog.helper_names_providing_objects(object_names))
 
@@ -845,9 +857,17 @@ class IROptimizer:
         here drops functions, globals, and GPU entries left unreferenced by
         step 3 (error-guard pruning and ARC elision).
         """
+        before_defs = len(self._module.function_defs)
+        before_globals = len(self._module.global_decls)
+        before_gpu = len(self._module.gpu_descriptors)
         self._prune_program_reachability()
         self._prune_gpu_entries()
-        helpers = self._live_helpers(helpers)
+        if (
+            len(self._module.function_defs) != before_defs
+            or len(self._module.global_decls) != before_globals
+            or len(self._module.gpu_descriptors) != before_gpu
+        ):
+            helpers = self._live_helpers(helpers)
         self._prune_externs(helpers)
         self._prune_types(helpers)
 
@@ -904,8 +924,11 @@ class IROptimizer:
             *self._module.objective_c_classes,
             *self._module.static_asserts,
         ):
-            self._collect_c_type_references(root, type_pattern, referenced_types)
-            self._collect_value_references(root, value_names, referenced_values)
+            for node in IRNode.walk_value(root):
+                if isinstance(node, CType):
+                    self._scan_identifiers(type_pattern, node.text, referenced_types)
+                elif isinstance(node, IRVar) and node.name in value_names:
+                    referenced_values.add(node.name)
         for helper in helpers:
             self._scan_identifiers(type_pattern, helper.c_source, referenced_types)
             self._scan_identifiers(value_pattern, helper.c_source, referenced_values)
@@ -924,8 +947,11 @@ class IROptimizer:
             declaration = declarations[worklist.pop()]
             dependencies: set[str] = set()
             value_dependencies: set[str] = set()
-            self._collect_c_type_references(declaration, type_pattern, dependencies)
-            self._collect_value_references(declaration, value_names, value_dependencies)
+            for node in IRNode.walk_value(declaration):
+                if isinstance(node, CType):
+                    self._scan_identifiers(type_pattern, node.text, dependencies)
+                elif isinstance(node, IRVar) and node.name in value_names:
+                    value_dependencies.add(node.name)
             required = self._provider_keys(dependencies, type_providers)
             required.update(self._provider_keys(value_dependencies, value_providers))
             for key in required - keep:
@@ -933,7 +959,7 @@ class IROptimizer:
                 worklist.append(key)
         # The lock-free proofs guard `_Atomic` types the output still spells;
         # an Atomic<T> that only a pruned declaration used needs none.
-        atomic_payloads = self._surviving_atomic_payloads(declarations, keep)
+        atomic_payloads = self._surviving_atomic_payloads(declarations, keep) if proofs else set()
         surviving_proofs = [key for key in proofs if self._atomic_proof_needed(declarations[key], atomic_payloads)]
         surviving_proof_set = set(surviving_proofs)
         surviving_proof_names = {declarations[key].values[0].name: declarations[key] for key in surviving_proofs}

@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":743,"category":"process","dependencies":[],"headers":[],"name":"__btrc_win_pipe_open","provided_objects":[],"provided_types":[],"python_order":743,"realtime_effect":"blocking","source_sha256":"a8307cbf509319aac5022a1fb0aa0ec77cbd9d674e4ee9a1d636846a956589f4","source_size":216,"source_visible":true}

@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":688,"category":"os","dependencies":[],"headers":["sys/stat.h"],"name":"__btrc_os_set_umask","provided_objects":[],"provided_types":[],"python_order":688,"realtime_effect":"io","source_sha256":"faef0ee674588d2cb9bb255432382d9c1c4092772f0d6a8962b2a9b1e91f3bea","source_size":81,"source_visible":true}

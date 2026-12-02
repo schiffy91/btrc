@@ -1,4 +1,4 @@
-/* macOS and iOS preferred language provider via CoreFoundation. */
+/* Apple (macOS and iOS) preferred language provider via CoreFoundation. */
 
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Plurals;
@@ -8,7 +8,7 @@ class LocaleProvider {
 	class Vector<string> preferredLanguages() {
 		Vector<string> result = [];
 		char buf[4096];
-		size_t n = btrcApplePreferredLanguages(buf, sizeof(buf));
+		size_t n = __btrc_apple_preferred_languages(buf, sizeof(buf));
 		if (n == (size_t)0) { return result; }
 		string raw = Strings.copy(buf);
 		Vector<string> lines = Strings.split(raw, "\n");

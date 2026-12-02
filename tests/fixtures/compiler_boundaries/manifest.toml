@@ -189,6 +189,7 @@ channels = [
   "asset.windows_os_h",
   "asset.windows_daemon_image_h",
   "asset.errors_c",
+  "asset.os_c",
 ]
 
 [[capabilities]]
@@ -913,6 +914,114 @@ channels = [
     "helper.__btrc_arc_retain_local",
     "helper.__btrc_arc_release_acyclic_local",
     "helper.__btrc_arc_release_stack",
+  "helper.__btrc_apple_preferred_languages",
+  "helper.__btrc_apple_process_thread_count",
+  "helper.__btrc_fopen_utf8",
+  "helper.__btrc_linux_process_thread_count",
+  "helper.__btrc_os_current_directory",
+  "helper.__btrc_os_pid",
+  "helper.__btrc_os_program_name",
+  "helper.__btrc_os_set_env",
+  "helper.__btrc_os_set_umask",
+  "helper.__btrc_os_unset_env",
+  "helper.__btrc_posix_describe_stream",
+  "helper.__btrc_posix_descriptor_cloexec",
+  "helper.__btrc_posix_descriptor_limit_bound",
+  "helper.__btrc_posix_descriptor_nonblocking",
+  "helper.__btrc_posix_dir_fdopen",
+  "helper.__btrc_posix_dir_open",
+  "helper.__btrc_posix_disable_core_dumps",
+  "helper.__btrc_posix_environ",
+  "helper.__btrc_posix_euid",
+  "helper.__btrc_posix_exit_code",
+  "helper.__btrc_posix_fill_snapshot_fields",
+  "helper.__btrc_posix_flock",
+  "helper.__btrc_posix_hostname",
+  "helper.__btrc_posix_monotonic_seed",
+  "helper.__btrc_posix_online_cpus",
+  "helper.__btrc_posix_path_exists",
+  "helper.__btrc_posix_poll",
+  "helper.__btrc_posix_protected_stage_source",
+  "helper.__btrc_posix_remove_empty_dir_at",
+  "helper.__btrc_posix_search_access_flag",
+  "helper.__btrc_posix_send_nosigpipe",
+  "helper.__btrc_posix_snapshot_from_stat",
+  "helper.__btrc_posix_stat_is_dir",
+  "helper.__btrc_posix_stat_is_link",
+  "helper.__btrc_posix_stat_is_reg",
+  "helper.__btrc_posix_stat_mode",
+  "helper.__btrc_posix_stat_mode_perm",
+  "helper.__btrc_posix_stat_nlink",
+  "helper.__btrc_posix_stat_pair",
+  "helper.__btrc_posix_stat_same_identity",
+  "helper.__btrc_posix_stat_size",
+  "helper.__btrc_posix_stat_uid",
+  "helper.__btrc_posix_suppress_sigpipe",
+  "helper.__btrc_posix_terminating_signal",
+  "helper.__btrc_posix_uid",
+  "helper.__btrc_posix_wait4",
+  "helper.__btrc_posix_write_no_sigpipe",
+  "helper.__btrc_trash_move",
+  "helper.__btrc_win_bg_kill_and_reap",
+  "helper.__btrc_win_bg_reap",
+  "helper.__btrc_win_bg_signal",
+  "helper.__btrc_win_bg_start",
+  "helper.__btrc_win_describe_stream",
+  "helper.__btrc_win_find_executable",
+  "helper.__btrc_win_fs_check_private",
+  "helper.__btrc_win_fs_chmod_path",
+  "helper.__btrc_win_fs_close",
+  "helper.__btrc_win_fs_create_symlink",
+  "helper.__btrc_win_fs_delete",
+  "helper.__btrc_win_fs_describe_handle",
+  "helper.__btrc_win_fs_directory_close",
+  "helper.__btrc_win_fs_directory_next",
+  "helper.__btrc_win_fs_directory_open",
+  "helper.__btrc_win_fs_duplicate",
+  "helper.__btrc_win_fs_flush",
+  "helper.__btrc_win_fs_flush_directory",
+  "helper.__btrc_win_fs_free",
+  "helper.__btrc_win_fs_full_path",
+  "helper.__btrc_win_fs_known_folder",
+  "helper.__btrc_win_fs_lock",
+  "helper.__btrc_win_fs_message",
+  "helper.__btrc_win_fs_mkdir_path",
+  "helper.__btrc_win_fs_open_at",
+  "helper.__btrc_win_fs_open_barrier",
+  "helper.__btrc_win_fs_open_path",
+  "helper.__btrc_win_fs_open_root",
+  "helper.__btrc_win_fs_open_stage_at",
+  "helper.__btrc_win_fs_private_descriptor",
+  "helper.__btrc_win_fs_process_id",
+  "helper.__btrc_win_fs_read_at",
+  "helper.__btrc_win_fs_read_link",
+  "helper.__btrc_win_fs_real_path_dup",
+  "helper.__btrc_win_fs_remove_recursive_path",
+  "helper.__btrc_win_fs_rename_at",
+  "helper.__btrc_win_fs_rename_path",
+  "helper.__btrc_win_fs_reserve_temporary_directory",
+  "helper.__btrc_win_fs_root_length",
+  "helper.__btrc_win_fs_same_name",
+  "helper.__btrc_win_fs_stat_pair",
+  "helper.__btrc_win_fs_temporary_root",
+  "helper.__btrc_win_fs_ticks",
+  "helper.__btrc_win_fs_unlink_path",
+  "helper.__btrc_win_fs_unlock",
+  "helper.__btrc_win_fs_valid_component",
+  "helper.__btrc_win_fs_write_all",
+  "helper.__btrc_win_fs_write_temp_and_replace",
+  "helper.__btrc_win_hostname",
+  "helper.__btrc_win_path_exists",
+  "helper.__btrc_win_pipe_close_input",
+  "helper.__btrc_win_pipe_copy_read_bytes",
+  "helper.__btrc_win_pipe_kill",
+  "helper.__btrc_win_pipe_open",
+  "helper.__btrc_win_pipe_pid",
+  "helper.__btrc_win_pipe_read",
+  "helper.__btrc_win_pipe_release",
+  "helper.__btrc_win_pipe_wait",
+  "helper.__btrc_win_pipe_write",
+  "helper.__btrc_win_preferred_languages",
 ]
 
 [[capabilities]]
@@ -1921,7 +2030,7 @@ channel = "asset.process_c"
 baseline_path = "baseline/runtime-catalog.shared.runtime-source.asset.process_c.bin"
 baseline_sha256 = "8d35b40f606ef8d82a96f24b7f15807dcd484cd40c5b3cdef6d3ae8e1934ee1f"
 accepted_path = "accepted/runtime-catalog.shared.runtime-source.asset.process_c.bin"
-accepted_sha256 = "ebf1b277ad9a80564d39e4fad1db5f1f237ed88fbd1f9b335bc939878d011e05"
+accepted_sha256 = "97d33102fe472e406b956f376492986553b38b11b6caf10ad44495666bfbe5e3"
 reason = "Select the spawn chdir spelling by macOS deployment target instead of silencing a deprecation with a compiler pragma; both spellings compile warning-free under -Werror."
 regressions = ["tests/unit/python/test_process_descriptor_remap.py", "tests/unit/python/test_stdlib_process_security.py", "tests/unit/python/test_c_warning_contracts.py"]
 
@@ -5175,7 +5284,7 @@ channel = "python"
 baseline_path = "baseline/runtime-catalog.shared.runtime-order.python.bin"
 baseline_sha256 = "37e2442001713cb436302de380466e70ae4d1c6123368fbd0b4e30f5021b422a"
 accepted_path = "accepted/runtime-catalog.shared.runtime-order.python.bin"
-accepted_sha256 = "b9cabe8ff1152f77877486b60b6c6e0cc0808d48a98990782964516577a9d5e5"
+accepted_sha256 = "4838004e8856483206123c903ee1eb23210416680df8c3b290d7d9a9aa7b1568"
 reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
 regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
@@ -5189,7 +5298,7 @@ channel = "btrc"
 baseline_path = "baseline/runtime-catalog.shared.runtime-order.btrc.bin"
 baseline_sha256 = "213371cc7e12185e6643930ec91b4a3016d51ab6add711a63cd7d41b6c85dea2"
 accepted_path = "accepted/runtime-catalog.shared.runtime-order.btrc.bin"
-accepted_sha256 = "b9cabe8ff1152f77877486b60b6c6e0cc0808d48a98990782964516577a9d5e5"
+accepted_sha256 = "4838004e8856483206123c903ee1eb23210416680df8c3b290d7d9a9aa7b1568"
 reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
 regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
@@ -5499,7 +5608,7 @@ channel = "asset.windows_os_h"
 baseline_path = "baseline/runtime-catalog.shared.runtime-source.asset.windows_os_h.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/runtime-catalog.shared.runtime-source.asset.windows_os_h.bin"
-accepted_sha256 = "36d2fd08220c923a9ef129570e35ea1d37fed230036b3848b1afd947dd9c8cb2"
+accepted_sha256 = "1d4abdf913c89a7a7fbf19e194aa4f9c63798ca1966237f8498ef68eddf1b385"
 reason = "Issue 113: capture full file identity while the exclusive publication writer is held, so cleanup cannot remove a replacement. Native Windows execution remains pending."
 regressions = ["tests/unit/python/test_windows_launch_seam.py", "tests/unit/python/test_windows_process.py", "tests/unit/python/test_boundary_manifest.py"]
 
@@ -12222,3 +12331,1529 @@ accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0712.bin"
 accepted_sha256 = "48938ced6605fcc6de6841da2ccad10a55b3e6c90e4ef88d3564325260bbdafa"
 reason = "Native GPU CPU value helpers, bitcasts, pack/unpack4x8unorm, and element-size check join gpu.c and the shared runtime manifest."
 regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_gpu_cpu_builtins.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-source.asset.os_c"
+fixture = "runtime-catalog"
+capability = "shared.runtime-source"
+compiler = "shared"
+boundary = "runtime-helper-source"
+channel = "asset.os_c"
+baseline_path = "baseline/runtime-catalog.shared.runtime-source.asset.os_c.bin"
+baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+accepted_path = "accepted/runtime-catalog.shared.runtime-source.asset.os_c.bin"
+accepted_sha256 = "6255d15a64e7c9c3aae725187b372774f813e195391d4a333c2b9717c6e62e3a"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0716"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_apple_preferred_languages"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0716.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0716.bin"
+accepted_sha256 = "85b1f92352aaf739cd0fd2706f044dbc7e561f6cd34602bda06f9ea9b132fb14"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0717"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_apple_process_thread_count"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0717.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0717.bin"
+accepted_sha256 = "4a8265a4108ca5d5dc9c363a7c734eee00babca99588a7a976261dd8feb3e44c"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0718"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_fopen_utf8"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0718.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0718.bin"
+accepted_sha256 = "16fe7b1f72e58cd0b6edd90c0ba075cc0cc3d4944d58f68c7b162753083b233e"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0719"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_linux_process_thread_count"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0719.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0719.bin"
+accepted_sha256 = "d6fba195950a4c7afd3072c319f49ccdd40807fb46605a7b02a82923e101a5b3"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0720"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_os_current_directory"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0720.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0720.bin"
+accepted_sha256 = "a79d3e06e90dded8aedfc2574a5863a41c55c298042d8ab288e3dc8ba16a55b4"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0721"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_os_pid"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0721.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0721.bin"
+accepted_sha256 = "736d42c4260e36c53336bb33d9fe459772377e3c944dc89fa8a59a7b0ca557c0"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0722"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_os_program_name"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0722.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0722.bin"
+accepted_sha256 = "ee947ea42bebe162ad2754bb0c408b6eb7ea7b2519376972a4c47f18943ec600"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0723"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_os_set_env"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0723.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0723.bin"
+accepted_sha256 = "c9ab330d43b2b874d2d7de295daa7465f2a5f46899b73d640ca0586a77032a36"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0724"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_os_set_umask"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0724.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0724.bin"
+accepted_sha256 = "74607b15c554e1021df23316e7ca0ae7075d6ed348f878346ad5f9877fb97e7e"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0725"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_os_unset_env"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0725.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0725.bin"
+accepted_sha256 = "9022adf5220673c3dba681328204cafcf1388ae9b4e1104f1a6c3960a76fcbfe"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0726"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_describe_stream"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0726.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0726.bin"
+accepted_sha256 = "ea9e32d12e87b4450adaa1bd729a018ddcbd5e534fd169a8c6f276bcd8244a60"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0727"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_descriptor_cloexec"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0727.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0727.bin"
+accepted_sha256 = "08829041fb0f83895bc147eb6813b0aeb1d61ce142b477d04b3ca94169886e0b"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0728"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_descriptor_limit_bound"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0728.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0728.bin"
+accepted_sha256 = "ca7be63ed992fdfb3f1e7ed3b1308d7fea367dafb103398f4dc835a965fa96fe"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0729"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_descriptor_nonblocking"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0729.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0729.bin"
+accepted_sha256 = "f70f7664712d2829b2c7e1a411dc10faf12ea7057397c8a355a68bf45e8d59ba"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0730"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_dir_fdopen"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0730.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0730.bin"
+accepted_sha256 = "516a3fff07f2e3c7aeaa192613fa4f7bacb0348ee07468325e232d79261304a3"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0731"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_dir_open"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0731.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0731.bin"
+accepted_sha256 = "57485e036c2956eb109175230fa5fe7580473650f2122e89303631f52509e0ce"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0732"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_disable_core_dumps"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0732.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0732.bin"
+accepted_sha256 = "9b93db007c5a35e9dcdccc8490998739de892e50085cbec1614b5bdc3376d7d6"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0733"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_environ"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0733.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0733.bin"
+accepted_sha256 = "87d956d28ec6c27d8140f05c7a890ecd2331830db229cbc52a50e697a12d6c37"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0734"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_euid"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0734.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0734.bin"
+accepted_sha256 = "7f461f4076f122264430f4495e3eb8e76d3b4195e9c1285890710bb611bbe3b4"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0735"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_exit_code"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0735.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0735.bin"
+accepted_sha256 = "e4b66566f71f14698fbbaed1715457fbed9671e961090b57b9a054b9c3ea0acf"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0736"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_fill_snapshot_fields"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0736.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0736.bin"
+accepted_sha256 = "1eb33c5a94a38923ca2b166ee43e437f81d641dc7a57e3c09b0ea86d9aa9b519"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0737"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_flock"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0737.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0737.bin"
+accepted_sha256 = "ad5e46c3107f9c8f1d40ecc342980d65037455cdac54f91830044dce9f9dd24e"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0738"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_hostname"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0738.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0738.bin"
+accepted_sha256 = "3f8bc62e3fd784e064c0f4554eddd1bf8fc4783d74911055d0fcb8906889ab4e"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0739"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_monotonic_seed"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0739.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0739.bin"
+accepted_sha256 = "84fb1e529f321a131d82ab11afffc4ebbadc72af23e06fd28ee74adc58792703"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0740"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_online_cpus"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0740.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0740.bin"
+accepted_sha256 = "2752181e5cea81c7d7a798846cb3b748392f4182cabb556cb7564be0d179a0de"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0741"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_path_exists"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0741.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0741.bin"
+accepted_sha256 = "177ba6ce88ef01c4592bf8efb8151fabdd2281f9cb547f31aa447da8f3a995e2"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0742"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_poll"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0742.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0742.bin"
+accepted_sha256 = "9d1124ca1ee6f234cc7c761b184e9aabf9765703c635db175de2796115a5a604"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0743"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_protected_stage_source"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0743.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0743.bin"
+accepted_sha256 = "94051aaf0738ca9c4ddfe02ee1b5314b5fa51b992fe23125b0210f76273e8a52"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0744"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_remove_empty_dir_at"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0744.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0744.bin"
+accepted_sha256 = "5b926cc7ccaa720cf00e2ac4b66c4331a842aaf3a334bc967a0ec8604d74049d"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0745"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_search_access_flag"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0745.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0745.bin"
+accepted_sha256 = "06a81492f6e9d2adcfcecb0b5a0d5b21f95d81ae404bf0c33dda5e203efd1a55"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0746"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_send_nosigpipe"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0746.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0746.bin"
+accepted_sha256 = "2df158b90d03163456dd60443fc23b4bee9a37c571ba0793353641145285738e"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0747"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_snapshot_from_stat"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0747.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0747.bin"
+accepted_sha256 = "fb7d5748c2f2662d9ce7bb9793d1e3ca882917591d3a637850e456d7244746e2"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0748"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_stat_is_dir"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0748.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0748.bin"
+accepted_sha256 = "32a89670d2c1363a6cfc1c6f7ffa3e2506c0bfb5b53444165a2251ee904cb8f7"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0749"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_stat_is_link"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0749.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0749.bin"
+accepted_sha256 = "bb16d3d311ab5955c108029b9225ae0a927db65cd9b813b3d75ffde0857acc8b"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0750"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_stat_is_reg"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0750.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0750.bin"
+accepted_sha256 = "cb35622c163ef10eff9d60aac185a244dd7bc868e5eec14990128403fd9b536e"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0751"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_stat_mode"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0751.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0751.bin"
+accepted_sha256 = "99ad8d70321b9c5678164199f70b0550ec5dded723bde2f729385b4d02cf0d40"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0752"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_stat_mode_perm"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0752.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0752.bin"
+accepted_sha256 = "72baa596d68970792a99d940da31d98dead7e9eb8e3626a6ac2cea762465aa64"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0753"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_stat_nlink"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0753.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0753.bin"
+accepted_sha256 = "da1c28dcec6744f0820429dd5db3a1bbf5cbda38ef79fb3a41a4dd8fd1077db9"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0754"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_stat_pair"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0754.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0754.bin"
+accepted_sha256 = "19e2550578922d4b5f86e407e4c2dd847df73bebcba819b2b92d1a4760b1cbd7"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0755"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_stat_same_identity"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0755.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0755.bin"
+accepted_sha256 = "8c83ee0f5d8ed2395aa3e6586279b9a3bf1147abf9eb42bf95933e56c1d88e81"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0756"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_stat_size"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0756.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0756.bin"
+accepted_sha256 = "978f62c07c602b28e632fc32a95956b39fa42fab500f474830f6ad99d89e328a"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0757"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_stat_uid"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0757.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0757.bin"
+accepted_sha256 = "928ccdd0535d384edbdd1864d5004a631d2c257722e7f8f1255258f43df02604"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0758"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_suppress_sigpipe"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0758.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0758.bin"
+accepted_sha256 = "f134e408aa574d5b063713985adf2549a038e512a95b70bb1339c0f41478bc7a"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0759"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_terminating_signal"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0759.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0759.bin"
+accepted_sha256 = "8d806ee60577584567ac82f232f78b7a8dbeb28b6e2a0698ccf1d41d5ea5a010"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0760"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_uid"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0760.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0760.bin"
+accepted_sha256 = "9f004ecf2c74be22bb775740048e7dfedcad3db6e564293e461a293818fae69b"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0761"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_wait4"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0761.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0761.bin"
+accepted_sha256 = "43c4afe2324ddc79f4363e4eebbd19712b7388985a7cfd6eee97a07ddf7cedf1"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0762"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_posix_write_no_sigpipe"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0762.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0762.bin"
+accepted_sha256 = "c0f33526850d2feb22062469cbc7dc6d1f636b8137f7bb5c6aa9946f8da5a867"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0763"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_trash_move"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0763.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0763.bin"
+accepted_sha256 = "54f091964a8d5c224c43cccdcbfa6f2ed9147bdf2f38637042cfd7d86cd0f186"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0764"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_bg_kill_and_reap"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0764.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0764.bin"
+accepted_sha256 = "23f8ec50c44883e59daeef9759dc1f868873f8566ed041dda4011b118683c869"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0765"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_bg_reap"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0765.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0765.bin"
+accepted_sha256 = "044211370e383965329be392dfa01cc185f76aa908680fbfd3de95c6296388f9"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0766"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_bg_signal"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0766.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0766.bin"
+accepted_sha256 = "50d331ed5e760c40fe865dfc00d1d4c14d55bd715a580e44ad00a4598f0584e0"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0767"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_bg_start"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0767.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0767.bin"
+accepted_sha256 = "52d976b9f467cc4d0ad2212b65aedb96ba7d19123fbb756ff4c118310c918b04"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0768"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_describe_stream"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0768.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0768.bin"
+accepted_sha256 = "9a5e6f7d924d3819e914649d7d7a60e5c0895fc5692273ec70feffa1b19d7160"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0769"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_find_executable"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0769.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0769.bin"
+accepted_sha256 = "bd4c372e7eeb2ac11d482491198461f4a61a7c6d7b0745bcd7fe287cae7681cc"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0770"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_check_private"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0770.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0770.bin"
+accepted_sha256 = "56a5afa2cfa6e2179095851489a0c9e1dd504c605fc434d9ce9ad07d18587e9c"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0771"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_chmod_path"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0771.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0771.bin"
+accepted_sha256 = "d6e0a33094b35a578151909a66e6ff1bb04db170749fe0892537c47f42baacc8"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0772"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_close"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0772.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0772.bin"
+accepted_sha256 = "5d5a5f7f26e7d6679759c1c1c6772cfdcec5f8e5759cc866d39caf2aa17ec012"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0773"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_create_symlink"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0773.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0773.bin"
+accepted_sha256 = "dfedecb1558b944a2bf73712885824292948abc8324181c390e95ad780e6fff9"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0774"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_delete"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0774.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0774.bin"
+accepted_sha256 = "16d391126123b0b8b729345bceb4053543e772eb3423b9e8e83459008f1b84e9"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0775"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_describe_handle"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0775.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0775.bin"
+accepted_sha256 = "1b4b7d5131d56b06bc19055176290f9627f437c5d862ccb1bfab7ed7694a8ec1"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0776"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_directory_close"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0776.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0776.bin"
+accepted_sha256 = "705e0abb329be0aa931736fcf4096f2698cba19fbd5290e0c245cde18a956d63"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0777"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_directory_next"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0777.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0777.bin"
+accepted_sha256 = "3c51aad03e864e19ece572de52648067e90f58e26ba14bca4d972cb90765aa0d"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0778"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_directory_open"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0778.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0778.bin"
+accepted_sha256 = "65b555d21c3c6889e1d482dc965d6c361172c9e3d5137537b8d6180b15087a52"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0779"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_duplicate"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0779.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0779.bin"
+accepted_sha256 = "4ced9dabd28e093a78fe37c9276f24c4741e2c225e3a8091b0804e8fd2b2237e"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0780"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_flush"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0780.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0780.bin"
+accepted_sha256 = "f51a3ced0e8494ba28a49afdd5574870505eb22314fe0b6b8a133eb32e649822"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0781"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_flush_directory"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0781.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0781.bin"
+accepted_sha256 = "7d21006e1b3ae3113c3daff75a4ac738ae054312c440ab2df23dbbcb13695ea2"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0782"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_free"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0782.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0782.bin"
+accepted_sha256 = "a73a38f460742f1a0e37640d3bae0eb6c57515c1d37efaeffae480c6d77ef3ed"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0783"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_full_path"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0783.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0783.bin"
+accepted_sha256 = "c054f097c9825ccfdb2031f48a4209044adc4f3e24fb797ee3c153003f07e1f2"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0784"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_known_folder"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0784.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0784.bin"
+accepted_sha256 = "85df1186c59b834b8e7c1ff778e6995ce0bb8259de73b529ede36c457611dfd7"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0785"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_lock"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0785.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0785.bin"
+accepted_sha256 = "9f55a3a28a7fd117d481b3bea0940d7e00ca31dec2e1e303797dac0db01c2556"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0786"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_message"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0786.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0786.bin"
+accepted_sha256 = "853be40dc07556330c7b37c308a2295f18877380c75e5aa6e45918ea2eda9379"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0787"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_mkdir_path"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0787.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0787.bin"
+accepted_sha256 = "fb34f2ed11500be1d913c05f73614bf2417a82a282fe95a45e9c7029339afdb0"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0788"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_open_at"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0788.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0788.bin"
+accepted_sha256 = "4c2b0e1e2f10cf4e838f1a50643d6587eb32e37a75dc91955d3339e9a0f30c92"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0789"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_open_barrier"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0789.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0789.bin"
+accepted_sha256 = "6f79c0ef0c5b5d07d0ade1575590df8a5296586e2f4492657f1e560e19bfdd07"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0790"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_open_path"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0790.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0790.bin"
+accepted_sha256 = "c23cb605496ffea7c194a8c2013ed518ca4d58326384779ffe3cbd37e52971dc"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0791"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_open_root"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0791.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0791.bin"
+accepted_sha256 = "67a5f934b5cb4d75bc3e989a5920f8ef882cedd7c9265f1986944a1204247cde"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0792"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_open_stage_at"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0792.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0792.bin"
+accepted_sha256 = "5a4214a3930fec37f71a9e2793ee00bdb5e3d4e636b4d29ffe87ae011e80861f"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0793"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_private_descriptor"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0793.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0793.bin"
+accepted_sha256 = "dff22767cb2ca2a7bdfc4eb408d85c67e1309928f466d89c70deff5ab9bb3ddd"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0794"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_process_id"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0794.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0794.bin"
+accepted_sha256 = "01203dc0c89667ff9b57bba06e6c1dc5110719c7844216b1e54ff0ffd6a45a3b"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0795"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_read_at"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0795.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0795.bin"
+accepted_sha256 = "7b17f0002c7a71aa49535fab0179c88df238743eab834195701100818c5c29a3"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0796"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_read_link"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0796.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0796.bin"
+accepted_sha256 = "adf6475a3b81e43525ee3fcda96467ad470aa6c662d78db624d5184f7472a003"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0797"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_real_path_dup"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0797.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0797.bin"
+accepted_sha256 = "806a9a61c0762c0ae3d95ae4ab3f866bea20a6621266b22591efed802478d680"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0798"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_remove_recursive_path"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0798.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0798.bin"
+accepted_sha256 = "83829415c78b906bb5bd51bd06a4985f0ab9fe3b62e9ce9c630371e9a5250054"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0799"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_rename_at"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0799.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0799.bin"
+accepted_sha256 = "9731fa8dd15f2cea0be41343b642e53772b0f0bf9392d0b08def77afd951b971"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0800"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_rename_path"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0800.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0800.bin"
+accepted_sha256 = "5c3c212e78a9b1591a8e7a14968ee3faf85d1e3589073d94a006daec75fe8f00"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0801"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_reserve_temporary_directory"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0801.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0801.bin"
+accepted_sha256 = "ea8fe2e658fe3c505d32b2239e589009eba196f81c8de97eaeff6419f1d58964"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0802"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_root_length"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0802.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0802.bin"
+accepted_sha256 = "87089f69b747bdd41eae92c0a995dae48d3accabc6ee313db64948379f6a3b08"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0803"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_same_name"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0803.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0803.bin"
+accepted_sha256 = "17e74ecac60f6fe7c3917d7d7b2636c606a79001371e1ce06e8d91a9cefa96da"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0804"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_stat_pair"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0804.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0804.bin"
+accepted_sha256 = "376f04392b66f28395a58b8d2eaebf435d3d68b354808d2bfe8085b6f15d5b8e"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0805"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_temporary_root"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0805.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0805.bin"
+accepted_sha256 = "877d5aa17c07cb93c2de57f6365670d8aa68ab758b7cc990b6a29e19514991bb"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0806"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_ticks"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0806.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0806.bin"
+accepted_sha256 = "fe7d48df4bdd42185c995f878d5c99b451095b7548988a18fd56e16cb946977d"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0807"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_unlink_path"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0807.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0807.bin"
+accepted_sha256 = "431201b9d3100cc0ea94f8546e38031247b76b2e1c6745f0f97a30f790f30c49"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0808"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_unlock"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0808.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0808.bin"
+accepted_sha256 = "7b158e5e56d5bcf8eceefcfbddc48a9fd0b6e1becfcebf9adc71085fc72fa77e"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0809"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_valid_component"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0809.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0809.bin"
+accepted_sha256 = "6da4c6b86fa35d99da04785a1034d0690b8b83b95c013b6971e2d31fa49d3aec"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0810"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_write_all"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0810.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0810.bin"
+accepted_sha256 = "91bf4c53ef6713657e5ccd86689474e3701350e124b39531bb708744428539ed"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0811"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_fs_write_temp_and_replace"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0811.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0811.bin"
+accepted_sha256 = "7afdb87c70cfa0741536df635b44b32b21d4a89c518eb9ca8362febf41a02cc0"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0812"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_hostname"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0812.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0812.bin"
+accepted_sha256 = "c37b65727ed37c4bdeaf423bc8b406d474308a78b7ae9ab661dbdac2590b55b9"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0813"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_path_exists"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0813.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0813.bin"
+accepted_sha256 = "78777b738007bcd1c23a7efca7197a3702506800b568bc51529a4c8d502e5f02"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0814"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_pipe_close_input"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0814.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0814.bin"
+accepted_sha256 = "96f699e89bb0f7e3c9e99a550fc74bedd30c2dc472fff88c0b4dbfbe37783ca7"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0815"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_pipe_copy_read_bytes"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0815.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0815.bin"
+accepted_sha256 = "1b72fb28f24461b6edf86225612fd7fa6db9786b83481afb447ad5b3ca5d1d54"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0816"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_pipe_kill"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0816.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0816.bin"
+accepted_sha256 = "4a80e351d150e3c92569f0f6a3ac72fb7729ce407d33f7248b43a2eed1a30c15"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0817"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_pipe_open"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0817.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0817.bin"
+accepted_sha256 = "4ebb16060493e205b5e59c7f93cab749fb5881d4241999c05312c723ab9a10c2"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0818"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_pipe_pid"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0818.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0818.bin"
+accepted_sha256 = "65ef58323bf2e1d7e7e08a722f4364dd2374e413b69598a1545bf283292a2b69"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0819"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_pipe_read"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0819.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0819.bin"
+accepted_sha256 = "116d90001c1d9d68b5e064b6877cecf871e6b7736a8a8fcfd355962b869faa61"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0820"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_pipe_release"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0820.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0820.bin"
+accepted_sha256 = "139e23e8063273880a4bb858d027ff3c6be1e474ef8d7ecba3045d5b25c1c6e9"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0821"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_pipe_wait"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0821.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0821.bin"
+accepted_sha256 = "1ea2ca6d48e62c66c9e5bb4ad9b388653566d908b1b49438a8355df7a1129d90"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0822"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_pipe_write"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0822.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0822.bin"
+accepted_sha256 = "622956713f4093f1e74ac325a1aab302efc94dc89e10fe78dc59abcb3b6782f5"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0823"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_win_preferred_languages"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0823.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0823.bin"
+accepted_sha256 = "035a9f3186f0021a46ed20570a149da0687ee189a39e5ad8db01120b279c8476"
+reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]

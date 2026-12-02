@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":691,"category":"os","dependencies":[],"headers":["errno.h","stdlib.h","unistd.h"],"name":"__btrc_os_current_directory","provided_objects":[],"provided_types":[],"python_order":691,"realtime_effect":"io","source_sha256":"94a20d7b60d4c9a474368507f3234159ee65a349d51c7ce55a200004528123ff","source_size":561,"source_visible":true}

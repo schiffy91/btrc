@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":716,"category":"os","dependencies":[],"headers":[],"name":"__btrc_win_fs_open_at","provided_objects":[],"provided_types":[],"python_order":716,"realtime_effect":"io","source_sha256":"06b22bdb001ebadace2acd8cc23a9811b35bede557f82993c568e9ce7435371e","source_size":136,"source_visible":true}

@@ -1,3 +1,4 @@
+// BTRC_TEST_REQUIRES: gpu
 /* GPUMappedBuffer (docs/design/gpu-native.md, 6.3 and 9.2): a byte range of
  * a file becomes a read-only GPU buffer, shared without a copy where the
  * device has GPU_FEATURE_HOST_NO_COPY (Apple silicon) and uploaded once

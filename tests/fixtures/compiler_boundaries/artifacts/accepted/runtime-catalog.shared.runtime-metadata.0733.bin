@@ -1,0 +1,1 @@
+{"asset":"process.c","btrc_order":658,"category":"process","dependencies":[],"headers":["stddef.h"],"name":"__btrc_posix_environ","provided_objects":[],"provided_types":[],"python_order":658,"realtime_effect":"safe","source_sha256":"df5f96672d64444153756e30e629b8673525965dfc42c0ae8a32713f9e952412","source_size":141,"source_visible":true}

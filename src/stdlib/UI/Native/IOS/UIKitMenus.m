@@ -80,14 +80,16 @@ static UIMenu *makeMenu(BtrcShimMenu *tree, NSString *title, int parent, int *cu
         if (row->kind == BTRC_MENU_SEPARATOR) {
             divided = YES; appendSection(children, section); continue;
         }
-        NSString *name = [NSString stringWithUTF8String:row->title] ?: @"";
+        NSString *rawTitle = [NSString stringWithUTF8String:row->title];
+        NSString *name = rawTitle != nil ? rawTitle : @"";
         int session = tree->token, action = row->id;
         if (row->kind == BTRC_MENU_SUBMENU) {
             int index = *cursor;
             UIMenu *submenu = makeMenu(tree, name, index, cursor);
             if (row->enabled) { [section addObject:submenu]; continue; }
         }
-        NSString *key = keyInput([NSString stringWithUTF8String:row->key] ?: @"");
+        NSString *rawKey = [NSString stringWithUTF8String:row->key];
+        NSString *key = keyInput(rawKey != nil ? rawKey : @"");
         if (tree->bar && key) {
             UIKeyCommand *command = [UIKeyCommand commandWithTitle:name image:nil action:@selector(btrcChooseMenuCommand:)
                 input:key modifierFlags:modifierFlags(row->modifiers) propertyList:@[@(session), @(action)]];

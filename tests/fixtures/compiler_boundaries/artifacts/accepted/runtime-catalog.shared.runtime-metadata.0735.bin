@@ -1,0 +1,1 @@
+{"asset":"process.c","btrc_order":659,"category":"process","dependencies":[],"headers":["sys/wait.h"],"name":"__btrc_posix_exit_code","provided_objects":[],"provided_types":[],"python_order":659,"realtime_effect":"safe","source_sha256":"a4566bbee48789b47642d13acf79b8c46fd6f727b03995ee13e10961a1708394","source_size":245,"source_visible":true}

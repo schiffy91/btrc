@@ -369,3 +369,177 @@ static int __btrc_terminal_adopt_foreground(int descriptor, pid_t group) {
     return result;
 }
 /* btrc-runtime-helper:end __btrc_terminal_adopt_foreground */
+/* btrc-runtime-helper:begin __btrc_linux_process_thread_count */
+static int __btrc_linux_process_thread_count(void) {
+#if defined(__linux__) || defined(__ANDROID__)
+    DIR* tasks = opendir("/proc/self/task");
+    if (tasks == NULL) return -1;
+    int count = 0;
+    errno = 0;
+    struct dirent* entry = readdir(tasks);
+    while (entry != NULL) {
+        if (entry->d_name[0] != '.') count = count + 1;
+        errno = 0;
+        entry = readdir(tasks);
+    }
+    int read_error = errno;
+    closedir(tasks);
+    return read_error == 0 ? count : -1;
+#else
+    return -1;
+#endif
+}
+/* btrc-runtime-helper:end __btrc_linux_process_thread_count */
+/* btrc-runtime-helper:begin __btrc_apple_process_thread_count */
+#if defined(__APPLE__)
+#include <libproc.h>
+#include <sys/proc_info.h>
+#endif
+static int __btrc_apple_process_thread_count(void) {
+#if defined(__APPLE__)
+    struct proc_taskinfo info;
+    int size = (int)sizeof(struct proc_taskinfo);
+    if ((int)proc_pidinfo(getpid(), (int)PROC_PIDTASKINFO, 0ULL, &info, size) != size)
+        return -1;
+    return (int)info.pti_threadnum;
+#else
+    return -1;
+#endif
+}
+/* btrc-runtime-helper:end __btrc_apple_process_thread_count */
+/* btrc-runtime-helper:begin __btrc_posix_send_nosigpipe */
+static ssize_t __btrc_posix_send_nosigpipe(int descriptor, const void* data, size_t count) {
+#if defined(_WIN32)
+    (void)descriptor; (void)data; (void)count;
+    errno = ENOSYS;
+    return (ssize_t)-1;
+#elif defined(MSG_NOSIGNAL)
+    return send(descriptor, data, count, MSG_NOSIGNAL);
+#else
+    return send(descriptor, data, count, 0);
+#endif
+}
+/* btrc-runtime-helper:end __btrc_posix_send_nosigpipe */
+/* btrc-runtime-helper:begin __btrc_posix_descriptor_limit_bound */
+static int __btrc_posix_descriptor_limit_bound(void) {
+#if defined(_WIN32)
+    return -1;
+#else
+    struct rlimit limit;
+    if (getrlimit(RLIMIT_NOFILE, &limit) != 0) return -1;
+    if (limit.rlim_max == RLIM_INFINITY || limit.rlim_max > (rlim_t)1048576) return 1048576;
+    if (limit.rlim_max < (rlim_t)3) return 3;
+    return (int)limit.rlim_max;
+#endif
+}
+/* btrc-runtime-helper:end __btrc_posix_descriptor_limit_bound */
+/* btrc-runtime-helper:begin __btrc_posix_environ */
+static char** __btrc_posix_environ(void) {
+#if defined(_WIN32)
+    return NULL;
+#else
+    extern char** environ;
+    return environ;
+#endif
+}
+/* btrc-runtime-helper:end __btrc_posix_environ */
+/* btrc-runtime-helper:begin __btrc_posix_exit_code */
+static int __btrc_posix_exit_code(int raw) {
+#if defined(_WIN32)
+    return raw;
+#else
+    if (raw == -1) return 127;
+    if (WIFEXITED(raw)) return WEXITSTATUS(raw);
+    if (WIFSIGNALED(raw)) return 128 + WTERMSIG(raw);
+    return raw;
+#endif
+}
+/* btrc-runtime-helper:end __btrc_posix_exit_code */
+/* btrc-runtime-helper:begin __btrc_posix_terminating_signal */
+static int __btrc_posix_terminating_signal(int raw) {
+#if defined(_WIN32)
+    (void)raw;
+    return 0;
+#else
+    if (raw == -1 || !WIFSIGNALED(raw)) return 0;
+    return WTERMSIG(raw);
+#endif
+}
+/* btrc-runtime-helper:end __btrc_posix_terminating_signal */
+/* btrc-runtime-helper:begin __btrc_posix_suppress_sigpipe */
+static void __btrc_posix_suppress_sigpipe(int descriptor) {
+#if defined(__APPLE__)
+    if (descriptor >= 0) fcntl(descriptor, F_SETNOSIGPIPE, 1);
+#else
+    (void)descriptor;
+#endif
+}
+/* btrc-runtime-helper:end __btrc_posix_suppress_sigpipe */
+/* btrc-runtime-helper:begin __btrc_posix_write_no_sigpipe */
+static ssize_t __btrc_posix_write_no_sigpipe(int descriptor, const char* data, size_t count) {
+#if defined(_WIN32)
+    (void)descriptor; (void)data; (void)count;
+    errno = ENOSYS;
+    return (ssize_t)-1;
+#elif defined(__APPLE__)
+    return write(descriptor, data, count);
+#else
+    int pipe_signal = (int)SIGPIPE;
+    sigset_t pipe_mask;
+    sigset_t previous_mask;
+    sigset_t pending_before;
+    sigemptyset(&pipe_mask);
+    sigaddset(&pipe_mask, pipe_signal);
+    int was_pending = 0;
+    if (sigpending(&pending_before) == 0) {
+        was_pending = sigismember(&pending_before, pipe_signal) == 1 ? 1 : 0;
+    }
+    int masked = pthread_sigmask(SIG_BLOCK, &pipe_mask, &previous_mask) == 0 ? 1 : 0;
+    ssize_t written = write(descriptor, data, count);
+    int saved_errno = errno;
+    if (written < (ssize_t)0 && saved_errno == EPIPE && !was_pending) {
+        sigset_t pending_after;
+        if (sigpending(&pending_after) == 0 && sigismember(&pending_after, pipe_signal) == 1) {
+            int consumed = 0;
+            sigwait(&pipe_mask, &consumed);
+        }
+    }
+    if (masked) {
+        pthread_sigmask(SIG_SETMASK, &previous_mask, NULL);
+    }
+    errno = saved_errno;
+    return written;
+#endif
+}
+/* btrc-runtime-helper:end __btrc_posix_write_no_sigpipe */
+/* btrc-runtime-helper:begin __btrc_posix_poll */
+static int __btrc_posix_poll(struct pollfd* fds, nfds_t count, int timeout_ms) {
+#if defined(_WIN32)
+    (void)fds; (void)count; (void)timeout_ms;
+    errno = ENOSYS;
+    return -1;
+#else
+    return poll(fds, count, timeout_ms);
+#endif
+}
+/* btrc-runtime-helper:end __btrc_posix_poll */
+/* btrc-runtime-helper:begin __btrc_posix_wait4 */
+static pid_t __btrc_posix_wait4(pid_t pid, int* status, int options, struct rusage* usage) {
+#if defined(_WIN32)
+    (void)pid; (void)status; (void)options; (void)usage;
+    errno = ENOSYS;
+    return (pid_t)-1;
+#else
+    return wait4(pid, status, options, usage);
+#endif
+}
+/* btrc-runtime-helper:end __btrc_posix_wait4 */
+/* btrc-runtime-helper:begin __btrc_posix_online_cpus */
+static long __btrc_posix_online_cpus(void) {
+#if defined(_WIN32)
+    return 1L;
+#else
+    return sysconf(_SC_NPROCESSORS_ONLN);
+#endif
+}
+/* btrc-runtime-helper:end __btrc_posix_online_cpus */

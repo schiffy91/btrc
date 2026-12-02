@@ -8,7 +8,7 @@ class LocaleProvider {
 	class Vector<string> preferredLanguages() {
 		Vector<string> result = [];
 		char buf[4096];
-		size_t n = btrcWinPreferredLanguages(buf, sizeof(buf));
+		size_t n = __btrc_win_preferred_languages(buf, sizeof(buf));
 		if (n == (size_t)0) { return result; }
 		Vector<string> lines = Strings.split(Strings.copy(buf), "\n");
 		for (int i = 0; i < lines.length; i++) {

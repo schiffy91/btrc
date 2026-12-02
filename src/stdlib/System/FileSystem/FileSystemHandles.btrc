@@ -32,6 +32,7 @@ import Library.Core.Bytes;
 import Library.Core.Text.Strings;
 import Library.System.FileSystem.FileSystemTypes;
 import Library.System.FileSystem.IO;
+import Library.System.Platform;
 
 /// A flushed replacement that stays at a temporary name until publication.
 class StagedFile {
@@ -719,6 +720,13 @@ class ExactFileSnapshot {
 		if (!current.sameVersion(expected)) {
 			return FileSystemError.changed(operation, path);
 		}
+		FileSnapshotResult named = FileHandle.inspectExact(path);
+		if (!named.ok()) {
+			return named.error().asChange(operation, path);
+		}
+		if (!expected.sameVersion(named.value())) {
+			return FileSystemError.changed(operation, path);
+		}
 		return null;
 	}
 }
@@ -1281,7 +1289,7 @@ class PrivateDirectory {
 	/// @returns the directory, whose path is this one's joined with `name`, or the
 	/// error as for `openAbsoluteLeaf`; `FS_CLOSED` after `close`
 	public PrivateDirectoryOpen openChildDirectory(string name) {
-		string childPath = self._path.endsWith("/") || self._path.endsWith("\\") ? self._path + (name == null ? "" : name) : self._path + "/" + (name == null ? "" : name);
+		string childPath = self._path.endsWith("/") || self._path.endsWith("\\") ? self._path + (name == null ? "" : name) : self._path + Platform.pathSeparator() + (name == null ? "" : name);
 		if (!self.isOpen()) {
 			return PrivateDirectoryOpen.Err(FileSystemError.closed("open private directory", childPath));
 		}

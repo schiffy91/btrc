@@ -11,12 +11,12 @@ class IOHostProvider {
 		return false;
 	}
 
-	class bool pathExists(string path) { return btrcWinPathExists(path) != 0; }
+	class bool pathExists(string path) { return __btrc_win_path_exists(path) != 0; }
 
-	class FILE* openStream(string path, string mode) { return path == null || mode == null ? NULL : btrcWinOpenStream(path, mode); }
+	class FILE* openStream(string path, string mode) { return path == null || mode == null ? NULL : __btrc_fopen_utf8(path, mode); }
 
 	class int describeStream(FILE* handle, long long* fields) {
-		int status = btrcWinDescribeStream(handle, fields);
+		int status = __btrc_win_describe_stream(handle, fields);
 		if (status != 0) { return status; }
 		if (fields[12] != 0LL) { return -2; }
 		return 0;

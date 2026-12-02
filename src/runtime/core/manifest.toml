@@ -6778,3 +6778,1084 @@ headers = ["stdint.h"]
 source_visible = false
 realtime_effect = "safe"
 order = { python = 650, btrc = 650 }
+
+[[helpers]]
+name = "__btrc_linux_process_thread_count"
+category = "process"
+asset = "process.c"
+dependencies = []
+headers = ["dirent.h", "errno.h", "stddef.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 654, btrc = 654 }
+
+[[helpers]]
+name = "__btrc_apple_process_thread_count"
+category = "process"
+asset = "process.c"
+dependencies = []
+headers = ["unistd.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 655, btrc = 655 }
+
+[[helpers]]
+name = "__btrc_posix_send_nosigpipe"
+category = "process"
+asset = "process.c"
+dependencies = []
+headers = ["errno.h", "stddef.h", "sys/socket.h", "sys/types.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 656, btrc = 656 }
+
+[[helpers]]
+name = "__btrc_posix_descriptor_limit_bound"
+category = "process"
+asset = "process.c"
+dependencies = []
+headers = ["sys/resource.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 657, btrc = 657 }
+
+[[helpers]]
+name = "__btrc_posix_environ"
+category = "process"
+asset = "process.c"
+dependencies = []
+headers = ["stddef.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 658, btrc = 658 }
+
+[[helpers]]
+name = "__btrc_posix_exit_code"
+category = "process"
+asset = "process.c"
+dependencies = []
+headers = ["sys/wait.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 659, btrc = 659 }
+
+[[helpers]]
+name = "__btrc_posix_terminating_signal"
+category = "process"
+asset = "process.c"
+dependencies = []
+headers = ["sys/wait.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 660, btrc = 660 }
+
+[[helpers]]
+name = "__btrc_posix_suppress_sigpipe"
+category = "process"
+asset = "process.c"
+dependencies = []
+headers = ["fcntl.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 661, btrc = 661 }
+
+[[helpers]]
+name = "__btrc_posix_write_no_sigpipe"
+category = "process"
+asset = "process.c"
+dependencies = []
+headers = ["errno.h", "signal.h", "stddef.h", "unistd.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 662, btrc = 662 }
+
+[[helpers]]
+name = "__btrc_fopen_utf8"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["stdio.h", "stdlib.h", "wchar.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 663, btrc = 663 }
+
+[[helpers]]
+name = "__btrc_trash_move"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["stdlib.h", "string.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 664, btrc = 664 }
+
+[[helpers]]
+name = "__btrc_posix_descriptor_cloexec"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["fcntl.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 665, btrc = 665 }
+
+[[helpers]]
+name = "__btrc_posix_descriptor_nonblocking"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["fcntl.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 666, btrc = 666 }
+
+[[helpers]]
+name = "__btrc_posix_path_exists"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["stddef.h", "sys/stat.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 667, btrc = 667 }
+
+[[helpers]]
+name = "__btrc_posix_fill_snapshot_fields"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["sys/stat.h", "time.h"]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 668, btrc = 668 }
+
+[[helpers]]
+name = "__btrc_posix_describe_stream"
+category = "os"
+asset = "os.c"
+dependencies = ["__btrc_posix_fill_snapshot_fields"]
+headers = ["errno.h", "stdio.h", "sys/stat.h", "unistd.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 669, btrc = 669 }
+
+[[helpers]]
+name = "__btrc_posix_protected_stage_source"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["stddef.h", "sys/stat.h", "unistd.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 670, btrc = 670 }
+
+[[helpers]]
+name = "__btrc_posix_monotonic_seed"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["time.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 671, btrc = 671 }
+
+[[helpers]]
+name = "__btrc_posix_search_access_flag"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["fcntl.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 672, btrc = 672 }
+
+[[helpers]]
+name = "__btrc_posix_snapshot_from_stat"
+category = "os"
+asset = "os.c"
+dependencies = ["__btrc_posix_fill_snapshot_fields"]
+headers = ["sys/stat.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 673, btrc = 673 }
+
+[[helpers]]
+name = "__btrc_posix_stat_pair"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["errno.h", "sys/stat.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 674, btrc = 674 }
+
+[[helpers]]
+name = "__btrc_posix_stat_is_link"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["sys/stat.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 675, btrc = 675 }
+
+[[helpers]]
+name = "__btrc_posix_stat_is_reg"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["sys/stat.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 676, btrc = 676 }
+
+[[helpers]]
+name = "__btrc_posix_stat_is_dir"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["sys/stat.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 677, btrc = 677 }
+
+[[helpers]]
+name = "__btrc_posix_stat_mode_perm"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["sys/stat.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 678, btrc = 678 }
+
+[[helpers]]
+name = "__btrc_posix_stat_mode"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["sys/stat.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 679, btrc = 679 }
+
+[[helpers]]
+name = "__btrc_posix_stat_uid"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["sys/stat.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 680, btrc = 680 }
+
+[[helpers]]
+name = "__btrc_posix_stat_size"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["sys/stat.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 681, btrc = 681 }
+
+[[helpers]]
+name = "__btrc_posix_stat_nlink"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["sys/stat.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 682, btrc = 682 }
+
+[[helpers]]
+name = "__btrc_posix_stat_same_identity"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["sys/stat.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 683, btrc = 683 }
+
+[[helpers]]
+name = "__btrc_posix_remove_empty_dir_at"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["errno.h", "fcntl.h", "unistd.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 684, btrc = 684 }
+
+[[helpers]]
+name = "__btrc_os_pid"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["unistd.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 685, btrc = 685 }
+
+[[helpers]]
+name = "__btrc_posix_uid"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["unistd.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 686, btrc = 686 }
+
+[[helpers]]
+name = "__btrc_posix_euid"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["unistd.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 687, btrc = 687 }
+
+[[helpers]]
+name = "__btrc_os_set_umask"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["sys/stat.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 688, btrc = 688 }
+
+[[helpers]]
+name = "__btrc_posix_disable_core_dumps"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["sys/resource.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 689, btrc = 689 }
+
+[[helpers]]
+name = "__btrc_posix_hostname"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["stddef.h", "unistd.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 690, btrc = 690 }
+
+[[helpers]]
+name = "__btrc_os_current_directory"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["errno.h", "stdlib.h", "unistd.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 691, btrc = 691 }
+
+[[helpers]]
+name = "__btrc_os_program_name"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["errno.h", "fcntl.h", "stdint.h", "stdlib.h", "string.h", "unistd.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 692, btrc = 692 }
+
+[[helpers]]
+name = "__btrc_os_set_env"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["stdlib.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 693, btrc = 693 }
+
+[[helpers]]
+name = "__btrc_os_unset_env"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["stdlib.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 694, btrc = 694 }
+
+[[helpers]]
+name = "__btrc_apple_preferred_languages"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["stddef.h", "stdint.h", "string.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 695, btrc = 695 }
+
+[[helpers]]
+name = "__btrc_win_path_exists"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 696, btrc = 696 }
+
+[[helpers]]
+name = "__btrc_win_describe_stream"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = ["stdio.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 697, btrc = 697 }
+
+[[helpers]]
+name = "__btrc_win_fs_check_private"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 698, btrc = 698 }
+
+[[helpers]]
+name = "__btrc_win_fs_chmod_path"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 699, btrc = 699 }
+
+[[helpers]]
+name = "__btrc_win_fs_close"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 700, btrc = 700 }
+
+[[helpers]]
+name = "__btrc_win_fs_create_symlink"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 701, btrc = 701 }
+
+[[helpers]]
+name = "__btrc_win_fs_delete"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 702, btrc = 702 }
+
+[[helpers]]
+name = "__btrc_win_fs_describe_handle"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 703, btrc = 703 }
+
+[[helpers]]
+name = "__btrc_win_fs_directory_close"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 704, btrc = 704 }
+
+[[helpers]]
+name = "__btrc_win_fs_directory_next"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 705, btrc = 705 }
+
+[[helpers]]
+name = "__btrc_win_fs_directory_open"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 706, btrc = 706 }
+
+[[helpers]]
+name = "__btrc_win_fs_duplicate"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 707, btrc = 707 }
+
+[[helpers]]
+name = "__btrc_win_fs_flush"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 708, btrc = 708 }
+
+[[helpers]]
+name = "__btrc_win_fs_flush_directory"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 709, btrc = 709 }
+
+[[helpers]]
+name = "__btrc_win_fs_free"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "allocation"
+order = { python = 710, btrc = 710 }
+
+[[helpers]]
+name = "__btrc_win_fs_full_path"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 711, btrc = 711 }
+
+[[helpers]]
+name = "__btrc_win_fs_known_folder"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 712, btrc = 712 }
+
+[[helpers]]
+name = "__btrc_win_fs_lock"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "blocking"
+order = { python = 713, btrc = 713 }
+
+[[helpers]]
+name = "__btrc_win_fs_message"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "allocation"
+order = { python = 714, btrc = 714 }
+
+[[helpers]]
+name = "__btrc_win_fs_mkdir_path"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 715, btrc = 715 }
+
+[[helpers]]
+name = "__btrc_win_fs_open_at"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 716, btrc = 716 }
+
+[[helpers]]
+name = "__btrc_win_fs_open_barrier"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 717, btrc = 717 }
+
+[[helpers]]
+name = "__btrc_win_fs_open_path"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 718, btrc = 718 }
+
+[[helpers]]
+name = "__btrc_win_fs_open_root"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 719, btrc = 719 }
+
+[[helpers]]
+name = "__btrc_win_fs_open_stage_at"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 720, btrc = 720 }
+
+[[helpers]]
+name = "__btrc_win_fs_private_descriptor"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "allocation"
+order = { python = 721, btrc = 721 }
+
+[[helpers]]
+name = "__btrc_win_fs_process_id"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 722, btrc = 722 }
+
+[[helpers]]
+name = "__btrc_win_fs_read_at"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 723, btrc = 723 }
+
+[[helpers]]
+name = "__btrc_win_fs_read_link"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 724, btrc = 724 }
+
+[[helpers]]
+name = "__btrc_win_fs_real_path_dup"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 725, btrc = 725 }
+
+[[helpers]]
+name = "__btrc_win_fs_remove_recursive_path"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 726, btrc = 726 }
+
+[[helpers]]
+name = "__btrc_win_fs_rename_at"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 727, btrc = 727 }
+
+[[helpers]]
+name = "__btrc_win_fs_rename_path"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 728, btrc = 728 }
+
+[[helpers]]
+name = "__btrc_win_fs_reserve_temporary_directory"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 729, btrc = 729 }
+
+[[helpers]]
+name = "__btrc_win_fs_root_length"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "safe"
+order = { python = 730, btrc = 730 }
+
+[[helpers]]
+name = "__btrc_win_fs_same_name"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "safe"
+order = { python = 731, btrc = 731 }
+
+[[helpers]]
+name = "__btrc_win_fs_stat_pair"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 732, btrc = 732 }
+
+[[helpers]]
+name = "__btrc_win_fs_temporary_root"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 733, btrc = 733 }
+
+[[helpers]]
+name = "__btrc_win_fs_ticks"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 734, btrc = 734 }
+
+[[helpers]]
+name = "__btrc_win_fs_unlink_path"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 735, btrc = 735 }
+
+[[helpers]]
+name = "__btrc_win_fs_unlock"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 736, btrc = 736 }
+
+[[helpers]]
+name = "__btrc_win_fs_valid_component"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "safe"
+order = { python = 737, btrc = 737 }
+
+[[helpers]]
+name = "__btrc_win_fs_write_all"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 738, btrc = 738 }
+
+[[helpers]]
+name = "__btrc_win_fs_write_temp_and_replace"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 739, btrc = 739 }
+
+[[helpers]]
+name = "__btrc_win_hostname"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 740, btrc = 740 }
+
+[[helpers]]
+name = "__btrc_win_preferred_languages"
+category = "os"
+asset = "windows_os.h"
+dependencies = []
+headers = ["stddef.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 741, btrc = 741 }
+
+[[helpers]]
+name = "__btrc_win_find_executable"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 742, btrc = 742 }
+
+[[helpers]]
+name = "__btrc_win_pipe_open"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "blocking"
+order = { python = 743, btrc = 743 }
+
+[[helpers]]
+name = "__btrc_win_pipe_pid"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "safe"
+order = { python = 744, btrc = 744 }
+
+[[helpers]]
+name = "__btrc_win_pipe_write"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "blocking"
+order = { python = 745, btrc = 745 }
+
+[[helpers]]
+name = "__btrc_win_pipe_read"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "blocking"
+order = { python = 746, btrc = 746 }
+
+[[helpers]]
+name = "__btrc_win_pipe_copy_read_bytes"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "allocation"
+order = { python = 747, btrc = 747 }
+
+[[helpers]]
+name = "__btrc_win_pipe_close_input"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 748, btrc = 748 }
+
+[[helpers]]
+name = "__btrc_win_pipe_wait"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "blocking"
+order = { python = 749, btrc = 749 }
+
+[[helpers]]
+name = "__btrc_win_pipe_kill"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 750, btrc = 750 }
+
+
+[[helpers]]
+name = "__btrc_win_pipe_release"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "blocking"
+order = { python = 751, btrc = 751 }
+
+[[helpers]]
+name = "__btrc_win_bg_start"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "blocking"
+order = { python = 752, btrc = 752 }
+
+[[helpers]]
+name = "__btrc_win_bg_reap"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "blocking"
+order = { python = 753, btrc = 753 }
+
+[[helpers]]
+name = "__btrc_win_bg_signal"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "io"
+order = { python = 754, btrc = 754 }
+
+[[helpers]]
+name = "__btrc_win_bg_kill_and_reap"
+category = "process"
+asset = "windows_os.h"
+dependencies = []
+headers = []
+source_visible = true
+realtime_effect = "blocking"
+order = { python = 755, btrc = 755 }
+
+[[helpers]]
+name = "__btrc_posix_poll"
+category = "process"
+asset = "process.c"
+dependencies = []
+headers = ["errno.h", "poll.h"]
+source_visible = true
+realtime_effect = "blocking"
+order = { python = 756, btrc = 756 }
+
+[[helpers]]
+name = "__btrc_posix_wait4"
+category = "process"
+asset = "process.c"
+dependencies = []
+headers = ["errno.h", "sys/resource.h", "sys/time.h", "sys/wait.h"]
+source_visible = true
+realtime_effect = "blocking"
+order = { python = 757, btrc = 757 }
+
+[[helpers]]
+name = "__btrc_posix_online_cpus"
+category = "process"
+asset = "process.c"
+dependencies = []
+headers = ["unistd.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 758, btrc = 758 }
+
+[[helpers]]
+name = "__btrc_posix_dir_open"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["dirent.h", "stddef.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 759, btrc = 759 }
+
+[[helpers]]
+name = "__btrc_posix_dir_fdopen"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["dirent.h", "stddef.h"]
+source_visible = true
+realtime_effect = "io"
+order = { python = 760, btrc = 760 }
+
+[[helpers]]
+name = "__btrc_posix_flock"
+category = "os"
+asset = "os.c"
+dependencies = []
+headers = ["errno.h", "sys/file.h"]
+source_visible = true
+realtime_effect = "blocking"
+order = { python = 761, btrc = 761 }

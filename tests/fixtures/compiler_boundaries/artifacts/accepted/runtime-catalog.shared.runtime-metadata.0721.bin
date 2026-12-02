@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":685,"category":"os","dependencies":[],"headers":["unistd.h"],"name":"__btrc_os_pid","provided_objects":[],"provided_types":[],"python_order":685,"realtime_effect":"io","source_sha256":"9d78c424c2af296312b5246e8172426ad896ecf1eb63eb4ea3dc8ccd22e02728","source_size":60,"source_visible":true}

@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":666,"category":"os","dependencies":[],"headers":["fcntl.h"],"name":"__btrc_posix_descriptor_nonblocking","provided_objects":[],"provided_types":[],"python_order":666,"realtime_effect":"io","source_sha256":"22b0682088be71cd2766d6ea6f9d24cab9c492a8f075d7be2b94cd5763993b9c","source_size":270,"source_visible":true}

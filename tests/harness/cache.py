@@ -352,6 +352,7 @@ class SelfhostCompilerCache:
         assert transpile.returncode == 0 and generated.is_file(), transpile.stderr
         # The compiler's own sources analyze clean, as its C builds with -Werror.
         assert "warning:" not in transpile.stderr, transpile.stderr
+        runtime_objects, runtime_libs = self._compile_runtime_objects(generated, output, ("-O2",))
         build = subprocess.run(
             [
                 *self.compiler,
@@ -362,10 +363,12 @@ class SelfhostCompilerCache:
                 "-Werror",
                 "-O2",
                 str(generated),
+                *runtime_objects,
                 "-o",
                 str(staged),
                 "-lm",
                 "-lpthread",
+                *runtime_libs,
             ],
             cwd=self.repo,
             capture_output=True,
@@ -512,12 +515,59 @@ class SelfhostCompilerCache:
         staged.replace(generated)
         shutil.rmtree(staging, ignore_errors=True)
 
+    def _compile_runtime_objects(
+        self, generated: Path, output: Path, extra_flags: Sequence[str] = ()
+    ) -> tuple[list[str], list[str]]:
+        from src.runtime.link_plan.native_plan import RuntimeObjects
+
+        rows = RuntimeObjects.selected([generated.read_text(encoding="utf-8", errors="replace")])
+        if not rows:
+            return [], []
+        operating_system = "windows" if os.name == "nt" else ("macos" if sys.platform == "darwin" else "linux")
+        objects: list[str] = []
+        for idx, source in enumerate(RuntimeObjects.sources(rows)):
+            obj = output / f"runtime_{idx}.o"
+            compiled = subprocess.run(
+                [
+                    *self.compiler,
+                    "-std=c11",
+                    *extra_flags,
+                    "-I",
+                    str(RuntimeObjects.DIRECTORY),
+                    "-I",
+                    str(RuntimeObjects.WIN32_DIRECTORY),
+                    "-c",
+                    str(source),
+                    "-o",
+                    str(obj),
+                ],
+                cwd=self.repo,
+                capture_output=True,
+                text=True,
+                timeout=self.BUILD_TIMEOUT,
+            )
+            assert compiled.returncode == 0 and obj.is_file(), compiled.stderr
+            objects.append(str(obj))
+        return objects, RuntimeObjects.library_flags(rows, operating_system)
+
     def _compile_driver(self, generated: Path, output: Path, binary: Path, compile_flags: Sequence[str]) -> None:
         """Compile and link one driver's C, publishing the binary atomically."""
 
         staged = output / f"{binary.name}.partial"
+        runtime_objects, runtime_libs = self._compile_runtime_objects(generated, output)
         built = subprocess.run(
-            [*self.compiler, "-std=c11", *compile_flags, str(generated), "-o", str(staged), "-lm", "-lpthread"],
+            [
+                *self.compiler,
+                "-std=c11",
+                *compile_flags,
+                str(generated),
+                *runtime_objects,
+                "-o",
+                str(staged),
+                "-lm",
+                "-lpthread",
+                *runtime_libs,
+            ],
             cwd=self.repo,
             capture_output=True,
             text=True,

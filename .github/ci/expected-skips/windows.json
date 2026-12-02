@@ -54,6 +54,19 @@
       "note": "test_stage_timeout_kills_spawned_descendants kills a POSIX process group; Windows has none. The macOS and Linux btrc shards run it."
     },
     {
+      "id": "posix-private-state-mode",
+      "files": [
+        "tests/unit/btrc/test_bootstrap_harness.py"
+      ],
+      "reason": "^POSIX 0700 mode contract$",
+      "category": "platform",
+      "covered_by": [
+        "macos-hosted",
+        "linux-devcontainer"
+      ],
+      "note": "test_private_state_dir_enforces_0700_permissions checks POSIX 0700 chmod bits; Windows does not enforce POSIX mode bits. The macOS and Linux btrc shards run it."
+    },
+    {
       "id": "posix-no-follow-utime",
       "files": [
         "tests/unit/python/test_artifact_storage.py"

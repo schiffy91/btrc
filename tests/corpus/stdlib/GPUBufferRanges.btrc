@@ -1,3 +1,4 @@
+// BTRC_TEST_REQUIRES: gpu
 /* GPUBuffer<T> range copies (docs/design/gpu-native.md, 6.3 and 9.2): bulk
  * write, read, toArray, writeBytes and toBytes over sub-ranges of every
  * storage mode, the bounds errors they throw, clearZero, single elements and

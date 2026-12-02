@@ -1,3 +1,4 @@
+// BTRC_TEST_REQUIRES: gpu
 /* A GPU device and its objects are not bound to the thread that created them
  * (docs/design/gpu-native.md, 6.2, 6.5 and 9.2): a device opened on the main
  * thread records, submits and waits on a spawned thread, a buffer written on

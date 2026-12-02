@@ -1,3 +1,4 @@
+// BTRC_TEST_REQUIRES: gpu
 /* GPUReadback without blocking (docs/design/gpu-native.md, 6.3 and 9.2): a
  * buffer range and a texture are copied into a batch, submitted, and polled
  * until READY against a monotonic deadline; the bytes and pixels match what

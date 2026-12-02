@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":761,"category":"os","dependencies":[],"headers":["errno.h","sys/file.h"],"name":"__btrc_posix_flock","provided_objects":[],"provided_types":[],"python_order":761,"realtime_effect":"blocking","source_sha256":"6c0ec5a9ca8c1569ae190962c43d22592a2514335e7bc7a33912c18288070b75","source_size":212,"source_visible":true}

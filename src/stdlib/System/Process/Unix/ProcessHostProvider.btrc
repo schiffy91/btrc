@@ -73,7 +73,7 @@ class ChildProcessInput {
 		self.offset = 0;
 		self.open = descriptor >= 0;
 		if (self.open) {
-			btrcPosixSuppressSigpipe(descriptor);
+			__btrc_posix_suppress_sigpipe(descriptor);
 			if (payload == null || payload.length == 0) {
 				self.closeInput();
 			}
@@ -92,7 +92,7 @@ class ChildProcessInput {
 		for (int i = 0; i < chunkLen; i++) {
 			chunk[i] = (char)self.payload.get(self.offset + i);
 		}
-		ssize_t count = btrcPosixWriteNoSigpipe(self.descriptor, chunk, (size_t)chunkLen);
+		ssize_t count = __btrc_posix_write_no_sigpipe(self.descriptor, chunk, (size_t)chunkLen);
 		if (count > (ssize_t)0) {
 			self.offset = self.offset + (int)count;
 			if (self.offset >= self.payload.length) {
@@ -167,7 +167,7 @@ class ChildProcessEnvironment {
 	}
 
 	class char** build(Vector<string> environment, Vector<string> unsetEnvironment) {
-		char** env = btrcPosixEnviron();
+		char** env = __btrc_posix_environ();
 		if (env == NULL || environment == null || unsetEnvironment == null || environment.length < 0 || unsetEnvironment.length < 0) { return NULL; }
 		int inheritedCount = 0;
 		while (env[inheritedCount] != NULL) {
@@ -301,9 +301,9 @@ class NativePipeState {
 }
 
 class ProcessHostProvider {
-	class int exitCode(int raw) { return btrcPosixExitCode(raw); }
+	class int exitCode(int raw) { return __btrc_posix_exit_code(raw); }
 
-	class int terminatingSignal(int raw) { return btrcPosixTerminatingSignal(raw); }
+	class int terminatingSignal(int raw) { return __btrc_posix_terminating_signal(raw); }
 
 	class int descriptorCloseBound() { return __btrc_descriptor_close_bound(); }
 
@@ -312,7 +312,7 @@ class ProcessHostProvider {
 	 * the limit itself gives; -1 only when the limit cannot be read. */
 	class int launcherDescriptorCloseBound() {
 		int bound = __btrc_descriptor_close_bound();
-		return bound >= 0 ? bound : btrcPosixDescriptorLimitBound();
+		return bound >= 0 ? bound : __btrc_posix_descriptor_limit_bound();
 	}
 
 	class string findExecutable(string executable, string cwd, Vector<string> environment, Vector<string> unsetEnvironment) { return ChildProcessExecutable.resolve(executable, cwd, environment, unsetEnvironment); }
@@ -845,7 +845,7 @@ class ProcessHostProvider {
 			} else if (deadline == 0LL && (output.open || error.open)) {
 				pollTimeout = -1;
 			}
-			int ready = poll(streams, (nfds_t)3, pollTimeout);
+			int ready = __btrc_posix_poll(streams, (nfds_t)3, pollTimeout);
 			if (ready > 0) {
 				if (inputFeed.open && streams[2].revents != 0) {
 					inputFeed.writeReady();
@@ -1017,7 +1017,7 @@ class ProcessHostProvider {
 		}
 		setpgid(child, child);
 		NativePipeState state = NativePipeState((int)child, incoming[1], outgoing[0]);
-		btrcPosixSuppressSigpipe(state.input);
+		__btrc_posix_suppress_sigpipe(state.input);
 		if (!DescriptorFlags.nonblocking(state.input) || !DescriptorFlags.nonblocking(state.output)) {
 			ProcessHostProvider.closePipeSession(state);
 			throw "Cannot configure child pipes";
@@ -1032,7 +1032,7 @@ class ProcessHostProvider {
 		state.revents = 0;
 		while (deadline <= 0LL || MonotonicClock.before(deadline)) {
 			int timeout = deadline <= 0LL ? -1 : (int)MonotonicClock.remaining(deadline);
-			int result = poll(&state, (nfds_t)1, timeout);
+			int result = __btrc_posix_poll(&state, (nfds_t)1, timeout);
 			if (result > 0) { return true; }
 			if (result == 0) { return false; }
 			if (errno != EINTR) { throw "Cannot poll child pipe"; }
@@ -1051,7 +1051,7 @@ class ProcessHostProvider {
 			int want = bytes.length - offset;
 			if (want > 4096) { want = 4096; }
 			for (int i = 0; i < want; i++) { chunk[i] = (char)bytes.get(offset + i); }
-			ssize_t count = btrcPosixWriteNoSigpipe(state.input, chunk, (size_t)want);
+			ssize_t count = __btrc_posix_write_no_sigpipe(state.input, chunk, (size_t)want);
 			if (count > (ssize_t)0) {
 				offset = offset + (int)count;
 			} else if (count < (ssize_t)0 && errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) {

@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":699,"category":"os","dependencies":[],"headers":[],"name":"__btrc_win_fs_chmod_path","provided_objects":[],"provided_types":[],"python_order":699,"realtime_effect":"io","source_sha256":"4cba7677c5f915d3dbf6fddd89df917ffa5a3deac73eee2fafb4186ee1139772","source_size":57,"source_visible":true}

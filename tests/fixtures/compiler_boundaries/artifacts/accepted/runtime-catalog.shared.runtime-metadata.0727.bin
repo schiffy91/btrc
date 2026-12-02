@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":665,"category":"os","dependencies":[],"headers":["fcntl.h"],"name":"__btrc_posix_descriptor_cloexec","provided_objects":[],"provided_types":[],"python_order":665,"realtime_effect":"io","source_sha256":"fd84e5baebdd09a8ed8d3f96b99a884b433211a3ce6ef93379fb9a33d4b855a0","source_size":266,"source_visible":true}

@@ -589,6 +589,7 @@ src/runtime/core/
   core.c
   cycles.c
   mutex.c
+  os.c
   process.c
   strings.c
   threads.c
@@ -615,8 +616,8 @@ src/compiler/codegen/
 
 `src/runtime/core/manifest.toml` owns helper names, dependencies, headers,
 error and realtime effects, feature flags, source markers and catalog order.
-Its eight C assets are `core.c`, `cycles.c`, `errors.c`, `gpu.c`, `mutex.c`,
-`process.c`, `strings.c` and `threads.c`. Both compilers materialize helpers
+Its nine C assets are `core.c`, `cycles.c`, `errors.c`, `gpu.c`, `mutex.c`,
+`os.c`, `process.c`, `strings.c` and `threads.c`. Both compilers materialize helpers
 from these assets. `errors.c` owns thread-local exception state.
 
 `src/language/hosted_abi.toml` owns hosted signatures, lifetime and realtime effects, names,

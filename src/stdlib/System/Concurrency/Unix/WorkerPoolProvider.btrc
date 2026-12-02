@@ -18,6 +18,7 @@ import Library.System.Concurrency.ProcessThreads;
 import Library.System.Concurrency.WorkerPools;
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
+
 /* One decoded frame, or the reason there is none. */
 class ProcessWorkerFrame {
 	public bool complete;
@@ -80,7 +81,7 @@ class ProcessWorkerFrames {
 		int total = framed.length;
 		int offset = 0;
 		while (offset < total) {
-			ssize_t written = send(descriptor, (char*)framed + offset, (size_t)(total - offset), MSG_NOSIGNAL);
+			ssize_t written = __btrc_posix_send_nosigpipe(descriptor, (char*)framed + offset, (size_t)(total - offset));
 			if (written < (ssize_t)0) {
 				if (errno == EINTR) { continue; }
 				return false;
@@ -137,7 +138,7 @@ class ProcessWorkerState {
 		int status = 0;
 		struct rusage used;
 		while (true) {
-			pid_t waited = wait4(self.pid, &status, 0, &used);
+			pid_t waited = __btrc_posix_wait4(self.pid, &status, 0, &used);
 			if (waited == self.pid) { break; }
 			if (waited < (pid_t)0 && errno == EINTR) { continue; }
 			self.reaped = true;
@@ -285,7 +286,7 @@ class ForkedWorkerPool implements IWorkerPool {
 			if (count == 0) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_EMPTY, -1, "", ""); }
 			/* An interrupted wait restarts with the whole timeout: the bound is
 			 * on quiet time, which suits a caller deciding a worker is stuck. */
-			int polled = poll(ready, (nfds_t)count, timeoutMilliseconds < 0 ? -1 : timeoutMilliseconds);
+			int polled = __btrc_posix_poll(ready, (nfds_t)count, timeoutMilliseconds < 0 ? -1 : timeoutMilliseconds);
 			if (polled < 0) {
 				if (errno == EINTR) { continue; }
 				self.fail();
@@ -370,7 +371,7 @@ class WorkerPoolProvider {
 	/* One worker per online CPU, at most four: past four, measured compiles
 	 * gained little and each worker adds its own memory. */
 	class int suggestedWorkers() {
-		long online = sysconf(_SC_NPROCESSORS_ONLN);
+		long online = __btrc_posix_online_cpus();
 		if (online < 1L) { return 1; }
 		return online > 4L ? 4 : (int)online;
 	}

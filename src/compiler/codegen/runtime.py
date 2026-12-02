@@ -249,6 +249,7 @@ class RuntimeManifest:
         "core.c",
         "cycles.c",
         "mutex.c",
+        "os.c",
         "process.c",
         "strings.c",
         "threads.c",

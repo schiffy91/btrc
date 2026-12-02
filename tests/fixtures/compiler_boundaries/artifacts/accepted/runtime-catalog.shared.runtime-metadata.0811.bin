@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":739,"category":"os","dependencies":[],"headers":[],"name":"__btrc_win_fs_write_temp_and_replace","provided_objects":[],"provided_types":[],"python_order":739,"realtime_effect":"io","source_sha256":"3c282fcf2c29be4abbcbe7faf47a3d3b2a3bbe029c7d989d0977f477e41e1384","source_size":115,"source_visible":true}

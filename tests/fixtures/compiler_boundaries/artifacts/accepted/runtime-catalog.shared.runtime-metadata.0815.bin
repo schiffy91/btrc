@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":747,"category":"process","dependencies":[],"headers":[],"name":"__btrc_win_pipe_copy_read_bytes","provided_objects":[],"provided_types":[],"python_order":747,"realtime_effect":"allocation","source_sha256":"dd70be8ef76566729e8cb30ab4433e1002aafa028da637ac9622190b669c6281","source_size":70,"source_visible":true}

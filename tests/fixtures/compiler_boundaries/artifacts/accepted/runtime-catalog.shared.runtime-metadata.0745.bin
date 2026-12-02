@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":672,"category":"os","dependencies":[],"headers":["fcntl.h"],"name":"__btrc_posix_search_access_flag","provided_objects":[],"provided_types":[],"python_order":672,"realtime_effect":"safe","source_sha256":"8b4e9813fb45bd2bc6acf7cf7fcb22bfba16f7435d5228b4748ec70aefac9727","source_size":266,"source_visible":true}

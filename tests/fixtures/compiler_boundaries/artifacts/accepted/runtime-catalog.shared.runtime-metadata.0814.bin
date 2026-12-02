@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":748,"category":"process","dependencies":[],"headers":[],"name":"__btrc_win_pipe_close_input","provided_objects":[],"provided_types":[],"python_order":748,"realtime_effect":"io","source_sha256":"d67b6cc80055bf51ba5b6c070d91f09a6e07005170c41994abbdba5e183397d3","source_size":48,"source_visible":true}

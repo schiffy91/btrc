@@ -126,6 +126,7 @@ def test_runtime_assets_are_cohesive_domains_with_no_behavior_outside_markers() 
         "errors.c",
         "gpu.c",
         "mutex.c",
+        "os.c",
         "process.c",
         "strings.c",
         "threads.c",
@@ -562,8 +563,12 @@ def test_generated_catalogs_are_data_only() -> None:
 # helper a plain program reaches lands in --freestanding output, where the
 # only legal include is btrc_rt.h.
 HELPERS_WITH_PLATFORM_INCLUDES = {
+    "__btrc_apple_preferred_languages": {"dlfcn.h"},
+    "__btrc_apple_process_thread_count": {"libproc.h", "sys/proc_info.h"},
     "__btrc_close_descriptors_from": {"sys/syscall.h"},
     "__btrc_descriptor_close_bound": {"sys/sysctl.h"},
+    "__btrc_os_program_name": {"crt_externs.h", "mach-o/dyld.h"},
+    "__btrc_posix_protected_stage_source": {"sys/acl.h"},
     "__btrc_posix_spawn_cloexec": {"spawn.h"},
 }
 

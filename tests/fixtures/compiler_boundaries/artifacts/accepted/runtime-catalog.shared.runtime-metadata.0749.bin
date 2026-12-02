@@ -1,0 +1,1 @@
+{"asset":"os.c","btrc_order":675,"category":"os","dependencies":[],"headers":["sys/stat.h"],"name":"__btrc_posix_stat_is_link","provided_objects":[],"provided_types":[],"python_order":675,"realtime_effect":"safe","source_sha256":"84be3212ea305d5c9d919f08540dccc80352c871cfbbafd6f13f9773992ef689","source_size":177,"source_visible":true}

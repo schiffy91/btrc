@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":697,"category":"os","dependencies":[],"headers":["stdio.h"],"name":"__btrc_win_describe_stream","provided_objects":[],"provided_types":[],"python_order":697,"realtime_effect":"io","source_sha256":"534daf23a46a9d71666f676d242ec5b246f53909ff3adb6cf18ef7b6309d119a","source_size":64,"source_visible":true}

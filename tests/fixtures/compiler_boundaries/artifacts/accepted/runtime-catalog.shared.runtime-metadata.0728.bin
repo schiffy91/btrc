@@ -1,0 +1,1 @@
+{"asset":"process.c","btrc_order":657,"category":"process","dependencies":[],"headers":["sys/resource.h"],"name":"__btrc_posix_descriptor_limit_bound","provided_objects":[],"provided_types":[],"python_order":657,"realtime_effect":"io","source_sha256":"b8ae31d2245e2f38e27691f3d5f34ad49f69a30c688c0a5df68520bfa9e67452","source_size":358,"source_visible":true}

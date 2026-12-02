@@ -33,7 +33,7 @@ from src.compiler.python.application.compiler import Compiler
 from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.artifacts.selfhost import SelfhostBundleBuilder
 from src.compiler.python.frontend.packages import PackageTarget
-from src.runtime.link_plan.native_plan import NativePlanError, TargetToolchain
+from src.runtime.link_plan.native_plan import NativePlanError, RuntimeObjects, TargetToolchain
 from tests.harness.runner import TargetEnvironment, TargetRows
 from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
 from tests.unit.python.btrcc_binary_fixtures import bundle_fixture
@@ -41,7 +41,6 @@ from tests.unit.python.btrcc_binary_fixtures import bundle_fixture
 REPO = Path(__file__).resolve().parents[3]
 CASES = REPO / "tests/native/filesystem_windows/WindowsFileSystemCases.btrc"
 PROVIDER_C = "src/stdlib/System/FileSystem/Windows/Win32FileSystem.c"
-PROVIDER_H = "src/stdlib/System/FileSystem/Windows/Win32FileSystem.h"
 TARGETS = {"windows-x64": "x86_64", "windows-arm64": "aarch64"}
 # Every case the program runs; unc and dacl-denied may report a classified skip
 # where the runner denies the administrative share or bypasses access lists.
@@ -88,8 +87,9 @@ def test_io_selects_stream_identity_without_importing_filesystem(target, fronten
         if frontend == "reference"
         else transpile_selfhost(request.getfixturevalue("immutable_btrcc"), source, target, relaxed=relaxed)
     )
-    assert ("Windows/Win32FileIdentity.h" in generated) is target.startswith("windows-")
-    assert "System/FileSystem/Windows/Win32FileSystem" not in generated
+    assert ("__btrc_win_describe_stream(" in generated) is target.startswith("windows-")
+    assert "__btrc_win_fs_" not in generated
+    assert "#include <windows.h>" not in generated
 
 
 def _target_environment(target: str, work: Path):
@@ -215,12 +215,43 @@ def test_both_frontends_build_the_windows_cases(target, zig, request, tmp_path):
     reference = transpile_reference(CASES, target)
     selfhost = transpile_selfhost(request.getfixturevalue("immutable_btrcc"), CASES, target)
     for frontend, source in (("reference", reference), ("selfhost", selfhost)):
-        spliced = source.replace("\\", "/")
-        assert f'{PROVIDER_H}"' in spliced and 'src/stdlib/System/FileSystem/Windows/Win32FileIdentity.h"' in spliced, (
-            frontend
-        )
+        assert "__btrc_win_fs_open_path(" in source, frontend
+        assert "#include <windows.h>" not in source, frontend
+        rows = RuntimeObjects.selected([source])
+        assert [row.source for row in rows] == ["windows_os.c"], frontend
         generated = tmp_path / f"{frontend}.c"
         generated.write_text(source, encoding="utf-8")
+        runtime_objects = []
+        for index, runtime_source in enumerate(RuntimeObjects.sources(rows)):
+            obj = tmp_path / f"{frontend}-runtime-{index}.o"
+            rt_built = subprocess.run(
+                [
+                    zig,
+                    "cc",
+                    "-target",
+                    f"{TARGETS[target]}-windows-gnu",
+                    "-std=c11",
+                    "-pedantic-errors",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-O2",
+                    "-I",
+                    str(RuntimeObjects.DIRECTORY),
+                    "-I",
+                    str(RuntimeObjects.WIN32_DIRECTORY),
+                    "-c",
+                    str(runtime_source),
+                    "-o",
+                    str(obj),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=C_COMPILE_TIMEOUT,
+                check=False,
+            )
+            assert rt_built.returncode == 0, rt_built.stderr
+            runtime_objects.append(str(obj))
         executable = tmp_path / f"windows-fs-cases-{frontend}-{target}.exe"
         built = subprocess.run(
             [
@@ -240,9 +271,11 @@ def test_both_frontends_build_the_windows_cases(target, zig, request, tmp_path):
                 str(REPO / "src/runtime/windows-posix/btrc_win_compat.h"),
                 str(generated),
                 str(REPO / "src/stdlib/System/FileSystem/MappedFileNative.c"),
+                *runtime_objects,
                 "-o",
                 str(executable),
                 "-lm",
+                *RuntimeObjects.library_flags(rows, "windows"),
             ],
             capture_output=True,
             text=True,
@@ -284,7 +317,8 @@ def test_windows_rows_compile_no_posix_handle_bodies(target, tmp_path):
     probe = tmp_path / "Probe.btrc"
     probe.write_text(PROBE, encoding="utf-8")
     source = transpile_reference(probe, target)
-    assert f'{PROVIDER_H}"' in source.replace("\\", "/")
+    assert "__btrc_win_fs_" in source
+    assert "#include <windows.h>" not in source
     for posix in ("openat(", "fdopendir(", "fstatat(", "unlinkat(", "flock("):
         assert posix not in source, posix
 

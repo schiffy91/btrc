@@ -1,0 +1,1 @@
+{"asset":"windows_os.h","btrc_order":701,"category":"os","dependencies":[],"headers":[],"name":"__btrc_win_fs_create_symlink","provided_objects":[],"provided_types":[],"python_order":701,"realtime_effect":"io","source_sha256":"23024221e3ec369e16ff761286f87897bb19b7abeeff0960c288b4efca7b5ea6","source_size":71,"source_visible":true}

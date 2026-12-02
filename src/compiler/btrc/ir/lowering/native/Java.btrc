@@ -30,6 +30,13 @@ class JavaNativeLowerer {
 		self.boundary = boundary;
 	}
 
+	/* A JNI runtime helper call that never reenters BTRC or raises a BTRC error. */
+	private IRNode javaLeafCall(string callee, Vector<IRNode> arguments) {
+		IRNode call = IRNode.call(callee, arguments);
+		self.managedLifetime.contain(call);
+		return call;
+	}
+
 	/* A call through the thread's JNI function table, by its JNI-spec slot name. */
 	private IRNode javaEnvCall(string slot, Vector<IRNode> arguments) {
 		IRNode environment = IRNode.variable("__btrc_java_env");
@@ -459,7 +466,7 @@ class JavaNativeLowerer {
 			IRNode.variableDeclaration(holderType, "holder", current),
 			IRNode.ifStatement(IRNode.binary(holder, "==", IRNode.literal("NULL")), IRNode.block([
 			self.boundary.nativeUniqueChecked("pthread_mutex_unlock", [lockAddress]),
-			IRNode.expressionStatement(IRNode.call("btrcJavaThrow", [IRNode.variable("env"), IRNode.literal("\"java/lang/IllegalStateException\""), IRNode.literal("\"" + notRegistered + "\"")])),
+			IRNode.expressionStatement(self.javaLeafCall("btrcJavaThrow", [IRNode.variable("env"), IRNode.literal("\"java/lang/IllegalStateException\""), IRNode.literal("\"" + notRegistered + "\"")])),
 			IRNode.returnStatement(IRNode.literal("NULL"))
 		]), null),
 			IRNode.ifStatement(IRNode.binary(IRNode.fieldAccess(holder, "thread", true), "!=", onThread), IRNode.block([
@@ -601,6 +608,12 @@ class JavaNativeLowerer {
 		self.boundary.nativeUniqueFunction(module, contract.adapterSymbol(declaration.name), contextC, parameters, body);
 	}
 
+	private IRNode javaUnpin(string prefix, IRNode holder) { return IRNode.expressionStatement(self.javaLeafCall(prefix + "_unpin", [holder])); }
+
+	private IRNode javaRestore(IRNode previous) { return IRNode.expressionStatement(self.javaLeafCall("btrcJavaLeave", [previous])); }
+
+	private IRNode javaPopFrame() { return IRNode.expressionStatement(self.javaEnvCall("PopLocalFrame", [IRNode.literal("NULL")])); }
+
 	/* One native's thunk: pin, install the env, frame, convert, enter the
 	 * receiver, convert back. Arguments convert before BTRC is entered: an
 	 * object to a new global reference, a string to a BTRC string; a JNI
@@ -640,18 +653,14 @@ class JavaNativeLowerer {
 		bool returnsVoid = method.result == "V";
 		bool returnsManaged = method.result == "string" || method.result == "object";
 		IRNode zero = returnsManaged ? IRNode.literal("NULL") : IRNode.cast(resultC, IRNode.literal("0"));
-		IRNode unpin = IRNode.expressionStatement(IRNode.call(prefix + "_unpin", [holder]));
-		IRNode restore = IRNode.expressionStatement(IRNode.call("btrcJavaLeave", [previous]));
-		IRNode popFrame = IRNode.expressionStatement(self.javaEnvCall("PopLocalFrame", [IRNode.literal("NULL")]));
-		IRNode back = IRNode.returnStatement(returnsVoid ? null : zero);
 		Vector<IRNode> body = [];
 		if (method.staticMember) { body.push(IRNode.expressionStatement(IRNode.cast("void", target))); }
 		body.push(IRNode.variableDeclaration(holderType, "holder", IRNode.call(prefix + "_pin", [IRNode.variable("env"), IRNode.literal("\"" + what + "\"")])));
-		body.push(IRNode.ifStatement(IRNode.binary(holder, "==", IRNode.literal("NULL")), IRNode.block([back]), null));
+		body.push(IRNode.ifStatement(IRNode.binary(holder, "==", IRNode.literal("NULL")), IRNode.block([IRNode.returnStatement(returnsVoid ? null : zero)]), null));
 		/* The environment Java called with is the thread's for the call. */
 		body.push(IRNode.variableDeclaration("JNIEnv*", "__btrc_java_previous", IRNode.call("btrcJavaEnter", [IRNode.variable("env")])));
 		body.push(IRNode.variableDeclaration("JNIEnv*", "__btrc_java_env", IRNode.call("btrcJavaEnvironment", noArguments)));
-		body.push(IRNode.ifStatement(IRNode.binary(self.javaEnvCall("PushLocalFrame", [IRNode.literal("2")]), "!=", IRNode.literal("0")), IRNode.block([unpin, restore, back]), null));
+		body.push(IRNode.ifStatement(IRNode.binary(self.javaEnvCall("PushLocalFrame", [IRNode.literal("2")]), "!=", IRNode.literal("0")), IRNode.block([self.javaUnpin(prefix, holder), self.javaRestore(previous), IRNode.returnStatement(returnsVoid ? null : zero)]), null));
 		self.javaFrameSlot(body);
 		Vector<IRNode> undo = [];
 		Vector<IRNode> converted = [];
@@ -668,7 +677,7 @@ class JavaNativeLowerer {
 			IRNode value = values.get(position);
 			Vector<IRNode> exit = [];
 			exit.extend(undo);
-			exit.push(popFrame); exit.push(unpin); exit.push(restore); exit.push(back);
+			exit.push(self.javaPopFrame()); exit.push(self.javaUnpin(prefix, holder)); exit.push(self.javaRestore(previous)); exit.push(IRNode.returnStatement(returnsVoid ? null : zero));
 			if (kind == "object") {
 				IRNode reference = IRNode.variable(f"__btrc_java_global_{position}");
 				body.push(IRNode.variableDeclaration("jobject", f"__btrc_java_global_{position}", IRNode.literal("NULL")));
@@ -712,8 +721,8 @@ class JavaNativeLowerer {
 				dataType.kind = NK_TYPE_EXPR; dataType.base = spanType.genericArgs().get(0).base; dataType.isConst = spanType.genericArgs().get(0).isConst; dataType.pointerDepth = 1;
 				Vector<IRNode> refusedNull = [];
 				refusedNull.extend(undo);
-				refusedNull.push(IRNode.expressionStatement(IRNode.call("btrcJavaThrow", [IRNode.variable("env"), IRNode.literal("\"java/lang/NullPointerException\""), IRNode.literal("\"" + what + f": argument{argument} is null\"")])));
-				refusedNull.push(popFrame); refusedNull.push(unpin); refusedNull.push(restore); refusedNull.push(back);
+				refusedNull.push(IRNode.expressionStatement(self.javaLeafCall("btrcJavaThrow", [IRNode.variable("env"), IRNode.literal("\"java/lang/NullPointerException\""), IRNode.literal("\"" + what + f": argument{argument} is null\"")])));
+				refusedNull.push(self.javaPopFrame()); refusedNull.push(self.javaUnpin(prefix, holder)); refusedNull.push(self.javaRestore(previous)); refusedNull.push(IRNode.returnStatement(returnsVoid ? null : zero));
 				body.push(IRNode.ifStatement(IRNode.binary(value, "==", IRNode.literal("NULL")), IRNode.block(refusedNull), null));
 				body.push(IRNode.variableDeclaration("jsize", countName, self.javaEnvCall("GetArrayLength", [value])));
 				body.push(IRNode.ifStatement(self.javaEnvCall("ExceptionCheck", noArguments), IRNode.block(exit), null));
@@ -824,7 +833,7 @@ class JavaNativeLowerer {
 			failed.push(IRNode.assignment(result, IRNode.literal("NULL")));
 			failed.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(IRNode.variable("__btrc_java_released_value"), resultType)));
 			failed.extend(leaving);
-			failed.push(popFrame); failed.push(unpin); failed.push(restore); failed.push(back);
+			failed.push(self.javaPopFrame()); failed.push(self.javaUnpin(prefix, holder)); failed.push(self.javaRestore(previous)); failed.push(IRNode.returnStatement(returnsVoid ? null : zero));
 			converting.push(IRNode.ifStatement(self.javaEnvCall("ExceptionCheck", noArguments), IRNode.block(failed), null));
 			if (method.result == "object") { converting.push(IRNode.expressionStatement(IRNode.call("__btrc_unique_" + resultType.base + "_end_borrow", [result]))); }
 			inner.push(IRNode.variableDeclaration(self.cTypes.lower(resultType), "__btrc_java_released_value", IRNode.literal("NULL")));
@@ -836,21 +845,21 @@ class JavaNativeLowerer {
 		}
 		inner.extend(leaving);
 		inner.push(IRNode.ifStatement(IRNode.unary("!", entered, true), IRNode.block([
-			popFrame,
-			unpin,
-			restore,
-			IRNode.expressionStatement(IRNode.call("btrcJavaThrow", [IRNode.variable("env"), IRNode.literal("\"java/lang/IllegalStateException\""), IRNode.literal("\"Java natives " + natives.className + " are not registered\"")])),
-			back
+			self.javaPopFrame(),
+			self.javaUnpin(prefix, holder),
+			self.javaRestore(previous),
+			IRNode.expressionStatement(self.javaLeafCall("btrcJavaThrow", [IRNode.variable("env"), IRNode.literal("\"java/lang/IllegalStateException\""), IRNode.literal("\"Java natives " + natives.className + " are not registered\"")])),
+			IRNode.returnStatement(returnsVoid ? null : zero)
 		]), null));
 		IRNode returned = IRNode.variable("__btrc_java_returned");
 		if (returnsManaged) {
 			inner.push(IRNode.variableDeclaration(resultC, "__btrc_java_returned", IRNode.cast(resultC, self.javaEnvCall("PopLocalFrame", [out]))));
 		} else {
 			if (!returnsVoid) { inner.push(IRNode.variableDeclaration(resultC, "__btrc_java_returned", IRNode.cast(resultC, result))); }
-			inner.push(popFrame);
+			inner.push(self.javaPopFrame());
 		}
-		inner.push(unpin);
-		inner.push(restore);
+		inner.push(self.javaUnpin(prefix, holder));
+		inner.push(self.javaRestore(previous));
 		inner.push(IRNode.returnStatement(returnsVoid ? null : returned));
 		if (throwing) {
 			Vector<IRNode> leave = [
@@ -865,11 +874,11 @@ class JavaNativeLowerer {
 			handled.extend([
 				IRNode.arrayDeclaration("char", "__btrc_java_failure", IRNode.literal("1024"), null),
 				IRNode.expressionStatement(IRNode.call("snprintf", [message, IRNode.sizeofExpression(message), IRNode.literal("\"%s\""), self.boundary.nativeFailureMessage()])),
-				popFrame,
-				unpin,
-				restore,
-				IRNode.expressionStatement(IRNode.call("btrcJavaThrow", [IRNode.variable("env"), IRNode.literal("\"java/lang/RuntimeException\""), message])),
-				back
+				self.javaPopFrame(),
+				self.javaUnpin(prefix, holder),
+				self.javaRestore(previous),
+				IRNode.expressionStatement(self.javaLeafCall("btrcJavaThrow", [IRNode.variable("env"), IRNode.literal("\"java/lang/RuntimeException\""), message])),
+				IRNode.returnStatement(returnsVoid ? null : zero)
 			]);
 			body.push(self.boundary.nativeCallbackBoundary(inner, module, handled));
 		} else {

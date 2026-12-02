@@ -305,3 +305,197 @@ int __btrc_windows_daemon_file_close(__btrc_windows_daemon_file_owner **file,
 int __btrc_windows_daemon_file_identity(__btrc_windows_daemon_file_owner *file,
     __btrc_windows_daemon_directory_entry *identity, __btrc_windows_launch_error_t *error);
 /* btrc-runtime-helper:end __btrc_windows_daemon_file_identity */
+
+/* Windows FileSystem, FileIdentity, Platform, Locale, PipeProcess and
+ * BackgroundProcess entries owned by windows_os.c (SDK-free declarations). */
+/* btrc-runtime-helper:begin __btrc_win_path_exists */
+int __btrc_win_path_exists(const char *path);
+/* btrc-runtime-helper:end __btrc_win_path_exists */
+/* btrc-runtime-helper:begin __btrc_win_describe_stream */
+int __btrc_win_describe_stream(FILE *handle, long long *fields);
+/* btrc-runtime-helper:end __btrc_win_describe_stream */
+/* btrc-runtime-helper:begin __btrc_win_fs_check_private */
+int __btrc_win_fs_check_private(void *handle, int require_protected);
+/* btrc-runtime-helper:end __btrc_win_fs_check_private */
+/* btrc-runtime-helper:begin __btrc_win_fs_chmod_path */
+int __btrc_win_fs_chmod_path(const char *path, int mode);
+/* btrc-runtime-helper:end __btrc_win_fs_chmod_path */
+/* btrc-runtime-helper:begin __btrc_win_fs_close */
+int __btrc_win_fs_close(void *handle);
+/* btrc-runtime-helper:end __btrc_win_fs_close */
+/* btrc-runtime-helper:begin __btrc_win_fs_create_symlink */
+int __btrc_win_fs_create_symlink(const char *target, const char *link);
+/* btrc-runtime-helper:end __btrc_win_fs_create_symlink */
+/* btrc-runtime-helper:begin __btrc_win_fs_delete */
+int __btrc_win_fs_delete(void *handle, int ignore_read_only);
+/* btrc-runtime-helper:end __btrc_win_fs_delete */
+/* btrc-runtime-helper:begin __btrc_win_fs_describe_handle */
+int __btrc_win_fs_describe_handle(void *handle, long long *fields);
+/* btrc-runtime-helper:end __btrc_win_fs_describe_handle */
+/* btrc-runtime-helper:begin __btrc_win_fs_directory_close */
+void __btrc_win_fs_directory_close(void *cursor);
+/* btrc-runtime-helper:end __btrc_win_fs_directory_close */
+/* btrc-runtime-helper:begin __btrc_win_fs_directory_next */
+int __btrc_win_fs_directory_next(void *cursor, char **name);
+/* btrc-runtime-helper:end __btrc_win_fs_directory_next */
+/* btrc-runtime-helper:begin __btrc_win_fs_directory_open */
+void *__btrc_win_fs_directory_open(void *directory);
+/* btrc-runtime-helper:end __btrc_win_fs_directory_open */
+/* btrc-runtime-helper:begin __btrc_win_fs_duplicate */
+int __btrc_win_fs_duplicate(void *handle, void **copy);
+/* btrc-runtime-helper:end __btrc_win_fs_duplicate */
+/* btrc-runtime-helper:begin __btrc_win_fs_flush */
+int __btrc_win_fs_flush(void *handle);
+/* btrc-runtime-helper:end __btrc_win_fs_flush */
+/* btrc-runtime-helper:begin __btrc_win_fs_flush_directory */
+int __btrc_win_fs_flush_directory(void *handle);
+/* btrc-runtime-helper:end __btrc_win_fs_flush_directory */
+/* btrc-runtime-helper:begin __btrc_win_fs_free */
+void __btrc_win_fs_free(void *pointer);
+/* btrc-runtime-helper:end __btrc_win_fs_free */
+/* btrc-runtime-helper:begin __btrc_win_fs_full_path */
+int __btrc_win_fs_full_path(const char *path, char **full);
+/* btrc-runtime-helper:end __btrc_win_fs_full_path */
+/* btrc-runtime-helper:begin __btrc_win_fs_known_folder */
+int __btrc_win_fs_known_folder(int which, char **path);
+/* btrc-runtime-helper:end __btrc_win_fs_known_folder */
+/* btrc-runtime-helper:begin __btrc_win_fs_lock */
+int __btrc_win_fs_lock(void *handle, int wait);
+/* btrc-runtime-helper:end __btrc_win_fs_lock */
+/* btrc-runtime-helper:begin __btrc_win_fs_message */
+char *__btrc_win_fs_message(int code);
+/* btrc-runtime-helper:end __btrc_win_fs_message */
+/* btrc-runtime-helper:begin __btrc_win_fs_mkdir_path */
+int __btrc_win_fs_mkdir_path(const char *path, int mode);
+/* btrc-runtime-helper:end __btrc_win_fs_mkdir_path */
+/* btrc-runtime-helper:begin __btrc_win_fs_open_at */
+int __btrc_win_fs_open_at(void *parent, const char *name, int purpose, int disposition,
+    int shape, void *descriptor, void **handle);
+/* btrc-runtime-helper:end __btrc_win_fs_open_at */
+/* btrc-runtime-helper:begin __btrc_win_fs_open_barrier */
+int __btrc_win_fs_open_barrier(const char *path, void **handle);
+/* btrc-runtime-helper:end __btrc_win_fs_open_barrier */
+/* btrc-runtime-helper:begin __btrc_win_fs_open_path */
+int __btrc_win_fs_open_path(const char *path, int purpose, int disposition,
+    void *descriptor, void **handle);
+/* btrc-runtime-helper:end __btrc_win_fs_open_path */
+/* btrc-runtime-helper:begin __btrc_win_fs_open_root */
+int __btrc_win_fs_open_root(const char *path, void **handle, int *consumed);
+/* btrc-runtime-helper:end __btrc_win_fs_open_root */
+/* btrc-runtime-helper:begin __btrc_win_fs_open_stage_at */
+int __btrc_win_fs_open_stage_at(void *parent, const char *name, int create,
+    void *descriptor, void **handle);
+/* btrc-runtime-helper:end __btrc_win_fs_open_stage_at */
+/* btrc-runtime-helper:begin __btrc_win_fs_private_descriptor */
+int __btrc_win_fs_private_descriptor(int container, void **descriptor);
+/* btrc-runtime-helper:end __btrc_win_fs_private_descriptor */
+/* btrc-runtime-helper:begin __btrc_win_fs_process_id */
+int __btrc_win_fs_process_id(void);
+/* btrc-runtime-helper:end __btrc_win_fs_process_id */
+/* btrc-runtime-helper:begin __btrc_win_fs_read_at */
+int __btrc_win_fs_read_at(void *handle, long long offset, char *buffer, int count, int *received);
+/* btrc-runtime-helper:end __btrc_win_fs_read_at */
+/* btrc-runtime-helper:begin __btrc_win_fs_read_link */
+int __btrc_win_fs_read_link(const char *path, char **target);
+/* btrc-runtime-helper:end __btrc_win_fs_read_link */
+/* btrc-runtime-helper:begin __btrc_win_fs_real_path_dup */
+char *__btrc_win_fs_real_path_dup(const char *path);
+/* btrc-runtime-helper:end __btrc_win_fs_real_path_dup */
+/* btrc-runtime-helper:begin __btrc_win_fs_remove_recursive_path */
+int __btrc_win_fs_remove_recursive_path(const char *path);
+/* btrc-runtime-helper:end __btrc_win_fs_remove_recursive_path */
+/* btrc-runtime-helper:begin __btrc_win_fs_rename_at */
+int __btrc_win_fs_rename_at(void *handle, void *directory, const char *name, int replace);
+/* btrc-runtime-helper:end __btrc_win_fs_rename_at */
+/* btrc-runtime-helper:begin __btrc_win_fs_rename_path */
+int __btrc_win_fs_rename_path(const char *source, const char *destination);
+/* btrc-runtime-helper:end __btrc_win_fs_rename_path */
+/* btrc-runtime-helper:begin __btrc_win_fs_reserve_temporary_directory */
+int __btrc_win_fs_reserve_temporary_directory(const char *template_path, char **path);
+/* btrc-runtime-helper:end __btrc_win_fs_reserve_temporary_directory */
+/* btrc-runtime-helper:begin __btrc_win_fs_root_length */
+int __btrc_win_fs_root_length(const char *path);
+/* btrc-runtime-helper:end __btrc_win_fs_root_length */
+/* btrc-runtime-helper:begin __btrc_win_fs_same_name */
+int __btrc_win_fs_same_name(const char *left, const char *right);
+/* btrc-runtime-helper:end __btrc_win_fs_same_name */
+/* btrc-runtime-helper:begin __btrc_win_fs_stat_pair */
+int __btrc_win_fs_stat_pair(const char *path, int *found_out, int *mode_out,
+    long long *size_out, int *uid_out, int *gid_out, long long *mtime_out,
+    int *err_out, int *link_found_out, int *link_mode_out, int *link_err_out);
+/* btrc-runtime-helper:end __btrc_win_fs_stat_pair */
+/* btrc-runtime-helper:begin __btrc_win_fs_temporary_root */
+int __btrc_win_fs_temporary_root(char **path);
+/* btrc-runtime-helper:end __btrc_win_fs_temporary_root */
+/* btrc-runtime-helper:begin __btrc_win_fs_ticks */
+long long __btrc_win_fs_ticks(void);
+/* btrc-runtime-helper:end __btrc_win_fs_ticks */
+/* btrc-runtime-helper:begin __btrc_win_fs_unlink_path */
+int __btrc_win_fs_unlink_path(const char *path);
+/* btrc-runtime-helper:end __btrc_win_fs_unlink_path */
+/* btrc-runtime-helper:begin __btrc_win_fs_unlock */
+int __btrc_win_fs_unlock(void *handle);
+/* btrc-runtime-helper:end __btrc_win_fs_unlock */
+/* btrc-runtime-helper:begin __btrc_win_fs_valid_component */
+int __btrc_win_fs_valid_component(const char *name);
+/* btrc-runtime-helper:end __btrc_win_fs_valid_component */
+/* btrc-runtime-helper:begin __btrc_win_fs_write_all */
+int __btrc_win_fs_write_all(void *handle, const char *data, int count);
+/* btrc-runtime-helper:end __btrc_win_fs_write_all */
+/* btrc-runtime-helper:begin __btrc_win_fs_write_temp_and_replace */
+int __btrc_win_fs_write_temp_and_replace(const char *path, const char *candidate,
+    const char *data, int total);
+/* btrc-runtime-helper:end __btrc_win_fs_write_temp_and_replace */
+/* btrc-runtime-helper:begin __btrc_win_hostname */
+char *__btrc_win_hostname(void);
+/* btrc-runtime-helper:end __btrc_win_hostname */
+/* btrc-runtime-helper:begin __btrc_win_preferred_languages */
+size_t __btrc_win_preferred_languages(char *buf, size_t cap);
+/* btrc-runtime-helper:end __btrc_win_preferred_languages */
+/* btrc-runtime-helper:begin __btrc_win_find_executable */
+char *__btrc_win_find_executable(const char *executable, const char *cwd,
+    char **env_overrides, int env_count, char **env_unsets, int unset_count);
+/* btrc-runtime-helper:end __btrc_win_find_executable */
+/* btrc-runtime-helper:begin __btrc_win_pipe_open */
+void *__btrc_win_pipe_open(const char *executable, char **argv, int argc,
+    const char *error_log, const char *cwd, char **env_overrides, int env_count,
+    char **env_unsets, int unset_count, int *error_code_out);
+/* btrc-runtime-helper:end __btrc_win_pipe_open */
+/* btrc-runtime-helper:begin __btrc_win_pipe_pid */
+int __btrc_win_pipe_pid(void *session);
+/* btrc-runtime-helper:end __btrc_win_pipe_pid */
+/* btrc-runtime-helper:begin __btrc_win_pipe_write */
+int __btrc_win_pipe_write(void *session, const char *data, int length);
+/* btrc-runtime-helper:end __btrc_win_pipe_write */
+/* btrc-runtime-helper:begin __btrc_win_pipe_read */
+int __btrc_win_pipe_read(void *session, int timeout_ms);
+/* btrc-runtime-helper:end __btrc_win_pipe_read */
+/* btrc-runtime-helper:begin __btrc_win_pipe_copy_read_bytes */
+char *__btrc_win_pipe_copy_read_bytes(void *session, int *length_out);
+/* btrc-runtime-helper:end __btrc_win_pipe_copy_read_bytes */
+/* btrc-runtime-helper:begin __btrc_win_pipe_close_input */
+void __btrc_win_pipe_close_input(void *session);
+/* btrc-runtime-helper:end __btrc_win_pipe_close_input */
+/* btrc-runtime-helper:begin __btrc_win_pipe_wait */
+int __btrc_win_pipe_wait(void *session, int timeout_ms);
+/* btrc-runtime-helper:end __btrc_win_pipe_wait */
+/* btrc-runtime-helper:begin __btrc_win_pipe_kill */
+void __btrc_win_pipe_kill(void *session);
+/* btrc-runtime-helper:end __btrc_win_pipe_kill */
+/* btrc-runtime-helper:begin __btrc_win_pipe_release */
+void __btrc_win_pipe_release(void *session);
+/* btrc-runtime-helper:end __btrc_win_pipe_release */
+/* btrc-runtime-helper:begin __btrc_win_bg_start */
+int __btrc_win_bg_start(const char *executable, char **argv, int argc, const char *cwd,
+    char **env_overrides, int env_count, char **env_unsets, int unset_count,
+    int stdout_mode, int stderr_mode, int stdin_mode, int *error_code_out);
+/* btrc-runtime-helper:end __btrc_win_bg_start */
+/* btrc-runtime-helper:begin __btrc_win_bg_reap */
+int __btrc_win_bg_reap(int child_pid, int blocking, int *raw_status_out);
+/* btrc-runtime-helper:end __btrc_win_bg_reap */
+/* btrc-runtime-helper:begin __btrc_win_bg_signal */
+int __btrc_win_bg_signal(int child_pid, int kind);
+/* btrc-runtime-helper:end __btrc_win_bg_signal */
+/* btrc-runtime-helper:begin __btrc_win_bg_kill_and_reap */
+void __btrc_win_bg_kill_and_reap(int child_pid);
+/* btrc-runtime-helper:end __btrc_win_bg_kill_and_reap */

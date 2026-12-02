@@ -74,13 +74,15 @@ class ErrorGuardPruner:
         if flow.epilogues and not holds("E"):
             # Rule 7: nothing in the program can set the flag.
             dead.update(id(statement) for statement in flow.epilogues)
-        referenced = self._goto_names(function)
+        goto_counts = self._goto_counts(function)
+        referenced = set(goto_counts)
         if dead:
             self._delete(function.body.stmts, dead)
-        while self._sweep(function.body.stmts, self._goto_names(function), referenced):
+            goto_counts = self._goto_counts(function)
+        while self._sweep(function.body.stmts, goto_counts, referenced):
             pass
-        self._delete_unread_error_locals(function)
-        if function.error_exit and function.error_exit not in self._label_names(function):
+        labels = self._delete_unread_error_locals(function)
+        if function.error_exit and function.error_exit not in labels:
             function.error_exit = ""
 
     def _delete(self, statements: list[IRStmt], dead: set[int]) -> None:
@@ -90,6 +92,33 @@ class ErrorGuardPruner:
                 self._delete(nested, dead)
 
     @staticmethod
+    def _goto_counts(function: IRFunctionDef) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for node in function.walk():
+            if isinstance(node, IRGoto):
+                counts[node.name] = counts.get(node.name, 0) + 1
+        return counts
+
+    @staticmethod
+    def _drop_gotos(statement: IRStmt, goto_counts: dict[str, int]) -> None:
+        if isinstance(statement, IRGoto):
+            remaining = goto_counts.get(statement.name, 0) - 1
+            if remaining <= 0:
+                goto_counts.pop(statement.name, None)
+            else:
+                goto_counts[statement.name] = remaining
+            return
+        if isinstance(statement, IRLabel):
+            return
+        for node in IRNode.walk_value(statement):
+            if isinstance(node, IRGoto):
+                remaining = goto_counts.get(node.name, 0) - 1
+                if remaining <= 0:
+                    goto_counts.pop(node.name, None)
+                else:
+                    goto_counts[node.name] = remaining
+
+    @staticmethod
     def _goto_names(function: IRFunctionDef) -> set[str]:
         return {node.name for node in function.walk() if isinstance(node, IRGoto)}
 
@@ -97,15 +126,16 @@ class ErrorGuardPruner:
     def _label_names(function: IRFunctionDef) -> set[str]:
         return {node.name for node in function.walk() if isinstance(node, IRLabel)}
 
-    def _sweep(self, statements: list[IRStmt], referenced: set[str], once_referenced: set[str]) -> bool:
+    def _sweep(self, statements: list[IRStmt], goto_counts: dict[str, int], once_referenced: set[str]) -> bool:
         """One pass of rules 2 to 4 over a statement list and the lists inside it.
 
         Rule 2: after a statement that cannot fall through, statements up to
         the next label with an incoming edge are deleted. Rule 3: a goto whose
         label is the next statement is deleted. Rule 4: a generated label, or
         one whose gotos this pass deleted, with no incoming goto is deleted.
-        ``referenced`` is the labels some goto names now; ``once_referenced``
-        the labels a goto named before any deletion.
+        ``goto_counts`` tracks live incoming gotos per label and is updated in
+        place so forward unwind chains collapse in one pass; ``once_referenced``
+        is the labels a goto named before any deletion.
         """
 
         changed = False
@@ -113,12 +143,18 @@ class ErrorGuardPruner:
         reachable = True
         for index, statement in enumerate(statements):
             if isinstance(statement, IRLabel):
-                if statement.name in referenced:
+                if goto_counts.get(statement.name, 0) > 0:
                     if kept and isinstance(kept[-1], IRGoto) and kept[-1].name == statement.name:
-                        kept.pop()
+                        self._drop_gotos(kept.pop(), goto_counts)
                         changed = True
-                    kept.append(statement)
-                    reachable = True
+                        reachable = True
+                        if goto_counts.get(statement.name, 0) > 0 or not (
+                            statement.name.startswith("__btrc_") or statement.name in once_referenced
+                        ):
+                            kept.append(statement)
+                    else:
+                        kept.append(statement)
+                        reachable = True
                 elif statement.name.startswith("__btrc_") or statement.name in once_referenced:
                     changed = True
                 else:
@@ -130,12 +166,13 @@ class ErrorGuardPruner:
                 if isinstance(statement, IRVarDecl) and self._names_variable(statements[index + 1 :], statement.name):
                     kept.append(statement)
                 else:
+                    self._drop_gotos(statement, goto_counts)
                     changed = True
                 continue
             kept.append(statement)
             for nested, _barrier in self._analysis.nested_lists(statement):
-                changed = self._sweep(nested, referenced, once_referenced) or changed
-            if not IRStatementSequence([statement]).may_fall_through():
+                changed = self._sweep(nested, goto_counts, once_referenced) or changed
+            if not IRStatementSequence._statement_may_fall_through(statement):
                 reachable = False
         if changed:
             statements[:] = kept
@@ -145,23 +182,37 @@ class ErrorGuardPruner:
     def _names_variable(statements: list[IRStmt], name: str) -> bool:
         return any(isinstance(node, IRVar) and node.name == name for node in IRNode.walk_value(statements))
 
-    def _delete_unread_error_locals(self, function: IRFunctionDef) -> None:
+    def _delete_unread_error_locals(self, function: IRFunctionDef) -> set[str]:
         """Drop the locals only deleted error code read: the thread record's
-        address, and a `finally`'s pending flag and message buffer."""
+        address, and a `finally`'s pending flag and message buffer. Returns the
+        function's remaining label names."""
 
         analysis = self._analysis
-        read = {node.name for node in function.walk() if isinstance(node, IRVar)}
-        unread: set[int] = set()
+        read: set[str] = set()
+        candidate_decls: list[IRVarDecl] = []
+        labels: set[str] = set()
+        error_state = function.error_state
+        prefixes = (analysis.FINALLY_PENDING_PREFIX, analysis.FINALLY_ERROR_PREFIX)
         for node in function.walk():
-            if not isinstance(node, IRVarDecl) or node.name in read:
+            if isinstance(node, IRVar):
+                read.add(node.name)
+            elif isinstance(node, IRVarDecl):
+                if node.name == error_state or node.name.startswith(prefixes):
+                    candidate_decls.append(node)
+            elif isinstance(node, IRLabel):
+                labels.add(node.name)
+        unread: set[int] = set()
+        for decl in candidate_decls:
+            if decl.name in read:
                 continue
-            if node.name == function.error_state:
+            if decl.name == function.error_state:
                 function.error_state = ""
-                unread.add(id(node))
-            elif node.name.startswith((analysis.FINALLY_PENDING_PREFIX, analysis.FINALLY_ERROR_PREFIX)):
-                unread.add(id(node))
+                unread.add(id(decl))
+            elif decl.name.startswith(prefixes):
+                unread.add(id(decl))
         if unread:
             self._delete(function.body.stmts, unread)
+        return labels
 
     def _observers(self) -> set[str]:
         """The functions that still read the flag after deletion, and every
@@ -248,11 +299,24 @@ class ErrorGuardPruner:
         # D15: an Objective-C message or C++ `new` runs only in a native unit,
         # which the C11 module enters through a guarded foreign call.
         c11_functions = {id(function) for function in self._module.function_defs}
+        observers: set[str] | None = None
         for function in analysis.functions():
             # Reading the flow again pairs every unwind with its guard.
             flow = analysis.flow(function)
-            labels = self._label_names(function)
-            gotos = self._goto_names(function)
+            c11 = id(function) in c11_functions
+            labels: set[str] = set()
+            gotos: set[str] = set()
+            native_bad = False
+            try_retains: list[IRCall] = []
+            for node in function.walk():
+                if isinstance(node, IRLabel):
+                    labels.add(node.name)
+                elif isinstance(node, IRGoto):
+                    gotos.add(node.name)
+                elif c11 and isinstance(node, (IRObjectiveCMessage, IRCxxNew)):
+                    native_bad = True
+                elif isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee in analysis.TRY_RETAINS:
+                    try_retains.append(node)
             for name in sorted(labels - gotos):
                 if name.startswith("__btrc_"):
                     raise ErrorEffectError(
@@ -264,16 +328,11 @@ class ErrorGuardPruner:
                 )
             if function.role == "visit" and flow.edges:
                 raise ErrorEffectError(f"internal compiler error: visit function '{function.name}' has an error edge")
-            c11 = id(function) in c11_functions
-            for node in function.walk():
-                if c11 and isinstance(node, (IRObjectiveCMessage, IRCxxNew)):
-                    raise ErrorEffectError(
-                        f"internal compiler error: native operation outside a native unit in '{function.name}'"
-                    )
-                if not (
-                    isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee in analysis.TRY_RETAINS
-                ):
-                    continue
+            if native_bad:
+                raise ErrorEffectError(
+                    f"internal compiler error: native operation outside a native unit in '{function.name}'"
+                )
+            for node in try_retains:
                 if not node.unwind:
                     raise ErrorEffectError(
                         f"internal compiler error: unpaired error guard '{node.callee}' in '{function.name}'"
@@ -287,8 +346,10 @@ class ErrorGuardPruner:
                 and flow.thunk_target
                 and not self._solution.may_throw(flow.thunk_target)
                 and not self._solution.holds(self._analysis.entry_handler(function.name))
-                and flow.thunk_target not in self._observers()
             ):
-                raise ErrorEffectError(
-                    f"internal compiler error: foreign-entry thunk '{function.name}' has a clean target"
-                )
+                if observers is None:
+                    observers = self._observers()
+                if flow.thunk_target not in observers:
+                    raise ErrorEffectError(
+                        f"internal compiler error: foreign-entry thunk '{function.name}' has a clean target"
+                    )

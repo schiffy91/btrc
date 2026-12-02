@@ -1,3 +1,4 @@
+// BTRC_TEST_REQUIRES: gpu
 /* GPUTexture2D, GPUTexture2DArray and GPUTexture3D uploads and readbacks
  * round-trip (docs/design/gpu-native.md, 6.3 and 9.2): bytes with a row
  * stride, regions, images through RGBA and BGRA formats, floats through

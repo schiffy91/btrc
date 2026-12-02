@@ -3,35 +3,35 @@
 import Library.Core.Text.Strings;
 
 class PlatformProvider {
-	class int pid() { return btrcPosixPid(); }
+	class int pid() { return __btrc_os_pid(); }
 
-	class int uid() { return btrcPosixUid(); }
+	class int uid() { return __btrc_posix_uid(); }
 
-	class int euid() { return btrcPosixEuid(); }
+	class int euid() { return __btrc_posix_euid(); }
 
 	class string hostname() {
 		char buffer[257];
-		if (btrcPosixHostname(buffer, 257) != 0) { return ""; }
+		if (__btrc_posix_hostname(buffer, 257) != 0) { return ""; }
 		return Strings.copy(buffer);
 	}
 
-	class int setUmask(int mask) { return btrcPosixSetUmask(mask); }
+	class int setUmask(int mask) { return __btrc_os_set_umask(mask); }
 
-	class bool disableCoreDumps() { return btrcPosixDisableCoreDumps() != 0; }
+	class bool disableCoreDumps() { return __btrc_posix_disable_core_dumps() != 0; }
 
 	class string currentDirectory() {
-		char* buffer = btrcPosixCurrentDirectory();
+		char* buffer = __btrc_os_current_directory();
 		if (buffer == NULL) { return ""; }
 		return __btrc_string_adopt(buffer);
 	}
 
 	class string programName() {
-		char* buffer = btrcPosixProgramName();
+		char* buffer = __btrc_os_program_name();
 		if (buffer == NULL) { return ""; }
 		return __btrc_string_adopt(buffer);
 	}
 
-	class bool setEnv(string name, string value, bool overwrite) { return btrcPosixSetEnv(name, value, overwrite ? 1 : 0) != 0; }
+	class bool setEnv(string name, string value, bool overwrite) { return __btrc_os_set_env(name, value, overwrite ? 1 : 0) != 0; }
 
-	class bool unsetEnv(string name) { return btrcPosixUnsetEnv(name) != 0; }
+	class bool unsetEnv(string name) { return __btrc_os_unset_env(name) != 0; }
 }

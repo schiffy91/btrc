@@ -1,9 +1,5 @@
 /* Thread count on macOS via libproc task info. */
+
 class ProcessThreadsProvider {
-	class int count() {
-		struct proc_taskinfo info;
-		int size = (int)sizeof(struct proc_taskinfo);
-		if ((int)proc_pidinfo(getpid(), (int)PROC_PIDTASKINFO, 0ULL, &info, size) != size) { return -1; }
-		return (int)info.pti_threadnum;
-	}
+	class int count() { return __btrc_apple_process_thread_count(); }
 }

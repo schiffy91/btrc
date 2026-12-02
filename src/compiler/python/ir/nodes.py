@@ -8,16 +8,20 @@ import json
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
+from operator import attrgetter
 from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
     from ..runtime.generated import GeneratedRuntimeHelperRow
 
 
-# Traversed field names per dataclass type, or None for a type that is not a
-# dataclass; filled on first sight so the walk never reflects twice.
-_TRAVERSAL_FIELDS: dict[type, tuple[str, ...] | None] = {}
-_CONTAINERS = (list, tuple, set, frozenset)
+# Pre-compiled child accessors per dataclass type (in reverse field order so
+# stack-pushing yields declared pre-order), or None for non-dataclass types.
+# Value is ``(arity, getter)`` where arity is 0 (leaf), 1 (single field), or 2 (multi).
+_TRAVERSAL_ACCESSORS: dict[type, tuple[int, object] | None] = {}
+_SCALAR_TYPES = frozenset({str, int, bool, float, bytes, type(None)})
+_SEQUENCE_CONTAINERS = (list, tuple)
+_UNORDERED_CONTAINERS = (set, frozenset)
 
 
 class IRNode:
@@ -32,29 +36,65 @@ class IRNode:
         dict values and sequence items. Iterative: the recursive generator
         forwarded every node through every enclosing frame, which made the
         optimizer's many whole-module walks the slowest thing in the compiler."""
+        if value is None or type(value) in _SCALAR_TYPES:
+            return
         stack = [value]
+        pop = stack.pop
+        append = stack.append
+        accessors_get = _TRAVERSAL_ACCESSORS.get
+        scalars = _SCALAR_TYPES
+        sentinel = _SEQUENCE_CONTAINERS
         while stack:
-            value = stack.pop()
+            value = pop()
             value_type = type(value)
-            names = _TRAVERSAL_FIELDS.get(value_type, _CONTAINERS)
-            if names is _CONTAINERS:
+            accessor = accessors_get(value_type, sentinel)
+            if accessor is sentinel:
                 if dataclasses.is_dataclass(value):
                     names = tuple(
                         node_field.name
                         for node_field in dataclasses.fields(value)
                         if node_field.metadata.get("ir_traverse", True)
                     )
+                    if not names:
+                        accessor = (0, None)
+                    elif len(names) == 1:
+                        accessor = (1, attrgetter(names[0]))
+                    else:
+                        accessor = (2, attrgetter(*reversed(names)))
                 else:
-                    names = None
-                _TRAVERSAL_FIELDS[value_type] = names
-            if names is not None:
+                    accessor = None
+                _TRAVERSAL_ACCESSORS[value_type] = accessor
+            if accessor is not None:
                 yield value
-                for name in reversed(names):
-                    stack.append(getattr(value, name))
+                arity, getter = accessor
+                if arity == 2:
+                    for child in getter(value):
+                        if type(child) not in scalars:
+                            append(child)
+                elif arity == 1:
+                    child = getter(value)
+                    if type(child) not in scalars:
+                        append(child)
+            elif value_type is list or value_type is tuple:
+                for child in reversed(value):
+                    if type(child) not in scalars:
+                        append(child)
+            elif value_type is dict:
+                for child in reversed(tuple(value.values())):
+                    if type(child) not in scalars:
+                        append(child)
             elif isinstance(value, dict):
-                stack.extend(reversed(list(value.values())))
-            elif isinstance(value, _CONTAINERS):
-                stack.extend(reversed(list(value)))
+                for child in reversed(list(value.values())):
+                    if type(child) not in scalars:
+                        append(child)
+            elif isinstance(value, _SEQUENCE_CONTAINERS):
+                for child in reversed(value):
+                    if type(child) not in scalars:
+                        append(child)
+            elif isinstance(value, _UNORDERED_CONTAINERS):
+                for child in reversed(list(value)):
+                    if type(child) not in scalars:
+                        append(child)
 
 
 @dataclass(frozen=True)

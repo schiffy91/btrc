@@ -159,7 +159,56 @@ $report | ConvertTo-Json -Depth 6
             "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "bytes": source.stat().st_size,
         }
-        self.run([self.zig, "cc", "-v", "-target", TARGET, *FLAGS, source, "-o", binary, "-lm"], "build")
+        from src.runtime.link_plan.native_plan import RuntimeObjects
+
+        runtime_rows = RuntimeObjects.selected([source.read_text(encoding="utf-8", errors="replace")])
+        runtime_objects: list[Path] = []
+        runtime_flags = [
+            flag
+            for flag in FLAGS
+            if flag not in ("-I", "-include")
+            and "windows-posix" not in str(flag)
+            and "btrc_win_compat.h" not in str(flag)
+        ]
+        for idx, runtime_source in enumerate(RuntimeObjects.sources(runtime_rows)):
+            obj = self.output / f"runtime-{idx}.o"
+            self.run(
+                [
+                    self.zig,
+                    "cc",
+                    "-v",
+                    "-target",
+                    TARGET,
+                    *runtime_flags,
+                    "-I",
+                    RuntimeObjects.DIRECTORY,
+                    "-I",
+                    RuntimeObjects.WIN32_DIRECTORY,
+                    "-c",
+                    runtime_source,
+                    "-o",
+                    obj,
+                ],
+                f"build-runtime-{idx}",
+            )
+            runtime_objects.append(obj)
+        self.run(
+            [
+                self.zig,
+                "cc",
+                "-v",
+                "-target",
+                TARGET,
+                *FLAGS,
+                source,
+                *runtime_objects,
+                "-o",
+                binary,
+                "-lm",
+                *RuntimeObjects.library_flags(runtime_rows, "windows"),
+            ],
+            "build",
+        )
         self.report["compiler"] = pe_arm64(binary)
         return binary
 

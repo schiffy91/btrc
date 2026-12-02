@@ -7,23 +7,30 @@ import Library.Core.Time.Timer;
 import Library.System.Process.Command;
 
 class NativePipeState {
-	public BtrcWinPipeSession? session;
+	public void* session;
 	public Bytes pending;
 	public int process;
 	public bool inputClosed;
 
-	public NativePipeState(BtrcWinPipeSession? session) {
+	public NativePipeState(void* session) {
 		self.session = session;
 		self.pending = Bytes();
-		self.process = session != null ? btrcWinPipePid(session) : -1;
+		self.process = session != null ? __btrc_win_pipe_pid(session) : -1;
 		self.inputClosed = false;
 	}
 
 	public int pid() {
 		if (self.session == null) { return -1; }
-		int current = btrcWinPipePid(self.session);
+		int current = __btrc_win_pipe_pid(self.session);
 		self.process = current;
 		return current;
+	}
+
+	public void __del__() {
+		if (self.session != null) {
+			__btrc_win_pipe_release(self.session);
+			self.session = null;
+		}
 	}
 }
 
@@ -62,7 +69,7 @@ class ProcessHostProvider {
 			ProcessHostProvider.freeStrings(unsets);
 			return "";
 		}
-		char* found = btrcWinFindExecutable(executable, cwd == null ? "" : cwd, overrides, environment.length, unsets, unsetEnvironment.length);
+		char* found = __btrc_win_find_executable(executable, cwd == null ? "" : cwd, overrides, environment.length, unsets, unsetEnvironment.length);
 		ProcessHostProvider.freeStrings(overrides);
 		ProcessHostProvider.freeStrings(unsets);
 		if (found == NULL) { return ""; }
@@ -289,7 +296,7 @@ class ProcessHostProvider {
 			throw "Cannot allocate child arguments";
 		}
 		int errorCode = 0;
-		var session = btrcWinPipeOpen(executable, argv, vector.length, errorLog == null ? "" : errorLog, cwd == null ? "" : cwd, overrides, environment.length, unsets, unsetEnvironment.length, &errorCode);
+		void* session = __btrc_win_pipe_open(executable, argv, vector.length, errorLog == null ? "" : errorLog, cwd == null ? "" : cwd, overrides, environment.length, unsets, unsetEnvironment.length, &errorCode);
 		ProcessHostProvider.freeStrings(argv);
 		ProcessHostProvider.freeStrings(overrides);
 		ProcessHostProvider.freeStrings(unsets);
@@ -319,12 +326,23 @@ class ProcessHostProvider {
 			int piece = bytes.length - offset;
 			if (piece > 16384) { piece = 16384; }
 			for (int i = 0; i < piece; i++) { chunk[i] = (char)bytes.get(offset + i); }
-			int written = btrcWinPipeWrite(state.session, chunk, piece);
+			int written = __btrc_win_pipe_write(state.session, chunk, piece);
 			if (written < 0) {
 				throw written == -2 ? "Child input timed out" : "Child input closed";
 			}
 			offset += written;
 		}
+	}
+
+	private class Bytes copyPipeBytes(void* session) {
+		int length = 0;
+		char* raw = __btrc_win_pipe_copy_read_bytes(session, &length);
+		Bytes out = Bytes();
+		if (raw != null) {
+			if (length > 0) { out.appendRaw(raw, length); }
+			free(raw);
+		}
+		return out;
 	}
 
 	class Bytes? readPipe(NativePipeState state, long long deadline = 0LL) {
@@ -336,11 +354,11 @@ class ProcessHostProvider {
 		}
 		if (state.session == null) { return null; }
 		int timeoutMs = ProcessHostProvider.remainingTimeoutMs(deadline);
-		int status = btrcWinPipeRead(state.session, timeoutMs);
+		int status = __btrc_win_pipe_read(state.session, timeoutMs);
 		if (status == -1) { throw "Child output timed out"; }
 		if (status == -2) { throw "Cannot read child output"; }
 		if (status == 0) { return null; }
-		return btrcWinPipeReadBytes(state.session);
+		return ProcessHostProvider.copyPipeBytes(state.session);
 	}
 
 	class string? readPipeLine(NativePipeState state, long long deadline = 0LL) {
@@ -357,12 +375,12 @@ class ProcessHostProvider {
 			}
 			if (state.session == null) { break; }
 			int timeoutMs = ProcessHostProvider.remainingTimeoutMs(deadline);
-			int status = btrcWinPipeRead(state.session, timeoutMs);
+			int status = __btrc_win_pipe_read(state.session, timeoutMs);
 			if (status == -1) { throw "Child output timed out"; }
 			if (status == -2) { throw "Cannot read child output"; }
 			if (status == 0) { break; }
-			Bytes? chunk = btrcWinPipeReadBytes(state.session);
-			if (chunk != null && chunk.length > 0) { state.pending.appendBytes(chunk); }
+			Bytes chunk = ProcessHostProvider.copyPipeBytes(state.session);
+			if (chunk.length > 0) { state.pending.appendBytes(chunk); }
 		}
 		if (state.pending.length == 0) { return null; }
 		int end = state.pending.length;
@@ -375,13 +393,13 @@ class ProcessHostProvider {
 	class void closePipeInput(NativePipeState state) {
 		if (state == null) { return; }
 		state.inputClosed = true;
-		if (state.session != null) { btrcWinPipeCloseInput(state.session); }
+		if (state.session != null) { __btrc_win_pipe_close_input(state.session); }
 	}
 
 	class int waitPipe(NativePipeState state, long long deadline = 0LL) {
 		if (state == null || state.session == null) { return 0; }
 		int timeoutMs = ProcessHostProvider.remainingTimeoutMs(deadline);
-		int code = btrcWinPipeWait(state.session, timeoutMs);
+		int code = __btrc_win_pipe_wait(state.session, timeoutMs);
 		if (code == -2) { throw "Child did not exit before deadline"; }
 		if (code == -1) { throw "Cannot wait for child"; }
 		state.process = -1;
@@ -389,7 +407,7 @@ class ProcessHostProvider {
 	}
 
 	class void killPipe(NativePipeState state) {
-		if (state != null && state.session != null) { btrcWinPipeKill(state.session); }
+		if (state != null && state.session != null) { __btrc_win_pipe_kill(state.session); }
 	}
 
 	class void closePipeSession(NativePipeState state) {
@@ -397,7 +415,7 @@ class ProcessHostProvider {
 		state.inputClosed = true;
 		state.process = -1;
 		if (state.session != null) {
-			btrcWinPipeClose(state.session);
+			__btrc_win_pipe_release(state.session);
 			state.session = null;
 		}
 	}
@@ -418,7 +436,7 @@ class ProcessHostProvider {
 			throw "Cannot allocate child process arguments";
 		}
 		int errorCode = 0;
-		int pid = btrcWinBgStart(executable, argv, vector.length, cwd == null ? "" : cwd, overrides, environment.length, unsets, unsetEnvironment.length, (int)stdout, (int)stderr, (int)stdinMode, &errorCode);
+		int pid = __btrc_win_bg_start(executable, argv, vector.length, cwd == null ? "" : cwd, overrides, environment.length, unsets, unsetEnvironment.length, (int)stdout, (int)stderr, (int)stdinMode, &errorCode);
 		ProcessHostProvider.freeStrings(argv);
 		ProcessHostProvider.freeStrings(overrides);
 		ProcessHostProvider.freeStrings(unsets);
@@ -430,14 +448,14 @@ class ProcessHostProvider {
 	}
 
 	class bool reapBackground(int childPid, bool blocking, int* rawStatusOut) {
-		int status = btrcWinBgReap(childPid, blocking ? 1 : 0, rawStatusOut);
+		int status = __btrc_win_bg_reap(childPid, blocking ? 1 : 0, rawStatusOut);
 		if (status < 0) { throw f"Cannot wait for child {childPid}: WaitForSingleObject failed"; }
 		return status > 0;
 	}
 
-	class void signalBackground(int childPid, int kind) { (void)btrcWinBgSignal(childPid, kind); }
+	class void signalBackground(int childPid, int kind) { (void)__btrc_win_bg_signal(childPid, kind); }
 
-	class void killAndReapBackground(int childPid) { btrcWinBgKillAndReap(childPid); }
+	class void killAndReapBackground(int childPid) { __btrc_win_bg_kill_and_reap(childPid); }
 
 	class void exec(string program, string invokedName, Vector<string> tail, Vector<string> environment, Vector<string> unsetEnvironment) {
 		ProcessHostProvider.validateEnvironment(environment, unsetEnvironment);
