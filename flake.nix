@@ -423,6 +423,8 @@
           prefixes = runtimePrefixes ++ [
             "src/devex/debug/"
             "src/devex/vscode/"
+            "src/runtime/link_plan/"
+            "src/runtime/windows-posix/"
           ];
           files = [ "LICENSE" "flake.lock" "src/devex/__init__.py" ];
           excludedPrefixes = [ ];
@@ -689,7 +691,7 @@
           version = extensionVersion;
           src = extensionSource;
           sourceRoot = "source/src/devex/vscode";
-          npmDepsHash = "sha256-xm6xxb4Nz1kYBJSRBkO3hJmOsw7vZRUkOkZtLQq+MWI=";
+          npmDepsHash = "sha256-g9fs0c0LCg+Dohj66C9IA4Q6gsWFocDCzRpWTLHSH+8=";
           npmInstallFlags = [ "--ignore-scripts" ];
           npmRebuildFlags = [ "--ignore-scripts" ];
           nodejs = pkgs.nodejs_22;
