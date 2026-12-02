@@ -1063,8 +1063,9 @@ class TargetToolchain:
         return is_gcc
 
     def _objc_clang_driver(self, language: str) -> list[str]:
-        name = "clang++" if language == "objective-c++" else "clang"
-        env_key = "CXX" if language == "objective-c++" else "CC"
+        is_cxx = language in {"c++", "objective-c++"}
+        name = "clang++" if is_cxx else "clang"
+        env_key = "CXX" if is_cxx else "CC"
         configured = self._environment.get(env_key, "").strip()
         if configured:
             parts = shlex.split(configured)
@@ -1078,18 +1079,19 @@ class TargetToolchain:
                 return [resolved]
         raise NativePlanError(f"{language} compiler requires clang on macOS, but {name} is unavailable")
 
-    def driver_for(self, language: str) -> list[str]:
+    def driver_for(self, language: str, *, frameworks: bool = False) -> list[str]:
         """The compiler driver for one source language.
 
-        C and C++ always keep the row's configured drivers. On a macOS host,
-        Objective-C and Objective-C++ require Clang (Apple SDK headers and ARC
-        fail under GNU GCC), so a GNU GCC host driver falls back to Clang.
+        C and C++ keep the row's configured drivers unless the macOS build
+        links Apple frameworks. On a macOS host, Objective-C, Objective-C++,
+        and Apple SDK framework headers/linking require Clang (they fail under
+        GNU GCC), so a GNU GCC host driver falls back to Clang.
         """
         driver = self.drivers[SOURCE_DRIVERS[language]]
         if (
             self.host
             and self.row.operating_system == "macos"
-            and language in {"objective-c", "objective-c++"}
+            and (frameworks or language in {"objective-c", "objective-c++"})
             and self._is_gnu_gcc(driver[0])
         ):
             return self._objc_clang_driver(language)
@@ -2213,9 +2215,11 @@ class NativePlanBuilder:
                 unit.language in {"objective-c", "objective-c++"}
                 for unit in (*active_native_units, *active_generated_units)
             )
+            has_frameworks = bool(plan.frameworks or archive_frameworks)
+            generated_cc = toolchain.driver_for("c", frameworks=has_frameworks)
             link_driver = (
                 toolchain.driver_for("objective-c++" if plan.linker_language == "c++" else "objective-c")
-                if has_objc
+                if (has_objc or has_frameworks)
                 else tools["cxx" if plan.linker_language == "c++" else "cc"]
             )
             apple = plan.operating_system in APPLE_OPERATING_SYSTEMS
@@ -2265,8 +2269,9 @@ class NativePlanBuilder:
                 dict.fromkeys(
                     (
                         *(tuple(driver) for driver in tools.values()),
+                        tuple(generated_cc),
                         *(
-                            tuple(toolchain.driver_for(unit.language))
+                            tuple(toolchain.driver_for(unit.language, frameworks=has_frameworks))
                             for unit in (*active_native_units, *active_generated_units)
                         ),
                         tuple(link_driver),
@@ -2313,7 +2318,7 @@ class NativePlanBuilder:
                     commands.append(
                         (
                             [
-                                *tools["cc"],
+                                *generated_cc,
                                 "-x",
                                 "c",
                                 "-std=c11",
@@ -2381,7 +2386,7 @@ class NativePlanBuilder:
                     commands.append(
                         (
                             [
-                                *toolchain.driver_for(unit.language),
+                                *toolchain.driver_for(unit.language, frameworks=has_frameworks),
                                 *SOURCE_LANGUAGE_ARGUMENTS[unit.language],
                                 f"-std={unit.standard}",
                                 *toolchain.arguments,

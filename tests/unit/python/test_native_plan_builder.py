@@ -2576,6 +2576,9 @@ def test_macos_host_uses_clang_for_objective_c_when_cc_is_gnu_gcc(tmp_path):
         pytest.skip("requires both gcc and clang on PATH")
     toolchain = TargetToolchain(_row(HOST_LABEL), cc=gcc, cxx="c++")
     assert toolchain.driver_for("c") == [gcc]
+    c_frameworks = toolchain.driver_for("c", frameworks=True)
+    assert Path(c_frameworks[0]).name == "clang"
+    assert c_frameworks[0] != gcc
     objc = toolchain.driver_for("objective-c")
     assert Path(objc[0]).name == "clang"
     assert objc[0] != gcc
