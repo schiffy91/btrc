@@ -59,21 +59,21 @@ class SystemImageDecoder implements IEncodedImageDecoder {
 	/// `PortableEncodedImageDecoder` where exact stored values matter.
 	/// @platform linux partial GIF and other TIFF layouts are `ENCODED_IMAGE_DECODE_UNSUPPORTED`.
 	/// Embedded ICC profiles are ignored (a PNG's `gAMA` or `sRGB` chunk is
-	/// honoured), and a JPEG whose coefficient planes would exceed 134,217,728
-	/// coefficients, about 44 million pixels of 4:4:4 colour, is
-	/// `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED` whatever the limits allow. Convert
-	/// such images to sRGB PNG or JPEG first.
+	/// honoured), and a JPEG whose coefficient planes exceed its pixel-budget
+	/// limit (`maxPixels * 4 + 65,536`, capped at 1,073,741,820) is
+	/// `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED`. Convert such images to sRGB PNG
+	/// or JPEG first.
 	/// @platform windows partial GIF and other TIFF layouts are
 	/// `ENCODED_IMAGE_DECODE_UNSUPPORTED`. Embedded ICC profiles are ignored (a
 	/// PNG's `gAMA` or `sRGB` chunk is honoured), and a JPEG whose coefficient
-	/// planes would exceed 134,217,728 coefficients, about 44 million pixels of
-	/// 4:4:4 colour, is `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED` whatever the limits
-	/// allow. Convert such images to sRGB PNG or JPEG first.
+	/// planes exceed its pixel-budget limit (`maxPixels * 4 + 65,536`, capped
+	/// at 1,073,741,820) is `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED`. Convert such
+	/// images to sRGB PNG or JPEG first.
 	/// @platform android partial GIF and other TIFF layouts are
 	/// `ENCODED_IMAGE_DECODE_UNSUPPORTED`. Embedded ICC profiles are ignored (a
 	/// PNG's `gAMA` or `sRGB` chunk is honoured), and a JPEG whose coefficient
-	/// planes would exceed 134,217,728 coefficients, about 44 million pixels of
-	/// 4:4:4 colour, is `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED` whatever the limits
-	/// allow. Convert such images to sRGB PNG or JPEG first.
+	/// planes exceed its pixel-budget limit (`maxPixels * 4 + 65,536`, capped
+	/// at 1,073,741,820) is `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED`. Convert such
+	/// images to sRGB PNG or JPEG first.
 	public EncodedImageDecodeResult decode(Bytes encoded, EncodedImageDecodeLimits limits) { return SystemImageDecoderProvider.decode(encoded, limits); }
 }

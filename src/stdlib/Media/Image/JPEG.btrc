@@ -165,9 +165,9 @@ class JPEG {
 	/// @throws "JPEG exceeds pixel limit" when the frame has more than `maxPixels`
 	/// pixels or more than an `Image` holds
 	/// @throws "JPEG coefficient storage exceeds limit" when the padded planes
-	/// would hold more than 134,217,728 coefficients (about 44 million pixels of
-	/// 4:4:4 colour; 1,073,741,820 samples for a lossless frame), or a frame has
-	/// more than 10 blocks per minimum coded unit
+	/// would exceed the frame's coefficient budget (`maxPixels * 4 + 65,536`,
+	/// capped at 1,073,741,820, for lossy frames; 1,073,741,820 samples for a
+	/// lossless frame), or a frame has more than 10 blocks per minimum coded unit
 	/// @throws "Could not allocate JPEG raster", "Could not allocate JPEG
 	/// coefficients" or "Could not allocate JPEG samples" when memory runs out
 	/// @throws "Invalid JPEG decode request" when `bytes` is null or `maxPixels`

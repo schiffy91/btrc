@@ -171,7 +171,7 @@ class ImageGalleryKeyAdapter implements IWindowKeyHandler {
 class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGestureHandler {
 	private IWindow _window;
 	private IGPUView _view;
-	private CallbackScope _scope;
+	private CallbackScope? _scope = null;
 	private IImageGridSource _source;
 	private ImageGridOptions _options;
 	private Vector<int> _visibleOrder = [];
@@ -240,7 +240,8 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	public ImageGallery(IWindow window, IGPUView view, IImageGridSource source, ImageGridOptions? options = null, bool enableStreaming = true, bool verifyCapture = false) {
 		self._window = window;
 		self._view = view;
-		self._scope = CallbackScope();
+		var scope = CallbackScope();
+		self._scope = scope;
 		self._source = source;
 		self._options = options == null ? ImageGridOptions() : options;
 		self._enableStreaming = enableStreaming;
@@ -258,14 +259,14 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		self.rebuildVisiblePosIndex();
 
 		try {
-			view.onPointer(ImageGalleryPointerAdapter(self), self._scope);
-			view.onScroll(ImageGalleryScrollAdapter(self), self._scope);
-			view.onMagnify(ImageGalleryMagnifyAdapter(self), self._scope);
+			view.onPointer(ImageGalleryPointerAdapter(self), scope);
+			view.onScroll(ImageGalleryScrollAdapter(self), scope);
+			view.onMagnify(ImageGalleryMagnifyAdapter(self), scope);
 			var touch = GUI.touchCapability();
-			if (touch.direct || touch.indirect) { view.onTouch(self, self._scope); }
-			window.onKey(ImageGalleryKeyAdapter(self), self._scope);
+			if (touch.direct || touch.indirect) { view.onTouch(self, scope); }
+			window.onKey(ImageGalleryKeyAdapter(self), scope);
 		} catch (string error) {
-			try { self._scope.cancel(); } catch (string ignored) {}
+			try { scope.cancel(); } catch (string ignored) {}
 			throw error;
 		}
 	}
@@ -1306,12 +1307,14 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 
 	/// Releases the gallery's native registrations, tile pipeline and GPU resources.
 	public void close() {
+		var scope = self._scope;
 		if (self._closed) {
-			try { self._scope.pollCompletion(); } catch (string ignored) {}
+			if (scope != null) { try { scope.pollCompletion(); } catch (string ignored) {} }
 			return;
 		}
 		self._closed = true;
-		try { self._scope.cancel(); } catch (string ignored) {}
+		if (scope != null) { try { scope.cancel(); } catch (string ignored) {} }
+		self._scope = null;
 		self._customKeyHandler = null;
 		self._setupHook = null;
 		self._selectionHandler = null;

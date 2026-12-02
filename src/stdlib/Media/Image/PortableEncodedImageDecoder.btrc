@@ -30,9 +30,9 @@ import ./LinearTIFF.btrc;
 /// chunk or a missing tail after a complete raster tolerated. A JPEG comes back
 /// as stored, without its EXIF orientation applied, and its colour components
 /// are converted without colour management, so an embedded ICC profile is
-/// ignored. A JPEG whose padded coefficient planes would exceed 134,217,728
-/// coefficients is `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED` whatever the limits
-/// allow: about 44 million pixels of 4:4:4 colour, or 89 million of 4:2:0.
+/// ignored. A JPEG whose padded coefficient planes exceed its pixel-budget
+/// limit (`maxPixels * 4 + 65,536`, capped at 1,073,741,820) is
+/// `ENCODED_IMAGE_DECODE_LIMIT_EXCEEDED`.
 ///
 /// @example
 ///     import Library.Core.Bytes;

@@ -90,7 +90,9 @@ class JPEGReader {
 		self.columns = (self.width + self.maxH * unit - 1) / (self.maxH * unit);
 		self.rows = (self.height + self.maxV * unit - 1) / (self.maxV * unit);
 		// Guard padded coefficient storage separately from the visible raster.
-		if (blocks > 10 || (long long)self.columns * self.rows * blocks * unit * unit > (self.lossless ? 1073741820LL : 134217728LL)) { throw "JPEG coefficient storage exceeds limit"; }
+		long long maxUnits = self.lossless ? 1073741820LL : ((long long)self.maxPixels * 4LL + 65536LL);
+		if (maxUnits > 1073741820LL) { maxUnits = 1073741820LL; }
+		if (blocks > 10 || (long long)self.columns * self.rows * blocks * unit * unit > maxUnits) { throw "JPEG coefficient storage exceeds limit"; }
 		bool wide = self.lossless && self.samplePrecision > 8;
 		for (int i = p; i < end; i += 3) {
 			var id = self.bytes.get(i);

@@ -344,7 +344,7 @@
       "reason": "^Mac-bound: requires macOS with xcrun and Xcode 27B52 \\(MAC-P1-05\\); this host has ",
       "category": "platform",
       "covered_by": [],
-      "note": "platform-target-contract.md \u00a71.3 pins Apple clang's TARGET_OS_* set and the iOS SDK's <TargetConditionals.h> to the acceptance Mac's Xcode 27B52; a hosted image carries another Xcode, whose predefined TARGET_OS_* set may differ. MAC-P1-05 runs both checks on the acceptance Mac; a hosted platform rule cannot name that host in covered_by, so the report shows them uncovered here."
+      "note": "platform-target-contract.md §1.3 pins Apple clang's TARGET_OS_* set and the iOS SDK's <TargetConditionals.h> to the acceptance Mac's Xcode 27B52; a hosted image carries another Xcode, whose predefined TARGET_OS_* set may differ. MAC-P1-05 runs both checks on the acceptance Mac; a hosted platform rule cannot name that host in covered_by, so the report shows them uncovered here."
     },
     {
       "id": "ui-shell-windows-only",
@@ -438,9 +438,14 @@
       "files": [
         "tests/unit/btrc/test_target_abi_fixture.py",
         "tests/unit/python/test_bluetooth_runtime.py",
-        "tests/unit/python/test_usb_runtime.py"
+        "tests/unit/python/test_usb_runtime.py",
+        "tests/unit/python/test_native_packages.py",
+        "tests/unit/python/test_parallel_pool_contract.py",
+        "tests/unit/python/test_windows_filesystem_handles.py",
+        "tests/unit/python/test_windows_http.py",
+        "tests/unit/python/test_windows_process.py"
       ],
-      "reason": "^android-(aarch64|x86_64) is NDK-bound: no toolchain for android-(aarch64|x86_64): ",
+      "reason": "^(?:android-(aarch64|x86_64) is NDK-bound|requires target toolchain/sysroot for android-(aarch64|x86_64)): no toolchain for android-(aarch64|x86_64): ",
       "category": "platform",
       "covered_by": [],
       "note": "The Android rows compile with the NDK's clang, which the default dev shell does not carry: nix develop .#platforms pins NDK 29.0.14206865 (Stage 23). TargetToolchain finds it through ANDROID_NDK_HOME or ANDROID_HOME/ndk/29.0.14206865 and otherwise refuses the row, never building it with the host compiler (platform-target-contract.md section 7.1: android is NDK-bound)."
@@ -448,9 +453,10 @@
     {
       "id": "target-abi-emscripten-bound",
       "files": [
-        "tests/unit/btrc/test_target_abi_fixture.py"
+        "tests/unit/btrc/test_target_abi_fixture.py",
+        "tests/unit/python/test_windows_process.py"
       ],
-      "reason": "^web-wasm32 is Emscripten-bound: no toolchain for web-wasm32: ",
+      "reason": "^(?:web-wasm32 is Emscripten-bound|requires target toolchain/sysroot for web-wasm32): no toolchain for web-wasm32: ",
       "category": "platform",
       "covered_by": [],
       "note": "The web-wasm32 row compiles with Emscripten's emcc, which the hosted macOS runner does not carry. TargetToolchain finds it via PATH, EMSDK or EMSCRIPTEN and otherwise refuses the row."
@@ -458,9 +464,12 @@
     {
       "id": "target-abi-msvc-runner-bound",
       "files": [
-        "tests/unit/btrc/test_target_abi_fixture.py"
+        "tests/unit/btrc/test_target_abi_fixture.py",
+        "tests/unit/python/test_parallel_pool_contract.py",
+        "tests/unit/python/test_windows_filesystem_handles.py",
+        "tests/unit/python/test_windows_process.py"
       ],
-      "reason": "^windows-aarch64-msvc is runner-bound: no toolchain for windows-aarch64-msvc: ",
+      "reason": "^(?:windows-aarch64-msvc is runner-bound|requires target toolchain/sysroot for windows-aarch64-msvc): no toolchain for windows-aarch64-msvc: ",
       "category": "platform",
       "covered_by": [],
       "note": "The windows-aarch64-msvc row compiles only with clang inside a Windows SDK (vcvars) environment, which only the windows-11-arm runner has (platform-target-contract.md section 1.9; runner-bound until W1)."
@@ -759,6 +768,32 @@
         "linux-devcontainer"
       ],
       "note": "docs/design/gpu-native.md §9.7: Wayland Vulkan surface presentation is Linux-only and runs in the devcontainer under .github/ci/virtual-display.sh."
+    },
+    {
+      "id": "target-abi-linux-x64-sysroot",
+      "files": [
+        "tests/unit/python/test_native_packages.py",
+        "tests/unit/python/test_parallel_pool_contract.py",
+        "tests/unit/python/test_windows_filesystem_handles.py",
+        "tests/unit/python/test_windows_http.py",
+        "tests/unit/python/test_windows_process.py"
+      ],
+      "reason": "^requires target toolchain/sysroot for linux-x86_64: no toolchain for linux-x86_64: cannot locate its none sysroot$",
+      "category": "platform",
+      "covered_by": [
+        "linux-devcontainer"
+      ],
+      "note": "Cross-target native-binding transpilation for linux-x86_64 requires a Linux x86_64 sysroot; linux-devcontainer runs it natively."
+    },
+    {
+      "id": "target-abi-linux-aarch64-sysroot",
+      "files": [
+        "tests/unit/python/test_windows_process.py"
+      ],
+      "reason": "^requires target toolchain/sysroot for linux-aarch64: no toolchain for linux-aarch64: cannot locate its none sysroot$",
+      "category": "platform",
+      "covered_by": [],
+      "note": "Cross-target native-binding transpilation for linux-aarch64 requires a standalone aarch64-linux sysroot, which macOS dev shells do not carry."
     }
   ]
 }

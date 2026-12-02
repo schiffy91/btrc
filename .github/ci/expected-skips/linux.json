@@ -42,7 +42,12 @@
       "files": [
         "tests/unit/python/test_native_*.py",
         "tests/unit/python/test_module_units.py",
-        "tests/unit/btrc/test_artifact_cache.py"
+        "tests/unit/btrc/test_artifact_cache.py",
+        "tests/unit/python/test_filesystem_mmap_watcher.py",
+        "tests/unit/python/test_gui_shared_frame_view.py",
+        "tests/unit/python/test_image_codec_and_raw.py",
+        "tests/unit/python/test_image_grid.py",
+        "tests/unit/python/test_shim_painter_shaders.py"
       ],
       "reason": "^requires macOS and the explicitly built native header reader$",
       "category": "platform",
@@ -126,11 +131,18 @@
     },
     {
       "id": "classic-bluetooth-macos",
-      "files": ["tests/unit/python/test_bluetooth_runtime.py"],
-      "nodes": ["*::test_macos_classic_provider_preserves_adopted_packets*", "*::test_macos_packet_delegate_delivers_each_sdu*"],
+      "files": [
+        "tests/unit/python/test_bluetooth_runtime.py"
+      ],
+      "nodes": [
+        "*::test_macos_classic_provider_preserves_adopted_packets*",
+        "*::test_macos_packet_delegate_delivers_each_sdu*"
+      ],
       "reason": "^requires macOS: (links the IOBluetooth Classic provider|IOBluetooth delivers channel delegate messages)$",
       "category": "platform",
-      "covered_by": ["macos-hosted"],
+      "covered_by": [
+        "macos-hosted"
+      ],
       "note": "These programs exercise IOBluetooth packet delivery and ownership on macOS."
     },
     {
@@ -374,7 +386,7 @@
       "reason": "^Mac-bound: requires macOS with xcrun and Xcode 27B52 \\(MAC-P1-05\\)",
       "category": "platform",
       "covered_by": [],
-      "note": "Apple clang's TARGET_OS_* predefines and the iOS SDK's <TargetConditionals.h> exist only on macOS, and platform-target-contract.md \u00a71.3 pins both checks to the acceptance Mac's Xcode 27B52, which no CI image carries. MAC-P1-05 runs them there; covered_by cannot name the acceptance Mac, whose reports CI does not upload, so they are uncovered in CI. clang 21 checks the same rows' TARGET_OS_* values here."
+      "note": "Apple clang's TARGET_OS_* predefines and the iOS SDK's <TargetConditionals.h> exist only on macOS, and platform-target-contract.md §1.3 pins both checks to the acceptance Mac's Xcode 27B52, which no CI image carries. MAC-P1-05 runs them there; covered_by cannot name the acceptance Mac, whose reports CI does not upload, so they are uncovered in CI. clang 21 checks the same rows' TARGET_OS_* values here."
     },
     {
       "id": "ui-shell-windows-only",
@@ -436,9 +448,14 @@
       "files": [
         "tests/unit/btrc/test_target_abi_fixture.py",
         "tests/unit/python/test_bluetooth_runtime.py",
-        "tests/unit/python/test_usb_runtime.py"
+        "tests/unit/python/test_usb_runtime.py",
+        "tests/unit/python/test_native_packages.py",
+        "tests/unit/python/test_parallel_pool_contract.py",
+        "tests/unit/python/test_windows_filesystem_handles.py",
+        "tests/unit/python/test_windows_http.py",
+        "tests/unit/python/test_windows_process.py"
       ],
-      "reason": "^android-(aarch64|x86_64) is NDK-bound: no toolchain for android-(aarch64|x86_64): ",
+      "reason": "^(?:android-(aarch64|x86_64) is NDK-bound|requires target toolchain/sysroot for android-(aarch64|x86_64)): no toolchain for android-(aarch64|x86_64): ",
       "category": "missing-sdk",
       "gating": {
         "env": [
@@ -452,9 +469,10 @@
     {
       "id": "target-abi-emscripten-bound",
       "files": [
-        "tests/unit/btrc/test_target_abi_fixture.py"
+        "tests/unit/btrc/test_target_abi_fixture.py",
+        "tests/unit/python/test_windows_process.py"
       ],
-      "reason": "^web-wasm32 is Emscripten-bound: no toolchain for web-wasm32: ",
+      "reason": "^(?:web-wasm32 is Emscripten-bound|requires target toolchain/sysroot for web-wasm32): no toolchain for web-wasm32: ",
       "category": "missing-sdk",
       "gating": {
         "env": [
@@ -468,9 +486,12 @@
     {
       "id": "target-abi-msvc-runner-bound",
       "files": [
-        "tests/unit/btrc/test_target_abi_fixture.py"
+        "tests/unit/btrc/test_target_abi_fixture.py",
+        "tests/unit/python/test_parallel_pool_contract.py",
+        "tests/unit/python/test_windows_filesystem_handles.py",
+        "tests/unit/python/test_windows_process.py"
       ],
-      "reason": "^windows-aarch64-msvc is runner-bound: no toolchain for windows-aarch64-msvc: ",
+      "reason": "^(?:windows-aarch64-msvc is runner-bound|requires target toolchain/sysroot for windows-aarch64-msvc): no toolchain for windows-aarch64-msvc: ",
       "category": "platform",
       "covered_by": [],
       "note": "The windows-aarch64-msvc row compiles only with clang inside a Windows SDK (vcvars) environment, which only the windows-11-arm runner has (platform-target-contract.md section 1.9; runner-bound until W1)."
@@ -492,9 +513,14 @@
       "id": "target-abi-mac-bound",
       "files": [
         "tests/unit/btrc/test_target_abi_fixture.py",
-        "tests/unit/python/test_bluetooth_runtime.py"
+        "tests/unit/python/test_bluetooth_runtime.py",
+        "tests/unit/python/test_native_packages.py",
+        "tests/unit/python/test_parallel_pool_contract.py",
+        "tests/unit/python/test_windows_filesystem_handles.py",
+        "tests/unit/python/test_windows_http.py",
+        "tests/unit/python/test_windows_process.py"
       ],
-      "reason": "^(macos|ios)-[a-z0-9_-]+ is Mac-bound: no toolchain for ",
+      "reason": "^(?:(?:macos|ios)-[a-z0-9_-]+ is Mac-bound|requires target toolchain/sysroot for (?:macos|ios)-[a-z0-9_-]+): no toolchain for ",
       "category": "platform",
       "covered_by": [
         "macos-hosted"
@@ -567,9 +593,10 @@
     {
       "id": "native-gui-no-display",
       "files": [
-        "tests/unit/python/test_native_*.py"
+        "tests/unit/python/test_native_*.py",
+        "tests/unit/python/test_gui_shared_frame_view.py"
       ],
-      "reason": "^native GUI backend is unavailable: no WAYLAND_DISPLAY or DISPLAY$",
+      "reason": "^(native (GUI|Wayland) backend is unavailable: no WAYLAND_DISPLAY( or DISPLAY)?|the Linux GUI provider requires a native Wayland session|requires a Wayland session with virtual pointer and keyboard protocols|software capture before GPU selection is a Wayland provider capability|requires Wayland and udmabuf or the Linux system DMA heap)$",
       "category": "capability",
       "gating": {
         "env": [
@@ -724,6 +751,29 @@
         "linux-devcontainer"
       ],
       "note": "docs/design/gpu-native.md §9.7: the headless Linux gate unsets WAYLAND_DISPLAY; the devcontainer runs Wayland Vulkan surface presentation under .github/ci/virtual-display.sh."
+    },
+    {
+      "id": "macos-host-native-providers",
+      "files": [
+        "tests/unit/python/test_http_macos_native.py",
+        "tests/unit/python/test_native_plan_builder.py"
+      ],
+      "reason": "^(tests macOS (native Apple HTTP/TLS provider|SlowTrust URLSession compatibility)|requires a macOS host)$",
+      "category": "platform",
+      "covered_by": [
+        "macos-hosted"
+      ],
+      "note": "Apple URLSession HTTP/TLS compatibility tests and macOS host clang/gcc Objective-C wrapper tests require a macOS host; macos.yml runs them."
+    },
+    {
+      "id": "target-abi-linux-aarch64-sysroot",
+      "files": [
+        "tests/unit/python/test_windows_process.py"
+      ],
+      "reason": "^requires target toolchain/sysroot for linux-aarch64: no toolchain for linux-aarch64: cannot locate its none sysroot$",
+      "category": "platform",
+      "covered_by": [],
+      "note": "Cross-target native-binding transpilation for linux-aarch64 requires a standalone aarch64-linux sysroot, which x86_64-linux dev shells do not carry."
     }
   ]
 }

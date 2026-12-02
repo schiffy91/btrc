@@ -52,10 +52,19 @@ MACOS_SKIPS = [
         "tests/unit/python/test_emitted_units.py::test_split_units_link_and_run_like_one[btrcpy]",
         "needs a Linux C toolchain",
     ),
-    ("tests/unit/python/test_cache_invalidation.py::test_cache_dir_xdg_respected", "XDG only used off-macOS"),
+    (
+        "tests/unit/python/test_cache_invalidation.py::test_cache_dir_xdg_respected",
+        "XDG only used off-macOS",
+    ),
     ("tests/unit/btrc/test_parser_diagnostics.py::test_full", "requires /dev/full"),
-    ("tests/unit/python/test_artifact_storage.py::test_crt", "requires the native Windows CRT"),
-    ("tests/unit/python/test_artifact_reparse.py::test_junction", "native junctions require Windows"),
+    (
+        "tests/unit/python/test_artifact_storage.py::test_crt",
+        "requires the native Windows CRT",
+    ),
+    (
+        "tests/unit/python/test_artifact_reparse.py::test_junction",
+        "native junctions require Windows",
+    ),
     (
         "tests/unit/python/test_native_linux_providers.py::test_linux_image_decoding[False-python]",
         "requires Linux and the explicitly built native header reader",
@@ -118,11 +127,25 @@ def _rule(**overrides) -> dict:
 def test_every_tracked_manifest_is_valid_and_named_for_a_known_runner():
     manifests = {path.stem: ExpectedSkipManifest.load(path) for path in sorted(MANIFEST_ROOT.glob("*.json"))}
 
-    assert {"macos", "macos-hosted", "linux-hosted", "linux-devcontainer", "linux", "windows"} <= set(manifests)
+    assert {
+        "macos",
+        "macos-hosted",
+        "linux-hosted",
+        "linux-devcontainer",
+        "linux",
+        "windows",
+    } <= set(manifests)
     assert set(manifests) <= set(RUNNERS)
     assert all(
         manifests[runner].enforce
-        for runner in ("macos", "macos-hosted", "linux-hosted", "linux-devcontainer", "linux", "windows")
+        for runner in (
+            "macos",
+            "macos-hosted",
+            "linux-hosted",
+            "linux-devcontainer",
+            "linux",
+            "windows",
+        )
     )
     for manifest in manifests.values():
         for rule in manifest.rules:
@@ -152,7 +175,10 @@ def test_the_macos_manifest_explains_the_recorded_skips_and_names_their_coverage
     assert rules[MACOS_SKIPS[9][0]].id == "linux-native-reader-covered"
     # The dev shell provides naga (stage2/nix, e74a3cc), so a naga skip is unexpected again.
     assert (
-        manifest.classify("tests/unit/python/test_wgsl_semantics.py::test_x", "naga WGSL validator is not installed")
+        manifest.classify(
+            "tests/unit/python/test_wgsl_semantics.py::test_x",
+            "naga WGSL validator is not installed",
+        )
         is None
     )
     # The Darwin dev shells carry pugixml, sqlite3 and the native compiler
@@ -278,7 +304,12 @@ def test_no_macos_rule_expects_a_naga_gated_skip():
                 for child in ast.walk(node)
             )
             if calls_naga:
-                skips.append((f"{emitter.relative_to(REPO).as_posix()}::{node.name}", requires_naga))
+                skips.append(
+                    (
+                        f"{emitter.relative_to(REPO).as_posix()}::{node.name}",
+                        requires_naga,
+                    )
+                )
 
     assert len(skips) >= 5, skips
     assert {nodeid: manifest.classify(nodeid, reason) for nodeid, reason in skips} == dict.fromkeys(
@@ -302,7 +333,10 @@ LINUX_SKIPS = {
         "tests/unit/python/test_native_header_reader.py::test_x",
         "requires the actual macOS CoreFoundation SDK",
     ),
-    "core-audio-runtime": ("tests/unit/python/test_module_units.py::test_x", "CoreAudio is available only on macOS"),
+    "core-audio-runtime": (
+        "tests/unit/python/test_module_units.py::test_x",
+        "CoreAudio is available only on macOS",
+    ),
     "lldb-missing": (
         "tests/unit/debug/test_dap_session.py::test_stop_on_entry",
         "needs lldb (with Python scripting): btrc debug adapter: cannot locate lldb "
@@ -349,7 +383,10 @@ HOSTED_SKIPS = {
         "tests/unit/btrc/test_bootstrap_harness.py::test_x",
         "native Windows executable-release contract",
     ),
-    "dev-full": ("tests/unit/btrc/test_frontend_io_boundaries.py::test_x", "requires /dev/full"),
+    "dev-full": (
+        "tests/unit/btrc/test_frontend_io_boundaries.py::test_x",
+        "requires /dev/full",
+    ),
     "linux-glibc-call-shapes": (
         "tests/unit/python/test_native_linux_call_shapes.py::test_x[python]",
         "the call shapes are proven against glibc",
@@ -394,7 +431,13 @@ HOSTED_LINUX_WINDOWS_SKIPS = [
 ]
 
 EXPECTED_BY_RUNNER = {
-    "macos": dict(zip(("dap-session-developer-mode", "linux-freetype-macro-constants"), MACOS_SKIPS[:2], strict=True)),
+    "macos": dict(
+        zip(
+            ("dap-session-developer-mode", "linux-freetype-macro-constants"),
+            MACOS_SKIPS[:2],
+            strict=True,
+        )
+    ),
     "macos-hosted": HOSTED_SKIPS,
     "linux-hosted": {
         "windows-native-shell-runtime": HOSTED_LINUX_WINDOWS_SKIPS[0],
@@ -435,7 +478,11 @@ def test_hosted_linux_windows_exceptions_do_not_admit_other_cases_or_reasons():
             assert manifest.classify(node, reason.replace("windows.yml", "windows-yml")) is None
         assert manifest.classify(node, "native compiler is not installed") is None
         assert (
-            manifest.classify("tests/unit/python/test_native_jni_android.py::test_round_trip[python]", reason) is None
+            manifest.classify(
+                "tests/unit/python/test_native_jni_android.py::test_round_trip[python]",
+                reason,
+            )
+            is None
         )
         assert manifest.classify("tests/targets/windows/test_executor.py::test_executor", reason) is None
 
@@ -449,7 +496,11 @@ def test_the_hosted_macos_manifest_expects_only_platform_and_hardware_skips():
     assert HOSTED_RUNNERS == {"macos-hosted": "macos", "linux-hosted": "linux"}
     assert {rule.category for rule in manifest.rules} == set(HOSTED_CATEGORIES)
     hardware = {rule_id: rule for rule_id, rule in rules.items() if rule.category == "hardware"}
-    assert set(hardware) == {"coreaudio-output-device", "gpu-device", "e40-presented-frames"}
+    assert set(hardware) == {
+        "coreaudio-output-device",
+        "gpu-device",
+        "e40-presented-frames",
+    }
     for rule in hardware.values():
         assert rule.covered_by == ("macos",), rule.id
         assert rule.gating_capabilities and set(rule.gating_capabilities) <= set(HARDWARE_CAPABILITIES), rule.id
@@ -496,8 +547,14 @@ def test_the_hosted_macos_manifest_expects_only_platform_and_hardware_skips():
             "tests/unit/python/test_core_audio_device_runtime.py::test_core_audio_provider_on_both_frontends[python]",
             "SKIP: CoreAudio provider unavailable",
         ),
-        ("tests/unit/python/test_native_gpu_runtime.py::test_x", "GPU build flags are unavailable"),
-        ("tests/unit/python/test_wgsl_semantics.py::test_x", "naga WGSL validator is not installed"),
+        (
+            "tests/unit/python/test_native_gpu_runtime.py::test_x",
+            "GPU build flags are unavailable",
+        ),
+        (
+            "tests/unit/python/test_wgsl_semantics.py::test_x",
+            "naga WGSL validator is not installed",
+        ),
         # The burst trials need no presented frame, and a GPU that presented one is not this device gap.
         (
             "tests/unit/python/test_native_ui2_macos_e40.py::test_macos_ui2_e40[plain-reference-host-bursts]",
@@ -549,21 +606,38 @@ def test_the_native_linux_manifest_qualifies_the_headless_gate_and_leaves_the_de
     shared = {rule.id: rule for rule in container.rules if rule.id != "linux-real-desktop-session"}
     # The same platform, SDK and provider facts hold in and out of the container, rule for rule.
     for name, rule in shared.items():
-        assert (rules[name].files, rules[name].nodes, rules[name].reason.pattern, rules[name].category) == (
+        assert (
+            rules[name].files,
+            rules[name].nodes,
+            rules[name].reason.pattern,
+            rules[name].category,
+        ) == (
             rule.files,
             rule.nodes,
             rule.reason.pattern,
             rule.category,
         ), name
-    assert set(rules) - set(shared) == {"native-gui-no-display", "gpu-wayland-compositor"}
+    assert set(rules) - set(shared) == {
+        "native-gui-no-display",
+        "gpu-wayland-compositor",
+    }
 
     # Without a display the Linux GUI suites skip here; the container runs every one of them under Xvfb.
     no_display = "native GUI backend is unavailable: no WAYLAND_DISPLAY or DISPLAY"
-    gui = native.classify("tests/unit/python/test_native_ui_linux_spike.py::test_case[plain-python]", no_display)
+    gui = native.classify(
+        "tests/unit/python/test_native_ui_linux_spike.py::test_case[plain-python]",
+        no_display,
+    )
     assert gui is rules["native-gui-no-display"] and gui.category == "capability"
-    assert gui.covered_by == ("linux-devcontainer",) and gui.gating_env == ("DISPLAY", "WAYLAND_DISPLAY")
+    assert gui.covered_by == ("linux-devcontainer",) and gui.gating_env == (
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+    )
     assert (
-        container.classify("tests/unit/python/test_native_ui_linux_spike.py::test_case[plain-python]", no_display)
+        container.classify(
+            "tests/unit/python/test_native_ui_linux_spike.py::test_case[plain-python]",
+            no_display,
+        )
         is None
     )
     no_wayland = "requires a Wayland compositor"
@@ -634,8 +708,14 @@ def test_the_linux_manifest_names_coverage_for_every_tool_the_mac_alone_has():
         "target-abi-emscripten-bound",
         "target-abi-msvc-runner-bound",
         "target-abi-stage25-host-lane",
+        "target-abi-linux-aarch64-sysroot",
     }
-    for rule_id in ("pugixml-sdk", "native-compiler-provider", "native-receipt-provider", "lldb-missing"):
+    for rule_id in (
+        "pugixml-sdk",
+        "native-compiler-provider",
+        "native-receipt-provider",
+        "lldb-missing",
+    ):
         assert rules[rule_id].covered_by == ("macos-hosted",), rule_id
     # No rule waits on a lane that has landed.
     assert not [rule_id for rule_id, rule in rules.items() if "Delete this rule once" in rule.note]
@@ -650,7 +730,8 @@ def test_the_linux_manifest_names_coverage_for_every_tool_the_mac_alone_has():
     )
     assert (
         manifest.classify(
-            "tests/unit/python/test_native_gpu_runtime.py::test_x", "no native compute adapter is available"
+            "tests/unit/python/test_native_gpu_runtime.py::test_x",
+            "no native compute adapter is available",
         )
         is None
     )
@@ -669,7 +750,10 @@ def test_each_tracked_manifest_fails_the_gate_on_an_injected_skip(tmp_path, runn
     """Every qualified runner's real manifest is enforced: its recorded skips pass and an injected one fails."""
 
     expected = list(EXPECTED_BY_RUNNER[runner].values())
-    injected = ("tests/unit/python/test_injected.py::test_injected", "an injected unexpected skip")
+    injected = (
+        "tests/unit/python/test_injected.py::test_injected",
+        "an injected unexpected skip",
+    )
     report = tmp_path / f"skip-report-{runner}.json"
     gate = [sys.executable, "-m", "tests.harness.skips", "skip-gate", str(report)]
 
@@ -697,15 +781,32 @@ def test_each_tracked_manifest_fails_the_gate_on_an_injected_skip(tmp_path, runn
         ([_rule(id="Known Gap")], "kebab-case"),
         ([_rule(files=[])], "at least one file glob"),
         ([{**_rule(), "surprise": True}], "unknown field"),
-        ([{key: value for key, value in _rule().items() if key != "covered_by"}], "covered_by: required"),
-        ([_rule(category="hardware")], "hardware rule names its devices"),
-        ([_rule(category="hardware", gating={"capabilities": ["holodeck"]})], "hardware rule names its devices"),
         (
-            [_rule(category="hardware", gating={"capabilities": ["gpu-adapter"]}, covered_by=[])],
+            [{key: value for key, value in _rule().items() if key != "covered_by"}],
+            "covered_by: required",
+        ),
+        ([_rule(category="hardware")], "hardware rule names its devices"),
+        (
+            [_rule(category="hardware", gating={"capabilities": ["holodeck"]})],
+            "hardware rule names its devices",
+        ),
+        (
+            [
+                _rule(
+                    category="hardware",
+                    gating={"capabilities": ["gpu-adapter"]},
+                    covered_by=[],
+                )
+            ],
             "names a runner that has the device",
         ),
         (
-            [_rule(category="hardware", gating={"capabilities": ["gpu-adapter"], "tools": ["naga"]})],
+            [
+                _rule(
+                    category="hardware",
+                    gating={"capabilities": ["gpu-adapter"], "tools": ["naga"]},
+                )
+            ],
             "gated by capabilities only",
         ),
     ],
@@ -718,13 +819,23 @@ def test_malformed_manifests_are_rejected(tmp_path, rules, message):
 @pytest.mark.parametrize(
     ("rule", "message"),
     [
-        (_rule(category="capability", covered_by=["macos"]), "expects only platform and hardware skips"),
+        (
+            _rule(category="capability", covered_by=["macos"]),
+            "expects only platform and hardware skips",
+        ),
         (_rule(category="runtime-probe"), "not 'runtime-probe'"),
         (
-            _rule(category="hardware", gating={"capabilities": ["gpu-adapter"]}, covered_by=["linux-devcontainer"]),
+            _rule(
+                category="hardware",
+                gating={"capabilities": ["gpu-adapter"]},
+                covered_by=["linux-devcontainer"],
+            ),
             "hardware skip must be covered by macos",
         ),
-        (_rule(category="platform", covered_by=["macos"]), "platform skip must not be covered by macos"),
+        (
+            _rule(category="platform", covered_by=["macos"]),
+            "platform skip must not be covered by macos",
+        ),
     ],
 )
 def test_a_hosted_manifest_admits_only_platform_and_hardware_rules(tmp_path, rule, message):
@@ -737,7 +848,10 @@ def test_a_hosted_manifest_admits_only_platform_and_hardware_rules(tmp_path, rul
             [
                 _rule(category="platform"),
                 _rule(
-                    id="no-device", category="hardware", gating={"capabilities": ["gpu-adapter"]}, covered_by=["macos"]
+                    id="no-device",
+                    category="hardware",
+                    gating={"capabilities": ["gpu-adapter"]},
+                    covered_by=["macos"],
                 ),
             ],
         )
@@ -779,7 +893,10 @@ def test_classification_records_gating_environment_presence():
         "BTRC_NATIVE_PROVIDER_CXX": "unset",
     }
     assert classified[pugixml_skip[0]].gating_env == {"PKG_CONFIG_PATH": "set"}
-    assert SkipClassifier.environment_names("no WAYLAND_DISPLAY or DISPLAY") == ["DISPLAY", "WAYLAND_DISPLAY"]
+    assert SkipClassifier.environment_names("no WAYLAND_DISPLAY or DISPLAY") == [
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+    ]
 
 
 # --- the gate ---------------------------------------------------------------
@@ -826,7 +943,10 @@ def test_the_gate_fails_without_a_report_or_a_manifest(tmp_path):
 
 def test_skip_coverage_checks_shard_partitions_and_covered_by_claims():
     whole = _report([], tests={"a::t": "passed", "b::t": "skipped", "c::t": "passed"})
-    shards = [_report([], tests={"a::t": "passed"}), _report([], tests={"b::t": "skipped", "d::t": "passed"})]
+    shards = [
+        _report([], tests={"a::t": "passed"}),
+        _report([], tests={"b::t": "skipped", "d::t": "passed"}),
+    ]
     assert SkipCoverage.partition([whole], shards) == (["c::t"], ["d::t"])
 
     mac = _report([("x::t", "linux only"), ("y::t", "linux only"), ("z::t", "windows only")])
@@ -900,7 +1020,17 @@ def _run_inner(tmp_path: Path, *extra: str, runner: str = "macos") -> tuple[subp
     completed = subprocess.run(
         # One token: pytest would otherwise take an existing report path for a
         # test path while it determines the rootdir.
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--skip-report={report}", *extra, "."],
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            f"--skip-report={report}",
+            *extra,
+            ".",
+        ],
         cwd=tmp_path / "suite",
         env=environment,
         capture_output=True,
@@ -1181,7 +1311,13 @@ def test_a_session_leaves_each_test_time_beside_its_skip_report(tmp_path, worker
     )
     options = ("-n", workers) if workers else ("-p", "no:xdist")
 
-    completed, _ = _run_inner(tmp_path, *options, "--durations=1", "--durations-min=0.2", runner="linux-hosted")
+    completed, _ = _run_inner(
+        tmp_path,
+        *options,
+        "--durations=1",
+        "--durations-min=0.2",
+        runner="linux-hosted",
+    )
     assert completed.returncode == 0, completed.stdout + completed.stderr
     slowest = completed.stdout.split("slowest", 1)[1]
     assert "test_cases.py::test_slow" in slowest and "test_quick" not in slowest
@@ -1281,11 +1417,21 @@ def test_the_collector_records_outcomes_skips_and_capability_gates(tmp_path, wor
     (suite / "test_cases.py").write_text(_INNER_TESTS)
     (suite / "test_module_skip.py").write_text('import pytest\npytest.skip("whole module", allow_module_level=True)\n')
 
-    _, report = _run_inner(tmp_path, *(("-n", workers, "--dist=loadgroup") if workers else ("-p", "no:xdist")))
+    _, report = _run_inner(
+        tmp_path,
+        *(("-n", workers, "--dist=loadgroup") if workers else ("-p", "no:xdist")),
+    )
 
     assert report["schema"] == "btrc.skip-report/1"
     assert report["runner"] == "macos"
-    assert report["counts"] == {"passed": 1, "failed": 1, "error": 0, "skipped": 3, "xfailed": 1, "xpassed": 0}
+    assert report["counts"] == {
+        "passed": 1,
+        "failed": 1,
+        "error": 0,
+        "skipped": 3,
+        "xfailed": 1,
+        "xpassed": 0,
+    }
     assert report["tests"]["test_cases.py::test_fails"] == "failed"
     assert report["tests"]["test_cases.py::test_known_defect"] == "xfailed"
     skips = {skip["nodeid"]: skip for skip in report["skips"]}
@@ -1329,7 +1475,14 @@ def test_an_injected_unexpected_skip_fails_the_gate(tmp_path, monkeypatch):
     manifests = tmp_path / "manifests"
     manifests.mkdir()
     _manifest(manifests, "macos", [_rule()])
-    gate = [sys.executable, "-m", "tests.harness.skips", "skip-gate", "--manifests", str(manifests)]
+    gate = [
+        sys.executable,
+        "-m",
+        "tests.harness.skips",
+        "skip-gate",
+        "--manifests",
+        str(manifests),
+    ]
     report = tmp_path / "out" / "skip-report.json"
 
     _run_inner(tmp_path, "-p", "no:xdist")
@@ -1370,7 +1523,10 @@ def test_target_capabilities_are_absent_until_a_runner_grants_them():
         )
 
     granted = capabilities.TargetCapabilities(
-        {"BTRC_TEST_CAPABILITIES": "ios-simulator, windows-native,wayland,x11,audio-loopback", "DISPLAY": ":0"},
+        {
+            "BTRC_TEST_CAPABILITIES": "ios-simulator, windows-native,wayland,x11,audio-loopback",
+            "DISPLAY": ":0",
+        },
         "darwin",
     )
     assert granted.error("ios-simulator") is None
@@ -1422,7 +1578,15 @@ def _dry_run(*args: str) -> list[str]:
     environment = {
         key: value
         for key, value in os.environ.items()
-        if key not in {"PYTEST_WORKERS", "PYTEST_ARGS", "PYTEST_SERIAL_ARGS", "MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES"}
+        if key
+        not in {
+            "PYTEST_WORKERS",
+            "PYTEST_ARGS",
+            "PYTEST_SERIAL_ARGS",
+            "MAKEFLAGS",
+            "MFLAGS",
+            "MAKEOVERRIDES",
+        }
     }
     output = subprocess.run(
         ["make", "--dry-run", *args],
@@ -1532,7 +1696,10 @@ def test_teardown(broken_teardown):
     failures = tmp_path / "failures.jsonl"
     options = ("-n", workers, "--dist=loadgroup") if workers else ("-p", "no:xdist")
     completed, final_report = _run_inner(
-        tmp_path, *options, f"--progress-report={journal}", f"--failure-report={failures}"
+        tmp_path,
+        *options,
+        f"--progress-report={journal}",
+        f"--failure-report={failures}",
     )
     assert completed.returncode == 1, completed.stdout + completed.stderr
     records = [json.loads(line) for line in journal.read_text().splitlines()]
@@ -1544,7 +1711,11 @@ def test_teardown(broken_teardown):
     failures = [json.loads(line) for line in failures.read_text().splitlines()]
     expected = {
         "test_cases.py::test_pass": ["passed", "passed", "passed"],
-        "test_cases.py::test_failure[literal@macos_gui]": ["passed", "failed", "passed"],
+        "test_cases.py::test_failure[literal@macos_gui]": [
+            "passed",
+            "failed",
+            "passed",
+        ],
         "test_cases.py::test_teardown": ["passed", "passed", "failed"],
     }
     assert set(final_report["tests"]) == set(expected)
@@ -1555,7 +1726,13 @@ def test_teardown(broken_teardown):
     for nodeid, outcomes in expected.items():
         scheduled = nodeid + ("@macos_gui" if workers else "")
         trace = [row for row in records if row["scheduled_nodeid"] == scheduled]
-        assert [row["event"] for row in trace] == ["start", "phase", "phase", "phase", "finish"]
+        assert [row["event"] for row in trace] == [
+            "start",
+            "phase",
+            "phase",
+            "phase",
+            "finish",
+        ]
         phases = trace[1:-1]
         assert [row["phase"] for row in phases] == ["setup", "call", "teardown"]
         assert [row["outcome"] for row in phases] == outcomes
@@ -1588,9 +1765,10 @@ def hold():
 @pytest.mark.parametrize("name", ["value"], ids=["literal@macos_gui"])
 def test_wait(name, hold):
     WAIT_IN_CALL
-""".replace("WAIT_IN_SETUP", "wait_for_release()" if waiting_phase == "setup" else "pass").replace(
-            "WAIT_IN_CALL", "wait_for_release()" if waiting_phase == "call" else "pass"
-        )
+""".replace(
+            "WAIT_IN_SETUP",
+            "wait_for_release()" if waiting_phase == "setup" else "pass",
+        ).replace("WAIT_IN_CALL", "wait_for_release()" if waiting_phase == "call" else "pass")
     )
     journal = tmp_path / "progress.jsonl"
     final_report = tmp_path / "skip-report.json"
@@ -1698,7 +1876,14 @@ def test_linux_ui2_platform_skip_does_not_cover_other_tests(runner):
 def test_section_9_7_gpu_skip_rules_cover_the_right_runners_and_never_admit_spirv_val():
     """Every docs/design/gpu-native.md §9.7 reason matches only its intended runners, and spirv-val never skips."""
 
-    runners = ("macos", "macos-hosted", "linux", "linux-hosted", "linux-devcontainer", "windows")
+    runners = (
+        "macos",
+        "macos-hosted",
+        "linux",
+        "linux-hosted",
+        "linux-devcontainer",
+        "windows",
+    )
     manifests = {runner: ExpectedSkipManifest.load(MANIFEST_ROOT / f"{runner}.json") for runner in runners}
 
     cases = (

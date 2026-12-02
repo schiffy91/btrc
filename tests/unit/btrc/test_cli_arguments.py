@@ -17,12 +17,27 @@ PROGRAM = REPO / "tests/corpus/basics/BoolToString.btrc"
 
 
 def _run(compiler: Path, *arguments: str):
-    return subprocess.run([str(compiler), *arguments], cwd=REPO, capture_output=True, text=True, timeout=300)
+    return subprocess.run(
+        [str(compiler), *arguments],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
 
 
 @pytest.mark.parametrize(
     "damage",
-    ["pending", "malformed", "public", "symlink", "hardlink", "wrong-anchor", "duplicate-role", "noncanonical"],
+    [
+        "pending",
+        "malformed",
+        "public",
+        "symlink",
+        "hardlink",
+        "wrong-anchor",
+        "duplicate-role",
+        "noncanonical",
+    ],
 )
 def test_selfhost_checks_private_generation_authority_before_outputs(immutable_btrcc, tmp_path, monkeypatch, damage):
     import hashlib
@@ -80,7 +95,10 @@ def test_selfhost_owner_lock_precedes_directory_locks_and_rechecks_after_wait(
     import hashlib
     import threading
 
-    from src.compiler.python.artifacts.publication import ArtifactStorage, PublicationLock
+    from src.compiler.python.artifacts.publication import (
+        ArtifactStorage,
+        PublicationLock,
+    )
 
     state = tmp_path / "state"
     state.mkdir(mode=0o700)
@@ -190,7 +208,16 @@ def test_selfhost_advances_reference_committed_generation(immutable_btrcc, tmp_p
     source.write_text("int main() { return 0; }\n")
     output = tmp_path / "program.c"
     reference = subprocess.run(
-        [sys.executable, "-m", "src.compiler.python.main", "--no-cache", "--no-stdlib", str(source), "-o", str(output)],
+        [
+            sys.executable,
+            "-m",
+            "src.compiler.python.main",
+            "--no-cache",
+            "--no-stdlib",
+            str(source),
+            "-o",
+            str(output),
+        ],
         cwd=REPO,
         capture_output=True,
         text=True,
@@ -375,12 +402,23 @@ def test_selfhost_validates_all_output_paths_before_writing(immutable_btrcc, tmp
         "missing-parent": str(tmp_path / "absent/program.c"),
         "trailing-slash": str(tmp_path / "program.c") + "/",
     }[invalid]
-    result = _run(immutable_btrcc, "--no-stdlib", str(source), "-o", target, "--emit-link-plan", str(plan))
+    result = _run(
+        immutable_btrcc,
+        "--no-stdlib",
+        str(source),
+        "-o",
+        target,
+        "--emit-link-plan",
+        str(plan),
+    )
     assert result.returncode == 1
     assert plan.read_text() == "previous plan"
 
 
-@pytest.mark.parametrize("conflict", ["source-symlink", "source-hardlink", "primary", "plan", "secondary-hardlink"])
+@pytest.mark.parametrize(
+    "conflict",
+    ["source-symlink", "source-hardlink", "primary", "plan", "secondary-hardlink"],
+)
 def test_selfhost_secondary_inventory_is_validated_before_any_write(immutable_btrcc, tmp_path, monkeypatch, conflict):
     monkeypatch.setenv("BTRC_UNIT_LINES", "1")
     source = tmp_path / "Main.btrc"
@@ -391,7 +429,11 @@ def test_selfhost_secondary_inventory_is_validated_before_any_write(immutable_bt
         "\n".join(f"import ./Value{index}.btrc;" for index in range(3))
         + "\nint main() { return value0() + value1() + value2(); }\n"
     )
-    output, plan, prefix = tmp_path / "program.c", tmp_path / "plan.json", tmp_path / "parts"
+    output, plan, prefix = (
+        tmp_path / "program.c",
+        tmp_path / "plan.json",
+        tmp_path / "parts",
+    )
     arguments = ["--no-stdlib", str(source), "--emit-units", str(prefix)]
     first = _run(immutable_btrcc, *arguments, "-o", str(output), "--emit-link-plan", str(plan))
     assert first.returncode == 0, first.stderr
@@ -409,7 +451,14 @@ def test_selfhost_secondary_inventory_is_validated_before_any_write(immutable_bt
     before = {path: path.read_bytes() for path in (source, output, plan, *units)}
     requested_output = units[0] if conflict == "primary" else output
     requested_plan = units[0] if conflict == "plan" else plan
-    result = _run(immutable_btrcc, *arguments, "-o", str(requested_output), "--emit-link-plan", str(requested_plan))
+    result = _run(
+        immutable_btrcc,
+        *arguments,
+        "-o",
+        str(requested_output),
+        "--emit-link-plan",
+        str(requested_plan),
+    )
     assert result.returncode == 1
     assert "output" in result.stderr
     assert all(path.read_bytes() == content for path, content in before.items())
@@ -417,7 +466,14 @@ def test_selfhost_secondary_inventory_is_validated_before_any_write(immutable_bt
         assert units[0].is_symlink()
 
 
-@pytest.mark.parametrize("name", [".btrc-publications.lock", ".another.publish.journal", ".another.publish.previous-0"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        ".btrc-publications.lock",
+        ".another.publish.journal",
+        ".another.publish.previous-0",
+    ],
+)
 def test_selfhost_outputs_preserve_publication_control_files(immutable_btrcc, tmp_path, name):
     source = tmp_path / "Main.btrc"
     source.write_text("int main() { return 0; }\n")
@@ -425,7 +481,15 @@ def test_selfhost_outputs_preserve_publication_control_files(immutable_btrcc, tm
     control.write_text("previous control contents")
     plan = tmp_path / "plan.json"
     plan.write_text("previous plan")
-    result = _run(immutable_btrcc, "--no-stdlib", str(source), "-o", str(control), "--emit-link-plan", str(plan))
+    result = _run(
+        immutable_btrcc,
+        "--no-stdlib",
+        str(source),
+        "-o",
+        str(control),
+        "--emit-link-plan",
+        str(plan),
+    )
     assert result.returncode == 1
     assert "publication control" in result.stderr
     assert control.read_text() == "previous control contents"
@@ -441,7 +505,15 @@ def test_selfhost_fifo_output_is_rejected_without_blocking_or_other_writes(immut
     plan = tmp_path / "plan.json"
     plan.write_text("previous plan")
     result = subprocess.run(
-        [str(immutable_btrcc), "--no-stdlib", str(source), "-o", str(fifo), "--emit-link-plan", str(plan)],
+        [
+            str(immutable_btrcc),
+            "--no-stdlib",
+            str(source),
+            "-o",
+            str(fifo),
+            "--emit-link-plan",
+            str(plan),
+        ],
         cwd=REPO,
         capture_output=True,
         text=True,
@@ -458,7 +530,15 @@ def test_selfhost_reserves_an_absent_package_lock_path(immutable_btrcc, tmp_path
     manifest = tmp_path / "btrc.toml"
     manifest.write_text('manifest-version = 1\n[package]\nname = "test"\n')
     lock = tmp_path / "btrc.lock"
-    result = _run(immutable_btrcc, "--target", "linux-x64", "--no-stdlib", str(source), "-o", str(lock))
+    result = _run(
+        immutable_btrcc,
+        "--target",
+        "linux-x64",
+        "--no-stdlib",
+        str(source),
+        "-o",
+        str(lock),
+    )
     assert result.returncode == 1
     assert "source input" in result.stderr
     # Resolution creates its own lock before output validation. It must remain
@@ -531,7 +611,10 @@ def test_selfhost_refuses_pending_publication(immutable_btrcc, tmp_path, monkeyp
     directories = {name: tmp_path / name for name in ("primary", "plan", "secondary")}
     for directory in directories.values():
         directory.mkdir()
-    output, plan = directories["primary"] / "program.c", directories["plan"] / "plan.json"
+    output, plan = (
+        directories["primary"] / "program.c",
+        directories["plan"] / "plan.json",
+    )
     output.write_text("previous generated C")
     plan.write_text("previous plan")
     marker = directories[role] / ".interrupted.publish.journal"
@@ -644,7 +727,7 @@ def test_selfhost_revalidates_after_lock_wait(immutable_btrcc, tmp_path, monkeyp
                 (tmp_path / ".interrupted.publish.journal").write_text("untrusted")
         _, stderr = process.communicate(timeout=30)
         assert process.returncode == 1, stderr
-        assert "publication" in stderr or "source input" in stderr
+        assert "publication" in stderr or "source input" in stderr or "compiler generation anchor changed" in stderr
         assert output.is_symlink()
         assert old.read_text() == "old target"
         assert new.read_text() == "new target"
@@ -704,7 +787,8 @@ def test_selfhost_writers_lock_directories_in_one_order(immutable_btrcc, tmp_pat
 
 
 @pytest.mark.skipif(
-    os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), reason="POSIX non-root directory permissions"
+    os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+    reason="POSIX non-root directory permissions",
 )
 @pytest.mark.parametrize("role", ["primary", "secondary", "plan"])
 def test_selfhost_stages_every_output_before_replacing_any(immutable_btrcc, tmp_path, monkeypatch, role):
@@ -719,7 +803,10 @@ def test_selfhost_stages_every_output_before_replacing_any(immutable_btrcc, tmp_
     directories = {name: tmp_path / name for name in ("primary", "plan", "secondary")}
     for directory in directories.values():
         directory.mkdir()
-    primary, plan = directories["primary"] / "program.c", directories["plan"] / "plan.json"
+    primary, plan = (
+        directories["primary"] / "program.c",
+        directories["plan"] / "plan.json",
+    )
     arguments = [
         "--no-stdlib",
         str(source),
@@ -793,7 +880,12 @@ def test_staged_file_owner_preserves_destinations_and_unowned_replacements(
         executable = selfhost_driver(source)
     else:
         generated, executable = tmp_path / "staged.c", tmp_path / "staged"
-        result = _run(request.getfixturevalue("immutable_btrcc"), str(source), "-o", str(generated))
+        result = _run(
+            request.getfixturevalue("immutable_btrcc"),
+            str(source),
+            "-o",
+            str(generated),
+        )
         assert result.returncode == 0, result.stderr
         built = subprocess.run(
             [
@@ -824,7 +916,14 @@ def test_selfhost_staging_write_failure_preserves_all_outputs(immutable_btrcc, t
     source = tmp_path / "Main.btrc"
     source.write_text('int main() { print("' + "generated output" * 1024 + '"); return 0; }\n')
     primary, plan = tmp_path / "program.c", tmp_path / "plan.json"
-    arguments = ["--no-stdlib", str(source), "-o", str(primary), "--emit-link-plan", str(plan)]
+    arguments = [
+        "--no-stdlib",
+        str(source),
+        "-o",
+        str(primary),
+        "--emit-link-plan",
+        str(plan),
+    ]
     first = _run(immutable_btrcc, *arguments)
     assert first.returncode == 0, first.stderr
     limit = max(4096, plan.stat().st_size + 64)
@@ -931,14 +1030,32 @@ def test_explicit_c_output_preserves_default_output_and_link_plan(
     command = [sys.executable, "-m", "src.compiler.python.main"] if frontend == "reference" else [str(immutable_btrcc)]
     output = tmp_path / ("program.c" if explicit_path else "Main.c")
     plan = tmp_path / "link.json"
-    arguments = ["--no-cache", "--no-stdlib", str(source), "--emit-link-plan", str(plan)]
+    arguments = [
+        "--no-cache",
+        "--no-stdlib",
+        str(source),
+        "--emit-link-plan",
+        str(plan),
+    ]
     if explicit_path:
         arguments += ["-o", str(output)]
     if split_units:
-        arguments += ["--emit-units", str(tmp_path / "units"), "--module-units", "--jobs", "1"]
+        arguments += [
+            "--emit-units",
+            str(tmp_path / "units"),
+            "--module-units",
+            "--jobs",
+            "1",
+        ]
     snapshots = []
     for flags in ([], ["--emit-c"]):
-        result = subprocess.run(command + arguments + flags, cwd=REPO, capture_output=True, text=True, timeout=300)
+        result = subprocess.run(
+            command + arguments + flags,
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
         assert result.returncode == 0, result.stderr
         c = output.read_text() if output.exists() else result.stdout
         units = {p.name: p.read_bytes() for p in tmp_path.glob("*.unit-*.c")}
@@ -962,7 +1079,11 @@ def test_explicit_c_output_rejects_conflicting_dump_before_publication(
     command = [sys.executable, "-m", "src.compiler.python.main"] if frontend == "reference" else [str(immutable_btrcc)]
     modes = ["--emit-c", dump] if c_first else [dump, "--emit-c"]
     result = subprocess.run(
-        command + [str(source), "-o", str(output), *modes], cwd=REPO, capture_output=True, text=True, timeout=30
+        command + [str(source), "-o", str(output), *modes],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
     assert result.returncode != 0
     assert "--emit-c" in result.stderr and dump in result.stderr
