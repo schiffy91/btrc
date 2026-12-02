@@ -790,6 +790,8 @@ category = "errors"
 asset = "errors.c"
 dependencies = []
 headers = []
+provided_types = ["__btrc_tls_record"]
+provided_objects = ["__btrc_tls"]
 source_visible = false
 order = { python = 73, btrc = 73 }
 

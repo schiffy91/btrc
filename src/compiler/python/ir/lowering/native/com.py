@@ -108,29 +108,28 @@ class ComNativeLowerer:
         native = IRVar("__btrc_native")
         for operation, slot, count in (("retain", "AddRef", "btrcCOMClaim"), ("release", "Release", "btrcCOMUnclaim")):
             statements, call = self._com_call(interface, native, slot, [], f"Native COM {symbol}.{slot}")
+            inner = [
+                self._com_apartment(),
+                IRVarDecl(
+                    CType(interface.native_type),
+                    native.name,
+                    init=IRCast(CType(interface.native_type), value),
+                ),
+                *statements,
+                # The returned count is diagnostic only, and discarded.
+                IRExprStmt(call),
+                IRExprStmt(IRCall(count, [])),
+            ]
+            # Release adapters run directly from exception unwind pads while
+            # error_pending is set; park the ambient error before calling COM.
+            guarded = (
+                self._exceptions.native_callback_boundary(IRBlock(inner)) if operation == "release" else IRBlock(inner)
+            )
             self._boundary.native_unique_function(
                 f"__btrc_native_{symbol}_{operation}",
                 "void",
                 [IRParam(CType("void*"), "value")],
-                [
-                    IRIf(
-                        IRBinOp(value, "!=", IRLiteral("NULL")),
-                        IRBlock(
-                            [
-                                self._com_apartment(),
-                                IRVarDecl(
-                                    CType(interface.native_type),
-                                    native.name,
-                                    init=IRCast(CType(interface.native_type), value),
-                                ),
-                                *statements,
-                                # The returned count is diagnostic only, and discarded.
-                                IRExprStmt(call),
-                                IRExprStmt(IRCall(count, [])),
-                            ]
-                        ),
-                    )
-                ],
+                [IRIf(IRBinOp(value, "!=", IRLiteral("NULL")), guarded)],
             )
         self._boundary.native_unique_function(
             f"__btrc_com_{symbol}_adopt",

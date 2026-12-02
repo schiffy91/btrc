@@ -1147,8 +1147,8 @@ class GeneratedRuntimeCatalogData {
 		],
 			null,
 			null,
-			null,
-			null,
+			["__btrc_tls_record"],
+			["__btrc_tls"],
 			false,
 			"unknown",
 			null));

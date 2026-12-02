@@ -290,7 +290,7 @@
           "src/runtime/windows-win32/"
           "src/stdlib/"
         ];
-        runtimePrefixes = compilerPrefixes ++ [ "src/devex/lsp/" ];
+        runtimePrefixes = compilerPrefixes ++ [ "src/devex/formatter/" "src/devex/lsp/" ];
         sourceSubset = { prefixes, files ? [ ], excludedPrefixes ? [ ] }:
           lib.cleanSourceWith {
             src = ./.;

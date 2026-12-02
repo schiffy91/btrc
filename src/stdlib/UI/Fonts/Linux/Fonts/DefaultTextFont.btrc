@@ -59,17 +59,17 @@ class DefaultTextFont {
 			installed = InstalledFontCatalog(roots, INSTALLED_DESKTOP_FILES);
 			DefaultTextFont.desktop = installed;
 		}
-		var chosen = installed.match(families, weight, false, latin);
+		var chosen = installed.match(families, weight, false, latin, true);
 		if (chosen == null && !families.isEmpty()) {
 			var wrappers = DefaultTextFont.web;
 			if (wrappers == null) {
 				wrappers = InstalledFontCatalog(roots, INSTALLED_WEB_FILES);
 				DefaultTextFont.web = wrappers;
 			}
-			chosen = wrappers.match(families, weight, false, latin);
+			chosen = wrappers.match(families, weight, false, latin, true);
 		}
 		if (chosen == null) {
-			chosen = installed.matchAny(weight, false, latin);
+			chosen = installed.matchAny(weight, false, latin, true);
 		}
 		if (chosen == null) {
 			var wrappers = DefaultTextFont.web;
@@ -77,7 +77,7 @@ class DefaultTextFont {
 				wrappers = InstalledFontCatalog(roots, INSTALLED_WEB_FILES);
 				DefaultTextFont.web = wrappers;
 			}
-			chosen = wrappers.matchAny(weight, false, latin);
+			chosen = wrappers.matchAny(weight, false, latin, true);
 		}
 		return chosen == null || chosen.faceIndex != 0 ? "" : chosen.path;
 	}

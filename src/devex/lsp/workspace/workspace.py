@@ -22,6 +22,7 @@ from src.compiler.python.frontend.native.models import NativeHeaderSource
 from src.compiler.python.frontend.native_imports import NativeDeclarationImporter
 from src.compiler.python.frontend.packages import IncludeResolutionError, PackageTarget, ResolvedPackages
 from src.compiler.python.frontend.sources import (
+    CompilerStdlibSource,
     ConditionalEnvironment,
     SourceConditionals,
     SourceDependencyGraph,
@@ -428,6 +429,20 @@ class Workspace:
         user's declarations — the stdlib method bodies never re-analyze.
         """
         from src.compiler.python.analyzer.analyzer import SemanticAnalyzer
+
+        # Match frontend.stage: authenticate resolved compiler-owned stdlib,
+        # including nested methods. Never trust a class merely named Bytes.
+        # Reapply after loading cached FileUnits, whose paths are plain text.
+        stdlib_root = os.path.realpath(self._stdlib.directory())
+        for unit in (*comp.stdlib, *comp.imported):
+            canonical = os.path.realpath(unit.path)
+            if canonical == os.path.realpath(comp.active.path):
+                continue
+            if os.path.commonpath((canonical, stdlib_root)) != stdlib_root:
+                continue
+            for declaration in unit.decls:
+                declaration.source_file = CompilerStdlibSource(unit.path)
+                CompilerStdlibSource.stamp_nested(declaration)
 
         target = self._target.analysis
         base = self._stdlib_base(comp.stdlib)

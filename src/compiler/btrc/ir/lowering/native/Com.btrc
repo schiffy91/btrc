@@ -71,7 +71,10 @@ class ComNativeLowerer {
 			/* The returned count is diagnostic only, and discarded. */
 			body.push(IRNode.expressionStatement(call));
 			body.push(IRNode.expressionStatement(IRNode.call(counts.get(index), noArguments)));
-			self.boundary.nativeUniqueFunction(module, "__btrc_native_" + symbol + "_" + operations.get(index), "void", [IRParam("void*", "value")], [IRNode.ifStatement(IRNode.binary(value, "!=", IRNode.literal("NULL")), IRNode.block(body), null)]);
+			/* Release adapters run directly from exception unwind pads while
+			 * error_pending is set; park the ambient error before calling COM. */
+			IRNode guarded = operations.get(index) == "release" ? self.boundary.nativeCallbackBoundary(body, module) : IRNode.block(body);
+			self.boundary.nativeUniqueFunction(module, "__btrc_native_" + symbol + "_" + operations.get(index), "void", [IRParam("void*", "value")], [IRNode.ifStatement(IRNode.binary(value, "!=", IRNode.literal("NULL")), guarded, null)]);
 		}
 		self.boundary.nativeUniqueFunction(module, "__btrc_com_" + symbol + "_adopt", "void*", [IRParam("void*", "value")], [
 			IRNode.ifStatement(IRNode.binary(value, "!=", IRNode.literal("NULL")), IRNode.block([self.comApartment(), IRNode.expressionStatement(IRNode.call("btrcCOMClaim", noArguments))]), null),

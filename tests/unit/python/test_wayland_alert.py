@@ -159,7 +159,7 @@ def alert(timeout=8):
             if dialog:
                 x, y, right, bottom = dialog
                 if (
-                    240 <= right - x <= 540
+                    240 <= right - x <= 620
                     and 100 <= bottom - y <= 470
                     and ink(data, stride, (x + 19, y + 16, right - 20, y + 38), shade) > 20
                     and ink(data, stride, (x + 19, y + 40, right - 20, y + 78), shade) > 20

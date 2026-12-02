@@ -1083,7 +1083,14 @@ BtrcGpuBuffer* btrc_gpu_buffer_map_file(BtrcGpuDevice* handle, const char* path,
          * as zeros. The front keeps reporting the size that was asked for. */
         uint64_t rounded = (size + (uint64_t)page - 1u) / (uint64_t)page * (uint64_t)page;
         FrontMapping* mapping = (FrontMapping*)malloc(sizeof *mapping);
-        void* address = mapping != NULL ? mmap(NULL, (size_t)rounded, PROT_READ, MAP_PRIVATE, file, (off_t)offset) : MAP_FAILED;
+        /* Use private copy-on-write mapping with write protection so drivers
+         * such as NVIDIA's VK_EXT_external_memory_host accept the VMA while
+         * leaving the read-only file descriptor untouched; fall back to
+         * PROT_READ if the OS refuses PROT_WRITE. */
+        void* address = mapping != NULL ? mmap(NULL, (size_t)rounded, PROT_READ | PROT_WRITE, MAP_PRIVATE, file, (off_t)offset) : MAP_FAILED;
+        if (mapping != NULL && address == MAP_FAILED) {
+            address = mmap(NULL, (size_t)rounded, PROT_READ, MAP_PRIVATE, file, (off_t)offset);
+        }
         if (mapping != NULL && address != MAP_FAILED) {
             BtrcGpuBuffer* backend;
             mapping->address = address;

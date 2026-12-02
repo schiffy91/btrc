@@ -11,12 +11,13 @@ from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_T
 
 
 @pytest.mark.parametrize(
-    ("stdlib_module", "init", "c_setup", "operation", "diagnostic"),
+    ("stdlib_module", "init", "c_setup", "c_cleanup", "operation", "diagnostic"),
     [
         (
             "Core.Collections.Vector",
             "Vector<int> value = [];",
             "value->cap = 1073741824; value->len = value->cap;",
+            "value->cap = 0; value->len = 0;",
             "value.push(1);",
             "Vector capacity overflow",
         ),
@@ -24,11 +25,13 @@ from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_T
             "Core.Collections.List",
             "List<int> value = new List<int>();",
             "value->len = 2147483647;",
+            "value->len = 0;",
             "value.push(1);",
             "List length overflow",
         ),
         (
             "Core.Collections.Array",
+            "",
             "",
             "",
             "Array<int> value = new Array<int>(-1);",
@@ -38,6 +41,7 @@ from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_T
             "Core.Collections.Map",
             "Map<int, int> value = {};",
             "value->cap = 1073741824; value->len = 805306368;",
+            "value->cap = 16; value->len = 0;",
             "value.put(1, 1);",
             "Map capacity overflow",
         ),
@@ -45,6 +49,7 @@ from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_T
             "Core.Collections.Set",
             "Set<int> value = {};",
             "value->cap = 1073741824; value->len = 805306368;",
+            "value->cap = 16; value->len = 0;",
             "value.add(1);",
             "Set capacity overflow",
         ),
@@ -55,6 +60,7 @@ def test_collection_growth_fails_before_integer_overflow(
     stdlib_module,
     init,
     c_setup,
+    c_cleanup,
     operation,
     diagnostic,
 ):
@@ -62,8 +68,13 @@ def test_collection_growth_fails_before_integer_overflow(
     c_source = tmp_path / "guard.c"
     executable = tmp_path / "guard"
     marker = "int _guard_marker = 123456789;" if c_setup else ""
+    cleanup_marker = "int _guard_cleanup = 987654321;" if c_cleanup else ""
+    if c_cleanup:
+        body = f"try {{\n        {operation}\n    }} catch (string _err) {{\n        {cleanup_marker}\n        throw _err;\n    }}"
+    else:
+        body = operation
     source.write_text(
-        f"import Library.{stdlib_module};\n\nint main() {{\n    {init}\n    {marker}\n    {operation}\n    return 0;\n}}\n"
+        f"import Library.{stdlib_module};\n\nint main() {{\n    {init}\n    {marker}\n    {body}\n    return 0;\n}}\n"
     )
 
     transpile = subprocess.run(
@@ -82,10 +93,15 @@ def test_collection_growth_fails_before_integer_overflow(
         timeout=TRANSPILE_TIMEOUT,
     )
     assert transpile.returncode == 0, transpile.stderr
-    if c_setup:
+    if c_setup or c_cleanup:
         c_text = c_source.read_text(encoding="utf-8")
-        assert marker in c_text
-        c_source.write_text(c_text.replace(marker, c_setup, 1), encoding="utf-8")
+        if c_setup:
+            assert marker in c_text
+            c_text = c_text.replace(marker, c_setup, 1)
+        if c_cleanup:
+            assert cleanup_marker in c_text
+            c_text = c_text.replace(cleanup_marker, c_cleanup, 1)
+        c_source.write_text(c_text, encoding="utf-8")
 
     compile_result = subprocess.run(
         [

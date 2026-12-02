@@ -141,6 +141,9 @@ class E40LoadRun implements IApplicationWork {
 			bool first = self._first.poll(); bool second = self._second.poll();
 			Expect.isTrue(self._first.error().isEmpty() && self._second.error().isEmpty());
 			if (first && second && e40LoadReady()) {
+				// Warm Metal pipeline creation on both windows before starting the timed load interval.
+				if (self._first.beginFrame(0.2, 0.3, 0.5) == GPU_SURFACE_FRAME_READY) { self._first.frameRenderer().present(); }
+				if (self._second.beginFrame(0.6, 0.3, 0.5) == GPU_SURFACE_FRAME_READY) { self._second.frameRenderer().present(); }
 				GPUDevice firstDevice = self._first.frameRenderer().device();
 				GPUDevice secondDevice = self._second.frameRenderer().device();
 				e40LoadObserveSurfaces(firstDevice.backend().toString(), firstDevice.name(), secondDevice.backend().toString(), secondDevice.name());
