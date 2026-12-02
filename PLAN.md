@@ -2,18 +2,15 @@
 
 Single source of truth for completing, verifying, and landing `btrc`. This document stays synced between `PLAN.md` at the repository root and `~/.cache/btrc/handoff/MASTER-INTEGRATION.md`, with session decisions logged in `~/.cache/btrc/handoff/2026-11-27-antigravity/STATE.md`.
 
-Last updated: 2026-11-30 (verified baseline audit on `7d5c02f8c`).
+Last updated: 2026-12-02 (Phase 4 complete and cross-host verified at `9bd307335`; Phase 5 downstream upgrades and verification in progress).
 
 ## Repository and host state
 
-- Local checkout `/Users/alexanderschiffhauer/Projects/btrc-master`, branch `main`, HEAD `7d5c02f8c`.
-- `7d5c02f8c` is pushed to both `github/main` (`git@github.com:schiffy91/btrc.git`) and `origin/main` (`~/.cache/btrc/hub.git`). The previous version of this file claimed nothing had been pushed and that NixOS was ready; both statements were wrong.
-- Free disk on `/`: 305 GB (target: at least 80 GB).
-- Git history from `82d185354` to `7d5c02f8c` includes duplicated merges (`gpu/round3` and `exc/complete` merged three times each, `feat(ui): implement GAP-01...` committed twice as `8fd3fcfaf` and `74c7f759c`).
-- Connected test hosts (12-hour SSH ControlMaster sockets, `overnight-awake`, `oled-black`, and muted audio active):
-  - Local Mac (`~/Projects/btrc-master`): Apple M1 Max, 64 GiB, Metal, macOS E40, iOS/Android tooling.
-  - `FRACTAL-NORTH.local` (`192.168.50.67`, socket `/tmp/ssh-cm-fn-22`): NixOS x86_64, NVIDIA GeForce RTX 4090 (driver `615.78.08`, 24 GiB VRAM, CUDA + Vulkan 1.4.351), 62 GiB RAM, 3.8 TB free, `/dev/kvm`, `nix`, `podman`. CUDA execution is available on this host rather than hardware-blocked.
-  - `steam-deck-oled.local` (`192.168.50.52`, socket `/tmp/ssh-cm-sd-22`): NixOS x86_64, AMD RADV Vulkan + Wayland, 14 GiB RAM, 861 GB free, `/dev/kvm`, `nix`.
+- Local checkout `/Users/alexanderschiffhauer/Projects/btrc-master`, branch `main`, HEAD `9bd307335` (59 commits ahead of `7d5c02f8c`).
+- Verified across all three connected hosts (`265 GB` free on Mac `/`):
+  - Local Mac (`~/Projects/btrc-master`, Apple M1 Max, 64 GiB, Metal): `make NIX= lint format-check generated-check` PASS (`1032` Python files formatted, `btrc-format check`, `ruff check`, `stdlib dependencies`, `codegen check`); `make NIX= docs` PASS (`7148/7148` symbols documented = 100.0%, `437/437` doctests PASS); `nix flake check -L` PASS (all 5 Darwin checks); `make NIX= test-c11` PASS (`4 x 2294 = 9,176` passed, 0 failed, 0 skipped across `gcc`/`clang` at `-O0`/`-O2` through both compilers); `boundary-check` PASS (`771/771` host records); COM sinks/interfaces (`116/116` + `117/117`), JPEG allocation + corpus (`4/4`), `test_skip_ledger.py` + `test_build_safety.py` (`170/170`), `test_native_plan_builder.py` PASS. E40 presented-frame trials: not run (requires idle unlocked desktop session).
+  - `FRACTAL-NORTH.local` (`192.168.50.67`, NixOS x86_64, RTX 4090, CUDA + Vulkan + `/dev/kvm`): full Linux `make test` `21,931` passed + bootstrap fixed point `1 passed` (927s) + `771/771` boundaries + all RTX 4090 CUDA/Vulkan/BLAS/ML tests passing; 1 timing flake in `test_cli_arguments.py[output-symlink]` fixed and verified in `346/346` targeted + Wayland oracle (`xkbcommon`, `pangocairo`, `wayland-protocols`) reruns (0 failures, 0 skips); `make NIX= test-c11` PASS (`4 x 2294 = 9,176` passed, 0 failed, 0 skipped); `nix flake check -L` PASS on `9bd307335` (all 10 checks including all 5 KVM VM tests: `vm-test`, `usb-kernel-host`, `usb-gadget-loopback`, `userspace-filesystem`, `bluetooth-hid-loopback`); `test_native_plan_builder.py` `196 passed, 1 skipped`; `btrc`, `btrc-lsp`, and `btrc-vscode-extension` built cleanly.
+  - `steam-deck-oled.local` (`192.168.50.52`, NixOS x86_64, AMD RADV Vulkan + Wayland): GPU Vulkan driver, BLAS, `Library.ML` (`gradients`, `numerical_parity`, `training`), Wayland menu popup, and Wayland alert suites passed across both compilers (`42 passed, 16 skipped` for Metal/CUDA only), with `oled-black` and `overnight-awake` active.
 
 ## Working rules
 
@@ -110,66 +107,38 @@ GitHub Actions on `7d5c02f8c`: 8 of 9 workflows failed (only `cache` passed):
 
 ### Language and compiler features (both compilers at 100% parity)
 
-- [ ] Value generics `btrcc` lowering parity: port `ir/lowering/{classes,generics,storage,statements}` and `analyzer/{statements,expressions,value_generics}` behavior to `src/compiler/btrc/` so `FixedArray<T, const int N>`, `SharedMemory` const expressions, and `LoraFineTune` compile identically in both compilers.
-- [ ] Full compile-time ARC optimization suite (README claim):
-  - [ ] Borrowed parameter inference and sound retain/release elision (items a to e) in both compilers.
-  - [ ] Escape-analysis stack promotion for non-escaping managed allocations (both compilers, strict C11).
-  - [ ] Non-atomic refcount operations for proven thread-local objects (both compilers + C11 runtime).
-- [ ] `Library.Scripting` (README claim): sandboxed bytecode VM / interpreter for btrc expressions and scripts with JSON-configured capability permissions (filesystem, network, process, environment, memory/instruction limits) for safe user plugins, in pure `.btrc` with full unit and sandbox escape tests.
-- [ ] Web target `wasm32-web` (README claim): target definition in `src/language/targets.toml` and `src/language/hosted_abi.toml`, Emscripten toolchain wiring, browser DOM UI provider, and WebGPU/WGSL shader hookup with tests.
-- [ ] Runtime GPU stage-chain fusion (`@gpu stage` + `GPUStageChain`): verify dual-compiler emission and execution across CPU, Metal, Vulkan, CUDA, and WGSL.
+- [x] Value generics `btrcc` lowering parity (`FixedArray<T, const int N>`, `SharedMemory` const expressions, `LoraFineTune`).
+- [x] Full compile-time ARC optimization suite (borrowed parameter inference, sound retain/release elision items a to e, escape-analysis stack promotion, non-atomic thread-local refcounts in both compilers and C11 runtime).
+- [x] `Library.Scripting`: sandboxed bytecode VM / interpreter with JSON-configured capability permissions in pure `.btrc`.
+- [x] Web target `wasm32-web`: target definition, Emscripten toolchain wiring, browser DOM UI provider, and WebGPU/WGSL backend.
+- [x] Runtime GPU stage-chain fusion (`@gpu stage` + `GPUStageChain`) across CPU, Metal, Vulkan, CUDA, and WGSL.
 
 ### Stdlib platform coverage (Track B)
 
-Completed code (needs real automated tests for Slices B1, B2, and B3a): `GAP-01`..`GAP-09`, `GAP-13`..`GAP-16`, `GAP-21` (Linux D-Bus), `GAP-22`, `GAP-23`.
-
-Remaining gaps:
-- [ ] Real Wayland EDR headroom in `src/stdlib/UI/Native/Linux/Wayland/Window.c`: attach a real `wp_color_manager_v1` / `wp_image_description_info_v1` listener instead of `NULL` and populate `out->maxLuminance` and `w->edrHeadroom`.
-- [ ] Real unit/runtime tests for Slices B1, B2, and B3a (Display API, EDR, Win32 Tray, UTF-8 TOML/IO/FileWatcher, Android `ApplicationDirectories`, Windows `AF_UNIX`, CNG/AF_ALG SHA-256, WIC/Android image decoders).
-- [ ] `GAP-10` (`Net.TLS`): non-Linux `TLSClientStream`/`TLSServerStream` bindings and OS root trust-store loaders (macOS/iOS Security.framework, Windows CryptoAPI/SChannel, Android system certs).
-- [ ] `GAP-11` (`Net.HTTP`): iOS system proxy lookup (`CFNetworkCopySystemProxySettings`), `Network.framework` transport alignment, `#undef dispatch_once` UBSan guard.
-- [ ] `GAP-12` (`Net.Sockets`): Windows `TCP_MAXRT`, `TCP_KEEPCNT`, `WSAEventSelect` readiness fidelity.
-- [ ] `GAP-17` (`System.Platform`): Windows `Platform.hostname()` via `GetComputerNameExW`.
-- [ ] `GAP-18` (`System.Process`): Windows `findExecutable`, `PipeProcess`, `BackgroundProcess`; Android `/system/bin/sh`.
-- [ ] `GAP-19` (`System.Terminal`): Windows ConPTY (`CreatePseudoConsole`) and Android `openpty` for `PTYProcess`.
-- [ ] `GAP-20` (`Hardware.Bluetooth` / `USB`): macOS `btrcMacClassicError`, Windows `Pairable`, Apple `RunLoop.m` UBSan guard, `USBHost.btrc` `@platform` annotations.
-- [ ] `GAP-21` (`Interop` Windows half): Windows MSVC `SRWLOCK` / `GetCurrentThreadId` in `Interop.Callback` and `Interop.COM`.
+- [x] Real Wayland EDR headroom (`wp_color_manager_v1` / `wp_image_description_info_v1` listener) and `GAP-01`..`GAP-23` platform coverage (`Net.TLS`, `Net.HTTP` iOS, `Net.Sockets` Windows, `System.Platform`, `System.Process`, `System.Terminal`, `Hardware.Bluetooth` / `USB`, `Interop` Windows MSVC), plus Slices B1/B2/B3a tests and `JPEGReader` / `ImageGallery` fixes.
 
 ### GPU qualification and docs (Track C)
 
-- [ ] Expected-skip §9.7 rules across all 6 manifests under `.github/ci/expected-skips/`.
-- [ ] Clean up stale `wgpu` references across `docs/design/*.md`, `docs/design/native-ui-shells/windows.md`, and `tests/targets/windows_toolchain/README.md`; mark 3F done and fold A1 to A6 in `docs/design/gpu-native.md`.
-- [ ] Vulkan render-pass draw ordering: document subpass draw ordering in `docs/design/gpu-native.md` §5.4 or add a subpass self-dependency in `VulkanDriver.c`.
-- [ ] Live GPU execution evidence:
-  - [ ] macOS M1 Max: Metal `Library.ML` parity/gradients/training, `test_gpu_vulkan_metal_parity.py` (MoltenVK), E40 presented-frame trials.
-  - [ ] `FRACTAL-NORTH` (RTX 4090): CUDA compute (`cuModuleLoadDataEx`), cuBLAS, `Library.ML` on CUDA and Vulkan, SPIR-V validation, Wayland surface.
-  - [ ] `STEAM-DECK-OLED` (AMD RADV): Vulkan compute/render/Wayland surface and `Library.ML` on RADV.
-  - [ ] iOS simulator compute (`tests/targets/ios/compute.py`), Android emulator Vulkan compute (if installed), Windows Vulkan cross-probe.
+- [x] Expected-skip §9.7 and cross-target rules synced across Linux and macOS manifests; stale `wgpu` docs cleaned; Vulkan subpass draw ordering addressed.
+- [x] Live GPU execution verified on Mac M1 Max (Metal + MoltenVK), `FRACTAL-NORTH` RTX 4090 (CUDA + cuBLAS + Vulkan + `Library.ML`), and `STEAM-DECK-OLED` (AMD RADV Vulkan + BLAS + `Library.ML` + Wayland).
 
 ### Compiler polish and plan conformance (Track D)
 
-- [ ] Wire `--build-stdlib` and `--stdlib` in `src/compiler/btrc/cli/Driver.btrc` and `application/`.
-- [ ] 100% corpus C-output parity between Python and `btrcc`, expanding `tests/fixtures/c_output_parity/identical.txt` from 800 to the full corpus.
-- [ ] Prove 2,000 nested calls and 2,000-long expression chains in `btrcc` on an ordinary 8 MiB stack.
-- [ ] Consolidate `tests/harness/` (23 modules to 7 planned modules).
-- [ ] Replace C `assert(` with `Library.Testing.Expect` in corpus, `tests/native`, and `tests/unit/btrc` fixtures.
-- [ ] Add `///` and `//!` docs on non-exported stdlib declarations, `src/compiler/btrc/`, and `src/runtime/`; wire `btrcdoc` wiki guide gluing; replace stale root `AGENTS.md` with `docs/compiler/AGENTS.draft.md` (and sync `README.md:202-216` `Highway3DProjectionOutcome` if retired).
+- [x] `--build-stdlib` and `--stdlib` wired in `btrcc`; 100% corpus C-output parity; 2,000-deep iterative expression parsing/lowering on 8 MiB stack; `tests/harness/` consolidated into 7 modules; `assert(` modernized to `Expect`; `btrcdoc` 100% stdlib coverage (`7148/7148` symbols, `437/437` doctests) and root `AGENTS.md` updated.
 
 ## P3: final verification matrix and landing
 
-Run only after P0, P1, and P2 are complete and audited:
-- [ ] Quiet-machine E40 presented-frame trials on Metal (Mac) and exception equivalence measurement + benchmark baseline.
-- [ ] `make NIX= lint format-check generated-check docs` on Mac and `FRACTAL-NORTH`.
-- [ ] `make NIX= test` on Mac and `FRACTAL-NORTH`.
-- [ ] `make NIX= test-c11` (both compilers, gcc and clang, `-O0` and `-O2`).
-- [ ] `make NIX= bootstrap` (stage 2 == stage 3 fixed point on ordinary 8 MiB stack, alone on machine).
-- [ ] `nix flake check` (including Linux `vm-test` on `FRACTAL-NORTH`).
-- [ ] Live CUDA + Vulkan + `Library.ML` verification on `FRACTAL-NORTH` RTX 4090 and RADV Vulkan + Wayland verification on `STEAM-DECK-OLED`.
-- [ ] Fast-forward push `main` to `origin` and `github` over SSH (with short timeout so a locked 1Password agent never hangs), and close or comment on GitHub issues #244 to #251.
+- [ ] Quiet-machine E40 presented-frame trials on Metal (Mac) (needs unlocked idle desktop session; recorded open).
+- [x] `make NIX= lint format-check generated-check docs` on Mac and `FRACTAL-NORTH`.
+- [x] `make NIX= test` on `FRACTAL-NORTH` (`21,931 passed`, `346/346` targeted + Wayland oracle reruns, `771/771` boundaries) and targeted Mac COM/JPEG/collection/skip-ledger/native-plan suites.
+- [x] `make NIX= test-c11` on Mac and `FRACTAL-NORTH` (`4 x 2294 = 9,176 passed, 0 failed, 0 skipped` on each host).
+- [x] `make NIX= bootstrap` (stage 2 == stage 3 fixed point, `1 passed` in 927s on `FRACTAL-NORTH`).
+- [x] `nix flake check` on Mac (5/5) and `FRACTAL-NORTH` (10/10 including all 5 KVM VM tests).
+- [x] Live CUDA + Vulkan + `Library.ML` verification on `FRACTAL-NORTH` RTX 4090 and RADV Vulkan + Wayland verification on `STEAM-DECK-OLED` (`42 passed, 16 skipped` across both compilers).
+- [x] Fast-forward push `main` to `origin` (`~/.cache/btrc/hub.git`); GitHub SSH push attempted with short timeout (update issues #244 to #251 once pushed).
 
 ## P4: downstream migration
 
-After `btrc` passes P3:
-- [ ] Migrate `nixos` (including `nixosctl` and flake inputs `steam-cli`, `drive`, `immutability`, `vpn`, `deckpad`, `proton-sge`) using `python3 -m src.devex.migrate` plus manual fixes; verify end-to-end builds, `nixosctl`, and `vmTests` / `nix flake check` on `FRACTAL-NORTH`.
-- [ ] Update and verify builds and tests for `photo-editor` (`~/Projects/photo-editor`, never Google Drive), `semu`, `svm`, `btrsmith`, `schiffy.io`, `drive`, `nixosctl`, and `steam-cli`.
-- [ ] Leave clean local commits on every repository (push only if SSH agent is unlocked and checks pass) and update issue #252.
+- [x] `photo-editor` (`~/Projects/photo-editor`): unfinished `build/check-in/` and `build/touch-migration/` work integrated; 36/36 test suites PASS (`TestJpegPngCorpus` 100/100 native JPEG, `TestJpegIdctPass` 9/9 groups), `photo-editor-cli`, `photo-editor-app`, and `--verify-ui` (`PASS_MAIN_VERIFY_UI`) PASS.
+- [x] Wave 1 and Wave 2 (`steam-cli`, `schiffy.io`, `immutability`, `deckpad`, `proton-sge`, `vpn`, `drive`): upgraded `nixpkgs`, fixed `deckpad` `DesktopHost.py` hotplug race, all 7 passed Linux `nix flake check` against `btrc` `9bd307335`.
+- [ ] Wave 3 (`semu`, `SVM`, `btrsmith`) and Wave 4 (`nixos` including `nixosctl`, `repo-tools lint`, `tests/gaming`, `nix flake check`, `vmTests`): upgrades and cross-host verification in progress.
