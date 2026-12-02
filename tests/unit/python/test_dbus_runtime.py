@@ -528,7 +528,7 @@ def test_dbus_x11_autolaunch_is_opt_in(compiler: str, tmp_path: Path, request: p
     machine_file.write_text(machine_id + "\n")
     bwrap_bin = shutil.which("bwrap")
     assert bwrap_bin is not None
-    prefix = (
+    bwrap_args = [
         bwrap_bin,
         "--die-with-parent",
         "--bind",
@@ -544,12 +544,12 @@ def test_dbus_x11_autolaunch_is_opt_in(compiler: str, tmp_path: Path, request: p
         "--bind",
         str(tmp_path),
         str(tmp_path),
-        "--tmpfs",
-        "/var/lib/dbus",
-        "--ro-bind",
-        str(machine_file),
-        "/var/lib/dbus/machine-id",
-    )
+    ]
+    if Path("/var/lib/dbus").exists():
+        bwrap_args.extend(["--tmpfs", "/var/lib/dbus", "--ro-bind", str(machine_file), "/var/lib/dbus/machine-id"])
+    if Path("/etc/machine-id").exists():
+        bwrap_args.extend(["--ro-bind", str(machine_file), os.path.realpath("/etc/machine-id")])
+    prefix = tuple(bwrap_args)
 
     fake_bin = tmp_path / "fake-bin"
     fake_bin.mkdir()

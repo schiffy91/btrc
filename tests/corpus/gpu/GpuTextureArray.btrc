@@ -15,7 +15,7 @@ int main() {
 		print("SKIP: requires a GPU device");
 		return 77;
 	}
-	var device = GPUDevice.openForCompute();
+	var device = GPUDevice.open();
 	const int count = 18;
 	var layers = GPUTexture2DArray.create(device, 3, 2, 3, GPU_FORMAT_R16_FLOAT, GPU_TEXTURE_USE_SAMPLED, false);
 	for (int layer = 0; layer < 3; layer++) {

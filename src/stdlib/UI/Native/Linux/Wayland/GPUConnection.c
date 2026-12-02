@@ -83,7 +83,7 @@ struct BtrcWaylandGPUWire {
 /* Non-core requests/events used by the window provider. Unused opcodes
  * occupy their specified positions. Core interfaces come from the loaded
  * driver-facing library. */
-static const struct wl_interface *arguments[5];
+static const struct wl_interface *arguments[8];
 static const struct wl_message shellRequests[] = {
     {"destroy", "", NULL}, {"create_positioner", "n", arguments},
     {"get_xdg_surface", "no", arguments}, {"pong", "u", arguments}
@@ -130,11 +130,41 @@ static const struct wl_message exportedRequests[] = {{"destroy", "", NULL}};
 static const struct wl_message exportedEvents[] = {{"handle", "s", arguments}};
 static const struct wl_message dialogManagerRequests[] = {{"destroy", "", NULL}, {"get_xdg_dialog", "no", arguments}};
 static const struct wl_message dialogRequests[] = {{"destroy", "", NULL}, {"set_modal", "", NULL}, {"unset_modal", "", NULL}};
+static const struct wl_message colorManagerRequests[] = {
+    {"destroy", "", NULL}, {"get_output", "no", arguments}, {"get_surface", "no", arguments},
+    {"get_surface_feedback", "no", arguments}, {"create_icc_creator", "n", arguments},
+    {"create_parametric_creator", "n", arguments}, {"create_windows_scrgb", "n", arguments}
+};
+static const struct wl_message colorManagerEvents[] = {
+    {"supported_intent", "u", arguments}, {"supported_feature", "u", arguments},
+    {"supported_tf_named", "u", arguments}, {"supported_primaries_named", "u", arguments},
+    {"done", "", NULL}
+};
+static const struct wl_message colorOutputRequests[] = {
+    {"destroy", "", NULL}, {"get_image_description", "n", arguments}
+};
+static const struct wl_message colorOutputEvents[] = {{"image_description_changed", "", NULL}};
+static const struct wl_message imageDescRequests[] = {
+    {"destroy", "", NULL}, {"get_information", "n", arguments}
+};
+static const struct wl_message imageDescEvents[] = {
+    {"failed", "us", arguments}, {"ready", "u", arguments}, {"ready2", "2uu", arguments}
+};
+static const struct wl_message imageDescInfoEvents[] = {
+    {"done", "", NULL}, {"icc_file", "hu", arguments}, {"primaries", "iiiiiiii", arguments},
+    {"primaries_named", "u", arguments}, {"tf_power", "u", arguments}, {"tf_named", "u", arguments},
+    {"luminances", "uuu", arguments}, {"target_primaries", "iiiiiiii", arguments},
+    {"target_luminance", "uu", arguments}, {"target_max_cll", "u", arguments}, {"target_max_fall", "u", arguments}
+};
 static const struct wl_interface shellInterfaces[] = {
     {"zxdg_exporter_v1", 1, 2, exporterRequestsV1, 0, NULL}, {"zxdg_exporter_v2", 1, 2, exporterRequestsV2, 0, NULL},
     {"zxdg_exported_v1", 1, 1, exportedRequests, 1, exportedEvents}, {"zxdg_exported_v2", 1, 1, exportedRequests, 1, exportedEvents},
     {"xdg_wm_dialog_v1", 1, 2, dialogManagerRequests, 0, NULL},
     {"xdg_dialog_v1", 1, 3, dialogRequests, 0, NULL},
+    {"wp_color_manager_v1", 2, 7, colorManagerRequests, 5, colorManagerEvents},
+    {"wp_color_management_output_v1", 2, 2, colorOutputRequests, 1, colorOutputEvents},
+    {"wp_image_description_v1", 2, 2, imageDescRequests, 3, imageDescEvents},
+    {"wp_image_description_info_v1", 2, 0, NULL, 11, imageDescInfoEvents},
     {"zwp_text_input_manager_v3", 1, 2, textManagerRequests, 0, NULL},
     {"zwp_text_input_v3", 1, 8, textRequests, 6, textEvents},
     {"wp_cursor_shape_manager_v1", 1, 3, cursorManagerRequests, 0, NULL},

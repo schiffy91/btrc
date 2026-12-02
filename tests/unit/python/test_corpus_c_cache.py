@@ -96,9 +96,9 @@ def test_the_runner_transpiles_a_program_once_for_every_cell_that_shares(tmp_pat
     transpiled = []
     transpile = runner._transpile_python_with_warnings
 
-    def counting(btrc_path, btrc_file, native_directory=None):
+    def counting(btrc_path, btrc_file, native_directory=None, **kwargs):
         transpiled.append(btrc_file)
-        return transpile(btrc_path, btrc_file, native_directory)
+        return transpile(btrc_path, btrc_file, native_directory, **kwargs)
 
     monkeypatch.setattr(runner, "_transpile_python_with_warnings", counting)
     monkeypatch.setattr(runner, "MODULE_UNITS", False)
@@ -119,5 +119,5 @@ def test_the_runner_transpiles_a_program_once_for_every_cell_that_shares(tmp_pat
     assert first == second and first[0] == alone and isinstance(first[0], str) and "main" in first[0]
     # Module units are never shared.
     monkeypatch.setattr(runner, "MODULE_UNITS", True)
-    monkeypatch.setattr(runner, "_transpile_python_module_units", lambda path, directory: (("unit",), []))
+    monkeypatch.setattr(runner, "_transpile_python_module_units", lambda path, directory, **kwargs: (("unit",), []))
     assert runner._corpus_c("python", program, None, tmp_path) == (("unit",), [])

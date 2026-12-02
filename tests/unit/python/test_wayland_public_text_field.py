@@ -17,7 +17,6 @@ pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="requires Linux 
 
 
 def test_unicode_edit_transactions(tmp_path):
-    sources = ROOT / "src/stdlib/GUI"
     output = tmp_path / "edit"
     subprocess.run(
         [
@@ -30,8 +29,8 @@ def test_unicode_edit_transactions(tmp_path):
             "-fsanitize=address,undefined",
             "-fno-omit-frame-pointer",
             NATIVE / "WaylandEditBuffer.c",
-            sources / "Linux/Wayland/EditBuffer.c",
-            sources / "Text/Grapheme.c",
+            ROOT / "src/stdlib/UI/Native/Linux/Wayland/EditBuffer.c",
+            ROOT / "src/stdlib/Core/Text/Unicode/Grapheme.c",
             "-o",
             output,
         ],

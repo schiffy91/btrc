@@ -12,6 +12,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -184,18 +185,18 @@ def test_virtual_display_adds_no_bash_env_level(tmp_path):
     _require_session_tools("labwc")
     profile = tmp_path / "profile.sh"
     profile.write_text('export TMPDIR="$(mktemp -d "${TMPDIR:-/tmp}/level.XXXXXX")"\n')
-    root = tmp_path / "tmp"
-    root.mkdir()
-    result = subprocess.run(
-        [str(VIRTUAL_DISPLAY), sys.executable, "-c", "import os; print(os.environ['TMPDIR'])"],
-        cwd=ROOT,
-        env=_session_environment(BASH_ENV=str(profile), TMPDIR=str(root)),
-        capture_output=True,
-        text=True,
-        timeout=TIMEOUT,
-    )
-    assert result.returncode == 0, result.stderr
-    assert Path(result.stdout.strip()).parent == root
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="btrc-vd-") as short_root:
+        root = Path(short_root)
+        result = subprocess.run(
+            [str(VIRTUAL_DISPLAY), sys.executable, "-c", "import os; print(os.environ['TMPDIR'])"],
+            cwd=ROOT,
+            env=_session_environment(BASH_ENV=str(profile), TMPDIR=str(root)),
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT,
+        )
+        assert result.returncode == 0, result.stderr
+        assert Path(result.stdout.strip()).parent == root
 
 
 def test_virtual_display_rejects_an_unknown_session():

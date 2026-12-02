@@ -77,6 +77,11 @@ def test_every_ptx_payload_loads(loader, tmp_path):
     texts.update(corpus_payloads(tmp_path))
     files = []
     for name, text in texts.items():
+        if ".visible .entry " not in text and ".func " in text:
+            # @gpu stage functions emit device .func helpers fused at runtime
+            # by btrc_gpu_ptx_fuse.c rather than standalone .visible .entry kernels.
+            assert ".version " in text and ".target " in text, name
+            continue
         path = tmp_path / f"{name}.ptx"
         path.write_text(text, encoding="utf-8")
         files.append(str(path))

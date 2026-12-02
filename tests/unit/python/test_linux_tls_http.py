@@ -40,7 +40,20 @@ def compile_client(directory, frontend, configure_stdlib=None):
         alternate = directory / "stdlib"
         shutil.copytree(ROOT / "src/stdlib", alternate)
         configure_stdlib(alternate)
-        command = ["bwrap", "--bind", "/", "/", "--ro-bind", alternate, ROOT / "src/stdlib", "--", *command]
+        command = [
+            "bwrap",
+            "--bind",
+            "/",
+            "/",
+            "--dev-bind",
+            "/dev",
+            "/dev",
+            "--ro-bind",
+            alternate,
+            ROOT / "src/stdlib",
+            "--",
+            *command,
+        ]
     result = subprocess.run(
         command,
         env=os.environ | {"BTRC_HOME": str(ROOT / "src"), "BTRC_CACHE_DIR": str(directory / "cache")},

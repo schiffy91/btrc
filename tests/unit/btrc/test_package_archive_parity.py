@@ -520,6 +520,7 @@ int main() { try { apply(risky, 1); } catch (string e) { print(e); return 0; } r
                 str(archive / (name + ".c")),
                 "-o",
                 str(exe),
+                "-lm",
             ],
             check=True,
             capture_output=True,

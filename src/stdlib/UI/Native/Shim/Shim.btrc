@@ -1,1 +1,3 @@
 /* The GTK shim declarations selected by the GUI manifest. No application policy. */
+import Library.Core.Text.Grapheme;
+import Library.Core.Text.LineBreak;

@@ -16,6 +16,7 @@ from tests.unit.python.linux_provider_fixtures import require_linux_reader, tran
 from tests.unit.python.test_first_party_wayland_window import (
     NATIVE,
     PROVIDER,
+    ROOT,
     SESSION,
     client,  # noqa: F401
     input_device,  # noqa: F401
@@ -34,7 +35,7 @@ def test_public_wayland_label_layout_and_compositor(frontend, native_wayland_roo
     assert not native["pkg-config"]
     linked = {unit["path"] for unit in native["units"]}
     sources = [PROVIDER / name for name in ("ControlText.c", "TextLines.c", "Label.c")]
-    sources.append(PROVIDER.parent.parent / "Text/LineBreak.c")
+    sources.append(ROOT / "src/stdlib/Core/Text/Unicode/LineBreak.c")
     objects = []
     for source in [
         NATIVE / "WaylandLabels.c",

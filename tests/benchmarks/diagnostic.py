@@ -142,7 +142,7 @@ class MemoryDiagnostic:
         return [
             "bash",
             "-c",
-            'export BTRC_BENCH_DIAGNOSTIC_SHELL=1; exec "$@"',
+            'source "$BASH_ENV"; export BTRC_BENCH_DIAGNOSTIC_SHELL=1; exec "$@"',
             "bench-diagnostic",
             sys.executable,
             "-m",

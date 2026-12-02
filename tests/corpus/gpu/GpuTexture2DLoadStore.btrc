@@ -14,7 +14,7 @@ int main() {
 		print("SKIP: requires a GPU device");
 		return 77;
 	}
-	var device = GPUDevice.openForCompute();
+	var device = GPUDevice.open();
 	const int width = 5;
 	const int height = 3;
 	var source = GPUTexture2D.create(device, width, height, GPU_FORMAT_R32_FLOAT, GPU_TEXTURE_USE_SAMPLED, false);

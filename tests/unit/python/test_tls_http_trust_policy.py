@@ -135,15 +135,19 @@ def public_case(binary, root, tmp, version, profile):
         thread.start()
         public_mode = "ok" if alert is None else "reject"
         hosts_target = os.path.realpath("/etc/hosts") if os.path.exists("/etc/hosts") else "/etc/hosts"
-        run = subprocess.run(
+        bwrap_command = [
+            "bwrap",
+            "--ro-bind",
+            "/",
+            "/",
+            "--ro-bind",
+            hosts,
+            hosts_target,
+        ]
+        if os.path.isdir("/run/nscd"):
+            bwrap_command.extend(["--tmpfs", "/run/nscd"])
+        bwrap_command.extend(
             [
-                "bwrap",
-                "--ro-bind",
-                "/",
-                "/",
-                "--ro-bind",
-                hosts,
-                hosts_target,
                 "--setenv",
                 "PATH",
                 "/no-curl",
@@ -151,7 +155,10 @@ def public_case(binary, root, tmp, version, profile):
                 binary,
                 f"https://{host}:{listener.getsockname()[1]}/test",
                 public_mode,
-            ],
+            ]
+        )
+        run = subprocess.run(
+            bwrap_command,
             env=os.environ
             | {
                 "CURL_CA_BUNDLE": str(root / (anchor + ".pem")),

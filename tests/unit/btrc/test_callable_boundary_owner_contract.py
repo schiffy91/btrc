@@ -107,7 +107,8 @@ def test_callable_boundary_policy_is_per_lowerer_and_context_is_per_operation() 
     assert "self.ambiguousBindings," in flow
     assert "self.declarations," in flow
     assert "self.environmentFunctions," in flow
-    assert "self.environmentStorage);" in flow
+    assert "self.environmentStorage," in flow
+    assert "self);" in flow
     assert stage.index("import ./lowering/Callables.btrc;") < stage.index("import ./lowering/CallableFlow.btrc;")
     assert stage.index("import ./lowering/CallableFlow.btrc;") < stage.index("import ./lowering/Lowerer.btrc;")
 
@@ -250,5 +251,5 @@ def test_callable_flow_is_per_function_and_reentrant() -> None:
     assert functions.count("CallableFlowState callableFlow = CallableFlowState();") == 3
     assert "self.callableFlow" not in functions
 
-    owner = flow.split("class CallableFlowState {", 1)[1]
+    owner = flow.split("class CallableFlowState implements ICallableAbiEvaluator {", 1)[1]
     assert not any(line.startswith(("Map<", "Vector<", "CallableFlow")) for line in owner.splitlines())
