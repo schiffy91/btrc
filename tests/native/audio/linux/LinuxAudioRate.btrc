@@ -49,10 +49,10 @@ int main() {
 	Expect.isTrue(setup.succeeded());
 	var session = setup.session();
 	Expect.isTrue(session.format().inputFormat().sampleRate() == 44100 && session.format().outputFormat().sampleRate() == 44100);
-	Expect.isTrue(session.start().succeeded());
+	Expect.isTrue(session.start() == AUDIO_DEVICE_OK);
 	Timer.sleepMillis(2000);
-	Expect.isTrue(session.suspend().succeeded() && session.drain().succeeded() && session.close().succeeded());
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(session.suspend() == AUDIO_DEVICE_OK && session.drain() == AUDIO_DEVICE_OK && session.close() == AUDIO_DEVICE_OK);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 	Console.log(f"44.1 kHz callback measured {log.intervals} cycles in {log.total} frames and {log.blocks} blocks");
 	Expect.isTrue(!log.bad && log.blocks > 8ULL && log.intervals > 60 && log.total > (long long)log.intervals * 43LL && log.total < (long long)log.intervals * 45LL);
 	return 0;

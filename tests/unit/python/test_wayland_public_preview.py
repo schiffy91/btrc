@@ -57,15 +57,38 @@ def can_load_atspi():
         return False
 
 
+def _is_static_truetype(path: str) -> bool:
+    """Return True when `path` is a single-face static TrueType font without fvar/morx/mort/Silf."""
+    file = Path(path)
+    if not file.is_file():
+        return False
+    data = file.read_bytes()
+    if len(data) < 12:
+        return False
+    flavor = data[:4]
+    if flavor not in (b"\x00\x01\x00\x00", b"true"):
+        return False
+    tables = int.from_bytes(data[4:6], "big")
+    if len(data) < 12 + tables * 16:
+        return False
+    tags = {data[12 + i * 16 : 16 + i * 16] for i in range(tables)}
+    return not tags.intersection({b"fvar", b"morx", b"mort", b"Silf"})
+
+
 def matched_sans_font(style=""):
-    query = f"Noto Sans:style={style}" if style else "Noto Sans"
-    lines = subprocess.check_output(
-        ["fc-match", "-f", "%{file}\n%{family}", query], text=True, timeout=TOOL_TIMEOUT
-    ).splitlines()
-    font = lines[0] if lines else ""
-    family = lines[1].split(",", 1)[0].strip() if len(lines) > 1 and lines[1].strip() else "Noto Sans"
-    assert Path(font).is_file(), (query, lines)
-    return font, family
+    candidates = ("Noto Sans", "Liberation Sans", "DejaVu Sans", "sans-serif")
+    last = ("", [])
+    for candidate in candidates:
+        query = f"{candidate}:style={style}" if style else candidate
+        lines = subprocess.check_output(
+            ["fc-match", "-f", "%{file}\n%{family}", query], text=True, timeout=TOOL_TIMEOUT
+        ).splitlines()
+        font = lines[0] if lines else ""
+        family = lines[1].split(",", 1)[0].strip() if len(lines) > 1 and lines[1].strip() else candidate
+        last = (query, lines)
+        if _is_static_truetype(font):
+            return font, family
+    raise AssertionError(f"no static TrueType sans font matched: {last}")
 
 
 def build_app(frontend, source, tmp_path, request, *, timeout=600):

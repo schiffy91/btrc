@@ -34,12 +34,14 @@ int main() {
 	Expect.isTrue(inventory.length > 0);
 	var output = inventory.defaultOutput();
 	Expect.isTrue(output != null);
+	if (output == null) { return 1; }
 	Expect.isTrue(output.streamCapability().isKnown());
 	var input = inventory.defaultInput();
 	if (getenv("BTRC_TEST_AUDIO_JACK") != null) {
 		Expect.isTrue(output.id() == "default");
 		input = inventory.find("jack"); output = inventory.find("jack");
 		Expect.isTrue(input != null && output != null);
+		if (output == null) { return 1; }
 	}
 	struct BlockLog state = {0ULL, 0ULL, 0ULL, 0, 0, 128, 0};
 	var program = RealtimeAudioProgram(logProcess, &state);
@@ -52,12 +54,12 @@ int main() {
 	Expect.isTrue(duplex.format().bufferFrames() == 128);
 	Expect.isTrue(duplex.format().outputFormat().sampleRate() == 48000);
 	Expect.isTrue(provider.openDuplex(request, program).status() == AUDIO_DEVICE_BUSY);
-	Expect.isTrue(duplex.start().succeeded());
+	Expect.isTrue(duplex.start() == AUDIO_DEVICE_OK);
 	Expect.isTrue(duplex.streamEpoch() != 0ULL);
 	Timer.sleepMillis(600);
-	Expect.isTrue(duplex.suspend().succeeded());
-	Expect.isTrue(duplex.drain().succeeded());
-	Expect.isTrue(duplex.close().succeeded());
+	Expect.isTrue(duplex.suspend() == AUDIO_DEVICE_OK);
+	Expect.isTrue(duplex.drain() == AUDIO_DEVICE_OK);
+	Expect.isTrue(duplex.close() == AUDIO_DEVICE_OK);
 	Expect.isTrue(!duplex.isOpen());
 	Expect.isTrue(state.blocks > 100ULL);
 	Expect.isTrue(state.badFrames == 0);
@@ -67,7 +69,7 @@ int main() {
 	if (input != null) { Expect.isTrue(state.inputBlocks > 100); }
 	var stale = DuplexAudioOpenRequest.outputOnly(inventory.generation() + 5ULL, output.id(), AudioChannelSelection.leading(2), stream);
 	Expect.isTrue(provider.openDuplex(stale, program).status() == AUDIO_DEVICE_STALE_INVENTORY);
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 	Expect.isTrue(!provider.isOpen());
 	Console.log("PASS: linux audio session");
 	return 0;

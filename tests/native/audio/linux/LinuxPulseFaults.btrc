@@ -27,21 +27,21 @@ int main() {
 	var opening = provider.openDuplex(request, RealtimeAudioProgram(pulseProcess, &log));
 	Expect.isTrue(opening.succeeded());
 	var session = opening.session();
-	Expect.isTrue(session.start().succeeded());
+	Expect.isTrue(session.start() == AUDIO_DEVICE_OK);
 	Timer.sleepMillis(400);
-	Expect.isTrue(session.suspend().succeeded());
+	Expect.isTrue(session.suspend() == AUDIO_DEVICE_OK);
 	var drained = session.drain();
 	if (fault == "underflow" || fault == "overflow") {
-		Expect.isTrue(drained.succeeded() && log.blocks > 12);
+		Expect.isTrue(drained == AUDIO_DEVICE_OK && log.blocks > 12);
 		if (fault == "underflow") { Expect.isTrue(log.outputGaps > 1); }
 		else { Expect.isTrue(log.inputGaps > 1); }
 	} else if (fault == "split-header" || fault == "split-body") {
-		Expect.isTrue(drained.succeeded() && log.blocks > 12);
+		Expect.isTrue(drained == AUDIO_DEVICE_OK && log.blocks > 12);
 	} else {
-		Expect.isTrue(drained.status() == AUDIO_DEVICE_UNAVAILABLE && log.blocks > 0);
+		Expect.isTrue(drained == AUDIO_DEVICE_UNAVAILABLE && log.blocks > 0);
 	}
-	Expect.isTrue(session.close().succeeded());
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(session.close() == AUDIO_DEVICE_OK);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 	Console.log("PASS: Pulse stream fault");
 	return 0;
 }

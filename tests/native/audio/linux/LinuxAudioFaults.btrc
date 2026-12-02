@@ -47,11 +47,11 @@ void runningSession(struct BlockLog* state) {
 	var session = provider.openDuplex(request(provider), program);
 	Expect.isTrue(session.succeeded() && pendingSessions() == 1);
 	var duplex = session.session();
-	Expect.isTrue(duplex.format().hasInput() && duplex.start().succeeded());
+	Expect.isTrue(duplex.format().hasInput() && duplex.start() == AUDIO_DEVICE_OK);
 	Timer.sleepMillis(120);
-	Expect.isTrue(duplex.suspend().succeeded() && duplex.drain().succeeded() && duplex.close().succeeded());
+	Expect.isTrue(duplex.suspend() == AUDIO_DEVICE_OK && duplex.drain() == AUDIO_DEVICE_OK && duplex.close() == AUDIO_DEVICE_OK);
 	Expect.isTrue(pendingSessions() == 0 && unitDisposals() == 2 && unitRenders() > 10 && state->blocks > 10 && state->inputBlocks == state->blocks);
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 }
 
 void failedSetup(int failure, AudioDeviceStatus expected) {
@@ -69,8 +69,8 @@ void failedSetup(int failure, AudioDeviceStatus expected) {
 	allowSessionCleanup();
 	var reopened = provider.openDuplex(spec, program);
 	Expect.isTrue(reopened.succeeded() && pendingSessions() == 1);
-	Expect.isTrue(reopened.session().close().succeeded() && pendingSessions() == 0);
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(reopened.session().close() == AUDIO_DEVICE_OK && pendingSessions() == 0);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 }
 
 void failedStart() {
@@ -84,10 +84,10 @@ void failedStart() {
 	Expect.isTrue(session.succeeded());
 	var duplex = session.session();
 	unitFail(7);
-	Expect.isTrue(duplex.start().status() == AUDIO_DEVICE_UNAVAILABLE && duplex.isOpen());
-	Expect.isTrue(provider.close().status() == AUDIO_DEVICE_BUSY);
-	Expect.isTrue(duplex.close().succeeded() && pendingSessions() == 0 && state.blocks == 0);
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(duplex.start() == AUDIO_DEVICE_UNAVAILABLE && duplex.isOpen());
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_BUSY);
+	Expect.isTrue(duplex.close() == AUDIO_DEVICE_OK && pendingSessions() == 0 && state.blocks == 0);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 }
 
 void retriedClose() {
@@ -100,17 +100,17 @@ void retriedClose() {
 	var session = provider.openDuplex(request(provider), program);
 	Expect.isTrue(session.succeeded());
 	var duplex = session.session();
-	Expect.isTrue(duplex.start().succeeded());
+	Expect.isTrue(duplex.start() == AUDIO_DEVICE_OK);
 	Timer.sleepMillis(30);
 	unitFail(9);
-	Expect.isTrue(duplex.suspend().succeeded() && duplex.drain().succeeded());
+	Expect.isTrue(duplex.suspend() == AUDIO_DEVICE_OK && duplex.drain() == AUDIO_DEVICE_OK);
 	int stops = unitStops();
-	Expect.isTrue(duplex.close().status() == AUDIO_DEVICE_UNAVAILABLE && duplex.isOpen() && pendingSessions() == 1);
-	Expect.isTrue(duplex.close().status() == AUDIO_DEVICE_UNAVAILABLE && unitStops() == stops + 2 && unitDisposals() == 0);
-	Expect.isTrue(provider.close().status() == AUDIO_DEVICE_BUSY);
+	Expect.isTrue(duplex.close() == AUDIO_DEVICE_UNAVAILABLE && duplex.isOpen() && pendingSessions() == 1);
+	Expect.isTrue(duplex.close() == AUDIO_DEVICE_UNAVAILABLE && unitStops() == stops + 2 && unitDisposals() == 0);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_BUSY);
 	allowSessionCleanup();
-	Expect.isTrue(duplex.close().succeeded() && !duplex.isOpen() && pendingSessions() == 0 && unitDisposals() == 2);
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(duplex.close() == AUDIO_DEVICE_OK && !duplex.isOpen() && pendingSessions() == 0 && unitDisposals() == 2);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 }
 
 /* Opens the default duplex session and starts it. */
@@ -118,7 +118,7 @@ DuplexAudioSession startedSession(IAudioDeviceProvider provider, struct BlockLog
 	var session = provider.openDuplex(request(provider), RealtimeAudioProgram(logProcess, state));
 	Expect.isTrue(session.succeeded());
 	var duplex = session.session();
-	Expect.isTrue(duplex.start().succeeded());
+	Expect.isTrue(duplex.start() == AUDIO_DEVICE_OK);
 	return duplex;
 }
 
@@ -134,11 +134,11 @@ void lostDevice() {
 	int blocks = state.blocks;
 	Timer.sleepMillis(30);
 	Expect.isTrue(state.blocks == blocks);
-	Expect.isTrue(duplex.suspend().succeeded());
-	Expect.isTrue(duplex.drain().status() == AUDIO_DEVICE_NOT_FOUND && duplex.state() == DUPLEX_AUDIO_SESSION_DRAINED);
+	Expect.isTrue(duplex.suspend() == AUDIO_DEVICE_OK);
+	Expect.isTrue(duplex.drain() == AUDIO_DEVICE_NOT_FOUND && duplex.state() == DUPLEX_AUDIO_SESSION_DRAINED);
 	allowSessionCleanup();
-	Expect.isTrue(duplex.close().succeeded() && pendingSessions() == 0 && unitDisposals() == 2);
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(duplex.close() == AUDIO_DEVICE_OK && pendingSessions() == 0 && unitDisposals() == 2);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 }
 
 /* A failed capture read that recovers keeps the stream running: an overrun is
@@ -156,9 +156,9 @@ void recoveredCapture(int failure) {
 	int blocks = state.blocks;
 	Timer.sleepMillis(60);
 	Expect.isTrue(unitReads() > reads + 2 && state.blocks > blocks + 2);
-	Expect.isTrue(duplex.suspend().succeeded() && duplex.drain().succeeded());
-	Expect.isTrue(duplex.close().succeeded() && pendingSessions() == 0 && unitDisposals() == 2);
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(duplex.suspend() == AUDIO_DEVICE_OK && duplex.drain() == AUDIO_DEVICE_OK);
+	Expect.isTrue(duplex.close() == AUDIO_DEVICE_OK && pendingSessions() == 0 && unitDisposals() == 2);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 }
 
 /* Prefill and capture start are checked: either failure is the stream's fault. */
@@ -170,13 +170,13 @@ void failedWorkerStart(int failure) {
 	Expect.isTrue(session.succeeded());
 	var duplex = session.session();
 	unitFail(failure);
-	Expect.isTrue(duplex.start().succeeded());
+	Expect.isTrue(duplex.start() == AUDIO_DEVICE_OK);
 	Timer.sleepMillis(30);
-	Expect.isTrue(duplex.suspend().succeeded());
-	Expect.isTrue(duplex.drain().status() == AUDIO_DEVICE_UNAVAILABLE && state.blocks == 0);
+	Expect.isTrue(duplex.suspend() == AUDIO_DEVICE_OK);
+	Expect.isTrue(duplex.drain() == AUDIO_DEVICE_UNAVAILABLE && state.blocks == 0);
 	allowSessionCleanup();
-	Expect.isTrue(duplex.close().succeeded() && pendingSessions() == 0);
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(duplex.close() == AUDIO_DEVICE_OK && pendingSessions() == 0);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 }
 
 /* A device that never becomes ready stops within one bounded wait. */
@@ -188,15 +188,15 @@ void stalledDevice() {
 	Expect.isTrue(session.succeeded());
 	var duplex = session.session();
 	unitFail(22);
-	Expect.isTrue(duplex.start().succeeded());
+	Expect.isTrue(duplex.start() == AUDIO_DEVICE_OK);
 	Timer.sleepMillis(50);
 	var timer = Timer();
 	timer.start();
-	Expect.isTrue(duplex.suspend().succeeded() && duplex.drain().succeeded());
+	Expect.isTrue(duplex.suspend() == AUDIO_DEVICE_OK && duplex.drain() == AUDIO_DEVICE_OK);
 	Expect.isTrue(timer.elapsedMillis() < 1000.0f && state.blocks == 0);
 	allowSessionCleanup();
-	Expect.isTrue(duplex.close().succeeded() && pendingSessions() == 0);
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(duplex.close() == AUDIO_DEVICE_OK && pendingSessions() == 0);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 }
 
 /* A worker held past the drain deadline reports BUSY; the retried drain completes. */
@@ -208,15 +208,15 @@ void overdueDrain() {
 	Expect.isTrue(session.succeeded());
 	var duplex = session.session();
 	unitFail(23);
-	Expect.isTrue(duplex.start().succeeded());
+	Expect.isTrue(duplex.start() == AUDIO_DEVICE_OK);
 	Timer.sleepMillis(10);
-	Expect.isTrue(duplex.suspend().succeeded());
-	Expect.isTrue(duplex.drain().status() == AUDIO_DEVICE_BUSY && duplex.state() == DUPLEX_AUDIO_SESSION_SUSPENDED);
+	Expect.isTrue(duplex.suspend() == AUDIO_DEVICE_OK);
+	Expect.isTrue(duplex.drain() == AUDIO_DEVICE_BUSY && duplex.state() == DUPLEX_AUDIO_SESSION_SUSPENDED);
 	Timer.sleepMillis(1500);
-	Expect.isTrue(duplex.drain().succeeded());
+	Expect.isTrue(duplex.drain() == AUDIO_DEVICE_OK);
 	allowSessionCleanup();
-	Expect.isTrue(duplex.close().succeeded() && pendingSessions() == 0);
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(duplex.close() == AUDIO_DEVICE_OK && pendingSessions() == 0);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 }
 
 /* A device fixed at four channels serves a two-channel selection. */
@@ -234,11 +234,11 @@ void fixedChannelDevice() {
 	Expect.isTrue(session.succeeded() && unitConfiguredChannels(0) == 4 && unitConfiguredChannels(1) == 4);
 	var duplex = session.session();
 	Expect.isTrue(duplex.format().outputFormat().channels() == 2 && duplex.format().inputFormat().channels() == 1);
-	Expect.isTrue(duplex.start().succeeded());
+	Expect.isTrue(duplex.start() == AUDIO_DEVICE_OK);
 	Timer.sleepMillis(30);
-	Expect.isTrue(duplex.suspend().succeeded() && duplex.drain().succeeded() && duplex.close().succeeded());
+	Expect.isTrue(duplex.suspend() == AUDIO_DEVICE_OK && duplex.drain() == AUDIO_DEVICE_OK && duplex.close() == AUDIO_DEVICE_OK);
 	Expect.isTrue(state.blocks > 0 && pendingSessions() == 0);
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 	unitDeviceChannels(2, 2);
 }
 
@@ -255,10 +255,10 @@ void heldDevice() {
 	Expect.isTrue(duplex.format().inventoryGeneration() == before.generation());
 	var during = provider.inventory();
 	Expect.isTrue(during.succeeded() && during.inventory().generation() == before.generation() && during.inventory().length == before.length);
-	Expect.isTrue(duplex.close().succeeded() && pendingSessions() == 0);
+	Expect.isTrue(duplex.close() == AUDIO_DEVICE_OK && pendingSessions() == 0);
 	var after = provider.inventory();
 	Expect.isTrue(after.succeeded() && after.inventory().generation() == before.generation());
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 }
 
 /* Runs in its own process: the retained session ends the program on destruction. */
@@ -272,14 +272,14 @@ void indeterminateClose() {
 	var session = provider.openDuplex(request(provider), program);
 	Expect.isTrue(session.succeeded());
 	var duplex = session.session();
-	Expect.isTrue(duplex.start().succeeded());
+	Expect.isTrue(duplex.start() == AUDIO_DEVICE_OK);
 	Timer.sleepMillis(30);
-	Expect.isTrue(duplex.suspend().succeeded() && duplex.drain().succeeded());
+	Expect.isTrue(duplex.suspend() == AUDIO_DEVICE_OK && duplex.drain() == AUDIO_DEVICE_OK);
 	unitFail(10);
-	Expect.isTrue(duplex.close().status() == AUDIO_DEVICE_INDETERMINATE && duplex.isOpen());
+	Expect.isTrue(duplex.close() == AUDIO_DEVICE_INDETERMINATE && duplex.isOpen());
 	allowSessionCleanup();
-	Expect.isTrue(duplex.close().status() == AUDIO_DEVICE_INDETERMINATE && unitDisposals() == 1);
-	Expect.isTrue(provider.close().status() == AUDIO_DEVICE_BUSY);
+	Expect.isTrue(duplex.close() == AUDIO_DEVICE_INDETERMINATE && unitDisposals() == 1);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_BUSY);
 	Console.error("PASS: indeterminate ALSA close is retained and never retried");
 }
 

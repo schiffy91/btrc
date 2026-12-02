@@ -37,7 +37,7 @@ int main(int argc, char** argv) {
 	var result = provider.inventory();
 	if (argc > 1) {
 		Expect.isTrue(result.status() == AUDIO_DEVICE_UNAVAILABLE || (result.succeeded() && result.inventory().find("plughw:CARD=SavedRoute,DEV=7") == null));
-		Expect.isTrue(provider.close().succeeded());
+		Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 		Console.log("PASS: rejected unsupported PCM");
 		return 0;
 	}
@@ -57,11 +57,11 @@ int main(int argc, char** argv) {
 	var setup = provider.openDuplex(request, RealtimeAudioProgram(savedPcmProcess, &blocks));
 	Expect.isTrue(setup.succeeded());
 	var session = setup.session();
-	Expect.isTrue(session.start().succeeded());
+	Expect.isTrue(session.start() == AUDIO_DEVICE_OK);
 	for (int wait = 0; wait < 1000 && blocks.load(MemoryOrder.RELAXED) < 128u; wait++) { Timer.sleepMillis(1); }
-	Expect.isTrue(session.suspend().succeeded() && session.drain().succeeded() && session.close().succeeded());
+	Expect.isTrue(session.suspend() == AUDIO_DEVICE_OK && session.drain() == AUDIO_DEVICE_OK && session.close() == AUDIO_DEVICE_OK);
 	Expect.isTrue(blocks.load(MemoryOrder.RELAXED) >= 128u);
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 	Console.log("PASS: persisted Linux PCM");
 	return 0;
 }

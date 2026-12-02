@@ -156,6 +156,20 @@ static const struct wl_message imageDescInfoEvents[] = {
     {"luminances", "uuu", arguments}, {"target_primaries", "iiiiiiii", arguments},
     {"target_luminance", "uu", arguments}, {"target_max_cll", "u", arguments}, {"target_max_fall", "u", arguments}
 };
+static const struct wl_message pointerGesturesRequests[] = {
+    {"get_swipe_gesture", "no", arguments}, {"get_pinch_gesture", "no", arguments},
+    {"release", "2", NULL}, {"get_hold_gesture", "3no", arguments}
+};
+static const struct wl_message pointerGestureDestroyRequests[] = {{"destroy", "", NULL}};
+static const struct wl_message swipeGestureEvents[] = {
+    {"begin", "uuou", arguments}, {"update", "uff", arguments}, {"end", "uui", arguments}
+};
+static const struct wl_message pinchGestureEvents[] = {
+    {"begin", "uuou", arguments}, {"update", "uffff", arguments}, {"end", "uui", arguments}
+};
+static const struct wl_message holdGestureEvents[] = {
+    {"begin", "uuou", arguments}, {"end", "uui", arguments}
+};
 static const struct wl_interface shellInterfaces[] = {
     {"zxdg_exporter_v1", 1, 2, exporterRequestsV1, 0, NULL}, {"zxdg_exporter_v2", 1, 2, exporterRequestsV2, 0, NULL},
     {"zxdg_exported_v1", 1, 1, exportedRequests, 1, exportedEvents}, {"zxdg_exported_v2", 1, 1, exportedRequests, 1, exportedEvents},
@@ -165,6 +179,10 @@ static const struct wl_interface shellInterfaces[] = {
     {"wp_color_management_output_v1", 2, 2, colorOutputRequests, 1, colorOutputEvents},
     {"wp_image_description_v1", 2, 2, imageDescRequests, 3, imageDescEvents},
     {"wp_image_description_info_v1", 2, 0, NULL, 11, imageDescInfoEvents},
+    {"zwp_pointer_gestures_v1", 3, 4, pointerGesturesRequests, 0, NULL},
+    {"zwp_pointer_gesture_swipe_v1", 3, 1, pointerGestureDestroyRequests, 3, swipeGestureEvents},
+    {"zwp_pointer_gesture_pinch_v1", 3, 1, pointerGestureDestroyRequests, 3, pinchGestureEvents},
+    {"zwp_pointer_gesture_hold_v1", 3, 1, pointerGestureDestroyRequests, 2, holdGestureEvents},
     {"zwp_text_input_manager_v3", 1, 2, textManagerRequests, 0, NULL},
     {"zwp_text_input_v3", 1, 8, textRequests, 6, textEvents},
     {"wp_cursor_shape_manager_v1", 1, 3, cursorManagerRequests, 0, NULL},

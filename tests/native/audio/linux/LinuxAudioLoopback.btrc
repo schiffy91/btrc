@@ -46,15 +46,15 @@ int main() {
 	if (!opening.succeeded()) { Console.error(opening.message()); }
 	Expect.isTrue(opening.succeeded());
 	var session = opening.session();
-	Expect.isTrue(session.start().succeeded());
+	Expect.isTrue(session.start() == AUDIO_DEVICE_OK);
 	Timer.sleepMillis(1600);
 	// An idle desktop sink can spend the initial interval waking up. Wait
 	// for observed capture samples before judging the round trip.
 	for (int wait = 0; wait < 48 && complete.load(MemoryOrder.RELAXED) == 0u; wait++) { Timer.sleepMillis(50); }
-	Expect.isTrue(session.suspend().succeeded());
-	Expect.isTrue(session.drain().succeeded());
-	Expect.isTrue(session.close().succeeded());
-	Expect.isTrue(provider.close().succeeded());
+	Expect.isTrue(session.suspend() == AUDIO_DEVICE_OK);
+	Expect.isTrue(session.drain() == AUDIO_DEVICE_OK);
+	Expect.isTrue(session.close() == AUDIO_DEVICE_OK);
+	Expect.isTrue(provider.close() == AUDIO_DEVICE_OK);
 	Console.log(f"loopback received {log.matched} matching samples, {log.incorrect} incorrect, {log.blocks} blocks");
 	Expect.isTrue(log.badFrames == 0 && log.blocks > 8ULL && log.matched > 2048ULL && log.incorrect == 0ULL);
 	Console.log("PASS: Linux audio loopback");
