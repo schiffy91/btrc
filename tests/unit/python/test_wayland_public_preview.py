@@ -76,7 +76,7 @@ def _is_static_truetype(path: str) -> bool:
 
 
 def matched_sans_font(style=""):
-    candidates = ("Noto Sans", "Liberation Sans", "DejaVu Sans", "sans-serif")
+    candidates = ("Noto Sans", "DejaVu Sans", "FreeSans", "Liberation Sans", "sans-serif")
     last = ("", [])
     for candidate in candidates:
         query = f"{candidate}:style={style}" if style else candidate

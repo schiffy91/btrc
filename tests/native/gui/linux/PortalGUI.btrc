@@ -19,8 +19,12 @@ int main() {
 	var host = GUI.attachHost(PortalTestHost(), scope);
 	window.show();
 	for (int i = 0; i < 20; i++) { host.serviceTurn(); Timer.sleepMillis(5); }
-	string? chosen = GUI.chooseDirectory(DirectoryPickerRequest(Environment.get("BTRC_PORTAL_TEST", "public"), Environment.get("BTRC_PORTAL_INITIAL", "input folder")));
-	if (chosen != null) { printf("1 %s\n", chosen); } else { printf("2\n"); }
+	try {
+		string? chosen = GUI.chooseDirectory(DirectoryPickerRequest(Environment.get("BTRC_PORTAL_TEST", "public"), Environment.get("BTRC_PORTAL_INITIAL", "input folder")));
+		if (chosen != null) { printf("1 %s\n", chosen); } else { printf("2\n"); }
+	} catch (string error) {
+		printf("3\n");
+	}
 	Expect.isTrue(window.isOpen());
 	window.close();
 	scope.cancel();
