@@ -19,6 +19,16 @@ import Library.System.Concurrency.WorkerPools;
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
 
+#include <errno.h>
+#include <poll.h>
+#include <signal.h>
+#include <sys/resource.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
 /* One decoded frame, or the reason there is none. */
 class ProcessWorkerFrame {
 	public bool complete;

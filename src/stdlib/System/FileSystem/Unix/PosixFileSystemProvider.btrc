@@ -7,6 +7,13 @@ import Library.System.FileSystem.IO;
 import Library.System.FileSystem.FileSystemTypes;
 import Library.System.Platform;
 
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+
 class NativeFileOpen {
 	private NativeFileState? _state;
 	private FileSnapshot? _openedSnapshot;

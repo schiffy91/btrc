@@ -499,3 +499,55 @@ def test_windows_recursive_delete_is_handle_relative_and_never_follows_reparse_p
     assert "FILE_OPEN_REPARSE_POINT" in open_at
     # The name is resolved relative to the held parent handle (RootDirectory).
     assert "InitializeObjectAttributes(&attributes, &objectName, OBJ_CASE_INSENSITIVE, parent," in open_at
+
+
+def test_unix_bootstrap_providers_emit_posix_headers_for_minimal_callers(tmp_path: Path) -> None:
+    """Minimal callers of Unix FileSystem, Process, and WorkerPool providers
+    must get their POSIX system headers even when no runtime helper pulls them."""
+    import os
+    import sys
+
+    if os.name == "nt":
+        return
+
+    from tests.harness.toolchains import configured_c_compiler
+
+    source = tmp_path / "minimal_dir_open.btrc"
+    output = tmp_path / "minimal_dir_open.c"
+    binary = tmp_path / "minimal_dir_open"
+    source.write_text(
+        textwrap.dedent(
+            """\
+            import Library.System.FileSystem;
+
+            int main() {
+                var opened = DirectoryHandle.openExact(".");
+                if (opened.ok()) { opened.value().close(); }
+                return 0;
+            }
+            """
+        )
+    )
+    transpile = subprocess.run(
+        [sys.executable, "-m", "src.compiler.python.main", "--strict-imports", str(source), "-o", str(output)],
+        cwd=ROOT,
+        env={**os.environ, "BTRC_HOME": str(ROOT / "src"), "PYTHONPATH": str(ROOT)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert transpile.returncode == 0, transpile.stderr
+    generated = output.read_text()
+    for header in ("<fcntl.h>", "<unistd.h>", "<sys/stat.h>", "<dirent.h>", "<errno.h>"):
+        assert f"#include {header}" in generated, header
+    cc = configured_c_compiler()
+    compile_result = subprocess.run(
+        [*cc, "-std=c11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", str(output), "-o", str(binary), "-lm"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert compile_result.returncode == 0, compile_result.stderr
+    run_result = subprocess.run([str(binary)], capture_output=True, text=True, check=False)
+    assert run_result.returncode == 0, run_result.stderr
