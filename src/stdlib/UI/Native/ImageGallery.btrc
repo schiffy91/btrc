@@ -519,7 +519,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		return 0;
 	}
 
-	private void initializeGPU(GPUSurfaceRenderer surface) {
+	private @ui(blocking) void initializeGPU(GPUSurfaceRenderer surface) {
 		GPUDevice device = surface.device();
 		int totalItems = self._source.itemCount();
 		int cap = totalItems > 256 ? totalItems : 256;
