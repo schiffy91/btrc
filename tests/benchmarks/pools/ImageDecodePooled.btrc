@@ -1,0 +1,65 @@
+import Library.Core.Bytes;
+import Library.Core.Memory.Arena;
+import Library.Core.Memory.BufferPool;
+import Library.Core.Memory.SlabPool;
+import Library.Core.Time.Timer;
+
+/* Pooled variant for the tiled image decode workload.
+ * Reuses encoded Bytes via BufferPool, scratch space via Arena, and tile metadata via SlabPool<TileSlot>. */
+struct TileSlot {
+	int tileId;
+	int width;
+	int height;
+	unsigned int checksum;
+};
+
+int main() {
+	int tileCount = 1200;
+	int encodedBytes = 32768;
+	int scratchInts = 4096;
+	unsigned long long acc = 14695981039346656037ULL;
+
+	BufferPool buffers = BufferPool(1048576L, 4, 65536);
+	Arena scratchArena = Arena(65536);
+	SlabPool<struct TileSlot> metaPool = new SlabPool<struct TileSlot>(64);
+
+	long long startNs = MonotonicClock.nanoseconds();
+	for (int t = 0; t < tileCount; t++) {
+		Bytes encoded = buffers.acquireBytes(encodedBytes);
+		encoded.resize(encodedBytes);
+		unsigned int seed = ((unsigned int)t * 2654435761u) & 255u;
+		for (int i = 0; i < encodedBytes; i += 64) {
+			encoded.set(i, (int)((seed + (unsigned int)i) & 255u));
+		}
+
+		int* scratch = (int*)scratchArena.allocRaw((size_t)scratchInts * sizeof(int), (size_t)16);
+		unsigned int tileMix = 0u;
+		for (int i = 0; i < scratchInts; i++) {
+			unsigned int b = (unsigned int)encoded.get((i * 8) & (encodedBytes - 1));
+			unsigned int v = (b * 33u + (unsigned int)i + (unsigned int)t) & 65535u;
+			scratch[i] = (int)v;
+			tileMix = (tileMix * 31u + v) & 2147483647u;
+		}
+
+		unsigned int metaSum = 0u;
+		for (int k = 0; k < 16; k++) {
+			struct TileSlot slot;
+			slot.tileId = t * 16 + k;
+			slot.width = 256;
+			slot.height = 256;
+			slot.checksum = tileMix ^ ((unsigned int)k * 131u);
+			SlabHandle h = metaPool.acquire(slot);
+			struct TileSlot readBack = metaPool.get(h);
+			metaSum = (metaSum + (unsigned int)readBack.tileId + readBack.checksum) & 2147483647u;
+			metaPool.recycle(h);
+		}
+		acc = (acc ^ (unsigned long long)metaSum) * 1099511628211ULL;
+
+		buffers.releaseBytes(encoded);
+		scratchArena.reset();
+	}
+	long long elapsedNs = MonotonicClock.nanoseconds() - startNs;
+	double elapsedMs = (double)elapsedNs / 1000000.0;
+	print(f"POOL_BENCH|image_decode|pooled|{tileCount}|{elapsedMs}|{acc}\n");
+	return 0;
+}

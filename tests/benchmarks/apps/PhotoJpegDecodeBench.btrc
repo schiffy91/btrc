@@ -1,0 +1,73 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Time.Timer;
+import Library.Media.Image;
+import Library.Media.Image.JPEG;
+
+/* Real-world Photo Editor JPEG decode throughput benchmark exercising
+ * Library.Media.Image.JPEG's 9-bit Huffman LUT and 64-bit bit buffer. */
+void sortDoubles(Vector<double> values) {
+	for (int i = 1; i < values.length; i++) {
+		double key = values.get(i);
+		int j = i - 1;
+		while (j >= 0 && values.get(j) > key) {
+			values.set(j + 1, values.get(j));
+			j--;
+		}
+		values.set(j + 1, key);
+	}
+}
+
+double percentileAt(Vector<double> sorted, double q) {
+	int idx = (int)((double)(sorted.length - 1) * q + 0.5);
+	if (idx < 0) { idx = 0; }
+	if (idx >= sorted.length) { idx = sorted.length - 1; }
+	return sorted.get(idx);
+}
+
+int main() {
+	int width = 1280;
+	int height = 720;
+	int iterations = 25;
+
+	/* Construct a deterministic textured 720p photograph with smooth gradients and high-frequency detail. */
+	Image source = Image(width, height);
+	for (int y = 0; y < height; y++) {
+		for (int x = 0; x < width; x++) {
+			int r = ((x * 255) / width + ((x ^ y) & 31)) & 255;
+			int g = ((y * 255) / height + (((x * 3 + y * 5) >> 2) & 31)) & 255;
+			int b = (((x + y) * 127) / (width + height) + ((x * y) & 63)) & 255;
+			source.setRGBA(x, y, r, g, b);
+		}
+	}
+	Bytes encoded = JPEG.encode(source, 88);
+
+	/* Warmup one decode outside timing. */
+	Image warm = JPEG.decode(encoded);
+	if (warm.width != width || warm.height != height) { return 1; }
+
+	Vector<double> decodeMs = [];
+	unsigned long long checksum = 14695981039346656037ULL;
+	long long totalStart = MonotonicClock.nanoseconds();
+	for (int i = 0; i < iterations; i++) {
+		long long t0 = MonotonicClock.nanoseconds();
+		Image decoded = JPEG.decode(encoded);
+		long long t1 = MonotonicClock.nanoseconds();
+		if (decoded.width != width || decoded.height != height) { return 2; }
+		int sampleOffset = ((height / 2) * width + (width / 2)) * 4;
+		unsigned long long sample = (unsigned long long)decoded.data[sampleOffset] + (unsigned long long)decoded.data[sampleOffset + 1] * 257ULL + (unsigned long long)decoded.data[sampleOffset + 2] * 65537ULL;
+		checksum = (checksum ^ sample) * 1099511628211ULL;
+		decodeMs.push((double)(t1 - t0) / 1000000.0);
+	}
+	long long totalNs = MonotonicClock.nanoseconds() - totalStart;
+	double totalMs = (double)totalNs / 1000000.0;
+	double mpixPerSec = ((double)width * (double)height * (double)iterations) / ((double)totalNs / 1000.0);
+
+	sortDoubles(decodeMs);
+	double p50 = percentileAt(decodeMs, 0.50);
+	double p99 = percentileAt(decodeMs, 0.99);
+	double maxMs = decodeMs.get(decodeMs.length - 1);
+
+	print(f"APP_BENCH|photo_jpeg_decode|{width}x{height}|{encoded.length}|{iterations}|{totalMs}|{p50}|{p99}|{maxMs}|{mpixPerSec}|{checksum}\n");
+	return 0;
+}

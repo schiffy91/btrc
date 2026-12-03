@@ -1,0 +1,56 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.Core.Time.Timer;
+
+/* Raw heap/ARC baseline for the tiled image decode workload.
+ * Allocates fresh Bytes, Array<int> scratch, and ARC TileMeta records on every tile. */
+class TileMeta {
+	public int tileId;
+	public int width;
+	public int height;
+	public unsigned int checksum;
+
+	public TileMeta(int tileId, int width, int height, unsigned int checksum) {
+		self.tileId = tileId;
+		self.width = width;
+		self.height = height;
+		self.checksum = checksum;
+	}
+}
+
+int main() {
+	int tileCount = 1200;
+	int encodedBytes = 32768;
+	int scratchInts = 4096;
+	unsigned long long acc = 14695981039346656037ULL;
+
+	long long startNs = MonotonicClock.nanoseconds();
+	for (int t = 0; t < tileCount; t++) {
+		Bytes encoded = Bytes();
+		encoded.resize(encodedBytes);
+		unsigned int seed = ((unsigned int)t * 2654435761u) & 255u;
+		for (int i = 0; i < encodedBytes; i += 64) {
+			encoded.set(i, (int)((seed + (unsigned int)i) & 255u));
+		}
+
+		Array<int> scratch = new Array<int>(scratchInts);
+		unsigned int tileMix = 0u;
+		for (int i = 0; i < scratchInts; i++) {
+			unsigned int b = (unsigned int)encoded.get((i * 8) & (encodedBytes - 1));
+			unsigned int v = (b * 33u + (unsigned int)i + (unsigned int)t) & 65535u;
+			scratch.set(i, (int)v);
+			tileMix = (tileMix * 31u + v) & 2147483647u;
+		}
+
+		unsigned int metaSum = 0u;
+		for (int k = 0; k < 16; k++) {
+			TileMeta meta = TileMeta(t * 16 + k, 256, 256, tileMix ^ ((unsigned int)k * 131u));
+			metaSum = (metaSum + (unsigned int)meta.tileId + meta.checksum) & 2147483647u;
+		}
+		acc = (acc ^ (unsigned long long)metaSum) * 1099511628211ULL;
+	}
+	long long elapsedNs = MonotonicClock.nanoseconds() - startNs;
+	double elapsedMs = (double)elapsedNs / 1000000.0;
+	print(f"POOL_BENCH|image_decode|raw|{tileCount}|{elapsedMs}|{acc}\n");
+	return 0;
+}

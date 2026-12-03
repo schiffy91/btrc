@@ -1,0 +1,73 @@
+import Library.Core.Bytes;
+import Library.Core.Memory.Arena;
+import Library.Core.Memory.BufferPool;
+import Library.Core.Memory.SlabPool;
+import Library.Core.Time.Timer;
+
+/* Pooled variant for scanning 1,313 PSARC song archives.
+ * Reuses header Bytes via BufferPool, TOC scratch via Arena, and ScanJob via ObjectPool<ScanJob>. */
+class ScanJob {
+	public int songIndex;
+	public int entryCount;
+	public int tocBytes;
+	public int digest;
+
+	public ScanJob(int songIndex, int entryCount, int tocBytes, int digest) {
+		self.songIndex = songIndex;
+		self.entryCount = entryCount;
+		self.tocBytes = tocBytes;
+		self.digest = digest;
+	}
+}
+
+void resetScanJob(ScanJob job) {
+	job.songIndex = 0;
+	job.entryCount = 0;
+	job.tocBytes = 0;
+	job.digest = 0;
+}
+
+int main() {
+	int archiveCount = 1313;
+	int headerSize = 16384;
+	int tocSize = 8192;
+	unsigned long long acc = 14695981039346656037ULL;
+
+	BufferPool buffers = BufferPool(524288L, 4, 32768);
+	Arena tocArena = Arena(16384);
+	ObjectPool<ScanJob> jobPool = new ObjectPool<ScanJob>(16, resetScanJob);
+
+	long long startNs = MonotonicClock.nanoseconds();
+	for (int s = 0; s < archiveCount; s++) {
+		Bytes rawHeader = buffers.acquireBytes(headerSize);
+		rawHeader.resize(headerSize);
+		unsigned char* tocScratch = (unsigned char*)tocArena.allocRaw((size_t)tocSize, (size_t)16);
+
+		int seed = (s * 131 + 17) & 255;
+		for (int i = 0; i < headerSize; i += 32) {
+			rawHeader.set(i, (seed + (i >> 5)) & 255);
+		}
+		unsigned int digest = 0u;
+		for (int i = 0; i < tocSize; i += 8) {
+			unsigned int a = (unsigned int)rawHeader.get((i * 2) & (headerSize - 1));
+			unsigned int b = (a ^ (((unsigned int)i + (unsigned int)s) & 255u)) & 255u;
+			tocScratch[i] = (unsigned char)b;
+			digest = (digest * 33u + b) & 2147483647u;
+		}
+		ScanJob job = jobPool.tryAcquire() ?? ScanJob(0, 0, 0, 0);
+		job.songIndex = s;
+		job.entryCount = 32 + (s & 15);
+		job.tocBytes = tocSize;
+		job.digest = (int)digest;
+		unsigned long long mix = (unsigned long long)(job.songIndex + job.entryCount + job.tocBytes + job.digest);
+		acc = (acc ^ mix) * 1099511628211ULL;
+
+		jobPool.recycle(job);
+		buffers.releaseBytes(rawHeader);
+		tocArena.reset();
+	}
+	long long elapsedNs = MonotonicClock.nanoseconds() - startNs;
+	double elapsedMs = (double)elapsedNs / 1000000.0;
+	print(f"POOL_BENCH|psarc_scan|pooled|{archiveCount}|{elapsedMs}|{acc}\n");
+	return 0;
+}

@@ -1,0 +1,589 @@
+{
+  "schema": "btrc.host-baseline.v1",
+  "timestamp_utc": "2026-12-03T11:32:04.374310+00:00",
+  "host_provenance": "Apple M1 Max, 8P+2E, 64 GiB, macOS 27.0",
+  "git_sha": "68fde6e89e11a95d1515762d2a1adaf806d9bd1b",
+  "platform": "darwin-arm64",
+  "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "runs": 5,
+  "pools": {
+    "image_decode": {
+      "raw": {
+        "source": "tests/benchmarks/pools/ImageDecodeRaw.btrc",
+        "iterations": 1200,
+        "checksum": "16112685988664594405",
+        "elapsed_ms": {
+          "median": 10.671,
+          "iqr": 0.1855,
+          "min": 10.608,
+          "max": 10.827
+        },
+        "wall_ms": {
+          "median": 17.3978,
+          "iqr": 0.5765,
+          "min": 17.3448,
+          "max": 18.2381
+        },
+        "peak_memory_bytes": {
+          "median": 1327464,
+          "iqr": 24576.0,
+          "min": 1311080,
+          "max": 1343848
+        },
+        "instructions": {
+          "median": 204391815,
+          "iqr": 868059.0,
+          "min": 203241590,
+          "max": 204493023
+        },
+        "cycles": {
+          "median": 39853510,
+          "iqr": 779424.5,
+          "min": 39317051,
+          "max": 40330321
+        },
+        "branch_misses": {
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null
+        },
+        "cache_misses": {
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null
+        },
+        "allocations": {
+          "malloc": 1206,
+          "calloc": 22801,
+          "realloc": 0,
+          "free": 24002,
+          "total_allocs": 24007,
+          "bytes": 60392117
+        }
+      },
+      "pooled": {
+        "source": "tests/benchmarks/pools/ImageDecodePooled.btrc",
+        "iterations": 1200,
+        "checksum": "16112685988664594405",
+        "elapsed_ms": {
+          "median": 9.492,
+          "iqr": 0.0565,
+          "min": 9.461,
+          "max": 9.537
+        },
+        "wall_ms": {
+          "median": 16.5403,
+          "iqr": 0.716,
+          "min": 16.0911,
+          "max": 17.0425
+        },
+        "peak_memory_bytes": {
+          "median": 1343848,
+          "iqr": 24576.0,
+          "min": 1327464,
+          "max": 1360232
+        },
+        "instructions": {
+          "median": 143396973,
+          "iqr": 612437.5,
+          "min": 143381451,
+          "max": 144553337
+        },
+        "cycles": {
+          "median": 36952731,
+          "iqr": 993908.0,
+          "min": 35838720,
+          "max": 37436670
+        },
+        "branch_misses": {
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null
+        },
+        "cache_misses": {
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null
+        },
+        "allocations": {
+          "malloc": 104,
+          "calloc": 105,
+          "realloc": 0,
+          "free": 204,
+          "total_allocs": 209,
+          "bytes": 125687
+        }
+      },
+      "comparison": {
+        "checksum_match": true,
+        "speedup_x": 1.12,
+        "alloc_reduction_pct": 99.13,
+        "alloc_bytes_reduction_pct": 99.79,
+        "instruction_reduction_pct": 29.84
+      }
+    },
+    "psarc_scan": {
+      "raw": {
+        "source": "tests/benchmarks/pools/PsarcScanRaw.btrc",
+        "iterations": 1313,
+        "checksum": "18267041805986666847",
+        "elapsed_ms": {
+          "median": 3.69,
+          "iqr": 0.0935,
+          "min": 3.591,
+          "max": 3.753
+        },
+        "wall_ms": {
+          "median": 10.3345,
+          "iqr": 0.6648,
+          "min": 9.8119,
+          "max": 10.8145
+        },
+        "peak_memory_bytes": {
+          "median": 1294696,
+          "iqr": 24576.0,
+          "min": 1278312,
+          "max": 1311080
+        },
+        "instructions": {
+          "median": 78709038,
+          "iqr": 153919.0,
+          "min": 78604800,
+          "max": 78808347
+        },
+        "cycles": {
+          "median": 17676412,
+          "iqr": 1062770.5,
+          "min": 17073541,
+          "max": 18824153
+        },
+        "branch_misses": {
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null
+        },
+        "cache_misses": {
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null
+        },
+        "allocations": {
+          "malloc": 2632,
+          "calloc": 3940,
+          "realloc": 0,
+          "free": 6567,
+          "total_allocs": 6572,
+          "bytes": 32538098
+        }
+      },
+      "pooled": {
+        "source": "tests/benchmarks/pools/PsarcScanPooled.btrc",
+        "iterations": 1313,
+        "checksum": "18267041805986666847",
+        "elapsed_ms": {
+          "median": 2.926,
+          "iqr": 0.0535,
+          "min": 2.885,
+          "max": 2.976
+        },
+        "wall_ms": {
+          "median": 9.9385,
+          "iqr": 0.783,
+          "min": 9.2292,
+          "max": 10.2176
+        },
+        "peak_memory_bytes": {
+          "median": 1294696,
+          "iqr": 16384.0,
+          "min": 1294696,
+          "max": 1311080
+        },
+        "instructions": {
+          "median": 61454434,
+          "iqr": 35696.0,
+          "min": 61428939,
+          "max": 61469611
+        },
+        "cycles": {
+          "median": 15443348,
+          "iqr": 975807.5,
+          "min": 14808665,
+          "max": 16282771
+        },
+        "branch_misses": {
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null
+        },
+        "cache_misses": {
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null
+        },
+        "allocations": {
+          "malloc": 104,
+          "calloc": 104,
+          "realloc": 0,
+          "free": 203,
+          "total_allocs": 208,
+          "bytes": 58605
+        }
+      },
+      "comparison": {
+        "checksum_match": true,
+        "speedup_x": 1.26,
+        "alloc_reduction_pct": 96.84,
+        "alloc_bytes_reduction_pct": 99.82,
+        "instruction_reduction_pct": 21.92
+      }
+    },
+    "frame_loop": {
+      "raw": {
+        "source": "tests/benchmarks/pools/FrameLoopRaw.btrc",
+        "iterations": 1200,
+        "checksum": "12444645556692723429",
+        "elapsed_ms": {
+          "median": 3.835,
+          "iqr": 0.091,
+          "min": 3.755,
+          "max": 3.891
+        },
+        "wall_ms": {
+          "median": 11.3565,
+          "iqr": 1.0108,
+          "min": 10.7713,
+          "max": 12.0167
+        },
+        "peak_memory_bytes": {
+          "median": 1360232,
+          "iqr": 32768.0,
+          "min": 1327464,
+          "max": 1376616
+        },
+        "instructions": {
+          "median": 87656155,
+          "iqr": 1271572.5,
+          "min": 87409474,
+          "max": 88980281
+        },
+        "cycles": {
+          "median": 20819882,
+          "iqr": 1271770.5,
+          "min": 19667033,
+          "max": 21235802
+        },
+        "branch_misses": {
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null
+        },
+        "cache_misses": {
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null
+        },
+        "allocations": {
+          "malloc": 1207,
+          "calloc": 80401,
+          "realloc": 9,
+          "free": 81603,
+          "total_allocs": 81617,
+          "bytes": 29704906
+        },
+        "frame_latency": {
+          "p50_us": {
+            "median": 3.0,
+            "iqr": 0.0,
+            "min": 3.0,
+            "max": 3.0
+          },
+          "p99_us": {
+            "median": 4.0,
+            "iqr": 0.0,
+            "min": 4.0,
+            "max": 4.0
+          },
+          "low1_us": {
+            "median": 4.0,
+            "iqr": 0.0,
+            "min": 4.0,
+            "max": 4.0
+          },
+          "low01_us": {
+            "median": 11.0,
+            "iqr": 13.5,
+            "min": 5.0,
+            "max": 23.0
+          },
+          "max_us": {
+            "median": 19.0,
+            "iqr": 10.0,
+            "min": 12.0,
+            "max": 26.0
+          },
+          "stdev_us": {
+            "median": 0.8036,
+            "iqr": 0.4178,
+            "min": 0.5846,
+            "max": 1.1782
+          }
+        }
+      },
+      "pooled": {
+        "source": "tests/benchmarks/pools/FrameLoopPooled.btrc",
+        "iterations": 1200,
+        "checksum": "12444645556692723429",
+        "elapsed_ms": {
+          "median": 2.315,
+          "iqr": 0.065,
+          "min": 2.305,
+          "max": 2.405
+        },
+        "wall_ms": {
+          "median": 9.6857,
+          "iqr": 0.9629,
+          "min": 8.5815,
+          "max": 9.9895
+        },
+        "peak_memory_bytes": {
+          "median": 1360232,
+          "iqr": 16384.0,
+          "min": 1360232,
+          "max": 1376616
+        },
+        "instructions": {
+          "median": 51234978,
+          "iqr": 309336.5,
+          "min": 50697421,
+          "max": 51262951
+        },
+        "cycles": {
+          "median": 14908737,
+          "iqr": 1004807.5,
+          "min": 13869138,
+          "max": 15358868
+        },
+        "branch_misses": {
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null
+        },
+        "cache_misses": {
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null
+        },
+        "allocations": {
+          "malloc": 106,
+          "calloc": 107,
+          "realloc": 9,
+          "free": 208,
+          "total_allocs": 222,
+          "bytes": 115124
+        },
+        "frame_latency": {
+          "p50_us": {
+            "median": 2.0,
+            "iqr": 0.0,
+            "min": 2.0,
+            "max": 2.0
+          },
+          "p99_us": {
+            "median": 2.0,
+            "iqr": 0.0,
+            "min": 2.0,
+            "max": 2.0
+          },
+          "low1_us": {
+            "median": 2.0,
+            "iqr": 0.0,
+            "min": 2.0,
+            "max": 2.0
+          },
+          "low01_us": {
+            "median": 3.0,
+            "iqr": 5.5,
+            "min": 2.0,
+            "max": 12.0
+          },
+          "max_us": {
+            "median": 11.0,
+            "iqr": 18.0,
+            "min": 9.0,
+            "max": 43.0
+          },
+          "stdev_us": {
+            "median": 0.4269,
+            "iqr": 0.4439,
+            "min": 0.4039,
+            "max": 1.2626
+          }
+        }
+      },
+      "comparison": {
+        "checksum_match": true,
+        "speedup_x": 1.66,
+        "alloc_reduction_pct": 99.73,
+        "alloc_bytes_reduction_pct": 99.61,
+        "instruction_reduction_pct": 41.55
+      }
+    }
+  },
+  "apps": {
+    "photo_jpeg_decode": {
+      "source": "tests/benchmarks/apps/PhotoJpegDecodeBench.btrc",
+      "checksum": "16524915162809903828",
+      "total_ms": {
+        "median": 1601.231,
+        "iqr": 27.174,
+        "min": 1597.286,
+        "max": 1636.233
+      },
+      "peak_memory_bytes": {
+        "median": 26313088,
+        "iqr": 958464.0,
+        "min": 25395584,
+        "max": 26378624
+      },
+      "instructions": {
+        "median": 26686467004,
+        "iqr": 3372018.0,
+        "min": 26683185575,
+        "max": 26688311626
+      },
+      "cycles": {
+        "median": 5601999524,
+        "iqr": 17083423.0,
+        "min": 5599022644,
+        "max": 5627521363
+      },
+      "allocations": {
+        "malloc": 808,
+        "calloc": 2031,
+        "realloc": 149,
+        "free": 2826,
+        "total_allocs": 2988,
+        "bytes": 460485789
+      },
+      "metrics": {
+        "p50_ms": {
+          "median": 64.04,
+          "iqr": 0.2255,
+          "min": 63.863,
+          "max": 64.142
+        },
+        "p99_ms": {
+          "median": 65.001,
+          "iqr": 10.781,
+          "min": 64.502,
+          "max": 84.097
+        },
+        "max_ms": {
+          "median": 65.001,
+          "iqr": 10.781,
+          "min": 64.502,
+          "max": 84.097
+        },
+        "mpix_per_sec": {
+          "median": 14.3889,
+          "iqr": 0.2405,
+          "min": 14.0811,
+          "max": 14.4245
+        }
+      },
+      "dimensions": "1280x720",
+      "encoded_bytes": 454611,
+      "iterations": 25
+    },
+    "svm_frame_pacing": {
+      "source": "tests/benchmarks/apps/SvmFramePacingBench.btrc",
+      "checksum": "7758963847475875317",
+      "total_ms": {
+        "median": 1.549,
+        "iqr": 0.083,
+        "min": 1.535,
+        "max": 1.632
+      },
+      "peak_memory_bytes": {
+        "median": 1442152,
+        "iqr": 40960.0,
+        "min": 1409384,
+        "max": 1474920
+      },
+      "instructions": {
+        "median": 37998325,
+        "iqr": 1854974.5,
+        "min": 37187159,
+        "max": 39186710
+      },
+      "cycles": {
+        "median": 13100012,
+        "iqr": 1301933.5,
+        "min": 12058291,
+        "max": 13509049
+      },
+      "allocations": {
+        "malloc": 103,
+        "calloc": 101,
+        "realloc": 9,
+        "free": 199,
+        "total_allocs": 213,
+        "bytes": 156691
+      },
+      "metrics": {
+        "p50_us": {
+          "median": 1.0,
+          "iqr": 0.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "p99_us": {
+          "median": 2.0,
+          "iqr": 0.0,
+          "min": 2.0,
+          "max": 2.0
+        },
+        "low1_us": {
+          "median": 2.0,
+          "iqr": 0.0,
+          "min": 2.0,
+          "max": 2.0
+        },
+        "low01_us": {
+          "median": 6.0,
+          "iqr": 12.0,
+          "min": 2.0,
+          "max": 17.0
+        },
+        "max_us": {
+          "median": 14.0,
+          "iqr": 18.0,
+          "min": 13.0,
+          "max": 37.0
+        },
+        "stdev_us": {
+          "median": 0.5551,
+          "iqr": 0.5185,
+          "min": 0.5132,
+          "max": 1.1453
+        }
+      },
+      "frames": 1200,
+      "stalls_over_8_33ms": 0,
+      "skipped_refreshes": 1199,
+      "applied_refreshes": 1
+    }
+  }
+}

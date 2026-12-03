@@ -1,0 +1,114 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Core.Memory.Arena;
+import Library.Core.Memory.BufferPool;
+import Library.Core.Memory.SlabPool;
+import Library.Core.Time.Timer;
+
+/* Pooled variant for a 120 Hz render loop (1,200 frames).
+ * Reuses uniform floats and staging Bytes via BufferPool, scratch via per-frame Arena.reset(),
+ * and 64 POD draw commands via SlabPool<DrawSlot>.clear() at frame boundary. */
+struct DrawSlot {
+	int pipelineId;
+	int vertexOffset;
+	int instanceCount;
+	int sortKey;
+};
+
+void sortDoubles(Vector<double> values) {
+	for (int i = 1; i < values.length; i++) {
+		double key = values.get(i);
+		int j = i - 1;
+		while (j >= 0 && values.get(j) > key) {
+			values.set(j + 1, values.get(j));
+			j--;
+		}
+		values.set(j + 1, key);
+	}
+}
+
+double percentileAt(Vector<double> sorted, double q) {
+	int idx = (int)((double)(sorted.length - 1) * q + 0.5);
+	if (idx < 0) { idx = 0; }
+	if (idx >= sorted.length) { idx = sorted.length - 1; }
+	return sorted.get(idx);
+}
+
+int main() {
+	int frames = 1200;
+	int floatCount = 1024;
+	int stagingBytes = 16384;
+	int drawsPerFrame = 64;
+	unsigned long long acc = 14695981039346656037ULL;
+	Vector<double> frameUs = [];
+
+	BufferPool buffers = BufferPool(1048576L, 4, 65536);
+	Arena frameArena = Arena(32768);
+	SlabPool<struct DrawSlot> drawPool = new SlabPool<struct DrawSlot>(128);
+
+	long long totalStart = MonotonicClock.nanoseconds();
+	for (int f = 0; f < frames; f++) {
+		long long fStart = MonotonicClock.nanoseconds();
+
+		Array<float> uniforms = buffers.acquireFloats(floatCount, false);
+		float phase = (float)(f & 255) * 0.01f;
+		for (int i = 0; i < floatCount; i++) {
+			uniforms.set(i, phase + (float)(i & 31) * 0.25f);
+		}
+
+		Bytes staging = buffers.acquireBytes(stagingBytes);
+		staging.resize(stagingBytes);
+		for (int i = 0; i < stagingBytes; i += 64) {
+			staging.set(i, (f + i) & 255);
+		}
+
+		SlabHandle* handles = (SlabHandle*)frameArena.allocRaw((size_t)drawsPerFrame * sizeof(SlabHandle), (size_t)8);
+		unsigned int drawSum = 0u;
+		for (int d = 0; d < drawsPerFrame; d++) {
+			int uIdx = (d * 16) & (floatCount - 1);
+			int sIdx = (d * 256) & (stagingBytes - 1);
+			int key = (int)(uniforms.get(uIdx) * 100.0f) + staging.get(sIdx);
+			struct DrawSlot slot;
+			slot.pipelineId = d & 7;
+			slot.vertexOffset = d * 64;
+			slot.instanceCount = 16;
+			slot.sortKey = key;
+			handles[d] = drawPool.acquire(slot);
+			struct DrawSlot readBack = drawPool.get(handles[d]);
+			drawSum = (drawSum + (unsigned int)readBack.pipelineId + (unsigned int)readBack.vertexOffset + (unsigned int)readBack.sortKey) & 2147483647u;
+		}
+		acc = (acc ^ (unsigned long long)drawSum) * 1099511628211ULL;
+
+		drawPool.clear();
+		buffers.releaseBytes(staging);
+		buffers.releaseFloats(uniforms);
+		frameArena.reset();
+
+		long long fEnd = MonotonicClock.nanoseconds();
+		frameUs.push((double)(fEnd - fStart) / 1000.0);
+	}
+	long long totalElapsedNs = MonotonicClock.nanoseconds() - totalStart;
+	double totalMs = (double)totalElapsedNs / 1000000.0;
+
+	double mean = 0.0;
+	for (int i = 0; i < frameUs.length; i++) { mean += frameUs.get(i); }
+	mean = mean / (double)frameUs.length;
+	double varSum = 0.0;
+	for (int i = 0; i < frameUs.length; i++) {
+		double diff = frameUs.get(i) - mean;
+		varSum += diff * diff;
+	}
+	double stdevUs = Math.sqrt(varSum / (double)frameUs.length);
+
+	sortDoubles(frameUs);
+	double p50Us = percentileAt(frameUs, 0.50);
+	double p99Us = percentileAt(frameUs, 0.99);
+	double low1Us = percentileAt(frameUs, 0.99);
+	double low01Us = percentileAt(frameUs, 0.999);
+	double maxUs = frameUs.get(frameUs.length - 1);
+
+	print(f"POOL_BENCH|frame_loop|pooled|{frames}|{totalMs}|{p50Us}|{p99Us}|{low1Us}|{low01Us}|{maxUs}|{stdevUs}|{acc}\n");
+	return 0;
+}

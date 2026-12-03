@@ -1,0 +1,52 @@
+import Library.Core.Bytes;
+import Library.Core.Time.Timer;
+
+/* Raw heap/ARC baseline for scanning 1,313 PSARC song archives.
+ * Allocates fresh read/inflate Bytes buffers and transient ARC ScanJob instances per archive. */
+class ScanJob {
+	public int songIndex;
+	public int entryCount;
+	public int tocBytes;
+	public int digest;
+
+	public ScanJob(int songIndex, int entryCount, int tocBytes, int digest) {
+		self.songIndex = songIndex;
+		self.entryCount = entryCount;
+		self.tocBytes = tocBytes;
+		self.digest = digest;
+	}
+}
+
+int main() {
+	int archiveCount = 1313;
+	int headerSize = 16384;
+	int tocSize = 8192;
+	unsigned long long acc = 14695981039346656037ULL;
+
+	long long startNs = MonotonicClock.nanoseconds();
+	for (int s = 0; s < archiveCount; s++) {
+		Bytes rawHeader = Bytes();
+		rawHeader.resize(headerSize);
+		Bytes tocScratch = Bytes();
+		tocScratch.resize(tocSize);
+
+		int seed = (s * 131 + 17) & 255;
+		for (int i = 0; i < headerSize; i += 32) {
+			rawHeader.set(i, (seed + (i >> 5)) & 255);
+		}
+		unsigned int digest = 0u;
+		for (int i = 0; i < tocSize; i += 8) {
+			unsigned int a = (unsigned int)rawHeader.get((i * 2) & (headerSize - 1));
+			unsigned int b = (a ^ (((unsigned int)i + (unsigned int)s) & 255u)) & 255u;
+			tocScratch.set(i, (int)b);
+			digest = (digest * 33u + b) & 2147483647u;
+		}
+		ScanJob job = ScanJob(s, 32 + (s & 15), tocSize, (int)digest);
+		unsigned long long mix = (unsigned long long)(job.songIndex + job.entryCount + job.tocBytes + job.digest);
+		acc = (acc ^ mix) * 1099511628211ULL;
+	}
+	long long elapsedNs = MonotonicClock.nanoseconds() - startNs;
+	double elapsedMs = (double)elapsedNs / 1000000.0;
+	print(f"POOL_BENCH|psarc_scan|raw|{archiveCount}|{elapsedMs}|{acc}\n");
+	return 0;
+}

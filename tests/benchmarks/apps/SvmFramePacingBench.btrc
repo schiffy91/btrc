@@ -1,0 +1,130 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Core.Memory.Arena;
+import Library.Core.Memory.BufferPool;
+import Library.Core.Time.Timer;
+import Library.UI.Native.UIWatchdog;
+
+/* SVM-style 120 Hz scanout frame pacing + dirty-state view refresh + UIWatchdog benchmark.
+ * Verifies zero main-thread stalls > 8.33 ms and measures 1% low / 0.1% low frame delivery times. */
+struct DirtyViewState {
+	int width;
+	int height;
+	int cursorVisible;
+	int captured;
+	unsigned long long frameSerial;
+};
+
+void sortDoubles(Vector<double> values) {
+	for (int i = 1; i < values.length; i++) {
+		double key = values.get(i);
+		int j = i - 1;
+		while (j >= 0 && values.get(j) > key) {
+			values.set(j + 1, values.get(j));
+			j--;
+		}
+		values.set(j + 1, key);
+	}
+}
+
+double percentileAt(Vector<double> sorted, double q) {
+	int idx = (int)((double)(sorted.length - 1) * q + 0.5);
+	if (idx < 0) { idx = 0; }
+	if (idx >= sorted.length) { idx = sorted.length - 1; }
+	return sorted.get(idx);
+}
+
+int main() {
+	int frames = 1200;
+	int tileBytes = 65536;
+	unsigned long long checksum = 14695981039346656037ULL;
+	Vector<double> frameUs = [];
+
+	BufferPool framePool = BufferPool(2097152L, 4, 131072);
+	Arena uiScratch = Arena(32768);
+	struct DirtyViewState lastState;
+	lastState.width = 1280;
+	lastState.height = 720;
+	lastState.cursorVisible = 0;
+	lastState.captured = 1;
+	lastState.frameSerial = 0ULL;
+	int skippedRefreshes = 0;
+	int appliedRefreshes = 0;
+
+	UIWatchdog.setBudgetMillis(8.33, false);
+	UIWatchdog.resetMetrics();
+
+	long long totalStart = MonotonicClock.nanoseconds();
+	for (int f = 0; f < frames; f++) {
+		long long turnStart = UIWatchdog.enter("svm_scanout_frame");
+		long long fStart = MonotonicClock.nanoseconds();
+
+		/* Simulate retained last-good scanout tile delivery via pooled Bytes ring. */
+		Bytes tile = framePool.acquireBytes(tileBytes);
+		tile.resize(tileBytes);
+		int base = (f * 37) & 255;
+		for (int i = 0; i < tileBytes; i += 256) {
+			tile.set(i, (base + (i >> 8)) & 255);
+		}
+
+		/* Dirty-state view refresh guard (mirrors MacOSViewState equality guard). */
+		int nextWidth = (f == 600) ? 1920 : lastState.width;
+		int nextHeight = (f == 600) ? 1080 : lastState.height;
+		int nextCursor = 0;
+		int nextCaptured = 1;
+		if (nextWidth != lastState.width || nextHeight != lastState.height || nextCursor != lastState.cursorVisible || nextCaptured != lastState.captured) {
+			lastState.width = nextWidth;
+			lastState.height = nextHeight;
+			lastState.cursorVisible = nextCursor;
+			lastState.captured = nextCaptured;
+			appliedRefreshes++;
+		} else {
+			skippedRefreshes++;
+		}
+		lastState.frameSerial++;
+
+		/* Async pointer-event batch scratch allocated in per-frame Arena (0 mallocs). */
+		int* pointerBatch = (int*)uiScratch.allocRaw((size_t)32 * sizeof(int), (size_t)16);
+		unsigned int ptrMix = 0u;
+		for (int p = 0; p < 32; p++) {
+			int px = (f * 3 + p * 7) & 2047;
+			int py = (f * 5 + p * 11) & 1023;
+			pointerBatch[p] = (px << 11) | py;
+			ptrMix = (ptrMix * 31u + (unsigned int)pointerBatch[p]) & 2147483647u;
+		}
+		unsigned long long mix = (unsigned long long)ptrMix ^ ((unsigned long long)tile.get((f * 256) & (tileBytes - 1)) << 32) ^ lastState.frameSerial;
+		checksum = (checksum ^ mix) * 1099511628211ULL;
+
+		framePool.releaseBytes(tile);
+		uiScratch.reset();
+
+		long long fEnd = MonotonicClock.nanoseconds();
+		UIWatchdog.leave("svm_scanout_frame", turnStart);
+		frameUs.push((double)(fEnd - fStart) / 1000.0);
+	}
+	long long totalNs = MonotonicClock.nanoseconds() - totalStart;
+	double totalMs = (double)totalNs / 1000000.0;
+	int stalls = UIWatchdog.stallCount();
+	UIWatchdog.setBudgetMillis(0.0, false);
+
+	double mean = 0.0;
+	for (int i = 0; i < frameUs.length; i++) { mean += frameUs.get(i); }
+	mean = mean / (double)frameUs.length;
+	double varSum = 0.0;
+	for (int i = 0; i < frameUs.length; i++) {
+		double d = frameUs.get(i) - mean;
+		varSum += d * d;
+	}
+	double stdevUs = Math.sqrt(varSum / (double)frameUs.length);
+
+	sortDoubles(frameUs);
+	double p50 = percentileAt(frameUs, 0.50);
+	double p99 = percentileAt(frameUs, 0.99);
+	double low1 = percentileAt(frameUs, 0.99);
+	double low01 = percentileAt(frameUs, 0.999);
+	double maxUs = frameUs.get(frameUs.length - 1);
+
+	print(f"APP_BENCH|svm_frame_pacing|{frames}|{totalMs}|{p50}|{p99}|{low1}|{low01}|{maxUs}|{stdevUs}|{stalls}|{skippedRefreshes}|{appliedRefreshes}|{checksum}\n");
+	return stalls == 0 ? 0 : 1;
+}

@@ -1,0 +1,64 @@
+{
+  "schema": "btrc.cbmc-proofs.v1",
+  "timestamp_utc": "2026-12-03T12:21:11.643410+00:00",
+  "cbmc_version": "6.11.0 (n/a)",
+  "platform": "linux-x86_64",
+  "all_verified": true,
+  "proofs": [
+    {
+      "name": "errors",
+      "source": "tests/proofs/cbmc/errors_harness.c",
+      "target": "src/runtime/core/errors.c",
+      "solver": "minisat",
+      "unwind": 36,
+      "returncode": 0,
+      "verified": true,
+      "properties": "** 0 of 127 failed (1 iterations)",
+      "elapsed_s": 0.701
+    },
+    {
+      "name": "utf8",
+      "source": "tests/proofs/cbmc/utf8_harness.c",
+      "target": "src/runtime/windows-win32/windows_utf.h",
+      "solver": "minisat",
+      "unwind": 8,
+      "returncode": 0,
+      "verified": true,
+      "properties": "** 0 of 47 failed (1 iterations)",
+      "elapsed_s": 0.076
+    },
+    {
+      "name": "strings",
+      "source": "tests/proofs/cbmc/strings_harness.c",
+      "target": "src/runtime/core/strings.c",
+      "solver": "bitwuzla",
+      "unwind": 4,
+      "returncode": 0,
+      "verified": true,
+      "properties": "** 0 of 418 failed (1 iterations)",
+      "elapsed_s": 0.733
+    },
+    {
+      "name": "cycles_arc",
+      "source": "tests/proofs/cbmc/cycles_arc_harness.c",
+      "target": "src/runtime/core/cycles.c (ARC fast paths + stack release)",
+      "solver": "minisat",
+      "unwind": 10,
+      "returncode": 0,
+      "verified": true,
+      "properties": "** 0 of 2415 failed (1 iterations)",
+      "elapsed_s": 3.027
+    },
+    {
+      "name": "cycles_suspects",
+      "source": "tests/proofs/cbmc/cycles_suspects_harness.c",
+      "target": "src/runtime/core/cycles.c (suspect hash table + rehash + forget)",
+      "solver": "bitwuzla",
+      "unwind": 4,
+      "returncode": 0,
+      "verified": true,
+      "properties": "** 0 of 582 failed (1 iterations)",
+      "elapsed_s": 5.533
+    }
+  ]
+}
