@@ -31,7 +31,7 @@ class ArmHostFailure implements IApplicationWork {
 	public bool failWake = false;
 	public int calls = 0;
 	public ICallbackRegistration? childRegistration;
-	public void run() {
+	public @ui(blocking) void run() {
 		self.calls++;
 		// Admitted this round, the child remains queued for the next fair turn.
 		var reg = self.application.schedule(self.child, 0.0, WORK_SUSPENSION_DEFER, 0LL);
@@ -68,7 +68,7 @@ class EnteredHostFailure implements IApplicationWork {
 	public CallbackScope scope;
 	public IWindow window;
 	public bool pendingObserved = false;
-	public void run() {
+	public @ui(blocking) void run() {
 		self.application.recordHostFailure("entered host work failure");
 		Expect.isTrue(self.attachment.cancel() == CALLBACK_CANCELLATION_PENDING);
 		Expect.isTrue(self.scope.cancel() == CALLBACK_CANCELLATION_PENDING && self.scope.pendingCount() == 1);
@@ -106,7 +106,7 @@ class BlockingHost implements IApplicationHost {
 	public int failures = 0;
 	public BlockingHost() { self.entered.init(false); self.released.init(false); }
 
-	public bool requestTurn() {
+	public @ui(blocking) bool requestTurn() {
 		if (NSThread.isMainThread()) { return true; }
 		self.entered.store(true, MemoryOrder.RELEASE);
 		while (!self.released.load(MemoryOrder.ACQUIRE)) { usleep(100); }

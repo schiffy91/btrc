@@ -147,7 +147,9 @@ static bool focus(BtrcWaylandSeat *s, BtrcWaylandWindow *window) {
 static bool sendKey(BtrcWaylandSeat *s, uint32_t code, BtrcWaylandKey key, bool down, bool repeat) {
     unsigned id = s->keyboardFocus->id;
     if (!btrcWaylandQueueEvent(s->display, (BtrcShimEvent){
-            .key = key.key, .scancode = key.scancode, .type = down ? BTRC_SHIM_EVENT_KEY_DOWN : BTRC_SHIM_EVENT_KEY_UP,
+            .key = key.key, .scancode = key.scancode,
+            .physicalSet = BTRC_SHIM_PHYSICAL_XKB, .physicalCode = code + 8u,
+            .type = down ? BTRC_SHIM_EVENT_KEY_DOWN : BTRC_SHIM_EVENT_KEY_UP,
             .window = id, .down = down, .repeat = repeat, .data1 = (int)code, .modifiers = s->modifiers})) { return false; }
     if (!down || !key.text[0]) { return true; }
     BtrcShimEvent text = {.type = BTRC_SHIM_EVENT_TEXT_INPUT, .window = id, .text = key.text};

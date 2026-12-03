@@ -121,6 +121,14 @@ systems; `make cache` and `.github/workflows/cache.yml` both read it.
 serves the cache over HTTP to other machines. The signing key stays on the
 machine that signs.
 
+`nix/attic-cache.nix` provides the declarative NixOS module for hosting a
+shared Attic binary cache backed by Cloudflare R2 (for example on a Hetzner
+CAX31 instance) so `FRACTAL-NORTH`, `STEAM-DECK-OLED`, macOS workstations and
+GitHub Actions share one deduplicated cache instead of relying on Magic Nix
+Cache. To activate it on GitHub Actions, set repository variables
+`BTRC_CACHE_URL`, `BTRC_CACHE_PUBLIC_KEY` and `BTRC_ATTIC_CACHE`, and
+repository secret `ATTIC_TOKEN`.
+
 ## Gates on the shared Mac
 
 One machine runs every gate, guest and agent, so heavy work is serialized:

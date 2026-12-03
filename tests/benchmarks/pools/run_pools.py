@@ -53,12 +53,13 @@ def git_sha() -> str:
         capture_output=True,
         text=True,
         check=True,
+        timeout=30,
     )
     return res.stdout.strip()
 
 
 def cc_version(cc: str) -> str:
-    res = subprocess.run([cc, "--version"], capture_output=True, text=True, check=True)
+    res = subprocess.run([cc, "--version"], capture_output=True, text=True, check=True, timeout=30)
     return res.stdout.splitlines()[0].strip()
 
 
@@ -89,7 +90,7 @@ def transpile(source: Path, out_c: Path, btrcc: Path | None) -> None:
             "-o",
             str(out_c),
         ]
-    subprocess.run(cmd, cwd=REPO, env=env, check=True)
+    subprocess.run(cmd, cwd=REPO, env=env, check=True, timeout=300)
 
 
 def compile_c(src_c: Path, output: Path, cc: str, with_alloc_counter: bool) -> None:
@@ -106,7 +107,7 @@ def compile_c(src_c: Path, output: Path, cc: str, with_alloc_counter: bool) -> N
                 ]
             )
     cmd.extend(["-lm", "-lpthread", "-o", str(output)])
-    subprocess.run(cmd, cwd=REPO, check=True)
+    subprocess.run(cmd, cwd=REPO, check=True, timeout=300)
 
 
 def parse_pool_line(stdout: str) -> dict[str, object]:
@@ -162,6 +163,7 @@ def run_measured(
             capture_output=True,
             text=True,
             check=True,
+            timeout=300,
         )
         wall_ms = (time.perf_counter() - t0) * 1000.0
         bench = parse_pool_line(proc.stdout)
@@ -190,6 +192,7 @@ def run_measured(
             capture_output=True,
             text=True,
             check=True,
+            timeout=300,
         )
         wall_ms = (time.perf_counter() - t0) * 1000.0
         bench = parse_pool_line(proc.stdout)
@@ -230,7 +233,7 @@ def run_measured(
 
     # Portable fallback using wait4 maxrss.
     t0 = time.perf_counter()
-    proc = subprocess.run([str(binary)], capture_output=True, text=True, check=True)
+    proc = subprocess.run([str(binary)], capture_output=True, text=True, check=True, timeout=300)
     wall_ms = (time.perf_counter() - t0) * 1000.0
     bench = parse_pool_line(proc.stdout)
     usage = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -318,7 +321,7 @@ def benchmark_variant(
             for k in frame_metrics:
                 frame_metrics[k].append(float(bench[k]))
 
-    alloc_proc = subprocess.run([str(bin_alloc)], capture_output=True, text=True, check=True)
+    alloc_proc = subprocess.run([str(bin_alloc)], capture_output=True, text=True, check=True, timeout=300)
     alloc_bench = parse_pool_line(alloc_proc.stdout)
     if str(alloc_bench["checksum"]) != checksum:
         raise RuntimeError(f"{name}: alloc binary checksum mismatch")

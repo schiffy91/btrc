@@ -87,8 +87,14 @@ RUN_TIMEOUT = ProcessLimits.positive_seconds(
     default=15.0,
 )
 
-# One C compile and link of generated or fixture C.
-C_COMPILE_TIMEOUT = 120.0
+# One C compile and link of generated or fixture C. Sanitized GCC -O2 builds
+# of large native GUI translation units on loaded 4-core CI runners need more
+# than 120s.
+C_COMPILE_TIMEOUT = ProcessLimits.positive_seconds(
+    os.environ.get("BTRC_TEST_C_COMPILE_TIMEOUT"),
+    name="BTRC_TEST_C_COMPILE_TIMEOUT",
+    default=300.0,
+)
 
 # A Zig cross link also builds the target CRT and runtime libraries on a cold
 # cache. This is the existing Windows compatibility suite's bootstrap budget.

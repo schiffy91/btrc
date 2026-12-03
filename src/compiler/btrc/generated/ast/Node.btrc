@@ -109,7 +109,6 @@ enum NodeKind {
 };
 
 class Node {
-	public int kind;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `declarations` it never fills. Read it
      * through declarations(), write it through declarationsMut(). */
@@ -119,8 +118,6 @@ class Node {
      * through docComments(), write it through docCommentsMut(). */
 	public Vector<Node>? docCommentsStorage;
 	public string text;
-	public int line;
-	public int col;
 	public string? sourceFile;
 	public Node spec;
 	public string name;
@@ -138,9 +135,6 @@ class Node {
      * managed edge for a `interfaces` it never fills. Read it
      * through interfaces(), write it through interfacesMut(). */
 	public Vector<string>? interfacesStorage;
-	public bool isAbstract;
-	public int nameLine;
-	public int nameCol;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `methods` it never fills. Read it
      * through methods(), write it through methodsMut(). */
@@ -152,17 +146,11 @@ class Node {
 	public Vector<Node>? paramsStorage;
 	public Node bodyNode;
 	public Node gpu;
-	public bool isRealtime;
-	public bool isUi;
-	public bool uiBlocking;
 	public string uiEffect;
-	public bool keepReturn;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `fields` it never fills. Read it
      * through fields(), write it through fieldsMut(). */
 	public Vector<Node>? fieldsStorage;
-	public bool isForward;
-	public bool isUnion;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `values` it never fills. Read it
      * through values(), write it through valuesMut(). */
@@ -178,7 +166,6 @@ class Node {
      * managed edge for a `workgroup` it never fills. Read it
      * through workgroup(), write it through workgroupMut(). */
 	public Vector<Node>? workgroupStorage;
-	public bool recursive;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `names` it never fills. Read it
      * through names(), write it through namesMut(). */
@@ -193,41 +180,21 @@ class Node {
      * managed edge for a `genericArgs` it never fills. Read it
      * through genericArgs(), write it through genericArgsMut(). */
 	public Vector<Node>? genericArgsStorage;
-	public int pointerDepth;
-	public bool isArray;
-	public bool isRegister;
-	public bool isAuto;
 	public Node arraySize;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `elements` it never fills. Read it
      * through elements(), write it through elementsMut(). */
 	public Vector<Node>? elementsStorage;
-	public bool isConst;
-	public bool isNullable;
-	public int nullableOuterDepth;
-	public bool isStatic;
-	public bool isExtern;
-	public bool isVolatile;
-	public int arrayPointerDepth;
 	public Node genericValue;
 	public Node valueType;
 	public Node type;
 	public Node default_;
-	public bool keep_;
 	public string vertexInput;
-	public bool specialize;
 	public string access;
-	public bool isPrivateStatic;
 	public Node initializer;
-	public bool isConstructor;
-	public bool isOverride;
-	public bool hasGetter;
-	public bool hasSetter;
 	public Node getterBody;
 	public Node setterBody;
 	public Node valueNode;
-	public bool isPosition;
-	public bool isFlat;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `statements` it never fills. Read it
      * through statements(), write it through statementsMut(). */
@@ -256,16 +223,13 @@ class Node {
      * managed edge for a `bodyNodeList` it never fills. Read it
      * through bodyNodeList(), write it through bodyNodeListMut(). */
 	public Vector<Node>? bodyNodeListStorage;
-	public int valueInt;
 	public string raw;
 	public double valueDouble;
 	public string valueString;
-	public bool valueBool;
 	public Node left;
 	public string op;
 	public Node right;
 	public Node operand;
-	public bool prefix;
 	public Node callee;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `args` it never fills. Read it
@@ -278,8 +242,6 @@ class Node {
 	public Node obj;
 	public Node index;
 	public string field;
-	public bool arrow;
-	public bool optional;
 	public Node targetType;
 	public Node trueExpr;
 	public Node falseExpr;
@@ -298,9 +260,47 @@ class Node {
 	public Vector<Node>? capturesStorage;
 	public Node fn;
 	public Node key;
-	public bool isModule;
+	public int kind;
+	public int line;
+	public int col;
+	public int nameLine;
+	public int nameCol;
+	public int pointerDepth;
+	public int nullableOuterDepth;
+	public int arrayPointerDepth;
+	public int valueInt;
 	public int targetLine;
 	public int targetCol;
+	public bool isAbstract;
+	public bool isRealtime;
+	public bool isUi;
+	public bool uiBlocking;
+	public bool keepReturn;
+	public bool isForward;
+	public bool isUnion;
+	public bool recursive;
+	public bool isArray;
+	public bool isRegister;
+	public bool isAuto;
+	public bool isConst;
+	public bool isNullable;
+	public bool isStatic;
+	public bool isExtern;
+	public bool isVolatile;
+	public bool keep_;
+	public bool specialize;
+	public bool isPrivateStatic;
+	public bool isConstructor;
+	public bool isOverride;
+	public bool hasGetter;
+	public bool hasSetter;
+	public bool isPosition;
+	public bool isFlat;
+	public bool valueBool;
+	public bool prefix;
+	public bool arrow;
+	public bool optional;
+	public bool isModule;
 
 	/* One empty Vector<Node> answered for every unwritten field.
      * A reference held by a local is a reference count, not a managed

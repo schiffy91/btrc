@@ -3,6 +3,7 @@
 #include "RealInput.h"
 #include "ShimProbe.h"
 #include <stdbool.h>
+#include <stdlib.h>
 
 enum { REPEAT_MILLISECONDS = 600, PRESSES = 200 };
 
@@ -74,6 +75,11 @@ void modalProbeDone(void) {
 int modalProbeHasFolderChooser(void) {
 #if defined(__ANDROID__) || (defined(__APPLE__) && defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__))
     return 0;
+#elif defined(__linux__)
+    /* First-party Wayland delegates folder picking to org.freedesktop.portal.Desktop,
+     * which is absent on the private headless CI D-Bus session (tested separately by
+     * test_linux_portal_picker.py against a real D-Bus portal peer). */
+    return getenv("BTRC_UI_PRIVATE_SESSION") != NULL ? 0 : 1;
 #else
     return 1;
 #endif

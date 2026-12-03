@@ -49,7 +49,7 @@ def compile_c(src_c: Path, output: Path, cc: str, with_alloc_counter: bool) -> N
                 ]
             )
     cmd.extend(["-lm", "-lpthread", "-o", str(output)])
-    subprocess.run(cmd, cwd=REPO, check=True)
+    subprocess.run(cmd, cwd=REPO, check=True, timeout=300)
 
 
 def parse_app_line(stdout: str) -> dict[str, object]:
@@ -98,6 +98,7 @@ def run_once(binary: Path) -> tuple[dict[str, object], dict[str, int | float | N
             capture_output=True,
             text=True,
             check=True,
+            timeout=300,
         )
         wall_ms = (time.perf_counter() - t0) * 1000.0
         parsed = parse_app_line(proc.stdout)
@@ -127,6 +128,7 @@ def run_once(binary: Path) -> tuple[dict[str, object], dict[str, int | float | N
             capture_output=True,
             text=True,
             check=True,
+            timeout=300,
         )
         wall_ms = (time.perf_counter() - t0) * 1000.0
         parsed = parse_app_line(proc.stdout)
@@ -147,7 +149,7 @@ def run_once(binary: Path) -> tuple[dict[str, object], dict[str, int | float | N
             **counters,
         }
     t0 = time.perf_counter()
-    proc = subprocess.run([str(binary)], capture_output=True, text=True, check=True)
+    proc = subprocess.run([str(binary)], capture_output=True, text=True, check=True, timeout=300)
     return parse_app_line(proc.stdout), {
         "wall_ms": (time.perf_counter() - t0) * 1000.0,
         "peak_memory_bytes": None,
@@ -186,7 +188,7 @@ def measure_btrc_app(
             if isinstance(v, float) and k != "total_ms":
                 extra_series.setdefault(k, []).append(v)
 
-    alloc_proc = subprocess.run([str(bin_alloc)], capture_output=True, text=True, check=True)
+    alloc_proc = subprocess.run([str(bin_alloc)], capture_output=True, text=True, check=True, timeout=300)
     alloc_stats = parse_alloc_stats(alloc_proc.stderr)
     out: dict[str, object] = {
         "source": str(source.relative_to(REPO)),
@@ -220,7 +222,7 @@ def measure_btrsmith_fixture_scan() -> dict[str, object] | None:
     times: list[float] = []
     for _ in range(5):
         t0 = time.perf_counter()
-        subprocess.run([str(btrsmith_test)], capture_output=True, check=True)
+        subprocess.run([str(btrsmith_test)], capture_output=True, check=True, timeout=300)
         times.append((time.perf_counter() - t0) * 1000.0)
     return {
         "binary": str(btrsmith_test),

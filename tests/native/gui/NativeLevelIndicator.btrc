@@ -16,7 +16,7 @@ class LevelTeardown implements IApplicationWork {
 
 	public LevelTeardown(IWindow window, IPanel panel, ILevelIndicator level) { self._window = window; self._panel = panel; self._level = level; }
 
-	public void run() {
+	public @ui(blocking) void run() {
 		Vector<GUICaptureLayer> layers = [];
 		var pixels = GUI.capture(self._panel, layers);
 		Expect.isTrue(pixels.width >= 400 && pixels.height >= 160);

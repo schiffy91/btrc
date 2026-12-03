@@ -52,9 +52,10 @@ static void inject(POINTER_FLAGS flags, POINT origin, const char *label, bool wi
     failInject(flags, origin, label, err, GetTickCount64() - startTick);
 }
 
-static void touches(unsigned phase) {
+static void touches(unsigned phase, POINT origin, bool keepAlive) {
     unsigned seen = 0;
     ULONGLONG deadline = GetTickCount64() + 3000;
+    ULONGLONG lastKeepAlive = GetTickCount64();
     while (seen < 2 && GetTickCount64() < deadline) {
         BtrcShimEvent event;
         if (btrcShimWaitEvent(&event, 10) && event.type == BTRC_SHIM_EVENT_TOUCH && event.touchPhase == phase) {
@@ -62,6 +63,13 @@ static void touches(unsigned phase) {
             assert(event.x > 0 && event.y > 0 && event.touchWidth > 0 && event.touchHeight > 0);
             assert(event.touchRemaining <= 1);
             seen++;
+        }
+        /* Windows auto-cancels idle injected touch contacts if no update frame
+         * arrives within ~500 ms. Keep contacts alive on loaded CI runners. */
+        if (keepAlive && seen < 2 && GetTickCount64() - lastKeepAlive >= 80) {
+            DWORD ignored = 0;
+            tryInject(POINTER_FLAG_UPDATE | POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT, origin, true, &ignored);
+            lastKeepAlive = GetTickCount64();
         }
     }
     assert(seen == 2);
@@ -102,7 +110,7 @@ int main(void) {
     assert(ClientToScreen(window->handle,&origin));
     ULONGLONG startTick = GetTickCount64();
     inject(POINTER_FLAG_DOWN | POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT, origin, "down", true, startTick);
-    touches(BTRC_SHIM_TOUCH_BEGAN);
+    touches(BTRC_SHIM_TOUCH_BEGAN, origin, true);
     Sleep(20);
     inject(POINTER_FLAG_UPDATE | POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT, origin, "update", true, startTick);
     Sleep(20);
@@ -114,7 +122,7 @@ int main(void) {
         Sleep(20);
         inject(POINTER_FLAG_UPDATE, origin, "hover-end", false, startTick);
     }
-    touches(BTRC_SHIM_TOUCH_ENDED);
+    touches(BTRC_SHIM_TOUCH_ENDED, origin, false);
     btrcShimWindowDestroy(window);
     puts("PASS Windows menus and two contacts");
     return 0;

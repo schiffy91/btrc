@@ -203,7 +203,9 @@ def test_linux_saved_pcm(tmp_path, request, frontend):
     command = [
         "bwrap",
         "--die-with-parent",
-        "--unshare-all",
+        "--unshare-ipc",
+        "--unshare-net",
+        "--unshare-uts",
         "--clearenv",
         "--dev",
         "/dev",

@@ -345,7 +345,7 @@ class DeclExtractor {
 			SourceToken token = self.tokens.get(cursor);
 			if (token.kind == SOURCE_ANNOTATION) {
 				cursor = self.skipAnnotation(cursor);
-			} else if (token.isWord("abstract") || token.isWord("override") || token.isWord("keep")) {
+			} else if (token.isWord("abstract") || token.isWord("override") || token.isWord("keep") || token.isWord("class") || token.isWord("static")) {
 				cursor = cursor + 1;
 			} else {
 				break;

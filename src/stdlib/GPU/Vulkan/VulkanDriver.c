@@ -155,6 +155,7 @@ struct BtrcGpuDevice {
     bool independentBlend;
     bool anisotropy;
     bool swapchains;        /* VK_KHR_swapchain is enabled */
+    bool isVulkan12;        /* instance and physical device run Vulkan 1.2+ */
     bool hasTimeline;       /* timeline semaphores (1.2 core or KHR) are active */
     VkDeviceSize hostPointerAlignment; /* zero without VK_EXT_external_memory_host */
     VkPipelineCache pipelineCache;
@@ -680,6 +681,7 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
 
     bool forceV11 = bvk_env_enabled("BTRC_GPU_VULKAN_FORCE_V11");
     bool isVulkan12 = !forceV11 && bvk.apiVersion >= VK_API_VERSION_1_2 && baseProperties.apiVersion >= VK_API_VERSION_1_2;
+    device->isVulkan12 = isVulkan12;
     bool hasTimelineExt = !isVulkan12 && !forceV11 && bvk_has_extension(extensions, extensionCount, VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME);
     free(extensions);
 
@@ -1407,17 +1409,88 @@ static bool bvk_set_layout(BtrcGpuDevice* device, const BtrcGpuShaderDescriptor*
     return bvk_check(device, device->vk.CreateDescriptorSetLayout(device->device, &create, NULL, layout), "vkCreateDescriptorSetLayout", error);
 }
 
+/* Vulkan 1.1 requires SPIR-V <= 1.3 unless VK_KHR_spirv_1_4 is enabled, and
+ * SPIR-V 1.3 forbids non-Input/Output OpVariables in OpEntryPoint interfaces.
+ * Downgrade emitted SPIR-V 1.5 payloads cleanly when running on Vulkan 1.1. */
+static uint32_t* bvk_downgrade_spirv_1_3(const uint32_t* words, size_t wordCount, size_t* outWordCount) {
+    if (wordCount < 5 || words[0] != 0x07230203u || words[1] <= 0x00010300u) { return NULL; }
+    uint32_t bound = words[3];
+    uint8_t* isIoVar = bound > 0 ? calloc(bound, sizeof *isIoVar) : NULL;
+    if (bound > 0 && isIoVar == NULL) { return NULL; }
+    for (size_t i = 5; i < wordCount;) {
+        uint32_t op = words[i] & 0xffffu;
+        uint32_t wc = words[i] >> 16;
+        if (wc == 0 || i + wc > wordCount) {
+            free(isIoVar);
+            return NULL;
+        }
+        if (op == 59u && wc >= 4u) {
+            uint32_t id = words[i + 2];
+            uint32_t sc = words[i + 3];
+            if (id < bound && (sc == 1u || sc == 3u)) { isIoVar[id] = 1u; }
+        }
+        i += wc;
+    }
+    uint32_t* copy = malloc(wordCount * sizeof *copy);
+    if (copy == NULL) {
+        free(isIoVar);
+        return NULL;
+    }
+    memcpy(copy, words, 5u * sizeof *copy);
+    copy[1] = 0x00010300u;
+    size_t out = 5;
+    for (size_t i = 5; i < wordCount;) {
+        uint32_t op = words[i] & 0xffffu;
+        uint32_t wc = words[i] >> 16;
+        if (op == 15u && wc >= 4u) {
+            size_t j = 3;
+            while (j < wc) {
+                uint32_t w = words[i + j];
+                j++;
+                if ((w & 0xffu) == 0u || ((w >> 8) & 0xffu) == 0u || ((w >> 16) & 0xffu) == 0u || ((w >> 24) & 0xffu) == 0u) { break; }
+            }
+            size_t start = out;
+            memcpy(copy + out, words + i, j * sizeof *copy);
+            out += j;
+            for (size_t k = j; k < wc; k++) {
+                uint32_t vid = words[i + k];
+                if (vid < bound && isIoVar[vid]) { copy[out++] = vid; }
+            }
+            copy[start] = ((uint32_t)(out - start) << 16) | 15u;
+        } else {
+            memcpy(copy + out, words + i, wc * sizeof *copy);
+            out += wc;
+        }
+        i += wc;
+    }
+    free(isIoVar);
+    *outWordCount = out;
+    return copy;
+}
+
 /* The shader module of a descriptor's SPIR-V payload. */
 static bool bvk_shader_module(BtrcGpuDevice* device, const BtrcGpuShaderDescriptor* shader, VkShaderModule* module, const char** entry, BtrcGpuError* error) {
     for (uint32_t index = 0; index < shader->payloadCount; index++) {
         const BtrcGpuShaderPayload* payload = &shader->payloads[index];
         if (payload->format != BTRC_GPU_PAYLOAD_SPIRV) { continue; }
+        uint32_t* downgraded = NULL;
+        size_t codeSize = (size_t)payload->size;
+        const uint32_t* codeWords = payload->data;
+        if (!device->isVulkan12 && (codeSize & 3u) == 0u) {
+            size_t downgradedWords = 0;
+            downgraded = bvk_downgrade_spirv_1_3(codeWords, codeSize / sizeof(uint32_t), &downgradedWords);
+            if (downgraded != NULL) {
+                codeWords = downgraded;
+                codeSize = downgradedWords * sizeof(uint32_t);
+            }
+        }
         VkShaderModuleCreateInfo create = {
             .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
-            .codeSize = (size_t)payload->size,
-            .pCode = payload->data,
+            .codeSize = codeSize,
+            .pCode = codeWords,
         };
         VkResult result = device->vk.CreateShaderModule(device->device, &create, NULL, module);
+        free(downgraded);
         if (result != VK_SUCCESS) {
             if (result == VK_ERROR_DEVICE_LOST) { atomic_store(&device->lost, true); }
             BtrcGpuStatus status = result == VK_ERROR_OUT_OF_HOST_MEMORY || result == VK_ERROR_OUT_OF_DEVICE_MEMORY ? BTRC_GPU_OUT_OF_MEMORY : BTRC_GPU_SHADER_REJECTED;

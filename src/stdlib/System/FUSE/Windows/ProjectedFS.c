@@ -2,6 +2,7 @@
 #include "ProjectedFS.h"
 #include <aclapi.h>
 #include <objbase.h>
+#include <stdio.h>
 #include <wchar.h>
 typedef PRJ_NAMESPACE_VIRTUALIZATION_CONTEXT Context;
 typedef PRJ_DIR_ENTRY_BUFFER_HANDLE DirectoryBuffer;
@@ -573,16 +574,19 @@ static int startRoot(BtrcFSHost host, PCWSTR root, int others) {
     wcscat(path, stream);
     /* PrjFlt can hide FILE_ATTRIBUTE_REPARSE_POINT on virtualization roots in
      * FileAttributeTagInfo queries, so probe our projection ID stream first.
-     * For an existing stream, api.start + api.info below still verify that root
-     * is a ProjFS virtualization root whose InstanceID matches the stored GUID. */
+     * Open existing streams read-only with FILE_FLAG_OPEN_REPARSE_POINT so
+     * PrjFlt does not reject metadata reads when no provider is attached, and
+     * close idFile before api.start so no handle stays open on the root. */
     int existing = 0;
-    HANDLE idFile = CreateFileW(path, GENERIC_READ | GENERIC_WRITE | DELETE, FILE_SHARE_READ, NULL, OPEN_EXISTING,
-                                FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    HANDLE idFile = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                                OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
     if (idFile != INVALID_HANDLE_VALUE) {
         existing = 1;
     } else {
         DWORD openErr = GetLastError();
         if (marked || openErr != ERROR_FILE_NOT_FOUND) {
+            fprintf(stderr, "ProjectedFS startRoot: open existing id stream failed err=%lu marked=%d\n",
+                    (unsigned long)openErr, marked);
             free(path);
             CloseHandle(dir);
             return nativeError(HRESULT_FROM_WIN32(openErr));
@@ -598,8 +602,10 @@ static int startRoot(BtrcFSHost host, PCWSTR root, int others) {
     }
     free(path);
     if (idFile == INVALID_HANDLE_VALUE) {
+        DWORD createErr = GetLastError();
+        fprintf(stderr, "ProjectedFS startRoot: create id stream failed err=%lu\n", (unsigned long)createErr);
         CloseHandle(dir);
-        return nativeError(HRESULT_FROM_WIN32(GetLastError()));
+        return nativeError(HRESULT_FROM_WIN32(createErr));
     }
     GUID id;
     DWORD size;
@@ -615,10 +621,12 @@ static int startRoot(BtrcFSHost host, PCWSTR root, int others) {
         if (SUCCEEDED(hr))
             hr = api.mark(root, NULL, NULL, &id);
         if (FAILED(hr)) {
+            fprintf(stderr, "ProjectedFS startRoot: mark root failed hr=0x%08lx\n", (unsigned long)hr);
             FILE_DISPOSITION_INFO disposition = {TRUE};
             SetFileInformationByHandle(idFile, FileDispositionInfo, &disposition, sizeof(disposition));
         }
     }
+    CloseHandle(idFile);
     CloseHandle(dir);
     if (SUCCEEDED(hr)) {
         PRJ_CALLBACKS callbacks = {.StartDirectoryEnumerationCallback = begin,
@@ -632,6 +640,10 @@ static int startRoot(BtrcFSHost host, PCWSTR root, int others) {
                                         L""};
         PRJ_STARTVIRTUALIZING_OPTIONS options = {.NotificationMappings = &map, .NotificationMappingsCount = 1};
         hr = api.start(root, &callbacks, host, &options, &host->platform->context);
+        if (FAILED(hr)) {
+            fprintf(stderr, "ProjectedFS startRoot: PrjStartVirtualizing failed hr=0x%08lx existing=%d marked=%d\n",
+                    (unsigned long)hr, existing, marked);
+        }
         if (SUCCEEDED(hr)) {
             PRJ_VIRTUALIZATION_INSTANCE_INFO instance;
             hr = api.info(host->platform->context, &instance);
@@ -641,7 +653,6 @@ static int startRoot(BtrcFSHost host, PCWSTR root, int others) {
                 host->platform->alignment = instance.WriteAlignment;
         }
     }
-    CloseHandle(idFile);
     return nativeError(hr);
 }
 int btrcFSPlatformOpen(BtrcFSHost host, const char *directory, const char *name, int writable, int links, int xattrs,

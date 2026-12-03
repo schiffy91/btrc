@@ -40,7 +40,7 @@ class ReparentJourney implements IApplicationWork {
 		return image.pixel(image.width / 2, image.height / 2);
 	}
 
-	public void run() {
+	public @ui(blocking) void run() {
 		Expect.isTrue(self._deadline.elapsed() < 20.0f);
 		bool ready = self.view.poll();
 		Expect.isTrue(self.view.error().isEmpty());

@@ -238,9 +238,26 @@ class BtrcAstRenderer:
 
         lazy = self._lazy_list_names()
         self._validate_lazy_list_fields(declarations, lazy)
+
+        # Pack fields by alignment (8-byte pointers/strings/doubles first, then
+        # 4-byte ints, then 1-byte bools) with a stable sort so every Node? and
+        # Vector<Node>? stays in declaration order while removing struct padding.
+        def _field_alignment(declaration: _BtrcFieldDeclaration) -> int:
+            if declaration.name in lazy:
+                return 8
+            if declaration.declared_type == "bool":
+                return 1
+            if declaration.declared_type == "int":
+                return 4
+            return 8
+
+        packed_declarations = sorted(declarations, key=_field_alignment, reverse=True)
         lines.append(f"class {self._node_name} {{")
-        lines.append("    public int kind;")
-        for declaration in declarations:
+        kind_emitted = False
+        for declaration in packed_declarations:
+            if not kind_emitted and _field_alignment(declaration) <= 4:
+                lines.append("    public int kind;")
+                kind_emitted = True
             if declaration.name in lazy:
                 lines.append("    /* Null until written: a node pays neither a list allocation nor a")
                 lines.append(f"     * managed edge for a `{declaration.name}` it never fills. Read it")
@@ -248,6 +265,8 @@ class BtrcAstRenderer:
                 lines.append(f"    public {declaration.declared_type}? {self._storage_name(declaration.name)};")
             else:
                 lines.append(f"    public {declaration.declared_type} {declaration.name};")
+        if not kind_emitted:
+            lines.append("    public int kind;")
         shared = self._lazy_shared_statics(declarations, lazy)
         for declared_type, static_name in sorted(shared.items()):
             lines.append("")

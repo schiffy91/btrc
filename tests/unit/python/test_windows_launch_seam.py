@@ -32,7 +32,7 @@ import pytest
 from src.compiler.codegen.runtime import RuntimeManifest, RuntimeManifestError
 from src.runtime.link_plan.native_plan import RuntimeObjects
 from tests.harness.gui import GUIProviderRoot
-from tests.harness.toolchains import RUN_TIMEOUT, TOOL_TIMEOUT, configured_c_compiler
+from tests.harness.toolchains import RUN_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT, configured_c_compiler
 from tests.unit.python.windows_evidence_fixtures import build_corpus_program
 
 REPO = Path(__file__).resolve().parents[3]
@@ -70,7 +70,7 @@ def zig_compile(target: str, sources: list[Path], output: Path, *libraries: str)
         env=env,
         capture_output=True,
         text=True,
-        timeout=max(TOOL_TIMEOUT, 180),
+        timeout=ZIG_CROSS_COMPILE_TIMEOUT,
         check=False,
     )
     assert built.returncode == 0, built.stderr
@@ -95,7 +95,7 @@ def probe(tmp_path_factory) -> Path:
         ],
         capture_output=True,
         text=True,
-        timeout=max(TOOL_TIMEOUT, 180),
+        timeout=ZIG_CROSS_COMPILE_TIMEOUT,
         check=False,
     )
     assert built.returncode == 0, built.stderr

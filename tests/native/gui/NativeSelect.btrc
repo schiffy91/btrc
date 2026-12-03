@@ -16,7 +16,7 @@ class SelectTeardown implements IApplicationWork {
 
 	public SelectTeardown(IWindow window, IPanel background, ISelect select) { self._window = window; self._background = background; self._select = select; }
 
-	public void run() {
+	public @ui(blocking) void run() {
 		Vector<GUICaptureLayer> layers = [];
 		var pixels = GUI.capture(self._background, layers);
 		Expect.isTrue(pixels.width >= 360 && pixels.height >= 160);

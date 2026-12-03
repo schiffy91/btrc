@@ -222,8 +222,8 @@ def smoke_c11(cc: str, selected: list[ProofCase], include_dir: Path) -> int:
         if case.bundle is not None:
             cmd.append(f"-I{include_dir}")
         cmd.extend([str(src), "-o", str(out)])
-        subprocess.run(cmd, cwd=REPO, check=True)
-        subprocess.run([str(out)], cwd=REPO, check=True)
+        subprocess.run(cmd, cwd=REPO, check=True, timeout=120)
+        subprocess.run([str(out)], cwd=REPO, check=True, timeout=60)
         print(f"[c11-smoke] {case.name} ({case.target}): OK", flush=True)
     return 0
 
@@ -257,7 +257,7 @@ def main() -> int:
         if not cbmc:
             raise SystemExit("cbmc not found on PATH (run inside `nix shell nixpkgs#cbmc nixpkgs#bitwuzla`)")
         has_bitwuzla = shutil.which("bitwuzla") is not None
-        version_proc = subprocess.run([cbmc, "--version"], capture_output=True, text=True, check=True)
+        version_proc = subprocess.run([cbmc, "--version"], capture_output=True, text=True, check=True, timeout=30)
         cbmc_version = version_proc.stdout.strip()
 
         results = []

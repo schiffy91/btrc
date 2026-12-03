@@ -98,7 +98,16 @@ def build_app(frontend, source, tmp_path, request, *, timeout=600):
             pytest.skip(f"the real GUI/empty-root observer needs {tool}")
     packages = tmp_path / "packages"
     packages.mkdir()
-    env = {**os.environ, "PKG_CONFIG_PATH": "", "PKG_CONFIG_LIBDIR": str(packages)}
+    env = {
+        **os.environ,
+        "PKG_CONFIG_PATH": "",
+        "PKG_CONFIG_PATH_FOR_TARGET": "",
+        "PKG_CONFIG_PATH_FOR_BUILD": "",
+        "PKG_CONFIG_LIBDIR": str(packages),
+    }
+    # The devcontainer sets BASH_ENV to .nix-devshell.sh, which Nix's bash
+    # pkg-config wrapper would re-source and overwrite PKG_CONFIG_PATH with.
+    env.pop("BASH_ENV", None)
     for package in SDK_PACKAGES:
         assert subprocess.run(["pkg-config", "--exists", package], env=env, timeout=TOOL_TIMEOUT).returncode != 0
     executable = tmp_path / "wayland"

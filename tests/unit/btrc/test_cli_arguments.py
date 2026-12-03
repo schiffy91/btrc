@@ -721,6 +721,24 @@ def test_selfhost_revalidates_after_lock_wait(immutable_btrcc, tmp_path, monkeyp
                 os.link(old, source)
             elif mutation == "lock-inode":
                 lock = tmp_path / ".btrc-publications.lock"
+                # Wait until btrcc has opened .btrc-publications.lock and is
+                # blocked on flock before replacing the lock file inode.
+                fd_dir = Path(f"/proc/{process.pid}/fd")
+                if fd_dir.is_dir():
+                    wait_deadline = time.monotonic() + 5.0
+                    opened_lock = False
+                    while time.monotonic() < wait_deadline and not opened_lock:
+                        for entry in fd_dir.iterdir():
+                            try:
+                                if os.readlink(entry) == str(lock):
+                                    opened_lock = True
+                                    break
+                            except OSError:
+                                pass
+                        if not opened_lock:
+                            time.sleep(0.01)
+                else:
+                    time.sleep(0.1)
                 lock.rename(tmp_path / "previous.lock")
                 lock.write_text("replacement coordination file")
             else:

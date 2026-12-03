@@ -437,6 +437,7 @@ class BuiltinStdlibScanner:
                     member.is_constructor
                     or member.name.startswith("__")
                     or member.access not in {"public", "class"}
+                    or member.is_private_static
                     or member.name in self._ALWAYS_HIDDEN_METHODS
                 ):
                     continue
