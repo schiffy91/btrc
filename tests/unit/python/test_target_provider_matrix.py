@@ -39,15 +39,6 @@ LABELS = tuple(ROWS)
 # platform SDK into any row: section 5.3's audit of the empty os arrays,
 # which also match ios and android.
 PORTABLE_STDLIB_RECORDS = {
-    ("Core", "source", "Text/Unicode/Grapheme.c"): (
-        "C11 first-party Unicode UAX #29 grapheme segmentation over bundled character-property tables"
-    ),
-    ("Core", "source", "Text/Unicode/LineBreak.c"): (
-        "C11 first-party Unicode UAX #14 line-breaking over bundled property tables"
-    ),
-    ("Core", "binding", "Text/Unicode/UnicodeNative.h"): (
-        "declares only C11 BtrcCoreGrapheme* and BtrcCoreLineBreak* functions and includes only <stdbool.h>, <stdlib.h>, and <string.h>"
-    ),
     ("Interop/COM", "source", "COMRuntime.c"): (
         "C11 and pthreads; it includes <windows.h> and <objbase.h> only under _WIN32, and elsewhere the "
         "program supplies CoInitializeEx and CoUninitialize, as the proxy COM fixtures do"

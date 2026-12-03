@@ -19,6 +19,7 @@ static struct {
     void *(WINAPI *alloc)(Context, size_t);
     void(WINAPI *release)(void *);
     HRESULT(WINAPI *remove)(Context, PCWSTR, PRJ_UPDATE_TYPES, PRJ_UPDATE_FAILURE_CAUSES *);
+    HRESULT(WINAPI *state)(PCWSTR, PRJ_FILE_STATE *);
 } api;
 static INIT_ONCE loadOnce = INIT_ONCE_STATIC_INIT;
 static BOOL CALLBACK loadAPI(PINIT_ONCE once, PVOID param, PVOID *context) {
@@ -50,6 +51,9 @@ static BOOL CALLBACK loadAPI(PINIT_ONCE once, PVOID param, PVOID *context) {
     LOAD(release, "PrjFreeAlignedBuffer");
     LOAD(remove, "PrjDeleteFile");
 #undef LOAD
+    FARPROC stateEntry = GetProcAddress(lib, "PrjGetOnDiskFileState");
+    if (stateEntry)
+        memcpy(&api.state, &stateEntry, sizeof(stateEntry));
     return TRUE;
 }
 int btrcFSSupported(void) { return InitOnceExecuteOnce(&loadOnce, loadAPI, NULL, NULL) != 0; }
@@ -547,9 +551,14 @@ static int startRoot(BtrcFSHost host, PCWSTR root, int others) {
         e = EBUSY;
     else if (!others)
         e = privateRoot(dir);
-    int existing = !e && (info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
-    if (!e && !existing)
-        e = emptyRoot(root);
+    int marked = !e && (info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+    if (!e && !marked && api.state) {
+        PRJ_FILE_STATE onDisk = 0;
+        if (SUCCEEDED(api.state(root, &onDisk)) &&
+            (onDisk & (PRJ_FILE_STATE_PLACEHOLDER | PRJ_FILE_STATE_HYDRATED_PLACEHOLDER |
+                       PRJ_FILE_STATE_DIRTY_PLACEHOLDER)))
+            marked = 1;
+    }
     if (e) {
         CloseHandle(dir);
         return e;
@@ -562,8 +571,31 @@ static int startRoot(BtrcFSHost host, PCWSTR root, int others) {
     }
     wcscpy(path, root);
     wcscat(path, stream);
-    HANDLE idFile = CreateFileW(path, GENERIC_READ | GENERIC_WRITE | DELETE, FILE_SHARE_READ, NULL,
-                                existing ? OPEN_EXISTING : CREATE_NEW, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    /* PrjFlt can hide FILE_ATTRIBUTE_REPARSE_POINT on virtualization roots in
+     * FileAttributeTagInfo queries, so probe our projection ID stream first.
+     * For an existing stream, api.start + api.info below still verify that root
+     * is a ProjFS virtualization root whose InstanceID matches the stored GUID. */
+    int existing = 0;
+    HANDLE idFile = CreateFileW(path, GENERIC_READ | GENERIC_WRITE | DELETE, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                                FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (idFile != INVALID_HANDLE_VALUE) {
+        existing = 1;
+    } else {
+        DWORD openErr = GetLastError();
+        if (marked || openErr != ERROR_FILE_NOT_FOUND) {
+            free(path);
+            CloseHandle(dir);
+            return nativeError(HRESULT_FROM_WIN32(openErr));
+        }
+        e = emptyRoot(root);
+        if (e) {
+            free(path);
+            CloseHandle(dir);
+            return e;
+        }
+        idFile = CreateFileW(path, GENERIC_READ | GENERIC_WRITE | DELETE, FILE_SHARE_READ, NULL, CREATE_NEW,
+                             FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    }
     free(path);
     if (idFile == INVALID_HANDLE_VALUE) {
         CloseHandle(dir);

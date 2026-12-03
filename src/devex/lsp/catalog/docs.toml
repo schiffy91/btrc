@@ -10003,6 +10003,11 @@ doc = "Computes the cluster boundaries of a UTF-8 string."
 
 [[members]]
 type = "Grapheme"
+name = "analyzeBytes"
+doc = "Computes the cluster boundaries of a UTF-8 byte buffer, including embedded NUL bytes."
+
+[[members]]
+type = "Grapheme"
 name = "boundaries"
 doc = "The byte offset of every cluster boundary, in order."
 
@@ -13115,6 +13120,11 @@ doc = "Suspends the wrapped backend."
 type = "LineBreak"
 name = "opportunities"
 doc = "Lists every line break opportunity in a UTF-8 string, in text order."
+
+[[members]]
+type = "LineBreak"
+name = "opportunitiesBytes"
+doc = "Lists every line break opportunity in a UTF-8 byte buffer, including embedded NUL bytes."
 
 [[members]]
 type = "LineBreakOpportunity"
