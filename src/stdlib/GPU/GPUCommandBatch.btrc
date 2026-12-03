@@ -155,7 +155,7 @@ class GPUCommandBatch {
 	/// Submits and blocks until the work finished. Throws "GPU work did not
 	/// finish within <n> ms" when the time runs out (the work continues) and
 	/// "GPU work failed: <message>" when it failed.
-	public void submitAndWait(long timeoutMilliseconds = 30000) {
+	public @blocking(gpu_wait) void submitAndWait(long timeoutMilliseconds = 30000) {
 		var fence = self.submit();
 		fence.driverAwait(timeoutMilliseconds);
 	}

@@ -27,7 +27,7 @@ class WindowDecision implements IWindowCloseRequestHandler {
 	public bool discard = false;
 	public IView? ownedRoot;
 	public bool modalRejected = false;
-	public void closeRequested(IWindowCloseTransaction transaction) {
+	public @ui(blocking) void closeRequested(IWindowCloseTransaction transaction) {
 		self.calls++; self.transaction = transaction;
 		if (self.alertWindow != null) { try { self.alertWindow.showAlert("forbidden", "nested"); } catch (string error) { self.modalRejected = true; } }
 		if (self.discard) { transaction.decide(WINDOW_CLOSE_DECISION_DISCARD, 1LL); if (self.ownedRoot != null) { Expect.isTrue(self.ownedRoot.isOpen()); } }

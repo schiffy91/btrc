@@ -211,7 +211,7 @@ class Timer {
 	///
 	/// @param seconds how long to sleep; NaN, an infinity, 0 or less, and
 	/// 2147483647 or more return at once without sleeping
-	class void sleep(double seconds) {
+	class @blocking(thread_wait) void sleep(double seconds) {
 		if (!Math.isFinite(seconds) || seconds <= 0.0 || seconds >= 2147483647.0) {
 			return;
 		}
@@ -231,7 +231,7 @@ class Timer {
 	/// A sleep interrupted by a signal resumes for the time that is left.
 	///
 	/// @param ms how long to sleep; 0 or less returns at once
-	class void sleepMillis(int ms) {
+	class @blocking(thread_wait) void sleepMillis(int ms) {
 		if (ms <= 0) {
 			return;
 		}

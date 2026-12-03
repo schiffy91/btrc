@@ -2,6 +2,7 @@ import Library.Interop.Callback;
 import Library.Core.Math;
 import Library.Core.Collections.Vector;
 import Library.UI.Native.IApplication;
+import Library.UI.Native.UIWatchdog;
 
 /* Registration aliases never retain their scheduler. An entered callback owns
  * its work until finish(), including when it cancels itself or the application. */
@@ -104,8 +105,11 @@ class ApplicationScheduler {
 			if (entry.round >= self._round || entry.deadline > now) { self._cursor++; continue; }
 			self._entries.remove(self._cursor); self._active = entry;
 			var work = entry.enter();
-			try { if (work != null) { work.run(); } }
-			finally { entry.finish(); self._active = null; }
+			long long watchdogStart = UIWatchdog.enter("IApplicationWork.run");
+			bool watchdogCompleted = false;
+			try { if (work != null) { work.run(); } watchdogCompleted = true; }
+			finally { entry.finish(); self._active = null; if (!watchdogCompleted) { UIWatchdog.abort(); } }
+			UIWatchdog.leave("IApplicationWork.run", watchdogStart);
 			return true;
 		}
 		if (examined >= available || self._entries.isEmpty()) { self._cursor = 0; }

@@ -24,6 +24,7 @@ import Library.UI.Native.IGrid;
 import Library.UI.Native.Shim;
 import Library.UI.Native.ApplicationPublisher;
 import Library.UI.Native.ApplicationScheduler;
+import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.Shim.ShimView;
 import Library.UI.Native.Shim.ShimContext;
 import Library.UI.Native.Shim.ShimWindow;
@@ -474,7 +475,13 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 	private void dispatchActions() {
 		unsigned long long deadline = btrcShimTicksNS() + 2000000ULL;
 		int count = self._context.actions.pendingCount();
-		for (int index = 0; index < count && index < 64 && !self._quitRequested && btrcShimTicksNS() < deadline; index++) { self._context.actions.dispatchOne(); }
+		for (int index = 0; index < count && index < 64 && !self._quitRequested && btrcShimTicksNS() < deadline; index++) {
+			long long watchdogStart = UIWatchdog.enter("IButtonAction.invoke");
+			bool watchdogCompleted = false;
+			try { self._context.actions.dispatchOne(); watchdogCompleted = true; }
+			finally { if (!watchdogCompleted) { UIWatchdog.abort(); } }
+			UIWatchdog.leave("IButtonAction.invoke", watchdogStart);
+		}
 	}
 
 	private void runPublishers() {

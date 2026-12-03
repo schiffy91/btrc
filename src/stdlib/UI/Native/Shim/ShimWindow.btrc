@@ -1252,12 +1252,12 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 
 	public bool isFocused() { return self.isOpen() && self._focused; }
 
-	public void showAlert(string title, string message) {
+	public @blocking(thread_wait) void showAlert(string title, string message) {
 		self.requireOpen(); self._context.requireNoCloseDecision();
 		ShimFeatures.showAlert(self._window, title, message);
 	}
 
-	public int confirm(string title, string message, Vector<string> buttons) {
+	public @blocking(thread_wait) int confirm(string title, string message, Vector<string> buttons) {
 		self.requireOpen(); self._context.requireNoCloseDecision();
 		int count = buttons == null ? 0 : buttons.length;
 		if (count <= 0) { return btrcShimWindowConfirm(self._window, title, message, "OK", 1); }

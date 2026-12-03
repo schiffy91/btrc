@@ -136,6 +136,15 @@ interface IWorkerPool {
 	/// @returns false when the worker is busy or the pool has failed or
 	/// closed; also when the request cannot be written, which fails the pool
 	bool send(int worker, string request);
+	/// Checks without waiting whether any outstanding request has a reply ready.
+	///
+	/// Safe to call from `@ui` callbacks. Returns `WORKER_REPLY_TIMEOUT` when
+	/// work is still in flight and no worker has completed yet.
+	///
+	/// @returns `READY` or `RAISED` with the reply; `EMPTY` when no request
+	/// is outstanding; `FAILED` once any worker has failed or the pool is
+	/// closed; `TIMEOUT` when work is still running
+	WorkerReply pollReply();
 	/// Waits for the next reply to an outstanding request.
 	///
 	/// @param timeoutMilliseconds how long to wait with no reply before
@@ -238,14 +247,12 @@ class InlineWorkerPool implements IWorkerPool {
 		return true;
 	}
 
-	/// Hands back the answer to the last request.
-	///
-	/// It never waits, so the timeout is ignored.
+	/// Hands back the answer to the last request without waiting.
 	///
 	/// @returns `READY` or `RAISED` for worker 0; `EMPTY` when nothing was
 	/// sent; `FAILED` with "worker pool is not open" after `close` or
 	/// `terminate`
-	public WorkerReply awaitReply(int timeoutMilliseconds = -1) {
+	public WorkerReply pollReply() {
 		if (self.closed) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_FAILED, -1, "", "worker pool is not open"); }
 		if (!self.busy) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_EMPTY, -1, "", ""); }
 		self.busy = false;
@@ -254,11 +261,20 @@ class InlineWorkerPool implements IWorkerPool {
 		return WorkerReply(WorkerReplyKind.WORKER_REPLY_READY, 0, answer, "");
 	}
 
+	/// Hands back the answer to the last request.
+	///
+	/// It never waits, so the timeout is ignored.
+	///
+	/// @returns `READY` or `RAISED` for worker 0; `EMPTY` when nothing was
+	/// sent; `FAILED` with "worker pool is not open" after `close` or
+	/// `terminate`
+	public @blocking(thread_wait) WorkerReply awaitReply(int timeoutMilliseconds = -1) { return self.pollReply(); }
+
 	/// Closes the pool; an answer not yet collected is dropped.
 	///
 	/// @returns false when an answer was not collected or the pool was
 	/// already closed
-	public bool close() {
+	public @blocking(thread_wait) bool close() {
 		bool clean = !self.busy && !self.closed;
 		self.closed = true;
 		return clean;

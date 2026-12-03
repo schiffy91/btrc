@@ -127,6 +127,8 @@
   @annotations {
     gpu           -- followed by a stage word: a GPU entry point
     realtime      -- requires a transitively realtime-safe function body
+    ui            -- enforces non-blocking UI-thread execution; @ui(blocking) waives enforcement
+    blocking      -- declares a blocking UI effect category on a function or method
     position      -- struct field: clip-space position out of a vertex stage,
                   --   pixel-centre coordinate into a pixel stage
     flat          -- struct field: passed to the pixel stage without interpolation
@@ -264,14 +266,21 @@
                    it starts the return type. One to three extents, each an
                    integer constant expression. *) ;
 
+  ui_annotation = "@ui" [ "(" "blocking" ")" ]
+                | "@blocking" "(" IDENT ")"
+                  (* "@ui" marks a non-blocking UI-thread entry point or helper;
+                     "@ui(blocking)" explicitly waives UI enforcement at that boundary.
+                     "@blocking(category)" tags a callable with one of blocking_io,
+                     gpu_wait, thread_wait, heavy_compute or process_spawn. *) ;
+
   member_body = [ "abstract" ] [ "override" ] [ gpu_annotation ] [ "@realtime" ]
-                [ "keep" ] method_or_field_or_property
+                [ ui_annotation ] [ "keep" ] method_or_field_or_property
                 (* Modifier order is fixed as shown. "abstract" is only
                    accepted inside an abstract class. "override" applies only
                    to non-constructor methods and requires a compatible method
                    inherited from a parent class; dispatch remains static.
-                   @gpu and @realtime cannot be combined. "keep" marks the
-                   return value as keep-retained. *) ;
+                   @gpu cannot be combined with @realtime, @ui or @blocking.
+                   "keep" marks the return value as keep-retained. *) ;
 
   method_or_field_or_property
               = type_expr IDENT method_rest        (* method: has ( *)
@@ -303,8 +312,10 @@
                    "{" { method_signature } "}"
                    (* Generic interfaces (interface Box<T>) are supported. *) ;
 
-  method_signature = [ "keep" ] type_expr IDENT "(" param_list ")" ";"
-                     (* "keep" marks the returned value as keep-retained. *) ;
+  method_signature = [ "@ui" ] [ "keep" ] type_expr IDENT "(" param_list ")" ";"
+                     (* "@ui" makes every implementing class method a @ui root
+                        unless that implementation carries @ui(blocking). "keep"
+                        marks the returned value as keep-retained. *) ;
 
   -- ----------------------------------------------------------------
   -- Struct declaration
@@ -391,7 +402,7 @@
   -- Function declaration
   -- ----------------------------------------------------------------
 
-  function_decl = [ gpu_annotation ] [ "keep" ] type_expr IDENT
+  function_decl = [ gpu_annotation ] [ "@realtime" ] [ ui_annotation ] [ "keep" ] type_expr IDENT
                   ( "(" param_list ")" block | "(" prototype_param_list ")" ";" ) ;
 
   -- ----------------------------------------------------------------

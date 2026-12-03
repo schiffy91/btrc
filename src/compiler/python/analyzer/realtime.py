@@ -986,4 +986,535 @@ class RealtimeAnalyzer:
                 yield from cls._walk(getattr(value, node_field.name))
 
 
-__all__ = ["RealtimeAnalyzer", "RealtimeEffect", "RealtimeWitness"]
+class UiEffectAnalyzer:
+    """Transitive UI-thread effect proof for ``@ui`` roots and interface callbacks."""
+
+    _BLOCKING_IO_CALLS = frozenset(
+        {
+            "open",
+            "openat",
+            "read",
+            "write",
+            "pread",
+            "pwrite",
+            "fsync",
+            "fdatasync",
+            "stat",
+            "lstat",
+            "fstat",
+            "readdir",
+            "opendir",
+            "fopen",
+            "fread",
+            "fwrite",
+            "fflush",
+            "connect",
+            "accept",
+            "recv",
+            "recvfrom",
+            "recvmsg",
+            "send",
+            "sendto",
+            "sendmsg",
+            "getaddrinfo",
+            "__btrc_fopen_utf8",
+            "__btrc_posix_dir_open",
+            "__btrc_posix_flock",
+            "__btrc_win_fs_open_path",
+            "__btrc_win_fs_open_at",
+            "__btrc_win_fs_read_at",
+            "__btrc_win_fs_flush",
+            "__btrc_win_fs_lock",
+        }
+    )
+    _GPU_WAIT_CALLS = frozenset({"btrc_gpu_fence_wait", "btrc_gpu_device_wait_idle"})
+    _THREAD_WAIT_CALLS = frozenset(
+        {
+            "sleep",
+            "usleep",
+            "nanosleep",
+            "pthread_join",
+            "thrd_join",
+            "pthread_cond_wait",
+            "pthread_cond_timedwait",
+            "pthread_mutex_lock",
+            "sem_wait",
+            "Sleep",
+            "WaitForSingleObject",
+            "WaitForMultipleObjects",
+        }
+    )
+    _PROCESS_SPAWN_CALLS = frozenset(
+        {
+            "fork",
+            "vfork",
+            "forkpty",
+            "execv",
+            "execve",
+            "execvp",
+            "posix_spawn",
+            "posix_spawnp",
+            "wait",
+            "waitpid",
+            "wait4",
+            "system",
+            "popen",
+            "__btrc_posix_spawn_cloexec",
+            "__btrc_posix_wait4",
+            "__btrc_win_bg_start",
+            "__btrc_win_bg_reap",
+            "__btrc_win_bg_kill_and_reap",
+        }
+    )
+
+    def __init__(self, session: AnalysisSession, index: DeclarationIndex) -> None:
+        self.session = session
+        self.index = index
+        self.callables: dict[str, RealtimeCallable] = {}
+        self._declaration_keys: dict[int, str] = {}
+        self._property_keys: dict[tuple[str, str, str], str] = {}
+        self._ui_roots: set[str] = set()
+        self._interface_ui_methods: set[tuple[str, str]] = set()
+        self._interface_implementors: dict[tuple[str, str], list[str]] = {}
+        self._override_implementors: dict[tuple[str, str], list[str]] = {}
+        self._current_owner: str = ""
+
+    def analyze(self, program: ast.Program) -> None:
+        self._collect_interface_ui_methods()
+        if not self._has_ui_root(program):
+            return
+        self._index_callables(program)
+        self._index_dispatch_tables(program)
+        for callable_ in self.callables.values():
+            self._scan_callable(callable_)
+        summaries = self._fixed_point()
+        for key, callable_ in self.callables.items():
+            if key not in self._ui_roots:
+                continue
+            witness = summaries.get(key)
+            if witness is not None:
+                self._report(callable_, witness)
+
+    def _collect_interface_ui_methods(self) -> None:
+        for iface_name in self.index.interface_table:
+            visited: set[str] = set()
+            current: str | None = iface_name
+            while current and current not in visited:
+                visited.add(current)
+                cur_info = self.index.interface_table.get(current)
+                if cur_info is None:
+                    break
+                for method_name, sig in cur_info.methods.items():
+                    if getattr(sig, "is_ui", False):
+                        self._interface_ui_methods.add((iface_name, method_name))
+                current = cur_info.parent
+
+    def _class_interfaces(self, class_name: str) -> list[str]:
+        result: list[str] = []
+        seen_classes: set[str] = set()
+        seen_ifaces: set[str] = set()
+        cur: str | None = class_name
+        while cur and cur not in seen_classes:
+            seen_classes.add(cur)
+            info = self.index.class_table.get(cur)
+            if info is None:
+                break
+            for iface in info.interfaces:
+                stack = [iface]
+                while stack:
+                    name = stack.pop()
+                    if not name or name in seen_ifaces:
+                        continue
+                    seen_ifaces.add(name)
+                    result.append(name)
+                    iinfo = self.index.interface_table.get(name)
+                    if iinfo is not None and iinfo.parent:
+                        stack.append(iinfo.parent)
+            cur = info.parent
+        return result
+
+    def _class_method_is_ui_root(self, class_name: str, member: ast.MethodDecl) -> bool:
+        if getattr(member, "ui_blocking", False):
+            return False
+        if getattr(member, "is_ui", False):
+            return True
+        if member.is_constructor or member.access == "class":
+            return False
+        for iface in self._class_interfaces(class_name):
+            if (iface, member.name) in self._interface_ui_methods:
+                return True
+        info = self.index.class_table.get(class_name)
+        seen: set[str] = {class_name}
+        cur = info.parent if info is not None else None
+        while cur and cur not in seen:
+            seen.add(cur)
+            pinfo = self.index.class_table.get(cur)
+            if pinfo is None:
+                break
+            pmethod = pinfo.methods.get(member.name)
+            if pmethod is not None and getattr(pmethod, "is_ui", False) and not getattr(pmethod, "ui_blocking", False):
+                return True
+            cur = pinfo.parent
+        return False
+
+    def _has_ui_root(self, program: ast.Program) -> bool:
+        for declaration in program.declarations:
+            if isinstance(declaration, ast.FunctionDecl):
+                if id(declaration.body) in self.session.unreached_stdlib_bodies:
+                    continue
+                if getattr(declaration, "is_ui", False) and not getattr(declaration, "ui_blocking", False):
+                    return True
+            elif isinstance(declaration, ast.ClassDecl):
+                for member in declaration.members:
+                    if isinstance(member, ast.MethodDecl):
+                        if id(member.body) in self.session.unreached_stdlib_bodies:
+                            continue
+                        if self._class_method_is_ui_root(declaration.name, member):
+                            return True
+        return False
+
+    def _index_callables(self, program: ast.Program) -> None:
+        for declaration in program.declarations:
+            source_file = getattr(declaration, "source_file", None)
+            if isinstance(declaration, ast.FunctionDecl):
+                if id(declaration.body) in self.session.unreached_stdlib_bodies:
+                    continue
+                key = f"function:{declaration.name}"
+                self._add_callable(key, declaration.name, declaration, declaration.body, source_file)
+                if getattr(declaration, "is_ui", False) and not getattr(declaration, "ui_blocking", False):
+                    self._ui_roots.add(key)
+            elif isinstance(declaration, ast.ClassDecl):
+                for member in declaration.members:
+                    if isinstance(member, ast.MethodDecl):
+                        if id(member.body) in self.session.unreached_stdlib_bodies:
+                            continue
+                        label = f"{declaration.name}.{member.name}"
+                        key = f"method:{label}"
+                        self._add_callable(key, label, member, member.body, source_file)
+                        if self._class_method_is_ui_root(declaration.name, member):
+                            self._ui_roots.add(key)
+                    elif isinstance(member, ast.PropertyDecl):
+                        if member.has_getter and id(member.getter_body) not in self.session.unreached_stdlib_bodies:
+                            gkey = f"property:{declaration.name}.{member.name}:get"
+                            self._property_keys[(declaration.name, member.name, "get")] = gkey
+                            self._add_callable(
+                                gkey, f"{declaration.name}.{member.name}.get", member, member.getter_body, source_file
+                            )
+                        if member.has_setter and id(member.setter_body) not in self.session.unreached_stdlib_bodies:
+                            skey = f"property:{declaration.name}.{member.name}:set"
+                            self._property_keys[(declaration.name, member.name, "set")] = skey
+                            self._add_callable(
+                                skey,
+                                f"{declaration.name}.{member.name}.set",
+                                member,
+                                member.setter_body,
+                                source_file,
+                                is_setter=True,
+                            )
+
+    def _index_dispatch_tables(self, program: ast.Program) -> None:
+        for declaration in program.declarations:
+            if not isinstance(declaration, ast.ClassDecl) or declaration.is_abstract:
+                continue
+            class_name = declaration.name
+            info = self.index.class_table.get(class_name)
+            if info is None:
+                continue
+            for iface in self._class_interfaces(class_name):
+                seen_ifaces: set[str] = set()
+                cur_iface: str | None = iface
+                while cur_iface and cur_iface not in seen_ifaces:
+                    seen_ifaces.add(cur_iface)
+                    iinfo = self.index.interface_table.get(cur_iface)
+                    if iinfo is None:
+                        break
+                    for method_name in iinfo.methods:
+                        impl = info.methods.get(method_name)
+                        if impl is None:
+                            continue
+                        target = self._declaration_keys.get(id(impl))
+                        if target is not None:
+                            bucket = self._interface_implementors.setdefault((iface, method_name), [])
+                            if target not in bucket:
+                                bucket.append(target)
+                    cur_iface = iinfo.parent
+            for member in declaration.members:
+                if not isinstance(member, ast.MethodDecl) or member.is_constructor or member.access == "class":
+                    continue
+                target = self._declaration_keys.get(id(member))
+                if target is None:
+                    continue
+                seen: set[str] = {class_name}
+                cur = info.parent
+                while cur and cur not in seen:
+                    seen.add(cur)
+                    pinfo = self.index.class_table.get(cur)
+                    if pinfo is None:
+                        break
+                    if member.name in pinfo.methods:
+                        bucket = self._override_implementors.setdefault((cur, member.name), [])
+                        if target not in bucket:
+                            bucket.append(target)
+                    cur = pinfo.parent
+
+    def _add_callable(self, key, label, declaration, body, source_file, *, is_setter: bool = False) -> None:
+        local_names = {parameter.name for parameter in getattr(declaration, "params", ())}
+        if is_setter:
+            local_names.add("value")
+        if body is not None:
+            for node in RealtimeAnalyzer._walk(body):
+                if isinstance(node, ast.VarDeclStmt):
+                    local_names.add(node.name)
+        callable_ = RealtimeCallable(
+            key=key,
+            label=label,
+            declaration=declaration,
+            body=body,
+            source_file=source_file,
+            local_names=frozenset(local_names),
+        )
+        self.callables[key] = callable_
+        self._declaration_keys[id(declaration)] = key
+
+    def _scan_callable(self, callable_: RealtimeCallable) -> None:
+        declaration = callable_.declaration
+        if getattr(declaration, "ui_blocking", False):
+            return
+        declared_effect = getattr(declaration, "ui_effect", "")
+        if declared_effect:
+            self._effect(callable_, declared_effect, f"{callable_.label}()", declaration)
+            return
+        if callable_.body is None:
+            return
+        if callable_.key.startswith("method:") or callable_.key.startswith("property:"):
+            self._current_owner = callable_.label.split(".", 1)[0]
+        else:
+            self._current_owner = ""
+        self._visit(callable_, callable_.body)
+        self._current_owner = ""
+
+    def _visit(
+        self, callable_: RealtimeCallable, node, *, callee: bool = False, assignment_target: bool = False
+    ) -> None:
+        if node is None or isinstance(node, (str, int, float, bool, ast.TypeExpr)):
+            return
+        if isinstance(node, (list, tuple)):
+            for item in node:
+                self._visit(callable_, item)
+            return
+        if isinstance(node, ast.ParallelForStmt):
+            self._effect(callable_, "thread_wait", "parallel for", node)
+            self._visit(callable_, node.iterable)
+            self._visit(callable_, node.body)
+            return
+        if isinstance(node, ast.CallExpr):
+            self._call_event(callable_, node)
+            self._visit_callee(callable_, node.callee)
+            for arg in node.args:
+                self._visit(callable_, arg)
+            return
+        if isinstance(node, ast.NewExpr):
+            target = f"method:{node.type.base}.{node.type.base}"
+            if target in self.callables:
+                self._edge(callable_, target, node)
+            for arg in node.args:
+                self._visit(callable_, arg)
+            return
+        if isinstance(node, ast.AssignExpr):
+            if isinstance(node.target, ast.FieldAccessExpr):
+                self._property_event(callable_, node.target, "set")
+            self._visit(callable_, node.target, assignment_target=True)
+            self._visit(callable_, node.value)
+            return
+        if isinstance(node, ast.FieldAccessExpr):
+            if not callee and not assignment_target:
+                self._property_event(callable_, node, "get")
+            self._visit(callable_, node.obj)
+            return
+        if isinstance(node, ast.LambdaExpr):
+            # Lambdas passed to async executors are not executed synchronously here.
+            return
+        if dataclasses.is_dataclass(node):
+            for node_field in dataclasses.fields(node):
+                if node_field.name in {"line", "col", "source_file", "name_line", "name_col"}:
+                    continue
+                self._visit(callable_, getattr(node, node_field.name))
+
+    def _visit_callee(self, callable_: RealtimeCallable, callee) -> None:
+        if isinstance(callee, ast.FieldAccessExpr):
+            self._visit(callable_, callee.obj)
+        elif not isinstance(callee, ast.Identifier):
+            self._visit(callable_, callee)
+
+    def _call_event(self, callable_: RealtimeCallable, call: ast.CallExpr) -> None:
+        callee = call.callee
+        if isinstance(callee, ast.Identifier):
+            name = callee.name
+            if name in callable_.local_names or name in self.index.global_declarations:
+                return
+            if id(call) in self.session.gpu_value_call_ids:
+                return
+            declaration = self.index.function_table.get(name)
+            if declaration is not None and id(call) not in self.session.hosted_call_ids:
+                if id(declaration) in self._declaration_keys:
+                    self._edge(callable_, self._declaration_keys[id(declaration)], call)
+                    return
+                self._external_call(callable_, name, call)
+                return
+            if name in self.index.class_table:
+                ctor_key = f"method:{name}.{name}"
+                if ctor_key in self.callables:
+                    self._edge(callable_, ctor_key, call)
+                return
+            self._external_call(callable_, name, call)
+            return
+        if isinstance(callee, ast.FieldAccessExpr):
+            if isinstance(callee.obj, ast.SuperExpr):
+                if self._current_owner:
+                    info = self.index.class_table.get(self._current_owner)
+                    if info is not None and info.parent:
+                        pinfo = self.index.class_table.get(info.parent)
+                        if pinfo is not None:
+                            decl = pinfo.methods.get(callee.field)
+                            if decl is not None:
+                                self._source_call(callable_, decl, call)
+                return
+            if isinstance(callee.obj, ast.Identifier) and callee.obj.name in self.index.class_table:
+                owner = callee.obj.name
+                info = self.index.class_table[owner]
+                decl = info.methods.get(callee.field)
+                if decl is not None:
+                    self._source_call(callable_, decl, call)
+                return
+            receiver = self.session.node_types.get(id(callee.obj))
+            if receiver is None:
+                return
+            if receiver.base == "Mutex":
+                if callee.field == "lock":
+                    self._effect(callable_, "thread_wait", "Mutex.lock()", call)
+                return
+            if receiver.base in self.index.interface_table:
+                if (receiver.base, callee.field) in self._interface_ui_methods:
+                    return
+                for target in self._interface_implementors.get((receiver.base, callee.field), ()):
+                    self._edge(callable_, target, call)
+                return
+            if receiver.base in self.index.class_table:
+                info = self.index.class_table[receiver.base]
+                decl = info.methods.get(callee.field)
+                if decl is not None:
+                    self._source_call(callable_, decl, call)
+                for target in self._override_implementors.get((receiver.base, callee.field), ()):
+                    self._edge(callable_, target, call)
+
+    def _source_call(self, callable_: RealtimeCallable, declaration, call) -> None:
+        target = self._declaration_keys.get(id(declaration))
+        if target is not None:
+            self._edge(callable_, target, call)
+
+    def _property_event(self, callable_: RealtimeCallable, access: ast.FieldAccessExpr, kind: str) -> None:
+        owner = None
+        if isinstance(access.obj, ast.Identifier) and access.obj.name in self.index.class_table:
+            owner = access.obj.name
+        else:
+            receiver = self.session.node_types.get(id(access.obj))
+            if receiver is not None and receiver.base in self.index.class_table:
+                owner = receiver.base
+        if owner is None:
+            return
+        info = self.index.class_table[owner]
+        if access.field not in info.properties:
+            return
+        declared_owner = info.property_owners.get(access.field, owner)
+        target = self._property_keys.get((declared_owner, access.field, kind))
+        if target is not None:
+            self._edge(callable_, target, access)
+
+    def _external_call(self, callable_: RealtimeCallable, name: str, node) -> None:
+        category = self._external_ui_category(name)
+        if category:
+            self._effect(callable_, category, f"external call '{name}()'", node)
+
+    @classmethod
+    def _external_ui_category(cls, name: str) -> str:
+        if name in cls._BLOCKING_IO_CALLS:
+            return "blocking_io"
+        if name in cls._GPU_WAIT_CALLS:
+            return "gpu_wait"
+        if name in cls._THREAD_WAIT_CALLS:
+            return "thread_wait"
+        if name in cls._PROCESS_SPAWN_CALLS:
+            return "process_spawn"
+        return ""
+
+    def _edge(self, callable_: RealtimeCallable, target: str, node) -> None:
+        if not callable_.settled:
+            callable_.events.append(RealtimeEdge(target, node.line, node.col))
+
+    def _effect(self, callable_: RealtimeCallable, category: str, operation: str, node) -> None:
+        if callable_.settled:
+            return
+        callable_.settled = True
+        callable_.events.append(
+            RealtimeEffect(
+                category,
+                operation,
+                getattr(node, "line", 0),
+                getattr(node, "col", 0),
+                callable_.source_file,
+            )
+        )
+
+    def _fixed_point(self) -> dict[str, RealtimeWitness]:
+        unsafe = {
+            key
+            for key, callable_ in self.callables.items()
+            if any(isinstance(event, RealtimeEffect) for event in callable_.events)
+        }
+        changed = True
+        while changed:
+            changed = False
+            for key, callable_ in self.callables.items():
+                if key in unsafe:
+                    continue
+                if any(isinstance(event, RealtimeEdge) and event.target in unsafe for event in callable_.events):
+                    unsafe.add(key)
+                    changed = True
+        summaries = {}
+        for key in self.callables:
+            if key in unsafe and key in self._ui_roots:
+                witness = self._first_witness(key, unsafe, frozenset())
+                if witness is not None:
+                    summaries[key] = witness
+        return summaries
+
+    def _first_witness(self, key: str, unsafe: set[str], visiting: frozenset[str]) -> RealtimeWitness | None:
+        if key in visiting:
+            return None
+        visiting = visiting | {key}
+        callable_ = self.callables[key]
+        for event in callable_.events:
+            if isinstance(event, RealtimeEffect):
+                return RealtimeWitness(event)
+            if event.target not in unsafe or event.target in visiting:
+                continue
+            downstream = self._first_witness(event.target, unsafe, visiting)
+            if downstream is not None:
+                return RealtimeWitness(downstream.effect, (event, *downstream.path))
+        return None
+
+    def _report(self, root: RealtimeCallable, witness: RealtimeWitness) -> None:
+        labels = [root.label]
+        for edge in witness.path:
+            target = self.callables.get(edge.target)
+            labels.append(target.label if target is not None else edge.target)
+        effect = witness.effect
+        message = (
+            f"@ui callable '{root.label}' reaches forbidden {effect.category} "
+            f"operation '{effect.operation}' via {' -> '.join(labels)}"
+        )
+        with self.session.source(effect.source_file):
+            self.session.error(message, effect.line, effect.col)
+
+
+__all__ = ["RealtimeAnalyzer", "RealtimeEffect", "RealtimeWitness", "UiEffectAnalyzer"]

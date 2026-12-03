@@ -64,7 +64,7 @@ class GPUFence {
 	}
 
 	/// Blocks for at most the limit. GPU_FENCE_PENDING means the time ran out.
-	public GPUFenceState wait(long timeoutMilliseconds = 30000) {
+	public @blocking(gpu_wait) GPUFenceState wait(long timeoutMilliseconds = 30000) {
 		if (self._final != GPU_FENCE_PENDING || self._fence == null) { return self._final; }
 		BtrcGpuError error = GPUDriver.noError();
 		return self.settle(btrc_gpu_fence_wait(self._fence, GPUDriver.nanoseconds(timeoutMilliseconds), &error), error);
@@ -75,7 +75,7 @@ class GPUFence {
 
 	/// For the blocking methods of Library.GPU: wait, and throw the timeout or
 	/// failure message of the package.
-	public void driverAwait(long timeoutMilliseconds) {
+	public @blocking(gpu_wait) void driverAwait(long timeoutMilliseconds) {
 		var reached = self.wait(timeoutMilliseconds);
 		if (reached == GPU_FENCE_SIGNALED) { return; }
 		if (reached == GPU_FENCE_PENDING) { throw GPUDriver.timeoutMessage(timeoutMilliseconds); }

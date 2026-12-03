@@ -158,7 +158,7 @@ class MenuBar {
 /// inside native menu tracking.
 interface IMenuHandler {
 	/// Receives the action ID selected during menu tracking.
-	void menuItemChosen(int id);
+	@ui void menuItemChosen(int id);
 }
 
 /// The allowed actions at presentation time. Native delivery and headless replay

@@ -1,0 +1,153 @@
+//! Runtime main-thread frame-budget watchdog for UI callbacks.
+//!
+//! Static `@ui` analysis rejects blocking APIs, while `UIWatchdog` measures
+//! real wall-clock turn duration on the UI executor to detect driver stalls,
+//! native contention, or accidental quadratic loops.
+//!
+//! Configure the watchdog with `BTRC_UI_WATCHDOG_BUDGET_MS` (positive float
+//! milliseconds; disabled when unset or nonpositive) and optional
+//! `BTRC_UI_WATCHDOG_FAIL=1` (throws on stall), or call
+//! `UIWatchdog.setBudgetMillis` directly in tests and benchmarks.
+//!
+//! @example Measure and enforce a UI turn budget
+//! ```btrc
+//! import Library.UI.Native.UIWatchdog;
+//!
+//! int main() {
+//! 	UIWatchdog.setBudgetMillis(1000.0, false);
+//! 	UIWatchdog.resetMetrics();
+//! 	long long start = UIWatchdog.enter("frame");
+//! 	UIWatchdog.leave("frame", start);
+//! 	int stalls = UIWatchdog.stallCount();
+//! 	UIWatchdog.setBudgetMillis(0.0, false);
+//! 	return stalls == 0 ? 0 : 1;
+//! }
+//! ```
+
+import Library.Core.Math;
+import Library.Core.Time.Timer;
+import Library.System.Platform;
+
+/// Tracks main-thread UI callback dispatch depth and frame-budget stalls.
+///
+/// All methods are owner-thread operations called from the UI executor. When
+/// no positive budget is configured, `enter` and `leave` perform no clock
+/// reads or allocations.
+class UIWatchdog {
+	private class bool _initialized = false;
+	private class long long _budgetNanos = 0LL;
+	private class bool _failOnStall = false;
+	private class int _dispatchDepth = 0;
+	private class int _stallCount = 0;
+	private class long long _maxElapsedNanos = 0LL;
+	private class string _lastStallLabel = "";
+
+	private class void ensureInitialized() {
+		if (UIWatchdog._initialized) { return; }
+		UIWatchdog._initialized = true;
+		UIWatchdog.configureFromEnvironment();
+	}
+
+	/// Reloads `BTRC_UI_WATCHDOG_BUDGET_MS` and `BTRC_UI_WATCHDOG_FAIL` from the process environment.
+	class void configureFromEnvironment() {
+		UIWatchdog._initialized = true;
+		string rawBudget = Environment.get("BTRC_UI_WATCHDOG_BUDGET_MS", "");
+		double millis = rawBudget.isEmpty() ? 0.0 : rawBudget.toDouble();
+		string rawFail = Environment.get("BTRC_UI_WATCHDOG_FAIL", "");
+		bool fail = rawFail == "1" || rawFail == "true" || rawFail == "TRUE";
+		UIWatchdog.setBudgetMillis(millis, fail);
+	}
+
+	/// Sets the per-callback stall budget in milliseconds and whether stalls throw.
+	///
+	/// Passing zero, negative, or non-finite values disables stall timing.
+	///
+	/// @param millis positive stall threshold in milliseconds, or 0 to disable
+	/// @param failOnStall when true, exceeding the budget throws a stall error
+	class void setBudgetMillis(double millis, bool failOnStall = false) {
+		UIWatchdog._initialized = true;
+		if (!Math.isFinite(millis) || millis <= 0.0) {
+			UIWatchdog._budgetNanos = 0LL;
+			UIWatchdog._failOnStall = false;
+			return;
+		}
+		double nanos = millis * 1000000.0;
+		if (!Math.isFinite(nanos) || nanos >= 9223372036854775807.0) {
+			UIWatchdog._budgetNanos = 0LL;
+			UIWatchdog._failOnStall = false;
+			return;
+		}
+		UIWatchdog._budgetNanos = (long long)nanos;
+		UIWatchdog._failOnStall = failOnStall;
+	}
+
+	/// Returns the configured stall budget in milliseconds, or 0 when disabled.
+	class double budgetMillis() {
+		UIWatchdog.ensureInitialized();
+		return (double)UIWatchdog._budgetNanos / 1000000.0;
+	}
+
+	/// Begins timing a UI callback and increments the active UI dispatch depth.
+	///
+	/// @param label descriptive name of the callback or turn being entered
+	/// @returns monotonic start timestamp in nanoseconds, or 0 when disabled
+	class long long enter(string label) {
+		UIWatchdog.ensureInitialized();
+		UIWatchdog._dispatchDepth = UIWatchdog._dispatchDepth + 1;
+		if (UIWatchdog._budgetNanos <= 0LL) { return 0LL; }
+		long long now = MonotonicClock.nanoseconds();
+		return now > 0LL ? now : 0LL;
+	}
+
+	/// Decrements UI dispatch depth after a callback exits via an exception without masking it.
+	class void abort() {
+		if (UIWatchdog._dispatchDepth > 0) {
+			UIWatchdog._dispatchDepth = UIWatchdog._dispatchDepth - 1;
+		}
+	}
+
+	/// Finishes timing a UI callback, records any budget overrun, and optionally throws.
+	///
+	/// @param label descriptive name of the callback or turn that finished
+	/// @param startNanos value returned by the matching `enter` call
+	class void leave(string label, long long startNanos) {
+		if (UIWatchdog._dispatchDepth > 0) {
+			UIWatchdog._dispatchDepth = UIWatchdog._dispatchDepth - 1;
+		}
+		if (startNanos <= 0LL || UIWatchdog._budgetNanos <= 0LL) { return; }
+		long long endNanos = MonotonicClock.nanoseconds();
+		if (endNanos <= startNanos) { return; }
+		long long elapsed = endNanos - startNanos;
+		if (elapsed > UIWatchdog._maxElapsedNanos) {
+			UIWatchdog._maxElapsedNanos = elapsed;
+		}
+		if (elapsed > UIWatchdog._budgetNanos) {
+			UIWatchdog._stallCount = UIWatchdog._stallCount + 1;
+			UIWatchdog._lastStallLabel = label;
+			if (UIWatchdog._failOnStall) {
+				double elapsedMs = (double)elapsed / 1000000.0;
+				double budgetMs = (double)UIWatchdog._budgetNanos / 1000000.0;
+				throw f"UI watchdog stall in {label}: {elapsedMs} ms exceeded budget {budgetMs} ms";
+			}
+		}
+	}
+
+	/// Returns the current nested UI callback dispatch depth.
+	class int dispatchDepth() { return UIWatchdog._dispatchDepth; }
+
+	/// Returns the number of callbacks that exceeded the configured budget since the last reset.
+	class int stallCount() { return UIWatchdog._stallCount; }
+
+	/// Returns the longest observed callback duration in milliseconds since the last reset.
+	class double maxStallMillis() { return (double)UIWatchdog._maxElapsedNanos / 1000000.0; }
+
+	/// Returns the label of the most recent callback that exceeded the budget, or empty string.
+	class string lastStallLabel() { return UIWatchdog._lastStallLabel; }
+
+	/// Clears recorded stall counts, maximum duration, and last stall label.
+	class void resetMetrics() {
+		UIWatchdog._stallCount = 0;
+		UIWatchdog._maxElapsedNanos = 0LL;
+		UIWatchdog._lastStallLabel = "";
+	}
+}

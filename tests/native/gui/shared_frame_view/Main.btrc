@@ -27,7 +27,7 @@ class Visit implements IApplicationWork {
 		if (!FileSystem.writeAtomic(PathTools.join(self.folder, name), endpoint.address(), 0o600)) { throw "Cannot publish test address"; }
 	}
 
-	public void run() {
+	public @ui(blocking) void run() {
 		try {
 			if (!MonotonicClock.before(self.deadline)) { throw "Shared frame test timed out"; }
 			if (self.step == 4 && !self.reconnected && FileSystem.isFile(PathTools.join(self.folder, "reconnect"))) {

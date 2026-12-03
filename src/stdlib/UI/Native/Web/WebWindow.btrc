@@ -344,13 +344,13 @@ class WebWindow implements IWindow {
 	public bool isFocused() { return self._open && self._focused; }
 
 	/// Displays a browser `window.alert` dialog.
-	public void showAlert(string title, string message) {
+	public @blocking(thread_wait) void showAlert(string title, string message) {
 		self.requireOpen();
 		btrcWebDomAlert(title == null ? "" : title, message == null ? "" : message);
 	}
 
 	/// Displays a browser `window.confirm` dialog and maps confirmation to button index 0.
-	public int confirm(string title, string message, Vector<string> buttons) {
+	public @blocking(thread_wait) int confirm(string title, string message, Vector<string> buttons) {
 		self.requireOpen();
 		if (buttons == null || buttons.isEmpty()) { throw "Confirm dialog requires at least one button"; }
 		int accepted = btrcWebDomConfirm(title == null ? "" : title, message == null ? "" : message);

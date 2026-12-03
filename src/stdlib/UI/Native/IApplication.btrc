@@ -84,7 +84,7 @@ class ApplicationPublication {
 /// ```
 interface IApplicationWork {
 	/// Runs the scheduled work on the application's UI executor.
-	void run();
+	@ui void run();
 }
 
 /// The application owns windows and its UI executor. run() enters the native
@@ -183,7 +183,7 @@ interface IApplicationPublisher extends ICallbackRegistration {
 /// Receives published snapshots on the application executor.
 interface IApplicationPublicationHandler {
 	/// Receives an accepted publication on the UI executor.
-	void deliver(ApplicationPublication publication);
+	@ui void deliver(ApplicationPublication publication);
 }
 
 /// Provisional host link. requestTurn is any-thread and coalesced; scheduleTurn

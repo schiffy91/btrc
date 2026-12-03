@@ -1306,7 +1306,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	}
 
 	/// Releases the gallery's native registrations, tile pipeline and GPU resources.
-	public void close() {
+	public @ui(blocking) void close() {
 		var scope = self._scope;
 		if (self._closed) {
 			if (scope != null) { try { scope.pollCompletion(); } catch (string ignored) {} }

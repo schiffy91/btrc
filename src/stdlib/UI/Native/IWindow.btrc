@@ -83,7 +83,7 @@ class WindowState {
 /// the platform's normal editor/command handling. Ownership is scope-bound.
 interface IWindowKeyHandler {
 	/// Handles a keyboard event and reports whether it was consumed.
-	bool key(AppKeyboardEvent event);
+	@ui bool key(AppKeyboardEvent event);
 }
 
 /// A window owns its attached root and descendants. Detach returns the same
@@ -160,13 +160,13 @@ interface IWindow {
 /// Receives display updates when a window moves across screens or display properties change.
 interface IWindowScreenHandler {
 	/// Delivers the updated window state snapshot.
-	void screenChanged(WindowState state);
+	@ui void screenChanged(WindowState state);
 }
 
 /// Receives a fresh snapshot when native window state changes.
 interface IWindowStateHandler {
 	/// Receives a new window state snapshot.
-	void stateChanged(WindowState state);
+	@ui void stateChanged(WindowState state);
 }
 
 /// SAVE attempts are fresh and positive. Stale revisions never authorize close.
@@ -188,5 +188,5 @@ interface IWindowCloseTransaction {
 /// Receives the transaction used to decide or defer a requested close.
 interface IWindowCloseRequestHandler {
 	/// Receives the pending close transaction for an application decision.
-	void closeRequested(IWindowCloseTransaction transaction);
+	@ui void closeRequested(IWindowCloseTransaction transaction);
 }

@@ -12358,6 +12358,11 @@ doc = "Whether the pool can take a request now."
 
 [[members]]
 type = "InlineWorkerPool"
+name = "pollReply"
+doc = "Hands back the answer to the last request without waiting."
+
+[[members]]
+type = "InlineWorkerPool"
 name = "send"
 doc = "Runs the handler on the request, on the calling thread."
 
@@ -24550,6 +24555,61 @@ doc = "Number of data items represented by the full virtual grid."
 type = "UIVirtualGridViewport"
 name = "visibleDataCount"
 doc = "Number of items in the visible data interval."
+
+[[members]]
+type = "UIWatchdog"
+name = "abort"
+doc = "Decrements UI dispatch depth after a callback exits via an exception without masking it."
+
+[[members]]
+type = "UIWatchdog"
+name = "budgetMillis"
+doc = "Returns the configured stall budget in milliseconds, or 0 when disabled."
+
+[[members]]
+type = "UIWatchdog"
+name = "configureFromEnvironment"
+doc = "Reloads `BTRC_UI_WATCHDOG_BUDGET_MS` and `BTRC_UI_WATCHDOG_FAIL` from the process environment."
+
+[[members]]
+type = "UIWatchdog"
+name = "dispatchDepth"
+doc = "Returns the current nested UI callback dispatch depth."
+
+[[members]]
+type = "UIWatchdog"
+name = "enter"
+doc = "Begins timing a UI callback and increments the active UI dispatch depth."
+
+[[members]]
+type = "UIWatchdog"
+name = "lastStallLabel"
+doc = "Returns the label of the most recent callback that exceeded the budget, or empty string."
+
+[[members]]
+type = "UIWatchdog"
+name = "leave"
+doc = "Finishes timing a UI callback, records any budget overrun, and optionally throws."
+
+[[members]]
+type = "UIWatchdog"
+name = "maxStallMillis"
+doc = "Returns the longest observed callback duration in milliseconds since the last reset."
+
+[[members]]
+type = "UIWatchdog"
+name = "resetMetrics"
+doc = "Clears recorded stall counts, maximum duration, and last stall label."
+
+[[members]]
+type = "UIWatchdog"
+name = "setBudgetMillis"
+doc = "Sets the per-callback stall budget in milliseconds and whether stalls throw."
+
+[[members]]
+type = "UIWatchdog"
+name = "stallCount"
+doc = "Returns the number of callbacks that exceeded the configured budget since the last reset."
 
 [[members]]
 type = "USBBytes"

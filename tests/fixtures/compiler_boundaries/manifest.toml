@@ -1162,9 +1162,9 @@ channel = "artifact"
 baseline_path = "baseline/surface.python.ast.artifact.bin"
 baseline_sha256 = "d4391bc21cf3b1fe58345444199e2401d9c6414f2fdff088473a4f2259427a89"
 accepted_path = "accepted/surface.python.ast.artifact.bin"
-accepted_sha256 = "73cca8305743a1e841d86306cecbe0af11ab4cbce3a729eecb6b915d3caf4a57"
-reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
-regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
+accepted_sha256 = "2b33885fde6a0e94557630cfc7ef5b8b5213819c7c667f09bb1fded211a73014"
+reason = "Add @ui, @ui(blocking), and @blocking(...) AST fields (is_ui, ui_blocking, ui_effect on FunctionDecl/MethodDecl and is_ui on MethodSig) with byte-identical Python and self-hosted AST dumps."
+regressions = ["tests/unit/btrc/test_ui_effects_parity.py", "tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "surface.python.ast.status"
@@ -1298,9 +1298,9 @@ channel = "artifact"
 baseline_path = "baseline/surface.btrc.ast.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/surface.btrc.ast.artifact.bin"
-accepted_sha256 = "73cca8305743a1e841d86306cecbe0af11ab4cbce3a729eecb6b915d3caf4a57"
-reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
-regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
+accepted_sha256 = "2b33885fde6a0e94557630cfc7ef5b8b5213819c7c667f09bb1fded211a73014"
+reason = "Add @ui, @ui(blocking), and @blocking(...) AST fields (is_ui, ui_blocking, ui_effect on FunctionDecl/MethodDecl and is_ui on MethodSig) with byte-identical Python and self-hosted AST dumps."
+regressions = ["tests/unit/btrc/test_ui_effects_parity.py", "tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "surface.btrc.ast.status"

@@ -68,5 +68,5 @@ interface ISelect extends IView {
 /// Receives a native selector's option transition.
 interface ISelectionControlEventHandler {
 	/// Receives the candidate and accepted values of a native selection interaction.
-	void selectionEvent(SelectionControlEvent event);
+	@ui void selectionEvent(SelectionControlEvent event);
 }

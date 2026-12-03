@@ -40,5 +40,5 @@ interface IScrollView extends IContainer {
 /// Receives offset changes and visible bounds after native scrolling.
 interface IScrollControlEventHandler {
 	/// Receives the offset and visible rectangle captured for a scroll event.
-	void scrollEvent(ScrollControlEvent event);
+	@ui void scrollEvent(ScrollControlEvent event);
 }

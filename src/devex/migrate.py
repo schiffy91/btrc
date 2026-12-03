@@ -2146,6 +2146,8 @@ _MEMBER_MODIFIERS: frozenset[TokenKind] = frozenset(
         TokenKind.EXTERN,
         TokenKind.AT_GPU,
         TokenKind.AT_REALTIME,
+        TokenKind.AT_UI,
+        TokenKind.AT_BLOCKING,
     }
 )
 _COLLECTION_ELEMENT_ARGUMENT: dict[str, int] = {"Vector": 0, "Array": 0, "List": 0, "Set": 0, "Map": 1}

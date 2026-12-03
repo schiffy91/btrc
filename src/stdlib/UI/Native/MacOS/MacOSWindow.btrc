@@ -634,7 +634,7 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 		self.nativeWindow().setContentMinSize(size);
 	}
 
-	public void showAlert(string title, string message) {
+	public @blocking(thread_wait) void showAlert(string title, string message) {
 		self.nativeWindow();
 		if (self._viewContext != null) { self._viewContext.requireModalAllowed(); }
 		var alert = NSAlert.new();
@@ -645,7 +645,7 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 		alert.runModal();
 	}
 
-	public int confirm(string title, string message, Vector<string> buttons) {
+	public @blocking(thread_wait) int confirm(string title, string message, Vector<string> buttons) {
 		self.nativeWindow();
 		if (self._viewContext != null) { self._viewContext.requireModalAllowed(); }
 		var alert = NSAlert.new();

@@ -125,11 +125,18 @@ def _foreign_names() -> frozenset[str]:
     )
 
 
-# Compute intrinsics the language itself spells the way the shading and C
-# worlds do. `gpu_id()` is resolved by name inside both compilers rather than
-# declared anywhere btrc could read, so it is listed here beside the struct
-# members.
-_LANGUAGE_INTRINSICS = frozenset({"gpu_id"})
+# Compute intrinsics and contextual annotation words the language itself spells
+# in snake_case (`gpu_id()`, `@blocking(...)` effect categories).
+_LANGUAGE_INTRINSICS = frozenset(
+    {
+        "gpu_id",
+        "blocking_io",
+        "gpu_wait",
+        "thread_wait",
+        "heavy_compute",
+        "process_spawn",
+    }
+)
 
 _FSTRING = re.compile(r'f"(?:[^"\\\n]|\\.)*"')
 _INTERPOLATION = re.compile(r"\{[^{}]*\}")

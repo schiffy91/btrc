@@ -19,7 +19,7 @@ from .macros import SourceMacroAnalyzer
 from .ownership import CallableValueSemantics, OwnershipAnalyzer
 from .program import AnalysisSession, AnalyzedProgram, DeclarationIndex
 from .reachability import StdlibReachability
-from .realtime import RealtimeAnalyzer
+from .realtime import RealtimeAnalyzer, UiEffectAnalyzer
 from .statements import StatementAnalyzer
 from .storage import StorageModel
 from .types import NumericLiteralSemantics, TypeIdentity, TypeSystem
@@ -75,6 +75,7 @@ class SemanticAnalyzer:
         )
         flow = ControlFlowAnalyzer(session, types, index)
         realtime = RealtimeAnalyzer(session, index, runtime_helpers)
+        ui_effects = UiEffectAnalyzer(session, index)
         statements = StatementAnalyzer(
             session,
             declarations,
@@ -126,6 +127,7 @@ class SemanticAnalyzer:
         self.macros = macros
         self.generated_symbols = generated_symbols
         self.realtime = realtime
+        self.ui_effects = ui_effects
         self.signature_types = signature_types
         self.hierarchy = hierarchy
 
@@ -162,6 +164,7 @@ class SemanticAnalyzer:
             self.generics.close_generic_instance_graph()
         self.ownership.validate_native_invocations(program)
         realtime_safe_callables = self.realtime.analyze(program)
+        self.ui_effects.analyze(program)
         self.ownership.validate_generic_type_facts()
         self.generated_symbols.validate_program_symbols(program)
         self.ownership.settle_raw_borrow_obligations()

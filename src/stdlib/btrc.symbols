@@ -1,4 +1,4 @@
-btrc-symbols 1 7d400380-3675130-265
+btrc-symbols 1 9747a91d-3682771-266
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -1763,6 +1763,7 @@ UIVirtualGrid	UI/Canvas/Element.btrc
 UIVirtualGridError	UI/Canvas/Element.btrc
 UIVirtualGridErrorCode	UI/Canvas/Element.btrc
 UIVirtualGridViewport	UI/Canvas/Element.btrc
+UIWatchdog	UI/Native/UIWatchdog.btrc
 UI_ALIGN_CENTER	UI/Canvas/Typography.btrc
 UI_ALIGN_END	UI/Canvas/Typography.btrc
 UI_ALIGN_START	UI/Canvas/Typography.btrc

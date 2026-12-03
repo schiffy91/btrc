@@ -71,6 +71,9 @@ class FunctionDecl:
     body: Optional[Block] = None
     gpu: Optional[GpuStage] = None
     is_realtime: bool = False
+    is_ui: bool = False
+    ui_blocking: bool = False
+    ui_effect: str = ""
     keep_return: bool = False
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
@@ -228,6 +231,9 @@ class MethodDecl:
     body: Optional[Block] = None
     gpu: Optional[GpuStage] = None
     is_realtime: bool = False
+    is_ui: bool = False
+    ui_blocking: bool = False
+    ui_effect: str = ""
     is_abstract: bool = False
     is_override: bool = False
     keep_return: bool = False
@@ -258,6 +264,7 @@ class MethodSig:
     return_type: TypeExpr
     name: str = ""
     params: list[Param] = _dc_field(default_factory=list)
+    is_ui: bool = False
     keep_return: bool = False
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)

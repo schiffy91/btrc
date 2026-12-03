@@ -113,6 +113,12 @@ GPU_WORKGROUP_EXTENTS = "'@gpu compute' workgroup must have one to three positiv
 FIELD_ANNOTATION_PLACEMENT = "'{}' is only allowed on a struct field"
 SPECIALIZE_PLACEMENT = "'@specialize' is only allowed on a scalar or enum parameter of a GPU entry point"
 VERTEX_INPUT_PLACEMENT = "'@vertex_input' is only allowed on a parameter of a '@gpu vertex' function"
+UI_CLAUSE_ERROR = "'@ui' only accepts '(blocking)'"
+UI_INTERFACE_BLOCKING = "'@ui(blocking)' is not allowed on interface method signatures; write '@ui'"
+BLOCKING_CATEGORIES = frozenset({"blocking_io", "gpu_wait", "thread_wait", "heavy_compute", "process_spawn"})
+BLOCKING_CATEGORY_ERROR = (
+    "'@blocking' requires one of: blocking_io, gpu_wait, thread_wait, heavy_compute, process_spawn"
+)
 UNNAMED_PARAMETER = "Parameter name required: only a function prototype without a body may omit it"
 UNNAMED_KEEP_PARAMETER = "A 'keep' parameter requires a name"
 UNNAMED_DEFAULT_PARAMETER = "An unnamed parameter cannot have a default value"
@@ -1314,6 +1320,48 @@ class Parser:
             if not param.name:
                 raise ParseError(UNNAMED_PARAMETER, param.line, param.col)
 
+    def _lparen_has_top_level_comma(self) -> bool:
+        """Whether the `(` at self.pos contains a top-level `,` before its matching `)` (a tuple type)."""
+        if not self._check(TokenKind.LPAREN):
+            return False
+        depth = 0
+        offset = 0
+        while True:
+            tok = self._peek(offset)
+            if tok.type == TokenKind.EOF:
+                return False
+            if tok.type == TokenKind.LPAREN:
+                depth += 1
+            elif tok.type == TokenKind.RPAREN:
+                depth -= 1
+                if depth == 0:
+                    return False
+            elif tok.type == TokenKind.COMMA and depth == 1:
+                return True
+            offset += 1
+
+    def _parse_ui_annotation(self) -> tuple[bool, bool, str]:
+        """Parse optional `@ui`, `@ui(blocking)`, or `@blocking(category)`."""
+        if self._match(TokenKind.AT_UI):
+            if self._check(TokenKind.LPAREN) and not self._lparen_has_top_level_comma():
+                self._advance()
+                arg = self._peek()
+                if arg.type == TokenKind.IDENT and arg.value == "blocking" and self._peek(1).type == TokenKind.RPAREN:
+                    self._advance()
+                    self._advance()
+                    return True, True, ""
+                raise ParseError(UI_CLAUSE_ERROR, arg.line, arg.col)
+            return True, False, ""
+        if self._match(TokenKind.AT_BLOCKING):
+            self._expect(TokenKind.LPAREN, "'(' after @blocking")
+            cat = self._peek()
+            if cat.type != TokenKind.IDENT or cat.value not in BLOCKING_CATEGORIES:
+                raise ParseError(BLOCKING_CATEGORY_ERROR, cat.line, cat.col)
+            self._advance()
+            self._expect(TokenKind.RPAREN, "')' after @blocking category")
+            return False, False, cat.value
+        return False, False, ""
+
     def _parse_top_level_items(self) -> list:
         """Parse one top-level item; a declaration contributes one node per declarator."""
         tok = self._peek()
@@ -1334,17 +1382,24 @@ class Parser:
             tok = self._peek()
         if is_gpu and is_realtime:
             raise self._error("@gpu and @realtime cannot be combined")
+        is_ui, ui_blocking, ui_effect = self._parse_ui_annotation()
+        tok = self._peek()
+        if is_gpu and (is_ui or ui_effect):
+            raise self._error("@gpu cannot be combined with @ui or @blocking")
+        if is_realtime and (ui_blocking or ui_effect):
+            raise self._error("@realtime cannot be combined with @ui(blocking) or @blocking")
         if tok.type == TokenKind.KEEP:
             keep_return = True
             self._advance()
             tok = self._peek()
 
-        if tok.type == TokenKind.INTERFACE and not is_gpu and not is_realtime and not keep_return:
+        no_fn_ann = not is_gpu and not is_realtime and not is_ui and not ui_effect and not keep_return
+        if tok.type == TokenKind.INTERFACE and no_fn_ann:
             return [self._parse_interface_decl()]
-        if tok.type == TokenKind.ABSTRACT and not is_gpu and not is_realtime and not keep_return:
+        if tok.type == TokenKind.ABSTRACT and no_fn_ann:
             if self._peek(1).type == TokenKind.CLASS:
                 return [self._parse_class_decl(is_abstract=True)]
-        if tok.type == TokenKind.CLASS and not is_gpu and not is_realtime and not keep_return:
+        if tok.type == TokenKind.CLASS and no_fn_ann:
             if self._peek(1).type == TokenKind.IDENT:
                 after = self._peek(2)
                 if after.type in (
@@ -1354,14 +1409,14 @@ class Parser:
                     TokenKind.IMPLEMENTS,
                 ):
                     return [self._parse_class_decl()]
-        if tok.type in (TokenKind.STRUCT, TokenKind.UNION) and not is_gpu and not is_realtime and not keep_return:
+        if tok.type in (TokenKind.STRUCT, TokenKind.UNION) and no_fn_ann:
             next_tok = self._peek(1)
             if next_tok.type == TokenKind.IDENT:
                 if self._peek(2).type in (TokenKind.LBRACE, TokenKind.SEMICOLON):
                     return self._parse_struct_decls()
             elif next_tok.type == TokenKind.LBRACE:
                 return self._parse_struct_decls()
-        if tok.type == TokenKind.ENUM and not is_gpu and not is_realtime and not keep_return:
+        if tok.type == TokenKind.ENUM and no_fn_ann:
             if self._peek(1).type == TokenKind.CLASS:
                 return [self._parse_rich_enum_decl()]
             if self._peek(1).type != TokenKind.IDENT or self._peek(2).type in (
@@ -1369,10 +1424,17 @@ class Parser:
                 TokenKind.SEMICOLON,
             ):
                 return [self._parse_enum_decl()]
-        if tok.type == TokenKind.TYPEDEF and not is_gpu and not is_realtime and not keep_return:
+        if tok.type == TokenKind.TYPEDEF and no_fn_ann:
             return self._parse_typedef_decls()
         if self._is_type_start(tok):
-            return self._parse_function_or_var_decl(gpu, is_realtime=is_realtime, keep_return=keep_return)
+            return self._parse_function_or_var_decl(
+                gpu,
+                is_realtime=is_realtime,
+                is_ui=is_ui,
+                ui_blocking=ui_blocking,
+                ui_effect=ui_effect,
+                keep_return=keep_return,
+            )
         raise self._error(f"Unexpected token '{tok.value}' at top level")
 
     def _parse_preprocessor(self) -> PreprocessorDirective:
@@ -1702,6 +1764,11 @@ class Parser:
         methods = []
         while not self._check(TokenKind.RBRACE) and not self._at_end():
             doc = self._doc_before()
+            sig_ui = False
+            if self._match(TokenKind.AT_UI):
+                if self._check(TokenKind.LPAREN) and not self._lparen_has_top_level_comma():
+                    raise ParseError(UI_INTERFACE_BLOCKING, self._peek().line, self._peek().col)
+                sig_ui = True
             keep_return = bool(self._match(TokenKind.KEEP))
             return_type = self._parse_type_expr()
             method_name = self._expect(TokenKind.IDENT, "method name")
@@ -1714,6 +1781,7 @@ class Parser:
                     return_type=return_type,
                     name=method_name.value,
                     params=params,
+                    is_ui=sig_ui,
                     keep_return=keep_return,
                     line=return_type.line,
                     col=return_type.col,
@@ -1819,6 +1887,11 @@ class Parser:
         is_realtime = bool(self._match(TokenKind.AT_REALTIME))
         if is_gpu and is_realtime:
             raise self._error("@gpu and @realtime cannot be combined")
+        is_ui, ui_blocking, ui_effect = self._parse_ui_annotation()
+        if is_gpu and (is_ui or ui_effect):
+            raise self._error("@gpu cannot be combined with @ui or @blocking")
+        if is_realtime and (ui_blocking or ui_effect):
+            raise self._error("@realtime cannot be combined with @ui(blocking) or @blocking")
         keep_return = bool(self._match(TokenKind.KEEP))
         type_expr = self._parse_type_expr()
 
@@ -1827,6 +1900,8 @@ class Parser:
                 raise self._error("override can only be applied to non-constructor methods")
             if is_realtime:
                 raise self._error("@realtime cannot be applied to fields or properties")
+            if is_ui or ui_effect:
+                raise self._error(f"{'@ui' if is_ui else '@blocking'} cannot be applied to fields or properties")
             specifier = self._declarator_specifier(type_expr)
             name_tok, type_expr = self._parse_function_pointer_declarator(type_expr, name=True)
             assert name_tok is not None
@@ -1848,6 +1923,9 @@ class Parser:
                     is_constructor=True,
                     is_abstract=is_abstract_method,
                     keep_return=keep_return,
+                    is_ui=is_ui,
+                    ui_blocking=ui_blocking,
+                    ui_effect=ui_effect,
                 )
             ]
 
@@ -1868,12 +1946,17 @@ class Parser:
                     is_abstract=is_abstract_method,
                     is_override=is_override,
                     keep_return=keep_return,
+                    is_ui=is_ui,
+                    ui_blocking=ui_blocking,
+                    ui_effect=ui_effect,
                 )
             ]
         if is_override:
             raise self._error("override can only be applied to non-constructor methods")
         if is_realtime:
             raise self._error("@realtime cannot be applied to fields or properties")
+        if is_ui or ui_effect:
+            raise self._error(f"{'@ui' if is_ui else '@blocking'} cannot be applied to fields or properties")
         specifier = self._declarator_specifier(type_expr)
         self._parse_declarator_array_suffix(type_expr)
         if self._check(TokenKind.LBRACE) and self._is_property_start():
@@ -1925,6 +2008,9 @@ class Parser:
         keep_return: bool = False,
         is_constructor: bool = False,
         is_override: bool = False,
+        is_ui: bool = False,
+        ui_blocking: bool = False,
+        ui_effect: str = "",
     ) -> MethodDecl:
         generic_params, generic_value_params = self._parse_generic_param_list()
         self._expect(TokenKind.LPAREN)
@@ -1947,6 +2033,9 @@ class Parser:
             body=body,
             gpu=gpu,
             is_realtime=is_realtime,
+            is_ui=is_ui,
+            ui_blocking=ui_blocking,
+            ui_effect=ui_effect,
             is_abstract=is_abstract,
             is_override=is_override,
             keep_return=keep_return,
@@ -2117,15 +2206,22 @@ class Parser:
     # ---- Function or variable declaration ----
 
     def _parse_function_or_var_decl(
-        self, gpu: GpuStage | None = None, *, is_realtime: bool = False, keep_return: bool = False
+        self,
+        gpu: GpuStage | None = None,
+        *,
+        is_realtime: bool = False,
+        is_ui: bool = False,
+        ui_blocking: bool = False,
+        ui_effect: str = "",
+        keep_return: bool = False,
     ) -> list:
         """Disambiguate function vs variables at top level."""
         start = self._peek()
         is_gpu = gpu is not None
 
         if self._check(TokenKind.VAR):
-            if is_gpu or is_realtime:
-                annotation = "@gpu" if is_gpu else "@realtime"
+            if is_gpu or is_realtime or is_ui or ui_effect:
+                annotation = "@gpu" if is_gpu else ("@realtime" if is_realtime else ("@ui" if is_ui else "@blocking"))
                 raise self._error(f"{annotation} cannot be applied to variables")
             self._advance()
             name_tok = self._expect(TokenKind.IDENT, "variable name")
@@ -2168,6 +2264,9 @@ class Parser:
                         body=None,
                         gpu=gpu,
                         is_realtime=is_realtime,
+                        is_ui=is_ui,
+                        ui_blocking=ui_blocking,
+                        ui_effect=ui_effect,
                         keep_return=keep_return,
                         line=start.line,
                         col=start.col,
@@ -2186,6 +2285,9 @@ class Parser:
                     body=body,
                     gpu=gpu,
                     is_realtime=is_realtime,
+                    is_ui=is_ui,
+                    ui_blocking=ui_blocking,
+                    ui_effect=ui_effect,
                     keep_return=keep_return,
                     line=start.line,
                     col=start.col,
@@ -2193,8 +2295,8 @@ class Parser:
                     name_col=name_tok.col,
                 )
             ]
-        if is_gpu or is_realtime:
-            annotation = "@gpu" if is_gpu else "@realtime"
+        if is_gpu or is_realtime or is_ui or ui_effect:
+            annotation = "@gpu" if is_gpu else ("@realtime" if is_realtime else ("@ui" if is_ui else "@blocking"))
             raise self._error(f"{annotation} cannot be applied to variables")
         declarators = self._parse_declarators(type_expr, name_tok, start, specifier=specifier)
         self._expect(TokenKind.SEMICOLON)

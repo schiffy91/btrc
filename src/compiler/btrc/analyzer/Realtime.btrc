@@ -1477,3 +1477,736 @@ class RealtimeAnalyzer {
 		FeDiagnosticSources.fail(f"@realtime callable '{root.label}' reaches forbidden {witness.category} operation '{witness.operation}' via {path}", witness.line, witness.col);
 	}
 }
+
+/// Transitive UI-thread effect proof for `@ui` roots and interface callbacks.
+class UiEffectAnalyzer {
+	private Node program;
+	private Analyzed analyzed;
+	private ExpressionTypeResolver expressionTypes;
+	private Map<string, RealtimeCallable> callables;
+	private Vector<string> order;
+	private Map<string, string> declarationKeys;
+	private Map<string, string> propertyKeys;
+	private Map<string, bool> uiRoots;
+	private Map<string, bool> interfaceUiMethods;
+	private Map<string, Vector<string>> interfaceImplementors;
+	private Map<string, Vector<string>> overrideImplementors;
+	private string currentOwner;
+
+	public UiEffectAnalyzer(Node program, Analyzed analyzed, ExpressionTypeResolver expressionTypes) {
+		self.program = program;
+		self.analyzed = analyzed;
+		self.expressionTypes = expressionTypes;
+		self.callables = {};
+		self.order = [];
+		self.declarationKeys = {};
+		self.propertyKeys = {};
+		self.uiRoots = {};
+		self.interfaceUiMethods = {};
+		self.interfaceImplementors = {};
+		self.overrideImplementors = {};
+		self.currentOwner = "";
+	}
+
+	public void validate() {
+		self.collectInterfaceUiMethods();
+		if (!self.hasUiRoot()) { return; }
+		self.indexCallables();
+		self.indexDispatchTables();
+		int index = 0;
+		while (index < self.order.length) {
+			self.scanCallable(self.callables.get(self.order.get(index)));
+			index = index + 1;
+		}
+		Map<string, bool> unsafe = self.unsafeFixedPoint();
+		index = 0;
+		while (index < self.order.length) {
+			string key = self.order.get(index);
+			if (self.uiRoots.has(key) && unsafe.has(key)) {
+				RealtimeCallable root = self.callables.get(key);
+				Map<string, bool> visiting = {};
+				RealtimeWitness? witness = self.firstWitness(key, unsafe, visiting);
+				if (witness != null) {
+					self.fail(root, witness);
+				}
+			}
+			index = index + 1;
+		}
+	}
+
+	private void collectInterfaceUiMethods() {
+		Vector<string> names = self.analyzed.interfaceTable.keys();
+		int idx = 0;
+		while (idx < names.length) {
+			string ifaceName = names.get(idx);
+			Map<string, bool> visited = {};
+			string cur = ifaceName;
+			while (!cur.isEmpty() && !visited.has(cur) && self.analyzed.interfaceTable.has(cur)) {
+				visited.put(cur, true);
+				Node decl = self.analyzed.interfaceTable.get(cur);
+				int m = 0;
+				while (m < decl.methods().length) {
+					Node sig = decl.methods().get(m);
+					if (sig.isUi) {
+						self.interfaceUiMethods.put(ifaceName + "." + sig.name, true);
+					}
+					m = m + 1;
+				}
+				cur = decl.parent ?? "";
+			}
+			idx = idx + 1;
+		}
+	}
+
+	private Vector<string> classInterfaces(string className) {
+		Vector<string> result = [];
+		Map<string, bool> seenClasses = {};
+		Map<string, bool> seenIfaces = {};
+		string cur = className;
+		while (!cur.isEmpty() && !seenClasses.has(cur) && self.analyzed.classTable.has(cur)) {
+			seenClasses.put(cur, true);
+			Node decl = self.analyzed.classTable.get(cur);
+			int i = 0;
+			while (i < decl.interfaces().length) {
+				Vector<string> stack = [decl.interfaces().get(i)];
+				while (stack.length > 0) {
+					string iname = stack.pop();
+					if (iname.isEmpty() || seenIfaces.has(iname)) { continue; }
+					seenIfaces.put(iname, true);
+					result.push(iname);
+					if (self.analyzed.interfaceTable.has(iname)) {
+						string iparent = self.analyzed.interfaceTable.get(iname).parent ?? "";
+						if (!iparent.isEmpty()) { stack.push(iparent); }
+					}
+				}
+				i = i + 1;
+			}
+			cur = decl.parent ?? "";
+		}
+		return result;
+	}
+
+	private bool classMethodIsUiRoot(string className, Node member) {
+		if (member.uiBlocking) { return false; }
+		if (member.isUi) { return true; }
+		if (member.isConstructor || member.access == "class") { return false; }
+		Vector<string> ifaces = self.classInterfaces(className);
+		int i = 0;
+		while (i < ifaces.length) {
+			if (self.interfaceUiMethods.has(ifaces.get(i) + "." + member.name)) { return true; }
+			i = i + 1;
+		}
+		if (!self.analyzed.classTable.has(className)) { return false; }
+		Map<string, bool> seen = {};
+		seen.put(className, true);
+		string cur = self.analyzed.classTable.get(className).parent ?? "";
+		while (!cur.isEmpty() && !seen.has(cur) && self.analyzed.classTable.has(cur)) {
+			seen.put(cur, true);
+			Node? pmethod = self.analyzed.classMethod(cur, member.name);
+			if (pmethod != null && pmethod.isUi && !pmethod.uiBlocking) { return true; }
+			cur = self.analyzed.classTable.get(cur).parent ?? "";
+		}
+		return false;
+	}
+
+	private bool hasUiRoot() {
+		int index = 0;
+		while (index < self.program.declarations().length) {
+			Node declaration = self.program.declarations().get(index);
+			if (declaration.kind == NK_FUNCTION_DECL) {
+				if (self.analyzed.bodyReached(declaration.bodyNode) && declaration.isUi && !declaration.uiBlocking) {
+					return true;
+				}
+			} else if (declaration.kind == NK_CLASS_DECL) {
+				int m = 0;
+				while (m < declaration.members().length) {
+					Node item = declaration.members().get(m);
+					if (item.kind == NK_METHOD_DECL && self.analyzed.bodyReached(item.bodyNode) && self.classMethodIsUiRoot(declaration.name, item)) {
+						return true;
+					}
+					m = m + 1;
+				}
+			}
+			index = index + 1;
+		}
+		return false;
+	}
+
+	private void indexCallables() {
+		int index = 0;
+		while (index < self.program.declarations().length) {
+			Node declaration = self.program.declarations().get(index);
+			if (declaration.kind == NK_FUNCTION_DECL) {
+				string key = "function:" + declaration.name;
+				self.addCallable(key, declaration.name, declaration, declaration.bodyNode, "");
+				if (self.callables.has(key) && declaration.isUi && !declaration.uiBlocking) {
+					self.uiRoots.put(key, true);
+				}
+			} else if (declaration.kind == NK_CLASS_DECL) {
+				int m = 0;
+				while (m < declaration.members().length) {
+					Node item = declaration.members().get(m);
+					if (item.kind == NK_METHOD_DECL) {
+						string label = declaration.name + "." + item.name;
+						string key = "method:" + label;
+						self.addCallable(key, label, item, item.bodyNode, declaration.name);
+						if (self.callables.has(key) && self.classMethodIsUiRoot(declaration.name, item)) {
+							self.uiRoots.put(key, true);
+						}
+					} else if (item.kind == NK_PROPERTY_DECL) {
+						if (item.hasGetter && self.analyzed.bodyReached(item.getterBody)) {
+							string gkey = "property:" + declaration.name + "." + item.name + ":get";
+							self.propertyKeys.put(AstIdentity.key(item) + ":get", gkey);
+							self.addCallable(gkey, declaration.name + "." + item.name + ".get", item, item.getterBody, declaration.name);
+						}
+						if (item.hasSetter && self.analyzed.bodyReached(item.setterBody)) {
+							string skey = "property:" + declaration.name + "." + item.name + ":set";
+							self.propertyKeys.put(AstIdentity.key(item) + ":set", skey);
+							self.addCallable(skey, declaration.name + "." + item.name + ".set", item, item.setterBody, declaration.name);
+						}
+					}
+					m = m + 1;
+				}
+			}
+			index = index + 1;
+		}
+	}
+
+	private void addCallable(string key, string label, Node declaration, Node? body, string owner) {
+		if (!self.analyzed.bodyReached(body)) { return; }
+		RealtimeCallable callable = RealtimeCallable(key, label, declaration);
+		callable.body = body;
+		callable.variables.merge(self.analyzed.globalVarTypes);
+		if (owner != "") {
+			Node selfType = Node();
+			selfType.kind = NK_TYPE_EXPR;
+			selfType.base = owner;
+			callable.variables.put("self", selfType);
+		}
+		int index = 0;
+		while (index < declaration.params().length) {
+			Node parameter = declaration.params().get(index);
+			callable.variables.put(parameter.name, parameter.type);
+			callable.localNames.put(parameter.name, true);
+			index = index + 1;
+		}
+		if (key.endsWith(":set")) {
+			callable.variables.put("value", declaration.type);
+			callable.localNames.put("value", true);
+		}
+		self.collectLocals(body, callable);
+		self.callables.put(key, callable);
+		self.order.push(key);
+		self.declarationKeys.put(AstIdentity.key(declaration), key);
+	}
+
+	private void indexDispatchTables() {
+		int index = 0;
+		while (index < self.program.declarations().length) {
+			Node declaration = self.program.declarations().get(index);
+			if (declaration.kind != NK_CLASS_DECL || declaration.isAbstract) {
+				index = index + 1;
+				continue;
+			}
+			string className = declaration.name;
+			Vector<string> ifaces = self.classInterfaces(className);
+			int i = 0;
+			while (i < ifaces.length) {
+				string iface = ifaces.get(i);
+				Map<string, bool> seenIfaces = {};
+				string curIface = iface;
+				while (!curIface.isEmpty() && !seenIfaces.has(curIface) && self.analyzed.interfaceTable.has(curIface)) {
+					seenIfaces.put(curIface, true);
+					Node idecl = self.analyzed.interfaceTable.get(curIface);
+					int m = 0;
+					while (m < idecl.methods().length) {
+						string mname = idecl.methods().get(m).name;
+						Node? impl = self.analyzed.classMethod(className, mname);
+						if (impl != null) {
+							string dkey = AstIdentity.key(impl);
+							if (self.declarationKeys.has(dkey)) {
+								string target = self.declarationKeys.get(dkey);
+								string mapKey = iface + "." + mname;
+								if (!self.interfaceImplementors.has(mapKey)) { self.interfaceImplementors.put(mapKey, []); }
+								Vector<string> bucket = self.interfaceImplementors.get(mapKey);
+								if (!bucket.contains(target)) { bucket.push(target); }
+							}
+						}
+						m = m + 1;
+					}
+					curIface = idecl.parent ?? "";
+				}
+				i = i + 1;
+			}
+			int mIdx = 0;
+			while (mIdx < declaration.members().length) {
+				Node member = declaration.members().get(mIdx);
+				if (member.kind == NK_METHOD_DECL && !member.isConstructor && member.access != "class") {
+					string dkey = AstIdentity.key(member);
+					if (self.declarationKeys.has(dkey)) {
+						string target = self.declarationKeys.get(dkey);
+						Map<string, bool> seen = {};
+						seen.put(className, true);
+						string cur = declaration.parent ?? "";
+						while (!cur.isEmpty() && !seen.has(cur) && self.analyzed.classTable.has(cur)) {
+							seen.put(cur, true);
+							if (self.analyzed.classMethod(cur, member.name) != null) {
+								string mapKey = cur + "." + member.name;
+								if (!self.overrideImplementors.has(mapKey)) { self.overrideImplementors.put(mapKey, []); }
+								Vector<string> bucket = self.overrideImplementors.get(mapKey);
+								if (!bucket.contains(target)) { bucket.push(target); }
+							}
+							cur = self.analyzed.classTable.get(cur).parent ?? "";
+						}
+					}
+				}
+				mIdx = mIdx + 1;
+			}
+			index = index + 1;
+		}
+	}
+
+	private void scanCallable(RealtimeCallable callable) {
+		Node declaration = callable.declaration;
+		if (declaration.uiBlocking) { return; }
+		if (!declaration.uiEffect.isEmpty()) {
+			self.effect(callable, declaration.uiEffect, callable.label + "()", declaration);
+			return;
+		}
+		if (callable.body == null) { return; }
+		if (callable.key.startsWith("method:") || callable.key.startsWith("property:")) {
+			int dot = callable.label.indexOf(".");
+			self.currentOwner = dot > 0 ? callable.label.substring(0, dot) : "";
+		} else {
+			self.currentOwner = "";
+		}
+		self.visit(callable.body, callable);
+		self.currentOwner = "";
+	}
+
+	private void collectLocals(Node? node, RealtimeCallable callable) {
+		if (node == null || node.kind == NK_TYPE_EXPR) { return; }
+		if (node.kind == NK_VAR_DECL_STMT) {
+			callable.localNames.put(node.name, true);
+		}
+		self.walkChildren(node, callable, true);
+	}
+
+	private void visit(Node? node, RealtimeCallable callable) {
+		if (node == null || node.kind == NK_TYPE_EXPR) { return; }
+		if (node.kind == NK_BLOCK || node.kind == NK_CASE_CLAUSE) {
+			callable.openScope();
+			self.walkChildren(node, callable, false);
+			callable.closeScope();
+			return;
+		}
+		if (node.kind == NK_LAMBDA_EXPR) {
+			/* Lambdas passed to async executors are not executed synchronously here. */
+			return;
+		}
+		if (node.kind == NK_PARALLEL_FOR_STMT) {
+			self.effect(callable, "thread_wait", "parallel for", node);
+			self.visit(node.iterable, callable);
+			callable.openScope();
+			callable.bindLocal(node.varName, null);
+			self.visit(node.bodyNode, callable);
+			callable.closeScope();
+			return;
+		}
+		if (node.kind == NK_TRY_CATCH_STMT) {
+			self.visit(node.tryBlock, callable);
+			callable.openScope();
+			callable.bindLocal(node.catchVar, node.catchType);
+			self.visit(node.catchBlock, callable);
+			callable.closeScope();
+			self.visit(node.finallyBlock, callable);
+			return;
+		}
+		if (node.kind == NK_C_FOR_STMT) {
+			callable.openScope();
+			self.visit(node.init, callable);
+			self.visit(node.condition, callable);
+			self.visit(node.update, callable);
+			self.visit(node.bodyNode, callable);
+			callable.closeScope();
+			return;
+		}
+		if (node.kind == NK_FOR_IN_STMT) {
+			self.visit(node.iterable, callable);
+			callable.openScope();
+			callable.bindLocal(node.varName, null);
+			callable.bindLocal(node.varName2, null);
+			self.visit(node.bodyNode, callable);
+			callable.closeScope();
+			return;
+		}
+		if (node.kind == NK_VAR_DECL_STMT) {
+			self.visit(node.initializer, callable);
+			Node? declaredType = node.type;
+			if (declaredType == null && node.initializer != null) {
+				declaredType = self.expressionTypes.infer(node.initializer, callable.variables);
+			}
+			callable.bindLocal(node.name, declaredType);
+			return;
+		}
+		if (node.kind == NK_CALL_EXPR) {
+			self.callEvent(node, callable);
+			self.visitCallee(node.callee, callable);
+			int arg = 0;
+			while (arg < node.args().length) {
+				self.visit(node.args().get(arg), callable);
+				arg = arg + 1;
+			}
+			return;
+		}
+		if (node.kind == NK_NEW_EXPR) {
+			string ctorKey = "method:" + node.type.base + "." + node.type.base;
+			if (self.callables.has(ctorKey)) {
+				self.edge(callable, ctorKey, node);
+			}
+			int arg = 0;
+			while (arg < node.args().length) {
+				self.visit(node.args().get(arg), callable);
+				arg = arg + 1;
+			}
+			return;
+		}
+		if (node.kind == NK_ASSIGN_EXPR) {
+			if (node.target.kind == NK_FIELD_ACCESS_EXPR) {
+				self.propertyEvent(node.target, "set", callable);
+				self.visit(node.target.obj, callable);
+			} else {
+				self.visit(node.target, callable);
+			}
+			self.visit(node.valueNode, callable);
+			return;
+		}
+		if (node.kind == NK_FIELD_ACCESS_EXPR) {
+			self.propertyEvent(node, "get", callable);
+			self.visit(node.obj, callable);
+			return;
+		}
+		self.walkChildren(node, callable, false);
+	}
+
+	private void visitCallee(Node callee, RealtimeCallable callable) {
+		if (callee.kind == NK_FIELD_ACCESS_EXPR) {
+			self.visit(callee.obj, callable);
+		} else if (callee.kind != NK_IDENTIFIER) {
+			self.visit(callee, callable);
+		}
+	}
+
+	private void callEvent(Node call, RealtimeCallable callable) {
+		Node callee = call.callee;
+		if (callee.kind == NK_IDENTIFIER) {
+			string name = callee.name;
+			if (callable.localNames.has(name) || self.analyzed.globalVarTypes.has(name)) { return; }
+			if (self.analyzed.gpuValueCallKeys.has(AstIdentity.key(call))) { return; }
+			if (self.analyzed.funcTable.has(name) && !self.analyzed.hostedCallKeys.has(AstIdentity.key(call))) {
+				Node decl = self.analyzed.funcTable.get(name);
+				string dkey = AstIdentity.key(decl);
+				if (self.declarationKeys.has(dkey)) {
+					self.edge(callable, self.declarationKeys.get(dkey), call);
+					return;
+				}
+				self.externalCall(name, call, callable);
+				return;
+			}
+			if (self.analyzed.isClass(name)) {
+				string ctorKey = "method:" + name + "." + name;
+				if (self.callables.has(ctorKey)) {
+					self.edge(callable, ctorKey, call);
+				}
+				return;
+			}
+			self.externalCall(name, call, callable);
+			return;
+		}
+		if (callee.kind == NK_FIELD_ACCESS_EXPR) {
+			if (callee.obj.kind == NK_SUPER_EXPR) {
+				if (!self.currentOwner.isEmpty() && self.analyzed.classTable.has(self.currentOwner)) {
+					string parentName = self.analyzed.classTable.get(self.currentOwner).parent ?? "";
+					if (!parentName.isEmpty()) {
+						Node? decl = self.analyzed.classMethod(parentName, callee.field);
+						if (decl != null) { self.sourceCall(decl, call, callable); }
+					}
+				}
+				return;
+			}
+			if (callee.obj.kind == NK_IDENTIFIER && (self.analyzed.isClass(callee.obj.name) || self.analyzed.isGenericClass(callee.obj.name))) {
+				string owner = callee.obj.name;
+				Node? decl = self.analyzed.isGenericClass(owner) ? self.analyzed.genericClassMethod(owner, callee.field) : self.analyzed.classMethod(owner, callee.field);
+				if (decl != null) { self.sourceCall(decl, call, callable); }
+				return;
+			}
+			Node? receiver = self.expressionTypes.infer(callee.obj, callable.variables);
+			if (receiver == null) { return; }
+			if (receiver.base == "Mutex") {
+				if (callee.field == "lock") {
+					self.effect(callable, "thread_wait", "Mutex.lock()", call);
+				}
+				return;
+			}
+			if (self.analyzed.isInterface(receiver.base)) {
+				string mapKey = receiver.base + "." + callee.field;
+				if (self.interfaceUiMethods.has(mapKey)) { return; }
+				if (self.interfaceImplementors.has(mapKey)) {
+					Vector<string> impls = self.interfaceImplementors.get(mapKey);
+					int i = 0;
+					while (i < impls.length) {
+						self.edge(callable, impls.get(i), call);
+						i = i + 1;
+					}
+				}
+				return;
+			}
+			if (self.analyzed.isClass(receiver.base) || self.analyzed.isGenericClass(receiver.base)) {
+				Node? decl = self.analyzed.isGenericClass(receiver.base) ? self.analyzed.genericClassMethod(receiver.base, callee.field) : self.analyzed.classMethod(receiver.base, callee.field);
+				if (decl != null) { self.sourceCall(decl, call, callable); }
+				string mapKey = receiver.base + "." + callee.field;
+				if (self.overrideImplementors.has(mapKey)) {
+					Vector<string> overrides = self.overrideImplementors.get(mapKey);
+					int i = 0;
+					while (i < overrides.length) {
+						self.edge(callable, overrides.get(i), call);
+						i = i + 1;
+					}
+				}
+			}
+		}
+	}
+
+	private void sourceCall(Node declaration, Node call, RealtimeCallable callable) {
+		string dkey = AstIdentity.key(declaration);
+		if (self.declarationKeys.has(dkey)) {
+			self.edge(callable, self.declarationKeys.get(dkey), call);
+		}
+	}
+
+	private void propertyEvent(Node access, string kind, RealtimeCallable callable) {
+		string owner = "";
+		if (access.obj.kind == NK_IDENTIFIER && (self.analyzed.isClass(access.obj.name) || self.analyzed.isGenericClass(access.obj.name))) {
+			owner = access.obj.name;
+		} else {
+			Node? receiver = self.expressionTypes.infer(access.obj, callable.variables);
+			if (receiver != null && (self.analyzed.isClass(receiver.base) || self.analyzed.isGenericClass(receiver.base))) {
+				owner = receiver.base;
+			}
+		}
+		if (owner == "") { return; }
+		Node? member = self.analyzed.classMember(owner, access.field);
+		if (member == null || member.kind != NK_PROPERTY_DECL) { return; }
+		string pkey = AstIdentity.key(member) + ":" + kind;
+		if (self.propertyKeys.has(pkey)) {
+			string target = self.propertyKeys.get(pkey);
+			if (self.callables.has(target)) {
+				self.edge(callable, target, access);
+			}
+		}
+	}
+
+	private class string externalUiCategory(string name) {
+		if (name == "open" || name == "openat" || name == "read" || name == "write" || name == "pread" || name == "pwrite" || name == "fsync" || name == "fdatasync" || name == "stat" || name == "lstat" || name == "fstat" || name == "readdir" || name == "opendir" || name == "fopen" || name == "fread" || name == "fwrite" || name == "fflush" || name == "connect" || name == "accept" || name == "recv" || name == "recvfrom" || name == "recvmsg" || name == "send" || name == "sendto" || name == "sendmsg" || name == "getaddrinfo" || name == "__btrc_fopen_utf8" || name == "__btrc_posix_dir_open" || name == "__btrc_posix_flock" || name == "__btrc_win_fs_open_path" || name == "__btrc_win_fs_open_at" || name == "__btrc_win_fs_read_at" || name == "__btrc_win_fs_flush" || name == "__btrc_win_fs_lock") {
+			return "blocking_io";
+		}
+		if (name == "btrc_gpu_fence_wait" || name == "btrc_gpu_device_wait_idle") {
+			return "gpu_wait";
+		}
+		if (name == "sleep" || name == "usleep" || name == "nanosleep" || name == "pthread_join" || name == "thrd_join" || name == "pthread_cond_wait" || name == "pthread_cond_timedwait" || name == "pthread_mutex_lock" || name == "sem_wait" || name == "Sleep" || name == "WaitForSingleObject" || name == "WaitForMultipleObjects") {
+			return "thread_wait";
+		}
+		if (name == "fork" || name == "vfork" || name == "forkpty" || name == "execv" || name == "execve" || name == "execvp" || name == "posix_spawn" || name == "posix_spawnp" || name == "wait" || name == "waitpid" || name == "wait4" || name == "system" || name == "popen" || name == "__btrc_posix_spawn_cloexec" || name == "__btrc_posix_wait4" || name == "__btrc_win_bg_start" || name == "__btrc_win_bg_reap" || name == "__btrc_win_bg_kill_and_reap") {
+			return "process_spawn";
+		}
+		return "";
+	}
+
+	private void externalCall(string name, Node site, RealtimeCallable callable) {
+		string category = UiEffectAnalyzer.externalUiCategory(name);
+		if (!category.isEmpty()) {
+			self.effect(callable, category, "external call '" + name + "()'", site);
+		}
+	}
+
+	private void edge(RealtimeCallable callable, string target, Node site) {
+		if (callable.settled) { return; }
+		RealtimeEvent event = RealtimeEvent();
+		event.isEffect = false;
+		event.target = target;
+		event.line = site.line;
+		event.col = site.col;
+		callable.events.push(event);
+	}
+
+	private void effect(RealtimeCallable callable, string category, string operation, Node site) {
+		if (callable.settled) { return; }
+		callable.settled = true;
+		RealtimeEvent event = RealtimeEvent();
+		event.isEffect = true;
+		event.category = category;
+		event.operation = operation;
+		event.line = site.line;
+		event.col = site.col;
+		callable.events.push(event);
+	}
+
+	private void walkChildren(Node node, RealtimeCallable callable, bool collecting) {
+		if (node.spec != null) { self.dispatchChild(node.spec, callable, collecting); }
+		if (node.returnType != null) { self.dispatchChild(node.returnType, callable, collecting); }
+		if (node.bodyNode != null) { self.dispatchChild(node.bodyNode, callable, collecting); }
+		if (node.original != null) { self.dispatchChild(node.original, callable, collecting); }
+		if (node.type != null) { self.dispatchChild(node.type, callable, collecting); }
+		if (node.default_ != null) { self.dispatchChild(node.default_, callable, collecting); }
+		if (node.initializer != null) { self.dispatchChild(node.initializer, callable, collecting); }
+		if (node.valueNode != null) { self.dispatchChild(node.valueNode, callable, collecting); }
+		if (node.condition != null) { self.dispatchChild(node.condition, callable, collecting); }
+		if (node.thenBlock != null) { self.dispatchChild(node.thenBlock, callable, collecting); }
+		if (node.elseBlock != null) { self.dispatchChild(node.elseBlock, callable, collecting); }
+		if (node.iterable != null) { self.dispatchChild(node.iterable, callable, collecting); }
+		if (node.init != null) { self.dispatchChild(node.init, callable, collecting); }
+		if (node.update != null) { self.dispatchChild(node.update, callable, collecting); }
+		if (node.expr != null) { self.dispatchChild(node.expr, callable, collecting); }
+		if (node.tryBlock != null) { self.dispatchChild(node.tryBlock, callable, collecting); }
+		if (node.catchType != null) { self.dispatchChild(node.catchType, callable, collecting); }
+		if (node.catchBlock != null) { self.dispatchChild(node.catchBlock, callable, collecting); }
+		if (node.finallyBlock != null) { self.dispatchChild(node.finallyBlock, callable, collecting); }
+		if (node.ifStmt != null) { self.dispatchChild(node.ifStmt, callable, collecting); }
+		if (node.expression != null) { self.dispatchChild(node.expression, callable, collecting); }
+		if (node.left != null) { self.dispatchChild(node.left, callable, collecting); }
+		if (node.right != null) { self.dispatchChild(node.right, callable, collecting); }
+		if (node.operand != null) { self.dispatchChild(node.operand, callable, collecting); }
+		if (node.callee != null) { self.dispatchChild(node.callee, callable, collecting); }
+		if (node.obj != null) { self.dispatchChild(node.obj, callable, collecting); }
+		if (node.index != null) { self.dispatchChild(node.index, callable, collecting); }
+		if (node.targetType != null) { self.dispatchChild(node.targetType, callable, collecting); }
+		if (node.trueExpr != null) { self.dispatchChild(node.trueExpr, callable, collecting); }
+		if (node.falseExpr != null) { self.dispatchChild(node.falseExpr, callable, collecting); }
+		if (node.target != null) { self.dispatchChild(node.target, callable, collecting); }
+		if (node.arraySize != null) { self.dispatchChild(node.arraySize, callable, collecting); }
+		if (node.fn != null) { self.dispatchChild(node.fn, callable, collecting); }
+		if (node.key != null) { self.dispatchChild(node.key, callable, collecting); }
+		if (node.declarationsStorage != null) { self.dispatchVector(node.declarationsStorage, callable, collecting); }
+		if (node.membersStorage != null) { self.dispatchVector(node.membersStorage, callable, collecting); }
+		if (node.methodsStorage != null) { self.dispatchVector(node.methodsStorage, callable, collecting); }
+		if (node.paramsStorage != null) { self.dispatchVector(node.paramsStorage, callable, collecting); }
+		if (node.valuesStorage != null) { self.dispatchVector(node.valuesStorage, callable, collecting); }
+		if (node.variantsStorage != null) { self.dispatchVector(node.variantsStorage, callable, collecting); }
+		if (node.genericArgsStorage != null) { self.dispatchVector(node.genericArgsStorage, callable, collecting); }
+		if (node.statementsStorage != null) { self.dispatchVector(node.statementsStorage, callable, collecting); }
+		if (node.casesStorage != null) { self.dispatchVector(node.casesStorage, callable, collecting); }
+		if (node.argsStorage != null) { self.dispatchVector(node.argsStorage, callable, collecting); }
+		if (node.elementsStorage != null) { self.dispatchVector(node.elementsStorage, callable, collecting); }
+		if (node.entriesStorage != null) { self.dispatchVector(node.entriesStorage, callable, collecting); }
+		if (node.partsStorage != null) { self.dispatchVector(node.partsStorage, callable, collecting); }
+		if (node.capturesStorage != null) { self.dispatchVector(node.capturesStorage, callable, collecting); }
+		if (node.bodyNodeListStorage != null) { self.dispatchVector(node.bodyNodeListStorage, callable, collecting); }
+	}
+
+	private void dispatchChild(Node? node, RealtimeCallable callable, bool collecting) {
+		if (collecting) {
+			self.collectLocals(node, callable);
+		} else {
+			self.visit(node, callable);
+		}
+	}
+
+	private void dispatchVector(Vector<Node> nodes, RealtimeCallable callable, bool collecting) {
+		int index = 0;
+		while (index < nodes.length) {
+			self.dispatchChild(nodes.get(index), callable, collecting);
+			index = index + 1;
+		}
+	}
+
+	private Map<string, bool> unsafeFixedPoint() {
+		Map<string, bool> unsafe = {};
+		int index = 0;
+		while (index < self.order.length) {
+			string key = self.order.get(index);
+			Vector<RealtimeEvent> events = self.callables.get(key).events;
+			int e = 0;
+			while (e < events.length) {
+				if (events.get(e).isEffect) { unsafe.put(key, true); }
+				e = e + 1;
+			}
+			index = index + 1;
+		}
+		bool changed = true;
+		while (changed) {
+			changed = false;
+			index = 0;
+			while (index < self.order.length) {
+				string key = self.order.get(index);
+				if (!unsafe.has(key)) {
+					Vector<RealtimeEvent> events = self.callables.get(key).events;
+					int e = 0;
+					while (e < events.length) {
+						RealtimeEvent ev = events.get(e);
+						if (!ev.isEffect && unsafe.has(ev.target)) {
+							unsafe.put(key, true);
+							changed = true;
+						}
+						e = e + 1;
+					}
+				}
+				index = index + 1;
+			}
+		}
+		return unsafe;
+	}
+
+	private RealtimeWitness? firstWitness(string key, Map<string, bool> unsafe, Map<string, bool> visiting) {
+		if (visiting.has(key)) { return null; }
+		Map<string, bool> nextVisiting = {};
+		Vector<string> visited = visiting.keys();
+		int v = 0;
+		while (v < visited.length) {
+			nextVisiting.put(visited.get(v), true);
+			v = v + 1;
+		}
+		nextVisiting.put(key, true);
+		Vector<RealtimeEvent> events = self.callables.get(key).events;
+		int e = 0;
+		while (e < events.length) {
+			RealtimeEvent ev = events.get(e);
+			if (ev.isEffect) {
+				RealtimeWitness w = RealtimeWitness();
+				w.category = ev.category;
+				w.operation = ev.operation;
+				w.line = ev.line;
+				w.col = ev.col;
+				return w;
+			}
+			if (unsafe.has(ev.target) && !nextVisiting.has(ev.target)) {
+				RealtimeWitness? downstream = self.firstWitness(ev.target, unsafe, nextVisiting);
+				if (downstream != null) {
+					RealtimeWitness w = RealtimeWitness();
+					w.category = downstream.category;
+					w.operation = downstream.operation;
+					w.line = downstream.line;
+					w.col = downstream.col;
+					w.path.push(self.callables.get(ev.target).label);
+					int p = 0;
+					while (p < downstream.path.length) {
+						w.path.push(downstream.path.get(p));
+						p = p + 1;
+					}
+					return w;
+				}
+			}
+			e = e + 1;
+		}
+		return null;
+	}
+
+	private void fail(RealtimeCallable root, RealtimeWitness witness) {
+		string path = root.label;
+		int index = 0;
+		while (index < witness.path.length) {
+			path = path + " -> " + witness.path.get(index);
+			index = index + 1;
+		}
+		FeDiagnosticSources.fail(f"@ui callable '{root.label}' reaches forbidden {witness.category} operation '{witness.operation}' via {path}", witness.line, witness.col);
+	}
+}

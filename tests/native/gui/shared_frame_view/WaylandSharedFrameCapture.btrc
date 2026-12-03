@@ -33,7 +33,7 @@ class SharedFrameCaptureWork implements IApplicationWork {
 		if (!FileSystem.writeText(PathTools.join(self.folder, name), "1")) { throw "Cannot mark capture"; }
 	}
 
-	public void run() {
+	public @ui(blocking) void run() {
 		try {
 			if (!MonotonicClock.before(self.deadline)) { throw "Shared-frame capture timed out"; }
 			Vector<GUICaptureLayer> layers = [];

@@ -18,7 +18,7 @@ class DisplayAlerts implements IApplicationWork {
 	private IWindow _owner;
 	public DisplayAlerts(IWindow owner) { self._owner = owner; }
 
-	public void run() {
+	public @ui(blocking) void run() {
 		self._owner.showAlert("Keyboard alert", "Press Escape to dismiss this message.");
 		Expect.isTrue(self._owner.isOpen() && self._owner.isVisible());
 		Console.log("keyboard dismissed");

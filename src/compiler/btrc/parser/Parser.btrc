@@ -335,6 +335,60 @@ class Parser {
 		self.pos = self.tokens.length - 1;
 	}
 
+	private bool lparenHasTopLevelComma() {
+		if (!self.check("LPAREN")) { return false; }
+		int depth = 0;
+		int offset = 0;
+		while (true) {
+			Token tok = self.peekAt(offset);
+			if (tok.type == "EOF") { return false; }
+			if (tok.type == "LPAREN") {
+				depth = depth + 1;
+			} else if (tok.type == "RPAREN") {
+				depth = depth - 1;
+				if (depth == 0) { return false; }
+			} else if (tok.type == "COMMA" && depth == 1) {
+				return true;
+			}
+			offset = offset + 1;
+		}
+		return false;
+	}
+
+	private class bool isBlockingCategory(string value) { return value == "blocking_io" || value == "gpu_wait" || value == "thread_wait" || value == "heavy_compute" || value == "process_spawn"; }
+
+	private string parseUiAnnotation(bool* outIsUi, bool* outUiBlocking) {
+		*outIsUi = false;
+		*outUiBlocking = false;
+		if (self.matchTok("AT_UI")) {
+			if (self.check("LPAREN") && !self.lparenHasTopLevelComma()) {
+				self.advance();
+				Token arg = self.peek();
+				if (arg.type == "IDENT" && arg.value == "blocking" && self.peekAt(1).type == "RPAREN") {
+					self.advance();
+					self.advance();
+					*outIsUi = true;
+					*outUiBlocking = true;
+					return "";
+				}
+				self.failAt("'@ui' only accepts '(blocking)'", arg);
+			}
+			*outIsUi = true;
+			return "";
+		}
+		if (self.matchTok("AT_BLOCKING")) {
+			self.expect("LPAREN");
+			Token cat = self.peek();
+			if (cat.type != "IDENT" || !Parser.isBlockingCategory(cat.value)) {
+				self.failAt("'@blocking' requires one of: blocking_io, gpu_wait, thread_wait, heavy_compute, process_spawn", cat);
+			}
+			self.advance();
+			self.expect("RPAREN");
+			return cat.value;
+		}
+		return "";
+	}
+
 	/* One top-level item; a declaration contributes one node per declarator. */
 	/// Parses one top-level declaration and appends its resulting AST node(s) to `declarations`.
 	public void parseTopLevelItemInto(Vector<Node> declarations) {
@@ -364,25 +418,36 @@ class Parser {
 		if (isGpu && isRealtime) {
 			self.failAt("@gpu and @realtime cannot be combined", tok);
 		}
+		bool isUi = false;
+		bool uiBlocking = false;
+		string uiEffect = self.parseUiAnnotation(&isUi, &uiBlocking);
+		tok = self.peek();
+		if (isGpu && (isUi || !uiEffect.isEmpty())) {
+			self.failAt("@gpu cannot be combined with @ui or @blocking", tok);
+		}
+		if (isRealtime && (uiBlocking || !uiEffect.isEmpty())) {
+			self.failAt("@realtime cannot be combined with @ui(blocking) or @blocking", tok);
+		}
 		if (tok.type == "KEEP") {
 			keepReturn = true;
 			self.advance();
 			tok = self.peek();
 		}
 
-		if (tok.type == "INTERFACE" && !isGpu && !isRealtime && !keepReturn) {
+		bool noFnAnn = !isGpu && !isRealtime && !isUi && uiEffect.isEmpty() && !keepReturn;
+		if (tok.type == "INTERFACE" && noFnAnn) {
 			declarations.push(self.parseInterfaceDecl());
 			return;
 		}
 
-		if (tok.type == "ABSTRACT" && !isGpu && !isRealtime && !keepReturn) {
+		if (tok.type == "ABSTRACT" && noFnAnn) {
 			if (self.peekAt(1).type == "CLASS") {
 				declarations.push(self.parseClassDecl(true));
 				return;
 			}
 		}
 
-		if (tok.type == "CLASS" && !isGpu && !isRealtime && !keepReturn) {
+		if (tok.type == "CLASS" && noFnAnn) {
 			if (self.peekAt(1).type == "IDENT") {
 				string after = self.peekAt(2).type;
 				if (after == "LBRACE" || after == "LT" || after == "EXTENDS" || after == "IMPLEMENTS") {
@@ -392,7 +457,7 @@ class Parser {
 			}
 		}
 
-		if ((tok.type == "STRUCT" || tok.type == "UNION") && !isGpu && !isRealtime && !keepReturn) {
+		if ((tok.type == "STRUCT" || tok.type == "UNION") && noFnAnn) {
 			string nt = self.peekAt(1).type;
 			if (nt == "IDENT") {
 				string after2 = self.peekAt(2).type;
@@ -406,7 +471,7 @@ class Parser {
 			}
 		}
 
-		if (tok.type == "ENUM" && !isGpu && !isRealtime && !keepReturn) {
+		if (tok.type == "ENUM" && noFnAnn) {
 			if (self.peekAt(1).type == "CLASS") {
 				declarations.push(self.parseRichEnumDecl());
 				return;
@@ -417,13 +482,13 @@ class Parser {
 			}
 		}
 
-		if (tok.type == "TYPEDEF" && !isGpu && !isRealtime && !keepReturn) {
+		if (tok.type == "TYPEDEF" && noFnAnn) {
 			self.parseTypedefDeclsInto(declarations);
 			return;
 		}
 
 		if (self.isTypeStartTok(tok)) {
-			self.parseFunctionOrVarDeclInto(declarations, gpu, isRealtime, keepReturn);
+			self.parseFunctionOrVarDeclInto(declarations, gpu, isRealtime, isUi, uiBlocking, uiEffect, keepReturn);
 			return;
 		}
 
@@ -623,6 +688,15 @@ class Parser {
 		if (isGpu && isRealtime) {
 			self.failAt("@gpu and @realtime cannot be combined", self.peek());
 		}
+		bool isUi = false;
+		bool uiBlocking = false;
+		string uiEffect = self.parseUiAnnotation(&isUi, &uiBlocking);
+		if (isGpu && (isUi || !uiEffect.isEmpty())) {
+			self.failAt("@gpu cannot be combined with @ui or @blocking", self.peek());
+		}
+		if (isRealtime && (uiBlocking || !uiEffect.isEmpty())) {
+			self.failAt("@realtime cannot be combined with @ui(blocking) or @blocking", self.peek());
+		}
 
 		bool keepReturn = false;
 		if (self.check("KEEP")) {
@@ -637,6 +711,9 @@ class Parser {
 			if (isRealtime) {
 				self.failAt("@realtime cannot be applied to fields or properties", self.peek());
 			}
+			if (isUi || !uiEffect.isEmpty()) {
+				self.failAt((isUi ? "@ui" : "@blocking") + " cannot be applied to fields or properties", self.peek());
+			}
 			Node fieldSpecifier = Parser.declaratorSpecifier(typeExpr);
 			Node declarator = self.parseFunctionPointerDeclarator(typeExpr, 1);
 			self.parseFieldDeclsInto(members, access, declarator.type, Parser.declaratorNameToken(declarator), tok, fieldSpecifier);
@@ -645,7 +722,7 @@ class Parser {
 		// Constructor: next is '(' -> the "type" is the name.
 		if (self.check("LPAREN")) {
 			if (isOverride) { self.failAt("override can only be applied to non-constructor methods", self.peek()); }
-			Node constructor = self.parseMethodRest(access, typeExpr, typeExpr.base, gpu, isRealtime, tok.line, tok.col, typeExpr.line, typeExpr.col, isAbstractMethod, isOverride, keepReturn);
+			Node constructor = self.parseMethodRest(access, typeExpr, typeExpr.base, gpu, isRealtime, isUi, uiBlocking, uiEffect, tok.line, tok.col, typeExpr.line, typeExpr.col, isAbstractMethod, isOverride, keepReturn);
 			constructor.isConstructor = true;
 			members.push(constructor);
 			return;
@@ -655,12 +732,15 @@ class Parser {
 		string name = nameTok.value;
 
 		if (self.check("LT") || self.check("LPAREN")) {
-			members.push(self.parseMethodRest(access, typeExpr, name, gpu, isRealtime, tok.line, tok.col, nameTok.line, nameTok.col, isAbstractMethod, isOverride, keepReturn));
+			members.push(self.parseMethodRest(access, typeExpr, name, gpu, isRealtime, isUi, uiBlocking, uiEffect, tok.line, tok.col, nameTok.line, nameTok.col, isAbstractMethod, isOverride, keepReturn));
 			return;
 		}
 		if (isOverride) { self.failAt("override can only be applied to non-constructor methods", nameTok); }
 		if (isRealtime) {
 			self.failAt("@realtime cannot be applied to fields or properties", nameTok);
+		}
+		if (isUi || !uiEffect.isEmpty()) {
+			self.failAt((isUi ? "@ui" : "@blocking") + " cannot be applied to fields or properties", nameTok);
 		}
 		Node specifier = Parser.declaratorSpecifier(typeExpr);
 		self.parseDeclaratorArraySuffix(typeExpr);
@@ -688,7 +768,7 @@ class Parser {
 	}
 
 	/// Parses the parameter list and body of a class method after its name.
-	public Node parseMethodRest(string access, Node returnType, string name, Node? gpu, bool isRealtime, int line, int col, int nameLine, int nameCol, bool isAbstract, bool isOverride, bool keepReturn) {
+	public Node parseMethodRest(string access, Node returnType, string name, Node? gpu, bool isRealtime, bool isUi, bool uiBlocking, string uiEffect, int line, int col, int nameLine, int nameCol, bool isAbstract, bool isOverride, bool keepReturn) {
 		Node n = Node();
 		n.kind = NK_METHOD_DECL;
 		n.access = access;
@@ -697,6 +777,9 @@ class Parser {
 		// Not a GPU entry point: a fresh Node leaves gpu null.
 		if (gpu != null) { n.gpu = gpu; }
 		n.isRealtime = isRealtime;
+		n.isUi = isUi;
+		n.uiBlocking = uiBlocking;
+		n.uiEffect = uiEffect;
 		n.isAbstract = isAbstract;
 		n.isOverride = isOverride;
 		n.keepReturn = keepReturn;
@@ -1084,6 +1167,13 @@ class Parser {
 
 	/// Parses one method signature inside an `interface` body.
 	public Node parseMethodSig() {
+		bool sigUi = false;
+		if (self.matchTok("AT_UI")) {
+			if (self.check("LPAREN") && !self.lparenHasTopLevelComma()) {
+				self.failAt("'@ui(blocking)' is not allowed on interface method signatures; write '@ui'", self.peek());
+			}
+			sigUi = true;
+		}
 		bool sigKeep = false;
 		if (self.check("KEEP")) {
 			sigKeep = true;
@@ -1100,6 +1190,7 @@ class Parser {
 		n.returnType = retType;
 		n.name = mnameTok.value;
 		n.paramsStorage = params;
+		n.isUi = sigUi;
 		n.keepReturn = sigKeep;
 		n.line = retType.line;
 		n.col = retType.col;
@@ -1261,13 +1352,14 @@ class Parser {
 	}
 
 	/// Parses a top-level function declaration/definition or global variable declaration(s).
-	public void parseFunctionOrVarDeclInto(Vector<Node> declarations, Node? gpu, bool isRealtime, bool keepReturn) {
+	public void parseFunctionOrVarDeclInto(Vector<Node> declarations, Node? gpu, bool isRealtime, bool isUi, bool uiBlocking, string uiEffect, bool keepReturn) {
 		Token start = self.peek();
 		bool isGpu = gpu != null;
 
 		if (self.check("VAR")) {
-			if (isGpu || isRealtime) {
-				self.failAt((isGpu ? "@gpu" : "@realtime") + " cannot be applied to variables", start);
+			if (isGpu || isRealtime || isUi || !uiEffect.isEmpty()) {
+				string ann = isGpu ? "@gpu" : (isRealtime ? "@realtime" : (isUi ? "@ui" : "@blocking"));
+				self.failAt(ann + " cannot be applied to variables", start);
 			}
 			self.advance();
 			Token nameTok = self.expect("IDENT");
@@ -1310,6 +1402,9 @@ class Parser {
 			fn.paramsStorage = params;
 			if (gpu != null) { fn.gpu = gpu; }
 			fn.isRealtime = isRealtime;
+			fn.isUi = isUi;
+			fn.uiBlocking = uiBlocking;
+			fn.uiEffect = uiEffect;
 			fn.keepReturn = keepReturn;
 			fn.line = start.line;
 			fn.col = start.col;
@@ -1325,9 +1420,10 @@ class Parser {
 			fn.bodyNode = body;
 			return;
 		}
-		if (isGpu || isRealtime) {
+		if (isGpu || isRealtime || isUi || !uiEffect.isEmpty()) {
 			// As in the reference, reported where the declarator's name ends.
-			self.failAt((isGpu ? "@gpu" : "@realtime") + " cannot be applied to variables", self.peek());
+			string ann = isGpu ? "@gpu" : (isRealtime ? "@realtime" : (isUi ? "@ui" : "@blocking"));
+			self.failAt(ann + " cannot be applied to variables", self.peek());
 		}
 		self.parseDeclarators(declarations, typeExpr, nameTok, start, specifier, true, true);
 		self.expect("SEMICOLON");

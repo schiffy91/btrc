@@ -186,7 +186,7 @@
           }
         },
         {
-          "match": "@(?:vertex_input|specialize|position|realtime|flat|gpu)\\b",
+          "match": "@(?:vertex_input|specialize|blocking|position|realtime|flat|gpu|ui)\\b",
           "name": "storage.modifier.annotation.btrc"
         }
       ]
@@ -342,20 +342,20 @@
           }
         },
         {
-          "match": "\\b(get|set)\\b(?=\\s*(?:;|\\{))",
-          "captures": {
-            "1": {
-              "name": "keyword.other.contextual.btrc"
-            }
-          }
-        },
-        {
-          "match": "(\\()\\s*\\b(instance)\\b(?=\\s*(?:\\)))",
+          "match": "(\\()\\s*\\b(blocking|instance)\\b(?=\\s*(?:\\)))",
           "captures": {
             "1": {
               "name": "punctuation.section.paren.begin.btrc"
             },
             "2": {
+              "name": "keyword.other.contextual.btrc"
+            }
+          }
+        },
+        {
+          "match": "\\b(get|set)\\b(?=\\s*(?:;|\\{))",
+          "captures": {
+            "1": {
               "name": "keyword.other.contextual.btrc"
             }
           }

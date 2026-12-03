@@ -846,7 +846,7 @@ class FileSystem {
 	/// @returns the names except "." and "..", in the order the system returns them;
 	/// empty when the directory cannot be opened
 	/// @see Directory.entries
-	class Vector<string> listDir(string path) {
+	class @blocking(blocking_io) Vector<string> listDir(string path) {
 		Directory dir = Directory(path);
 		return dir.entries();
 	}
@@ -855,7 +855,7 @@ class FileSystem {
 	///
 	/// @returns the contents, or "" when the file cannot be opened or read. A NUL
 	/// byte ends a string, so read binary data with `readBytes`
-	class string readText(string path) { return Path.readAll(path); }
+	class @blocking(blocking_io) string readText(string path) { return Path.readAll(path); }
 
 	/// The whole of a regular file as bytes, NUL bytes included.
 	///
@@ -865,7 +865,7 @@ class FileSystem {
 	///
 	/// @returns the bytes; empty on any failure: missing, not a regular file, a
 	/// link, changed during the read, or larger than 2147483647 bytes
-	class Bytes readBytes(string path) {
+	class @blocking(blocking_io) Bytes readBytes(string path) {
 		RegularFileSnapshotOpen opened = RegularFileSnapshot.open(path, 2147483647LL);
 		if (!opened.ok()) { return Bytes(); }
 		RegularFileSnapshot snapshot = opened.value();
@@ -881,7 +881,7 @@ class FileSystem {
 	///
 	/// @returns false when `path` or `content` is null or the file cannot be written
 	/// @see writeAtomic
-	class bool writeText(string path, string content) { return Path.writeAll(path, content); }
+	class @blocking(blocking_io) bool writeText(string path, string content) { return Path.writeAll(path, content); }
 
 	/// Looks at a path once.
 	///
@@ -894,7 +894,7 @@ class FileSystem {
 	///
 	/// @returns false when `path` or `content` is null or the file cannot be written
 	/// @see writeAtomicBytes
-	class bool writeBytes(string path, Bytes content) {
+	class @blocking(blocking_io) bool writeBytes(string path, Bytes content) {
 		if (path == null || content == null) { return false; }
 		File file = File(path, "wb");
 		if (!file.ok()) { return false; }
@@ -906,7 +906,7 @@ class FileSystem {
 	/// Appends text to a file, creating it if it is missing.
 	///
 	/// @returns false when `path` or `content` is null or the file cannot be written
-	class bool appendText(string path, string content) {
+	class @blocking(blocking_io) bool appendText(string path, string content) {
 		if (path == null || content == null) { return false; }
 		File file = File(path, "ab");
 		if (!file.ok()) { return false; }
@@ -948,7 +948,7 @@ class FileSystem {
 	/// "." or "..", and any failure, after removing the temporary file
 	/// @platform windows partial `mode` is ignored: the new file inherits the
 	/// directory's access control list.
-	class bool writeAtomicBytes(string path, Bytes content, int mode = 0o644) {
+	class @blocking(blocking_io) bool writeAtomicBytes(string path, Bytes content, int mode = 0o644) {
 		if (path == null || path.isEmpty() || content == null) { return false; }
 		string dir = PathTools.dirname(path);
 		string base = PathTools.basename(path);
@@ -976,7 +976,7 @@ class FileSystem {
 	/// @returns as `writeAtomicBytes`
 	/// @platform windows partial `mode` is ignored: the new file inherits the
 	/// directory's access control list.
-	class bool writeAtomic(string path, string content, int mode = 0o644) { return FileSystem.writeAtomicBytes(path, Bytes.fromString(content == null ? "" : content), mode); }
+	class @blocking(blocking_io) bool writeAtomic(string path, string content, int mode = 0o644) { return FileSystem.writeAtomicBytes(path, Bytes.fromString(content == null ? "" : content), mode); }
 
 	/// Copies a regular file, links followed, to `destination`, which is written as
 	/// `writeAtomicBytes` writes it.
@@ -988,7 +988,7 @@ class FileSystem {
 	/// when the write fails
 	/// @platform windows partial `mode` is ignored: the copy inherits the
 	/// directory's access control list.
-	class bool copyFile(string source, string destination, int mode = 0o644) {
+	class @blocking(blocking_io) bool copyFile(string source, string destination, int mode = 0o644) {
 		if (source == null || destination == null) { return false; }
 		if (!FileSystem.isFile(source)) { return false; }
 		File file = File(source, "rb");

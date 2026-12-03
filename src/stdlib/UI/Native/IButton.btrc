@@ -6,7 +6,7 @@ import Library.Interop.Callback;
 /// Receives a button activation through the callback registration.
 interface IButtonAction {
 	/// Handles delivery of an accepted button activation.
-	void invoke();
+	@ui void invoke();
 }
 
 /// Typography limits every provider enforces rather than clipping text.

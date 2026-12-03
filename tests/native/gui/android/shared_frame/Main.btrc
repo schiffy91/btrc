@@ -9,7 +9,7 @@ class AwaitCapture implements IApplicationWork {
 	private long long deadline = MonotonicClock.deadlineAfter(30000);
 	public bool captured = false;
 
-	public void run() {
+	public @ui(blocking) void run() {
 		self.captured = FileSystem.isFile("frame-captured");
 		if (self.captured || !MonotonicClock.before(self.deadline)) { GUI.requestQuit(); }
 		else { GUI.postAfter(0.05, self); }

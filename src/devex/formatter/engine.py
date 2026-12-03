@@ -194,10 +194,11 @@ class SourceView:
     # The contextual words of grammar.ebnf's gpu_stage and param_annotation.
     # They are IDENT tokens read as annotation words only after "@gpu" and
     # "@vertex_input", so the lexical tables do not list them.
-    _GPU_STAGE_WORDS = frozenset({"compute", "vertex", "pixel"})
+    _GPU_STAGE_WORDS = frozenset({"compute", "vertex", "pixel", "stage"})
     _GPU_CLAUSE_STAGE = "compute"
     _GPU_CLAUSE_WORD = "workgroup"
-    _CLAUSE_ANNOTATION = "vertex_input"
+    _CLAUSE_ANNOTATIONS = frozenset({"vertex_input", "blocking"})
+    _UI_BLOCKING_WORD = "blocking"
 
     def __init__(self, source: str) -> None:
         self.source = source
@@ -282,8 +283,15 @@ class SourceView:
                     and self._text_at(index + 5) == "="
                 ):
                     end_index = self.pairs.get(index + 3, end_index)
-            elif name.text == self._CLAUSE_ANNOTATION and self._text_at(index + 2) == "(":
+            elif name.text in self._CLAUSE_ANNOTATIONS and self._text_at(index + 2) == "(":
                 end_index = self.pairs.get(index + 2, end_index)
+            elif (
+                name.text == "ui"
+                and self._text_at(index + 2) == "("
+                and self._word_at(index + 3) == self._UI_BLOCKING_WORD
+                and self._text_at(index + 4) == ")"
+            ):
+                end_index = index + 4
             result.append(AnnotationSpan(index, end_index))
         return tuple(result)
 

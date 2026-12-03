@@ -1660,6 +1660,20 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("TraySignal", (
         BuiltinMemberSpec("quit", "string", "method", (), "Returns the reserved tray command that asks the native event loop to exit."),
     )),
+    ("UIWatchdog", (
+        BuiltinMemberSpec("ensureInitialized", "void", "method", (), "ensureInitialized"),
+        BuiltinMemberSpec("configureFromEnvironment", "void", "method", (), "Reloads `BTRC_UI_WATCHDOG_BUDGET_MS` and `BTRC_UI_WATCHDOG_FAIL` from the process environment."),
+        BuiltinMemberSpec("setBudgetMillis", "void", "method", (("double", "millis"), ("bool", "failOnStall"),), "Sets the per-callback stall budget in milliseconds and whether stalls throw."),
+        BuiltinMemberSpec("budgetMillis", "double", "method", (), "Returns the configured stall budget in milliseconds, or 0 when disabled."),
+        BuiltinMemberSpec("enter", "long long", "method", (("string", "label"),), "Begins timing a UI callback and increments the active UI dispatch depth."),
+        BuiltinMemberSpec("abort", "void", "method", (), "Decrements UI dispatch depth after a callback exits via an exception without masking it."),
+        BuiltinMemberSpec("leave", "void", "method", (("string", "label"), ("long long", "startNanos"),), "Finishes timing a UI callback, records any budget overrun, and optionally throws."),
+        BuiltinMemberSpec("dispatchDepth", "int", "method", (), "Returns the current nested UI callback dispatch depth."),
+        BuiltinMemberSpec("stallCount", "int", "method", (), "Returns the number of callbacks that exceeded the configured budget since the last reset."),
+        BuiltinMemberSpec("maxStallMillis", "double", "method", (), "Returns the longest observed callback duration in milliseconds since the last reset."),
+        BuiltinMemberSpec("lastStallLabel", "string", "method", (), "Returns the label of the most recent callback that exceeded the budget, or empty string."),
+        BuiltinMemberSpec("resetMetrics", "void", "method", (), "Clears recorded stall counts, maximum duration, and last stall label."),
+    )),
     ("WebView", (
         BuiltinMemberSpec("create", "IWebView", "method", (), "Creates an embedded web view using the target's configured provider."),
     )),

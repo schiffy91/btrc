@@ -221,7 +221,7 @@ class GPUDevice {
 	}
 
 	/// Blocks until every submitted batch has completed.
-	public void waitIdle(long timeoutMilliseconds = 30000) { GPUDriver.awaitIdle(self.driverDevice(), timeoutMilliseconds); }
+	public @blocking(gpu_wait) void waitIdle(long timeoutMilliseconds = 30000) { GPUDriver.awaitIdle(self.driverDevice(), timeoutMilliseconds); }
 
 	/// Borrows the native device handle. Throws when the device is no longer ready.
 	public BtrcGpuDevice* driverDevice() {

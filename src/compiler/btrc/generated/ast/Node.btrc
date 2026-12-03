@@ -153,6 +153,9 @@ class Node {
 	public Node bodyNode;
 	public Node gpu;
 	public bool isRealtime;
+	public bool isUi;
+	public bool uiBlocking;
+	public string uiEffect;
 	public bool keepReturn;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `fields` it never fills. Read it
@@ -328,6 +331,9 @@ class Node {
 		self.nameLine = 0;
 		self.nameCol = 0;
 		self.isRealtime = false;
+		self.isUi = false;
+		self.uiBlocking = false;
+		self.uiEffect = "";
 		self.keepReturn = false;
 		self.isForward = false;
 		self.isUnion = false;

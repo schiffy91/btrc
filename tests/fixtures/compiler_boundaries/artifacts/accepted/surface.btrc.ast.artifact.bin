@@ -37,6 +37,9 @@
         col=12)
       gpu=nil
       is_realtime=false
+      is_ui=false
+      ui_blocking=false
+      ui_effect=""
       keep_return=false
       name_line=1
       name_col=5
@@ -99,6 +102,9 @@
         col=12)
       gpu=nil
       is_realtime=false
+      is_ui=false
+      ui_blocking=false
+      ui_effect=""
       keep_return=false
       name_line=5
       name_col=5

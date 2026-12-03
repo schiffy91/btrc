@@ -4,6 +4,7 @@ import Library.UI.Native.IApplication;
 import Library.UI.Native.ControlEventQueue;
 import Library.UI.Native.ApplicationPublisher;
 import Library.UI.Native.ApplicationScheduler;
+import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 import Library.UI.Native.MacOS.MacOSViewState;
 
@@ -140,12 +141,16 @@ class MacOSApplicationExecutor implements IControlEventWake {
 		if (self._servicing) { throw "Application work dispatch cannot re-enter"; }
 		if (self._closing) { return; }
 		self._failure.check(); self._servicing = true;
+		long long watchdogStart = UIWatchdog.enter("MacOSApplicationExecutor.serviceTurn");
+		bool watchdogCompleted = false;
 		try {
 			self._scheduler.beginRound();
 			if (self._publisherFirst) { self.runPublishers(); self.runScheduled(); }
 			else { self.runScheduled(); self.runPublishers(); }
 			self._publisherFirst = !self._publisherFirst;
-		} finally { self._servicing = false; }
+			watchdogCompleted = true;
+		} finally { self._servicing = false; if (!watchdogCompleted) { UIWatchdog.abort(); } }
+		UIWatchdog.leave("MacOSApplicationExecutor.serviceTurn", watchdogStart);
 		self.updateDeadline(); if (self.runnable() && !self.requestTurn()) { throw "Application wake failed"; }
 	}
 

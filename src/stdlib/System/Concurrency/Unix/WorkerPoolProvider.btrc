@@ -278,7 +278,56 @@ class ForkedWorkerPool implements IWorkerPool {
 		return true;
 	}
 
-	public WorkerReply awaitReply(int timeoutMilliseconds = -1) {
+	public @ui(blocking) WorkerReply pollReply() {
+		if (self.failed || self.closed) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_FAILED, -1, "", "worker pool is not open"); }
+		struct pollfd ready[64];
+		int watched[64];
+		int count = 0;
+		for (int index = 0; index < self.workers.length; index++) {
+			ProcessWorkerState state = self.workers.get(index);
+			if (!state.busy) { continue; }
+			ready[count].fd = state.channel;
+			ready[count].events = POLLIN;
+			ready[count].revents = 0;
+			watched[count] = index;
+			count = count + 1;
+		}
+		if (count == 0) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_EMPTY, -1, "", ""); }
+		int polled = __btrc_posix_poll(ready, (nfds_t)count, 0);
+		if (polled < 0) {
+			if (errno == EINTR) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_TIMEOUT, -1, "", "no worker replied yet"); }
+			self.fail();
+			return WorkerReply(WorkerReplyKind.WORKER_REPLY_FAILED, -1, "", "polling workers failed");
+		}
+		if (polled == 0) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_TIMEOUT, -1, "", "no worker replied yet"); }
+		for (int slot = 0; slot < count; slot++) {
+			if (ready[slot].revents == 0) { continue; }
+			int index = watched[slot];
+			ProcessWorkerState state = self.workers.get(index);
+			int received = ProcessWorkerFrames.readInto(state.channel, state.buffer);
+			if (received <= 0) {
+				string reason = received == 0 ? state.describeExit() : "reading a worker reply failed";
+				self.fail();
+				return WorkerReply(WorkerReplyKind.WORKER_REPLY_FAILED, index, "", reason);
+			}
+			ProcessWorkerFrame? frame = ProcessWorkerFrames.take(state.buffer);
+			if (frame == null) { continue; }
+			if (!frame.complete) {
+				self.fail();
+				return WorkerReply(WorkerReplyKind.WORKER_REPLY_FAILED, index, "", frame.error);
+			}
+			state.busy = false;
+			string payload = frame.payload;
+			string body = payload.length > 0 ? payload.substring(1, payload.length - 1) : "";
+			if (payload.startsWith("=")) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_READY, index, body, ""); }
+			if (payload.startsWith("!")) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_RAISED, index, "", body); }
+			self.fail();
+			return WorkerReply(WorkerReplyKind.WORKER_REPLY_FAILED, index, "", "worker reply has no kind");
+		}
+		return WorkerReply(WorkerReplyKind.WORKER_REPLY_TIMEOUT, -1, "", "no complete worker reply yet");
+	}
+
+	public @blocking(thread_wait) WorkerReply awaitReply(int timeoutMilliseconds = -1) {
 		if (self.failed || self.closed) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_FAILED, -1, "", "worker pool is not open"); }
 		while (true) {
 			struct pollfd ready[64];
@@ -331,7 +380,7 @@ class ForkedWorkerPool implements IWorkerPool {
 		return WorkerReply(WorkerReplyKind.WORKER_REPLY_FAILED, -1, "", "unreachable");
 	}
 
-	public bool close() {
+	public @blocking(thread_wait) bool close() {
 		if (self.closed) { return !self.failed; }
 		for state in self.workers {
 			if (state.busy) {

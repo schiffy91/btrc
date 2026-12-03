@@ -168,7 +168,7 @@ class ImageCodec {
 	/// @platform android partial Decodes PNG, JPEG, DDS and strip-based linear TIFF.
 	/// Assumes sRGB primaries and converts to Rec. 2020 on request. Scaling uses nearest
 	/// neighbour. TIFF orientation is applied. JPEG orientation, ICC profiles and HDR gain maps are ignored.
-	class DecodedPhoto decodeLinear(Bytes encoded, int maxEdge = 0, bool linearRec2020 = false) { return ImageCodecProvider.decodeLinear(encoded, maxEdge, linearRec2020); }
+	class @blocking(heavy_compute) DecodedPhoto decodeLinear(Bytes encoded, int maxEdge = 0, bool linearRec2020 = false) { return ImageCodecProvider.decodeLinear(encoded, maxEdge, linearRec2020); }
 
 	/// Decodes a photo to straight 8-bit sRGB RGBA.
 	///
@@ -208,7 +208,7 @@ class ImageCodec {
 	/// orientation is applied. JPEG orientation is ignored (read it with `JPEGHeader.inspect` and apply it
 	/// with `Image.oriented`), colour profiles are ignored, and scaling is nearest
 	/// neighbour.
-	class Image decodeRGBA8(Bytes encoded, int maxEdge = 0) { return ImageCodecProvider.decodeRGBA8(encoded, maxEdge); }
+	class @blocking(heavy_compute) Image decodeRGBA8(Bytes encoded, int maxEdge = 0) { return ImageCodecProvider.decodeRGBA8(encoded, maxEdge); }
 
 	/// Encodes a linear RGBA32F image as JPEG, HEIC, PNG or 16-bit linear TIFF.
 	///
@@ -240,7 +240,7 @@ class ImageCodec {
 	/// encoders, JPEG at full-resolution YCbCr, and TIFF16 is uncompressed; the
 	/// files carry no colour profile, and a JPEG `quality` outside 1..100 throws
 	/// instead of being clamped.
-	class Bytes encode(FloatImage image, ImageExportFormat format, int quality = 90) { return ImageCodecProvider.encode(image, format, quality); }
+	class @blocking(heavy_compute) Bytes encode(FloatImage image, ImageExportFormat format, int quality = 90) { return ImageCodecProvider.encode(image, format, quality); }
 
 	/// Estimates which pixels belong to the photo's foreground subject, as an
 	/// 8-bit matte.
@@ -268,7 +268,7 @@ class ImageCodec {
 	/// @platform android partial Always the border-and-centre heuristic, with no
 	/// learned segmentation, so expect a usable matte only for a subject in front
 	/// of a plain background.
-	class Bytes segmentForegroundMask(Image image, int outWidth = 0, int outHeight = 0) {
+	class @blocking(heavy_compute) Bytes segmentForegroundMask(Image image, int outWidth = 0, int outHeight = 0) {
 		int dstW = outWidth > 0 ? outWidth : image.width;
 		int dstH = outHeight > 0 ? outHeight : image.height;
 		return ImageCodecProvider.segmentForegroundMask(image, dstW, dstH);

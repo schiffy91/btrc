@@ -50,5 +50,5 @@ interface ISlider extends IView {
 /// Receives slider preview, commit or cancellation snapshots.
 interface ISliderControlEventHandler {
 	/// Receives a snapshot of the slider interaction and the corresponding range revision.
-	void sliderEvent(SliderControlEvent event);
+	@ui void sliderEvent(SliderControlEvent event);
 }

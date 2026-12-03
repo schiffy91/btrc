@@ -44,5 +44,5 @@ interface ITextField extends IView {
 /// Receives editable text snapshots from a native text field.
 interface ITextControlEventHandler {
 	/// Receives a native text interaction snapshot.
-	void textEvent(TextControlEvent event);
+	@ui void textEvent(TextControlEvent event);
 }

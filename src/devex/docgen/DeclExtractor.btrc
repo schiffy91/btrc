@@ -269,6 +269,14 @@ class DeclExtractor {
 
 	/* ---- File scope ---- */
 
+	private int skipAnnotation(int cursor) {
+		string ann = self.text(cursor);
+		cursor = cursor + 1;
+		if (ann == "@blocking" && self.symbolAt(cursor, "(")) { return self.afterGroup(cursor); }
+		if (ann == "@ui" && self.symbolAt(cursor, "(") && self.text(cursor + 1) == "blocking" && self.symbolAt(cursor + 2, ")")) { return cursor + 3; }
+		return cursor;
+	}
+
 	private Declaration? topLevel() {
 		int start = self.pos;
 		SourceToken first = self.tokens.get(start);
@@ -282,7 +290,11 @@ class DeclExtractor {
 			return null;
 		}
 		int cursor = start;
-		while (cursor < self.tokens.length && (self.tokens.get(cursor).kind == SOURCE_ANNOTATION || self.tokens.get(cursor).isWord("keep"))) { cursor = cursor + 1; }
+		while (cursor < self.tokens.length) {
+			if (self.tokens.get(cursor).kind == SOURCE_ANNOTATION) { cursor = self.skipAnnotation(cursor); }
+			else if (self.tokens.get(cursor).isWord("keep")) { cursor = cursor + 1; }
+			else { break; }
+		}
 		string word = self.text(cursor);
 		string next = self.text(cursor + 1);
 		string after = self.text(cursor + 2);
@@ -331,7 +343,9 @@ class DeclExtractor {
 		int cursor = start + 1;
 		while (cursor < self.tokens.length) {
 			SourceToken token = self.tokens.get(cursor);
-			if (token.kind == SOURCE_ANNOTATION || token.isWord("abstract") || token.isWord("override") || token.isWord("keep")) {
+			if (token.kind == SOURCE_ANNOTATION) {
+				cursor = self.skipAnnotation(cursor);
+			} else if (token.isWord("abstract") || token.isWord("override") || token.isWord("keep")) {
 				cursor = cursor + 1;
 			} else {
 				break;
@@ -412,7 +426,11 @@ class DeclExtractor {
 		while (self.pos < close) {
 			int memberStart = self.pos;
 			int cursor = memberStart;
-			if (self.tokens.get(cursor).isWord("keep")) { cursor = cursor + 1; }
+			while (cursor < close) {
+				if (self.tokens.get(cursor).kind == SOURCE_ANNOTATION) { cursor = self.skipAnnotation(cursor); }
+				else if (self.tokens.get(cursor).isWord("keep")) { cursor = cursor + 1; }
+				else { break; }
+			}
 			int end = self.headerEnd(cursor);
 			if (!self.symbolAt(end, "(") || end >= close) {
 				self.pos = memberStart + 1;

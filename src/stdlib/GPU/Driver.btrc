@@ -191,7 +191,7 @@ class GPUStagingBuffer {
 
 	/* Copies a texture region into the host bytes, laid out `bytesPerRow` by
 	 * `rowsPerImage`, and blocks until they are there. */
-	public void receiveFromTexture(BtrcGpuTextureRegion region, unsigned int bytesPerRow, unsigned int rowsPerImage, long timeoutMilliseconds) {
+	public @blocking(gpu_wait) void receiveFromTexture(BtrcGpuTextureRegion region, unsigned int bytesPerRow, unsigned int rowsPerImage, long timeoutMilliseconds) {
 		BtrcGpuTexelLayout layout;
 		memset(&layout, 0, sizeof(BtrcGpuTexelLayout));
 		layout.bytesPerRow = (uint32_t)bytesPerRow;

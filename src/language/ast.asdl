@@ -41,7 +41,8 @@ module Btrc {
                          int name_line, int name_col)
          | FunctionDecl(type_expr return_type, identifier name,
                         param* params, block? body, gpu_stage? gpu,
-                        bool is_realtime,
+                        bool is_realtime, bool is_ui, bool ui_blocking,
+                        string ui_effect,
                         bool keep_return, int name_line, int name_col)
          -- `union U { ... };` and `union U;` share StructDecl; is_union
          -- selects the C keyword, the plain-member rule and first-member
@@ -122,6 +123,7 @@ module Btrc {
                               generic_param* generic_value_params,
                               param* params,
                               block? body, gpu_stage? gpu, bool is_realtime,
+                              bool is_ui, bool ui_blocking, string ui_effect,
                               bool is_abstract, bool is_override,
                               bool keep_return, int name_line, int name_col)
                  | PropertyDecl(string access, bool is_private_static,
@@ -134,7 +136,7 @@ module Btrc {
 
     -- Interface method signature (method with no body)
     method_sig = MethodSig(type_expr return_type, identifier name,
-                           param* params, bool keep_return,
+                           param* params, bool is_ui, bool keep_return,
                            int name_line, int name_col)
                  attributes(int line, int col)
 

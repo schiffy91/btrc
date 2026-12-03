@@ -775,9 +775,11 @@ class CallbackScope implements ICallbackRegistration {
 		catch (string error) { cancelError = error; }
 		if (result != CALLBACK_CANCELLATION_COMPLETE) {
 			if (!cancelError.isEmpty()) {
-				fprintf(stderr, "Callback scope cancellation failed: %s\n", (const char*)cancelError);
+				fputs("Callback scope cancellation failed: ", stderr);
+				fputs(__btrc_string_or_empty(cancelError), stderr);
+				fputc('\n', stderr);
 			} else {
-				fprintf(stderr, "Callback scope released before cancellation completed\n");
+				fputs("Callback scope released before cancellation completed\n", stderr);
 			}
 			fflush(stderr);
 			abort();
