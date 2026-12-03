@@ -30,6 +30,7 @@ import Library.Core.Collections.Iterable;
 class Array<T> implements Iterable {
 	private T* data;
 	private int len;
+	private int cap;
 	private bool decodingWords = false;
 
 	/// Creates an array of `size` zeroed slots.
@@ -46,7 +47,40 @@ class Array<T> implements Iterable {
 			throw "Array allocation size overflow";
 		}
 		self.len = size;
+		self.cap = size;
 		self.data = (T*)__btrc_safe_calloc((size_t)size, sizeof(T));
+	}
+
+	/// Allocated slot capacity of this array's backing storage.
+	public int capacity {
+		get { return self.cap; }
+	}
+
+	/// Adjusts the visible length within the existing backing capacity without
+	/// reallocating. Intended for buffer pooling.
+	///
+	/// Shrinking releases and zeroes discarded slots; `zeroFill` zeroes the
+	/// active `[0, newLength)` range.
+	///
+	/// @param newLength requested length in `0..capacity`
+	/// @param zeroFill whether to zero the active slots
+	/// @throws "Array pooled length exceeds capacity" when out of range
+	public void resizeWithinCapacity(int newLength, bool zeroFill = false) {
+		if (self.decodingWords) { throw "Cannot resize an array during packed word conversion"; }
+		if (newLength < 0 || newLength > self.cap) { throw "Array pooled length exceeds capacity"; }
+		if (newLength < self.len) {
+			for (int i = newLength; i < self.len; i++) {
+				release self.data[i];
+			}
+			memset(self.data + newLength, 0, (size_t)(self.len - newLength) * sizeof(T));
+		}
+		self.len = newLength;
+		if (zeroFill && newLength > 0) {
+			for (int i = 0; i < newLength; i++) {
+				release self.data[i];
+			}
+			memset(self.data, 0, (size_t)newLength * sizeof(T));
+		}
 	}
 
 	/// The element at an index; `items[i]` calls this method.
@@ -249,6 +283,7 @@ class Array<T> implements Iterable {
 		free(self.data);
 		self.data = null;
 		self.len = 0;
+		self.cap = 0;
 	}
 
 	public void __del__() { self.free(); }

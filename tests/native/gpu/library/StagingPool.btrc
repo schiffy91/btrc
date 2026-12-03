@@ -1,0 +1,85 @@
+/* Deterministic GPUStagingPool tests against the recording fake driver:
+ * zero per-upload driver buffer allocations, non-blocking backpressure when
+ * fences are pending, and deferred buffer/texture retirement on reclaim(). */
+import Library.Core.Bytes;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUFence;
+import Library.GPU.GPUStagingPool;
+import Library.GPU.GPUTexture;
+import Library.Media.Image;
+
+import ./Fake.btrc;
+
+int main() {
+	fakeGpuInstall();
+	var device = GPUDevice.open();
+	var dest = new GPUBuffer<int>(device, 256, GPU_BUFFER_DEVICE);
+	var tex = GPUTexture2D.create(device, 4, 4, GPU_FORMAT_RGBA8_UNORM);
+	var pool = GPUStagingPool(device, 1024ULL, 2, 2048ULL);
+
+	int createsAfterInit = (int)fakeGpuCallCount("buffer_create");
+	print(f"capacity: {pool.capacityBytes}");
+
+	/* Keep fences pending to test ring utilization and non-blocking backpressure. */
+	fakeGpuSetFenceMode(1u);
+	Bytes chunk = Bytes.zeros(512);
+	var batch1 = GPUCommandBatch.begin(device);
+	bool s1 = pool.tryStageBytes(batch1, dest, 0L, chunk);
+	bool s2 = pool.tryStageBytes(batch1, dest, 512L, chunk);
+	var retiredBuf = new GPUBuffer<int>(device, 4, GPU_BUFFER_SHARED);
+	var retiredTex = GPUTexture2D.create(device, 2, 2, GPU_FORMAT_RGBA8_UNORM);
+	pool.retireBuffer(retiredBuf);
+	pool.retireTexture(retiredTex);
+	var fence1 = batch1.submit();
+	pool.markSubmitted(fence1);
+
+	var batch2 = GPUCommandBatch.begin(device);
+	bool s3 = pool.tryStageBytes(batch2, dest, 0L, chunk);
+	Image? maybeImg = Image.tryCreate(4, 4);
+	if (maybeImg == null) { return 1; }
+	Image img = maybeImg;
+	bool s4 = pool.tryStageTexture2D(batch2, tex, img, 0, 0);
+	var fence2 = batch2.submit();
+	pool.markSubmitted(fence2);
+
+	/* Both 1024-byte slabs are now full and pending; next stage must backpressure cleanly. */
+	var batch3 = GPUCommandBatch.begin(device);
+	bool backpressured = !pool.tryStageBytes(batch3, dest, 0L, chunk);
+	batch3.close();
+
+	int createsBeforeRelease = (int)fakeGpuCallCount("buffer_create");
+	int waits = (int)fakeGpuCallCount("fence_wait");
+	/* Only retiredBuf (+1) was created after pool init; zero staging buffers created! */
+	print(f"staged ok: {s1 && s2 && s3 && s4}");
+	print(f"backpressured: {backpressured}");
+	print(f"zero extra staging creates: {createsBeforeRelease == createsAfterInit + 1}");
+	print(f"fence waits: {waits}");
+	print(f"retired still open while pending: {retiredBuf.isOpen() && retiredTex.isOpen()}");
+	print(f"reclaim while pending: {pool.reclaim()}");
+
+	fakeGpuReleaseFences();
+	fakeGpuSetFenceMode(0u);
+	int reclaimed = pool.reclaim();
+	print(f"reclaimed after signal: {reclaimed}");
+	print(f"inFlight after reclaim: {pool.inFlightBytes}");
+	print(f"retired closed after reclaim: {!retiredBuf.isOpen() && !retiredTex.isOpen()}");
+
+	/* Reuse reclaimed slabs with zero driver buffer creations. */
+	int createsAfterReclaim = (int)fakeGpuCallCount("buffer_create");
+	var batch4 = GPUCommandBatch.begin(device);
+	bool reused = pool.tryStageBytes(batch4, dest, 0L, chunk);
+	var fence4 = batch4.submit();
+	pool.markSubmitted(fence4);
+	int reclaimed2 = pool.reclaim();
+	int createsAfterReuse = (int)fakeGpuCallCount("buffer_create");
+	print(f"reused cleanly: {reused && reclaimed2 == 1 && createsAfterReuse == createsAfterReclaim}");
+
+	pool.close();
+	tex.close();
+	dest.close();
+	device.close();
+	print("PASS: staging pool fake");
+	return 0;
+}

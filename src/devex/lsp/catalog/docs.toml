@@ -682,6 +682,136 @@ name = "sequence"
 doc = "Sequence number used to order delivered snapshots."
 
 [[members]]
+type = "Arena"
+name = "allocBytes"
+doc = "Allocates a value-typed `ArenaBytes` handle with zero heap allocation."
+
+[[members]]
+type = "Arena"
+name = "allocRaw"
+doc = "Allocates `byteCount` raw aligned bytes directly inside the arena with zero heap overhead."
+
+[[members]]
+type = "Arena"
+name = "capacityBytes"
+doc = "Total backing capacity currently retained across all chunks."
+
+[[members]]
+type = "Arena"
+name = "copyFromBytes"
+doc = "Copies bytes from `source` into a live `ArenaBytes` slice."
+
+[[members]]
+type = "Arena"
+name = "epoch"
+doc = "Current epoch counter; incremented on every `reset()` and `free()`."
+
+[[members]]
+type = "Arena"
+name = "fillBytes"
+doc = "Fills every byte of a live `ArenaBytes` slice with `value & 255`."
+
+[[members]]
+type = "Arena"
+name = "free"
+doc = "Frees all backing chunks immediately and invalidates all outstanding slices and marks."
+
+[[members]]
+type = "Arena"
+name = "getByte"
+doc = "Reads one unsigned byte (0..255) from a live `ArenaBytes` slice."
+
+[[members]]
+type = "Arena"
+name = "isLiveRange"
+doc = "Reports whether a chunk index and end offset still lie inside the live region."
+
+[[members]]
+type = "Arena"
+name = "isValid"
+doc = "Reports whether `slice` still points to live memory in this arena."
+
+[[members]]
+type = "Arena"
+name = "mark"
+doc = "Captures the current allocation cursor for a later `resetTo()`."
+
+[[members]]
+type = "Arena"
+name = "peakBytes"
+doc = "High-water mark of `usedBytes` observed since creation or the last `free()`."
+
+[[members]]
+type = "Arena"
+name = "reset"
+doc = "Rewinds all chunks to empty in O(1) while retaining allocated backing memory."
+
+[[members]]
+type = "Arena"
+name = "resetTo"
+doc = "Rewinds the arena back to a saved `ArenaMark` without disturbing earlier allocations."
+
+[[members]]
+type = "Arena"
+name = "setByte"
+doc = "Writes one byte (low 8 bits) into a live `ArenaBytes` slice."
+
+[[members]]
+type = "Arena"
+name = "toBytes"
+doc = "Copies a live `ArenaBytes` slice into a standalone `Bytes` buffer."
+
+[[members]]
+type = "Arena"
+name = "trim"
+doc = "Releases idle trailing chunks beyond `retainChunks` without disturbing live allocations."
+
+[[members]]
+type = "Arena"
+name = "usedBytes"
+doc = "Allocated bytes currently live across chunks (including alignment padding)."
+
+[[members]]
+type = "Arena"
+name = "withBytes"
+doc = "Allocates `byteCount` aligned bytes and invokes `body` with a non-escaping `Span<unsigned char>`."
+
+[[members]]
+type = "Arena"
+name = "withReadBytes"
+doc = "Validates `slice` and invokes `body` with a read-only `Span<const unsigned char>`."
+
+[[members]]
+type = "ArenaSlice"
+name = "fill"
+doc = "Sets every slot in this slice to `value`."
+
+[[members]]
+type = "ArenaSlice"
+name = "get"
+doc = "Reads the element at `index`, throwing if the slice is stale or out of bounds."
+
+[[members]]
+type = "ArenaSlice"
+name = "isValid"
+doc = "Reports whether the backing `Arena` region is still live."
+
+[[members]]
+type = "ArenaSlice"
+name = "length"
+doc = "Number of elements in this slice."
+
+[[members]]
+type = "ArenaSlice"
+name = "set"
+doc = "Writes `value` at `index`, throwing if the slice is stale or out of bounds."
+
+[[members]]
+type = "Array"
+name = "capacity"
+doc = "Allocated slot capacity of this array's backing storage."
+
+[[members]]
 type = "Array"
 name = "contains"
 doc = "Whether any slot equals `val`, by a linear scan."
@@ -735,6 +865,11 @@ doc = "Returns the element at index `i` during iteration."
 type = "Array"
 name = "iterLen"
 doc = "The number of slots, for `for` loops."
+
+[[members]]
+type = "Array"
+name = "resizeWithinCapacity"
+doc = "Adjusts the visible length within the existing backing capacity without reallocating. Intended for buffer pooling."
 
 [[members]]
 type = "Array"
@@ -2302,6 +2437,56 @@ name = "decode"
 doc = "Decompresses the whole stream, which must produce exactly `expected` bytes."
 
 [[members]]
+type = "BufferPool"
+name = "acquireBytes"
+doc = "Acquires an empty `Bytes` buffer with pre-reserved capacity of at least `minBytes`."
+
+[[members]]
+type = "BufferPool"
+name = "acquireFloats"
+doc = "Acquires an `Array<float>` whose `.length` equals `count`, backed by a pooled power-of-two capacity."
+
+[[members]]
+type = "BufferPool"
+name = "acquireInts"
+doc = "Acquires an `Array<int>` whose `.length` equals `count`, backed by a pooled power-of-two capacity."
+
+[[members]]
+type = "BufferPool"
+name = "clear"
+doc = "Frees every idle pooled buffer immediately."
+
+[[members]]
+type = "BufferPool"
+name = "maxTotalBytes"
+doc = "Configured hard cap on total retained backing bytes."
+
+[[members]]
+type = "BufferPool"
+name = "releaseBytes"
+doc = "Returns a `Bytes` buffer to the pool, or frees it immediately if oversized or over budget."
+
+[[members]]
+type = "BufferPool"
+name = "releaseFloats"
+doc = "Returns an `Array<float>` to the pool, or frees it immediately if oversized or over budget."
+
+[[members]]
+type = "BufferPool"
+name = "releaseInts"
+doc = "Returns an `Array<int>` to the pool, or frees it immediately if oversized or over budget."
+
+[[members]]
+type = "BufferPool"
+name = "retainedBytes"
+doc = "Total backing bytes currently retained across all idle pooled buffers."
+
+[[members]]
+type = "BufferPool"
+name = "trim"
+doc = "Evicts and frees the largest idle buffers until `retainedBytes <= targetBytes`."
+
+[[members]]
 type = "ButtonTypography"
 name = "borderedMaximumSize"
 doc = "The largest font a bordered button's bezel holds."
@@ -2360,6 +2545,11 @@ doc = "Appends `value` as eight bytes, most significant first."
 type = "Bytes"
 name = "appendU64LE"
 doc = "Appends `value` as eight bytes, least significant first."
+
+[[members]]
+type = "Bytes"
+name = "capacity"
+doc = "Allocated backing capacity in bytes."
 
 [[members]]
 type = "Bytes"
@@ -2533,6 +2723,11 @@ doc = "Reads an unsigned 64-bit integer stored little-endian at `offset`."
 
 [[members]]
 type = "Bytes"
+name = "reserve"
+doc = "Ensures the backing allocation can hold at least `need` bytes without reallocating."
+
+[[members]]
+type = "Bytes"
 name = "resetZeros"
 doc = "Replaces the contents with `count` zero bytes."
 
@@ -2580,6 +2775,11 @@ doc = "Overwrites the entire allocation using volatile stores and leaves the len
 type = "Bytes"
 name = "zeros"
 doc = "A new buffer of `count` zero bytes."
+
+[[members]]
+type = "BytesBufferBucket"
+name = "items"
+doc = "Idle `Bytes` instances retained in this size class."
 
 [[members]]
 type = "CLIArgs"
@@ -7142,6 +7342,11 @@ name = "toHalf"
 doc = "Returns the nearest binary16 representation, rounding ties to even."
 
 [[members]]
+type = "FloatBufferBucket"
+name = "items"
+doc = "Idle `Array<float>` instances retained in this size class."
+
+[[members]]
 type = "FloatImage"
 name = "alpha"
 doc = "The alpha of one pixel."
@@ -8550,6 +8755,126 @@ doc = "Heap-copied uniform payload bytes, or null when the shader has no uniform
 type = "GPUStageStep"
 name = "uniformSize"
 doc = "Size in bytes of `uniformData`."
+
+[[members]]
+type = "GPUStagingPool"
+name = "capacityBytes"
+doc = "Total persistently-mapped upload slab capacity currently allocated."
+
+[[members]]
+type = "GPUStagingPool"
+name = "close"
+doc = "Releases all pending submissions, overflow buffers, retired resources and upload slabs. Idempotent."
+
+[[members]]
+type = "GPUStagingPool"
+name = "inFlightBytes"
+doc = "Bytes currently reserved by open and in-flight staged uploads."
+
+[[members]]
+type = "GPUStagingPool"
+name = "markSubmitted"
+doc = "Seals all staged slices and queued retirements since the previous mark onto `fence`."
+
+[[members]]
+type = "GPUStagingPool"
+name = "reclaim"
+doc = "Non-blocking poll that reclaims all completed head submissions and returns how many completed."
+
+[[members]]
+type = "GPUStagingPool"
+name = "retireBuffer"
+doc = "Queues `buffer` to be closed once the next `markSubmitted` fence signals."
+
+[[members]]
+type = "GPUStagingPool"
+name = "retireTexture"
+doc = "Queues `texture` to be closed once the next `markSubmitted` fence signals."
+
+[[members]]
+type = "GPUStagingPool"
+name = "tryStageBuffer"
+doc = "Encodes a host-to-GPU buffer copy from a `Span<const unsigned char>` into `batch`."
+
+[[members]]
+type = "GPUStagingPool"
+name = "tryStageBytes"
+doc = "Encodes a host-to-GPU buffer copy from a `Bytes` range into `batch`."
+
+[[members]]
+type = "GPUStagingPool"
+name = "tryStageTexture2D"
+doc = "Encodes a 2D image upload into `batch` using pooled staging memory."
+
+[[members]]
+type = "GPUStagingPool"
+name = "tryStageTextureLayer"
+doc = "Encodes a 2D texture-array layer upload into `batch` using pooled staging memory."
+
+[[members]]
+type = "GPUStagingSlab"
+name = "activeSubmissions"
+doc = "Number of in-flight submitted batches referencing this slab."
+
+[[members]]
+type = "GPUStagingSlab"
+name = "buffer"
+doc = "Underlying driver upload buffer handle."
+
+[[members]]
+type = "GPUStagingSlab"
+name = "close"
+doc = "Releases the driver upload buffer and resets slab tracking state."
+
+[[members]]
+type = "GPUStagingSlab"
+name = "cursor"
+doc = "Next 256-byte-aligned write cursor inside the slab."
+
+[[members]]
+type = "GPUStagingSlab"
+name = "mapped"
+doc = "Host-mapped base pointer for sub-allocated writes."
+
+[[members]]
+type = "GPUStagingSlab"
+name = "size"
+doc = "Total slab capacity in bytes."
+
+[[members]]
+type = "GPUStagingSlab"
+name = "usedInOpenBatch"
+doc = "Whether the slab has been written by the currently open batch."
+
+[[members]]
+type = "GPUStagingSubmission"
+name = "fence"
+doc = "Retained fence signalling completion of this submission."
+
+[[members]]
+type = "GPUStagingSubmission"
+name = "overflows"
+doc = "Temporary overflow staging buffers to close on completion."
+
+[[members]]
+type = "GPUStagingSubmission"
+name = "retiredBuffers"
+doc = "Retired GPU buffers to close once the fence signals."
+
+[[members]]
+type = "GPUStagingSubmission"
+name = "retiredTextures"
+doc = "Retired 2D textures to close once the fence signals."
+
+[[members]]
+type = "GPUStagingSubmission"
+name = "slabs"
+doc = "Upload slabs touched during this submission."
+
+[[members]]
+type = "GPUStagingSubmission"
+name = "stagedBytes"
+doc = "Total aligned bytes accounted to this submission."
 
 [[members]]
 type = "GPUStorageReadbackPage"
@@ -12077,6 +12402,11 @@ name = "system"
 doc = "Builds a catalog of installed fonts from the system search roots."
 
 [[members]]
+type = "IntBufferBucket"
+name = "items"
+doc = "Idle `Array<int>` instances retained in this size class."
+
+[[members]]
 type = "JPEG"
 name = "decode"
 doc = "Decodes a JPEG to an opaque RGBA image in its stored orientation."
@@ -14527,6 +14857,26 @@ name = "workerFailed"
 doc = "Whether the body failed."
 
 [[members]]
+type = "ObjectPool"
+name = "drain"
+doc = "Releases all retained instances back to ARC."
+
+[[members]]
+type = "ObjectPool"
+name = "recycle"
+doc = "Scrubs `item` with `onReset` (if set) and retains it if below `maxRetained`."
+
+[[members]]
+type = "ObjectPool"
+name = "retainedCount"
+doc = "Number of idle instances currently retained in the pool."
+
+[[members]]
+type = "ObjectPool"
+name = "tryAcquire"
+doc = "Pops a warm pooled instance, or returns `null` when the pool is empty."
+
+[[members]]
 type = "OptimizerWeights"
 name = "of"
 doc = "Uses the float master weights when present. Throws if a reduced-precision parameter has no float master."
@@ -15375,6 +15725,26 @@ doc = "Writes the 16-byte tag of one buffer."
 type = "Poly1305"
 name = "update"
 doc = "Adds `length` bytes to the message."
+
+[[members]]
+type = "PoolablePool"
+name = "acquire"
+doc = "Returns a warm pooled instance or creates a new one via `factory.create()`."
+
+[[members]]
+type = "PoolablePool"
+name = "drain"
+doc = "Releases all retained instances back to ARC."
+
+[[members]]
+type = "PoolablePool"
+name = "recycle"
+doc = "Calls `item.reset()` and retains `item` if below `maxRetained`."
+
+[[members]]
+type = "PoolablePool"
+name = "retainedCount"
+doc = "Number of idle instances currently retained in the pool."
 
 [[members]]
 type = "PortableEncodedImageDecoder"
@@ -18825,6 +19195,56 @@ doc = "Signs `message` with Ed25519."
 type = "SigningKey"
 name = "toOpenSSH"
 doc = "The key as an unencrypted OpenSSH private key file, which `ssh-keygen` and `fromOpenSSH` read back."
+
+[[members]]
+type = "SlabPool"
+name = "acquire"
+doc = "Allocates one slot initialized to `initial` and returns its generational handle."
+
+[[members]]
+type = "SlabPool"
+name = "capacity"
+doc = "Total slot capacity currently allocated across all slabs."
+
+[[members]]
+type = "SlabPool"
+name = "clear"
+doc = "Invalidates every live slot and returns all slots to the free stack while keeping slabs allocated."
+
+[[members]]
+type = "SlabPool"
+name = "free"
+doc = "Frees all slab pages and internal tables. Idempotent."
+
+[[members]]
+type = "SlabPool"
+name = "get"
+doc = "Reads the value of a live slot, throwing when `handle` is invalid or stale."
+
+[[members]]
+type = "SlabPool"
+name = "isValid"
+doc = "Reports whether `handle` currently addresses a live slot in this pool."
+
+[[members]]
+type = "SlabPool"
+name = "length"
+doc = "Number of live allocated slots across all slabs."
+
+[[members]]
+type = "SlabPool"
+name = "recycle"
+doc = "Recycles a live slot, bumps its generation, zeroes its storage and returns its index to the free stack."
+
+[[members]]
+type = "SlabPool"
+name = "set"
+doc = "Overwrites a live slot with `value`."
+
+[[members]]
+type = "SlabPool"
+name = "tryGet"
+doc = "Copies the value of a live slot into `*outValue`."
 
 [[members]]
 type = "SliderControlEvent"

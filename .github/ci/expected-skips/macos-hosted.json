@@ -283,6 +283,7 @@
       "files": [
         "tests/harness/runner.py",
         "tests/unit/python/test_gpu_device_limits.py",
+        "tests/unit/python/test_gpu_staging_pool.py",
         "tests/unit/python/test_shim_painter_shaders.py",
         "tests/unit/python/test_ml_numerical_parity.py",
         "tests/unit/python/test_ml_gradients.py",

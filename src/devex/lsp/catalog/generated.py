@@ -230,6 +230,8 @@ SPAN_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
 
 # Generated from src/stdlib/array.btrc
 ARRAY_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("capacity", "int", "field", doc="Allocated slot capacity of this array's backing storage."),
+    BuiltinMemberSpec("resizeWithinCapacity", "void", "method", (("int", "newLength"), ("bool", "zeroFill"),), "Adjusts the visible length within the existing backing capacity without reallocating. Intended for buffer pooling."),
     BuiltinMemberSpec("get", "T", "method", (("int", "i"),), "The element at an index; `items[i]` calls this method."),
     BuiltinMemberSpec("set", "void", "method", (("int", "i"), ("T", "val"),), "Replaces the element at an index; `items[i] = x` calls this method."),
     BuiltinMemberSpec("fill", "void", "method", (("T", "val"),), "Sets every slot to `val`."),
@@ -387,6 +389,37 @@ VECTOR_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("iterGet", "T", "method", (("int", "i"),), "Returns the element at index `i` during iteration."),
 )
 
+# Generated from src/stdlib/arenaslice.btrc
+ARENASLICE_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("length", "int", "field", doc="Number of elements in this slice."),
+    BuiltinMemberSpec("isValid", "bool", "method", (), "Reports whether the backing `Arena` region is still live."),
+    BuiltinMemberSpec("get", "T", "method", (("int", "index"),), "Reads the element at `index`, throwing if the slice is stale or out of bounds."),
+    BuiltinMemberSpec("set", "void", "method", (("int", "index"), ("T", "value"),), "Writes `value` at `index`, throwing if the slice is stale or out of bounds."),
+    BuiltinMemberSpec("fill", "void", "method", (("T", "value"),), "Sets every slot in this slice to `value`."),
+)
+
+# Generated from src/stdlib/slabpool.btrc
+SLABPOOL_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("length", "int", "field", doc="Number of live allocated slots across all slabs."),
+    BuiltinMemberSpec("capacity", "int", "field", doc="Total slot capacity currently allocated across all slabs."),
+    BuiltinMemberSpec("acquire", "SlabHandle", "method", (("T", "initial"),), "Allocates one slot initialized to `initial` and returns its generational handle."),
+    BuiltinMemberSpec("isValid", "bool", "method", (("SlabHandle", "handle"),), "Reports whether `handle` currently addresses a live slot in this pool."),
+    BuiltinMemberSpec("recycle", "bool", "method", (("SlabHandle", "handle"),), "Recycles a live slot, bumps its generation, zeroes its storage and returns its index to the free stack."),
+    BuiltinMemberSpec("tryGet", "bool", "method", (("SlabHandle", "handle"), ("T*", "outValue"),), "Copies the value of a live slot into `*outValue`."),
+    BuiltinMemberSpec("get", "T", "method", (("SlabHandle", "handle"),), "Reads the value of a live slot, throwing when `handle` is invalid or stale."),
+    BuiltinMemberSpec("set", "bool", "method", (("SlabHandle", "handle"), ("T", "value"),), "Overwrites a live slot with `value`."),
+    BuiltinMemberSpec("clear", "void", "method", (), "Invalidates every live slot and returns all slots to the free stack while keeping slabs allocated."),
+    BuiltinMemberSpec("free", "void", "method", (), "Frees all slab pages and internal tables. Idempotent."),
+)
+
+# Generated from src/stdlib/objectpool.btrc
+OBJECTPOOL_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("retainedCount", "int", "field", doc="Number of idle instances currently retained in the pool."),
+    BuiltinMemberSpec("tryAcquire", "T?", "method", (), "Pops a warm pooled instance, or returns `null` when the pool is empty."),
+    BuiltinMemberSpec("recycle", "void", "method", (("T", "item"),), "Scrubs `item` with `onReset` (if set) and retains it if below `maxRetained`."),
+    BuiltinMemberSpec("drain", "void", "method", (), "Releases all retained instances back to ARC."),
+)
+
 # Generated from src/stdlib/gpubuffer.btrc
 GPUBUFFER_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("length", "int", "field", doc="Number of elements allocated, independent of the storage mode."),
@@ -541,6 +574,9 @@ MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("Map", MAP_MEMBERS),
     ("Set", SET_MEMBERS),
     ("Vector", VECTOR_MEMBERS),
+    ("ArenaSlice", ARENASLICE_MEMBERS),
+    ("SlabPool", SLABPOOL_MEMBERS),
+    ("ObjectPool", OBJECTPOOL_MEMBERS),
     ("GPUBuffer", GPUBUFFER_MEMBERS),
     ("OwnedClosure", OWNEDCLOSURE_MEMBERS),
     ("CallbackToken", CALLBACKTOKEN_MEMBERS),

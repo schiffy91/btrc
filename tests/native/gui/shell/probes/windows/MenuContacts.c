@@ -7,7 +7,7 @@ static void inject(POINTER_FLAGS flags, POINT origin, const char *label) {
     POINTER_TOUCH_INFO contacts[2] = {0};
     for (unsigned i = 0; i < 2; i++) {
         contacts[i].pointerInfo.pointerType = PT_TOUCH;
-        contacts[i].pointerInfo.pointerId = i + 1;
+        contacts[i].pointerInfo.pointerId = i;
         contacts[i].pointerInfo.pointerFlags = flags;
         contacts[i].pointerInfo.ptPixelLocation = (POINT){origin.x + 40 + (LONG)i*40, origin.y + 40};
         contacts[i].touchFlags = TOUCH_FLAG_NONE;
@@ -81,7 +81,7 @@ int main(void) {
     assert(!GetMenu(window->handle));
     SetWindowPos(window->handle, HWND_TOPMOST, 40, 40, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
     while (btrcShimPollEvent(&event)) {}
-    assert(InitializeTouchInjection(2,TOUCH_FEEDBACK_NONE));
+    assert(InitializeTouchInjection(4,TOUCH_FEEDBACK_NONE));
     Sleep(50);
     POINT origin = {0,0};
     assert(ClientToScreen(window->handle,&origin));

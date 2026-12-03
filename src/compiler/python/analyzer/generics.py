@@ -55,6 +55,8 @@ _REALTIME_PAYLOAD_RULES = {
     "OwnedBuffer": ("OwnedBuffer<T> payload", "must be realtime POD without managed or atomic ownership", False),
     "SPSCQueue": ("SPSCQueue<T> payload", "must be realtime POD without managed ownership", False),
     "MPSCQueue": ("MPSCQueue<T> payload", "must be realtime POD without managed ownership", False),
+    "SlabPool": ("SlabPool<T> payload", "must be realtime POD without managed ownership", False),
+    "ArenaSlice": ("ArenaSlice<T> payload", "must be realtime POD without managed ownership", False),
     "Span": ("Span<T> element type", "must be realtime POD without managed ownership", False),
     "AtomicBuffer": ("AtomicBuffer<T> payload", "must be bool, int, uint, or a raw pointer", True),
     "Atomic": ("Atomic<T> payload", "must be bool, int, uint, or a raw pointer", True),

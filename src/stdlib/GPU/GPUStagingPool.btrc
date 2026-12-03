@@ -1,0 +1,560 @@
+//! Fence-tracked upload staging ring and deferred GPU resource retirement pool.
+//!
+//! `GPUStagingPool` maintains a ring of persistently-mapped upload slabs
+//! (`BTRC_GPU_STORAGE_UPLOAD`) and sub-allocates 256-byte-aligned ranges into
+//! a caller's `GPUCommandBatch` without creating per-upload driver buffers or
+//! detached submissions. Completed submissions are reclaimed non-blockingly via
+//! `GPUFence.state()`, so UI and render loops never stall on `submitAndWait()`.
+//!
+//! @example Stage a buffer and texture upload without blocking
+//! ```btrc no-run
+//! import Library.Core.Bytes;
+//! import Library.GPU.GPUDevice;
+//! import Library.GPU.GPUBuffer;
+//! import Library.GPU.GPUCommandBatch;
+//! import Library.GPU.GPUStagingPool;
+//!
+//! var device = GPUDevice.openForCompute();
+//! var pool = GPUStagingPool(device);
+//! var dest = new GPUBuffer<int>(device, 4, GPU_BUFFER_DEVICE);
+//! Bytes payload = Bytes.zeros(16);
+//! var batch = GPUCommandBatch.begin(device);
+//! if (!pool.tryStageBytes(batch, dest, 0L, payload)) { return 1; }
+//! var fence = batch.submit();
+//! pool.markSubmitted(fence);
+//! fence.wait(5000);
+//! pool.reclaim();
+//! pool.close();
+//! dest.close();
+//! device.close();
+//! ```
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.GPU.Driver;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUFence;
+import Library.GPU.GPUTexture;
+import Library.Media.Image;
+
+/// One persistently-mapped upload slab owned by a `GPUStagingPool`.
+class GPUStagingSlab {
+	/// Underlying driver upload buffer handle.
+	public BtrcGpuBuffer* buffer = null;
+	/// Host-mapped base pointer for sub-allocated writes.
+	public unsigned char* mapped = null;
+	/// Total slab capacity in bytes.
+	public unsigned long long size = 0ULL;
+	/// Next 256-byte-aligned write cursor inside the slab.
+	public unsigned long long cursor = 0ULL;
+	/// Number of in-flight submitted batches referencing this slab.
+	public int activeSubmissions = 0;
+	/// Whether the slab has been written by the currently open batch.
+	public bool usedInOpenBatch = false;
+
+	/// Allocates and maps a `byteCount`-byte upload slab on `device`.
+	public GPUStagingSlab(BtrcGpuDevice* device, unsigned long long byteCount) {
+		BtrcGpuBufferDescriptor descriptor;
+		memset(&descriptor, 0, sizeof(BtrcGpuBufferDescriptor));
+		descriptor.size = byteCount;
+		descriptor.usage = (uint32_t)BTRC_GPU_BUFFER_COPY_SOURCE | (uint32_t)BTRC_GPU_BUFFER_COPY_DESTINATION;
+		descriptor.storage = (uint32_t)BTRC_GPU_STORAGE_UPLOAD;
+		descriptor.label = "Library.GPU staging pool slab";
+		BtrcGpuError error = GPUDriver.noError();
+		self.buffer = btrc_gpu_buffer_create(device, &descriptor, &error);
+		if (self.buffer == null) { throw GPUDriver.describe(error); }
+		self.mapped = (unsigned char*)btrc_gpu_buffer_contents(self.buffer);
+		if (self.mapped == null) {
+			btrc_gpu_buffer_destroy(self.buffer);
+			self.buffer = null;
+			throw "GPU staging pool slab has no host address";
+		}
+		self.size = byteCount;
+	}
+
+	/// Releases the driver upload buffer and resets slab tracking state.
+	public void close() {
+		self.mapped = null;
+		if (self.buffer == null) { return; }
+		btrc_gpu_buffer_destroy(self.buffer);
+		self.buffer = null;
+		self.cursor = 0ULL;
+		self.activeSubmissions = 0;
+		self.usedInOpenBatch = false;
+	}
+}
+
+/// Fence-tracked record of slabs, overflow buffers and retired resources for one submitted batch.
+class GPUStagingSubmission {
+	/// Retained fence signalling completion of this submission.
+	public GPUFence fence;
+	/// Upload slabs touched during this submission.
+	public Vector<GPUStagingSlab> slabs;
+	/// Temporary overflow staging buffers to close on completion.
+	public Vector<GPUStagingBuffer> overflows;
+	/// Retired GPU buffers to close once the fence signals.
+	public Vector<IGPUBuffer> retiredBuffers;
+	/// Retired 2D textures to close once the fence signals.
+	public Vector<GPUTexture2D> retiredTextures;
+	/// Total aligned bytes accounted to this submission.
+	public unsigned long long stagedBytes = 0ULL;
+
+	/// Captures the resources and byte count guarded by `fence`.
+	public GPUStagingSubmission(GPUFence fence, Vector<GPUStagingSlab> slabs, Vector<GPUStagingBuffer> overflows, Vector<IGPUBuffer> retiredBuffers, Vector<GPUTexture2D> retiredTextures, unsigned long long stagedBytes) {
+		self.fence = fence;
+		self.slabs = slabs;
+		self.overflows = overflows;
+		self.retiredBuffers = retiredBuffers;
+		self.retiredTextures = retiredTextures;
+		self.stagedBytes = stagedBytes;
+	}
+}
+
+/// Non-blocking upload staging ring and fence-tracked retirement queue for one `GPUDevice`.
+///
+/// Sub-allocations align to 256 bytes so both buffer copies and 2D/array
+/// texture uploads satisfy Metal, Vulkan and CUDA alignment rules. When
+/// `maxBytes` is exhausted by in-flight GPU work, `tryStage*` methods return
+/// `false` so callers can defer remaining uploads to the next frame without
+/// blocking.
+class GPUStagingPool {
+	private GPUDevice _device;
+	private bool _open = false;
+	private unsigned long long _slabBytes = 4194304ULL;
+	private unsigned long long _maxBytes = 67108864ULL;
+	private unsigned long long _capacityBytes = 0ULL;
+	private unsigned long long _openBytes = 0ULL;
+	private unsigned long long _inFlightBytes = 0ULL;
+	private Vector<GPUStagingSlab> _slabs;
+	private GPUStagingSlab? _currentSlab = null;
+	private Vector<GPUStagingSlab> _openSlabs;
+	private Vector<GPUStagingBuffer> _openOverflows;
+	private Vector<IGPUBuffer> _openRetiredBuffers;
+	private Vector<GPUTexture2D> _openRetiredTextures;
+	private Vector<GPUStagingSubmission> _pending;
+
+	/// Creates a staging pool on `device` with `initialSlabs` persistently-mapped slabs.
+	///
+	/// @param device GPU device owning the upload slabs
+	/// @param slabBytes size in bytes of each upload slab (rounded up to 256 bytes; default 4 MiB)
+	/// @param initialSlabs slabs allocated upfront (default 3)
+	/// @param maxBytes hard cap on in-flight and slab capacity bytes (default 64 MiB)
+	public GPUStagingPool(GPUDevice device, unsigned long long slabBytes = 4194304ULL, int initialSlabs = 3, unsigned long long maxBytes = 67108864ULL) {
+		if (device == null) { throw "GPUStagingPool requires an open GPUDevice"; }
+		BtrcGpuDevice* rawDevice = device.driverDevice();
+		if (slabBytes == 0ULL) { throw "GPUStagingPool slabBytes must be positive"; }
+		if (initialSlabs < 0) { throw "GPUStagingPool initialSlabs must be non-negative"; }
+		unsigned long long alignedSlab = GPUStagingPool.align256(slabBytes);
+		if (alignedSlab > device.maxBufferSize()) {
+			throw f"GPUStagingPool slab of {alignedSlab} bytes exceeds the device limit of {device.maxBufferSize()} bytes";
+		}
+		unsigned long long effectiveMax = maxBytes < alignedSlab ? alignedSlab : maxBytes;
+		unsigned long long initialTotal = alignedSlab * (unsigned long long)initialSlabs;
+		if (initialTotal > effectiveMax) {
+			effectiveMax = initialTotal;
+		}
+		device.driverRetain();
+		self._device = device;
+		self._open = true;
+		self._slabBytes = alignedSlab;
+		self._maxBytes = effectiveMax;
+		self._slabs = [];
+		self._openSlabs = [];
+		self._openOverflows = [];
+		self._openRetiredBuffers = [];
+		self._openRetiredTextures = [];
+		self._pending = [];
+		try {
+			for (int i = 0; i < initialSlabs; i++) {
+				var slab = GPUStagingSlab(rawDevice, alignedSlab);
+				self._slabs.push(slab);
+				self._capacityBytes += alignedSlab;
+				if (self._currentSlab == null) { self._currentSlab = slab; }
+			}
+		} catch (string failure) {
+			self.close();
+			throw failure;
+		}
+	}
+
+	private class unsigned long long align256(unsigned long long value) {
+		if (value > 0xFFFFFFFFFFFFFF00ULL) { throw "GPUStagingPool byte count overflow"; }
+		return (value + 255ULL) & ~255ULL;
+	}
+
+	private void requireOpen() {
+		if (!self._open) { throw "GPUStagingPool is closed"; }
+	}
+
+	private void requireDeviceMatch(GPUDevice other, string what) {
+		if ((void*)other != (void*)self._device) {
+			throw f"GPUStagingPool {what} belongs to a different GPUDevice";
+		}
+	}
+
+	private void trackOpenSlab(GPUStagingSlab slab) {
+		if (!slab.usedInOpenBatch) {
+			slab.usedInOpenBatch = true;
+			self._openSlabs.push(slab);
+		}
+	}
+
+	private GPUStagingSlab? acquireSlabFor(unsigned long long alignedBytes) {
+		var current = self._currentSlab;
+		if (current != null && current.size - current.cursor >= alignedBytes) {
+			return current;
+		}
+		for (int i = 0; i < self._slabs.length; i++) {
+			GPUStagingSlab candidate = self._slabs.get(i);
+			if (candidate.activeSubmissions == 0 && candidate.cursor == 0ULL && candidate.size >= alignedBytes) {
+				self._currentSlab = candidate;
+				return candidate;
+			}
+		}
+		for (int i = 0; i < self._slabs.length; i++) {
+			GPUStagingSlab candidate = self._slabs.get(i);
+			if (candidate.size - candidate.cursor >= alignedBytes) {
+				self._currentSlab = candidate;
+				return candidate;
+			}
+		}
+		if (self._capacityBytes + self._slabBytes <= self._maxBytes) {
+			var slab = GPUStagingSlab(self._device.driverDevice(), self._slabBytes);
+			self._slabs.push(slab);
+			self._capacityBytes += self._slabBytes;
+			self._currentSlab = slab;
+			return slab;
+		}
+		return null;
+	}
+
+	private bool stageRawBuffer(GPUCommandBatch batch, IGPUBuffer destination, long destinationByteOffset, const unsigned char* source, unsigned long long byteCount) {
+		self.requireOpen();
+		if (batch == null || destination == null) { throw "GPUStagingPool stage requires a batch and destination buffer"; }
+		self.requireDeviceMatch(batch.device(), "batch");
+		self.requireDeviceMatch(destination.device(), "destination buffer");
+		GPUBufferRanges.requireByteRoom("stageBuffer", destination.byteCount(), destinationByteOffset, byteCount);
+		if (byteCount == 0ULL) { return true; }
+		if (source == null) { throw "GPUStagingPool source pointer is null"; }
+
+		self.reclaim();
+		unsigned long long aligned = GPUStagingPool.align256(byteCount);
+		if (self._inFlightBytes + aligned > self._maxBytes) { return false; }
+
+		BtrcGpuBuffer* srcDriver = null;
+		unsigned long long srcOffset = 0ULL;
+		if (aligned <= self._slabBytes) {
+			GPUStagingSlab? slab = self.acquireSlabFor(aligned);
+			if (slab == null) { return false; }
+			srcOffset = slab.cursor;
+			memcpy(slab.mapped + (size_t)srcOffset, source, (size_t)byteCount);
+			btrc_gpu_buffer_did_modify(slab.buffer, srcOffset, byteCount);
+			slab.cursor += aligned;
+			self.trackOpenSlab(slab);
+			srcDriver = slab.buffer;
+		} else {
+			var overflow = GPUStagingBuffer.upload(self._device.driverDevice(), byteCount);
+			memcpy(overflow.bytes(), source, (size_t)byteCount);
+			btrc_gpu_buffer_did_modify(overflow.driverBuffer(), 0ULL, byteCount);
+			self._openOverflows.push(overflow);
+			srcDriver = overflow.driverBuffer();
+			srcOffset = 0ULL;
+		}
+
+		BtrcGpuError error = GPUDriver.noError();
+		if (!btrc_gpu_batch_copy_buffer(batch.driverBatch(), srcDriver, srcOffset, destination.driverBuffer(), (unsigned long long)destinationByteOffset, byteCount, &error)) {
+			throw GPUDriver.describe(error);
+		}
+		self._openBytes += aligned;
+		self._inFlightBytes += aligned;
+		return true;
+	}
+
+	/// Encodes a host-to-GPU buffer copy from a `Span<const unsigned char>` into `batch`.
+	///
+	/// Never blocks. Returns `false` when `maxBytes` is exhausted by in-flight uploads.
+	public bool tryStageBuffer(GPUCommandBatch batch, IGPUBuffer destination, long destinationByteOffset, Span<const unsigned char> data) {
+		self.requireOpen();
+		if (!data.isValid()) { throw "GPUStagingPool data span is invalid"; }
+		if (batch == null || destination == null) { throw "GPUStagingPool stage requires a batch and destination buffer"; }
+		self.requireDeviceMatch(batch.device(), "batch");
+		self.requireDeviceMatch(destination.device(), "destination buffer");
+		unsigned long long byteCount = (unsigned long long)data.length;
+		GPUBufferRanges.requireByteRoom("stageBuffer", destination.byteCount(), destinationByteOffset, byteCount);
+		if (byteCount == 0ULL) { return true; }
+
+		self.reclaim();
+		unsigned long long aligned = GPUStagingPool.align256(byteCount);
+		if (self._inFlightBytes + aligned > self._maxBytes) { return false; }
+
+		BtrcGpuBuffer* srcDriver = null;
+		unsigned long long srcOffset = 0ULL;
+		unsigned char* dstPtr = null;
+		if (aligned <= self._slabBytes) {
+			GPUStagingSlab? slab = self.acquireSlabFor(aligned);
+			if (slab == null) { return false; }
+			srcOffset = slab.cursor;
+			dstPtr = slab.mapped + (size_t)srcOffset;
+			size_t i = (size_t)0;
+			for octet in data {
+				dstPtr[i++] = octet;
+			}
+			btrc_gpu_buffer_did_modify(slab.buffer, srcOffset, byteCount);
+			slab.cursor += aligned;
+			self.trackOpenSlab(slab);
+			srcDriver = slab.buffer;
+		} else {
+			var overflow = GPUStagingBuffer.upload(self._device.driverDevice(), byteCount);
+			dstPtr = overflow.bytes();
+			size_t i = (size_t)0;
+			for octet in data {
+				dstPtr[i++] = octet;
+			}
+			btrc_gpu_buffer_did_modify(overflow.driverBuffer(), 0ULL, byteCount);
+			self._openOverflows.push(overflow);
+			srcDriver = overflow.driverBuffer();
+			srcOffset = 0ULL;
+		}
+
+		BtrcGpuError error = GPUDriver.noError();
+		if (!btrc_gpu_batch_copy_buffer(batch.driverBatch(), srcDriver, srcOffset, destination.driverBuffer(), (unsigned long long)destinationByteOffset, byteCount, &error)) {
+			throw GPUDriver.describe(error);
+		}
+		self._openBytes += aligned;
+		self._inFlightBytes += aligned;
+		return true;
+	}
+
+	/// Encodes a host-to-GPU buffer copy from a `Bytes` range into `batch`.
+	///
+	/// Never blocks. Returns `false` when `maxBytes` is exhausted by in-flight uploads.
+	public bool tryStageBytes(GPUCommandBatch batch, IGPUBuffer destination, long destinationByteOffset, Bytes source, long sourceByteOffset = 0L, long byteCount = -1L) {
+		if (source == null) { throw "GPUStagingPool source Bytes is null"; }
+		unsigned long long resolved = GPUBufferRanges.resolveBytes("stageBytes", (unsigned long long)source.length, sourceByteOffset, byteCount);
+		if (resolved == 0ULL) { return true; }
+		return self.stageRawBuffer(batch, destination, destinationByteOffset, (const unsigned char*)source.rawPointer() + (size_t)sourceByteOffset, resolved);
+	}
+
+	private bool stageImageIntoTexture(GPUCommandBatch batch, BtrcGpuTexture* texture, GPUTextureFormat format, int texWidth, int texHeight, int layer, Image pixels, int x, int y) {
+		if (!GPUTextureFormats.isEightBitColor(format)) {
+			throw "GPUStagingPool image upload needs an RGBA8 or BGRA8 GPU texture";
+		}
+		if (pixels == null || pixels.data == null || !Image.validDimensions(pixels.width, pixels.height)) {
+			throw "GPUStagingPool texture upload needs a valid RGBA image";
+		}
+		if (x < 0 || y < 0 || pixels.width > texWidth - x || pixels.height > texHeight - y) {
+			throw f"GPU texture upload region ({x}, {y}) {pixels.width} x {pixels.height} lies outside the {texWidth} x {texHeight} texture";
+		}
+
+		self.reclaim();
+		unsigned long long rowBytes = (unsigned long long)pixels.width * 4ULL;
+		unsigned long long byteCount = rowBytes * (unsigned long long)pixels.height;
+		unsigned long long aligned = GPUStagingPool.align256(byteCount);
+		if (self._inFlightBytes + aligned > self._maxBytes) { return false; }
+
+		BtrcGpuBuffer* srcDriver = null;
+		unsigned long long srcOffset = 0ULL;
+		unsigned char* dstPtr = null;
+		bool useSlab = aligned <= self._slabBytes;
+		GPUStagingSlab? chosenSlab = null;
+		if (useSlab) {
+			chosenSlab = self.acquireSlabFor(aligned);
+			if (chosenSlab == null) { return false; }
+			srcOffset = chosenSlab.cursor;
+			dstPtr = chosenSlab.mapped + (size_t)srcOffset;
+			srcDriver = chosenSlab.buffer;
+		} else {
+			var overflow = GPUStagingBuffer.upload(self._device.driverDevice(), byteCount);
+			dstPtr = overflow.bytes();
+			srcDriver = overflow.driverBuffer();
+			srcOffset = 0ULL;
+			self._openOverflows.push(overflow);
+		}
+
+		if (!GPUTextureFormats.isBGRA(format)) {
+			memcpy(dstPtr, pixels.data, (size_t)byteCount);
+		} else {
+			size_t count = (size_t)pixels.width * (size_t)pixels.height;
+			for (size_t pixel = (size_t)0; pixel < count; pixel++) {
+				size_t off = pixel * (size_t)4;
+				dstPtr[off] = pixels.data[off + (size_t)2];
+				dstPtr[off + (size_t)1] = pixels.data[off + (size_t)1];
+				dstPtr[off + (size_t)2] = pixels.data[off];
+				dstPtr[off + (size_t)3] = pixels.data[off + (size_t)3];
+			}
+		}
+
+		btrc_gpu_buffer_did_modify(srcDriver, srcOffset, byteCount);
+		if (chosenSlab != null) {
+			chosenSlab.cursor += aligned;
+			self.trackOpenSlab(chosenSlab);
+		}
+
+		BtrcGpuTexelLayout layout;
+		memset(&layout, 0, sizeof(BtrcGpuTexelLayout));
+		layout.offset = srcOffset;
+		layout.bytesPerRow = (uint32_t)rowBytes;
+		layout.rowsPerImage = (uint32_t)pixels.height;
+		BtrcGpuTextureRegion region = GPUDriver.region(texture, x, y, layer, pixels.width, pixels.height, 1);
+		BtrcGpuError error = GPUDriver.noError();
+		if (!btrc_gpu_batch_copy_buffer_to_texture(batch.driverBatch(), srcDriver, &layout, &region, &error)) {
+			throw GPUDriver.describe(error);
+		}
+		self._openBytes += aligned;
+		self._inFlightBytes += aligned;
+		return true;
+	}
+
+	/// Encodes a 2D image upload into `batch` using pooled staging memory.
+	///
+	/// Handles RGBA8 and BGRA8 formats without intermediate allocations. Never
+	/// blocks; returns `false` when `maxBytes` is exhausted by in-flight work.
+	public bool tryStageTexture2D(GPUCommandBatch batch, GPUTexture2D destination, Image pixels, int x = 0, int y = 0) {
+		self.requireOpen();
+		if (batch == null || destination == null) { throw "GPUStagingPool stage requires a batch and destination texture"; }
+		self.requireDeviceMatch(batch.device(), "batch");
+		self.requireDeviceMatch(destination.device(), "destination texture");
+		return self.stageImageIntoTexture(batch, destination.driverTexture(), destination.format(), destination.width(), destination.height(), 0, pixels, x, y);
+	}
+
+	/// Encodes a 2D texture-array layer upload into `batch` using pooled staging memory.
+	///
+	/// Never blocks; returns `false` when `maxBytes` is exhausted by in-flight work.
+	public bool tryStageTextureLayer(GPUCommandBatch batch, GPUTexture2DArray destination, int layer, Image pixels, int x = 0, int y = 0) {
+		self.requireOpen();
+		if (batch == null || destination == null) { throw "GPUStagingPool stage requires a batch and destination texture array"; }
+		self.requireDeviceMatch(batch.device(), "batch");
+		self.requireDeviceMatch(destination.device(), "destination texture array");
+		if (layer < 0 || layer >= destination.layers()) {
+			throw f"GPU texture layer {layer} lies outside its {destination.layers()} layers";
+		}
+		return self.stageImageIntoTexture(batch, destination.driverTexture(), destination.format(), destination.width(), destination.height(), layer, pixels, x, y);
+	}
+
+	/// Queues `buffer` to be closed once the next `markSubmitted` fence signals.
+	public void retireBuffer(IGPUBuffer buffer) {
+		self.requireOpen();
+		if (buffer == null) { return; }
+		self._openRetiredBuffers.push(buffer);
+	}
+
+	/// Queues `texture` to be closed once the next `markSubmitted` fence signals.
+	public void retireTexture(GPUTexture2D texture) {
+		self.requireOpen();
+		if (texture == null) { return; }
+		self._openRetiredTextures.push(texture);
+	}
+
+	/// Seals all staged slices and queued retirements since the previous mark onto `fence`.
+	///
+	/// Call immediately after `batch.submit()`. Retains the driver fence until
+	/// `reclaim()` observes completion.
+	public void markSubmitted(GPUFence fence) {
+		self.requireOpen();
+		if (fence == null) { throw "GPUStagingPool markSubmitted requires a fence"; }
+		if (self._openSlabs.length == 0 && self._openOverflows.length == 0 && self._openRetiredBuffers.length == 0 && self._openRetiredTextures.length == 0) {
+			return;
+		}
+		fence.driverRetain();
+		for (int i = 0; i < self._openSlabs.length; i++) {
+			GPUStagingSlab slab = self._openSlabs.get(i);
+			slab.activeSubmissions++;
+			slab.usedInOpenBatch = false;
+		}
+		var entry = GPUStagingSubmission(fence, self._openSlabs, self._openOverflows, self._openRetiredBuffers, self._openRetiredTextures, self._openBytes);
+		self._pending.push(entry);
+		self._openSlabs = [];
+		self._openOverflows = [];
+		self._openRetiredBuffers = [];
+		self._openRetiredTextures = [];
+		self._openBytes = 0ULL;
+	}
+
+	private void releaseSubmission(GPUStagingSubmission entry) {
+		if (entry.stagedBytes >= self._inFlightBytes) {
+			self._inFlightBytes = self._openBytes;
+		} else {
+			self._inFlightBytes -= entry.stagedBytes;
+		}
+		for (int i = 0; i < entry.slabs.length; i++) {
+			GPUStagingSlab slab = entry.slabs.get(i);
+			if (slab.activeSubmissions > 0) { slab.activeSubmissions--; }
+			if (slab.activeSubmissions == 0 && !slab.usedInOpenBatch) {
+				slab.cursor = 0ULL;
+			}
+		}
+		for (int i = 0; i < entry.overflows.length; i++) {
+			entry.overflows.get(i).close();
+		}
+		for (int i = 0; i < entry.retiredBuffers.length; i++) {
+			entry.retiredBuffers.get(i).close();
+		}
+		for (int i = 0; i < entry.retiredTextures.length; i++) {
+			entry.retiredTextures.get(i).close();
+		}
+		entry.fence.driverRelease();
+	}
+
+	/// Non-blocking poll that reclaims all completed head submissions and returns how many completed.
+	public int reclaim() {
+		if (!self._open) { return 0; }
+		int reclaimed = 0;
+		while (self._pending.length > 0) {
+			GPUStagingSubmission head = self._pending.get(0);
+			if (head.fence.state() == GPU_FENCE_PENDING) {
+				break;
+			}
+			self._pending.remove(0);
+			self.releaseSubmission(head);
+			reclaimed++;
+		}
+		return reclaimed;
+	}
+
+	/// Bytes currently reserved by open and in-flight staged uploads.
+	public unsigned long long inFlightBytes {
+		get { return self._inFlightBytes; }
+	}
+
+	/// Total persistently-mapped upload slab capacity currently allocated.
+	public unsigned long long capacityBytes {
+		get { return self._capacityBytes; }
+	}
+
+	/// Releases all pending submissions, overflow buffers, retired resources and upload slabs. Idempotent.
+	public void close() {
+		if (!self._open) { return; }
+		self.reclaim();
+		for (int i = 0; i < self._pending.length; i++) {
+			self.releaseSubmission(self._pending.get(i));
+		}
+		self._pending.clear();
+		for (int i = 0; i < self._openOverflows.length; i++) {
+			self._openOverflows.get(i).close();
+		}
+		self._openOverflows.clear();
+		for (int i = 0; i < self._openRetiredBuffers.length; i++) {
+			self._openRetiredBuffers.get(i).close();
+		}
+		self._openRetiredBuffers.clear();
+		for (int i = 0; i < self._openRetiredTextures.length; i++) {
+			self._openRetiredTextures.get(i).close();
+		}
+		self._openRetiredTextures.clear();
+		self._openSlabs.clear();
+		for (int i = 0; i < self._slabs.length; i++) {
+			self._slabs.get(i).close();
+		}
+		self._slabs.clear();
+		self._currentSlab = null;
+		self._capacityBytes = 0ULL;
+		self._openBytes = 0ULL;
+		self._inFlightBytes = 0ULL;
+		self._open = false;
+		self._device.driverRelease();
+	}
+
+	public void __del__() { self.close(); }
+}

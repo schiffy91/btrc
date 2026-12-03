@@ -1,4 +1,4 @@
-btrc-symbols 1 349ebb9d-3608776-261
+btrc-symbols 1 7d400380-3675130-265
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -171,6 +171,11 @@ ApplicationDirectoryResolver	System/FileSystem/ApplicationDirectories.btrc
 ApplicationDirectoryRoots	System/FileSystem/ApplicationDirectories.btrc
 ApplicationPublication	UI/Native/IApplication.btrc
 Applied	UI/Native/IWindow.btrc
+Arena	Core/Memory/Arena.btrc
+ArenaBytes	Core/Memory/Arena.btrc
+ArenaChunk	Core/Memory/Arena.btrc
+ArenaMark	Core/Memory/Arena.btrc
+ArenaSlice	Core/Memory/Arena.btrc
 Array	Core/Collections/Array.btrc
 AtomicBuffer	Media/Realtime/OwnedBuffer.btrc
 AttentionSettings	ML/Kernels.btrc
@@ -299,9 +304,11 @@ BtrcRealtimeAudioRouteSlot	Media/Audio/RealtimeAudioRouter.btrc
 BtrcRealtimeAudioRouterAtomicIndex	Media/Audio/RealtimeAudioRouter.btrc
 BtrcRealtimeAudioRouterContext	Media/Audio/RealtimeAudioRouter.btrc
 BtrcRealtimeAudioRouterTransitionDirection	Media/Audio/RealtimeAudioRouter.btrc
+BufferPool	Core/Memory/BufferPool.btrc
 ButtonTypography	UI/Native/IButton.btrc
 ByteOrder	Core/Bytes/Bytes.btrc
 Bytes	Core/Bytes/Bytes.btrc
+BytesBufferBucket	Core/Memory/BufferPool.btrc
 CALLBACK_CANCELLATION_COMPLETE	Interop/Callback/Callback.btrc
 CALLBACK_CANCELLATION_FAILED	Interop/Callback/Callback.btrc
 CALLBACK_CANCELLATION_NOT_REQUESTED	Interop/Callback/Callback.btrc
@@ -571,6 +578,7 @@ FileWatcher	System/FileSystem/FileWatcher.btrc
 FilmstripScrubber	UI/Native/FilmstripScrubber.btrc
 FixedArray	Core/Collections/FixedArray.btrc
 Float	Core/Math/Float.btrc
+FloatBufferBucket	Core/Memory/BufferPool.btrc
 FloatImage	Media/Image/FloatImage.btrc
 FloatImageDiff	Media/Image/FloatImage.btrc
 Fnv1a32	Crypto/Hash/Fnv1a32.btrc
@@ -647,6 +655,9 @@ GPUSampler	GPU/GPUSampler.btrc
 GPUStageChain	GPU/GPUStageChain.btrc
 GPUStageStep	GPU/GPUStageChain.btrc
 GPUStageStepKind	GPU/GPUStageChain.btrc
+GPUStagingPool	GPU/GPUStagingPool.btrc
+GPUStagingSlab	GPU/GPUStagingPool.btrc
+GPUStagingSubmission	GPU/GPUStagingPool.btrc
 GPUStorageReadbackPage	GPU/GPUReadback.btrc
 GPUStorageReadbackSlot	GPU/GPUReadback.btrc
 GPUSurfaceRenderer	GPU/GPUSurfaceRenderer.btrc
@@ -889,6 +900,8 @@ IPanGestureHandler	UI/Native/TouchGestures.btrc
 IPanel	UI/Native/IPanel.btrc
 IParallelWork	System/Concurrency/ParallelWork.btrc
 IPinchGestureHandler	UI/Native/TouchGestures.btrc
+IPoolable	Core/Memory/SlabPool.btrc
+IPoolableFactory	Core/Memory/SlabPool.btrc
 IProgressIndicator	UI/Native/IProgressIndicator.btrc
 IPv4Address	Net/Sockets/IPv4Address.btrc
 IPv4Network	Net/Sockets/IPv4Address.btrc
@@ -979,6 +992,7 @@ IndexChanged	UI/Native/MediaPagerInteraction.btrc
 InlineWorkerPool	System/Concurrency/WorkerPools.btrc
 InstalledFontCatalog	UI/Fonts/Linux/Fonts/InstalledFontCatalog.btrc
 InstalledFontFiles	UI/Fonts/Linux/Fonts/InstalledFontCatalog.btrc
+IntBufferBucket	Core/Memory/BufferPool.btrc
 Invalid	Net/IPC/LocalApplicationChannel.btrc
 InvalidArgument	Media/Realtime/RealtimeClock.btrc
 Iterable	Core/Collections/Iterable.btrc
@@ -1195,6 +1209,7 @@ OWNED_BUFFER_INVALID_ARGUMENT	Media/Realtime/OwnedBuffer.btrc
 OWNED_BUFFER_OPENED	Media/Realtime/OwnedBuffer.btrc
 OWNED_BUFFER_OUT_OF_MEMORY	Media/Realtime/OwnedBuffer.btrc
 OWNED_BUFFER_SIZE_OVERFLOW	Media/Realtime/OwnedBuffer.btrc
+ObjectPool	Core/Memory/SlabPool.btrc
 OpenItem	UI/Native/ZoomGridInteraction.btrc
 OptimizerWeights	ML/Optimizers.btrc
 Overflow	Media/Realtime/RealtimeClock.btrc
@@ -1258,6 +1273,7 @@ Plurals	Core/Text/Plurals.btrc
 PollSet	Net/Sockets/TCPStream.btrc
 Poly1305	Crypto/Primitives/Poly1305.btrc
 Poly1305Core	Crypto/Primitives/Poly1305.btrc
+PoolablePool	Core/Memory/SlabPool.btrc
 PortableEncodedImageDecoder	Media/Image/PortableEncodedImageDecoder.btrc
 PpmCursor	Media/Image/Pixels.btrc
 PrivateDirectory	System/FileSystem/FileSystemHandles.btrc
@@ -1485,6 +1501,9 @@ SharedFrameView	UI/Native/SharedFrameView.btrc
 ShellWords	System/Process/ShellWords.btrc
 SigningKey	Crypto/Keys/SigningKey.btrc
 SigningKeySize	Crypto/Keys/SigningKey.btrc
+SlabHandle	Core/Memory/SlabPool.btrc
+SlabPage	Core/Memory/SlabPool.btrc
+SlabPool	Core/Memory/SlabPool.btrc
 SliderControlEvent	UI/Native/ControlEvents.btrc
 SliderInputKind	UI/Native/ControlEvents.btrc
 SliderInteraction	UI/Native/SliderInteraction.btrc

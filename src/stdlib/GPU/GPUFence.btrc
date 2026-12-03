@@ -52,8 +52,15 @@ class GPUFence {
 	/// Never blocks.
 	public GPUFenceState state() {
 		if (self._final != GPU_FENCE_PENDING || self._fence == null) { return self._final; }
-		BtrcGpuError error = GPUDriver.noError();
-		return self.settle(btrc_gpu_fence_wait(self._fence, 0ULL, &error), error);
+		BtrcGpuFenceState raw = btrc_gpu_fence_state(self._fence);
+		if (raw == BTRC_GPU_FENCE_PENDING) { return GPU_FENCE_PENDING; }
+		if (raw == BTRC_GPU_FENCE_SIGNALED) {
+			self._final = GPU_FENCE_SIGNALED;
+			return GPU_FENCE_SIGNALED;
+		}
+		if (self._error.isEmpty()) { self._error = "GPU command batch failed"; }
+		self._final = GPU_FENCE_FAILED;
+		return GPU_FENCE_FAILED;
 	}
 
 	/// Blocks for at most the limit. GPU_FENCE_PENDING means the time ran out.

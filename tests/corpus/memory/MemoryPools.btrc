@@ -1,0 +1,266 @@
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.Core.Memory.Arena;
+import Library.Core.Memory.BufferPool;
+import Library.Core.Memory.SlabPool;
+
+struct NoteSlot {
+	int lane;
+	float timeSec;
+};
+
+class DecodeJob implements IPoolable {
+	public int id = 0;
+	public string tag = "";
+	public int resets = 0;
+
+	public DecodeJob() {}
+
+	public void reset() {
+		self.id = 0;
+		self.tag = "";
+		self.resets++;
+	}
+}
+
+class DecodeJobFactory implements IPoolableFactory {
+	public DecodeJobFactory() {}
+
+	public IPoolable create() { return DecodeJob(); }
+}
+
+void resetDecodeJob(DecodeJob job) { job.reset(); }
+
+void fillScratchSpan(Span<unsigned char> view) {
+	for (size_t i = (size_t)0; i < view.length; i++) {
+		view.trySet(i, (unsigned char)((i * (size_t)3 + (size_t)7) & (size_t)255));
+	}
+}
+
+int gReadSpanSum = 0;
+
+void sumReadSpan(Span<const unsigned char> view) {
+	int sum = 0;
+	for octet in view {
+		sum += (int)octet;
+	}
+	gReadSpanSum = sum;
+}
+
+int testArena() {
+	Arena scratch = Arena(256, 1024);
+	ArenaBytes header = scratch.allocBytes(16, 16);
+	if (!scratch.isValid(header) || header.length != 16) { return 1; }
+	if ((((uintptr_t)header.data) & (uintptr_t)15) != (uintptr_t)0) { return 2; }
+	scratch.fillBytes(header, 0x2A);
+	scratch.setByte(header, 3, 0x7F);
+	if (scratch.getByte(header, 0) != 0x2A || scratch.getByte(header, 3) != 0x7F) { return 3; }
+
+	ArenaMark mark = scratch.mark();
+	ArenaBytes temp = scratch.allocBytes(200, 8);
+	ArenaBytes overflow = scratch.allocBytes(200, 8);
+	if (!scratch.isValid(temp) || !scratch.isValid(overflow)) { return 4; }
+	if (scratch.capacityBytes < 512) { return 5; }
+
+	Bytes payload = Bytes.fromString("hello");
+	scratch.copyFromBytes(temp, payload, 0, 5);
+	Bytes copied = scratch.toBytes(temp);
+	if (copied.slice(0, 5).toString() != "hello") { return 6; }
+
+	gReadSpanSum = 0;
+	scratch.withReadBytes(header, sumReadSpan);
+	if (gReadSpanSum != 15 * 0x2A + 0x7F) { return 7; }
+
+	scratch.withBytes(8, 8, fillScratchSpan);
+
+	ArenaSlice<float> floats = new ArenaSlice<float>(scratch, 12);
+	if (!floats.isValid() || floats.length != 12) { return 8; }
+	floats.fill(1.5f);
+	floats.set(5, 9.25f);
+	if (floats.get(0) != 1.5f || floats.get(5) != 9.25f) { return 9; }
+
+	scratch.resetTo(mark);
+	if (!scratch.isValid(header)) { return 10; }
+	if (scratch.isValid(temp) || scratch.isValid(overflow) || floats.isValid()) { return 11; }
+
+	bool threwStale = false;
+	try {
+		floats.get(0);
+	} catch (string err) {
+		threwStale = err.contains("stale");
+	}
+	if (!threwStale) { return 12; }
+
+	scratch.trim(1);
+	if (scratch.capacityBytes != 256) { return 13; }
+
+	bool threwCap = false;
+	try {
+		scratch.allocBytes(2048, 8);
+	} catch (string err) {
+		threwCap = err.contains("maximum byte capacity");
+	}
+	if (!threwCap) { return 14; }
+
+	scratch.reset();
+	if (scratch.isValid(header) || scratch.usedBytes != 0) { return 15; }
+	if (scratch.peakBytes < 400) { return 16; }
+
+	bool threwBadMark = false;
+	try {
+		scratch.resetTo(mark);
+	} catch (string err) {
+		threwBadMark = err.contains("stale");
+	}
+	if (!threwBadMark) { return 17; }
+
+	scratch.free();
+	if (scratch.capacityBytes != 0) { return 18; }
+	return 0;
+}
+
+int testSlabAndObjectPools() {
+	SlabPool<NoteSlot> notes = new SlabPool<NoteSlot>(4, 2);
+	NoteSlot a;
+	a.lane = 1;
+	a.timeSec = 0.5f;
+	NoteSlot b;
+	b.lane = 2;
+	b.timeSec = 1.0f;
+
+	SlabHandle h0 = notes.acquire(a);
+	SlabHandle h1 = notes.acquire(b);
+	if (!notes.isValid(h0) || !notes.isValid(h1) || notes.length != 2 || notes.capacity != 4) { return 20; }
+	if (notes.get(h0).lane != 1 || notes.get(h1).lane != 2) { return 21; }
+
+	a.lane = 5;
+	if (!notes.set(h0, a) || notes.get(h0).lane != 5) { return 22; }
+
+	if (!notes.recycle(h0) || notes.isValid(h0) || notes.recycle(h0)) { return 23; }
+	NoteSlot c;
+	c.lane = 9;
+	c.timeSec = 3.0f;
+	SlabHandle h0Reused = notes.acquire(c);
+	if (h0Reused.index != h0.index || h0Reused.generation == h0.generation) { return 24; }
+	if (notes.isValid(h0) || !notes.isValid(h0Reused)) { return 25; }
+
+	NoteSlot outVal;
+	outVal.lane = -1;
+	outVal.timeSec = 0.0f;
+	if (notes.tryGet(h0, &outVal) || outVal.lane != -1) { return 26; }
+	if (!notes.tryGet(h0Reused, &outVal) || outVal.lane != 9) { return 27; }
+
+	/* Grow into slab 2 and verify maxSlabs cap. */
+	for (int i = 0; i < 6; i++) {
+		c.lane = 10 + i;
+		notes.acquire(c);
+	}
+	if (notes.length != 8 || notes.capacity != 8) { return 28; }
+
+	bool threwMaxSlabs = false;
+	try {
+		notes.acquire(c);
+	} catch (string err) {
+		threwMaxSlabs = err.contains("maximum slab capacity");
+	}
+	if (!threwMaxSlabs) { return 29; }
+
+	notes.clear();
+	if (notes.length != 0 || notes.capacity != 8 || notes.isValid(h1) || notes.isValid(h0Reused)) { return 30; }
+	notes.free();
+	if (notes.capacity != 0) { return 31; }
+
+	ObjectPool<DecodeJob> jobPool = new ObjectPool<DecodeJob>(2, resetDecodeJob);
+	DecodeJob j1 = jobPool.tryAcquire() ?? DecodeJob();
+	DecodeJob j2 = jobPool.tryAcquire() ?? DecodeJob();
+	DecodeJob j3 = jobPool.tryAcquire() ?? DecodeJob();
+	j1.id = 11;
+	j1.tag = "track-a";
+	jobPool.recycle(j1);
+	jobPool.recycle(j2);
+	jobPool.recycle(j3);
+	if (jobPool.retainedCount != 2) { return 32; }
+	DecodeJob warm = jobPool.tryAcquire() ?? DecodeJob();
+	if (warm.id != 0 || !warm.tag.isEmpty() || warm.resets != 1) { return 33; }
+	jobPool.drain();
+	if (jobPool.retainedCount != 0) { return 34; }
+
+	PoolablePool ifacePool = PoolablePool(DecodeJobFactory(), 4);
+	IPoolable p1 = ifacePool.acquire();
+	ifacePool.recycle(p1);
+	if (ifacePool.retainedCount != 1) { return 35; }
+	IPoolable p2 = ifacePool.acquire();
+	if (ifacePool.retainedCount != 0 || (void*)p2 != (void*)p1) { return 36; }
+	return 0;
+}
+
+int testBufferPool() {
+	BufferPool pool = BufferPool(32768L, 2, 16384);
+	Bytes b1 = pool.acquireBytes(5000);
+	if (b1.length != 0 || b1.capacity != 8192) { return 40; }
+	char* ptr1 = b1.rawPointer();
+	b1.append(77);
+	pool.releaseBytes(b1);
+	if (pool.retainedBytes != 8192L) { return 41; }
+	/* Duplicate release must be a safe no-op. */
+	pool.releaseBytes(b1);
+	if (pool.retainedBytes != 8192L) { return 42; }
+
+	Bytes b2 = pool.acquireBytes(6000);
+	if (b2.length != 0 || b2.capacity != 8192 || b2.rawPointer() != ptr1) { return 43; }
+	pool.releaseBytes(b2);
+
+	/* Oversized outlier is never retained. */
+	Bytes outlier = pool.acquireBytes(20000);
+	if (outlier.capacity < 20000) { return 44; }
+	pool.releaseBytes(outlier);
+	if (pool.retainedBytes != 8192L) { return 45; }
+
+	Array<float> f1 = pool.acquireFloats(1200);
+	if (f1.length != 1200 || f1.capacity != 2048) { return 46; }
+	f1.set(0, 3.5f);
+	pool.releaseFloats(f1);
+	if (pool.retainedBytes != 16384L) { return 47; }
+
+	Array<float> f2 = pool.acquireFloats(1500, true);
+	if (f2.length != 1500 || f2.capacity != 2048 || f2.get(0) != 0.0f) { return 48; }
+	pool.releaseFloats(f2);
+
+	Array<int> i1 = pool.acquireInts(900);
+	if (i1.length != 900 || i1.capacity != 1024) { return 49; }
+	i1.set(10, 42);
+	pool.releaseInts(i1);
+
+	/* Trigger maxTotalBytes eviction by releasing 16 KiB buffers beyond 32 KiB cap. */
+	Bytes big1 = pool.acquireBytes(15000);
+	Bytes big2 = pool.acquireBytes(15000);
+	pool.releaseBytes(big1);
+	pool.releaseBytes(big2);
+	if (pool.retainedBytes > 32768L) { return 50; }
+
+	pool.trim(8192L);
+	if (pool.retainedBytes > 8192L) { return 51; }
+	pool.clear();
+	if (pool.retainedBytes != 0L) { return 52; }
+	return 0;
+}
+
+int main() {
+	int r1 = testArena();
+	if (r1 != 0) {
+		print(f"FAIL arena {r1}");
+		return r1;
+	}
+	int r2 = testSlabAndObjectPools();
+	if (r2 != 0) {
+		print(f"FAIL slab {r2}");
+		return r2;
+	}
+	int r3 = testBufferPool();
+	if (r3 != 0) {
+		print(f"FAIL buffer {r3}");
+		return r3;
+	}
+	print("PASS MemoryPools");
+	return 0;
+}

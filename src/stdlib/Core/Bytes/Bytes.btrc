@@ -50,8 +50,11 @@ class Bytes {
 		self.cap = 0;
 	}
 
-	/* Grow the backing buffer to hold at least `need` bytes. */
-	private void reserve(int need) {
+	/// Ensures the backing allocation can hold at least `need` bytes without reallocating.
+	///
+	/// @param need minimum capacity in bytes
+	/// @throws "Bytes capacity overflow" when `need` is negative or above 2147483646
+	public void reserve(int need) {
 		if (need < 0 || need > 2147483646) {
 			throw "Bytes capacity overflow";
 		}
@@ -66,6 +69,11 @@ class Bytes {
 		}
 		self.data = (char*)__btrc_safe_realloc(self.data, (size_t)newCap);
 		self.cap = newCap;
+	}
+
+	/// Allocated backing capacity in bytes.
+	public int capacity {
+		get { return self.cap; }
 	}
 
 	/// Whether the buffer holds no bytes.

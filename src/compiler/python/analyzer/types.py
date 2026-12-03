@@ -2388,7 +2388,7 @@ class TypeSystem:
             )
         if (
             canonical
-            and canonical.base in ("SPSCQueue", "MPSCQueue")
+            and canonical.base in ("SPSCQueue", "MPSCQueue", "SlabPool", "ArenaSlice")
             and canonical.generic_args
             and canonical.generic_args[0].base not in set(active_type_params)
             and not self.is_realtime_pod(canonical.generic_args[0])

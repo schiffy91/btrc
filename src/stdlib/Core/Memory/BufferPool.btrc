@@ -1,0 +1,342 @@
+//! Size-classed reusable pools for `Bytes`, `Array<float>` and `Array<int>`.
+//!
+//! `BufferPool` eliminates repeated heap allocation and zeroing for temporary
+//! decode, compression, I/O and render buffers. Buckets cover 15 power-of-two
+//! byte classes from 4 KiB (`2^12`) up to 64 MiB (`2^26`), bounded by both
+//! `maxPerClass` and a hard `maxTotalBytes` RSS cap. Oversized outlier buffers
+//! are freed immediately on release instead of sticking in the pool.
+//!
+//! @example
+//!     import Library.Core.Memory.BufferPool;
+//!
+//!     BufferPool pool = BufferPool(1048576L, 4, 262144);
+//!     Bytes raw = pool.acquireBytes(5000);
+//!     if (raw.length != 0 || raw.capacity < 8192) { return 1; }
+//!     raw.append(42);
+//!     pool.releaseBytes(raw);
+//!     if (pool.retainedBytes < 8192L) { return 1; }
+//!     Array<float> samples = pool.acquireFloats(1200);
+//!     if (samples.length != 1200) { return 1; }
+//!     pool.releaseFloats(samples);
+//!     pool.clear();
+//!     if (pool.retainedBytes != 0L) { return 1; }
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Array;
+import Library.Core.Collections.Vector;
+
+/// Size-class bucket holding idle `Bytes` buffers inside a `BufferPool`.
+class BytesBufferBucket {
+	/// Idle `Bytes` instances retained in this size class.
+	public Vector<Bytes> items;
+
+	/// Creates an empty `Bytes` bucket.
+	public BytesBufferBucket() { self.items = []; }
+}
+
+/// Size-class bucket holding idle `Array<float>` buffers inside a `BufferPool`.
+class FloatBufferBucket {
+	/// Idle `Array<float>` instances retained in this size class.
+	public Vector<Array<float>> items;
+
+	/// Creates an empty `Array<float>` bucket.
+	public FloatBufferBucket() { self.items = []; }
+}
+
+/// Size-class bucket holding idle `Array<int>` buffers inside a `BufferPool`.
+class IntBufferBucket {
+	/// Idle `Array<int>` instances retained in this size class.
+	public Vector<Array<int>> items;
+
+	/// Creates an empty `Array<int>` bucket.
+	public IntBufferBucket() { self.items = []; }
+}
+
+/// Power-of-two size-classed pool of reusable `Bytes`, `Array<float>` and `Array<int>` buffers.
+///
+/// One thread owns a `BufferPool`. Guard with a mutex or keep one pool per
+/// worker thread when pooling across threads.
+class BufferPool {
+	private Array<BytesBufferBucket> _byteBuckets;
+	private Array<FloatBufferBucket> _floatBuckets;
+	private Array<IntBufferBucket> _intBuckets;
+	private long _retainedBytes = 0L;
+	private long _maxTotalBytes = 67108864L;
+	private int _maxPerClass = 8;
+	private int _maxBucketBytes = 16777216;
+
+	/// Creates a size-classed buffer pool bounded by total retained bytes and per-class depth.
+	///
+	/// @param maxTotalBytes maximum retained backing bytes across all classes (default 64 MiB)
+	/// @param maxPerClass maximum idle buffers retained per size class and type (default 8)
+	/// @param maxBucketBytes largest buffer capacity eligible for pooling, up to 64 MiB (default 16 MiB)
+	public BufferPool(long maxTotalBytes = 67108864L, int maxPerClass = 8, int maxBucketBytes = 16777216) {
+		if (maxTotalBytes < 0L) { throw "BufferPool maxTotalBytes must be non-negative"; }
+		if (maxPerClass < 0) { throw "BufferPool maxPerClass must be non-negative"; }
+		if (maxBucketBytes < 4096 || maxBucketBytes > 67108864) {
+			throw "BufferPool maxBucketBytes must be between 4096 and 67108864";
+		}
+		self._maxTotalBytes = maxTotalBytes;
+		self._maxPerClass = maxPerClass;
+		self._maxBucketBytes = maxBucketBytes;
+		self._byteBuckets = new Array<BytesBufferBucket>(15);
+		self._floatBuckets = new Array<FloatBufferBucket>(15);
+		self._intBuckets = new Array<IntBufferBucket>(15);
+		for (int i = 0; i < 15; i++) {
+			self._byteBuckets.set(i, BytesBufferBucket());
+			self._floatBuckets.set(i, FloatBufferBucket());
+			self._intBuckets.set(i, IntBufferBucket());
+		}
+	}
+
+	private class int bucketForRequestBytes(int bytes) {
+		int size = 4096;
+		for (int i = 0; i < 15; i++) {
+			if (bytes <= size) { return i; }
+			size = size * 2;
+		}
+		return -1;
+	}
+
+	private class int bucketForCapacityBytes(int capBytes) {
+		if (capBytes < 4096) { return -1; }
+		int size = 4096;
+		int match = 0;
+		for (int i = 0; i < 15; i++) {
+			if (size <= capBytes) {
+				match = i;
+			} else {
+				break;
+			}
+			size = size * 2;
+		}
+		return match;
+	}
+
+	private class int bucketBytes(int bucket) { return 4096 << bucket; }
+
+	private bool evictOneLargest() {
+		for (int i = 14; i >= 0; i--) {
+			BytesBufferBucket bb = self._byteBuckets.get(i);
+			if (bb.items.length > 0) {
+				Bytes item = bb.items.pop();
+				long capBytes = (long)item.capacity;
+				self._retainedBytes -= capBytes;
+				if (self._retainedBytes < 0L) { self._retainedBytes = 0L; }
+				item.free();
+				return true;
+			}
+			FloatBufferBucket fb = self._floatBuckets.get(i);
+			if (fb.items.length > 0) {
+				Array<float> item = fb.items.pop();
+				long capBytes = (long)item.capacity * (long)sizeof(float);
+				self._retainedBytes -= capBytes;
+				if (self._retainedBytes < 0L) { self._retainedBytes = 0L; }
+				item.free();
+				return true;
+			}
+			IntBufferBucket ib = self._intBuckets.get(i);
+			if (ib.items.length > 0) {
+				Array<int> item = ib.items.pop();
+				long capBytes = (long)item.capacity * (long)sizeof(int);
+				self._retainedBytes -= capBytes;
+				if (self._retainedBytes < 0L) { self._retainedBytes = 0L; }
+				item.free();
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void evictToFit(long targetBytes) {
+		if (targetBytes < 0L) { targetBytes = 0L; }
+		while (self._retainedBytes > targetBytes) {
+			if (!self.evictOneLargest()) { break; }
+		}
+	}
+
+	/// Acquires an empty `Bytes` buffer with pre-reserved capacity of at least `minBytes`.
+	public Bytes acquireBytes(int minBytes) {
+		if (minBytes < 0 || minBytes > 2147483646) { throw "BufferPool byte count out of range"; }
+		if (minBytes == 0) { return Bytes(); }
+		if (minBytes > self._maxBucketBytes) {
+			Bytes outlier = Bytes();
+			outlier.reserve(minBytes);
+			return outlier;
+		}
+		int bucket = BufferPool.bucketForRequestBytes(minBytes);
+		if (bucket < 0) {
+			Bytes outlier = Bytes();
+			outlier.reserve(minBytes);
+			return outlier;
+		}
+		BytesBufferBucket bb = self._byteBuckets.get(bucket);
+		if (bb.items.length > 0) {
+			Bytes reused = bb.items.pop();
+			self._retainedBytes -= (long)reused.capacity;
+			if (self._retainedBytes < 0L) { self._retainedBytes = 0L; }
+			reused.clear();
+			return reused;
+		}
+		Bytes fresh = Bytes();
+		fresh.reserve(BufferPool.bucketBytes(bucket));
+		return fresh;
+	}
+
+	/// Returns a `Bytes` buffer to the pool, or frees it immediately if oversized or over budget.
+	public void releaseBytes(Bytes? buffer) {
+		if (buffer == null) { return; }
+		int cap = buffer.capacity;
+		if (cap < 4096 || cap > self._maxBucketBytes || self._maxPerClass == 0 || (long)cap > self._maxTotalBytes) {
+			buffer.free();
+			return;
+		}
+		int bucket = BufferPool.bucketForCapacityBytes(cap);
+		if (bucket < 0) {
+			buffer.free();
+			return;
+		}
+		BytesBufferBucket bb = self._byteBuckets.get(bucket);
+		for (int i = 0; i < bb.items.length; i++) {
+			if ((void*)bb.items.get(i) == (void*)buffer) { return; }
+		}
+		if (bb.items.length >= self._maxPerClass) {
+			buffer.free();
+			return;
+		}
+		buffer.clear();
+		self.evictToFit(self._maxTotalBytes - (long)cap);
+		bb.items.push(buffer);
+		self._retainedBytes += (long)cap;
+	}
+
+	/// Acquires an `Array<float>` whose `.length` equals `count`, backed by a pooled power-of-two capacity.
+	///
+	/// @param count requested element count
+	/// @param zeroFill whether to zero the active elements before returning
+	public Array<float> acquireFloats(int count, bool zeroFill = false) {
+		if (count < 0 || count > 536870911) { throw "BufferPool float count out of range"; }
+		if (count == 0) { return new Array<float>(0); }
+		long needBytes = (long)count * (long)sizeof(float);
+		if (needBytes > (long)self._maxBucketBytes) {
+			return new Array<float>(count);
+		}
+		int bucket = BufferPool.bucketForRequestBytes((int)needBytes);
+		if (bucket < 0) {
+			return new Array<float>(count);
+		}
+		FloatBufferBucket fb = self._floatBuckets.get(bucket);
+		if (fb.items.length > 0) {
+			Array<float> reused = fb.items.pop();
+			self._retainedBytes -= (long)reused.capacity * (long)sizeof(float);
+			if (self._retainedBytes < 0L) { self._retainedBytes = 0L; }
+			reused.resizeWithinCapacity(count, zeroFill);
+			return reused;
+		}
+		int bucketCount = BufferPool.bucketBytes(bucket) / (int)sizeof(float);
+		Array<float> fresh = new Array<float>(bucketCount);
+		fresh.resizeWithinCapacity(count, false);
+		return fresh;
+	}
+
+	/// Returns an `Array<float>` to the pool, or frees it immediately if oversized or over budget.
+	public void releaseFloats(Array<float>? buffer) {
+		if (buffer == null) { return; }
+		long capBytes = (long)buffer.capacity * (long)sizeof(float);
+		if (capBytes < 4096L || capBytes > (long)self._maxBucketBytes || self._maxPerClass == 0 || capBytes > self._maxTotalBytes) {
+			buffer.free();
+			return;
+		}
+		int bucket = BufferPool.bucketForCapacityBytes((int)capBytes);
+		if (bucket < 0) {
+			buffer.free();
+			return;
+		}
+		FloatBufferBucket fb = self._floatBuckets.get(bucket);
+		for (int i = 0; i < fb.items.length; i++) {
+			if ((void*)fb.items.get(i) == (void*)buffer) { return; }
+		}
+		if (fb.items.length >= self._maxPerClass) {
+			buffer.free();
+			return;
+		}
+		buffer.resizeWithinCapacity(0, false);
+		self.evictToFit(self._maxTotalBytes - capBytes);
+		fb.items.push(buffer);
+		self._retainedBytes += capBytes;
+	}
+
+	/// Acquires an `Array<int>` whose `.length` equals `count`, backed by a pooled power-of-two capacity.
+	///
+	/// @param count requested element count
+	/// @param zeroFill whether to zero the active elements before returning
+	public Array<int> acquireInts(int count, bool zeroFill = false) {
+		if (count < 0 || count > 536870911) { throw "BufferPool int count out of range"; }
+		if (count == 0) { return new Array<int>(0); }
+		long needBytes = (long)count * (long)sizeof(int);
+		if (needBytes > (long)self._maxBucketBytes) {
+			return new Array<int>(count);
+		}
+		int bucket = BufferPool.bucketForRequestBytes((int)needBytes);
+		if (bucket < 0) {
+			return new Array<int>(count);
+		}
+		IntBufferBucket ib = self._intBuckets.get(bucket);
+		if (ib.items.length > 0) {
+			Array<int> reused = ib.items.pop();
+			self._retainedBytes -= (long)reused.capacity * (long)sizeof(int);
+			if (self._retainedBytes < 0L) { self._retainedBytes = 0L; }
+			reused.resizeWithinCapacity(count, zeroFill);
+			return reused;
+		}
+		int bucketCount = BufferPool.bucketBytes(bucket) / (int)sizeof(int);
+		Array<int> fresh = new Array<int>(bucketCount);
+		fresh.resizeWithinCapacity(count, false);
+		return fresh;
+	}
+
+	/// Returns an `Array<int>` to the pool, or frees it immediately if oversized or over budget.
+	public void releaseInts(Array<int>? buffer) {
+		if (buffer == null) { return; }
+		long capBytes = (long)buffer.capacity * (long)sizeof(int);
+		if (capBytes < 4096L || capBytes > (long)self._maxBucketBytes || self._maxPerClass == 0 || capBytes > self._maxTotalBytes) {
+			buffer.free();
+			return;
+		}
+		int bucket = BufferPool.bucketForCapacityBytes((int)capBytes);
+		if (bucket < 0) {
+			buffer.free();
+			return;
+		}
+		IntBufferBucket ib = self._intBuckets.get(bucket);
+		for (int i = 0; i < ib.items.length; i++) {
+			if ((void*)ib.items.get(i) == (void*)buffer) { return; }
+		}
+		if (ib.items.length >= self._maxPerClass) {
+			buffer.free();
+			return;
+		}
+		buffer.resizeWithinCapacity(0, false);
+		self.evictToFit(self._maxTotalBytes - capBytes);
+		ib.items.push(buffer);
+		self._retainedBytes += capBytes;
+	}
+
+	/// Total backing bytes currently retained across all idle pooled buffers.
+	public long retainedBytes {
+		get { return self._retainedBytes; }
+	}
+
+	/// Configured hard cap on total retained backing bytes.
+	public long maxTotalBytes {
+		get { return self._maxTotalBytes; }
+	}
+
+	/// Evicts and frees the largest idle buffers until `retainedBytes <= targetBytes`.
+	public void trim(long targetBytes = 0L) { self.evictToFit(targetBytes); }
+
+	/// Frees every idle pooled buffer immediately.
+	public void clear() { self.evictToFit(0L); }
+
+	public void __del__() { self.clear(); }
+}

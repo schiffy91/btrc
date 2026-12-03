@@ -1,0 +1,91 @@
+/* Real-GPU GPUStagingPool test: verifies byte-exact buffer (Bytes and Span),
+ * overflow buffer, 2D texture (RGBA8 and BGRA8), and 2D texture-array uploads
+ * read back from the real hardware or software GPU driver. */
+import Library.Core.Bytes;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.GPU.GPUFence;
+import Library.GPU.GPUStagingPool;
+import Library.GPU.GPUTexture;
+import Library.Media.Image;
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.openForCompute();
+	var pool = GPUStagingPool(device, 4096ULL, 2, 32768ULL);
+
+	/* 1. Buffer staging via Bytes + Span + overflow (> 4096 bytes). */
+	var buf = new GPUBuffer<unsigned char>(device, 8192, GPU_BUFFER_DEVICE);
+	Bytes b = Bytes.zeros(256);
+	for (int i = 0; i < 256; i++) { b.set(i, (i * 7 + 13) & 255); }
+	unsigned char spanData[32];
+	for (int i = 0; i < 32; i++) { spanData[i] = (unsigned char)((i * 5 + 3) & 255); }
+	Span<const unsigned char> span = Span((const unsigned char*)spanData, (size_t)32);
+	Bytes big = Bytes.zeros(6144);
+	for (int i = 0; i < 6144; i++) { big.set(i, (i * 11 + 1) & 255); }
+
+	/* 2. 2D RGBA8 and BGRA8 textures + 2D array texture layer. */
+	var rgbaTex = GPUTexture2D.create(device, 4, 4, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_SAMPLED | GPU_TEXTURE_USE_COPY_SOURCE);
+	var bgraTex = GPUTexture2D.create(device, 4, 4, GPU_FORMAT_BGRA8_UNORM, GPU_TEXTURE_USE_SAMPLED | GPU_TEXTURE_USE_COPY_SOURCE);
+	var arrTex = GPUTexture2DArray.create(device, 4, 4, 2, GPU_FORMAT_RGBA8_UNORM, GPU_TEXTURE_USE_SAMPLED | GPU_TEXTURE_USE_COPY_SOURCE);
+	Image? maybeImg = Image.tryCreate(4, 4);
+	if (maybeImg == null) { return 1; }
+	Image img = maybeImg;
+	for (int y = 0; y < 4; y++) {
+		for (int x = 0; x < 4; x++) {
+			int idx = (y * 4 + x) * 4;
+			img.data[idx] = (unsigned char)(10 + x * 20);
+			img.data[idx + 1] = (unsigned char)(20 + y * 30);
+			img.data[idx + 2] = (unsigned char)(100 + x + y);
+			img.data[idx + 3] = (unsigned char)255;
+		}
+	}
+
+	var batch = GPUCommandBatch.begin(device);
+	if (!pool.tryStageBytes(batch, buf, 0L, b)) { return 1; }
+	if (!pool.tryStageBuffer(batch, buf, 256L, span)) { return 2; }
+	if (!pool.tryStageBytes(batch, buf, 1024L, big)) { return 3; }
+	if (!pool.tryStageTexture2D(batch, rgbaTex, img, 0, 0)) { return 4; }
+	if (!pool.tryStageTexture2D(batch, bgraTex, img, 0, 0)) { return 5; }
+	if (!pool.tryStageTextureLayer(batch, arrTex, 1, img, 0, 0)) { return 6; }
+
+	var retired = new GPUBuffer<int>(device, 8, GPU_BUFFER_SHARED);
+	pool.retireBuffer(retired);
+	var fence = batch.submit();
+	pool.markSubmitted(fence);
+	fence.wait(10000);
+	if (pool.reclaim() != 1 || pool.inFlightBytes != 0ULL || retired.isOpen()) { return 7; }
+
+	Bytes outBuf = buf.toBytes(0L, 7168L, 10000L);
+	for (int i = 0; i < 256; i++) {
+		if (outBuf.get(i) != ((i * 7 + 13) & 255)) { return 8; }
+	}
+	for (int i = 0; i < 32; i++) {
+		if (outBuf.get(256 + i) != ((i * 5 + 3) & 255)) { return 9; }
+	}
+	for (int i = 0; i < 6144; i++) {
+		if (outBuf.get(1024 + i) != ((i * 11 + 1) & 255)) { return 10; }
+	}
+
+	Image backRgba = rgbaTex.readbackImage(10000L);
+	Image backBgra = bgraTex.readbackImage(10000L);
+	Image backLayer = arrTex.readbackImage(10000L, 1);
+	for (int i = 0; i < 4 * 4 * 4; i++) {
+		if (backRgba.data[i] != img.data[i]) { return 11; }
+		if (backBgra.data[i] != img.data[i]) { return 12; }
+		if (backLayer.data[i] != img.data[i]) { return 13; }
+	}
+
+	pool.close();
+	arrTex.close();
+	bgraTex.close();
+	rgbaTex.close();
+	buf.close();
+	device.close();
+	print("PASS: staging pool real");
+	return 0;
+}

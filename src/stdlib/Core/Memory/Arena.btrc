@@ -1,0 +1,447 @@
+//! Bump-allocating scratch arena for short-lived per-frame and per-pass data.
+//!
+//! `Arena` grows in contiguous chunks (64 KiB by default) and releases all
+//! allocations in O(1) via `reset()` or scoped `mark()` / `resetTo()`.
+//! Allocation bumps one pointer with zero per-item `malloc` and zero ARC
+//! refcounting. Every `ArenaBytes` and `ArenaSlice<T>` carries an arena epoch
+//! and chunk range so stale views after `reset()`, `resetTo()` or `free()`
+//! are rejected cleanly.
+//!
+//! @example
+//!     import Library.Core.Memory.Arena;
+//!
+//!     Arena scratch = Arena(4096);
+//!     ArenaBytes header = scratch.allocBytes(16, 16);
+//!     scratch.setByte(header, 0, 0xAB);
+//!     ArenaMark mark = scratch.mark();
+//!     ArenaBytes temp = scratch.allocBytes(64, 8);
+//!     if (!scratch.isValid(temp) || scratch.getByte(header, 0) != 0xAB) { return 1; }
+//!     scratch.resetTo(mark);
+//!     if (scratch.isValid(temp) || !scratch.isValid(header)) { return 1; }
+//!     scratch.reset();
+//!     if (scratch.isValid(header) || scratch.usedBytes != 0) { return 1; }
+
+import Library.Core.Bytes;
+
+/// Saved cursor inside an `Arena` for scoped `resetTo()` rewinds.
+struct ArenaMark {
+	int chunkIndex;
+	size_t offset;
+	uint32_t epoch;
+};
+
+/// Value handle to a byte range carved from an `Arena`.
+///
+/// Returned by value with zero heap allocation. Use `Arena.isValid()`,
+/// `Arena.getByte()`, `Arena.setByte()`, `Arena.copyFromBytes()`,
+/// `Arena.toBytes()` or `Arena.withReadBytes()` to access it safely.
+struct ArenaBytes {
+	unsigned char* data;
+	int length;
+	uint32_t epoch;
+	int chunkIndex;
+	size_t endOffset;
+};
+
+/// Internal chunk record backing an `Arena`.
+struct ArenaChunk {
+	unsigned char* data;
+	size_t capacity;
+	size_t used;
+};
+
+/// Contiguous bump-allocating scratch arena with O(1) bulk reset.
+///
+/// One thread owns an `Arena`. Chunks stay allocated across `reset()` so
+/// steady-state frame and decode loops perform zero heap allocations. Call
+/// `trim()` to drop excess chunks after a transient spike, or `free()` to
+/// release all backing memory early.
+class Arena {
+	private struct ArenaChunk* _chunks = null;
+	private int _chunkCount = 0;
+	private int _chunkCapacity = 0;
+	private int _activeChunk = -1;
+	private size_t _defaultChunkBytes = (size_t)65536;
+	private size_t _maxBytes = (size_t)0;
+	private size_t _usedBytes = (size_t)0;
+	private size_t _capacityBytes = (size_t)0;
+	private size_t _peakBytes = (size_t)0;
+	private uint32_t _epoch = 1u;
+
+	/// Creates an arena with the given default chunk size and optional byte cap.
+	///
+	/// @param chunkBytes minimum size in bytes of each backing chunk (must be positive)
+	/// @param maxBytes hard total capacity cap in bytes, or 0 for unbounded
+	/// @throws "Arena chunk size must be positive" or "Arena maxBytes must be non-negative"
+	public Arena(int chunkBytes = 65536, int maxBytes = 0) {
+		if (chunkBytes <= 0) { throw "Arena chunk size must be positive"; }
+		if (maxBytes < 0) { throw "Arena maxBytes must be non-negative"; }
+		self._defaultChunkBytes = (size_t)chunkBytes;
+		self._maxBytes = (size_t)maxBytes;
+	}
+
+	private class bool isPowerOfTwo(size_t value) { return value > (size_t)0 && (value & (value - (size_t)1)) == (size_t)0; }
+
+	private class size_t alignUp(size_t value, size_t alignment) {
+		size_t mask = alignment - (size_t)1;
+		if (value > (size_t)(-1) - mask) { throw "Arena alignment overflow"; }
+		return (value + mask) & ~mask;
+	}
+
+	private void bumpEpoch() {
+		self._epoch++;
+		if (self._epoch == 0u) { self._epoch = 1u; }
+	}
+
+	private void appendChunk(size_t minBytes) {
+		size_t chunkSize = self._defaultChunkBytes;
+		if (minBytes > chunkSize) { chunkSize = minBytes; }
+		if (self._maxBytes > (size_t)0) {
+			if (self._capacityBytes >= self._maxBytes || chunkSize > self._maxBytes - self._capacityBytes) {
+				if (minBytes <= self._maxBytes - self._capacityBytes) {
+					chunkSize = minBytes;
+				} else {
+					throw "Arena reached maximum byte capacity";
+				}
+			}
+		}
+		if (self._chunkCount == self._chunkCapacity) {
+			int nextCap = self._chunkCapacity == 0 ? 4 : self._chunkCapacity * 2;
+			self._chunks = (struct ArenaChunk*)__btrc_safe_realloc(self._chunks, (size_t)nextCap * sizeof(struct ArenaChunk));
+			self._chunkCapacity = nextCap;
+		}
+		unsigned char* block = (unsigned char*)__btrc_safe_calloc((size_t)1, chunkSize);
+		self._chunks[self._chunkCount].data = block;
+		self._chunks[self._chunkCount].capacity = chunkSize;
+		self._chunks[self._chunkCount].used = (size_t)0;
+		self._activeChunk = self._chunkCount;
+		self._chunkCount++;
+		self._capacityBytes += chunkSize;
+	}
+
+	private unsigned char* allocateInternal(size_t byteCount, size_t alignment, int* outChunkIndex, size_t* outEndOffset) {
+		if (!Arena.isPowerOfTwo(alignment) || alignment > (size_t)64) {
+			throw "Arena alignment must be a power of two up to 64";
+		}
+		if (byteCount == (size_t)0) {
+			if (self._chunkCount == 0) {
+				self.appendChunk((size_t)1);
+			}
+			size_t curUsed = self._chunks[self._activeChunk].used;
+			*outChunkIndex = self._activeChunk;
+			*outEndOffset = curUsed;
+			return self._chunks[self._activeChunk].data + curUsed;
+		}
+		if (self._chunkCount == 0) {
+			self.appendChunk(byteCount);
+		}
+		while (true) {
+			size_t alignedStart = Arena.alignUp(self._chunks[self._activeChunk].used, alignment);
+			if (alignedStart <= self._chunks[self._activeChunk].capacity && byteCount <= self._chunks[self._activeChunk].capacity - alignedStart) {
+				size_t prevUsed = self._chunks[self._activeChunk].used;
+				size_t endOffset = alignedStart + byteCount;
+				self._chunks[self._activeChunk].used = endOffset;
+				self._usedBytes += endOffset - prevUsed;
+				if (self._usedBytes > self._peakBytes) { self._peakBytes = self._usedBytes; }
+				*outChunkIndex = self._activeChunk;
+				*outEndOffset = endOffset;
+				return self._chunks[self._activeChunk].data + alignedStart;
+			}
+			if (self._activeChunk + 1 < self._chunkCount) {
+				self._activeChunk++;
+				self._chunks[self._activeChunk].used = (size_t)0;
+			} else {
+				self.appendChunk(byteCount);
+			}
+		}
+		return null;
+	}
+
+	/// Current epoch counter; incremented on every `reset()` and `free()`.
+	public uint32_t epoch() { return self._epoch; }
+
+	/// Reports whether a chunk index and end offset still lie inside the live region.
+	public bool isLiveRange(int chunkIndex, size_t endOffset) {
+		if (self._chunkCount == 0 || chunkIndex < 0 || chunkIndex > self._activeChunk) { return false; }
+		return endOffset <= self._chunks[chunkIndex].used;
+	}
+
+	/// Captures the current allocation cursor for a later `resetTo()`.
+	public ArenaMark mark() {
+		ArenaMark m;
+		memset(&m, 0, sizeof(ArenaMark));
+		m.chunkIndex = self._activeChunk;
+		m.offset = self._activeChunk >= 0 ? self._chunks[self._activeChunk].used : (size_t)0;
+		m.epoch = self._epoch;
+		return m;
+	}
+
+	/// Rewinds all chunks to empty in O(1) while retaining allocated backing memory.
+	///
+	/// Invalidates every previously issued `ArenaMark`, `ArenaBytes` and `ArenaSlice<T>`.
+	public void reset() {
+		for (int i = 0; i < self._chunkCount; i++) {
+			self._chunks[i].used = (size_t)0;
+		}
+		self._activeChunk = self._chunkCount > 0 ? 0 : -1;
+		self._usedBytes = (size_t)0;
+		self.bumpEpoch();
+	}
+
+	/// Rewinds the arena back to a saved `ArenaMark` without disturbing earlier allocations.
+	///
+	/// @param saved a mark captured from this arena since its last `reset()`
+	/// @throws "Arena mark is invalid or stale" when the mark does not match this arena's state
+	public void resetTo(ArenaMark saved) {
+		if (saved.epoch != self._epoch) { throw "Arena mark is invalid or stale"; }
+		if (saved.chunkIndex < -1 || saved.chunkIndex > self._activeChunk) {
+			throw "Arena mark is invalid or stale";
+		}
+		if (saved.chunkIndex == -1) {
+			if (saved.offset != (size_t)0) { throw "Arena mark is invalid or stale"; }
+			for (int i = 0; i < self._chunkCount; i++) {
+				self._chunks[i].used = (size_t)0;
+			}
+			self._activeChunk = self._chunkCount > 0 ? 0 : -1;
+			self._usedBytes = (size_t)0;
+			return;
+		}
+		if (saved.chunkIndex == self._activeChunk && saved.offset > self._chunks[saved.chunkIndex].used) {
+			throw "Arena mark is invalid or stale";
+		}
+		if (saved.offset > self._chunks[saved.chunkIndex].capacity) {
+			throw "Arena mark is invalid or stale";
+		}
+		for (int i = saved.chunkIndex + 1; i < self._chunkCount; i++) {
+			self._chunks[i].used = (size_t)0;
+		}
+		self._chunks[saved.chunkIndex].used = saved.offset;
+		self._activeChunk = saved.chunkIndex;
+		size_t total = (size_t)0;
+		for (int i = 0; i <= self._activeChunk; i++) {
+			total += self._chunks[i].used;
+		}
+		self._usedBytes = total;
+	}
+
+	/// Allocates `byteCount` raw aligned bytes directly inside the arena with zero heap overhead.
+	///
+	/// @param byteCount number of bytes to reserve
+	/// @param alignment power-of-two byte alignment up to 64
+	/// @returns pointer to the aligned storage, valid until the next `reset()`, `resetTo()` or `free()`
+	public void* allocRaw(size_t byteCount, size_t alignment = (size_t)8) {
+		int chunkIndex = 0;
+		size_t endOffset = (size_t)0;
+		return (void*)self.allocateInternal(byteCount, alignment, &chunkIndex, &endOffset);
+	}
+
+	/// Allocates a value-typed `ArenaBytes` handle with zero heap allocation.
+	///
+	/// @param byteCount non-negative byte count
+	/// @param alignment power-of-two byte alignment up to 64
+	/// @returns an epoch-tagged `ArenaBytes` view backed by this arena
+	public ArenaBytes allocBytes(int byteCount, int alignment = 8) {
+		if (byteCount < 0) { throw "Arena byte count must be non-negative"; }
+		if (alignment <= 0) { throw "Arena alignment must be a power of two up to 64"; }
+		int chunkIndex = 0;
+		size_t endOffset = (size_t)0;
+		unsigned char* ptr = self.allocateInternal((size_t)byteCount, (size_t)alignment, &chunkIndex, &endOffset);
+		ArenaBytes result;
+		memset(&result, 0, sizeof(ArenaBytes));
+		result.data = ptr;
+		result.length = byteCount;
+		result.epoch = self._epoch;
+		result.chunkIndex = chunkIndex;
+		result.endOffset = endOffset;
+		return result;
+	}
+
+	/// Allocates `byteCount` aligned bytes and invokes `body` with a non-escaping `Span<unsigned char>`.
+	public void withBytes(int byteCount, int alignment, CFunction<void, Span<unsigned char>> body) {
+		if (body == null) { throw "Arena callback must not be null"; }
+		ArenaBytes slice = self.allocBytes(byteCount, alignment);
+		Span<unsigned char> view = Span(slice.data, (size_t)slice.length);
+		body(view);
+	}
+
+	/// Validates `slice` and invokes `body` with a read-only `Span<const unsigned char>`.
+	public void withReadBytes(ArenaBytes slice, CFunction<void, Span<const unsigned char>> body) {
+		if (body == null) { throw "Arena callback must not be null"; }
+		if (!self.isValid(slice)) { throw "Arena slice is invalid or stale"; }
+		Span<const unsigned char> view = Span((const unsigned char*)slice.data, (size_t)slice.length);
+		body(view);
+	}
+
+	/// Reports whether `slice` still points to live memory in this arena.
+	public bool isValid(ArenaBytes slice) {
+		if (slice.epoch == 0u || slice.epoch != self._epoch || slice.data == null) { return false; }
+		return self.isLiveRange(slice.chunkIndex, slice.endOffset);
+	}
+
+	/// Reads one unsigned byte (0..255) from a live `ArenaBytes` slice.
+	public int getByte(ArenaBytes slice, int index) {
+		if (!self.isValid(slice)) { throw "Arena slice is invalid or stale"; }
+		if (index < 0 || index >= slice.length) { throw f"ArenaBytes index out of bounds: {index} (length={slice.length})"; }
+		return (int)slice.data[index];
+	}
+
+	/// Writes one byte (low 8 bits) into a live `ArenaBytes` slice.
+	public void setByte(ArenaBytes slice, int index, int value) {
+		if (!self.isValid(slice)) { throw "Arena slice is invalid or stale"; }
+		if (index < 0 || index >= slice.length) { throw f"ArenaBytes index out of bounds: {index} (length={slice.length})"; }
+		slice.data[index] = (unsigned char)(value & 255);
+	}
+
+	/// Fills every byte of a live `ArenaBytes` slice with `value & 255`.
+	public void fillBytes(ArenaBytes slice, int value) {
+		if (!self.isValid(slice)) { throw "Arena slice is invalid or stale"; }
+		if (slice.length > 0) {
+			memset(slice.data, value & 255, (size_t)slice.length);
+		}
+	}
+
+	/// Copies bytes from `source` into a live `ArenaBytes` slice.
+	public void copyFromBytes(ArenaBytes slice, Bytes source, int sourceOffset = 0, int count = -1) {
+		if (!self.isValid(slice)) { throw "Arena slice is invalid or stale"; }
+		if (source == null) { throw "Arena copy source must not be null"; }
+		if (sourceOffset < 0 || sourceOffset > source.length) { throw "Arena copy source offset out of bounds"; }
+		int resolved = count < 0 ? source.length - sourceOffset : count;
+		if (resolved < 0 || resolved > source.length - sourceOffset || resolved > slice.length) {
+			throw "Arena copy count out of bounds";
+		}
+		if (resolved > 0) {
+			memcpy(slice.data, source.rawPointer() + sourceOffset, (size_t)resolved);
+		}
+	}
+
+	/// Copies a live `ArenaBytes` slice into a standalone `Bytes` buffer.
+	public Bytes toBytes(ArenaBytes slice) {
+		if (!self.isValid(slice)) { throw "Arena slice is invalid or stale"; }
+		Bytes out = Bytes();
+		if (slice.length > 0) {
+			out.appendRaw((char*)slice.data, slice.length);
+		}
+		return out;
+	}
+
+	/// Allocated bytes currently live across chunks (including alignment padding).
+	public int usedBytes {
+		get { return (int)self._usedBytes; }
+	}
+
+	/// Total backing capacity currently retained across all chunks.
+	public int capacityBytes {
+		get { return (int)self._capacityBytes; }
+	}
+
+	/// High-water mark of `usedBytes` observed since creation or the last `free()`.
+	public int peakBytes {
+		get { return (int)self._peakBytes; }
+	}
+
+	/// Releases idle trailing chunks beyond `retainChunks` without disturbing live allocations.
+	///
+	/// @param retainChunks minimum number of chunks to keep allocated (at least 0)
+	public void trim(int retainChunks = 1) {
+		if (retainChunks < 0) { retainChunks = 0; }
+		int keepCount = retainChunks;
+		int liveChunks = self._usedBytes == (size_t)0 ? 0 : self._activeChunk + 1;
+		if (liveChunks > keepCount) { keepCount = liveChunks; }
+		while (self._chunkCount > keepCount) {
+			int idx = self._chunkCount - 1;
+			self._capacityBytes -= self._chunks[idx].capacity;
+			free(self._chunks[idx].data);
+			self._chunks[idx].data = null;
+			self._chunks[idx].capacity = (size_t)0;
+			self._chunks[idx].used = (size_t)0;
+			self._chunkCount--;
+		}
+		if (self._chunkCount == 0) {
+			self._activeChunk = -1;
+		}
+	}
+
+	/// Frees all backing chunks immediately and invalidates all outstanding slices and marks.
+	public void free() {
+		for (int i = 0; i < self._chunkCount; i++) {
+			free(self._chunks[i].data);
+		}
+		free(self._chunks);
+		self._chunks = null;
+		self._chunkCount = 0;
+		self._chunkCapacity = 0;
+		self._activeChunk = -1;
+		self._usedBytes = (size_t)0;
+		self._capacityBytes = (size_t)0;
+		self._peakBytes = (size_t)0;
+		self.bumpEpoch();
+	}
+
+	public void __del__() { self.free(); }
+}
+
+/// Bounds-checked, epoch-validated typed POD slice allocated inside an `Arena`.
+///
+/// `T` must be realtime POD without managed ownership (enforced at compile
+/// time, matching `OwnedBuffer<T>` and `SlabPool<T>`). All accesses verify
+/// that the owning `Arena` has not been reset or freed.
+class ArenaSlice<T> {
+	private Arena _arena;
+	private T* _data = null;
+	private int _length = 0;
+	private uint32_t _epoch = 0u;
+	private int _chunkIndex = -1;
+	private size_t _endOffset = (size_t)0;
+
+	/// Carves `count` zero-initialized elements of `T` from `arena`.
+	public ArenaSlice(Arena arena, int count) {
+		if (arena == null) { throw "ArenaSlice requires a non-null Arena"; }
+		if (count < 0) { throw "ArenaSlice count must be non-negative"; }
+		if ((size_t)count > (size_t)(-1) / sizeof(T)) { throw "ArenaSlice allocation size overflow"; }
+		size_t byteCount = (size_t)count * sizeof(T);
+		size_t align = sizeof(T) >= (size_t)16 ? (size_t)16 : (sizeof(T) >= (size_t)8 ? (size_t)8 : (sizeof(T) >= (size_t)4 ? (size_t)4 : (sizeof(T) >= (size_t)2 ? (size_t)2 : (size_t)1)));
+		ArenaBytes raw = arena.allocBytes((int)byteCount, (int)align);
+		if (byteCount > (size_t)0) {
+			memset(raw.data, 0, byteCount);
+		}
+		self._arena = arena;
+		self._data = (T*)(void*)raw.data;
+		self._length = count;
+		self._epoch = raw.epoch;
+		self._chunkIndex = raw.chunkIndex;
+		self._endOffset = raw.endOffset;
+	}
+
+	/// Number of elements in this slice.
+	public int length {
+		get { return self._length; }
+	}
+
+	/// Reports whether the backing `Arena` region is still live.
+	public bool isValid() {
+		if (self._arena == null || self._epoch == 0u || self._epoch != self._arena.epoch()) { return false; }
+		return self._arena.isLiveRange(self._chunkIndex, self._endOffset);
+	}
+
+	/// Reads the element at `index`, throwing if the slice is stale or out of bounds.
+	public T get(int index) {
+		if (!self.isValid()) { throw "ArenaSlice is invalid or stale"; }
+		if (index < 0 || index >= self._length) { throw f"ArenaSlice index out of bounds: {index} (length={self._length})"; }
+		return self._data[index];
+	}
+
+	/// Writes `value` at `index`, throwing if the slice is stale or out of bounds.
+	public void set(int index, T value) {
+		if (!self.isValid()) { throw "ArenaSlice is invalid or stale"; }
+		if (index < 0 || index >= self._length) { throw f"ArenaSlice index out of bounds: {index} (length={self._length})"; }
+		self._data[index] = value;
+	}
+
+	/// Sets every slot in this slice to `value`.
+	public void fill(T value) {
+		if (!self.isValid()) { throw "ArenaSlice is invalid or stale"; }
+		for (int i = 0; i < self._length; i++) {
+			self._data[i] = value;
+		}
+	}
+}

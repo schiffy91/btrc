@@ -1,0 +1,330 @@
+//! Generational POD slab pools and reusable ARC object pools.
+//!
+//! `SlabPool<T>` packs plain value types into fixed-size contiguous slab pages
+//! addressed by 64-bit generational `SlabHandle` values, with zero per-item
+//! `malloc` and zero ARC headers. `ObjectPool<T>` retains a bounded free stack
+//! of reusable managed class instances and scrubs each instance on release.
+//!
+//! @example
+//!     import Library.Core.Memory.SlabPool;
+//!
+//!     SlabPool<int> slots = new SlabPool<int>(64);
+//!     SlabHandle h = slots.acquire(42);
+//!     if (!slots.isValid(h) || slots.get(h) != 42 || slots.length != 1) { return 1; }
+//!     if (!slots.recycle(h) || slots.isValid(h) || slots.length != 0) { return 1; }
+
+import Library.Core.Collections.Vector;
+
+/// Generational value handle identifying one live slot in a `SlabPool<T>`.
+///
+/// A zero-initialized handle (`generation == 0`) is always invalid. Releasing
+/// a slot advances its generation so stale handles never alias reused slots.
+struct SlabHandle {
+	int index;
+	uint32_t generation;
+};
+
+/// Internal slab page backing a `SlabPool<T>`.
+struct SlabPage {
+	unsigned char* slots;
+	uint32_t* generations;
+	unsigned char* occupied;
+};
+
+/// Contiguous POD slab allocator with O(1) acquire/release and generational ABA protection.
+///
+/// `T` must be realtime POD without managed ownership (enforced at compile
+/// time). Slabs grow on demand up to `maxSlabs` (or unbounded when 0) and keep
+/// stable slot indexes across growth.
+class SlabPool<T> {
+	private struct SlabPage* _slabs = null;
+	private int _slabCount = 0;
+	private int _slabCapacity = 0;
+	private int _slotsPerSlab = 256;
+	private int _maxSlabs = 0;
+	private int* _freeStack = null;
+	private int _freeCount = 0;
+	private int _freeCapacity = 0;
+	private int _liveCount = 0;
+	private int _capacity = 0;
+
+	/// Creates a slab pool allocating `slotsPerSlab` elements per slab page.
+	///
+	/// @param slotsPerSlab number of inline slots per page (must be positive)
+	/// @param maxSlabs maximum number of slab pages, or 0 for unbounded
+	/// @throws "SlabPool slotsPerSlab must be positive" or "SlabPool maxSlabs must be non-negative"
+	public SlabPool(int slotsPerSlab = 256, int maxSlabs = 0) {
+		if (slotsPerSlab <= 0) { throw "SlabPool slotsPerSlab must be positive"; }
+		if (maxSlabs < 0) { throw "SlabPool maxSlabs must be non-negative"; }
+		if ((size_t)slotsPerSlab > (size_t)(-1) / sizeof(T)) { throw "SlabPool slab size overflow"; }
+		self._slotsPerSlab = slotsPerSlab;
+		self._maxSlabs = maxSlabs;
+	}
+
+	private void growSlab() {
+		if (self._maxSlabs > 0 && self._slabCount >= self._maxSlabs) {
+			throw "SlabPool reached maximum slab capacity";
+		}
+		if (self._capacity > 2147483647 - self._slotsPerSlab) {
+			throw "SlabPool capacity overflow";
+		}
+		if (self._slabCount == self._slabCapacity) {
+			int nextSlabCap = self._slabCapacity == 0 ? 4 : self._slabCapacity * 2;
+			self._slabs = (struct SlabPage*)__btrc_safe_realloc(self._slabs, (size_t)nextSlabCap * sizeof(struct SlabPage));
+			self._slabCapacity = nextSlabCap;
+		}
+		int newCapacity = self._capacity + self._slotsPerSlab;
+		if (newCapacity > self._freeCapacity) {
+			self._freeStack = (int*)__btrc_safe_realloc(self._freeStack, (size_t)newCapacity * sizeof(int));
+			self._freeCapacity = newCapacity;
+		}
+		unsigned char* slots = (unsigned char*)__btrc_safe_calloc((size_t)self._slotsPerSlab, sizeof(T));
+		uint32_t* gens = (uint32_t*)__btrc_safe_calloc((size_t)self._slotsPerSlab, sizeof(uint32_t));
+		unsigned char* occupied = (unsigned char*)__btrc_safe_calloc((size_t)self._slotsPerSlab, (size_t)1);
+		for (int i = 0; i < self._slotsPerSlab; i++) {
+			gens[i] = 1u;
+		}
+		int baseIndex = self._slabCount * self._slotsPerSlab;
+		self._slabs[self._slabCount].slots = slots;
+		self._slabs[self._slabCount].generations = gens;
+		self._slabs[self._slabCount].occupied = occupied;
+		self._slabCount++;
+		self._capacity = newCapacity;
+		for (int i = self._slotsPerSlab - 1; i >= 0; i--) {
+			self._freeStack[self._freeCount++] = baseIndex + i;
+		}
+	}
+
+	/// Allocates one slot initialized to `initial` and returns its generational handle.
+	public SlabHandle acquire(T initial) {
+		if (self._freeCount == 0) {
+			self.growSlab();
+		}
+		int index = self._freeStack[--self._freeCount];
+		int slabIdx = index / self._slotsPerSlab;
+		int slotIdx = index % self._slotsPerSlab;
+		T* typedSlots = (T*)(void*)self._slabs[slabIdx].slots;
+		typedSlots[slotIdx] = initial;
+		self._slabs[slabIdx].occupied[slotIdx] = (unsigned char)1;
+		self._liveCount++;
+		SlabHandle h;
+		memset(&h, 0, sizeof(SlabHandle));
+		h.index = index;
+		h.generation = self._slabs[slabIdx].generations[slotIdx];
+		return h;
+	}
+
+	/// Reports whether `handle` currently addresses a live slot in this pool.
+	public bool isValid(SlabHandle handle) {
+		if (handle.generation == 0u || handle.index < 0 || handle.index >= self._capacity) {
+			return false;
+		}
+		int slabIdx = handle.index / self._slotsPerSlab;
+		int slotIdx = handle.index % self._slotsPerSlab;
+		return self._slabs[slabIdx].occupied[slotIdx] != (unsigned char)0 && self._slabs[slabIdx].generations[slotIdx] == handle.generation;
+	}
+
+	/// Recycles a live slot, bumps its generation, zeroes its storage and returns its index to the free stack.
+	///
+	/// @returns true when recycled, or false when `handle` was invalid or already recycled
+	public bool recycle(SlabHandle handle) {
+		if (!self.isValid(handle)) { return false; }
+		int slabIdx = handle.index / self._slotsPerSlab;
+		int slotIdx = handle.index % self._slotsPerSlab;
+		self._slabs[slabIdx].occupied[slotIdx] = (unsigned char)0;
+		uint32_t nextGen = self._slabs[slabIdx].generations[slotIdx] + 1u;
+		if (nextGen == 0u) { nextGen = 1u; }
+		self._slabs[slabIdx].generations[slotIdx] = nextGen;
+		memset(self._slabs[slabIdx].slots + (size_t)slotIdx * sizeof(T), 0, sizeof(T));
+		self._freeStack[self._freeCount++] = handle.index;
+		self._liveCount--;
+		return true;
+	}
+
+	/// Copies the value of a live slot into `*outValue`.
+	///
+	/// @returns true on success, or false when `handle` is stale or `outValue` is null
+	public bool tryGet(SlabHandle handle, T* outValue) {
+		if (outValue == null || !self.isValid(handle)) { return false; }
+		int slabIdx = handle.index / self._slotsPerSlab;
+		int slotIdx = handle.index % self._slotsPerSlab;
+		T* typedSlots = (T*)(void*)self._slabs[slabIdx].slots;
+		*outValue = typedSlots[slotIdx];
+		return true;
+	}
+
+	/// Reads the value of a live slot, throwing when `handle` is invalid or stale.
+	public T get(SlabHandle handle) {
+		if (!self.isValid(handle)) { throw "SlabPool handle is invalid or stale"; }
+		int slabIdx = handle.index / self._slotsPerSlab;
+		int slotIdx = handle.index % self._slotsPerSlab;
+		T* typedSlots = (T*)(void*)self._slabs[slabIdx].slots;
+		return typedSlots[slotIdx];
+	}
+
+	/// Overwrites a live slot with `value`.
+	///
+	/// @returns true when written, or false when `handle` is stale
+	public bool set(SlabHandle handle, T value) {
+		if (!self.isValid(handle)) { return false; }
+		int slabIdx = handle.index / self._slotsPerSlab;
+		int slotIdx = handle.index % self._slotsPerSlab;
+		T* typedSlots = (T*)(void*)self._slabs[slabIdx].slots;
+		typedSlots[slotIdx] = value;
+		return true;
+	}
+
+	/// Number of live allocated slots across all slabs.
+	public int length {
+		get { return self._liveCount; }
+	}
+
+	/// Total slot capacity currently allocated across all slabs.
+	public int capacity {
+		get { return self._capacity; }
+	}
+
+	/// Invalidates every live slot and returns all slots to the free stack while keeping slabs allocated.
+	public void clear() {
+		self._freeCount = 0;
+		self._liveCount = 0;
+		for (int s = self._slabCount - 1; s >= 0; s--) {
+			memset(self._slabs[s].slots, 0, (size_t)self._slotsPerSlab * sizeof(T));
+			memset(self._slabs[s].occupied, 0, (size_t)self._slotsPerSlab);
+			int baseIndex = s * self._slotsPerSlab;
+			for (int i = self._slotsPerSlab - 1; i >= 0; i--) {
+				uint32_t nextGen = self._slabs[s].generations[i] + 1u;
+				if (nextGen == 0u) { nextGen = 1u; }
+				self._slabs[s].generations[i] = nextGen;
+				self._freeStack[self._freeCount++] = baseIndex + i;
+			}
+		}
+	}
+
+	/// Frees all slab pages and internal tables. Idempotent.
+	public void free() {
+		for (int s = 0; s < self._slabCount; s++) {
+			free(self._slabs[s].slots);
+			free(self._slabs[s].generations);
+			free(self._slabs[s].occupied);
+		}
+		free(self._slabs);
+		free(self._freeStack);
+		self._slabs = null;
+		self._freeStack = null;
+		self._slabCount = 0;
+		self._slabCapacity = 0;
+		self._freeCount = 0;
+		self._freeCapacity = 0;
+		self._liveCount = 0;
+		self._capacity = 0;
+	}
+
+	public void __del__() { self.free(); }
+}
+
+/// Optional reset contract for reusable managed objects stored in `PoolablePool`.
+interface IPoolable {
+	/// Clears transient state and drops child references before returning to the pool.
+	void reset();
+}
+
+/// Factory contract for creating new `IPoolable` instances when a `PoolablePool` is empty.
+interface IPoolableFactory {
+	/// Allocates and initializes a fresh `IPoolable` instance.
+	IPoolable create();
+}
+
+/// Bounded free-list pool for `IPoolable` objects with automatic `reset()` on `recycle()`.
+class PoolablePool {
+	private Vector<IPoolable> _free;
+	private IPoolableFactory _factory;
+	private int _maxRetained = 64;
+
+	/// Creates a pool backed by `factory`, retaining at most `maxRetained` idle objects.
+	public PoolablePool(IPoolableFactory factory, int maxRetained = 64) {
+		if (factory == null) { throw "PoolablePool factory must not be null"; }
+		if (maxRetained < 0) { throw "PoolablePool maxRetained must be non-negative"; }
+		self._free = [];
+		self._factory = factory;
+		self._maxRetained = maxRetained;
+	}
+
+	/// Returns a warm pooled instance or creates a new one via `factory.create()`.
+	public IPoolable acquire() {
+		if (self._free.length > 0) {
+			return self._free.pop();
+		}
+		return self._factory.create();
+	}
+
+	/// Calls `item.reset()` and retains `item` if below `maxRetained`.
+	public void recycle(IPoolable item) {
+		if (item == null) { return; }
+		item.reset();
+		if (self._free.length < self._maxRetained) {
+			self._free.push(item);
+		}
+	}
+
+	/// Number of idle instances currently retained in the pool.
+	public int retainedCount {
+		get { return self._free.length; }
+	}
+
+	/// Releases all retained instances back to ARC.
+	public void drain() { self._free.clear(); }
+
+	public void __del__() { self.drain(); }
+}
+
+/// Bounded free-list pool for reusable ARC-managed class instances of any type `T`.
+///
+/// Use `var item = pool.tryAcquire() ?? MyType(...);` to reuse warm instances
+/// without a factory wrapper or ARC callback erasure. `recycle(item)` scrubs
+/// `item` via `onReset` (when provided) and retains it up to `maxRetained`.
+class ObjectPool<T> {
+	private Vector<T> _free;
+	private CFunction<void, T>? _onReset;
+	private int _maxRetained = 64;
+
+	/// Creates an object pool retaining at most `maxRetained` idle objects.
+	///
+	/// @param maxRetained maximum idle objects retained (must be non-negative)
+	/// @param onReset optional reset hook called on every `recycle()`
+	public ObjectPool(int maxRetained = 64, CFunction<void, T>? onReset = null) {
+		if (maxRetained < 0) { throw "ObjectPool maxRetained must be non-negative"; }
+		self._free = [];
+		self._maxRetained = maxRetained;
+		self._onReset = onReset;
+	}
+
+	/// Pops a warm pooled instance, or returns `null` when the pool is empty.
+	public T? tryAcquire() {
+		if (self._free.length > 0) {
+			return self._free.pop();
+		}
+		return null;
+	}
+
+	/// Scrubs `item` with `onReset` (if set) and retains it if below `maxRetained`.
+	public void recycle(T item) {
+		CFunction<void, T>? resetFn = self._onReset;
+		if (resetFn != null) {
+			resetFn(item);
+		}
+		if (self._free.length < self._maxRetained) {
+			self._free.push(item);
+		}
+	}
+
+	/// Number of idle instances currently retained in the pool.
+	public int retainedCount {
+		get { return self._free.length; }
+	}
+
+	/// Releases all retained instances back to ARC.
+	public void drain() { self._free.clear(); }
+
+	public void __del__() { self.drain(); }
+}

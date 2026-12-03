@@ -63,7 +63,7 @@ class TemplateMethodCall {
 class RealtimePayloadRules {
 	/* How a container's payload is named, or "" when `base` is not one. */
 	class string label(string base) {
-		if (base == "OwnedBuffer" || base == "SPSCQueue" || base == "MPSCQueue" || base == "AtomicBuffer" || base == "Atomic") { return base + "<T> payload"; }
+		if (base == "OwnedBuffer" || base == "SPSCQueue" || base == "MPSCQueue" || base == "SlabPool" || base == "ArenaSlice" || base == "AtomicBuffer" || base == "Atomic") { return base + "<T> payload"; }
 		if (base == "Span") { return "Span<T> element type"; }
 		return "";
 	}
