@@ -158,6 +158,22 @@ def test_ui_annotation_parse_errors_match_both_frontends(
             "@ui callable 'waitOnUi' reaches forbidden thread_wait operation 'InlineWorkerPool.awaitReply()' "
             "via waitOnUi -> InlineWorkerPool.awaitReply",
         ),
+        (
+            "class BlockingItem {\n"
+            "    public BlockingItem() {}\n"
+            "    public @blocking(blocking_io) void load() {}\n"
+            "}\n"
+            "@ui void loadAll(Vector<BlockingItem> items) {\n"
+            "    for item in items { item.load(); }\n"
+            "}\n"
+            "int main() {\n"
+            "    Vector<BlockingItem> items = [BlockingItem()];\n"
+            "    loadAll(items);\n"
+            "    return 0;\n"
+            "}\n",
+            "@ui callable 'loadAll' reaches forbidden blocking_io operation 'BlockingItem.load()' "
+            "via loadAll -> BlockingItem.load",
+        ),
     ),
 )
 def test_ui_effect_rejections_match_both_frontends(

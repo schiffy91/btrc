@@ -127,23 +127,23 @@ class ApplicationPublisher implements IApplicationPublisher, ICallbackRegistrati
 		self._count = 0;
 	}
 
-	public long long acceptedCount() {
+	public @ui(blocking) long long acceptedCount() {
 		if (pthread_mutex_lock(self._mutex) != 0) { throw "Publisher synchronization failed"; }
 		long long result = self._accepted; pthread_mutex_unlock(self._mutex); return result;
 	}
 
-	public int pendingCount() {
+	public @ui(blocking) int pendingCount() {
 		if (pthread_mutex_lock(self._mutex) != 0) { throw "Publisher synchronization failed"; }
 		int result = self._count + self._executing; pthread_mutex_unlock(self._mutex); return result;
 	}
 
-	public long long retiredCount(ApplicationPublicationDisposition disposition) {
+	public @ui(blocking) long long retiredCount(ApplicationPublicationDisposition disposition) {
 		if (pthread_mutex_lock(self._mutex) != 0) { throw "Publisher synchronization failed"; }
 		long long result = disposition == APPLICATION_PUBLICATION_DELIVERED ? self._delivered : disposition == APPLICATION_PUBLICATION_CANCELLED ? self._cancelled : disposition == APPLICATION_PUBLICATION_STALE ? self._stale : disposition == APPLICATION_PUBLICATION_SUPERSEDED ? self._superseded : disposition == APPLICATION_PUBLICATION_CLOSED ? self._closed : self._failures;
 		pthread_mutex_unlock(self._mutex); return result;
 	}
 
-	public PublishOutcome tryPublish(long long generation, long long sequence, WorkSuspensionPolicy suspension, long long replacementKey, long long payload) {
+	public @ui(blocking) PublishOutcome tryPublish(long long generation, long long sequence, WorkSuspensionPolicy suspension, long long replacementKey, long long payload) {
 		if (generation <= 0LL || sequence <= 0LL || replacementKey < 0LL || suspension < WORK_SUSPENSION_CANCEL || suspension > WORK_SUSPENSION_REPLACE || (suspension == WORK_SUSPENSION_REPLACE && replacementKey == 0LL)) { return PUBLISH_INVALID; }
 		if (!self._initialized || pthread_mutex_lock(self._mutex) != 0) { return PUBLISH_RESOURCE_FAILED; }
 		if (!self._open || self._sealed.load(MemoryOrder.ACQUIRE)) { pthread_mutex_unlock(self._mutex); return PUBLISH_CLOSED; }
@@ -189,7 +189,7 @@ class ApplicationPublisher implements IApplicationPublisher, ICallbackRegistrati
 		return replace >= 0 ? PUBLISH_REPLACED : PUBLISH_ACCEPTED;
 	}
 
-	public PublishCancelOutcome requestCancel(long long generation, long long sequence) {
+	public @ui(blocking) PublishCancelOutcome requestCancel(long long generation, long long sequence) {
 		if (!self._initialized || pthread_mutex_lock(self._mutex) != 0) { return PUBLISH_CANCEL_CLOSED; }
 		if (!self._open || self._sealed.load(MemoryOrder.ACQUIRE)) { pthread_mutex_unlock(self._mutex); return PUBLISH_CANCEL_CLOSED; }
 		if (generation != self._generation || sequence <= 0LL || sequence > self._sequence) { pthread_mutex_unlock(self._mutex); return PUBLISH_CANCEL_STALE; }
@@ -204,20 +204,20 @@ class ApplicationPublisher implements IApplicationPublisher, ICallbackRegistrati
 		pthread_mutex_unlock(self._mutex); return PUBLISH_CANCEL_STALE;
 	}
 
-	public void suspend(bool suspended) {
+	public @ui(blocking) void suspend(bool suspended) {
 		if (pthread_mutex_lock(self._mutex) != 0) { throw "Publisher synchronization failed"; }
 		self._suspended = suspended;
 		if (suspended) { for (int index = self._count - 1; index >= 0; index--) { if (self._slots[index].policy == (int)WORK_SUSPENSION_CANCEL) { self.retireSlot(self._slots[index], APPLICATION_PUBLICATION_CANCELLED); self.removeAt(index); } } }
 		pthread_mutex_unlock(self._mutex);
 	}
 
-	public bool pending() {
+	public @ui(blocking) bool pending() {
 		if (pthread_mutex_lock(self._mutex) != 0) { throw "Publisher synchronization failed"; }
 		bool pending = self._failed.load(MemoryOrder.ACQUIRE) || (!self._suspended && self._count > 0);
 		pthread_mutex_unlock(self._mutex); return pending;
 	}
 
-	public bool deliverOne() {
+	public @ui(blocking) bool deliverOne() {
 		if (pthread_mutex_lock(self._mutex) != 0) { throw "Publisher synchronization failed"; }
 		self._wakePending = false;
 		if (self._failed.load(MemoryOrder.ACQUIRE)) { pthread_mutex_unlock(self._mutex); throw "Application publisher native wake failed"; }

@@ -5,6 +5,7 @@ import ../frontend/Timing.btrc;
 import ../frontend/Models.btrc;
 import ../generated/ast/Node.btrc;
 import ../syntax/Identity.btrc;
+import ../syntax/Types.btrc;
 import ./Expressions.btrc;
 import ./HostedAbi.btrc;
 import ./Models.btrc;
@@ -1833,9 +1834,10 @@ class UiEffectAnalyzer {
 		}
 		if (node.kind == NK_FOR_IN_STMT) {
 			self.visit(node.iterable, callable);
+			Node? iterableType = self.expressionTypes.infer(node.iterable, callable.variables);
 			callable.openScope();
-			callable.bindLocal(node.varName, null);
-			callable.bindLocal(node.varName2, null);
+			callable.bindLocal(node.varName, self.forInElementType(iterableType));
+			callable.bindLocal(node.varName2, self.forInValueType(iterableType));
 			self.visit(node.bodyNode, callable);
 			callable.closeScope();
 			return;
@@ -1895,6 +1897,36 @@ class UiEffectAnalyzer {
 		} else if (callee.kind != NK_IDENTIFIER) {
 			self.visit(callee, callable);
 		}
+	}
+
+	private Node? forInElementType(Node? iterableType) {
+		if (iterableType == null) { return null; }
+		if (iterableType.genericArgs().length > 0) {
+			return iterableType.genericArgs().get(0);
+		}
+		if (iterableType.isArray) {
+			return TypeShape.withoutOuterArray(iterableType);
+		}
+		if (iterableType.pointerDepth > 0) {
+			return TypeShape.withoutOuterPointers(iterableType, 1);
+		}
+		if (self.analyzed.isClass(iterableType.base)) {
+			Node? getter = self.analyzed.classMethod(iterableType.base, "iterGet");
+			if (getter != null) { return getter.returnType; }
+		}
+		return null;
+	}
+
+	private Node? forInValueType(Node? iterableType) {
+		if (iterableType == null) { return null; }
+		if (iterableType.genericArgs().length > 1) {
+			return iterableType.genericArgs().get(1);
+		}
+		if (self.analyzed.isClass(iterableType.base)) {
+			Node? getter = self.analyzed.classMethod(iterableType.base, "iterValueAt");
+			if (getter != null) { return getter.returnType; }
+		}
+		return null;
 	}
 
 	private void callEvent(Node call, RealtimeCallable callable) {
