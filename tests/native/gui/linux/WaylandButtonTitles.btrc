@@ -1,5 +1,6 @@
 import Library.UI.Native.IButton;
 import Library.UI.Fonts.Linux.Fonts.SystemTextABI;
+import Library.UI.Native.Linux.Wayland.WaylandUnicode;
 import Library.UI.Native.Shim;
 import Library.UI.Native.Shim.ShimButton;
 import Library.UI.Native.Shim.ShimContext;
@@ -8,6 +9,7 @@ import Library.Testing;
 extern int waylandButtonTitles();
 
 int main() {
+	WaylandUnicode.install();
 	SystemTextABI.install();
 	if (!btrcShimInit()) { return 1; }
 	var context = ShimContext(16);

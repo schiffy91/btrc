@@ -2,6 +2,7 @@ import Library.Testing.Expect;
 import Library.UI.Native.IButton;
 import Library.UI.Native.ISlider;
 import Library.UI.Fonts.Linux.Fonts.SystemTextABI;
+import Library.UI.Native.Linux.Wayland.WaylandUnicode;
 import Library.UI.Native.Shim;
 import Library.UI.Native.Shim.ShimButton;
 import Library.UI.Native.Shim.ShimContext;
@@ -14,6 +15,7 @@ extern void tooltipReady();
 extern void tooltipBackground(BtrcShimWindow* window);
 
 int main() {
+	WaylandUnicode.install();
 	SystemTextABI.install();
 	Expect.isTrue(btrcShimInit());
 	var window = btrcShimWindowCreate("btrc input and pixels", 180, 100);
