@@ -251,13 +251,19 @@ static PFN_vkGetInstanceProcAddr bvk_open_loader(void) {
         for (size_t index = 0; index < sizeof names / sizeof names[0]; index++) {
             char path[1024];
             if (pass == 0) {
+#if defined(_WIN32)
+                int written = snprintf(path, sizeof path, "%s\\%s", directory, names[index]);
+#else
                 int written = snprintf(path, sizeof path, "%s/%s", directory, names[index]);
+#endif
                 if (written < 0 || (size_t)written >= sizeof path) { continue; }
             } else {
                 snprintf(path, sizeof path, "%s", names[index]);
             }
 #if defined(_WIN32)
-            HMODULE library = LoadLibraryA(path);
+            HMODULE library = pass == 0
+                ? LoadLibraryExA(path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH)
+                : LoadLibraryA(path);
             if (library == NULL) { continue; }
             FARPROC symbol = GetProcAddress(library, "vkGetInstanceProcAddr");
             PFN_vkGetInstanceProcAddr entry = NULL;
@@ -391,7 +397,9 @@ static void bvk_instance_create(void) {
         result = bvk.CreateInstance(&create, NULL, &bvk.instance);
     }
     if (result != VK_SUCCESS) {
-        bvk_instance_fail("vkCreateInstance failed");
+        char message[96];
+        snprintf(message, sizeof message, "vkCreateInstance failed (VkResult %d)", (int)result);
+        bvk_instance_fail(message);
         return;
     }
     bvk.apiVersion = requested;

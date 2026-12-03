@@ -89,6 +89,7 @@ class GUIProviderRoot:
             "ApplicationPublisher",
             "ApplicationScheduler",
             "ApplicationNativeWake",
+            "Linux.Wayland.WaylandFeatures",
         ):
             if name not in exported:
                 provider.append(name)

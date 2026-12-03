@@ -4,43 +4,84 @@ import Library.Core.Collections.Array;
 class JPEGBits {
 	public Bytes bytes;
 	public int pos;
-	private int pending = 0;
-	private int remaining = 0;
-	public JPEGBits(Bytes bytes, int pos) { self.bytes = bytes; self.pos = pos; }
+	public unsigned long long bitBuf = 0ULL;
+	public int bitCount = 0;
+	private bool hitMarker = false;
+	private int dataLen = 0;
+
+	public JPEGBits(Bytes bytes, int pos) {
+		self.bytes = bytes;
+		self.pos = pos;
+		self.dataLen = bytes.length;
+	}
 
 	public int octet() {
-		if (self.pos >= self.bytes.length) { throw "Truncated JPEG"; }
+		if (self.pos >= self.dataLen) { throw "Truncated JPEG"; }
 		var value = self.bytes.get(self.pos);
 		self.pos++;
 		return value;
 	}
 
 	public int marker() {
-		self.remaining = 0;
+		self.bitBuf = 0ULL;
+		self.bitCount = 0;
+		self.hitMarker = false;
 		if (self.octet() != 255) { throw "Expected JPEG marker"; }
 		var marker = self.octet();
 		while (marker == 255) { marker = self.octet(); }
 		return marker;
 	}
 
-	public int bits(int count) {
-		int result = 0;
-		while (count > 0) {
-			if (self.remaining == 0) {
-				self.pending = self.octet();
-				if (self.pending == 255 && self.octet() != 0) { throw "Unexpected marker in JPEG scan"; }
-				self.remaining = 8;
+	public void refill() {
+		if (self.hitMarker) { return; }
+		var p = self.pos;
+		var len = self.dataLen;
+		var buf = self.bitBuf;
+		var cnt = self.bitCount;
+		var bytes = self.bytes;
+		while (cnt <= 56 && p < len) {
+			var b = bytes.get(p);
+			if (b == 255) {
+				if (p + 1 >= len) { break; }
+				var next = bytes.get(p + 1);
+				if (next != 0) {
+					self.hitMarker = true;
+					break;
+				}
+				p += 2;
+				buf = (buf << 8) | 255ULL;
+				cnt += 8;
+			} else {
+				p++;
+				buf = (buf << 8) | (unsigned long long)b;
+				cnt += 8;
 			}
-			self.remaining--;
-			result = (result << 1) | ((self.pending >> self.remaining) & 1);
-			count--;
 		}
-		return result;
+		self.pos = p;
+		self.bitBuf = buf;
+		self.bitCount = cnt;
+	}
+
+	public int bits(int count) {
+		if (count == 0) { return 0; }
+		if (self.bitCount < count) { self.refill(); }
+		if (self.bitCount < count) {
+			if (self.hitMarker) { throw "Unexpected marker in JPEG scan"; }
+			throw "Truncated JPEG";
+		}
+		self.bitCount -= count;
+		return (int)((self.bitBuf >> self.bitCount) & ((1ULL << count) - 1ULL));
 	}
 
 	public int signedBits(int count) {
 		if (count == 0) { return 0; }
-		var value = self.bits(count);
+		if (self.bitCount < count) { self.refill(); }
+		if (self.bitCount < count) {
+			if (self.hitMarker) { throw "Unexpected marker in JPEG scan"; }
+			throw "Truncated JPEG";
+		}
+		self.bitCount -= count;
+		var value = (int)((self.bitBuf >> self.bitCount) & ((1ULL << count) - 1ULL));
 		return value >= (1 << (count - 1)) ? value : value + 1 - (1 << count);
 	}
 }
@@ -79,6 +120,7 @@ class JPEGHuffman {
 	private Array<int> offset;
 	private Array<int> codes;
 	private Array<int> lengths;
+	private Array<int> fast;
 	public JPEGHuffman(Bytes counts, Bytes symbols) {
 		self.counts = counts;
 		self.symbols = symbols;
@@ -86,10 +128,12 @@ class JPEGHuffman {
 		Array<int> offset = Array(16);
 		Array<int> codes = Array(256);
 		Array<int> lengths = Array(256);
+		Array<int> fast = Array(512);
 		self.first = first;
 		self.offset = offset;
 		self.codes = codes;
 		self.lengths = lengths;
+		self.fast = fast;
 		int code = 0;
 		int index = 0;
 		for (int i = 0; i < 16; i++) {
@@ -101,6 +145,15 @@ class JPEGHuffman {
 				var symbol = symbols.get(index);
 				self.codes.set(symbol, code);
 				self.lengths.set(symbol, i + 1);
+				if (i < 9) {
+					var shift = 8 - i;
+					var start = code << shift;
+					var fill = 1 << shift;
+					var packed = ((i + 1) << 8) | symbol;
+					for (int k = 0; k < fill; k++) {
+						self.fast.set(start + k, packed);
+					}
+				}
 				index++;
 				code++;
 			}
@@ -110,6 +163,15 @@ class JPEGHuffman {
 	}
 
 	public int read(JPEGBits input) {
+		if (input.bitCount < 9) { input.refill(); }
+		if (input.bitCount >= 9) {
+			var peek = (int)((input.bitBuf >> (input.bitCount - 9)) & 511ULL);
+			var entry = self.fast.get(peek);
+			if (entry != 0) {
+				input.bitCount -= entry >> 8;
+				return entry & 255;
+			}
+		}
 		int code = 0;
 		for (int i = 0; i < 16; i++) {
 			code = (code << 1) | input.bits(1);

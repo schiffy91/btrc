@@ -812,6 +812,11 @@ static inline int btrcWinReserveTemporaryDirectory(const char* template, char** 
     *path = NULL;
     size_t length = template == NULL ? 0 : strlen(template);
     if (length < 6 || strcmp(template + length - 6, "XXXXXX") != 0) { return BTRC_WIN_STATUS_INVALID; }
+    const char* leaf = template;
+    for (size_t index = 0; index < length; index++) {
+        if (template[index] == '/' || template[index] == '\\') { leaf = template + index + 1; }
+    }
+    if (!btrcWinValidComponent(leaf)) { return BTRC_WIN_STATUS_INVALID; }
     void* descriptor = NULL;
     int status = btrcWinPrivateDescriptor(1, &descriptor);
     if (status != 0) { return status; }

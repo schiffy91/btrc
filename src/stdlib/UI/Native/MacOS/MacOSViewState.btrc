@@ -502,7 +502,14 @@ class MacOSViewState implements IControlEventTarget {
 		self._parented = true; self.mark(eligible, exposure); self.settle(); routes.commitRoutes(); if (prepared == null) { routes.finish(); } self.publish();
 	}
 
-	public void windowChanged(bool eligible, WindowExposure exposure) { self.requireOpen(); self.mark(eligible, exposure); self.settle(); self.publish(); }
+	public void windowChanged(bool eligible, WindowExposure exposure) {
+		self.requireOpen();
+		bool nextEligible = !self._closing && !self._closed && !self._state.faulted && self._parented && eligible && self._state.localVisible && self._state.localEnabled;
+		if (self._inherited == eligible && self._state.inheritedEligible == eligible && self._state.effectiveEligible == nextEligible && self._state.exposure == exposure && !self._changed && !self._lost) { return; }
+		self.mark(eligible, exposure);
+		self.settle();
+		self.publish();
+	}
 
 	public void detachWindow(MacOSViewRoutes? prepared = null) {
 		self.requireMainThread(); if (!self._parented || self._context == null) { throw "View has no window attachment"; }

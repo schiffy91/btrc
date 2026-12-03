@@ -130,10 +130,18 @@ jobs:
           $root = '${{ steps.msys2-vulkan.outputs.msys2-location }}'
           $bin = Join-Path $root 'clangarm64/bin'
           $icd = @(Get-ChildItem (Join-Path $root 'clangarm64/share/vulkan/icd.d') -Filter 'lvp_icd*.json' | Select-Object -First 1)
+          $lvpDll = Join-Path $bin 'vulkan_lvp.dll'
           if (-not (Test-Path (Join-Path $bin 'vulkan-1.dll'))) { throw "Missing vulkan-1.dll in $bin" }
+          if (-not (Test-Path $lvpDll)) { throw "Missing vulkan_lvp.dll in $bin" }
           if ($icd.Count -ne 1) { throw "Missing lavapipe ICD manifest under $root/clangarm64" }
+          $manifest = Get-Content -LiteralPath $icd[0].FullName -Raw | ConvertFrom-Json
+          $manifest.ICD.library_path = (Resolve-Path $lvpDll).Path
+          $icdPath = Join-Path $bin 'lvp_icd.btrc.json'
+          $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $icdPath -Encoding utf8NoBOM
+          New-Item -Path 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers' -Force | Out-Null
+          New-ItemProperty -Path 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers' -Name $icdPath -Value 0 -PropertyType DWord -Force | Out-Null
           "BTRC_VULKAN_LOADER=$bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "VK_DRIVER_FILES=$($icd[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "VK_DRIVER_FILES=$icdPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Qualify MSVC ABI and Vulkan
         if: ${{ !cancelled() }}

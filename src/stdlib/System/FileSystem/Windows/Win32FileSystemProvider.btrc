@@ -933,7 +933,7 @@ class FileSystemHostProvider {
 		return FileSystemCloseResult.Closed();
 	}
 
-	class bool validTemporaryPrefix(string prefix) { return prefix != null && !prefix.isEmpty() && prefix != "." && prefix != ".." && !prefix.contains("/") && !prefix.contains("\\") && !prefix.contains(":"); }
+	class bool validTemporaryPrefix(string prefix) { return FileSystemHostProvider.validComponentName(prefix); }
 
 	class string reserveTemporaryDir(string prefix) {
 		if (!FileSystemHostProvider.validTemporaryPrefix(prefix)) { return ""; }
@@ -949,6 +949,10 @@ class FileSystemHostProvider {
 	}
 
 	class string reserveTemporaryDirIn(string parent, string prefix) {
+		if (!FileSystemHostProvider.validTemporaryPrefix(prefix)) {
+			FileSystemError failure = FileSystemError.invalid("create temporary directory", prefix);
+			throw f"Cannot create a temporary directory in {parent}: {failure.message()}";
+		}
 		int status = 0;
 		string reserved = FileSystemHostProvider.reserveTemporaryUnder(parent, prefix, &status);
 		if (reserved.isEmpty()) {

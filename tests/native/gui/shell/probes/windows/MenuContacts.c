@@ -11,9 +11,7 @@ static void inject(POINTER_FLAGS flags, POINT origin, const char *label) {
         contacts[i].pointerInfo.pointerFlags = flags;
         contacts[i].pointerInfo.ptPixelLocation = (POINT){origin.x + 40 + (LONG)i*40, origin.y + 40};
         contacts[i].touchFlags = TOUCH_FLAG_NONE;
-        contacts[i].touchMask = TOUCH_MASK_CONTACTAREA | TOUCH_MASK_ORIENTATION | TOUCH_MASK_PRESSURE;
-        contacts[i].orientation = 90;
-        contacts[i].pressure = 32000;
+        contacts[i].touchMask = TOUCH_MASK_CONTACTAREA;
         POINT p = contacts[i].pointerInfo.ptPixelLocation;
         contacts[i].rcContact = (RECT){p.x-2,p.y-2,p.x+2,p.y+2};
     }
