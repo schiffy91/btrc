@@ -54,7 +54,7 @@ struct wl_surface;
     X(EnumerateInstanceLayerProperties) \
     X(CreateInstance)
 
-/* Instance-level entry points every Vulkan 1.2 instance has. */
+/* Instance-level entry points every Vulkan 1.1 instance has. */
 #define BVK_INSTANCE_FUNCTIONS(X) \
     X(DestroyInstance) \
     X(EnumeratePhysicalDevices) \
@@ -78,7 +78,7 @@ struct wl_surface;
     X(CreateDebugUtilsMessengerEXT) \
     X(DestroyDebugUtilsMessengerEXT)
 
-/* Device-level entry points of Vulkan 1.2. */
+/* Device-level entry points of Vulkan 1.1. */
 #define BVK_DEVICE_FUNCTIONS(X) \
     X(DestroyDevice) \
     X(GetDeviceQueue) \
@@ -128,8 +128,11 @@ struct wl_surface;
     X(QueueSubmit) \
     X(CreateSemaphore) \
     X(DestroySemaphore) \
-    X(WaitSemaphores) \
-    X(GetSemaphoreCounterValue) \
+    X(CreateFence) \
+    X(DestroyFence) \
+    X(ResetFences) \
+    X(GetFenceStatus) \
+    X(WaitForFences) \
     X(CmdPipelineBarrier) \
     X(CmdBindPipeline) \
     X(CmdBindDescriptorSets) \
@@ -152,8 +155,12 @@ struct wl_surface;
     X(CmdDrawIndirect) \
     X(CmdDrawIndexedIndirect)
 
-/* Device-level entry points of extensions; NULL when the extension is absent. */
+/* Device-level entry points of Vulkan 1.2 or extensions; NULL when absent. */
 #define BVK_DEVICE_EXTENSION_FUNCTIONS(X) \
+    X(WaitSemaphores) \
+    X(GetSemaphoreCounterValue) \
+    X(WaitSemaphoresKHR) \
+    X(GetSemaphoreCounterValueKHR) \
     X(CreateSwapchainKHR) \
     X(DestroySwapchainKHR) \
     X(GetSwapchainImagesKHR) \
@@ -186,6 +193,7 @@ typedef struct BvkInstance {
 #endif
     VkInstance instance;
     VkDebugUtilsMessengerEXT messenger;
+    uint32_t apiVersion;     /* instance API version created (1.1 or 1.2) */
     bool surfaces;           /* VK_KHR_surface and this platform's surface extension */
     bool extendedColorSpace; /* VK_EXT_swapchain_colorspace */
     uint32_t physicalDeviceCount;
@@ -206,6 +214,25 @@ static PFN_vkGetInstanceProcAddr bvk_entry_point(void* symbol) {
 }
 #endif
 
+static bool bvk_env_copy(const char* name, char* out, size_t size) {
+#if defined(_WIN32)
+    DWORD len = GetEnvironmentVariableA(name, out, (DWORD)size);
+    return len > 0 && (size_t)len < size;
+#else
+    const char* value = getenv(name);
+    if (value == NULL || value[0] == '\0') { return false; }
+    size_t len = strlen(value);
+    if (len >= size) { return false; }
+    memcpy(out, value, len + 1);
+    return true;
+#endif
+}
+
+static bool bvk_env_enabled(const char* name) {
+    char value[16];
+    return bvk_env_copy(name, value, sizeof value) && value[0] == '1';
+}
+
 /* Opens the loader. `BTRC_VULKAN_LOADER` names a directory to look in first,
  * which is how a Nix shell points at its own loader. */
 static PFN_vkGetInstanceProcAddr bvk_open_loader(void) {
@@ -218,8 +245,9 @@ static PFN_vkGetInstanceProcAddr bvk_open_loader(void) {
 #else
     static const char* const names[] = {"libvulkan.so.1", "libvulkan.so"};
 #endif
-    const char* directory = getenv("BTRC_VULKAN_LOADER");
-    for (int pass = (directory != NULL && directory[0] != '\0') ? 0 : 1; pass < 2; pass++) {
+    char directory[1024];
+    bool hasDirectory = bvk_env_copy("BTRC_VULKAN_LOADER", directory, sizeof directory);
+    for (int pass = hasDirectory ? 0 : 1; pass < 2; pass++) {
         for (size_t index = 0; index < sizeof names / sizeof names[0]; index++) {
             char path[1024];
             if (pass == 0) {
@@ -278,14 +306,17 @@ static void bvk_instance_create(void) {
         bvk_instance_fail("the Vulkan loader has no vkCreateInstance");
         return;
     }
-    /* A Vulkan 1.0 loader has no vkEnumerateInstanceVersion; 1.2 is required. */
+    /* A Vulkan 1.0 loader has no vkEnumerateInstanceVersion; 1.1 is required. */
     PFN_vkEnumerateInstanceVersion enumerateVersion = (PFN_vkEnumerateInstanceVersion)bvk.GetInstanceProcAddr(NULL, "vkEnumerateInstanceVersion");
     uint32_t version = VK_API_VERSION_1_0;
     if (enumerateVersion != NULL) { enumerateVersion(&version); }
-    if (version < VK_API_VERSION_1_2) {
-        bvk_instance_fail("the Vulkan loader is older than Vulkan 1.2");
+    if (version < VK_API_VERSION_1_1) {
+        bvk_instance_fail("the Vulkan loader is older than Vulkan 1.1");
         return;
     }
+    uint32_t requested = (version >= VK_API_VERSION_1_2 && !bvk_env_enabled("BTRC_GPU_VULKAN_FORCE_V11"))
+        ? VK_API_VERSION_1_2
+        : VK_API_VERSION_1_1;
 
     uint32_t extensionCount = 0;
     bvk.EnumerateInstanceExtensionProperties(NULL, &extensionCount, NULL);
@@ -317,11 +348,10 @@ static void bvk_instance_create(void) {
     }
     /* BTRC_GPU_VULKAN_VALIDATION=1 turns the Khronos validation layer on when
      * it is installed; its reports go to stderr. */
-    const char* validation = getenv("BTRC_GPU_VULKAN_VALIDATION");
     const char* layers[1];
     uint32_t layerCount = 0;
     bool debug = false;
-    if (validation != NULL && validation[0] == '1' && bvk.EnumerateInstanceLayerProperties != NULL) {
+    if (bvk_env_enabled("BTRC_GPU_VULKAN_VALIDATION") && bvk.EnumerateInstanceLayerProperties != NULL) {
         uint32_t available = 0;
         bvk.EnumerateInstanceLayerProperties(&available, NULL);
         VkLayerProperties* properties = calloc(available > 0 ? available : 1, sizeof *properties);
@@ -343,7 +373,7 @@ static void bvk_instance_create(void) {
         .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
         .pApplicationName = "btrc",
         .pEngineName = "btrc",
-        .apiVersion = VK_API_VERSION_1_2,
+        .apiVersion = requested,
     };
     VkInstanceCreateInfo create = {
         .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
@@ -355,10 +385,16 @@ static void bvk_instance_create(void) {
         .ppEnabledExtensionNames = enabled,
     };
     VkResult result = bvk.CreateInstance(&create, NULL, &bvk.instance);
+    if (result == VK_ERROR_INCOMPATIBLE_DRIVER && requested > VK_API_VERSION_1_1) {
+        requested = VK_API_VERSION_1_1;
+        application.apiVersion = requested;
+        result = bvk.CreateInstance(&create, NULL, &bvk.instance);
+    }
     if (result != VK_SUCCESS) {
         bvk_instance_fail("vkCreateInstance failed");
         return;
     }
+    bvk.apiVersion = requested;
 #define BVK_LOAD_INSTANCE(name) bvk.name = (PFN_vk##name)bvk.GetInstanceProcAddr(bvk.instance, "vk" #name);
     BVK_INSTANCE_FUNCTIONS(BVK_LOAD_INSTANCE)
     BVK_INSTANCE_EXTENSION_FUNCTIONS(BVK_LOAD_INSTANCE)

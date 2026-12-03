@@ -443,8 +443,11 @@ class SelfhostCompilerCache:
             cached = self.compiler_binary()
         elif not cached.is_file() or selfhost_compiler.resolve() != cached.resolve():
             return self.driver(self.repo / ENTRY, compile_flags=compile_flags, selfhost_compiler=selfhost_compiler)
+        generated = cached.with_name("btrcc.c")
+        if not generated.is_file():
+            return self.driver(self.repo / ENTRY, compile_flags=compile_flags, selfhost_compiler=cached)
         source_key = hashlib.sha256(b"compiler-source" + self.fingerprint().encode()).hexdigest()[:32]
-        return self._compiled(source_key, cached.with_name("btrcc.c"), compile_flags)
+        return self._compiled(source_key, generated, compile_flags)
 
     def _compiled(self, source_key: str, generated: Path, compile_flags: Sequence[str]) -> Path:
         """`generated` compiled with `compile_flags`, once per source key and flags."""

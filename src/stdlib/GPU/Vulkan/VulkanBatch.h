@@ -131,6 +131,7 @@ struct BtrcGpuBatch {
     uint32_t framebufferCount;
     uint32_t framebufferCapacity;
     uint64_t value;  /* the timeline value its submission signals */
+    BvkSync* sync;   /* per-submission VkFence when !device->hasTimeline */
     bool exhausted;  /* a command could not be recorded: memory ran out */
 };
 
@@ -188,6 +189,10 @@ static void bvk_batch_retire(BtrcGpuBatch* batch) {
     for (uint32_t index = 0; index < batch->framebufferCount; index++) { device->vk.DestroyFramebuffer(device->device, batch->framebuffers[index], NULL); }
     for (uint32_t index = 0; index < batch->objectCount; index++) { bvk_object_unuse(batch->objects[index]); }
     for (uint32_t index = 0; index < batch->blockCount; index++) { free(batch->blocks[index]); }
+    if (batch->sync != NULL) {
+        bvk_sync_release(device, batch->sync);
+        batch->sync = NULL;
+    }
     free(batch->descriptorPools);
     free(batch->framebuffers);
     free(batch->objects);
@@ -198,9 +203,34 @@ static void bvk_batch_retire(BtrcGpuBatch* batch) {
 
 /* Retires the submitted batches whose work has completed. Device thread. */
 static void bvk_collect(BtrcGpuDevice* device) {
-    uint64_t done = 0;
-    if (atomic_load(&device->lost) || device->vk.GetSemaphoreCounterValue(device->device, device->timeline, &done) != VK_SUCCESS) { done = UINT64_MAX; }
-    while (device->pendingHead != NULL && device->pendingHead->value <= done) { bvk_batch_retire(device->pendingHead); }
+    if (device->hasTimeline) {
+        uint64_t done = 0;
+        if (atomic_load(&device->lost) || device->vk.GetSemaphoreCounterValue(device->device, device->timeline, &done) != VK_SUCCESS) { done = UINT64_MAX; }
+        while (device->pendingHead != NULL && device->pendingHead->value <= done) { bvk_batch_retire(device->pendingHead); }
+        return;
+    }
+    if (atomic_load(&device->lost)) {
+        while (device->pendingHead != NULL) { bvk_batch_retire(device->pendingHead); }
+        return;
+    }
+    while (device->pendingHead != NULL) {
+        BtrcGpuBatch* batch = device->pendingHead;
+        if (batch->value <= atomic_load(&device->completed) || batch->sync == NULL) {
+            bvk_batch_retire(batch);
+            continue;
+        }
+        VkResult status = device->vk.GetFenceStatus(device->device, batch->sync->fence);
+        if (status == VK_SUCCESS) {
+            bvk_mark_completed(device, batch->value);
+            bvk_batch_retire(batch);
+        } else if (status == VK_NOT_READY) {
+            break;
+        } else {
+            if (status == VK_ERROR_DEVICE_LOST) { atomic_store(&device->lost, true); }
+            while (device->pendingHead != NULL) { bvk_batch_retire(device->pendingHead); }
+            break;
+        }
+    }
 }
 
 static void bvk_batch_discard(BtrcGpuBatch* batch) {
@@ -1231,34 +1261,67 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
         waitStages[index] = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
         waitValues[index] = 0;
     }
-    signals[0] = device->timeline;
-    signalValues[0] = value;
+    BvkSync* sync = NULL;
+    VkFence submitFence = VK_NULL_HANDLE;
+    uint32_t signalCount = 0;
+    if (device->hasTimeline) {
+        signals[0] = device->timeline;
+        signalValues[0] = value;
+        signalCount = 1;
+    } else {
+        sync = calloc(1, sizeof *sync);
+        if (sync == NULL) {
+            free(fence);
+            bvk_fail(error, BTRC_GPU_OUT_OF_MEMORY, "Vulkan: out of memory allocating a submission fence");
+            bvk_batch_retire(batch);
+            return NULL;
+        }
+        atomic_init(&sync->refs, 1u);
+        sync->value = value;
+        VkFenceCreateInfo fenceCreate = {.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+        if (!bvk_check(device, device->vk.CreateFence(device->device, &fenceCreate, NULL, &sync->fence), "vkCreateFence", error)) {
+            bvk_sync_release(device, sync);
+            free(fence);
+            bvk_batch_retire(batch);
+            return NULL;
+        }
+        submitFence = sync->fence;
+    }
     for (uint32_t index = 0; index < encoder.presentCount; index++) {
-        signals[index + 1] = encoder.presents[index]->rendered;
-        signalValues[index + 1] = 0;
+        signals[signalCount] = encoder.presents[index]->rendered;
+        signalValues[signalCount] = 0;
+        signalCount++;
     }
     VkTimelineSemaphoreSubmitInfo timeline = {
         .sType = VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO,
         .waitSemaphoreValueCount = encoder.waitCount,
         .pWaitSemaphoreValues = waitValues,
-        .signalSemaphoreValueCount = encoder.presentCount + 1,
+        .signalSemaphoreValueCount = signalCount,
         .pSignalSemaphoreValues = signalValues,
     };
     VkSubmitInfo submit = {
         .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
-        .pNext = &timeline,
+        .pNext = device->hasTimeline ? &timeline : NULL,
         .waitSemaphoreCount = encoder.waitCount,
         .pWaitSemaphores = waits,
         .pWaitDstStageMask = waitStages,
         .commandBufferCount = 1,
         .pCommandBuffers = &encoder.commands,
-        .signalSemaphoreCount = encoder.presentCount + 1,
+        .signalSemaphoreCount = signalCount,
         .pSignalSemaphores = signals,
     };
-    if (!bvk_check(device, device->vk.QueueSubmit(device->queue, 1, &submit, VK_NULL_HANDLE), "vkQueueSubmit", error)) {
+    if (!bvk_check(device, device->vk.QueueSubmit(device->queue, 1, &submit, submitFence), "vkQueueSubmit", error)) {
+        bvk_sync_release(device, sync);
         free(fence);
         bvk_batch_retire(batch);
         return NULL;
+    }
+    if (sync != NULL) {
+        bvk_fence_lock(device);
+        BvkSync* previous = device->lastSync;
+        device->lastSync = bvk_sync_retain(sync);
+        bvk_fence_unlock(device);
+        bvk_sync_release(device, previous);
     }
     atomic_store(&device->submitted, value);
     for (uint32_t index = 0; index < encoder.waitCount; index++) { encoder.waits[index]->waitPending = false; }
@@ -1279,6 +1342,7 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
         surface->holding = false;
     }
     batch->value = value;
+    batch->sync = bvk_sync_retain(sync);
     batch->next = NULL;
     if (device->pendingTail != NULL) {
         device->pendingTail->next = batch;
@@ -1288,23 +1352,42 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
     device->pendingTail = batch;
     fence->device = device;
     fence->value = value;
+    fence->sync = sync;
     return fence;
 }
 
 static BtrcGpuFenceState bvk_fence_state(BtrcGpuFence* fence) {
     BtrcGpuDevice* device = fence->device;
     if (atomic_load(&device->lost)) { return BTRC_GPU_FENCE_FAILED; }
-    uint64_t done = 0;
-    VkResult result = device->vk.GetSemaphoreCounterValue(device->device, device->timeline, &done);
-    if (result != VK_SUCCESS) {
-        if (result == VK_ERROR_DEVICE_LOST) { atomic_store(&device->lost, true); }
-        return BTRC_GPU_FENCE_FAILED;
+    if (device->hasTimeline) {
+        uint64_t done = 0;
+        VkResult result = device->vk.GetSemaphoreCounterValue(device->device, device->timeline, &done);
+        if (result != VK_SUCCESS) {
+            if (result == VK_ERROR_DEVICE_LOST) { atomic_store(&device->lost, true); }
+            return BTRC_GPU_FENCE_FAILED;
+        }
+        return done >= fence->value ? BTRC_GPU_FENCE_SIGNALED : BTRC_GPU_FENCE_PENDING;
     }
-    return done >= fence->value ? BTRC_GPU_FENCE_SIGNALED : BTRC_GPU_FENCE_PENDING;
+    if (fence->sync == NULL || atomic_load(&device->completed) >= fence->value) { return BTRC_GPU_FENCE_SIGNALED; }
+    VkResult result = device->vk.GetFenceStatus(device->device, fence->sync->fence);
+    if (result == VK_SUCCESS) {
+        bvk_mark_completed(device, fence->value);
+        return BTRC_GPU_FENCE_SIGNALED;
+    }
+    if (result == VK_NOT_READY) { return BTRC_GPU_FENCE_PENDING; }
+    if (result == VK_ERROR_DEVICE_LOST) { atomic_store(&device->lost, true); }
+    return BTRC_GPU_FENCE_FAILED;
 }
 
-static BtrcGpuFenceState bvk_fence_wait(BtrcGpuFence* fence, uint64_t timeoutNanoseconds, BtrcGpuError* error) { return bvk_wait_value(fence->device, fence->value, timeoutNanoseconds, error); }
+static BtrcGpuFenceState bvk_fence_wait(BtrcGpuFence* fence, uint64_t timeoutNanoseconds, BtrcGpuError* error) {
+    if (fence->device->hasTimeline) { return bvk_wait_value(fence->device, fence->value, timeoutNanoseconds, error); }
+    return bvk_wait_sync(fence->device, fence->sync, timeoutNanoseconds, error);
+}
 
-static void bvk_fence_destroy(BtrcGpuFence* fence) { free(fence); }
+static void bvk_fence_destroy(BtrcGpuFence* fence) {
+    if (fence == NULL) { return; }
+    if (fence->sync != NULL) { bvk_sync_release(fence->device, fence->sync); }
+    free(fence);
+}
 
 #endif /* BTRC_GPU_VULKAN_BATCH_H */

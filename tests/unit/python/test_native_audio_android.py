@@ -82,7 +82,11 @@ def test_android_audio(android_device, tmp_path, request, frontend, monkeypatch)
         executor.prepare(tmp_path, tools.label)
         for arguments in ((), ("duplex",)):
             ran = executor.run(ExecutionRequest("audio", argv=arguments, timeout_s=30))
-            assert ran.exit_status == 0 and not ran.timed_out, (ran.stdout, ran.stderr)
+            if ran.exit_status != 0 or ran.timed_out:
+                logs = device.adb("logcat", "-d", "-t", "120", check=False).stdout
+                pytest.fail(
+                    f"arguments={arguments!r} status={ran.exit_status} timed_out={ran.timed_out}\nstdout={ran.stdout!r}\nstderr={ran.stderr!r}\nlogcat:\n{logs}"
+                )
             assert ran.stdout.splitlines()[-1:] == [b"PASS native audio callbacks and drain"]
     finally:
         executor.close()

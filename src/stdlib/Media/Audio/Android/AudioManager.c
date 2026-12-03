@@ -150,14 +150,17 @@ static int describe(JNIEnv *env, jobject info, const DeviceMethods *m, BtrcAudio
     if (!counts || clearException(env))
         return AudioUnavailable;
     int channels = route.channels;
-    jsize n = (*env)->GetArrayLength(env, counts);
-    for (jsize i = 0; i < n; i++) {
-        jint count = 0;
-        (*env)->GetIntArrayRegion(env, counts, i, 1, &count);
-        if (clearException(env))
-            return AudioUnavailable;
-        if (count > channels && count <= 256)
-            channels = count;
+    if (channels <= 0 || channels > 256) {
+        channels = 0;
+        jsize n = (*env)->GetArrayLength(env, counts);
+        for (jsize i = 0; i < n; i++) {
+            jint count = 0;
+            (*env)->GetIntArrayRegion(env, counts, i, 1, &count);
+            if (clearException(env))
+                return AudioUnavailable;
+            if (count > channels && count <= 256)
+                channels = count;
+        }
     }
     /* An empty channel count array denotes arbitrary counts. */
     if (!channels)
@@ -173,13 +176,20 @@ static int describe(JNIEnv *env, jobject info, const DeviceMethods *m, BtrcAudio
         jintArray rates = (*env)->CallObjectMethod(env, info, m->rates);
         if (!rates || clearException(env))
             return AudioUnavailable;
-        n = (*env)->GetArrayLength(env, rates);
-        for (jsize i = 0; i < n && row.rateCount < 64; i++) {
-            jint rate;
-            (*env)->GetIntArrayRegion(env, rates, i, 1, &rate);
-            if (clearException(env))
-                return AudioUnavailable;
-            insertRate(&row, rate);
+        jsize rateLen = (*env)->GetArrayLength(env, rates);
+        if (rateLen == 0) {
+            /* Per Android AudioDeviceInfo.getSampleRates(), an empty array denotes arbitrary rates. */
+            static const int standardRates[] = {8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000};
+            for (size_t i = 0; i < sizeof(standardRates) / sizeof(*standardRates); i++)
+                insertRate(&row, standardRates[i]);
+        } else {
+            for (jsize i = 0; i < rateLen && row.rateCount < 64; i++) {
+                jint rate;
+                (*env)->GetIntArrayRegion(env, rates, i, 1, &rate);
+                if (clearException(env))
+                    return AudioUnavailable;
+                insertRate(&row, rate);
+            }
         }
     }
     return btrcAudioAppend(devices, &row);

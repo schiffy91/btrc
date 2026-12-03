@@ -46,6 +46,19 @@ int main(int argc, char** argv) {
 	var capability = output.streamCapability();
 	int rate = capability.isKnown() ? capability.currentSampleRate() : 48000;
 	int frames = capability.isKnown() ? capability.currentBufferFrames() : 128;
+	if (duplex && input != null && input.streamCapability().isKnown()) {
+		var inputCapability = input.streamCapability();
+		if (!inputCapability.supportsSampleRate(rate)) {
+			if (capability.isKnown()) {
+				for (int i = 0; i < inputCapability.sampleRateRangeCount(); i++) {
+					int candidate = inputCapability.sampleRateRangeAt(i).minimum();
+					if (capability.supportsSampleRate(candidate)) { rate = candidate; break; }
+				}
+			} else { rate = inputCapability.currentSampleRate(); }
+		}
+		if (frames < inputCapability.minimumBufferFrames()) { frames = inputCapability.minimumBufferFrames(); }
+		if (frames > inputCapability.maximumBufferFrames()) { frames = inputCapability.maximumBufferFrames(); }
+	}
 	if (frames < 16 || frames > 8192) { frames = 128; }
 	var stream = AudioStreamRequest(rate, frames, exclusive);
 	var channels = AudioChannelSelection([output.outputChannels() - 1]);
@@ -60,7 +73,12 @@ int main(int argc, char** argv) {
 	var stale = DuplexAudioOpenRequest.outputOnly(inventory.generation() + 1ULL, output.id(), channels, stream);
 	Expect.isTrue(provider.openDuplex(stale, program).status() == AUDIO_DEVICE_STALE_INVENTORY);
 	var result = provider.openDuplex(request, program);
-	if (!result.succeeded()) { print(result.message()); return 1; }
+	if (!result.succeeded()) {
+		string inputId = input != null ? input.id() : "";
+		int inputChannels = input != null ? input.inputChannels() : 0;
+		print(f"{result.message()} (duplex={duplex}, out={output.id()}[{output.outputChannels()}ch], in={inputId}[{inputChannels}ch], rate={rate}, frames={frames})");
+		return 1;
+	}
 	var session = result.session();
 	Expect.isTrue(provider.close() == AUDIO_DEVICE_BUSY);
 	Expect.isTrue(session.start() == AUDIO_DEVICE_OK && session.streamEpoch() != 0ULL);

@@ -1,8 +1,11 @@
+import os
 import subprocess
+import sys
 import textwrap
 from pathlib import Path
 
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
+from tests.harness.toolchains import C_COMPILE_TIMEOUT, RUN_TIMEOUT, TRANSPILE_TIMEOUT
 
 ROOT = Path(__file__).resolve().parents[3]
 PROCESS = ROOT / "src" / "stdlib" / "System" / "Process" / "Unix" / "ProcessHostProvider.btrc"
@@ -504,9 +507,6 @@ def test_windows_recursive_delete_is_handle_relative_and_never_follows_reparse_p
 def test_unix_bootstrap_providers_emit_posix_headers_for_minimal_callers(tmp_path: Path) -> None:
     """Minimal callers of Unix FileSystem, Process, and WorkerPool providers
     must get their POSIX system headers even when no runtime helper pulls them."""
-    import os
-    import sys
-
     if os.name == "nt":
         return
 
@@ -534,6 +534,7 @@ def test_unix_bootstrap_providers_emit_posix_headers_for_minimal_callers(tmp_pat
         env={**os.environ, "BTRC_HOME": str(ROOT / "src"), "PYTHONPATH": str(ROOT)},
         capture_output=True,
         text=True,
+        timeout=TRANSPILE_TIMEOUT,
         check=False,
     )
     assert transpile.returncode == 0, transpile.stderr
@@ -546,8 +547,9 @@ def test_unix_bootstrap_providers_emit_posix_headers_for_minimal_callers(tmp_pat
         cwd=ROOT,
         capture_output=True,
         text=True,
+        timeout=C_COMPILE_TIMEOUT,
         check=False,
     )
     assert compile_result.returncode == 0, compile_result.stderr
-    run_result = subprocess.run([str(binary)], capture_output=True, text=True, check=False)
+    run_result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=RUN_TIMEOUT, check=False)
     assert run_result.returncode == 0, run_result.stderr

@@ -1065,6 +1065,15 @@ class BtrccFilePublication {
 		return true;
 	}
 
+	private bool modeMatches(string path, int expected) {
+		var status = FileStatus(path);
+		if (!status.isFile()) { return false; }
+		/* Windows file attributes represent only read-only vs writable (0o444 vs
+		 * 0o666), never POSIX group/other permission bits. */
+		if (Platform.isWindows()) { return (status.mode & 0o600) == (expected & 0o600); }
+		return (status.mode & 0o7777) == expected;
+	}
+
 	/* A retained generation is verified under the same recovered lock union
 	 * as replacement, including its final ownership manifest. No stage is made. */
 	/// Verifies whether existing destinations already match `contents` and `modes` without rewriting.
@@ -1083,7 +1092,7 @@ class BtrccFilePublication {
 			bool matches = false;
 			string diagnostic = "";
 			try {
-				matches = self.contentMatches(file, expected) && (FileStatus(target.path).mode & 0o7777) == modes.get(index);
+				matches = self.contentMatches(file, expected) && self.modeMatches(target.path, modes.get(index));
 				revisions.push(file.revision());
 			} catch (string error) { diagnostic = error; }
 			self.closeSnapshot(file, target.path, diagnostic);
@@ -1105,7 +1114,7 @@ class BtrccFilePublication {
 	 * change its inode and mtime, which invalidates native preprocessing
 	 * receipts of an unchanged unit. */
 	private FileSnapshot? unchangedRevision(string path, string expected, int mode) {
-		if (!self.exists(path) || (FileStatus(path).mode & 0o7777) != mode) { return null; }
+		if (!self.exists(path) || !self.modeMatches(path, mode)) { return null; }
 		var opened = FileSystem.openRegularFileSnapshot(path, (long long)expected.length);
 		if (!opened.ok()) { return null; }
 		var file = opened.value();
@@ -1145,7 +1154,7 @@ class BtrccFilePublication {
 			string diagnostic = "";
 			try {
 				if (!self.contentMatches(file, expected)) { throw "staged publication payload changed: " + path; }
-				if ((FileStatus(path).mode & 0o7777) != modes.get(index)) { throw "staged publication mode changed: " + path; }
+				if (!self.modeMatches(path, modes.get(index))) { throw "staged publication mode changed: " + path; }
 			} catch (string error) { diagnostic = error; }
 			self.closeSnapshot(file, path, diagnostic);
 		}

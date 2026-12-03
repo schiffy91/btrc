@@ -545,10 +545,15 @@ def test_dbus_x11_autolaunch_is_opt_in(compiler: str, tmp_path: Path, request: p
         str(tmp_path),
         str(tmp_path),
     ]
+    mounted_machine_id = False
     if Path("/var/lib/dbus").exists():
         bwrap_args.extend(["--tmpfs", "/var/lib/dbus", "--ro-bind", str(machine_file), "/var/lib/dbus/machine-id"])
+        mounted_machine_id = True
     if Path("/etc/machine-id").exists():
         bwrap_args.extend(["--ro-bind", str(machine_file), os.path.realpath("/etc/machine-id")])
+        mounted_machine_id = True
+    if not mounted_machine_id:
+        bwrap_args.extend(["--tmpfs", "/var/lib/dbus", "--ro-bind", str(machine_file), "/var/lib/dbus/machine-id"])
     prefix = tuple(bwrap_args)
 
     fake_bin = tmp_path / "fake-bin"

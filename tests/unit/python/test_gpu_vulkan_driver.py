@@ -135,6 +135,15 @@ def test_shared_buffers_through_a_host_mirror(probe: VulkanProbe, validated: dic
     assert "unified=0" in _passes(probe, mirrored, "storage")
 
 
+def test_vulkan_1_1_fence_fallback(probe: VulkanProbe, validated: dict[str, str]) -> None:
+    """BTRC_GPU_VULKAN_FORCE_V11=1 exercises the Vulkan 1.1 loader and per-batch
+    VkFence synchronization path used on Android API 29."""
+    v11 = {**validated, "BTRC_GPU_VULKAN_FORCE_V11": "1"}
+    for case in ("limits", "fence", "barriers", "ring", "lifetime"):
+        _passes(probe, v11, case)
+    _passes(probe, v11, "render", "direct")
+
+
 def test_unified_memory_matches_the_device(
     probe: VulkanProbe, validated: dict[str, str], device: dict[str, str]
 ) -> None:

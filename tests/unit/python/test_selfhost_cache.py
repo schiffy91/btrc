@@ -211,6 +211,32 @@ def test_a_compiler_variant_compiles_the_cached_compiler_c_again(tmp_path: Path)
     assert outside != variant and log.read_text().splitlines() == [str(cache.repo / ENTRY)]
 
 
+def test_a_compiler_variant_transpiles_when_cached_compiler_lacks_c(tmp_path: Path) -> None:
+    """A prepared cache binary shipped without btrcc.c falls back to transpiling the entry point."""
+
+    log, compiled = tmp_path / "transpiled", tmp_path / "compiled"
+    cc = _script(
+        tmp_path / "tools" / "cc",
+        'if [ "$1" = --version ]; then echo "stand-in cc 1.0"; exit 0; fi\n'
+        f'echo "$*" >> "{compiled}"\n'
+        'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then shift; echo built > "$1"; fi; shift; done\n',
+    )
+    cache = _cache(cc, _checkout(tmp_path / "checkout"), tmp_path / "cache")
+    output = cache.root / cache.fingerprint()
+    output.mkdir(parents=True)
+    session = _script(
+        output / "btrcc",
+        f'echo "$1" >> "{log}"\n'
+        'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then shift; echo "prepared c" > "$1"; fi; shift; done\n',
+    )
+
+    variant = cache.compiler_variant(("-DSEAM=0",), selfhost_compiler=session)
+
+    assert variant.read_text() == "built\n"
+    assert log.read_text().splitlines() == [str(cache.repo / ENTRY)]
+    assert compiled.read_text().split()[:2] == ["-std=c11", "-DSEAM=0"]
+
+
 def test_helper_drivers_are_transpiled_by_the_selfhost_compiler_unless_the_reference_is_asked_for(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

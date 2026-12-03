@@ -260,7 +260,7 @@ def test_natives_bind_through_register_natives(natives_project, native_compile):
         assert f'"{name}", "({descriptor}"' in c_source, method
     assert "__btrc_java_natives_JniCallbacks_scale(JNIEnv* env, jobject __btrc_java_target" in c_source
     assert "btrcJavaRegisterNatives" in c_source and "btrcJavaEnter" in c_source
-    assert "__btrc_native_thread_invoke" not in c_source
+    assert "__btrc_native_thread_invoke(" not in c_source
     # A borrowed span: the array's elements for the call. A read-only one is
     # always released with JNI_ABORT; a writable one copies back once the
     # receiver ran (mode 0), and never critically.

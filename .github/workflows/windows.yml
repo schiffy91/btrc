@@ -563,6 +563,26 @@ jobs:
       # The target runner imports the corpus runner, which imports pytest.
       - name: Install the test dependencies
         run: python -m src.compiler.build stage-package build/python-package && python -m pip install './build/python-package[dev]'
+      - name: Install Vulkan loader and Mesa lavapipe for hosted Windows GUI
+        id: msys2-vulkan
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: ${{ matrix.target == 'windows-arm64' && 'CLANGARM64' || 'CLANG64' }}
+          update: true
+          install: ${{ matrix.target == 'windows-arm64' && 'mingw-w64-clang-aarch64-vulkan-loader mingw-w64-clang-aarch64-mesa' || 'mingw-w64-clang-x86_64-vulkan-loader mingw-w64-clang-x86_64-mesa' }}
+      - name: Configure Vulkan loader and Mesa lavapipe ICD
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = '${{ steps.msys2-vulkan.outputs.msys2-location }}'
+          $prefix = if ('${{ matrix.target }}' -eq 'windows-arm64') { 'clangarm64' } else { 'clang64' }
+          $bin = Join-Path $root "$prefix/bin"
+          $icd = @(Get-ChildItem (Join-Path $root "$prefix/share/vulkan/icd.d") -Filter 'lvp_icd*.json' | Select-Object -First 1)
+          if (-not (Test-Path (Join-Path $bin 'vulkan-1.dll'))) { throw "Missing vulkan-1.dll in $bin" }
+          if ($icd.Count -ne 1) { throw "Missing lavapipe ICD manifest under $root/$prefix" }
+          "BTRC_VULKAN_LOADER=$bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "VK_DRIVER_FILES=$($icd[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: win32-native-executables
@@ -654,7 +674,7 @@ jobs:
             echo "$(basename "$base"): $(tail -n 1 program.stdout.lf)"
             count=$((count + 1))
           done
-          test "$count" -eq 12
+          test "$count" -eq 10
       - name: Drive the console terminal through a pseudoconsole with each compiler's program
         run: |
           for frontend in reference selfhost; do

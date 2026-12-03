@@ -3,18 +3,40 @@
 #include <assert.h>
 #include <stdio.h>
 
-static void inject(POINTER_FLAGS flags, POINT origin) {
+static void inject(POINTER_FLAGS flags, POINT origin, const char *label) {
     POINTER_TOUCH_INFO contacts[2] = {0};
     for (unsigned i = 0; i < 2; i++) {
         contacts[i].pointerInfo.pointerType = PT_TOUCH;
         contacts[i].pointerInfo.pointerId = i + 1;
         contacts[i].pointerInfo.pointerFlags = flags;
         contacts[i].pointerInfo.ptPixelLocation = (POINT){origin.x + 40 + (LONG)i*40, origin.y + 40};
-        contacts[i].touchMask = TOUCH_MASK_CONTACTAREA;
+        contacts[i].touchFlags = TOUCH_FLAG_NONE;
+        contacts[i].touchMask = TOUCH_MASK_CONTACTAREA | TOUCH_MASK_ORIENTATION | TOUCH_MASK_PRESSURE;
+        contacts[i].orientation = 90;
+        contacts[i].pressure = 32000;
         POINT p = contacts[i].pointerInfo.ptPixelLocation;
         contacts[i].rcContact = (RECT){p.x-2,p.y-2,p.x+2,p.y+2};
     }
-    assert(InjectTouchInput(2, contacts));
+    DWORD err = 0;
+    for (int attempt = 0; attempt < 25; attempt++) {
+        if (InjectTouchInput(2, contacts)) return;
+        err = GetLastError();
+        if (err != ERROR_NOT_READY && err != ERROR_DEVICE_NOT_CONNECTED && err != ERROR_TIMEOUT) break;
+        Sleep(25);
+    }
+    DWORD session = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &session);
+    HDESK input = OpenInputDesktop(0, FALSE, GENERIC_READ);
+    wchar_t desktop[64] = L"(none)";
+    DWORD needed = 0;
+    if (input) {
+        GetUserObjectInformationW(input, UOI_NAME, desktop, sizeof desktop, &needed);
+        CloseDesktop(input);
+    }
+    fprintf(stderr, "InjectTouchInput(%s, flags=0x%lx) failed: err=%lu origin=(%ld,%ld) screen=(%d,%d) session=%lu desktop=%ls\n",
+        label, (unsigned long)flags, (unsigned long)err, (long)origin.x, (long)origin.y,
+        GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), (unsigned long)session, desktop);
+    assert(false && "InjectTouchInput(2, contacts)");
 }
 
 static void touches(unsigned phase) {
@@ -59,12 +81,15 @@ int main(void) {
     assert(chosen);
     btrcShimMenuDestroy(tree);
     assert(!GetMenu(window->handle));
+    SetWindowPos(window->handle, HWND_TOPMOST, 40, 40, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
+    while (btrcShimPollEvent(&event)) {}
     assert(InitializeTouchInjection(2,TOUCH_FEEDBACK_NONE));
+    Sleep(50);
     POINT origin = {0,0};
     assert(ClientToScreen(window->handle,&origin));
-    inject(POINTER_FLAG_DOWN | POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT,origin);
+    inject(POINTER_FLAG_DOWN | POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT, origin, "down");
     touches(BTRC_SHIM_TOUCH_BEGAN);
-    inject(POINTER_FLAG_UP,origin);
+    inject(POINTER_FLAG_UP, origin, "up");
     touches(BTRC_SHIM_TOUCH_ENDED);
     btrcShimWindowDestroy(window);
     puts("PASS Windows menus and two contacts");

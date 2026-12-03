@@ -17,10 +17,36 @@
 
 /* --- FileSystem and FileIdentity --- */
 
+static int btrc_wos_errno_from_win32(DWORD error) {
+    switch (error) {
+        case ERROR_FILE_NOT_FOUND:
+        case ERROR_PATH_NOT_FOUND:
+        case ERROR_INVALID_DRIVE:
+            return ENOENT;
+        case ERROR_ACCESS_DENIED:
+        case ERROR_SHARING_VIOLATION:
+        case ERROR_LOCK_VIOLATION:
+        case ERROR_WRITE_PROTECT:
+            return EACCES;
+        case ERROR_ALREADY_EXISTS:
+        case ERROR_FILE_EXISTS:
+            return EEXIST;
+        case ERROR_DIRECTORY:
+            return ENOTDIR;
+        case ERROR_DIR_NOT_EMPTY:
+            return ENOTEMPTY;
+        case ERROR_NOT_ENOUGH_MEMORY:
+        case ERROR_OUTOFMEMORY:
+            return ENOMEM;
+        default:
+            return EINVAL;
+    }
+}
+
 int __btrc_win_path_exists(const char *path) {
     if (path == NULL) return 0;
     wchar_t *wide = NULL;
-    if (btrcWinWide(path, &wide) != 0) return 0;
+    if (btrcWinLongPath(path, &wide) != 0 && btrcWinWide(path, &wide) != 0) return 0;
     DWORD attrs = GetFileAttributesW(wide);
     free(wide);
     return attrs != INVALID_FILE_ATTRIBUTES ? 1 : 0;
@@ -35,7 +61,32 @@ int __btrc_win_fs_check_private(void *handle, int require_protected) {
 }
 
 int __btrc_win_fs_chmod_path(const char *path, int mode) {
-    return path == NULL ? -1 : _chmod(path, mode);
+    if (path == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    wchar_t *wide = NULL;
+    int status = btrcWinLongPath(path, &wide);
+    if (status != 0) {
+        errno = status > 0 ? btrc_wos_errno_from_win32((DWORD)status) : EINVAL;
+        return -1;
+    }
+    DWORD attrs = GetFileAttributesW(wide);
+    if (attrs == INVALID_FILE_ATTRIBUTES) {
+        errno = btrc_wos_errno_from_win32(GetLastError());
+        free(wide);
+        return -1;
+    }
+    DWORD next = (mode & 0200) != 0
+        ? (attrs & ~((DWORD)FILE_ATTRIBUTE_READONLY))
+        : (attrs | (DWORD)FILE_ATTRIBUTE_READONLY);
+    if (next != attrs && !SetFileAttributesW(wide, next)) {
+        errno = btrc_wos_errno_from_win32(GetLastError());
+        free(wide);
+        return -1;
+    }
+    free(wide);
+    return 0;
 }
 
 int __btrc_win_fs_close(void *handle) {
@@ -107,7 +158,20 @@ char *__btrc_win_fs_message(int code) {
 
 int __btrc_win_fs_mkdir_path(const char *path, int mode) {
     (void)mode;
-    return path == NULL ? -1 : _mkdir(path);
+    if (path == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    wchar_t *wide = NULL;
+    int status = btrcWinLongPath(path, &wide);
+    if (status != 0) {
+        errno = status > 0 ? btrc_wos_errno_from_win32((DWORD)status) : EINVAL;
+        return -1;
+    }
+    int ok = CreateDirectoryW(wide, NULL) ? 0 : -1;
+    if (ok != 0) errno = btrc_wos_errno_from_win32(GetLastError());
+    free(wide);
+    return ok;
 }
 
 int __btrc_win_fs_open_at(void *parent, const char *name, int purpose, int disposition,
@@ -312,23 +376,80 @@ int __btrc_win_fs_same_name(const char *left, const char *right) {
 int __btrc_win_fs_stat_pair(const char *path, int *found_out, int *mode_out,
         long long *size_out, int *uid_out, int *gid_out, long long *mtime_out,
         int *err_out, int *link_found_out, int *link_mode_out, int *link_err_out) {
-    struct _stat64 st;
-    errno = 0;
-    int ok = _stat64(path, &st) == 0 ? 1 : 0;
+    int ok = 0;
+    int stat_err = EINVAL;
+    int stat_mode = 0;
+    long long stat_size = 0LL;
+    long long stat_mtime = 0LL;
+    if (path != NULL) {
+        wchar_t *wide = NULL;
+        int path_status = btrcWinLongPath(path, &wide);
+        if (path_status == 0 && wide != NULL) {
+            HANDLE followed = CreateFileW(
+                wide,
+                FILE_READ_ATTRIBUTES,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                NULL,
+                OPEN_EXISTING,
+                FILE_FLAG_BACKUP_SEMANTICS,
+                NULL);
+            if (followed != INVALID_HANDLE_VALUE) {
+                long long stat_fields[BTRC_WIN_FIELD_COUNT];
+                memset(stat_fields, 0, sizeof(stat_fields));
+                if (btrcWinDescribeHandle((void *)followed, stat_fields) == 0) {
+                    ok = 1;
+                    stat_err = 0;
+                    stat_mode = (int)stat_fields[BTRC_WIN_FIELD_MODE];
+                    stat_size = stat_fields[BTRC_WIN_FIELD_SIZE];
+                    stat_mtime = stat_fields[BTRC_WIN_FIELD_MODIFIED_SECONDS];
+                }
+                CloseHandle(followed);
+            } else {
+                DWORD open_err = GetLastError();
+                struct _stat64 st;
+                errno = 0;
+                if (_wstat64(wide, &st) == 0) {
+                    ok = 1;
+                    stat_err = 0;
+                    stat_mode = (int)st.st_mode;
+                    stat_size = (long long)st.st_size;
+                    stat_mtime = (long long)st.st_mtime;
+                } else {
+                    stat_err = btrc_wos_errno_from_win32(open_err);
+                }
+            }
+            free(wide);
+        } else {
+            struct _stat64 st;
+            errno = 0;
+            if (_stat64(path, &st) == 0) {
+                ok = 1;
+                stat_err = 0;
+                stat_mode = (int)st.st_mode;
+                stat_size = (long long)st.st_size;
+                stat_mtime = (long long)st.st_mtime;
+            } else {
+                stat_err = path_status > 0
+                    ? btrc_wos_errno_from_win32((DWORD)path_status)
+                    : (errno != 0 ? errno : EINVAL);
+            }
+        }
+    }
     *found_out = ok;
-    *err_out = ok ? 0 : errno;
-    *mode_out = ok ? (int)st.st_mode : 0;
-    *size_out = ok ? (long long)st.st_size : 0LL;
+    *err_out = ok ? 0 : stat_err;
+    *mode_out = ok ? stat_mode : 0;
+    *size_out = ok ? stat_size : 0LL;
     *uid_out = 0;
     *gid_out = 0;
-    *mtime_out = ok ? (long long)st.st_mtime : 0LL;
+    *mtime_out = ok ? stat_mtime : 0LL;
 
     void *handle = NULL;
-    int status = btrcWinOpenPath(path, BTRC_WIN_PURPOSE_INSPECT, 0, NULL, &handle);
+    int status = path == NULL ? BTRC_WIN_STATUS_INVALID
+        : btrcWinOpenPath(path, BTRC_WIN_PURPOSE_INSPECT, 0, NULL, &handle);
     if (status != 0) {
         *link_found_out = 0;
         *link_mode_out = 0;
-        *link_err_out = (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) ? ENOENT : EINVAL;
+        *link_err_out = status > 0 ? btrc_wos_errno_from_win32((DWORD)status) : EINVAL;
         return ok;
     }
     long long fields[BTRC_WIN_FIELD_COUNT];
@@ -359,7 +480,43 @@ long long __btrc_win_fs_ticks(void) {
 }
 
 int __btrc_win_fs_unlink_path(const char *path) {
-    return path == NULL ? -1 : _unlink(path);
+    if (path == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    wchar_t *wide = NULL;
+    int status = btrcWinLongPath(path, &wide);
+    if (status != 0) {
+        errno = status > 0 ? btrc_wos_errno_from_win32((DWORD)status) : EINVAL;
+        return -1;
+    }
+    DWORD attrs = GetFileAttributesW(wide);
+    if (attrs == INVALID_FILE_ATTRIBUTES) {
+        errno = btrc_wos_errno_from_win32(GetLastError());
+        free(wide);
+        return -1;
+    }
+    if ((attrs & FILE_ATTRIBUTE_DIRECTORY) != 0 && (attrs & FILE_ATTRIBUTE_REPARSE_POINT) == 0) {
+        errno = EISDIR;
+        free(wide);
+        return -1;
+    }
+    BOOL removed = (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0
+        ? RemoveDirectoryW(wide)
+        : DeleteFileW(wide);
+    if (!removed) {
+        DWORD error = GetLastError();
+        if (error == ERROR_ACCESS_DENIED && (attrs & FILE_ATTRIBUTE_READONLY) != 0) {
+            SetFileAttributesW(wide, attrs & ~((DWORD)FILE_ATTRIBUTE_READONLY));
+            removed = (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0
+                ? RemoveDirectoryW(wide)
+                : DeleteFileW(wide);
+            if (!removed) error = GetLastError();
+        }
+        if (!removed) errno = btrc_wos_errno_from_win32(error);
+    }
+    free(wide);
+    return removed ? 0 : -1;
 }
 
 int __btrc_win_fs_unlock(void *handle) {

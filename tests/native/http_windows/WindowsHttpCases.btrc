@@ -326,7 +326,7 @@ void caseBodylessStatus() {
 	check(!server.respond(-1, HTTPResponse(200, "text/plain", "unsent")), "no response goes to an invalid descriptor");
 	check(peer.finished(10000), "the peer reads to the end");
 	string text = peer.received().toStringLossy();
-	check(text.contains("HTTP/1.1 204 No Content\r\n") && text.contains("Content-Length: 0\r\n"), "the status line and an empty length");
+	check(text.contains("HTTP/1.1 204 No Content\r\n") && !text.contains("Content-Length:"), "the status line and no content length");
 	check(!text.contains("must-not-send"), "no body is sent");
 	server.closeConn(connection);
 	server.stop();

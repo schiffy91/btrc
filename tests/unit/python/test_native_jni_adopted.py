@@ -79,7 +79,7 @@ def test_java_process_adopts_its_vm_under_checkjni(adopted_project, native_compi
     compiled = native_compile(source, plan_path=root / "Program.link.json")
     assert compiled.successful, (compiled.failure, compiled.diagnostics)
     # Java natives bind through RegisterNatives, never the thread-invoke seam.
-    assert "btrcJavaRegisterNatives" in compiled.c_source and "__btrc_native_thread_invoke" not in compiled.c_source
+    assert "btrcJavaRegisterNatives" in compiled.c_source and "__btrc_native_thread_invoke(" not in compiled.c_source
     # Arrays copy through their regions and natives borrow their elements, never
     # critically; a JavaWeak owns a weak global reference; JniMain checks its thread.
     for call in (

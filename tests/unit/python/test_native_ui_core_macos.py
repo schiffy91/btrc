@@ -38,24 +38,43 @@ def test_callback_failure_returns_from_appkit_run(native_project, native_compile
                 "NSNotificationCenter.defaultCenter().postNotificationName(self._name, null);": 'throw "delivery failed";'
             }
             message = "delivery failed"
+            setup = "var app = MacOSApplication(); var timer = app.postAfter(0.1, Wake());"
+            work = 'class Wake implements IApplicationWork { public void run() { throw "missed callback"; } }'
         else:
             operations = {"!state._closed && !state.requestTurn()": "!state._closed"}
             message = "Native run-loop deadline wake failed"
-        setup = "var app = MacOSApplication(); var timer = app.postAfter(0.1, Wake());"
-        imports = "import Library.UI.Native.IApplication;\nimport Library.UI.Native.MacOS.MacOSApplication;"
-        work = 'class Wake implements IApplicationWork { public void run() { throw "missed callback"; } }'
+            # Arm the timer from an AppKit turn so cold NSApplication startup
+            # cannot elapse past the deadline before CFRunLoopTimer fires.
+            setup = "var app = MacOSApplication(); var arm = Arm(app); app.post(arm);"
+            work = (
+                'class Wake implements IApplicationWork { public void run() { throw "missed callback"; } }\n'
+                "class Arm implements IApplicationWork {\n"
+                "    private MacOSApplication _app;\n"
+                "    public ICallbackRegistration? timer;\n"
+                "    public Arm(MacOSApplication app) { self._app = app; }\n"
+                "    public void run() { self.timer = self._app.postAfter(0.25, Wake()); }\n"
+                "}"
+            )
+        imports = (
+            "import Library.Interop.Callback;\n"
+            "import Library.UI.Native.IApplication;\n"
+            "import Library.UI.Native.MacOS.MacOSApplication;"
+        )
     code = provider.read_text()
     for original, replacement in operations.items():
         assert code.count(original) == 1
         code = code.replace(original, replacement)
     provider.write_text(code)
-    source.write_text(f"""{imports}
+    source.write_text(f"""import Library.System.Terminal.Console;
+{imports}
 {work}
 int main() {{
     {setup}
     try {{ app.run(); }} catch (string error) {{
         app.close();
-        return error == "{message}" ? 0 : 1;
+        if (error == "{message}") {{ return 0; }}
+        Console.log("unexpected error: " + error);
+        return 1;
     }}
     return 2;
 }}

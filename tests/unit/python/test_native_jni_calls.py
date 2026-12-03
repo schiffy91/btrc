@@ -436,7 +436,7 @@ def test_java_class_selected_by_two_bindings(java_project, native_compile):
         (
             None,
             "import ./Fixture.btrc;\nint main() { return 0; }\n",
-            "Java bindings require import Library.Java.JavaVirtualMachine",
+            "Java bindings require import Library.Interop.Java.JavaVirtualMachine",
         ),
     ],
     ids=["reader", "classpath", "runtime"],

@@ -300,6 +300,10 @@ class VulkanRuntime:
         if platform.system() == "Darwin":
             # Disable MoltenVK fast-math so Vulkan matches Metal's safe float mode.
             environment["MVK_CONFIG_FAST_MATH_ENABLED"] = "0"
+            # Disable MoltenVK Metal3 argument buffers: Apple Paravirtualized
+            # Graphics on hosted macOS VMs hangs indexed draws under MoltenVK
+            # 1.4.x argument-buffer encoding.
+            environment.setdefault("MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS", "0")
         loader = environment.get("BTRC_VULKAN_LOADER", "")
         if loader and platform.system() == "Linux":
             environment["LD_LIBRARY_PATH"] = loader + (
@@ -936,6 +940,7 @@ class KernelRunner:
         run_env = dict(environment)
         if backend == "vulkan" and platform.system() == "Darwin":
             run_env["MVK_CONFIG_FAST_MATH_ENABLED"] = "0"
+            run_env.setdefault("MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS", "0")
         ran = subprocess.run(
             [str(self.binary), backend],
             capture_output=True,

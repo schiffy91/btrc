@@ -115,6 +115,26 @@ jobs:
       - name: Qualify native compiler and bootstrap
         timeout-minutes: 210
         run: python -m tests.targets.windows_toolchain.arm64 native --cross build/windows-arm64-input/btrcc.exe --cross-summary build/windows-arm64-input/summary.json --out build/windows-arm64-native
+      - name: Install Vulkan loader and Mesa lavapipe for ARM64 probe
+        if: ${{ !cancelled() }}
+        id: msys2-vulkan
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: CLANGARM64
+          update: true
+          install: mingw-w64-clang-aarch64-vulkan-loader mingw-w64-clang-aarch64-mesa
+      - name: Configure Vulkan loader and Mesa lavapipe ICD
+        if: ${{ !cancelled() }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = '${{ steps.msys2-vulkan.outputs.msys2-location }}'
+          $bin = Join-Path $root 'clangarm64/bin'
+          $icd = @(Get-ChildItem (Join-Path $root 'clangarm64/share/vulkan/icd.d') -Filter 'lvp_icd*.json' | Select-Object -First 1)
+          if (-not (Test-Path (Join-Path $bin 'vulkan-1.dll'))) { throw "Missing vulkan-1.dll in $bin" }
+          if ($icd.Count -ne 1) { throw "Missing lavapipe ICD manifest under $root/clangarm64" }
+          "BTRC_VULKAN_LOADER=$bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "VK_DRIVER_FILES=$($icd[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Qualify MSVC ABI and Vulkan
         if: ${{ !cancelled() }}
         timeout-minutes: 15

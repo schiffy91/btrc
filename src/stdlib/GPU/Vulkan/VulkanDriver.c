@@ -132,6 +132,15 @@ typedef struct BvkPass {
     VkRenderPass pass;
 } BvkPass;
 
+/* Per-submission VkFence for Vulkan 1.1 devices without timeline semaphores.
+ * Reference-counted so fence_wait / fence_state / device_wait_idle can wait
+ * without holding the device lock while batches retire on the device thread. */
+typedef struct BvkSync {
+    atomic_uint refs;
+    VkFence fence;
+    uint64_t value;
+} BvkSync;
+
 struct BtrcGpuDevice {
     BvkDeviceApi vk;
     VkPhysicalDevice physical;
@@ -146,13 +155,22 @@ struct BtrcGpuDevice {
     bool independentBlend;
     bool anisotropy;
     bool swapchains;        /* VK_KHR_swapchain is enabled */
+    bool hasTimeline;       /* timeline semaphores (1.2 core or KHR) are active */
     VkDeviceSize hostPointerAlignment; /* zero without VK_EXT_external_memory_host */
     VkPipelineCache pipelineCache;
     VkSampler defaultSampler;
-    /* One timeline semaphore: submission N signals value N. */
+    /* One timeline semaphore when `hasTimeline` is true: submission N signals value N. */
     VkSemaphore timeline;
     atomic_uint_fast64_t submitted;
+    atomic_uint_fast64_t completed;
     atomic_bool lost;
+#if defined(_WIN32)
+    CRITICAL_SECTION fenceLock;
+#else
+    pthread_mutex_t fenceLock;
+#endif
+    bool fenceLockReady;
+    BvkSync* lastSync;      /* latest submitted BvkSync when !hasTimeline */
     BvkPass* passes;
     uint32_t passCount;
     uint32_t passCapacity;
@@ -259,6 +277,7 @@ struct BtrcGpuPipeline {
 struct BtrcGpuFence {
     BtrcGpuDevice* device;
     uint64_t value;
+    BvkSync* sync; /* non-NULL when !device->hasTimeline */
 };
 
 struct BtrcGpuSurface {
@@ -508,18 +527,50 @@ static uint32_t bvk_queue_family(VkPhysicalDevice physical) {
     return UINT32_MAX;
 }
 
-/* Whether `physical` can run this backend: Vulkan 1.2, one queue for
- * graphics and compute, and timeline semaphores. */
+static void bvk_fence_lock(BtrcGpuDevice* device) {
+#if defined(_WIN32)
+    EnterCriticalSection(&device->fenceLock);
+#else
+    pthread_mutex_lock(&device->fenceLock);
+#endif
+}
+
+static void bvk_fence_unlock(BtrcGpuDevice* device) {
+#if defined(_WIN32)
+    LeaveCriticalSection(&device->fenceLock);
+#else
+    pthread_mutex_unlock(&device->fenceLock);
+#endif
+}
+
+static BvkSync* bvk_sync_retain(BvkSync* sync) {
+    if (sync != NULL) { atomic_fetch_add(&sync->refs, 1u); }
+    return sync;
+}
+
+static void bvk_sync_release(BtrcGpuDevice* device, BvkSync* sync) {
+    if (sync == NULL) { return; }
+    if (atomic_fetch_sub(&sync->refs, 1u) == 1u) {
+        if (sync->fence != VK_NULL_HANDLE && device->device != VK_NULL_HANDLE) {
+            device->vk.DestroyFence(device->device, sync->fence, NULL);
+        }
+        free(sync);
+    }
+}
+
+static void bvk_mark_completed(BtrcGpuDevice* device, uint64_t value) {
+    uint64_t current = atomic_load(&device->completed);
+    while (current < value && !atomic_compare_exchange_weak(&device->completed, &current, value)) {}
+}
+
+/* Whether `physical` can run this backend: Vulkan 1.1+ and one queue for
+ * graphics and compute. */
 static bool bvk_suitable(VkPhysicalDevice physical, uint32_t* queueFamily) {
     VkPhysicalDeviceProperties properties;
     bvk.GetPhysicalDeviceProperties(physical, &properties);
-    if (properties.apiVersion < VK_API_VERSION_1_2) { return false; }
+    if (properties.apiVersion < VK_API_VERSION_1_1) { return false; }
     *queueFamily = bvk_queue_family(physical);
-    if (*queueFamily == UINT32_MAX) { return false; }
-    VkPhysicalDeviceVulkan12Features features12 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
-    VkPhysicalDeviceFeatures2 features = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &features12};
-    bvk.GetPhysicalDeviceFeatures2(physical, &features);
-    return features12.timelineSemaphore == VK_TRUE;
+    return *queueFamily != UINT32_MAX;
 }
 
 static int bvk_rank(VkPhysicalDeviceType type, bool preferLowPower) {
@@ -558,7 +609,7 @@ static bool bvk_choose(const BtrcGpuDeviceDescriptor* descriptor, VkPhysicalDevi
     }
     if (surface != VK_NULL_HANDLE) { bvk.DestroySurfaceKHR(bvk.instance, surface, NULL); }
     if (best == 0) {
-        bvk_fail(error, BTRC_GPU_UNAVAILABLE, "Vulkan: no device supports Vulkan 1.2 with timeline semaphores%s", descriptor->compatibleSurface != NULL ? " and can present to the surface" : "");
+        bvk_fail(error, BTRC_GPU_UNAVAILABLE, "Vulkan: no device supports Vulkan 1.1 with graphics and compute%s", descriptor->compatibleSurface != NULL ? " and can present to the surface" : "");
         return false;
     }
     return true;
@@ -590,29 +641,33 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
     device->physical = physical;
     device->queueFamily = queueFamily;
     atomic_init(&device->submitted, 0);
+    atomic_init(&device->completed, 0);
     atomic_init(&device->lost, false);
+#if defined(_WIN32)
+    InitializeCriticalSection(&device->fenceLock);
+    device->fenceLockReady = true;
+#else
+    if (pthread_mutex_init(&device->fenceLock, NULL) != 0) {
+        free(device);
+        bvk_fail(error, BTRC_GPU_INTERNAL, "Vulkan: failed to initialize synchronization lock");
+        return NULL;
+    }
+    device->fenceLockReady = true;
+#endif
 
-    /* What the adapter offers. */
-    VkPhysicalDeviceVulkan12Features offered12 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
-    VkPhysicalDeviceVulkan11Features offered11 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES, .pNext = &offered12};
-    VkPhysicalDeviceFeatures2 offered = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &offered11};
-    bvk.GetPhysicalDeviceFeatures2(physical, &offered);
-    VkPhysicalDeviceVulkan11Properties properties11 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_PROPERTIES};
-    VkPhysicalDeviceProperties2 properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &properties11};
-    bvk.GetPhysicalDeviceProperties2(physical, &properties);
-    bvk.GetPhysicalDeviceMemoryProperties(physical, &device->memory);
-    device->limits = properties.properties.limits;
+    VkPhysicalDeviceProperties baseProperties;
+    bvk.GetPhysicalDeviceProperties(physical, &baseProperties);
 
     uint32_t extensionCount = 0;
     bvk.EnumerateDeviceExtensionProperties(physical, NULL, &extensionCount, NULL);
     VkExtensionProperties* extensions = calloc(extensionCount > 0 ? extensionCount : 1, sizeof *extensions);
     if (extensions == NULL) {
-        free(device);
+        bvk_device_close(device);
         bvk_fail(error, BTRC_GPU_OUT_OF_MEMORY, "Vulkan: out of memory listing device extensions");
         return NULL;
     }
     bvk.EnumerateDeviceExtensionProperties(physical, NULL, &extensionCount, extensions);
-    const char* enabled[4];
+    const char* enabled[5];
     uint32_t enabledCount = 0;
     if (bvk.surfaces && bvk_has_extension(extensions, extensionCount, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) {
         enabled[enabledCount++] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
@@ -622,24 +677,80 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
     if (bvk_has_extension(extensions, extensionCount, "VK_KHR_portability_subset")) { enabled[enabledCount++] = "VK_KHR_portability_subset"; }
     bool hostPointers = bvk_has_extension(extensions, extensionCount, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME);
     if (hostPointers) { enabled[enabledCount++] = VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME; }
+
+    bool forceV11 = bvk_env_enabled("BTRC_GPU_VULKAN_FORCE_V11");
+    bool isVulkan12 = !forceV11 && bvk.apiVersion >= VK_API_VERSION_1_2 && baseProperties.apiVersion >= VK_API_VERSION_1_2;
+    bool hasTimelineExt = !isVulkan12 && !forceV11 && bvk_has_extension(extensions, extensionCount, VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME);
     free(extensions);
+
+    /* What the adapter offers. Vulkan 1.1 devices cannot be queried with the
+     * Vulkan 1.2 aggregate feature/property structures. */
+    VkPhysicalDeviceFeatures2 offered = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+    VkPhysicalDeviceProperties2 properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+    bool hasStorage16 = false;
+    bool hasStorage8 = false;
+    bool hasFloat16 = false;
+    bool hasInt8 = false;
+    bool hasTimelineFeature = false;
+    uint64_t maxAllocationSize = 0;
+    if (isVulkan12) {
+        VkPhysicalDeviceVulkan12Features offered12 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
+        VkPhysicalDeviceVulkan11Features offered11 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES, .pNext = &offered12};
+        offered.pNext = &offered11;
+        bvk.GetPhysicalDeviceFeatures2(physical, &offered);
+        VkPhysicalDeviceVulkan11Properties properties11 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_PROPERTIES};
+        properties.pNext = &properties11;
+        bvk.GetPhysicalDeviceProperties2(physical, &properties);
+        hasStorage16 = offered11.storageBuffer16BitAccess == VK_TRUE;
+        hasStorage8 = offered12.storageBuffer8BitAccess == VK_TRUE;
+        hasFloat16 = offered12.shaderFloat16 == VK_TRUE;
+        hasInt8 = offered12.shaderInt8 == VK_TRUE;
+        hasTimelineFeature = offered12.timelineSemaphore == VK_TRUE;
+        maxAllocationSize = properties11.maxMemoryAllocationSize;
+    } else {
+        VkPhysicalDeviceTimelineSemaphoreFeaturesKHR offeredTimeline = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES_KHR};
+        VkPhysicalDevice16BitStorageFeatures offered16 = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES,
+            .pNext = hasTimelineExt ? &offeredTimeline : NULL,
+        };
+        offered.pNext = &offered16;
+        bvk.GetPhysicalDeviceFeatures2(physical, &offered);
+        VkPhysicalDeviceMaintenance3Properties maint3 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES};
+        properties.pNext = &maint3;
+        bvk.GetPhysicalDeviceProperties2(physical, &properties);
+        hasStorage16 = offered16.storageBuffer16BitAccess == VK_TRUE;
+        hasTimelineFeature = hasTimelineExt && offeredTimeline.timelineSemaphore == VK_TRUE;
+        if (hasTimelineFeature) { enabled[enabledCount++] = VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME; }
+        maxAllocationSize = maint3.maxMemoryAllocationSize;
+    }
+    bvk.GetPhysicalDeviceMemoryProperties(physical, &device->memory);
+    device->limits = properties.properties.limits;
 
     /* Every optional feature this backend can use, where the adapter has it. */
     VkPhysicalDeviceVulkan12Features wanted12 = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
-        .storageBuffer8BitAccess = offered12.storageBuffer8BitAccess,
-        .shaderFloat16 = offered12.shaderFloat16,
-        .shaderInt8 = offered12.shaderInt8,
-        .timelineSemaphore = VK_TRUE,
+        .storageBuffer8BitAccess = hasStorage8 ? VK_TRUE : VK_FALSE,
+        .shaderFloat16 = hasFloat16 ? VK_TRUE : VK_FALSE,
+        .shaderInt8 = hasInt8 ? VK_TRUE : VK_FALSE,
+        .timelineSemaphore = hasTimelineFeature ? VK_TRUE : VK_FALSE,
     };
     VkPhysicalDeviceVulkan11Features wanted11 = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
         .pNext = &wanted12,
-        .storageBuffer16BitAccess = offered11.storageBuffer16BitAccess,
+        .storageBuffer16BitAccess = hasStorage16 ? VK_TRUE : VK_FALSE,
+    };
+    VkPhysicalDeviceTimelineSemaphoreFeaturesKHR wantedTimeline = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES_KHR,
+        .timelineSemaphore = VK_TRUE,
+    };
+    VkPhysicalDevice16BitStorageFeatures wanted16 = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES,
+        .pNext = (!isVulkan12 && hasTimelineFeature) ? &wantedTimeline : NULL,
+        .storageBuffer16BitAccess = hasStorage16 ? VK_TRUE : VK_FALSE,
     };
     VkPhysicalDeviceFeatures2 wanted = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
-        .pNext = &wanted11,
+        .pNext = isVulkan12 ? (void*)&wanted11 : (void*)&wanted16,
         .features = {
             .independentBlend = offered.features.independentBlend,
             .multiDrawIndirect = offered.features.multiDrawIndirect,
@@ -672,7 +783,7 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
         .ppEnabledExtensionNames = enabled,
     };
     if (!bvk_check(NULL, bvk.CreateDevice(physical, &create, NULL, &device->device), "vkCreateDevice", error)) {
-        free(device);
+        bvk_device_close(device);
         return NULL;
     }
 #define BVK_LOAD_DEVICE(name) device->vk.name = (PFN_vk##name)bvk.GetDeviceProcAddr(device->device, "vk" #name);
@@ -685,9 +796,15 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
 #undef BVK_REQUIRE_DEVICE
     if (!complete) {
         if (device->vk.DestroyDevice != NULL) { device->vk.DestroyDevice(device->device, NULL); }
-        free(device);
-        bvk_fail(error, BTRC_GPU_UNAVAILABLE, "Vulkan: the device lacks a Vulkan 1.2 entry point");
+        device->device = VK_NULL_HANDLE;
+        bvk_device_close(device);
+        bvk_fail(error, BTRC_GPU_UNAVAILABLE, "Vulkan: the device lacks a Vulkan 1.1 entry point");
         return NULL;
+    }
+    if (hasTimelineFeature) {
+        if (device->vk.WaitSemaphores == NULL) { device->vk.WaitSemaphores = device->vk.WaitSemaphoresKHR; }
+        if (device->vk.GetSemaphoreCounterValue == NULL) { device->vk.GetSemaphoreCounterValue = device->vk.GetSemaphoreCounterValueKHR; }
+        device->hasTimeline = device->vk.WaitSemaphores != NULL && device->vk.GetSemaphoreCounterValue != NULL;
     }
     device->vk.GetDeviceQueue(device->device, queueFamily, 0, &device->queue);
 
@@ -700,8 +817,7 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
 
     VkPhysicalDeviceType type = properties.properties.deviceType;
     bool unified = type == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU || type == VK_PHYSICAL_DEVICE_TYPE_CPU;
-    const char* mirror = getenv("BTRC_GPU_VULKAN_MIRROR_SHARED");
-    device->mirrorShared = !unified || (mirror != NULL && mirror[0] == '1');
+    device->mirrorShared = !unified || bvk_env_enabled("BTRC_GPU_VULKAN_MIRROR_SHARED");
 
     /* The limits granted: the adapter's own, since Vulkan grants them all. */
     BtrcGpuDeviceInfo* info = &device->info;
@@ -711,11 +827,11 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
     memcpy(info->name, properties.properties.deviceName, nameLength);
     info->name[nameLength] = '\0';
     uint32_t features = BTRC_GPU_FEATURE_RENDER | BTRC_GPU_FEATURE_INDIRECT;
-    if (offered12.shaderFloat16 == VK_TRUE) { features |= BTRC_GPU_FEATURE_FLOAT16; }
-    if (offered.features.shaderInt16 == VK_TRUE && offered11.storageBuffer16BitAccess == VK_TRUE) { features |= BTRC_GPU_FEATURE_BFLOAT16; }
+    if (hasFloat16) { features |= BTRC_GPU_FEATURE_FLOAT16; }
+    if (offered.features.shaderInt16 == VK_TRUE && hasStorage16) { features |= BTRC_GPU_FEATURE_BFLOAT16; }
     if (offered.features.shaderInt64 == VK_TRUE) { features |= BTRC_GPU_FEATURE_INT64; }
-    if (offered12.shaderInt8 == VK_TRUE && offered12.storageBuffer8BitAccess == VK_TRUE) { features |= BTRC_GPU_FEATURE_STORAGE_8BIT; }
-    if (offered11.storageBuffer16BitAccess == VK_TRUE) { features |= BTRC_GPU_FEATURE_STORAGE_16BIT; }
+    if (hasInt8 && hasStorage8) { features |= BTRC_GPU_FEATURE_STORAGE_8BIT; }
+    if (hasStorage16) { features |= BTRC_GPU_FEATURE_STORAGE_16BIT; }
     if (offered.features.shaderStorageImageWriteWithoutFormat == VK_TRUE) { features |= BTRC_GPU_FEATURE_FORMATLESS_STORAGE; }
     if (device->hostPointerAlignment != 0) { features |= BTRC_GPU_FEATURE_HOST_NO_COPY; }
     if (!device->mirrorShared) { features |= BTRC_GPU_FEATURE_UNIFIED_MEMORY; }
@@ -726,7 +842,7 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
         if (heap.size > largestHeap) { largestHeap = heap.size; }
         if ((heap.flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0) { info->totalMemory += heap.size; }
     }
-    info->maxBufferSize = properties11.maxMemoryAllocationSize < largestHeap ? properties11.maxMemoryAllocationSize : largestHeap;
+    info->maxBufferSize = (maxAllocationSize > 0 && maxAllocationSize < largestHeap) ? maxAllocationSize : largestHeap;
     info->maxBufferBindingSize = device->limits.maxStorageBufferRange;
     info->maxUniformBlockSize = device->limits.maxStorageBufferRange;
     info->maxTextureDimension2D = device->limits.maxImageDimension2D;
@@ -763,7 +879,7 @@ static BtrcGpuDevice* bvk_device_open(const BtrcGpuDeviceDescriptor* descriptor,
         .maxAnisotropy = 1.0f,
         .maxLod = VK_LOD_CLAMP_NONE,
     };
-    bool created = bvk_check(device, device->vk.CreateSemaphore(device->device, &timeline, NULL, &device->timeline), "creating the timeline semaphore", error)
+    bool created = (!device->hasTimeline || bvk_check(device, device->vk.CreateSemaphore(device->device, &timeline, NULL, &device->timeline), "creating the timeline semaphore", error))
         && bvk_check(device, device->vk.CreatePipelineCache(device->device, &cache, NULL, &device->pipelineCache), "creating the pipeline cache", error)
         && bvk_check(device, device->vk.CreateSampler(device->device, &sampler, NULL, &device->defaultSampler), "creating the default sampler", error);
     if (!created) {
@@ -787,6 +903,10 @@ static void bvk_device_close(BtrcGpuDevice* device) {
             BtrcGpuBatch* batch = device->pendingHead;
             bvk_batch_retire(batch);
         }
+        if (device->lastSync != NULL) {
+            bvk_sync_release(device, device->lastSync);
+            device->lastSync = NULL;
+        }
         while (device->freeChunks != NULL) {
             BvkChunk* chunk = device->freeChunks;
             device->freeChunks = chunk->next;
@@ -799,6 +919,13 @@ static void bvk_device_close(BtrcGpuDevice* device) {
         if (device->pipelineCache != VK_NULL_HANDLE) { device->vk.DestroyPipelineCache(device->device, device->pipelineCache, NULL); }
         if (device->timeline != VK_NULL_HANDLE) { device->vk.DestroySemaphore(device->device, device->timeline, NULL); }
         device->vk.DestroyDevice(device->device, NULL);
+    }
+    if (device->fenceLockReady) {
+#if defined(_WIN32)
+        DeleteCriticalSection(&device->fenceLock);
+#else
+        pthread_mutex_destroy(&device->fenceLock);
+#endif
     }
     free(device->freeDescriptorPools);
     free(device->freeCommandPools);
@@ -827,9 +954,40 @@ static BtrcGpuFenceState bvk_wait_value(BtrcGpuDevice* device, uint64_t value, u
     return BTRC_GPU_FENCE_FAILED;
 }
 
+/* Waits on a per-submission VkFence (Vulkan 1.1 fallback). */
+static BtrcGpuFenceState bvk_wait_sync(BtrcGpuDevice* device, BvkSync* sync, uint64_t timeoutNanoseconds, BtrcGpuError* error) {
+    if (atomic_load(&device->lost)) {
+        bvk_fail(error, BTRC_GPU_DEVICE_LOST, "Vulkan: the device was lost");
+        return BTRC_GPU_FENCE_FAILED;
+    }
+    if (sync == NULL || atomic_load(&device->completed) >= sync->value) { return BTRC_GPU_FENCE_SIGNALED; }
+    VkResult result = device->vk.WaitForFences(device->device, 1, &sync->fence, VK_TRUE, timeoutNanoseconds);
+    if (result == VK_SUCCESS) {
+        bvk_mark_completed(device, sync->value);
+        return BTRC_GPU_FENCE_SIGNALED;
+    }
+    if (result == VK_TIMEOUT) { return BTRC_GPU_FENCE_PENDING; }
+    bvk_check(device, result, "waiting for submitted work", error);
+    return BTRC_GPU_FENCE_FAILED;
+}
+
 static bool bvk_device_wait_idle(BtrcGpuDevice* device, uint64_t timeoutNanoseconds, BtrcGpuError* error) {
-    uint64_t last = atomic_load(&device->submitted);
-    BtrcGpuFenceState state = bvk_wait_value(device, last, timeoutNanoseconds, error);
+    if (device->hasTimeline) {
+        uint64_t last = atomic_load(&device->submitted);
+        BtrcGpuFenceState state = bvk_wait_value(device, last, timeoutNanoseconds, error);
+        if (state == BTRC_GPU_FENCE_PENDING) { bvk_fail(error, BTRC_GPU_TIMEOUT, "Vulkan: submitted work did not finish in time"); }
+        return state == BTRC_GPU_FENCE_SIGNALED;
+    }
+    if (atomic_load(&device->lost)) {
+        bvk_fail(error, BTRC_GPU_DEVICE_LOST, "Vulkan: the device was lost");
+        return false;
+    }
+    bvk_fence_lock(device);
+    BvkSync* last = bvk_sync_retain(device->lastSync);
+    bvk_fence_unlock(device);
+    if (last == NULL) { return true; }
+    BtrcGpuFenceState state = bvk_wait_sync(device, last, timeoutNanoseconds, error);
+    bvk_sync_release(device, last);
     if (state == BTRC_GPU_FENCE_PENDING) { bvk_fail(error, BTRC_GPU_TIMEOUT, "Vulkan: submitted work did not finish in time"); }
     return state == BTRC_GPU_FENCE_SIGNALED;
 }

@@ -18,6 +18,7 @@ final class SharedFrameImage extends ImageView {
         Bitmap image = Bitmap.wrapHardwareBuffer(buffer, null);
         if (image == null) { return false; }
         setImageBitmap(image);
+        invalidate();
         return true;
     }
 
