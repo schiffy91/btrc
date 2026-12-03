@@ -220,8 +220,13 @@ def _isolated_btrc_cache(tmp_path_factory):
 @pytest.fixture(scope="session", autouse=True)
 def _isolated_compiler_generation_state(tmp_path_factory):
     """Keep durable output ownership out of the developer's real state root."""
-    state = tmp_path_factory.mktemp("btrc-generations")
-    state.chmod(0o700)
+    root = tmp_path_factory.mktemp("btrc-generations")
+    if os.name == "nt":
+        # Leave the leaf absent so btrcc creates it with a protected owner-only DACL.
+        state = root / "state"
+    else:
+        state = root
+        state.chmod(0o700)
     old = os.environ.get("BTRC_STATE_DIR")
     os.environ["BTRC_STATE_DIR"] = str(state)
     yield

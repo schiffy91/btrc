@@ -178,6 +178,63 @@
       },
       "covered_by": [],
       "note": "docs/design/gpu-native.md §9.7: multi-GPU collective tests require libnccl and two NVIDIA GPUs."
+    },
+    {
+      "id": "target-abi-ndk-bound",
+      "files": [
+        "tests/unit/python/test_windows_filesystem_handles.py",
+        "tests/unit/python/test_windows_http.py",
+        "tests/unit/python/test_windows_process.py"
+      ],
+      "reason": "^requires target toolchain/sysroot for android-(aarch64|x86_64): no toolchain for android-(aarch64|x86_64): ",
+      "category": "platform",
+      "covered_by": [],
+      "note": "Cross-target transpilation for Android rows requires the pinned Android NDK sysroot (platform-target-contract.md section 7.1)."
+    },
+    {
+      "id": "target-abi-emscripten-bound",
+      "files": [
+        "tests/unit/python/test_windows_process.py"
+      ],
+      "reason": "^requires target toolchain/sysroot for web-wasm32: no toolchain for web-wasm32: ",
+      "category": "platform",
+      "covered_by": [],
+      "note": "Cross-target transpilation for web-wasm32 requires Emscripten's emcc, which hosted Linux runners do not carry."
+    },
+    {
+      "id": "target-abi-msvc-runner-bound",
+      "files": [
+        "tests/unit/python/test_windows_filesystem_handles.py",
+        "tests/unit/python/test_windows_process.py"
+      ],
+      "reason": "^requires target toolchain/sysroot for windows-aarch64-msvc: no toolchain for windows-aarch64-msvc: ",
+      "category": "platform",
+      "covered_by": [],
+      "note": "The windows-aarch64-msvc row requires a Windows SDK (vcvars) environment on the windows-11-arm runner (platform-target-contract.md section 1.9)."
+    },
+    {
+      "id": "target-abi-mac-bound",
+      "files": [
+        "tests/unit/python/test_windows_filesystem_handles.py",
+        "tests/unit/python/test_windows_http.py",
+        "tests/unit/python/test_windows_process.py"
+      ],
+      "reason": "^requires target toolchain/sysroot for (?:macos|ios)-[a-z0-9_-]+: no toolchain for ",
+      "category": "platform",
+      "covered_by": [
+        "macos-hosted"
+      ],
+      "note": "Cross-target transpilation for macOS and iOS rows requires Xcode's clang and SDKs through xcrun; macos.yml runs them (platform-target-contract.md section 7.1)."
+    },
+    {
+      "id": "target-abi-linux-aarch64-sysroot",
+      "files": [
+        "tests/unit/python/test_windows_process.py"
+      ],
+      "reason": "^requires target toolchain/sysroot for linux-aarch64: no toolchain for linux-aarch64: cannot locate its none sysroot$",
+      "category": "platform",
+      "covered_by": [],
+      "note": "Cross-target transpilation for linux-aarch64 requires a standalone aarch64-linux sysroot, which x86_64-linux hosted runners do not carry."
     }
   ]
 }

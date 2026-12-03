@@ -156,6 +156,13 @@ else
   echo "headless-session: no AT-SPI bus: BTRC_ATSPI_LIBEXEC does not name at-spi-bus-launcher" >&2
 fi
 
+# The session's fonts are the dev shell's one family, not the machine's: a
+# container has none, and a desktop's own differ from the next one's. Export
+# before launching the compositor so labwc sees it too.
+if [[ -n "${BTRC_FONTS_CONFIG:-}" && -f "$BTRC_FONTS_CONFIG" ]]; then
+  export FONTCONFIG_FILE="$BTRC_FONTS_CONFIG"
+fi
+
 case "$mode" in
   x11)
     command -v Xvfb >/dev/null || fail "Xvfb is not installed"
@@ -192,11 +199,6 @@ case "$mode" in
 esac
 export BTRC_UI_SESSION="$mode" BTRC_UI_PRIVATE_SESSION=1
 
-# The session's fonts are the dev shell's one family, not the machine's: a
-# container has none, and a desktop's own differ from the next one's.
-if [[ -n "${BTRC_FONTS_CONFIG:-}" && -f "$BTRC_FONTS_CONFIG" ]]; then
-  export FONTCONFIG_FILE="$BTRC_FONTS_CONFIG"
-fi
 # GTK's file chooser aborts without its settings schema; the dev shell names GTK's own.
 if [[ -n "${BTRC_GSETTINGS_SCHEMAS:-}" && -d "$BTRC_GSETTINGS_SCHEMAS" ]]; then
   export GSETTINGS_SCHEMA_DIR="$BTRC_GSETTINGS_SCHEMAS"

@@ -102,7 +102,8 @@ test-windows: btrcc-windows-x64
 	$(ZIG) cc -target x86_64-windows-gnu $(NATIVE_CFLAGS) -O2 $(WIN_COMPAT) dist/win_sample.c -o dist/win_sample.exe -lm
 	@echo "    built dist/win_sample.exe"
 	$(NIX) python3 -m src.compiler.python.main $(WIN_PATH_SAMPLE) --no-cache --target windows-x86_64 -o dist/win_paths.c
-	$(ZIG) cc -target x86_64-windows-gnu $(NATIVE_CFLAGS) -O2 $(WIN_COMPAT) dist/win_paths.c -o dist/win_paths.exe -lm
+	$(ZIG) cc -target x86_64-windows-gnu $(NATIVE_CFLAGS) -O2 -I src/runtime/core -I src/runtime/windows-win32 -c src/runtime/windows-win32/windows_os.c -o $(BTRCC_BUILD_ROOT)/windows-x64/windows_os.o
+	$(ZIG) cc -target x86_64-windows-gnu $(NATIVE_CFLAGS) -O2 $(WIN_COMPAT) dist/win_paths.c $(BTRCC_BUILD_ROOT)/windows-x64/windows_os.o -o dist/win_paths.exe -lm -lkernel32 -ladvapi32
 	@echo "    built dist/win_paths.exe"
 	@if command -v wine64 >/dev/null 2>&1; then WINE=wine64; \
 	elif command -v wine >/dev/null 2>&1; then WINE=wine; else WINE=; fi; \

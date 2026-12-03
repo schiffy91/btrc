@@ -304,7 +304,7 @@ jobs:
       - name: Prove Windows drive, UNC, and separator semantics
         run: |
           python -m src.compiler.python.main tests/corpus/stdlib/PathWindowsLexical.btrc --no-cache -o dist/win_paths.c
-          zig cc -target "$ZIG_TARGET" -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I src/runtime/windows-posix -include "$WIN_COMPAT_HEADER" dist/win_paths.c -o dist/win_paths.exe -lm
+          zig cc -target "$ZIG_TARGET" -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I src/runtime/windows-posix -include "$WIN_COMPAT_HEADER" dist/win_paths.c build/btrcc/windows-x64/windows_os.o -o dist/win_paths.exe -lm -lkernel32 -ladvapi32
           ./dist/win_paths.exe > dist/win_paths.stdout
           python - <<'PY'
           from pathlib import Path

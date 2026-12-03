@@ -121,7 +121,7 @@
       "files": [
         "tests/unit/python/test_native_ui_conformance.py"
       ],
-      "reason": "^requires Linux: the GUI conformance suite's Linux rows$",
+      "reason": "^(requires Linux: the GUI conformance suite's Linux rows|software capture before GPU selection is a Wayland provider capability)$",
       "category": "platform",
       "covered_by": [
         "linux-devcontainer"

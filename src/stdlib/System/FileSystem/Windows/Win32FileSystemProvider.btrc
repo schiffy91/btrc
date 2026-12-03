@@ -1406,6 +1406,13 @@ class FileSystemHostProvider {
 		if (content == null || !FileSystemHostProvider.validDataChildNameForLease(childName, lockName)) {
 			return DurableReplaceResult.Failed(FileSystemError.invalid("replace private file", childPath));
 		}
+		NativeFileOpen existing = FileSystemHostProvider.openPrivateChildWin(state.leaseDirectory, childName, childPath, WIN_PURPOSE_INSPECT, "replace private file");
+		if (existing.ok()) {
+			__btrc_win_fs_close(existing.state().handle);
+			existing.state().handle = null;
+		} else if (existing.error().kind() != FS_NOT_FOUND) {
+			return DurableReplaceResult.Failed(existing.error());
+		}
 		void* descriptor = null;
 		int dStatus = __btrc_win_fs_private_descriptor(0, &descriptor);
 		if (dStatus != 0) {

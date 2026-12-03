@@ -5,6 +5,7 @@ import Library.System.Concurrency.NativeWorker;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.ILabel;
+import Library.UI.Native.Shim.Features;
 import Library.UI.Native.Shim.ShimApplication;
 import Library.UI.Native.Shim.ShimWindow;
 import Library.UI.Native.Shim;
@@ -128,6 +129,7 @@ int main(int argc, char** argv) {
 	Expect.isTrue(seconds == 10 || seconds == 600); Expect.isTrue(sanitized == 0 || sanitized == 1);
 	e40Phase("native-init-begin", -1);
 	Expect.isTrue(btrcShimInit());
+	ShimFeatures.initialize();
 	e40Phase("native-init-end", -1);
 	e40Phase("application-create-begin", -1);
 	var application = ShimApplication(128);

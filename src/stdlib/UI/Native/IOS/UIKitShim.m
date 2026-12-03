@@ -1090,7 +1090,7 @@ static BOOL btrcUIKitEdrEnabled = NO;
 	(void)interaction;
 	(void)region;
 	if (btrcUIKitCursorKind == BTRC_SHIM_CURSOR_TEXT) {
-		return [UIPointerStyle styleWithShape:[UIPointerShape beamWithPreferredLength:18.0 axis:UIAxisVertical] constrainedAxes:UIAxisNone];
+		return [UIPointerStyle styleWithShape:[UIPointerShape beamWithPreferredLength:18.0 axis:UIAxisVertical] constrainedAxes:UIAxisNeither];
 	}
 	return [UIPointerStyle systemPointerStyle];
 }
@@ -1099,8 +1099,8 @@ static BtrcUIKitPointerDelegate *btrcUIKitPointerDelegate = nil;
 #endif
 
 static UIScreen *btrcUIKitWindowScreen(BtrcUIKitWindow *window) {
-	if (window != nil && window->window != nil && window->window.screen != nil) {
-		return window->window.screen;
+	if (window != nil && window->native != nil && window->native.screen != nil) {
+		return window->native.screen;
 	}
 	return [UIScreen mainScreen];
 }
@@ -1134,7 +1134,7 @@ void btrcShimWindowSetCursor(BtrcShimWindow* handle, int cursor) {
 		btrcUIKitCursorKind = cursor;
 #if defined(__IPHONE_13_4)
 		if (@available(iOS 13.4, *)) {
-			UIView *target = (window != nil && window->controller != nil) ? window->controller.view : nil;
+			UIView *target = window != nil ? window->content : nil;
 			if (target != nil) {
 				UIPointerInteraction *found = nil;
 				for (id<UIInteraction> inter in target.interactions) {
@@ -1184,7 +1184,7 @@ int btrcShimWindowConfirm(BtrcShimWindow* handle, const char* title, const char*
 		UIViewController* presenter = btrcUIKitPresenter(host);
 		while (presenter.presentedViewController != nil) { presenter = presenter.presentedViewController; }
 		UIAlertController* alert = [UIAlertController alertControllerWithTitle:heading message:body preferredStyle:UIAlertControllerStyleAlert];
-		NSArray<NSString*>* labels = (count > 0 && packed.length > 0) ? [packed componentsSeparatedByString:@""] : @[@"OK"];
+		NSArray<NSString*>* labels = (count > 0 && packed.length > 0) ? [packed componentsSeparatedByString:@"\x1f"] : @[@"OK"];
 		NSUInteger limit = count > 0 ? (NSUInteger)count : 1u;
 		if (limit > labels.count) { limit = labels.count; }
 		for (NSUInteger i = 0; i < limit; i++) {
@@ -1215,9 +1215,9 @@ void btrcShimWindowSetExtendedDynamicRange(BtrcShimWindow* handle, bool enabled)
 	btrcUIKitOnMain(^{
 		btrcUIKitEdrEnabled = enabled ? YES : NO;
 		if (@available(iOS 16.0, *)) {
-			CALayer *layer = (window != nil && window->controller != nil) ? window->controller.view.layer : nil;
-			if ([layer isKindOfClass:[CAMetalLayer class]]) {
-				((CAMetalLayer *)layer).wantsExtendedDynamicRangeContent = btrcUIKitEdrEnabled;
+			CAMetalLayer *metal = (window != nil && [window->content isKindOfClass:[BtrcUIKitContentView class]]) ? ((BtrcUIKitContentView *)window->content)->metal : nil;
+			if (metal != nil) {
+				metal.wantsExtendedDynamicRangeContent = btrcUIKitEdrEnabled;
 			}
 		}
 	});

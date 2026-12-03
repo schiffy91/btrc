@@ -1734,7 +1734,7 @@ def test_a_focused_dispatch_runs_only_the_native_gui_jobs() -> None:
         },
     }
 
-    assert macos["native-gui"]["timeout-minutes"] == "90"
+    assert macos["native-gui"]["timeout-minutes"] == "150"
     journals = next(step for step in steps if step.get("name") == "Retain test progress and failures")
     assert journals["if"] == "always()"
     assert journals["uses"] == UPLOAD_ARTIFACT

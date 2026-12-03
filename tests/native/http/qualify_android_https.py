@@ -154,7 +154,16 @@ def build_libraries(args):
     cc = ndk / "bin" / f"{architecture}-linux-android29-clang"
     harness = args.output / "harness.o"
     subprocess.run(
-        [cc, "-fPIC", "-iquote", ROOT / "src/stdlib/Java", "-c", FIXTURES / "AndroidHTTPSHarness.c", "-o", harness],
+        [
+            cc,
+            "-fPIC",
+            "-iquote",
+            ROOT / "src/stdlib/Interop/Java",
+            "-c",
+            FIXTURES / "AndroidHTTPSHarness.c",
+            "-o",
+            harness,
+        ],
         check=True,
         timeout=C_COMPILE_TIMEOUT,
     )

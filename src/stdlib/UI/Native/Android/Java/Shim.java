@@ -30,6 +30,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
@@ -695,14 +696,19 @@ public final class Shim {
 
     private static volatile boolean edrEnabled = false;
 
+    @SuppressWarnings("deprecation")
+    private static Display legacyDefaultDisplay(Activity act) {
+        return act.getWindowManager() != null ? act.getWindowManager().getDefaultDisplay() : null;
+    }
+
     private static Display activeDisplay() {
-        Activity act = currentActivity;
+        Activity act = activity;
         if (act == null) { return null; }
         if (Build.VERSION.SDK_INT >= 30) {
             Display d = act.getDisplay();
             if (d != null) { return d; }
         }
-        return act.getWindowManager() != null ? act.getWindowManager().getDefaultDisplay() : null;
+        return legacyDefaultDisplay(act);
     }
 
     static int windowRefreshRateMillihertz(final int id) {
@@ -723,7 +729,7 @@ public final class Shim {
             @Override
             public void run() {
                 Window w = windows.get(id);
-                Activity act = currentActivity;
+                Activity act = activity;
                 if (w == null || act == null) { return; }
                 int iconType = PointerIcon.TYPE_ARROW;
                 switch (kind) {
@@ -748,7 +754,7 @@ public final class Shim {
             public void run() {
                 try {
                     Window w = windows.get(id);
-                    Activity act = currentActivity;
+                    Activity act = activity;
                     if (w == null || act == null) { return; }
                     if (rgba == null || width <= 0 || height <= 0) {
                         w.setPointerIcon(PointerIcon.getSystemIcon(act, PointerIcon.TYPE_ARROW));
@@ -821,7 +827,7 @@ public final class Shim {
         onUi(new Runnable() {
             @Override
             public void run() {
-                Activity act = currentActivity;
+                Activity act = activity;
                 if (act != null && act.getWindow() != null && Build.VERSION.SDK_INT >= 34) {
                     act.getWindow().setColorMode(enabled ? ActivityInfo.COLOR_MODE_HDR : ActivityInfo.COLOR_MODE_DEFAULT);
                 }

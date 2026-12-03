@@ -28,7 +28,7 @@ function Enter-Arm64Environment([string]$DevCmd) {
     if ($DevCmd -match '[%\^"\r\n]') { throw 'VsDevCmd path contains unsupported cmd metacharacters' }
     # A simple relative .cmd filename avoids passing nested cmd.exe quoting
     # through Python's list2cmdline. Keep the script beside the module's cwd.
-    $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+    $root = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
     $name = 'btrc-vsenv-' + [Guid]::NewGuid().ToString('N') + '.cmd'
     $script = Join-Path $root $name
     try {
@@ -51,7 +51,7 @@ function Invoke-Bounded([string]$File, [string[]]$Arguments, [int]$TimeoutSecond
     $resultPath = [IO.Path]::GetTempFileName()
     $start = [System.Diagnostics.ProcessStartInfo]::new()
     $start.FileName = $PythonExecutable
-    $start.WorkingDirectory = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent)
+    $start.WorkingDirectory = (Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent)
     $start.UseShellExecute = $false
     # Python captures output; the shared WindowsJob owns the entire target tree.
     foreach ($argument in @('-m', 'tests.targets.windows_toolchain.process_runner', '--output', $resultPath,
@@ -67,8 +67,13 @@ function Invoke-Bounded([string]$File, [string[]]$Arguments, [int]$TimeoutSecond
             if (-not $process.WaitForExit(10000)) { throw 'Process owner could not be reaped' }
             throw "Process owner timed out for $File"
         }
-        $result = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
-        if ($process.ExitCode -ne 0) { throw $result.error }
+        $rawResult = Get-Content -LiteralPath $resultPath -Raw
+        $result = if ([string]::IsNullOrWhiteSpace($rawResult)) { $null } else { $rawResult | ConvertFrom-Json }
+        if ($process.ExitCode -ne 0) {
+            if ($null -ne $result -and $result.error) { throw $result.error }
+            throw "Process owner exited $($process.ExitCode) for $File without writing a result"
+        }
+        if ($null -eq $result) { throw "Process owner wrote no result for $File" }
         if ($result.error -or $result.timed_out -or $result.returncode -notin $AllowedExitCodes) {
             $reason = if ($result.error) { $result.error } elseif ($result.timed_out) { 'timed out' } else { "exited $($result.returncode)" }
             $failure = [InvalidOperationException]::new("$File $reason; stdout: $($result.stdout); stderr: $($result.stderr)")

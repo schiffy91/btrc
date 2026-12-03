@@ -47,7 +47,7 @@ $previousProbe = $env:BTRC_VSENV_TEST
 try {
     function Invoke-Bounded([string]$File, [string[]]$Arguments) {
         if ($File -ne 'cmd.exe' -or $Arguments.Count -ne 3 -or $Arguments[2] -notmatch '^btrc-vsenv-[a-f0-9]+\.cmd$') { throw 'Unsafe cmd quoting' }
-        $script:capturedScript = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) $Arguments[2]
+        $script:capturedScript = Join-Path (Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent) $Arguments[2]
         $body = Get-Content -LiteralPath $script:capturedScript -Raw
         if (-not $body.Contains('call "C:\Program Files\Visual Studio\VsDevCmd.bat" -no_logo -arch=arm64 -host_arch=arm64 1>&2')) { throw 'Developer command not quoted inside script' }
         if (-not $body.Contains('if errorlevel 1 exit /b %errorlevel%')) { throw 'Developer failure not propagated' }

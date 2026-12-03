@@ -38,7 +38,7 @@ def run_build(command: list[str], *, success: bool = True):
 def metadata(destination: Path, image: Path, label: str, *, protocol: int = 1, basename: str | None = None):
     digest = ", ".join(f"0x{byte:02x}" for byte in hashlib.sha256(image.read_bytes()).digest())
     destination.write_text(
-        '#include <stddef.h>\n#include <stdint.h>\n#include "windows_os.h"\n'
+        '#include <stddef.h>\n#include <stdint.h>\n#include <stdio.h>\n#include "windows_os.h"\n'
         '#include "windows_daemon_image.h"\n'
         "const __btrc_windows_daemon_metadata_t __btrc_windows_daemon_metadata = {\n"
         f"    {{ {digest} }}, {protocol}, {json.dumps(label)}, {json.dumps(basename or image.name)}\n"

@@ -128,7 +128,7 @@ class SupervisorImage:
     def metadata(self, abi: str, basename: str, protocol: int) -> str:
         digest = ", ".join(f"0x{byte:02x}" for byte in hashlib.sha256(self.data).digest())
         return (
-            "#include <stddef.h>\n#include <stdint.h>\n"
+            "#include <stddef.h>\n#include <stdint.h>\n#include <stdio.h>\n"
             '#include "windows_os.h"\n#include "windows_daemon_image.h"\n'
             "const __btrc_windows_daemon_metadata_t __btrc_windows_daemon_metadata = {\n"
             f"    {{ {digest} }}, {protocol}, {self.c_string(abi)}, {self.c_string(basename)}\n"

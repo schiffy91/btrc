@@ -9,12 +9,14 @@ import Library.UI.Native.IButton;
 import Library.UI.Native.IContainer;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.Shim;
+import Library.UI.Native.Shim.Features;
 import Library.UI.Native.Shim.ShimApplication;
 
 #include <stdio.h>
 
 int main() {
 	Expect.isTrue(btrcShimInit());
+	ShimFeatures.initialize();
 	var owner = ShimApplication(16);
 	IApplication application = owner;
 	var window = application.createWindow("Linux placement", 320.0, 160.0);

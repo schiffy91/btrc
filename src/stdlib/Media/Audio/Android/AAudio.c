@@ -111,13 +111,14 @@ struct BtrcAAudioRoute btrcAAudioProbe(int direction, int id) {
 
 struct BtrcPlatformAudio {
     AAudioStream *input, *output;
-    float *ring, *selected;
+    float *ring, *selected, *outputScratch;
     uint64_t *positions;
     unsigned capacity;
     atomic_uint read, write;
     uint64_t inputFrame, outputFrame, expectedInput;
     int inputXRuns, outputXRuns;
     int inputStarted, outputStarted, first;
+    int inputI16, outputI16;
 };
 static uint64_t nanos(void) {
     struct timespec clock;
@@ -132,6 +133,8 @@ static void disconnected(AAudioStream *source, void *context, aaudio_result_t er
 static aaudio_data_callback_result_t receive(AAudioStream *source, void *context, void *audio, int32_t frames) {
     (void)source;
     BtrcAudioSession stream = context;
+    if (frames <= 0)
+        return AAUDIO_CALLBACK_RESULT_CONTINUE;
     if (atomic_load_explicit(&stream->fault, memory_order_acquire))
         return AAUDIO_CALLBACK_RESULT_STOP;
     struct BtrcPlatformAudio *p = stream->platform;
@@ -141,8 +144,15 @@ static aaudio_data_callback_result_t receive(AAudioStream *source, void *context
     unsigned take = (unsigned)frames < room ? (unsigned)frames : room;
     for (unsigned i = 0; i < take; i++) {
         unsigned slot = (write + i) % p->capacity;
-        memcpy(p->ring + (size_t)slot * (unsigned)stream->inputs, (float *)audio + (size_t)i * (unsigned)stream->inputs,
-               (unsigned)stream->inputs * sizeof(float));
+        float *dst = p->ring + (size_t)slot * (unsigned)stream->inputs;
+        if (p->inputI16) {
+            const int16_t *src = (const int16_t *)audio + (size_t)i * (unsigned)stream->inputs;
+            for (unsigned c = 0; c < (unsigned)stream->inputs; c++)
+                dst[c] = (float)src[c] * (1.0f / 32768.0f);
+        } else {
+            memcpy(dst, (const float *)audio + (size_t)i * (unsigned)stream->inputs,
+                   (unsigned)stream->inputs * sizeof(float));
+        }
         p->positions[slot] = p->inputFrame + i;
     }
     p->inputFrame += (unsigned)frames;
@@ -156,7 +166,8 @@ static aaudio_data_callback_result_t render(AAudioStream *source, void *context,
     if (frames <= 0)
         return AAUDIO_CALLBACK_RESULT_CONTINUE;
     if (atomic_load_explicit(&stream->fault, memory_order_acquire)) {
-        memset(audio, 0, (size_t)frames * (unsigned)stream->outputs * sizeof(float));
+        memset(audio, 0,
+               (size_t)frames * (unsigned)stream->outputs * (p->outputI16 ? sizeof(int16_t) : sizeof(float)));
         return AAUDIO_CALLBACK_RESULT_STOP;
     }
     uint64_t host = nanos();
@@ -196,8 +207,9 @@ static aaudio_data_callback_result_t render(AAudioStream *source, void *context,
                        (size_t)((unsigned)part - take) * (unsigned)stream->inputs * sizeof(float));
             atomic_store_explicit(&p->read, read + take, memory_order_release);
         }
+        float *outBuf = p->outputI16 ? p->outputScratch : (float *)audio + (size_t)offset * (unsigned)stream->outputs;
         BtrcAudioPeriod period = {p->selected,
-                                  (float *)audio + (size_t)offset * (unsigned)stream->outputs,
+                                  outBuf,
                                   part,
                                   stream->inputs,
                                   stream->outputs,
@@ -206,13 +218,78 @@ static aaudio_data_callback_result_t render(AAudioStream *source, void *context,
                                   p->outputFrame,
                                   host + (uint64_t)(unsigned)offset * 1000000000 / (unsigned)stream->rate};
         btrcAudioRender(stream, &period);
+        if (p->outputI16) {
+            int16_t *dst = (int16_t *)audio + (size_t)offset * (unsigned)stream->outputs;
+            size_t count = (size_t)part * (unsigned)stream->outputs;
+            for (size_t i = 0; i < count; i++) {
+                float sample = outBuf[i];
+                if (sample > 1.0f)
+                    sample = 1.0f;
+                else if (sample < -1.0f)
+                    sample = -1.0f;
+                else if (!(sample == sample))
+                    sample = 0.0f;
+                int32_t scaled = (int32_t)(sample * 32767.0f);
+                if (scaled > INT16_MAX)
+                    scaled = INT16_MAX;
+                else if (scaled < INT16_MIN)
+                    scaled = INT16_MIN;
+                dst[i] = (int16_t)scaled;
+            }
+        }
         p->outputFrame += (unsigned)part;
         p->first = 0;
         flags = 0;
     }
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
-static int openStream(BtrcAudioSession stream, const char *device, int input, int exclusive, AAudioStream **opened) {
+static int tryOpenStream(BtrcAudioSession stream, int32_t id, int input, int exclusive, aaudio_format_t format,
+                         aaudio_performance_mode_t performance, int framesPerCallback, AAudioStream **opened,
+                         int *isI16) {
+    AAudioStreamBuilder *builder = NULL;
+    aaudio_result_t status = btrcAAudio.AAudio_createStreamBuilder(&builder);
+    if (status != AAUDIO_OK)
+        return audioStatus(status);
+    int channels = input ? stream->inputs : stream->outputs;
+    btrcAAudio.AAudioStreamBuilder_setDirection(builder, input ? AAUDIO_DIRECTION_INPUT : AAUDIO_DIRECTION_OUTPUT);
+    btrcAAudio.AAudioStreamBuilder_setDeviceId(builder, id);
+    btrcAAudio.AAudioStreamBuilder_setFormat(builder, format);
+    btrcAAudio.AAudioStreamBuilder_setSampleRate(builder, stream->rate);
+    btrcAAudio.AAudioStreamBuilder_setChannelCount(builder, channels);
+    btrcAAudio.AAudioStreamBuilder_setSharingMode(builder, exclusive ? AAUDIO_SHARING_MODE_EXCLUSIVE
+                                                                     : AAUDIO_SHARING_MODE_SHARED);
+    btrcAAudio.AAudioStreamBuilder_setPerformanceMode(builder, performance);
+    if (framesPerCallback > 0)
+        btrcAAudio.AAudioStreamBuilder_setFramesPerDataCallback(builder, framesPerCallback);
+    btrcAAudio.AAudioStreamBuilder_setDataCallback(builder, input ? receive : render, stream);
+    btrcAAudio.AAudioStreamBuilder_setErrorCallback(builder, disconnected, stream);
+    AAudioStream *candidate = NULL;
+    status = btrcAAudio.AAudioStreamBuilder_openStream(builder, &candidate);
+    btrcAAudio.AAudioStreamBuilder_delete(builder);
+    if (status != AAUDIO_OK)
+        return audioStatus(status);
+    int actual = btrcAAudio.AAudioStream_getDeviceId(candidate);
+    if (actual != (int)id) {
+        btrcAAudio.AAudioStream_close(candidate);
+        return actual == AAUDIO_UNSPECIFIED ? AudioUnavailable : AudioStale;
+    }
+    aaudio_format_t actualFormat = btrcAAudio.AAudioStream_getFormat(candidate);
+    if ((actualFormat != AAUDIO_FORMAT_PCM_FLOAT && actualFormat != AAUDIO_FORMAT_PCM_I16) ||
+        btrcAAudio.AAudioStream_getSampleRate(candidate) != stream->rate ||
+        btrcAAudio.AAudioStream_getChannelCount(candidate) != channels) {
+        btrcAAudio.AAudioStream_close(candidate);
+        return AudioFormat;
+    }
+    if (exclusive && btrcAAudio.AAudioStream_getSharingMode(candidate) != AAUDIO_SHARING_MODE_EXCLUSIVE) {
+        btrcAAudio.AAudioStream_close(candidate);
+        return AudioBusy;
+    }
+    *opened = candidate;
+    *isI16 = actualFormat == AAUDIO_FORMAT_PCM_I16;
+    return AudioOK;
+}
+static int openStream(BtrcAudioSession stream, const char *device, int input, int exclusive, AAudioStream **opened,
+                      int *isI16) {
     const char *prefix = "aaudio:";
     if (strncmp(device, prefix, strlen(prefix)))
         return AudioMissing;
@@ -221,36 +298,31 @@ static int openStream(BtrcAudioSession stream, const char *device, int input, in
     long id = strtol(device + strlen(prefix), &end, 10);
     if (errno || *end || id <= 0 || id > INT32_MAX)
         return AudioMissing;
-    AAudioStreamBuilder *builder = NULL;
-    aaudio_result_t status = btrcAAudio.AAudio_createStreamBuilder(&builder);
-    if (status != AAUDIO_OK)
-        return audioStatus(status);
-    int channels = input ? stream->inputs : stream->outputs;
-    btrcAAudio.AAudioStreamBuilder_setDirection(builder, input ? AAUDIO_DIRECTION_INPUT : AAUDIO_DIRECTION_OUTPUT);
-    btrcAAudio.AAudioStreamBuilder_setDeviceId(builder, (int32_t)id);
-    btrcAAudio.AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_FLOAT);
-    btrcAAudio.AAudioStreamBuilder_setSampleRate(builder, stream->rate);
-    btrcAAudio.AAudioStreamBuilder_setChannelCount(builder, channels);
-    btrcAAudio.AAudioStreamBuilder_setSharingMode(builder, exclusive ? AAUDIO_SHARING_MODE_EXCLUSIVE
-                                                                     : AAUDIO_SHARING_MODE_SHARED);
-    btrcAAudio.AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
-    btrcAAudio.AAudioStreamBuilder_setFramesPerDataCallback(builder, stream->frames);
-    btrcAAudio.AAudioStreamBuilder_setDataCallback(builder, input ? receive : render, stream);
-    btrcAAudio.AAudioStreamBuilder_setErrorCallback(builder, disconnected, stream);
-    status = btrcAAudio.AAudioStreamBuilder_openStream(builder, opened);
-    btrcAAudio.AAudioStreamBuilder_delete(builder);
-    if (status != AAUDIO_OK)
-        return audioStatus(status);
-    int actual = btrcAAudio.AAudioStream_getDeviceId(*opened);
-    if (actual != (int)id)
-        return actual == AAUDIO_UNSPECIFIED ? AudioUnavailable : AudioStale;
-    if (btrcAAudio.AAudioStream_getFormat(*opened) != AAUDIO_FORMAT_PCM_FLOAT ||
-        btrcAAudio.AAudioStream_getSampleRate(*opened) != stream->rate ||
-        btrcAAudio.AAudioStream_getChannelCount(*opened) != channels)
-        return AudioFormat;
-    if (exclusive && btrcAAudio.AAudioStream_getSharingMode(*opened) != AAUDIO_SHARING_MODE_EXCLUSIVE)
-        return AudioBusy;
-    return AudioOK;
+    /* Prefer low-latency float PCM at the requested callback period. Legacy
+       Android HALs (such as API 29 emulators) may only accept 16-bit PCM, may
+       reject framesPerDataCallback larger than half the HAL buffer, or may
+       need the AudioFlinger mixer path to resample shared streams. */
+    struct {
+        aaudio_format_t format;
+        aaudio_performance_mode_t performance;
+        int frames;
+    } attempts[6] = {
+        {AAUDIO_FORMAT_PCM_FLOAT, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY, stream->frames},
+        {AAUDIO_FORMAT_PCM_I16, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY, stream->frames},
+        {AAUDIO_FORMAT_PCM_FLOAT, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY, 0},
+        {AAUDIO_FORMAT_PCM_I16, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY, 0},
+        {AAUDIO_FORMAT_PCM_FLOAT, AAUDIO_PERFORMANCE_MODE_NONE, 0},
+        {AAUDIO_FORMAT_PCM_I16, AAUDIO_PERFORMANCE_MODE_NONE, 0},
+    };
+    size_t count = exclusive ? 2u : 6u;
+    int status = AudioFormat;
+    for (size_t i = 0; i < count; i++) {
+        status = tryOpenStream(stream, (int32_t)id, input, exclusive, attempts[i].format, attempts[i].performance,
+                               attempts[i].frames, opened, isI16);
+        if (status != AudioFormat)
+            return status;
+    }
+    return status;
 }
 int btrcAudioAndroidCanRecord(void);
 int btrcPlatformAudioOpen(BtrcAudioSession stream, const char *inputId, const char *outputId, int exclusive) {
@@ -271,15 +343,18 @@ int btrcPlatformAudioOpen(BtrcAudioSession stream, const char *inputId, const ch
         p->capacity *= 2;
     atomic_init(&p->read, 0);
     atomic_init(&p->write, 0);
+    p->outputScratch = calloc((size_t)stream->frames * (unsigned)stream->outputs, sizeof(float));
+    if (!p->outputScratch)
+        return AudioFailed;
     if (stream->inputs) {
         p->ring = calloc((size_t)p->capacity * (unsigned)stream->inputs, sizeof(float));
         p->positions = calloc(p->capacity, sizeof(*p->positions));
         p->selected = calloc((size_t)stream->frames * (unsigned)stream->inputs, sizeof(float));
         if (!p->ring || !p->positions || !p->selected)
             return AudioFailed;
-        status = openStream(stream, inputId, 1, exclusive, &p->input);
+        status = openStream(stream, inputId, 1, exclusive, &p->input, &p->inputI16);
     }
-    return status ? status : openStream(stream, outputId, 0, exclusive, &p->output);
+    return status ? status : openStream(stream, outputId, 0, exclusive, &p->output, &p->outputI16);
 }
 int btrcPlatformAudioStart(BtrcAudioSession stream) {
     struct BtrcPlatformAudio *p = stream->platform;
@@ -342,6 +417,7 @@ int btrcPlatformAudioClose(BtrcAudioSession stream) {
     free(p->ring);
     free(p->positions);
     free(p->selected);
+    free(p->outputScratch);
     free(p);
     pthread_mutex_lock(&probeLock);
     streams--;

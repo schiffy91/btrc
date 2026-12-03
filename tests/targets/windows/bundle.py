@@ -256,7 +256,11 @@ def build(output, target, btrcc, *, root=ROOT, compiler_receipt=None):
         from src.runtime.link_plan.native_plan import RuntimeObjects
 
         executable = output / f"{program}.exe"
-        runtime_rows = RuntimeObjects.selected([Path(source).read_text(encoding="utf-8", errors="replace")])
+        runtime_rows = (
+            RuntimeObjects.selected([Path(source).read_text(encoding="utf-8", errors="replace")])
+            if Path(source).is_file()
+            else ()
+        )
         runtime_objects = []
         for runtime_source in RuntimeObjects.sources(runtime_rows):
             obj = output / f"{runtime_source.stem}.o"

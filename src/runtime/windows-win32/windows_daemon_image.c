@@ -3,6 +3,7 @@
  * BCrypt. The metadata binds final image bytes, protocol and target ABI. */
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "windows_os.h"

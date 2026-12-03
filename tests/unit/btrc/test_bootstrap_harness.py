@@ -159,6 +159,16 @@ def test_private_state_dir_enforces_0700_permissions(tmp_path: Path) -> None:
     assert stat.S_IMODE(os.stat(state_dir).st_mode) == 0o700
 
 
+def test_private_state_dir_leaves_leaf_uncreated_on_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    stage_dir = tmp_path / "stage-win"
+    monkeypatch.setattr(bootstrap.os, "name", "nt")
+
+    state_dir = bootstrap.private_state_dir(str(stage_dir))
+    assert stage_dir.is_dir()
+    assert state_dir == os.path.join(os.path.realpath(str(stage_dir)), ".btrc-state")
+    assert not os.path.exists(state_dir)
+
+
 def test_cflags_and_cxx_adaptation_preserves_windows_overlay_flags() -> None:
     windows_cflags = [
         "-std=c11",

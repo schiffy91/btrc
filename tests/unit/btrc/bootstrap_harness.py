@@ -144,15 +144,19 @@ def run_stage(cmd, *, cwd=REPO, timeout, **kwargs):
 
 
 def private_state_dir(directory: str) -> str:
-    """Create and enforce a 0700 BTRC_STATE_DIR inside `directory`.
+    """Return a private BTRC_STATE_DIR path inside `directory`.
 
-    ``BtrccGenerationOwner`` requires a private 0700 state directory. Under
-    pytest ``conftest.py`` supplies one; under ``python -m unittest`` (such as
-    Windows CI) the harness supplies one inside each stage's scratch directory.
+    ``BtrccGenerationOwner`` requires a private state directory. On POSIX we
+    create and enforce mode 0700. On Windows ``os.makedirs`` inherits a wider
+    parent DACL (such as Administrators), which ``FileSystem.openPrivateDirectory``
+    rejects; leaving the leaf absent lets ``btrcc`` create it with its own
+    protected owner-only DACL.
     """
-    state_dir = os.path.join(os.path.realpath(directory), ".btrc-state")
-    os.makedirs(state_dir, mode=0o700, exist_ok=True)
+    parent = os.path.realpath(directory)
+    os.makedirs(parent, exist_ok=True)
+    state_dir = os.path.join(parent, ".btrc-state")
     if os.name != "nt":
+        os.makedirs(state_dir, mode=0o700, exist_ok=True)
         os.chmod(state_dir, 0o700)
     return state_dir
 

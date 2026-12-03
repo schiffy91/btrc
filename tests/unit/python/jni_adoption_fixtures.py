@@ -54,7 +54,7 @@ from src.runtime.link_plan.native_plan import NativePlanBuilder
 from tests.unit.python.jni_host_fixtures import desktop_dependency
 
 REPO = Path(__file__).resolve().parents[3]
-JNI_HEADER = REPO / "src" / "stdlib" / "Java" / "JNI.h"
+JNI_HEADER = REPO / "src" / "stdlib" / "Interop" / "Java" / "JNI.h"
 ENTRY_CLASS = "dev.btrc.fixture.JniEntry"
 LIBRARY_NAME = "BtrcAdopted"
 

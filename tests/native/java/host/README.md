@@ -49,7 +49,7 @@ Libs: -L${prefix}/lib/server -Wl,-rpath,${prefix}/lib/server -ljvm
 
 A Java process loading BTRC through `System.load` can adopt its existing VM.
 Call `btrcJavaAdopt` from the library's `JNI_OnLoad`. Threads, references and
-class loading follow the same rules as [ART adoption](../../../../src/stdlib/Java/README.md).
+class loading follow the same rules as [ART adoption](../../../../src/stdlib/Interop/Java/README.md).
 The process owns an adopted VM for its entire lifetime.
 
 Android code continues to import `Library.Interop.Java.JavaVirtualMachine` and uses

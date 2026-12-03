@@ -1,7 +1,7 @@
 /* HotSpot uses the same reference counts, thread-local environment and class
  * cache as ART. This translation unit also owns the JDK invocation entry. */
 #define BTRC_JAVA_DESKTOP_HOST 1
-#include "../../../../src/stdlib/Java/JavaRuntime.h"
+#include "../../../../src/stdlib/Interop/Java/JavaRuntime.h"
 #include "JNI.h"
 
 void btrcJavaAddOption(const char* option) {
