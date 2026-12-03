@@ -1,12 +1,150 @@
 /* HTTP proxy selection on Unix targets. http_proxy is lowercase only, as
  * required for CGI environments. no_proxy entries name domains or numeric
  * networks and never trigger a lookup of the origin at the client. */
+import Library.Core.Collections.Array;
 import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
 import Library.Net.HTTP.HTTPExchange;
 import Library.System.Platform;
 
 class HTTPProxy {
+	class int hexDigit(int ch) {
+		if (ch >= 48 && ch <= 57) { return ch - 48; }
+		if (ch >= 97 && ch <= 102) { return ch - 87; }
+		if (ch >= 65 && ch <= 70) { return ch - 55; }
+		return -1;
+	}
+
+	class bool parseIPv4(string text, Array<int> outBytes, int destOffset) {
+		int length = text.length;
+		if (length == 0) { return false; }
+		int pos = 0;
+		for (int octet = 0; octet < 4; octet++) {
+			if (octet > 0) {
+				if (pos >= length || text[pos] != '.') { return false; }
+				pos++;
+			}
+			int digits = 0;
+			int value = 0;
+			while (pos < length && text[pos] >= '0' && text[pos] <= '9') {
+				if (digits == 1 && value == 0) { return false; }
+				value = value * 10 + ((int)text[pos] - 48);
+				digits++;
+				pos++;
+				if (digits > 3 || value > 255) { return false; }
+			}
+			if (digits == 0) { return false; }
+			outBytes.set(destOffset + octet, value);
+		}
+		return pos == length;
+	}
+
+	class bool parseIPv6(string text, Array<int> outBytes) {
+		int length = text.length;
+		if (length < 2) { return false; }
+		Array<int> raw = Array(16);
+		int pos = 0;
+		int outPos = 0;
+		int compressAt = -1;
+		if (text[0] == ':') {
+			if (text[1] != ':') { return false; }
+			compressAt = 0;
+			pos = 2;
+			if (pos == length) {
+				for (int i = 0; i < 16; i++) { outBytes.set(i, 0); }
+				return true;
+			}
+		}
+		while (pos < length) {
+			if (outPos >= 16) { return false; }
+			int scan = pos;
+			bool hasDot = false;
+			while (scan < length && text[scan] != ':') {
+				if (text[scan] == '.') { hasDot = true; }
+				scan++;
+			}
+			if (hasDot) {
+				if (scan != length || outPos + 4 > 16) { return false; }
+				if (!HTTPProxy.parseIPv4(text.substring(pos, length - pos), raw, outPos)) { return false; }
+				outPos += 4;
+				pos = length;
+				break;
+			}
+			int digits = 0;
+			int value = 0;
+			while (pos < length) {
+				int digit = HTTPProxy.hexDigit((int)text[pos]);
+				if (digit < 0) { break; }
+				value = (value << 4) | digit;
+				digits++;
+				pos++;
+				if (digits > 4) { return false; }
+			}
+			if (digits == 0) { return false; }
+			raw.set(outPos, (value >> 8) & 255);
+			raw.set(outPos + 1, value & 255);
+			outPos += 2;
+			if (pos == length) { break; }
+			if (text[pos] != ':') { return false; }
+			pos++;
+			if (pos == length) { return false; }
+			if (text[pos] == ':') {
+				if (compressAt >= 0) { return false; }
+				compressAt = outPos;
+				pos++;
+				if (pos == length) { break; }
+			}
+		}
+		if (compressAt < 0) {
+			if (outPos != 16) { return false; }
+			for (int i = 0; i < 16; i++) { outBytes.set(i, raw.get(i)); }
+			return true;
+		}
+		if (outPos >= 16) { return false; }
+		int zeroLen = 16 - outPos;
+		for (int i = 0; i < compressAt; i++) { outBytes.set(i, raw.get(i)); }
+		for (int i = 0; i < zeroLen; i++) { outBytes.set(compressAt + i, 0); }
+		int tailLen = outPos - compressAt;
+		for (int i = 0; i < tailLen; i++) { outBytes.set(compressAt + zeroLen + i, raw.get(compressAt + i)); }
+		return true;
+	}
+
+	class int matchNetwork(string host, string entry) {
+		Array<int> address = Array(16);
+		int family = 4;
+		if (!HTTPProxy.parseIPv4(host, address, 0)) {
+			family = 6;
+			if (!HTTPProxy.parseIPv6(host, address)) { return -1; }
+		}
+		int slash = entry.indexOf("/");
+		string literal = slash < 0 ? entry : entry.substring(0, slash);
+		if (literal.isEmpty()) { return 0; }
+		Array<int> network = Array(16);
+		bool parsed = family == 4 ? HTTPProxy.parseIPv4(literal, network, 0) : HTTPProxy.parseIPv6(literal, network);
+		if (!parsed) { return 0; }
+		int maxBits = family == 4 ? 32 : 128;
+		int bits = maxBits;
+		if (slash >= 0) {
+			string prefixText = entry.substring(slash + 1, entry.length - slash - 1);
+			if (prefixText.isEmpty()) { return 0; }
+			int prefix = 0;
+			for (int i = 0; i < prefixText.length; i++) {
+				char c = prefixText[i];
+				if (c < '0' || c > '9') { return 0; }
+				prefix = prefix * 10 + ((int)c - 48);
+				if (prefix > maxBits) { return 0; }
+			}
+			bits = prefix;
+		}
+		int fullBytes = bits / 8;
+		int partial = bits % 8;
+		for (int i = 0; i < fullBytes; i++) {
+			if (address.get(i) != network.get(i)) { return 0; }
+		}
+		if (partial != 0 && ((address.get(fullBytes) ^ network.get(fullBytes)) >> (8 - partial)) != 0) { return 0; }
+		return 1;
+	}
+
 	class string configured(HTTPClientAddress address) {
 		string proxy = address.secure ? Environment.get("https_proxy", Environment.get("HTTPS_PROXY", "")) : Environment.get("http_proxy", "");
 		if (proxy.isEmpty()) { proxy = Environment.get("all_proxy", Environment.get("ALL_PROXY", "")); }
@@ -26,7 +164,7 @@ class HTTPProxy {
 		for rule in Strings.split(rules, ",") {
 			string entry = rule.trim().toLower();
 			if (entry.isEmpty()) { continue; }
-			int numeric = btrcHttpProxyNetwork(host, entry);
+			int numeric = HTTPProxy.matchNetwork(host, entry);
 			if (numeric == 1) { return true; }
 			if (numeric == 0) { continue; }
 			if (entry.startsWith(".")) { entry = entry.substring(1, entry.length - 1); }

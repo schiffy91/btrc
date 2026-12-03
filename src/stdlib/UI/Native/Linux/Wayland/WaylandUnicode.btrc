@@ -1,0 +1,58 @@
+import Library.Core.Bytes;
+import Library.Core.Text.Grapheme;
+import Library.Core.Text.LineBreak;
+
+#include <stdint.h>
+#include <stdlib.h>
+
+/* Connects Linux Wayland's native EditBuffer and TextLines C helpers to the
+ * pure-BTRC Library.Core.Text.Grapheme and LineBreak implementations. */
+class WaylandUnicode {
+	class int computeGraphemes(const char* text, size_t bytes, uint32_t** outOffsets, size_t* outCount) {
+		if (bytes > (size_t)2147483647) { return 2; }
+		try {
+			Bytes raw = bytes == (size_t)0 ? Bytes.empty() : Bytes.fromRaw((char*)text, (int)bytes);
+			GraphemeAnalysis analysis = Grapheme.analyzeBytes(raw);
+			int count = analysis.count();
+			uint32_t* buffer = (uint32_t*)calloc((size_t)(count + 1), sizeof(uint32_t));
+			if (buffer == null) { return 3; }
+			for (int i = 0; i <= count; i++) {
+				buffer[i] = (uint32_t)analysis.boundaryAt(i);
+			}
+			*outOffsets = buffer;
+			*outCount = (size_t)count;
+			return 0;
+		} catch (string error) { return 1; }
+	}
+
+	class int computeLineBreaks(const char* text, size_t bytes, uint32_t** outOffsets, bool** outMandatory, size_t* outCount) {
+		if (bytes > (size_t)2147483647) { return 2; }
+		try {
+			Bytes raw = bytes == (size_t)0 ? Bytes.empty() : Bytes.fromRaw((char*)text, (int)bytes);
+			LineBreakOpportunities opportunities = LineBreak.opportunitiesBytes(raw);
+			int count = opportunities.count();
+			size_t allocCount = count > 0 ? (size_t)count : (size_t)1;
+			uint32_t* offsets = (uint32_t*)calloc(allocCount, sizeof(uint32_t));
+			bool* mandatory = (bool*)calloc(allocCount, sizeof(bool));
+			if (offsets == null || mandatory == null) {
+				free(offsets);
+				free(mandatory);
+				return 3;
+			}
+			for (int i = 0; i < count; i++) {
+				offsets[i] = (uint32_t)opportunities.offsetAt(i);
+				mandatory[i] = opportunities.isMandatoryAt(i);
+			}
+			*outOffsets = offsets;
+			*outMandatory = mandatory;
+			*outCount = (size_t)count;
+			return 0;
+		} catch (string error) { return 1; }
+	}
+
+	class void install() { btrcWaylandUnicodePublish(waylandUnicodeGraphemes, waylandUnicodeLineBreaks); }
+}
+
+int waylandUnicodeGraphemes(const char* text, size_t bytes, uint32_t** outOffsets, size_t* outCount) { return WaylandUnicode.computeGraphemes(text, bytes, outOffsets, outCount); }
+
+int waylandUnicodeLineBreaks(const char* text, size_t bytes, uint32_t** outOffsets, bool** outMandatory, size_t* outCount) { return WaylandUnicode.computeLineBreaks(text, bytes, outOffsets, outMandatory, outCount); }

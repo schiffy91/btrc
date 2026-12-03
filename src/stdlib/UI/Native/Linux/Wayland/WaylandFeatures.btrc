@@ -14,6 +14,7 @@ import Library.UI.Native.App;
 import Library.UI.Fonts.Linux.Fonts.SystemTextABI;
 
 import ./Accessibility.btrc;
+import ./WaylandUnicode.btrc;
 
 /* Linux's default GUI backend speaks native Wayland directly and installs
  * first-party text layout and AT-SPI accessibility on startup. */
@@ -21,7 +22,7 @@ import ./Accessibility.btrc;
 class ShimFeatures {
 	class bool fieldUsesWindowInput() { return true; }
 
-	class void initialize() { SystemTextABI.install(); WaylandAccessibility.install(); }
+	class void initialize() { WaylandUnicode.install(); SystemTextABI.install(); WaylandAccessibility.install(); }
 
 	class ITextField createTextField(ShimContext context, string text, string placeholder) { return ShimTextField(context, text, placeholder); }
 

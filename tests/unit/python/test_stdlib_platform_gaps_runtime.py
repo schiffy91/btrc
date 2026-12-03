@@ -526,7 +526,6 @@ def test_apple_http_and_bluetooth_ubsan_and_ios_sdk_compile(tmp_path: Path) -> N
             str(REPO / "src/stdlib/Net/HTTP/Apple/URLSessionTransport.m"),
             str(REPO / "src/stdlib/Net/HTTP/Apple/URLSessionTrust.m"),
             str(REPO / "src/stdlib/Net/HTTP/Apple/NetworkTLSTransport.m"),
-            str(REPO / "src/stdlib/Net/HTTP/Unix/ProxyBypass.c"),
             str(REPO / "src/stdlib/Net/HTTP/Unix/ClientResolver.c"),
             str(REPO / "src/stdlib/Hardware/Bluetooth/Apple/RunLoop.m"),
             str(REPO / "src/stdlib/Hardware/Bluetooth/MacOS/Classic.m"),
@@ -1001,7 +1000,7 @@ int main() {
     source_names = {unit.path.name for unit in http_plan.units}
     assert "URLSessionTransport.m" in source_names, source_names
     assert "NetworkTLSTransport.m" in source_names, source_names
-    assert "ProxyBypass.c" in source_names, source_names
+    assert "ProxyBypass.c" not in source_names, source_names
     assert "CFNetwork" in http_plan.frameworks, http_plan.frameworks
     assert "Network" in http_plan.frameworks, http_plan.frameworks
     assert "btrcAppleSystemProxy" in http_c.read_text(encoding="utf-8")

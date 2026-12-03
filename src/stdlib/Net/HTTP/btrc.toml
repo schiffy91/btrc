@@ -65,15 +65,6 @@ read-only-borrows = ["btrcHttpSocksAddress.host"]
 os = ["android", "ios", "linux", "macos"]
 
 [[native.bindings]]
-module = "Unix.HTTPProxy"
-header = "Unix/ProxyBypass.h"
-language = "c"
-standard = "c11"
-symbols = ["btrcHttpProxyNetwork"]
-read-only-borrows = ["btrcHttpProxyNetwork.host", "btrcHttpProxyNetwork.entry"]
-os = ["android", "ios", "linux", "macos"]
-
-[[native.bindings]]
 module = "Windows.HTTPSocketProvider"
 header = "Windows/WinHttpNotice.h"
 language = "c"
@@ -161,13 +152,6 @@ path = "Unix/ClientResolver.c"
 language = "c"
 standard = "c11"
 modules = ["Unix.HTTPPlainTransport", "Unix.HTTPSocks", "Apple.HTTPNetworkTLS"]
-os = ["android", "ios", "linux", "macos"]
-
-[[native.sources]]
-path = "Unix/ProxyBypass.c"
-language = "c"
-standard = "c11"
-modules = ["Unix.HTTPProxy"]
 os = ["android", "ios", "linux", "macos"]
 
 # glibc declares the resolver only under a POSIX feature macro.

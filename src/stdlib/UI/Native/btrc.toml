@@ -317,6 +317,13 @@ modules = ["Shim.Shim"]
 os = ["linux"]
 
 [[native.sources]]
+path = "Linux/Wayland/UnicodeBridge.c"
+language = "c"
+standard = "c11"
+modules = ["Shim.Shim", "Linux.Wayland.WaylandUnicode"]
+os = ["linux"]
+
+[[native.sources]]
 path = "Linux/Wayland/TextField.c"
 language = "c"
 standard = "c11"
@@ -1591,6 +1598,14 @@ language = "c"
 standard = "c11"
 symbols = ["btrcWaylandAccessibleSelect", "btrcWaylandAccessibleReplace"]
 read-only-borrows = ["btrcWaylandAccessibleReplace.value"]
+os = ["linux"]
+
+[[native.bindings]]
+module = "Linux.Wayland.WaylandUnicode"
+header = "Linux/Wayland/UnicodeBridge.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcWaylandUnicodePublish"]
 os = ["linux"]
 
 [[native.bindings]]

@@ -35,7 +35,8 @@ def test_public_wayland_label_layout_and_compositor(frontend, native_wayland_roo
     assert not native["pkg-config"]
     linked = {unit["path"] for unit in native["units"]}
     sources = [PROVIDER / name for name in ("ControlText.c", "TextLines.c", "Label.c")]
-    sources.append(ROOT / "src/stdlib/Core/Text/Unicode/LineBreak.c")
+    if not any(path.endswith("/UnicodeBridge.c") for path in linked):
+        sources.append(ROOT / "src/stdlib/Core/Text/Unicode/LineBreak.c")
     objects = []
     for source in [
         NATIVE / "WaylandLabels.c",
