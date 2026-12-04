@@ -75,9 +75,26 @@ def test_analyzer_error_reported_with_message_and_line():
     assert any(d.range.start.line == 1 for d in r.diagnostics)  # b.x access on line 1
 
 
-def test_analyzer_warning_reported_with_warning_severity():
+def test_analyzer_nullable_access_reported_with_error_severity():
     src = "class Box { public int x; public Box() { self.x = 0; } }\nint read(Box? b) { return b.x; }\n"
     r = analyze(src)
+    errors = [d for d in r.diagnostics if d.severity == lsp.DiagnosticSeverity.Error]
+    assert any("Non-optional access" in d.message for d in errors)
+    assert any(d.range.start.line == 1 for d in errors)
+
+
+def test_analyzer_warning_reported_with_warning_severity(monkeypatch):
+    from src.compiler.python.analyzer.analyzer import SemanticAnalyzer as _Analyzer
+
+    orig_analyze = _Analyzer.analyze
+
+    def _warn_analyze(self, *args, **kwargs):
+        kwargs["warn_nullable"] = True
+        return orig_analyze(self, *args, **kwargs)
+
+    monkeypatch.setattr(_Analyzer, "analyze", _warn_analyze)
+    src = "class Box { public int x; public Box() { self.x = 0; } }\nint readWarn(Box? b) { return b.x; }\n"
+    r = analyze(src, uri="file:///warn_nullable_test.btrc")
     warnings = [d for d in r.diagnostics if d.severity == lsp.DiagnosticSeverity.Warning]
     assert any("Non-optional access" in d.message for d in warnings)
     assert any(d.range.start.line == 1 for d in warnings)

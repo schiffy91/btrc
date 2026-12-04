@@ -45,7 +45,7 @@ class Strings {
 	/// Returns the byte length of a NUL-terminated string. A null string has length zero.
 	///
 	/// @throws when the string exceeds 2147483647 bytes
-	class int checkedLength(string s) {
+	class int checkedLength(string? s) {
 		if (s == null) { return 0; }
 		size_t length = strlen(s);
 		if (length > (size_t)2147483647) { throw "A string is longer than 2147483647 bytes"; }
@@ -56,12 +56,12 @@ class Strings {
 	///
 	/// @param s the string to copy; null copies as ""
 	/// @returns an independent copy that the caller owns
-	class string copy(string s) {
-		if (s == null) { s = ""; }
-		int length = Strings.checkedLength(s);
+	class string copy(string? s) {
+		string text = s ?? "";
+		int length = Strings.checkedLength(text);
 		if (length < 0) { throw "Strings negative string length"; }
 		char* result = (char*)__btrc_safe_realloc(NULL, (size_t)length + (size_t)1);
-		memcpy(result, s, (size_t)length);
+		memcpy(result, text, (size_t)length);
 		result[length] = '\0';
 		return __btrc_string_adopt(result);
 	}
@@ -69,7 +69,7 @@ class Strings {
 	/// Repeats the text `count` times. Null text or a nonpositive count gives an empty string.
 	///
 	/// @throws when the result exceeds 2147483647 bytes
-	class string repeat(string s, int count) {
+	class string repeat(string? s, int count) {
 		if (s == null || count <= 0) { return ""; }
 		int length = Strings.checkedLength(s);
 		if (length > 0 && count > 2147483647 / length) { throw f"Strings.repeat: {count} copies of {length} bytes exceed 2147483647 bytes"; }
@@ -83,22 +83,23 @@ class Strings {
 	/// @returns the joined text, or "" for no items
 	/// @throws a string when the result would be longer than 2147483647 bytes
 	/// @see Vector.join
-	class string join(Vector<string> items, string sep) { return items == null ? "" : items.join(sep); }
+	class string join(Vector<string>? items, string? sep) { return items == null ? "" : items.join(sep ?? ""); }
 
 	/// Replaces non-overlapping matches from left to right. A null replacement deletes each match.
 	///
 	/// @throws when the result exceeds 2147483647 bytes
-	class string replace(string s, string old, string replacement) {
-		if (s != null) {
-			int length = Strings.checkedLength(s);
-			int oldLength = Strings.checkedLength(old);
-			int newLength = Strings.checkedLength(replacement);
-			if (oldLength > 0 && newLength > oldLength) {
-				long long total = (long long)length + (long long)s.count(old) * (long long)(newLength - oldLength);
-				if (total > 2147483647LL) { throw f"Strings.replace: the result would be {total} bytes, more than 2147483647"; }
-			}
+	class string replace(string? s, string? old, string? replacement) {
+		if (s == null) { return ""; }
+		string oldText = old ?? "";
+		string replacementText = replacement ?? "";
+		int length = Strings.checkedLength(s);
+		int oldLength = Strings.checkedLength(oldText);
+		int newLength = Strings.checkedLength(replacementText);
+		if (oldLength > 0 && newLength > oldLength) {
+			long long total = (long long)length + (long long)s.count(oldText) * (long long)(newLength - oldLength);
+			if (total > 2147483647LL) { throw f"Strings.replace: the result would be {total} bytes, more than 2147483647"; }
 		}
-		return s.replace(old, replacement);
+		return s.replace(oldText, replacementText);
 	}
 
 	/// Splits a string at every occurrence of a delimiter.
@@ -351,7 +352,7 @@ class UTF8 {
 	/// stray continuation byte, an overlong form, a surrogate, a value above
 	/// U+10FFFF or a truncated sequence, when `offset` is outside
 	/// `[0, length)`, or when `data` is null
-	class int width(string data, int length, int offset) {
+	class int width(string? data, int length, int offset) {
 		if (data == null || offset < 0 || offset >= length) { return 0; }
 		int first = (int)(unsigned char)data[offset];
 		if (first <= 0x7F) { return 1; }
@@ -386,7 +387,7 @@ class UTF8 {
 	/// offset after the scalar, or to `length` when it was out of range
 	/// @returns the code point; -1 when `*offset` is outside `[0, length)` or
 	/// `data` is null
-	class int decode(string data, int length, int* offset) {
+	class int decode(string? data, int length, int* offset) {
 		int start = *offset;
 		if (data == null || start < 0 || start >= length) {
 			*offset = length;
@@ -412,7 +413,7 @@ class UTF8 {
 	/// is valid
 	/// @returns false when any scalar is malformed, when `data` is null, or
 	/// when `length` is negative
-	class bool valid(string data, int length) {
+	class bool valid(string? data, int length) {
 		if (data == null || length < 0) { return false; }
 		int offset = 0;
 		while (offset < length) {

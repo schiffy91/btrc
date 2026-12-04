@@ -8,7 +8,7 @@ int throwingMutexDestroyed = 0;
 bool throwFromMutexCycle = false;
 
 class ThrowingMutexCycleNode {
-	public ThrowingMutexCycleNode next;
+	public ThrowingMutexCycleNode? next;
 
 	public ThrowingMutexCycleNode() {
 		self.next = null;

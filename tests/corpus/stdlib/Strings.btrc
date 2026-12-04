@@ -57,10 +57,10 @@ int main() {
 	Expect.isTrue(Strings.isSpace('\v') && Strings.isSpace('\f') && Strings.isSpace('\r'));
 
 	/* the delegates and built-ins share one null and whitespace contract */
-	string missing = null;
+	string? missing = null;
 	Expect.isTrue(Strings.replace("a.b", ".", missing) == "ab");
-	Expect.isTrue(Strings.replace("a.b", ".", missing) == "a.b".replace(".", missing));
-	Expect.isTrue(missing.padLeft(3, '0') == "");
+	Expect.isTrue(Strings.replace("a.b", ".", missing) == "a.b".replace(".", (string)missing));
+	Expect.isTrue(((string)missing).padLeft(3, '0') == "");
 	Expect.isTrue(" \v\f\t".isBlank());
 	Expect.isTrue("\v\fx".lstrip() == "x");
 	Expect.isTrue("x\v\f".rstrip() == "x");

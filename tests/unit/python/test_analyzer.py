@@ -2927,8 +2927,8 @@ class TestMethodOverrideValidation:
 
 
 class TestNullableSafety:
-    def test_nullable_non_optional_access_warns(self):
-        """Using .field on a nullable type should produce a warning."""
+    def test_nullable_non_optional_access_errors(self):
+        """Using .field on a nullable type should produce a compile error."""
         src = """
             class Box {
                 public int val;
@@ -2940,10 +2940,10 @@ class TestNullableSafety:
             }
         """
         result = analyze(src)
-        assert any("Non-optional access" in w for w in result.warnings)
+        assert any("Non-optional access" in e for e in result.errors)
 
     def test_optional_chaining_no_warning(self):
-        """Using ?.field on a nullable type should NOT warn."""
+        """Using ?.field on a nullable type should NOT error or warn."""
         src = """
             class Box {
                 public int val;
@@ -2956,10 +2956,11 @@ class TestNullableSafety:
             }
         """
         result = analyze(src)
+        assert not any("Non-optional access" in e for e in result.errors)
         assert not any("Non-optional access" in w for w in result.warnings)
 
     def test_non_nullable_no_warning(self):
-        """Using .field on a non-nullable type should NOT warn."""
+        """Using .field on a non-nullable type should NOT error or warn."""
         src = """
             class Box {
                 public int val;
@@ -2972,6 +2973,7 @@ class TestNullableSafety:
             }
         """
         result = analyze(src)
+        assert not any("Non-optional access" in e for e in result.errors)
         assert not any("Non-optional access" in w for w in result.warnings)
 
     def test_parser_nullable_flag(self):

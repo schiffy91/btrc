@@ -21,7 +21,7 @@ int main() {
 	Expect.isTrue(FileSystem.writeText(path, "previous"));
 	var store = FePackageFileStore();
 	var candidate = store.stage(path, "replacement", 0o640);
-	Expect.isTrue(candidate != null);
+	if (candidate == null) { Expect.isTrue(false); return 1; }
 	Expect.isTrue(FileSystem.readText(path) == "previous");
 	Expect.isTrue(!stagedPath(root.path()).isEmpty());
 	Expect.isTrue(candidate.publish().ok());
@@ -32,21 +32,21 @@ int main() {
 	Expect.isTrue(stagedPath(root.path()).isEmpty());
 
 	var canceled = store.stage(path, "canceled");
-	Expect.isTrue(canceled != null);
+	if (canceled == null) { Expect.isTrue(false); return 1; }
 	Expect.isTrue(canceled.discard());
 	Expect.isTrue(canceled.discard());
 	Expect.isTrue(FileSystem.readText(path) == "replacement");
 	Expect.isTrue(stagedPath(root.path()).isEmpty());
 
 	var changed = store.stage(path, "candidate");
-	Expect.isTrue(changed != null);
+	if (changed == null) { Expect.isTrue(false); return 1; }
 	Expect.isTrue(FileSystem.writeText(stagedPath(root.path()), "changed candidate"));
 	Expect.isTrue(changed.publish().isFailed());
 	Expect.isTrue(changed.discard());
 	Expect.isTrue(FileSystem.readText(path) == "replacement");
 
 	var substituted = store.stage(path, "candidate");
-	Expect.isTrue(substituted != null);
+	if (substituted == null) { Expect.isTrue(false); return 1; }
 	string stage = stagedPath(root.path());
 	string moved = root.path() + "/moved-candidate";
 	Expect.isTrue(FileSystem.rename(stage, moved) == 0);
@@ -61,7 +61,7 @@ int main() {
 	string directoryTarget = root.path() + "/directory";
 	Expect.isTrue(FileSystem.mkdirOne(directoryTarget, 0o700) == 0);
 	var rejected = store.stage(directoryTarget, "candidate");
-	Expect.isTrue(rejected != null);
+	if (rejected == null) { Expect.isTrue(false); return 1; }
 	Expect.isTrue(rejected.publish().isFailed());
 	Expect.isTrue(rejected.discard());
 	Expect.isTrue(stagedPath(root.path()).isEmpty());
@@ -72,7 +72,7 @@ int main() {
 	Expect.isTrue(FileSystem.mkdirOne(parent, 0o700) == 0);
 	string target = PathTools.join(parent, "result");
 	var pinned = FileSystem.stageText(target, "original directory");
-	Expect.isTrue(pinned != null);
+	if (pinned == null) { Expect.isTrue(false); return 1; }
 	string child = PathTools.basename(stagedPath(parent));
 	Expect.isTrue(FileSystem.rename(parent, movedParent) == 0);
 	Expect.isTrue(FileSystem.mkdirOne(parent, 0o700) == 0);
@@ -88,7 +88,8 @@ int main() {
 		Expect.isTrue(FileSystem.mkdirOne(shared, 0o700) == 0 && FileSystem.chmod(shared, 0o777) == 0);
 		string destination = PathTools.join(shared, "output");
 		var candidateInShared = FileSystem.stageText(destination, "held payload");
-		Expect.isTrue(candidateInShared != null && !FileSystem.exists(destination));
+		if (candidateInShared == null) { Expect.isTrue(false); return 1; }
+		Expect.isTrue(!FileSystem.exists(destination));
 		string area = "";
 		for name in FileSystem.listDir(shared) {
 			if (name.startsWith(".btrc-staging-")) { area = PathTools.join(shared, name); }
@@ -102,13 +103,14 @@ int main() {
 		Expect.isTrue(candidateInShared.publish().isFailed() && candidateInShared.discard());
 		Expect.isTrue(!FileSystem.exists(PathTools.join(movedArea, tempName)) && FileSystem.readText(unrelated) == "replacement");
 		var other = FileSystem.stageText(destination, "published from private area");
-		Expect.isTrue(other != null && other.publish().ok());
+		if (other == null) { Expect.isTrue(false); return 1; }
+		Expect.isTrue(other.publish().ok());
 		Expect.isTrue(FileSystem.readText(destination) == "published from private area" && FileSystem.readText(unrelated) == "replacement");
 	}
 
 	var first = FileSystem.stageText(path, "first");
 	var second = FileSystem.stageText(path, "second");
-	Expect.isTrue(first != null && second != null);
+	if (first == null || second == null) { Expect.isTrue(false); return 1; }
 	Expect.isTrue(second.publish().ok() && first.publish().ok());
 	Expect.isTrue(FileSystem.readText(path) == "first");
 	Expect.isTrue(stagedPath(root.path()).isEmpty());

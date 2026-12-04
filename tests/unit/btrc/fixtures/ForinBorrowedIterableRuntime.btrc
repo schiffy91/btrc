@@ -48,7 +48,7 @@ void assertReleased() {
 }
 
 int destroyDirectIterable(int base) {
-	Sequence sequence = new Sequence(base);
+	Sequence? sequence = new Sequence(base);
 	int sum = 0;
 	for value in sequence {
 		if (value == base) { sequence = null; }

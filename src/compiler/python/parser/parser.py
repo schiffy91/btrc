@@ -1362,6 +1362,42 @@ class Parser:
             return False, False, cat.value
         return False, False, ""
 
+    def _parse_effect_annotations(self) -> tuple[bool, bool, bool]:
+        is_nothrow = False
+        is_noalloc = False
+        is_alloc_arena = False
+        while True:
+            if self._match(TokenKind.AT_NOTHROW):
+                is_nothrow = True
+            elif self._match(TokenKind.AT_NOALLOC):
+                is_noalloc = True
+            elif self._match(TokenKind.AT_ALLOC):
+                self._expect(TokenKind.LPAREN, "'(' after @alloc")
+                arg = self._peek()
+                if arg.type != TokenKind.IDENT or arg.value != "arena":
+                    raise ParseError("@alloc(...) only accepts 'arena'", arg.line, arg.col)
+                self._advance()
+                self._expect(TokenKind.RPAREN, "')' after @alloc(arena)")
+                is_alloc_arena = True
+            else:
+                break
+        if is_noalloc and is_alloc_arena:
+            raise self._error("@noalloc and @alloc(arena) cannot be combined")
+        return is_nothrow, is_noalloc, is_alloc_arena
+
+    def _parse_must_close_annotation(self) -> tuple[bool, str]:
+        if not self._match(TokenKind.AT_MUST_CLOSE):
+            return False, ""
+        methods: list[str] = []
+        if self._match(TokenKind.LPAREN):
+            if self._check(TokenKind.RPAREN):
+                raise self._error("@must_close(...) requires at least one method name")
+            methods.append(self._expect(TokenKind.IDENT, "method name in @must_close").value)
+            while self._match(TokenKind.COMMA):
+                methods.append(self._expect(TokenKind.IDENT, "method name in @must_close").value)
+            self._expect(TokenKind.RPAREN, "')' after @must_close method list")
+        return True, ",".join(methods)
+
     def _parse_top_level_items(self) -> list:
         """Parse one top-level item; a declaration contributes one node per declarator."""
         tok = self._peek()
@@ -1371,6 +1407,17 @@ class Parser:
             return [self._parse_import_decl()]
 
         self._refuse_field_annotation()
+        must_close, must_close_methods = self._parse_must_close_annotation()
+        if must_close:
+            tok = self._peek()
+            if tok.type == TokenKind.ABSTRACT and self._peek(1).type == TokenKind.CLASS:
+                return [
+                    self._parse_class_decl(is_abstract=True, must_close=True, must_close_methods=must_close_methods)
+                ]
+            if tok.type == TokenKind.CLASS and self._peek(1).type == TokenKind.IDENT:
+                return [self._parse_class_decl(must_close=True, must_close_methods=must_close_methods)]
+            raise self._error("@must_close can only be applied to class declarations")
+
         is_realtime = False
         keep_return = False
         gpu = self._parse_gpu_stage()
@@ -1383,9 +1430,12 @@ class Parser:
         if is_gpu and is_realtime:
             raise self._error("@gpu and @realtime cannot be combined")
         is_ui, ui_blocking, ui_effect = self._parse_ui_annotation()
+        is_nothrow, is_noalloc, is_alloc_arena = self._parse_effect_annotations()
         tok = self._peek()
         if is_gpu and (is_ui or ui_effect):
             raise self._error("@gpu cannot be combined with @ui or @blocking")
+        if is_gpu and (is_nothrow or is_noalloc or is_alloc_arena):
+            raise self._error("@gpu cannot be combined with @nothrow, @noalloc or @alloc")
         if is_realtime and (ui_blocking or ui_effect):
             raise self._error("@realtime cannot be combined with @ui(blocking) or @blocking")
         if tok.type == TokenKind.KEEP:
@@ -1393,7 +1443,16 @@ class Parser:
             self._advance()
             tok = self._peek()
 
-        no_fn_ann = not is_gpu and not is_realtime and not is_ui and not ui_effect and not keep_return
+        no_fn_ann = (
+            not is_gpu
+            and not is_realtime
+            and not is_ui
+            and not ui_effect
+            and not is_nothrow
+            and not is_noalloc
+            and not is_alloc_arena
+            and not keep_return
+        )
         if tok.type == TokenKind.INTERFACE and no_fn_ann:
             return [self._parse_interface_decl()]
         if tok.type == TokenKind.ABSTRACT and no_fn_ann:
@@ -1433,6 +1492,9 @@ class Parser:
                 is_ui=is_ui,
                 ui_blocking=ui_blocking,
                 ui_effect=ui_effect,
+                is_nothrow=is_nothrow,
+                is_noalloc=is_noalloc,
+                is_alloc_arena=is_alloc_arena,
                 keep_return=keep_return,
             )
         raise self._error(f"Unexpected token '{tok.value}' at top level")
@@ -1803,7 +1865,9 @@ class Parser:
             name_col=name_tok.col,
         )
 
-    def _parse_class_decl(self, is_abstract: bool = False) -> ClassDecl:
+    def _parse_class_decl(
+        self, is_abstract: bool = False, must_close: bool = False, must_close_methods: str = ""
+    ) -> ClassDecl:
         if is_abstract:
             self._expect(TokenKind.ABSTRACT)
         tok = self._expect(TokenKind.CLASS)
@@ -1838,6 +1902,8 @@ class Parser:
             parent=parent,
             interfaces=interfaces,
             is_abstract=is_abstract,
+            must_close=must_close,
+            must_close_methods=must_close_methods,
             line=tok.line,
             col=tok.col,
             name_line=name_tok.line,
@@ -1888,8 +1954,11 @@ class Parser:
         if is_gpu and is_realtime:
             raise self._error("@gpu and @realtime cannot be combined")
         is_ui, ui_blocking, ui_effect = self._parse_ui_annotation()
+        is_nothrow, is_noalloc, is_alloc_arena = self._parse_effect_annotations()
         if is_gpu and (is_ui or ui_effect):
             raise self._error("@gpu cannot be combined with @ui or @blocking")
+        if is_gpu and (is_nothrow or is_noalloc or is_alloc_arena):
+            raise self._error("@gpu cannot be combined with @nothrow, @noalloc or @alloc")
         if is_realtime and (ui_blocking or ui_effect):
             raise self._error("@realtime cannot be combined with @ui(blocking) or @blocking")
         keep_return = bool(self._match(TokenKind.KEEP))
@@ -1902,6 +1971,9 @@ class Parser:
                 raise self._error("@realtime cannot be applied to fields or properties")
             if is_ui or ui_effect:
                 raise self._error(f"{'@ui' if is_ui else '@blocking'} cannot be applied to fields or properties")
+            if is_nothrow or is_noalloc or is_alloc_arena:
+                ann = "@nothrow" if is_nothrow else ("@noalloc" if is_noalloc else "@alloc")
+                raise self._error(f"{ann} cannot be applied to fields or properties")
             specifier = self._declarator_specifier(type_expr)
             name_tok, type_expr = self._parse_function_pointer_declarator(type_expr, name=True)
             assert name_tok is not None
@@ -1926,6 +1998,9 @@ class Parser:
                     is_ui=is_ui,
                     ui_blocking=ui_blocking,
                     ui_effect=ui_effect,
+                    is_nothrow=is_nothrow,
+                    is_noalloc=is_noalloc,
+                    is_alloc_arena=is_alloc_arena,
                 )
             ]
 
@@ -1949,6 +2024,9 @@ class Parser:
                     is_ui=is_ui,
                     ui_blocking=ui_blocking,
                     ui_effect=ui_effect,
+                    is_nothrow=is_nothrow,
+                    is_noalloc=is_noalloc,
+                    is_alloc_arena=is_alloc_arena,
                 )
             ]
         if is_override:
@@ -1957,6 +2035,9 @@ class Parser:
             raise self._error("@realtime cannot be applied to fields or properties")
         if is_ui or ui_effect:
             raise self._error(f"{'@ui' if is_ui else '@blocking'} cannot be applied to fields or properties")
+        if is_nothrow or is_noalloc or is_alloc_arena:
+            ann = "@nothrow" if is_nothrow else ("@noalloc" if is_noalloc else "@alloc")
+            raise self._error(f"{ann} cannot be applied to fields or properties")
         specifier = self._declarator_specifier(type_expr)
         self._parse_declarator_array_suffix(type_expr)
         if self._check(TokenKind.LBRACE) and self._is_property_start():
@@ -2011,6 +2092,9 @@ class Parser:
         is_ui: bool = False,
         ui_blocking: bool = False,
         ui_effect: str = "",
+        is_nothrow: bool = False,
+        is_noalloc: bool = False,
+        is_alloc_arena: bool = False,
     ) -> MethodDecl:
         generic_params, generic_value_params = self._parse_generic_param_list()
         self._expect(TokenKind.LPAREN)
@@ -2036,6 +2120,9 @@ class Parser:
             is_ui=is_ui,
             ui_blocking=ui_blocking,
             ui_effect=ui_effect,
+            is_nothrow=is_nothrow,
+            is_noalloc=is_noalloc,
+            is_alloc_arena=is_alloc_arena,
             is_abstract=is_abstract,
             is_override=is_override,
             keep_return=keep_return,
@@ -2213,15 +2300,35 @@ class Parser:
         is_ui: bool = False,
         ui_blocking: bool = False,
         ui_effect: str = "",
+        is_nothrow: bool = False,
+        is_noalloc: bool = False,
+        is_alloc_arena: bool = False,
         keep_return: bool = False,
     ) -> list:
         """Disambiguate function vs variables at top level."""
         start = self._peek()
         is_gpu = gpu is not None
+        has_effect = is_nothrow or is_noalloc or is_alloc_arena
 
         if self._check(TokenKind.VAR):
-            if is_gpu or is_realtime or is_ui or ui_effect:
-                annotation = "@gpu" if is_gpu else ("@realtime" if is_realtime else ("@ui" if is_ui else "@blocking"))
+            if is_gpu or is_realtime or is_ui or ui_effect or has_effect:
+                annotation = (
+                    "@gpu"
+                    if is_gpu
+                    else (
+                        "@realtime"
+                        if is_realtime
+                        else (
+                            "@ui"
+                            if is_ui
+                            else (
+                                "@blocking"
+                                if ui_effect
+                                else ("@nothrow" if is_nothrow else ("@noalloc" if is_noalloc else "@alloc"))
+                            )
+                        )
+                    )
+                )
                 raise self._error(f"{annotation} cannot be applied to variables")
             self._advance()
             name_tok = self._expect(TokenKind.IDENT, "variable name")
@@ -2267,6 +2374,9 @@ class Parser:
                         is_ui=is_ui,
                         ui_blocking=ui_blocking,
                         ui_effect=ui_effect,
+                        is_nothrow=is_nothrow,
+                        is_noalloc=is_noalloc,
+                        is_alloc_arena=is_alloc_arena,
                         keep_return=keep_return,
                         line=start.line,
                         col=start.col,
@@ -2288,6 +2398,9 @@ class Parser:
                     is_ui=is_ui,
                     ui_blocking=ui_blocking,
                     ui_effect=ui_effect,
+                    is_nothrow=is_nothrow,
+                    is_noalloc=is_noalloc,
+                    is_alloc_arena=is_alloc_arena,
                     keep_return=keep_return,
                     line=start.line,
                     col=start.col,
@@ -2295,8 +2408,24 @@ class Parser:
                     name_col=name_tok.col,
                 )
             ]
-        if is_gpu or is_realtime or is_ui or ui_effect:
-            annotation = "@gpu" if is_gpu else ("@realtime" if is_realtime else ("@ui" if is_ui else "@blocking"))
+        if is_gpu or is_realtime or is_ui or ui_effect or has_effect:
+            annotation = (
+                "@gpu"
+                if is_gpu
+                else (
+                    "@realtime"
+                    if is_realtime
+                    else (
+                        "@ui"
+                        if is_ui
+                        else (
+                            "@blocking"
+                            if ui_effect
+                            else ("@nothrow" if is_nothrow else ("@noalloc" if is_noalloc else "@alloc"))
+                        )
+                    )
+                )
+            )
             raise self._error(f"{annotation} cannot be applied to variables")
         declarators = self._parse_declarators(type_expr, name_tok, start, specifier=specifier)
         self._expect(TokenKind.SEMICOLON)

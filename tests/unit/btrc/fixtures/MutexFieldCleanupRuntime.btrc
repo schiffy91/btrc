@@ -95,7 +95,7 @@ class GenericMutexFieldOwner<T> {
 }
 
 class WarmFieldCycleNode {
-	public WarmFieldCycleNode next;
+	public WarmFieldCycleNode? next;
 
 	public WarmFieldCycleNode() { self.next = null; }
 
@@ -103,10 +103,10 @@ class WarmFieldCycleNode {
 }
 
 class MutexSelfOwner {
-	public Mutex<MutexSelfOwner> stored;
+	public Mutex<MutexSelfOwner?> stored;
 
 	public MutexSelfOwner() {
-		self.stored = new Mutex<MutexSelfOwner>(null);
+		self.stored = new Mutex<MutexSelfOwner?>(null);
 		self.stored.set(self);
 		mutexSelfAlive++;
 	}

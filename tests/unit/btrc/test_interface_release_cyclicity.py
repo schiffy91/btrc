@@ -26,7 +26,7 @@ class Counter implements IVisitor {
 }
 int use(IVisitor visitor) { return visitor.visit(); }
 int main() {
-	IVisitor visitor = Counter();
+	IVisitor? visitor = Counter();
 	int first = use(visitor);
 	int second = use(visitor);
 	visitor = null;

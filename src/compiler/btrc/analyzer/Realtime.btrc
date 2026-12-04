@@ -33,6 +33,7 @@ class RealtimeEvent {
 class RealtimeCallable {
 	public string key;
 	public string label;
+	public string owner;
 	public Node declaration;
 	public Node? body;
 	public Map<string, Node> variables;
@@ -51,6 +52,7 @@ class RealtimeCallable {
 	public RealtimeCallable(string key, string label, Node declaration) {
 		self.key = key;
 		self.label = label;
+		self.owner = "";
 		self.declaration = declaration;
 		self.body = null;
 		self.variables = {};
@@ -61,6 +63,33 @@ class RealtimeCallable {
 		self.displacedTypes = [];
 		self.displacedPresent = [];
 		self.scopeMarks = [];
+	}
+
+	public void enterScope(Map<string, Node> sharedGlobals) {
+		self.variables = sharedGlobals;
+		self.openScope();
+		if (self.owner != "") {
+			Node selfType = Node();
+			selfType.kind = NK_TYPE_EXPR;
+			selfType.base = self.owner;
+			self.bindLocal("self", selfType);
+		}
+		int index = 0;
+		while (index < self.declaration.params().length) {
+			Node parameter = self.declaration.params().get(index);
+			self.bindLocal(parameter.name, parameter.type);
+			index = index + 1;
+		}
+		if (self.key.endsWith(":set")) {
+			self.bindLocal("value", self.declaration.type);
+		}
+	}
+
+	public void leaveScope() {
+		while (self.scopeMarks.length > 0) {
+			self.closeScope();
+		}
+		self.variables = {};
 	}
 
 	public void openScope() { self.scopeMarks.push(self.displacedNames.length); }
@@ -276,6 +305,8 @@ class RealtimeAnalyzer {
 		self.installReplays();
 		/* Callables of one declaration are contiguous in `order`; each
 		 * declaration scanned live is journaled for a record when wanted. */
+		Map<string, Node> sharedGlobals = {};
+		sharedGlobals.merge(self.analyzed.globalVarTypes);
 		string owner = "";
 		Node? current = null;
 		ValidationJournal? journal = null;
@@ -291,7 +322,7 @@ class RealtimeAnalyzer {
 					current = declaration;
 					journal = self.beginJournal(declaration);
 				}
-				self.scanCallable(self.callables.get(key));
+				self.scanCallable(self.callables.get(key), sharedGlobals);
 			}
 			index = index + 1;
 		}
@@ -360,29 +391,21 @@ class RealtimeAnalyzer {
 	private void addCallable(string key, string label, Node declaration, Node? body, string owner) {
 		if (!self.analyzed.bodyReached(body)) { return; }
 		RealtimeCallable callable = RealtimeCallable(key, label, declaration);
+		callable.owner = owner;
 		callable.body = body;
 		Node? indexed = self.indexOwner;
 		Node top = indexed == null ? declaration : indexed;
 		self.ownerOfCallable.put(key, top);
 		/* A replayed callable keeps its recorded events and is never scanned,
-		 * so only a callable scanned live needs its variable types. */
+		 * so only a callable scanned live needs its local names. */
 		if (!self.replays.has(AstIdentity.key(top))) {
-			callable.variables.merge(self.analyzed.globalVarTypes);
-			if (owner != "") {
-				Node selfType = Node();
-				selfType.kind = NK_TYPE_EXPR;
-				selfType.base = owner;
-				callable.variables.put("self", selfType);
-			}
 			int index = 0;
 			while (index < declaration.params().length) {
 				Node parameter = declaration.params().get(index);
-				callable.variables.put(parameter.name, parameter.type);
 				callable.localNames.put(parameter.name, true);
 				index = index + 1;
 			}
 			if (key.endsWith(":set")) {
-				callable.variables.put("value", declaration.type);
 				callable.localNames.put("value", true);
 			}
 			self.collectLocals(body, callable);
@@ -400,7 +423,7 @@ class RealtimeAnalyzer {
 		self.collectChildren(node, callable, true);
 	}
 
-	private void scanCallable(RealtimeCallable callable) {
+	private void scanCallable(RealtimeCallable callable, Map<string, Node> sharedGlobals) {
 		Node declaration = callable.declaration;
 		if (declaration.kind == NK_PROPERTY_DECL && self.managedType(declaration.type, {})) {
 			string kind = callable.key.endsWith(":set") ? "setter" : "getter";
@@ -430,9 +453,11 @@ class RealtimeAnalyzer {
 		if (declaration.kind != NK_PROPERTY_DECL && declaration.returnType != null && self.managedType(declaration.returnType, {})) {
 			self.effect(callable, "ARC", "managed return type", declaration.returnType);
 		}
+		callable.enterScope(sharedGlobals);
 		self.jumpRoot = callable.body;
 		self.visit(callable.body, callable);
 		self.jumpRoot = null;
+		callable.leaveScope();
 	}
 
 	private void visit(Node? node, RealtimeCallable callable) {
@@ -1515,9 +1540,11 @@ class UiEffectAnalyzer {
 		if (!self.hasUiRoot()) { return; }
 		self.indexCallables();
 		self.indexDispatchTables();
+		Map<string, Node> sharedGlobals = {};
+		sharedGlobals.merge(self.analyzed.globalVarTypes);
 		int index = 0;
 		while (index < self.order.length) {
-			self.scanCallable(self.callables.get(self.order.get(index)));
+			self.scanCallable(self.callables.get(self.order.get(index)), sharedGlobals);
 			index = index + 1;
 		}
 		Map<string, bool> unsafe = self.unsafeFixedPoint();
@@ -1705,23 +1732,15 @@ class UiEffectAnalyzer {
 	private void addCallable(string key, string label, Node declaration, Node? body, string owner) {
 		if (!self.analyzed.bodyReached(body)) { return; }
 		RealtimeCallable callable = RealtimeCallable(key, label, declaration);
+		callable.owner = owner;
 		callable.body = body;
-		callable.variables.merge(self.analyzed.globalVarTypes);
-		if (owner != "") {
-			Node selfType = Node();
-			selfType.kind = NK_TYPE_EXPR;
-			selfType.base = owner;
-			callable.variables.put("self", selfType);
-		}
 		int index = 0;
 		while (index < declaration.params().length) {
 			Node parameter = declaration.params().get(index);
-			callable.variables.put(parameter.name, parameter.type);
 			callable.localNames.put(parameter.name, true);
 			index = index + 1;
 		}
 		if (key.endsWith(":set")) {
-			callable.variables.put("value", declaration.type);
 			callable.localNames.put("value", true);
 		}
 		self.collectLocals(body, callable);
@@ -1796,7 +1815,7 @@ class UiEffectAnalyzer {
 		}
 	}
 
-	private void scanCallable(RealtimeCallable callable) {
+	private void scanCallable(RealtimeCallable callable, Map<string, Node> sharedGlobals) {
 		Node declaration = callable.declaration;
 		if (declaration.uiBlocking) { return; }
 		if (!declaration.uiEffect.isEmpty()) {
@@ -1810,7 +1829,9 @@ class UiEffectAnalyzer {
 		} else {
 			self.currentOwner = "";
 		}
+		callable.enterScope(sharedGlobals);
 		self.visit(callable.body, callable);
+		callable.leaveScope();
 		self.currentOwner = "";
 	}
 
@@ -2269,5 +2290,1606 @@ class UiEffectAnalyzer {
 			index = index + 1;
 		}
 		FeDiagnosticSources.fail(f"@ui callable '{root.label}' reaches forbidden {witness.category} operation '{witness.operation}' via {path}", witness.line, witness.col);
+	}
+}
+
+class MustCloseSlot {
+	public string className;
+	public int line;
+	public int col;
+
+	public MustCloseSlot(string className, int line, int col) {
+		self.className = className;
+		self.line = line;
+		self.col = col;
+	}
+}
+
+/* Enforces `@nothrow`, `@noalloc`, `@alloc(arena)`, and `@must_close` in the
+ * self-hosted compiler with diagnostic parity against Python's
+ * VerifiabilityAnalyzer. */
+class VerifiabilityAnalyzer {
+	private Node program;
+	private Analyzed analyzed;
+	private ExpressionTypeResolver expressionTypes;
+	private Map<string, RealtimeCallable> callables = {};
+	private Vector<string> order = [];
+	private Map<string, string> declarationKeys = {};
+	private Map<string, string> propertyKeys = {};
+	private Map<string, Vector<string>> interfaceImplementors = {};
+	private Map<string, Vector<string>> overrideImplementors = {};
+	private Map<string, bool> nothrowRoots = {};
+	private Map<string, bool> noallocRoots = {};
+	private Map<string, bool> allocArenaRoots = {};
+	private Map<string, Map<string, bool>> mustCloseClasses = {};
+	private Map<string, bool> consumingParams = {};
+	private Map<string, bool> borrowingReturns = {};
+	private string currentOwner = "";
+
+	public VerifiabilityAnalyzer(Node program, Analyzed analyzed, ExpressionTypeResolver expressionTypes) {
+		self.program = program;
+		self.analyzed = analyzed;
+		self.expressionTypes = expressionTypes;
+	}
+
+	private class bool isHeapCall(string name) { return name == "malloc" || name == "calloc" || name == "realloc" || name == "aligned_alloc" || name == "strdup" || name == "strndup"; }
+
+	private class bool isStringAllocMethod(string name) { return name == "substring" || name == "concat" || name == "split" || name == "join" || name == "replace" || name == "trim" || name == "toUpper" || name == "toLower" || name == "repeat" || name == "padStart" || name == "padEnd"; }
+
+	private class bool isCollectionAllocType(string name) { return name == "Vector" || name == "Array" || name == "List" || name == "Map" || name == "Set" || name == "Bytes" || name == "StringBuilder"; }
+
+	private class bool isCollectionAllocMethod(string name) { return name == "push" || name == "append" || name == "appendBytes" || name == "insert" || name == "put" || name == "add" || name == "reserve" || name == "resize" || name == "clone" || name == "copy" || name == "concat" || name == "toString" || name == "fromString" || name == "slice"; }
+
+	private class bool isArenaExemptType(string name) { return name == "Arena" || name == "BufferPool" || name == "SlabPool" || name == "ObjectPool"; }
+
+	private class bool isStorageMethod(string name) { return name == "push" || name == "put" || name == "add" || name == "set" || name == "insert" || name == "append"; }
+
+	private class Map<string, bool> defaultCloseMethods() {
+		Map<string, bool> m = {};
+		m.put("close", true);
+		m.put("submit", true);
+		m.put("release", true);
+		m.put("cancel", true);
+		m.put("destroy", true);
+		m.put("restore", true);
+		m.put("finish", true);
+		return m;
+	}
+
+	public void validate() {
+		self.collectMustCloseClasses();
+		bool hasNt = false;
+		bool hasNa = false;
+		bool hasAa = false;
+		self.hasEffectRoots(&hasNt, &hasNa, &hasAa);
+		if (!hasNt && !hasNa && !hasAa && self.mustCloseClasses.length == 0) { return; }
+		self.indexCallables();
+		self.indexDispatchTables();
+		Map<string, Node> sharedGlobals = {};
+		sharedGlobals.merge(self.analyzed.globalVarTypes);
+		if (hasNt) { self.checkNothrow(sharedGlobals); }
+		if (hasNa) { self.checkAlloc(false, sharedGlobals); }
+		if (hasAa) { self.checkAlloc(true, sharedGlobals); }
+		if (self.mustCloseClasses.length > 0) { self.checkMustClose(sharedGlobals); }
+	}
+
+	private void collectMustCloseClasses() {
+		int index = 0;
+		while (index < self.program.declarations().length) {
+			Node decl = self.program.declarations().get(index);
+			if (decl.kind == NK_CLASS_DECL && decl.mustClose) {
+				if (decl.mustCloseMethods.isEmpty()) {
+					self.mustCloseClasses.put(decl.name, VerifiabilityAnalyzer.defaultCloseMethods());
+				} else {
+					Map<string, bool> methods = {};
+					Vector<string> parts = Strings.split(decl.mustCloseMethods, ",");
+					int p = 0;
+					while (p < parts.length) {
+						string item = parts.get(p).trim();
+						if (!item.isEmpty()) { methods.put(item, true); }
+						p = p + 1;
+					}
+					self.mustCloseClasses.put(decl.name, methods);
+				}
+			}
+			index = index + 1;
+		}
+	}
+
+	private void hasEffectRoots(bool* outNt, bool* outNa, bool* outAa) {
+		int index = 0;
+		while (index < self.program.declarations().length) {
+			Node decl = self.program.declarations().get(index);
+			if (decl.kind == NK_FUNCTION_DECL) {
+				if (self.analyzed.bodyReached(decl.bodyNode)) {
+					if (decl.isNothrow) { *outNt = true; }
+					if (decl.isNoalloc) { *outNa = true; }
+					if (decl.isAllocArena) { *outAa = true; }
+				}
+			} else if (decl.kind == NK_CLASS_DECL) {
+				int m = 0;
+				while (m < decl.members().length) {
+					Node item = decl.members().get(m);
+					if (item.kind == NK_METHOD_DECL && self.analyzed.bodyReached(item.bodyNode)) {
+						if (item.isNothrow) { *outNt = true; }
+						if (item.isNoalloc) { *outNa = true; }
+						if (item.isAllocArena) { *outAa = true; }
+					}
+					m = m + 1;
+				}
+			}
+			index = index + 1;
+		}
+	}
+
+	private void indexCallables() {
+		int index = 0;
+		while (index < self.program.declarations().length) {
+			Node decl = self.program.declarations().get(index);
+			if (decl.kind == NK_FUNCTION_DECL) {
+				string key = "function:" + decl.name;
+				self.addCallable(key, decl.name, decl, decl.bodyNode, "");
+				if (self.callables.has(key)) {
+					if (decl.isNothrow) { self.nothrowRoots.put(key, true); }
+					if (decl.isNoalloc) { self.noallocRoots.put(key, true); }
+					if (decl.isAllocArena) { self.allocArenaRoots.put(key, true); }
+				}
+			} else if (decl.kind == NK_CLASS_DECL) {
+				int m = 0;
+				while (m < decl.members().length) {
+					Node item = decl.members().get(m);
+					if (item.kind == NK_METHOD_DECL) {
+						string label = decl.name + "." + item.name;
+						string key = "method:" + label;
+						self.addCallable(key, label, item, item.bodyNode, decl.name);
+						if (self.callables.has(key)) {
+							if (item.isNothrow) { self.nothrowRoots.put(key, true); }
+							if (item.isNoalloc) { self.noallocRoots.put(key, true); }
+							if (item.isAllocArena) { self.allocArenaRoots.put(key, true); }
+						}
+					} else if (item.kind == NK_PROPERTY_DECL) {
+						if (item.hasGetter && self.analyzed.bodyReached(item.getterBody)) {
+							string gkey = "property:" + decl.name + "." + item.name + ":get";
+							self.propertyKeys.put(AstIdentity.key(item) + ":get", gkey);
+							self.addCallable(gkey, decl.name + "." + item.name + ".get", item, item.getterBody, decl.name);
+						}
+						if (item.hasSetter && self.analyzed.bodyReached(item.setterBody)) {
+							string skey = "property:" + decl.name + "." + item.name + ":set";
+							self.propertyKeys.put(AstIdentity.key(item) + ":set", skey);
+							self.addCallable(skey, decl.name + "." + item.name + ".set", item, item.setterBody, decl.name);
+						}
+					}
+					m = m + 1;
+				}
+			}
+			index = index + 1;
+		}
+	}
+
+	private void addCallable(string key, string label, Node declaration, Node? body, string owner) {
+		if (!self.analyzed.bodyReached(body)) { return; }
+		RealtimeCallable callable = RealtimeCallable(key, label, declaration);
+		callable.owner = owner;
+		callable.body = body;
+		int i = 0;
+		while (i < declaration.params().length) {
+			Node p = declaration.params().get(i);
+			callable.localNames.put(p.name, true);
+			i = i + 1;
+		}
+		if (key.endsWith(":set")) {
+			callable.localNames.put("value", true);
+		}
+		self.callables.put(key, callable);
+		self.order.push(key);
+		self.declarationKeys.put(AstIdentity.key(declaration), key);
+	}
+
+	private Vector<string> classInterfaces(string className) {
+		Vector<string> result = [];
+		Map<string, bool> seenClasses = {};
+		Map<string, bool> seenIfaces = {};
+		string cur = className;
+		while (!cur.isEmpty() && !seenClasses.has(cur) && self.analyzed.classTable.has(cur)) {
+			seenClasses.put(cur, true);
+			Node decl = self.analyzed.classTable.get(cur);
+			int i = 0;
+			while (i < decl.interfaces().length) {
+				Vector<string> stack = [decl.interfaces().get(i)];
+				while (stack.length > 0) {
+					string iname = stack.pop();
+					if (iname.isEmpty() || seenIfaces.has(iname)) { continue; }
+					seenIfaces.put(iname, true);
+					result.push(iname);
+					if (self.analyzed.interfaceTable.has(iname)) {
+						string iparent = self.analyzed.interfaceTable.get(iname).parent ?? "";
+						if (!iparent.isEmpty()) { stack.push(iparent); }
+					}
+				}
+				i = i + 1;
+			}
+			cur = decl.parent ?? "";
+		}
+		return result;
+	}
+
+	private void indexDispatchTables() {
+		int index = 0;
+		while (index < self.program.declarations().length) {
+			Node decl = self.program.declarations().get(index);
+			if (decl.kind != NK_CLASS_DECL || decl.isAbstract) {
+				index = index + 1;
+				continue;
+			}
+			string className = decl.name;
+			Vector<string> ifaces = self.classInterfaces(className);
+			int i = 0;
+			while (i < ifaces.length) {
+				string iface = ifaces.get(i);
+				Map<string, bool> seenIfaces = {};
+				string curIface = iface;
+				while (!curIface.isEmpty() && !seenIfaces.has(curIface) && self.analyzed.interfaceTable.has(curIface)) {
+					seenIfaces.put(curIface, true);
+					Node idecl = self.analyzed.interfaceTable.get(curIface);
+					int m = 0;
+					while (m < idecl.methods().length) {
+						string mname = idecl.methods().get(m).name;
+						Node? impl = self.analyzed.classMethod(className, mname);
+						if (impl != null) {
+							string dkey = AstIdentity.key(impl);
+							if (self.declarationKeys.has(dkey)) {
+								string target = self.declarationKeys.get(dkey);
+								string mapKey = iface + "." + mname;
+								if (!self.interfaceImplementors.has(mapKey)) { self.interfaceImplementors.put(mapKey, []); }
+								self.interfaceImplementors.get(mapKey).push(target);
+							}
+						}
+						m = m + 1;
+					}
+					curIface = idecl.parent ?? "";
+				}
+				i = i + 1;
+			}
+			Map<string, bool> seenParents = {};
+			seenParents.put(className, true);
+			string curParent = decl.parent ?? "";
+			while (!curParent.isEmpty() && !seenParents.has(curParent) && self.analyzed.classTable.has(curParent)) {
+				seenParents.put(curParent, true);
+				Node pdecl = self.analyzed.classTable.get(curParent);
+				int pm = 0;
+				while (pm < pdecl.members().length) {
+					Node pitem = pdecl.members().get(pm);
+					if (pitem.kind == NK_METHOD_DECL && !pitem.isConstructor && pitem.access != "class") {
+						Node? impl = self.analyzed.classMethod(className, pitem.name);
+						if (impl != null) {
+							string implKey = AstIdentity.key(impl);
+							string pKey = AstIdentity.key(pitem);
+							if (self.declarationKeys.has(implKey) && implKey != pKey) {
+								string mapKey = curParent + "." + pitem.name;
+								if (!self.overrideImplementors.has(mapKey)) { self.overrideImplementors.put(mapKey, []); }
+								self.overrideImplementors.get(mapKey).push(self.declarationKeys.get(implKey));
+							}
+						}
+					}
+					pm = pm + 1;
+				}
+				curParent = pdecl.parent ?? "";
+			}
+			index = index + 1;
+		}
+	}
+
+	private void resetEvents() {
+		int i = 0;
+		while (i < self.order.length) {
+			RealtimeCallable c = self.callables.get(self.order.get(i));
+			c.events = [];
+			c.settled = false;
+			i = i + 1;
+		}
+	}
+
+	private string ownerOf(RealtimeCallable c) {
+		int dot = c.label.indexOf(".");
+		return dot > 0 ? c.label.substring(0, dot) : "";
+	}
+
+	private void addEdge(RealtimeCallable c, string target, Node node) {
+		if (c.settled) { return; }
+		RealtimeEvent ev = RealtimeEvent();
+		ev.target = target;
+		ev.line = node.line;
+		ev.col = node.col;
+		c.events.push(ev);
+	}
+
+	private void addEffect(RealtimeCallable c, string category, string operation, Node node) {
+		if (c.settled) { return; }
+		c.settled = true;
+		RealtimeEvent ev = RealtimeEvent();
+		ev.isEffect = true;
+		ev.category = category;
+		ev.operation = operation;
+		ev.line = node.line;
+		ev.col = node.col;
+		c.events.push(ev);
+	}
+
+	private void resolveCallEdges(RealtimeCallable c, Node call, bool arenaAllowed) {
+		Node callee = call.callee;
+		if (callee.kind == NK_IDENTIFIER) {
+			string name = callee.name;
+			if (self.analyzed.funcTable.has(name)) {
+				string dkey = AstIdentity.key(self.analyzed.funcTable.get(name));
+				if (self.declarationKeys.has(dkey)) { self.addEdge(c, self.declarationKeys.get(dkey), call); }
+				return;
+			}
+			if (self.analyzed.classTable.has(name)) {
+				string ctorKey = "method:" + name + "." + name;
+				if (self.callables.has(ctorKey)) { self.addEdge(c, ctorKey, call); }
+				return;
+			}
+			return;
+		}
+		if (callee.kind == NK_FIELD_ACCESS_EXPR) {
+			if (callee.obj.kind == NK_SUPER_EXPR) {
+				if (!self.currentOwner.isEmpty() && self.analyzed.classTable.has(self.currentOwner)) {
+					string parentName = self.analyzed.classTable.get(self.currentOwner).parent ?? "";
+					if (!parentName.isEmpty()) {
+						Node? decl = self.analyzed.classMethod(parentName, callee.field);
+						if (decl != null) {
+							string dkey = AstIdentity.key(decl);
+							if (self.declarationKeys.has(dkey)) { self.addEdge(c, self.declarationKeys.get(dkey), call); }
+						}
+					}
+				}
+				return;
+			}
+			if (callee.obj.kind == NK_IDENTIFIER && self.analyzed.classTable.has(callee.obj.name)) {
+				string owner = callee.obj.name;
+				if (arenaAllowed && VerifiabilityAnalyzer.isArenaExemptType(owner)) { return; }
+				Node? decl = self.analyzed.classMethod(owner, callee.field);
+				if (decl != null) {
+					string dkey = AstIdentity.key(decl);
+					if (self.declarationKeys.has(dkey)) { self.addEdge(c, self.declarationKeys.get(dkey), call); }
+				}
+				return;
+			}
+			Node? receiver = self.expressionTypes.infer(callee.obj, c.variables);
+			if (receiver == null) { return; }
+			if (arenaAllowed && VerifiabilityAnalyzer.isArenaExemptType(receiver.base)) { return; }
+			if (self.analyzed.interfaceTable.has(receiver.base)) {
+				string ikey = receiver.base + "." + callee.field;
+				if (self.interfaceImplementors.has(ikey)) {
+					Vector<string> impls = self.interfaceImplementors.get(ikey);
+					int idx = 0;
+					while (idx < impls.length) {
+						self.addEdge(c, impls.get(idx), call);
+						idx = idx + 1;
+					}
+				}
+				return;
+			}
+			if (self.analyzed.classTable.has(receiver.base)) {
+				Node? decl = self.analyzed.classMethod(receiver.base, callee.field);
+				if (decl != null) {
+					string dkey = AstIdentity.key(decl);
+					if (self.declarationKeys.has(dkey)) { self.addEdge(c, self.declarationKeys.get(dkey), call); }
+				}
+				string okey = receiver.base + "." + callee.field;
+				if (self.overrideImplementors.has(okey)) {
+					Vector<string> ovs = self.overrideImplementors.get(okey);
+					int idx = 0;
+					while (idx < ovs.length) {
+						self.addEdge(c, ovs.get(idx), call);
+						idx = idx + 1;
+					}
+				}
+			}
+		}
+	}
+
+	private void resolvePropertyEdge(RealtimeCallable c, Node access, string kind) {
+		string owner = "";
+		if (access.obj.kind == NK_IDENTIFIER && self.analyzed.classTable.has(access.obj.name)) {
+			owner = access.obj.name;
+		} else {
+			Node? recv = self.expressionTypes.infer(access.obj, c.variables);
+			if (recv != null && self.analyzed.classTable.has(recv.base)) { owner = recv.base; }
+		}
+		if (owner.isEmpty()) { return; }
+		Node? prop = self.analyzed.classMember(owner, access.field);
+		if (prop == null || prop.kind != NK_PROPERTY_DECL) { return; }
+		string pkey = AstIdentity.key(prop) + ":" + kind;
+		if (self.propertyKeys.has(pkey)) { self.addEdge(c, self.propertyKeys.get(pkey), access); }
+	}
+
+	private Map<string, bool> unsafeFixedPoint() {
+		Map<string, bool> unsafe = {};
+		int index = 0;
+		while (index < self.order.length) {
+			string key = self.order.get(index);
+			Vector<RealtimeEvent> events = self.callables.get(key).events;
+			int e = 0;
+			while (e < events.length) {
+				if (events.get(e).isEffect) { unsafe.put(key, true); }
+				e = e + 1;
+			}
+			index = index + 1;
+		}
+		bool changed = true;
+		while (changed) {
+			changed = false;
+			index = 0;
+			while (index < self.order.length) {
+				string key = self.order.get(index);
+				if (!unsafe.has(key)) {
+					Vector<RealtimeEvent> events = self.callables.get(key).events;
+					int e = 0;
+					while (e < events.length) {
+						RealtimeEvent ev = events.get(e);
+						if (!ev.isEffect && unsafe.has(ev.target)) {
+							unsafe.put(key, true);
+							changed = true;
+						}
+						e = e + 1;
+					}
+				}
+				index = index + 1;
+			}
+		}
+		return unsafe;
+	}
+
+	private RealtimeWitness? firstWitness(string key, Map<string, bool> unsafe, Map<string, bool> visiting) {
+		if (visiting.has(key)) { return null; }
+		Map<string, bool> nextVisiting = {};
+		Vector<string> visited = visiting.keys();
+		int v = 0;
+		while (v < visited.length) {
+			nextVisiting.put(visited.get(v), true);
+			v = v + 1;
+		}
+		nextVisiting.put(key, true);
+		Vector<RealtimeEvent> events = self.callables.get(key).events;
+		int e = 0;
+		while (e < events.length) {
+			RealtimeEvent ev = events.get(e);
+			if (ev.isEffect) {
+				RealtimeWitness w = RealtimeWitness();
+				w.category = ev.category;
+				w.operation = ev.operation;
+				w.line = ev.line;
+				w.col = ev.col;
+				return w;
+			}
+			if (unsafe.has(ev.target) && !nextVisiting.has(ev.target)) {
+				RealtimeWitness? downstream = self.firstWitness(ev.target, unsafe, nextVisiting);
+				if (downstream != null) {
+					RealtimeWitness w = RealtimeWitness();
+					w.category = downstream.category;
+					w.operation = downstream.operation;
+					w.line = downstream.line;
+					w.col = downstream.col;
+					w.path.push(self.callables.get(ev.target).label);
+					int p = 0;
+					while (p < downstream.path.length) {
+						w.path.push(downstream.path.get(p));
+						p = p + 1;
+					}
+					return w;
+				}
+			}
+			e = e + 1;
+		}
+		return null;
+	}
+
+	private string witnessPath(RealtimeCallable root, RealtimeWitness witness) {
+		string path = root.label;
+		int i = 0;
+		while (i < witness.path.length) {
+			path = path + " -> " + witness.path.get(i);
+			i = i + 1;
+		}
+		return path;
+	}
+
+	private void checkNothrow(Map<string, Node> sharedGlobals) {
+		self.resetEvents();
+		int i = 0;
+		while (i < self.order.length) {
+			RealtimeCallable c = self.callables.get(self.order.get(i));
+			if (c.body != null) {
+				self.currentOwner = self.ownerOf(c);
+				c.enterScope(sharedGlobals);
+				self.scanNothrowNode(c, c.body, 0);
+				c.leaveScope();
+				self.currentOwner = "";
+			}
+			i = i + 1;
+		}
+		Map<string, bool> unsafe = self.unsafeFixedPoint();
+		i = 0;
+		while (i < self.order.length) {
+			string key = self.order.get(i);
+			if (self.nothrowRoots.has(key) && unsafe.has(key)) {
+				RealtimeCallable root = self.callables.get(key);
+				Map<string, bool> visiting = {};
+				RealtimeWitness? witness = self.firstWitness(key, unsafe, visiting);
+				if (witness != null) {
+					string path = self.witnessPath(root, witness);
+					FeDiagnosticSources.fail(f"@nothrow callable '{root.label}' reaches forbidden throw operation '{witness.operation}' via {path}", witness.line, witness.col);
+				}
+			}
+			i = i + 1;
+		}
+	}
+
+	private void scanNothrowNode(RealtimeCallable c, Node? node, int catchDepth) {
+		if (node == null || c.settled || node.kind == NK_TYPE_EXPR || node.kind == NK_LAMBDA_EXPR) { return; }
+		if (node.kind == NK_BLOCK) {
+			c.openScope();
+			int i = 0;
+			while (i < node.statements().length) {
+				self.scanNothrowNode(c, node.statements().get(i), catchDepth);
+				i = i + 1;
+			}
+			c.closeScope();
+			return;
+		}
+		if (node.kind == NK_THROW_STMT) {
+			self.scanNothrowNode(c, node.expr, catchDepth);
+			if (catchDepth == 0) { self.addEffect(c, "throw", "throw statement", node); }
+			return;
+		}
+		if (node.kind == NK_TRY_CATCH_STMT) {
+			bool hasCatch = node.catchBlock != null;
+			self.scanNothrowNode(c, node.tryBlock, catchDepth + (hasCatch ? 1 : 0));
+			if (node.catchBlock != null) {
+				c.openScope();
+				c.bindLocal(node.catchVar, node.catchType);
+				self.scanNothrowNode(c, node.catchBlock, catchDepth);
+				c.closeScope();
+			}
+			if (node.finallyBlock != null) { self.scanNothrowNode(c, node.finallyBlock, catchDepth); }
+			return;
+		}
+		if (node.kind == NK_VAR_DECL_STMT) {
+			self.scanNothrowNode(c, node.initializer, catchDepth);
+			Node? dt = node.type;
+			if (dt == null && node.initializer != null) { dt = self.expressionTypes.infer(node.initializer, c.variables); }
+			c.bindLocal(node.name, dt);
+			return;
+		}
+		if (node.kind == NK_CALL_EXPR) {
+			if (node.callee.kind == NK_FIELD_ACCESS_EXPR) { self.scanNothrowNode(c, node.callee.obj, catchDepth); }
+			else if (node.callee.kind != NK_IDENTIFIER) { self.scanNothrowNode(c, node.callee, catchDepth); }
+			int a = 0;
+			while (a < node.args().length) {
+				self.scanNothrowNode(c, node.args().get(a), catchDepth);
+				a = a + 1;
+			}
+			if (catchDepth == 0) { self.resolveCallEdges(c, node, false); }
+			return;
+		}
+		if (node.kind == NK_NEW_EXPR) {
+			int a = 0;
+			while (a < node.args().length) {
+				self.scanNothrowNode(c, node.args().get(a), catchDepth);
+				a = a + 1;
+			}
+			if (catchDepth == 0 && node.type != null) {
+				string ctorKey = "method:" + node.type.base + "." + node.type.base;
+				if (self.callables.has(ctorKey)) { self.addEdge(c, ctorKey, node); }
+			}
+			return;
+		}
+		if (node.kind == NK_ASSIGN_EXPR) {
+			if (node.target.kind == NK_FIELD_ACCESS_EXPR) {
+				self.scanNothrowNode(c, node.target.obj, catchDepth);
+				if (catchDepth == 0) { self.resolvePropertyEdge(c, node.target, "set"); }
+			} else {
+				self.scanNothrowNode(c, node.target, catchDepth);
+			}
+			self.scanNothrowNode(c, node.valueNode, catchDepth);
+			return;
+		}
+		if (node.kind == NK_FIELD_ACCESS_EXPR) {
+			self.scanNothrowNode(c, node.obj, catchDepth);
+			if (catchDepth == 0) { self.resolvePropertyEdge(c, node, "get"); }
+			return;
+		}
+		if (node.kind == NK_IF_STMT) {
+			self.scanNothrowNode(c, node.condition, catchDepth);
+			self.scanNothrowNode(c, node.thenBlock, catchDepth);
+			self.scanNothrowNode(c, node.elseBlock, catchDepth);
+			return;
+		}
+		if (node.kind == NK_ELSE_BLOCK) { self.scanNothrowNode(c, node.bodyNode, catchDepth); return; }
+		if (node.kind == NK_ELSE_IF) { self.scanNothrowNode(c, node.ifStmt, catchDepth); return; }
+		if (node.kind == NK_WHILE_STMT || node.kind == NK_DO_WHILE_STMT) {
+			self.scanNothrowNode(c, node.condition, catchDepth);
+			self.scanNothrowNode(c, node.bodyNode, catchDepth);
+			return;
+		}
+		if (node.kind == NK_FOR_IN_STMT || node.kind == NK_PARALLEL_FOR_STMT) {
+			self.scanNothrowNode(c, node.iterable, catchDepth);
+			c.openScope();
+			c.bindLocal(node.varName, null);
+			self.scanNothrowNode(c, node.bodyNode, catchDepth);
+			c.closeScope();
+			return;
+		}
+		if (node.kind == NK_C_FOR_STMT) {
+			c.openScope();
+			self.scanNothrowNode(c, node.init, catchDepth);
+			self.scanNothrowNode(c, node.condition, catchDepth);
+			self.scanNothrowNode(c, node.update, catchDepth);
+			self.scanNothrowNode(c, node.bodyNode, catchDepth);
+			c.closeScope();
+			return;
+		}
+		if (node.kind == NK_FOR_INIT_VAR) {
+			int d = 0;
+			while (d < node.declarations().length) { self.scanNothrowNode(c, node.declarations().get(d), catchDepth); d = d + 1; }
+			return;
+		}
+		if (node.kind == NK_FOR_INIT_EXPR) { self.scanNothrowNode(c, node.expression, catchDepth); return; }
+		if (node.kind == NK_SWITCH_STMT) {
+			self.scanNothrowNode(c, node.valueNode, catchDepth);
+			int ci = 0;
+			while (ci < node.cases().length) {
+				Node cs = node.cases().get(ci);
+				self.scanNothrowNode(c, cs.valueNode, catchDepth);
+				int si = 0;
+				while (si < cs.bodyNodeList().length) { self.scanNothrowNode(c, cs.bodyNodeList().get(si), catchDepth); si = si + 1; }
+				ci = ci + 1;
+			}
+			return;
+		}
+		self.scanNothrowNode(c, node.valueNode, catchDepth);
+		self.scanNothrowNode(c, node.expr, catchDepth);
+		self.scanNothrowNode(c, node.left, catchDepth);
+		self.scanNothrowNode(c, node.right, catchDepth);
+		self.scanNothrowNode(c, node.operand, catchDepth);
+		self.scanNothrowNode(c, node.obj, catchDepth);
+		self.scanNothrowNode(c, node.index, catchDepth);
+		self.scanNothrowNode(c, node.condition, catchDepth);
+		self.scanNothrowNode(c, node.trueExpr, catchDepth);
+		self.scanNothrowNode(c, node.falseExpr, catchDepth);
+		int e = 0;
+		while (e < node.elements().length) { self.scanNothrowNode(c, node.elements().get(e), catchDepth); e = e + 1; }
+		int m = 0;
+		while (m < node.entries().length) {
+			Node ent = node.entries().get(m);
+			self.scanNothrowNode(c, ent.key, catchDepth);
+			self.scanNothrowNode(c, ent.valueNode, catchDepth);
+			m = m + 1;
+		}
+		int p = 0;
+		while (p < node.parts().length) {
+			Node part = node.parts().get(p);
+			if (part.kind == NK_F_STRING_EXPR) { self.scanNothrowNode(c, part.expression, catchDepth); }
+			p = p + 1;
+		}
+	}
+
+	private void checkAlloc(bool arenaAllowed, Map<string, Node> sharedGlobals) {
+		self.resetEvents();
+		Map<string, bool> roots = arenaAllowed ? self.allocArenaRoots : self.noallocRoots;
+		int i = 0;
+		while (i < self.order.length) {
+			RealtimeCallable c = self.callables.get(self.order.get(i));
+			if (c.body != null) {
+				self.currentOwner = self.ownerOf(c);
+				if (!(arenaAllowed && VerifiabilityAnalyzer.isArenaExemptType(self.currentOwner))) {
+					c.enterScope(sharedGlobals);
+					self.scanAllocNode(c, c.body, arenaAllowed);
+					c.leaveScope();
+				}
+				self.currentOwner = "";
+			}
+			i = i + 1;
+		}
+		Map<string, bool> unsafe = self.unsafeFixedPoint();
+		string prefix = arenaAllowed ? "@alloc(arena)" : "@noalloc";
+		string kindWord = arenaAllowed ? "heap allocation" : "allocation";
+		i = 0;
+		while (i < self.order.length) {
+			string key = self.order.get(i);
+			if (roots.has(key) && unsafe.has(key)) {
+				RealtimeCallable root = self.callables.get(key);
+				Map<string, bool> visiting = {};
+				RealtimeWitness? witness = self.firstWitness(key, unsafe, visiting);
+				if (witness != null) {
+					string path = self.witnessPath(root, witness);
+					FeDiagnosticSources.fail(f"{prefix} callable '{root.label}' reaches forbidden {kindWord} '{witness.operation}' via {path}", witness.line, witness.col);
+				}
+			}
+			i = i + 1;
+		}
+	}
+
+	private void scanAllocNode(RealtimeCallable c, Node? node, bool arenaAllowed) {
+		if (node == null || c.settled || node.kind == NK_TYPE_EXPR || node.kind == NK_LAMBDA_EXPR) { return; }
+		if (node.kind == NK_BLOCK) {
+			c.openScope();
+			int i = 0;
+			while (i < node.statements().length) {
+				self.scanAllocNode(c, node.statements().get(i), arenaAllowed);
+				i = i + 1;
+			}
+			c.closeScope();
+			return;
+		}
+		if (node.kind == NK_NEW_EXPR) {
+			string base = node.type != null ? node.type.base : "object";
+			self.addEffect(c, "allocation", "new " + base, node);
+			return;
+		}
+		if (node.kind == NK_LIST_LITERAL || node.kind == NK_MAP_LITERAL) {
+			self.addEffect(c, "allocation", "collection literal", node);
+			return;
+		}
+		if (node.kind == NK_F_STRING_LITERAL) {
+			self.addEffect(c, "allocation", "string interpolation", node);
+			return;
+		}
+		if (node.kind == NK_BINARY_EXPR && node.op == "+") {
+			Node? lt = self.expressionTypes.infer(node.left, c.variables);
+			Node? rt = self.expressionTypes.infer(node.right, c.variables);
+			if ((lt != null && lt.base == "string") || (rt != null && rt.base == "string")) {
+				self.addEffect(c, "allocation", "string concatenation", node);
+				return;
+			}
+		}
+		if (node.kind == NK_VAR_DECL_STMT) {
+			self.scanAllocNode(c, node.initializer, arenaAllowed);
+			Node? dt = node.type;
+			if (dt == null && node.initializer != null) { dt = self.expressionTypes.infer(node.initializer, c.variables); }
+			c.bindLocal(node.name, dt);
+			return;
+		}
+		if (node.kind == NK_CALL_EXPR) {
+			if (node.callee.kind == NK_IDENTIFIER) {
+				string name = node.callee.name;
+				if (VerifiabilityAnalyzer.isHeapCall(name)) {
+					self.addEffect(c, "allocation", f"heap call '{name}()'", node);
+					return;
+				}
+				if (self.analyzed.classTable.has(name)) {
+					self.addEffect(c, "allocation", f"object allocation '{name}()'", node);
+					return;
+				}
+				int a = 0;
+				while (a < node.args().length) { self.scanAllocNode(c, node.args().get(a), arenaAllowed); a = a + 1; }
+				self.resolveCallEdges(c, node, arenaAllowed);
+				return;
+			}
+			if (node.callee.kind == NK_FIELD_ACCESS_EXPR) {
+				self.scanAllocNode(c, node.callee.obj, arenaAllowed);
+				int a = 0;
+				while (a < node.args().length) { self.scanAllocNode(c, node.args().get(a), arenaAllowed); a = a + 1; }
+				Node? receiver = self.expressionTypes.infer(node.callee.obj, c.variables);
+				if (receiver != null) {
+					if (arenaAllowed && VerifiabilityAnalyzer.isArenaExemptType(receiver.base)) { return; }
+					if (receiver.base == "string" && VerifiabilityAnalyzer.isStringAllocMethod(node.callee.field)) {
+						self.addEffect(c, "allocation", f"string.{node.callee.field}()", node);
+						return;
+					}
+					if (VerifiabilityAnalyzer.isCollectionAllocType(receiver.base) && VerifiabilityAnalyzer.isCollectionAllocMethod(node.callee.field)) {
+						self.addEffect(c, "allocation", f"{receiver.base}.{node.callee.field}()", node);
+						return;
+					}
+				}
+				self.resolveCallEdges(c, node, arenaAllowed);
+				return;
+			}
+			self.scanAllocNode(c, node.callee, arenaAllowed);
+			int a = 0;
+			while (a < node.args().length) { self.scanAllocNode(c, node.args().get(a), arenaAllowed); a = a + 1; }
+			return;
+		}
+		if (node.kind == NK_ASSIGN_EXPR) {
+			if (node.target.kind == NK_FIELD_ACCESS_EXPR) {
+				self.scanAllocNode(c, node.target.obj, arenaAllowed);
+				self.resolvePropertyEdge(c, node.target, "set");
+			} else {
+				self.scanAllocNode(c, node.target, arenaAllowed);
+			}
+			self.scanAllocNode(c, node.valueNode, arenaAllowed);
+			return;
+		}
+		if (node.kind == NK_FIELD_ACCESS_EXPR) {
+			self.scanAllocNode(c, node.obj, arenaAllowed);
+			self.resolvePropertyEdge(c, node, "get");
+			return;
+		}
+		if (node.kind == NK_IF_STMT) {
+			self.scanAllocNode(c, node.condition, arenaAllowed);
+			self.scanAllocNode(c, node.thenBlock, arenaAllowed);
+			self.scanAllocNode(c, node.elseBlock, arenaAllowed);
+			return;
+		}
+		if (node.kind == NK_ELSE_BLOCK) { self.scanAllocNode(c, node.bodyNode, arenaAllowed); return; }
+		if (node.kind == NK_ELSE_IF) { self.scanAllocNode(c, node.ifStmt, arenaAllowed); return; }
+		if (node.kind == NK_TRY_CATCH_STMT) {
+			self.scanAllocNode(c, node.tryBlock, arenaAllowed);
+			if (node.catchBlock != null) {
+				c.openScope();
+				c.bindLocal(node.catchVar, node.catchType);
+				self.scanAllocNode(c, node.catchBlock, arenaAllowed);
+				c.closeScope();
+			}
+			self.scanAllocNode(c, node.finallyBlock, arenaAllowed);
+			return;
+		}
+		if (node.kind == NK_WHILE_STMT || node.kind == NK_DO_WHILE_STMT) {
+			self.scanAllocNode(c, node.condition, arenaAllowed);
+			self.scanAllocNode(c, node.bodyNode, arenaAllowed);
+			return;
+		}
+		if (node.kind == NK_FOR_IN_STMT || node.kind == NK_PARALLEL_FOR_STMT) {
+			self.scanAllocNode(c, node.iterable, arenaAllowed);
+			c.openScope();
+			c.bindLocal(node.varName, null);
+			self.scanAllocNode(c, node.bodyNode, arenaAllowed);
+			c.closeScope();
+			return;
+		}
+		if (node.kind == NK_C_FOR_STMT) {
+			c.openScope();
+			self.scanAllocNode(c, node.init, arenaAllowed);
+			self.scanAllocNode(c, node.condition, arenaAllowed);
+			self.scanAllocNode(c, node.update, arenaAllowed);
+			self.scanAllocNode(c, node.bodyNode, arenaAllowed);
+			c.closeScope();
+			return;
+		}
+		if (node.kind == NK_FOR_INIT_VAR) {
+			int d = 0;
+			while (d < node.declarations().length) { self.scanAllocNode(c, node.declarations().get(d), arenaAllowed); d = d + 1; }
+			return;
+		}
+		if (node.kind == NK_FOR_INIT_EXPR) { self.scanAllocNode(c, node.expression, arenaAllowed); return; }
+		if (node.kind == NK_SWITCH_STMT) {
+			self.scanAllocNode(c, node.valueNode, arenaAllowed);
+			int ci = 0;
+			while (ci < node.cases().length) {
+				Node cs = node.cases().get(ci);
+				self.scanAllocNode(c, cs.valueNode, arenaAllowed);
+				int si = 0;
+				while (si < cs.bodyNodeList().length) { self.scanAllocNode(c, cs.bodyNodeList().get(si), arenaAllowed); si = si + 1; }
+				ci = ci + 1;
+			}
+			return;
+		}
+		self.scanAllocNode(c, node.valueNode, arenaAllowed);
+		self.scanAllocNode(c, node.expr, arenaAllowed);
+		self.scanAllocNode(c, node.left, arenaAllowed);
+		self.scanAllocNode(c, node.right, arenaAllowed);
+		self.scanAllocNode(c, node.operand, arenaAllowed);
+		self.scanAllocNode(c, node.obj, arenaAllowed);
+		self.scanAllocNode(c, node.index, arenaAllowed);
+		self.scanAllocNode(c, node.condition, arenaAllowed);
+		self.scanAllocNode(c, node.trueExpr, arenaAllowed);
+		self.scanAllocNode(c, node.falseExpr, arenaAllowed);
+		int e = 0;
+		while (e < node.elements().length) { self.scanAllocNode(c, node.elements().get(e), arenaAllowed); e = e + 1; }
+		int m = 0;
+		while (m < node.entries().length) {
+			Node ent = node.entries().get(m);
+			self.scanAllocNode(c, ent.key, arenaAllowed);
+			self.scanAllocNode(c, ent.valueNode, arenaAllowed);
+			m = m + 1;
+		}
+	}
+
+	/* ---- @must_close ---- */
+
+	private void checkMustClose(Map<string, Node> sharedGlobals) {
+		self.computeConsumingParams();
+		self.computeBorrowingReturns();
+		int i = 0;
+		while (i < self.order.length) {
+			RealtimeCallable c = self.callables.get(self.order.get(i));
+			Node? body = c.body;
+			if (body != null) {
+				self.currentOwner = self.ownerOf(c);
+				c.enterScope(sharedGlobals);
+				try {
+					Map<string, MustCloseSlot> openVars = {};
+					Vector<Map<string, bool>> finallyStack = [];
+					Map<string, bool> reported = {};
+					Map<string, bool> catchVisible = {};
+					bool terminated = self.mcBlock(c, body, openVars, finallyStack, reported, catchVisible);
+					if (!terminated) {
+						self.mcReportLeaks(openVars, finallyStack, body.line, body.col, reported, {});
+					}
+				} finally {
+					c.leaveScope();
+				}
+			}
+			i = i + 1;
+		}
+		self.currentOwner = "";
+	}
+
+	private void computeConsumingParams() {
+		self.consumingParams = {};
+		int i = 0;
+		while (i < self.order.length) {
+			string key = self.order.get(i);
+			RealtimeCallable c = self.callables.get(key);
+			Node? body = c.body;
+			Node decl = c.declaration;
+			if (body != null && (decl.kind == NK_FUNCTION_DECL || decl.kind == NK_METHOD_DECL)) {
+				Map<string, int> paramIdx = {};
+				Map<string, string> paramCls = {};
+				int p = 0;
+				while (p < decl.params().length) {
+					Node prm = decl.params().get(p);
+					if (prm.type != null && self.mustCloseClasses.has(prm.type.base)) {
+						paramIdx.put(prm.name, p);
+						paramCls.put(prm.name, prm.type.base);
+					}
+					p = p + 1;
+				}
+				if (paramIdx.length > 0) {
+					Map<int, bool> consumed = {};
+					self.mcFindConsumedParams(body, paramIdx, paramCls, consumed);
+					Vector<int> idxs = consumed.keys();
+					int k = 0;
+					while (k < idxs.length) {
+						self.consumingParams.put(key + "#" + f"{idxs.get(k)}", true);
+						k = k + 1;
+					}
+				}
+			}
+			i = i + 1;
+		}
+	}
+
+	private void mcFindConsumedParams(Node? node, Map<string, int> paramIdx, Map<string, string> paramCls, Map<int, bool> consumed) {
+		if (node == null || node.kind == NK_LAMBDA_EXPR || node.kind == NK_TYPE_EXPR) { return; }
+		if (node.kind == NK_RETURN_STMT) {
+			self.mcCollectReturnedParamNames(node.valueNode, paramIdx, consumed);
+		} else if (node.kind == NK_CALL_EXPR && node.callee.kind == NK_FIELD_ACCESS_EXPR) {
+			if (node.callee.obj.kind == NK_IDENTIFIER && paramIdx.has(node.callee.obj.name)) {
+				string pname = node.callee.obj.name;
+				if (self.mustCloseClasses.get(paramCls.get(pname)).has(node.callee.field)) {
+					consumed.put(paramIdx.get(pname), true);
+				}
+			}
+			if (VerifiabilityAnalyzer.isStorageMethod(node.callee.field)) {
+				int a = 0;
+				while (a < node.args().length) {
+					Node arg = node.args().get(a);
+					if (arg.kind == NK_IDENTIFIER && paramIdx.has(arg.name)) { consumed.put(paramIdx.get(arg.name), true); }
+					a = a + 1;
+				}
+			}
+		} else if (node.kind == NK_ASSIGN_EXPR && node.op == "=") {
+			if (node.target.kind == NK_FIELD_ACCESS_EXPR || node.target.kind == NK_INDEX_EXPR) {
+				if (node.valueNode.kind == NK_IDENTIFIER && paramIdx.has(node.valueNode.name)) {
+					consumed.put(paramIdx.get(node.valueNode.name), true);
+				}
+			}
+		}
+		int s = 0;
+		while (s < node.statements().length) { self.mcFindConsumedParams(node.statements().get(s), paramIdx, paramCls, consumed); s = s + 1; }
+		self.mcFindConsumedParams(node.initializer, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.valueNode, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.expr, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.callee, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.target, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.obj, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.index, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.left, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.right, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.operand, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.condition, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.trueExpr, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.falseExpr, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.thenBlock, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.elseBlock, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.ifStmt, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.bodyNode, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.tryBlock, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.catchBlock, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.finallyBlock, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.iterable, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.init, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.update, paramIdx, paramCls, consumed);
+		self.mcFindConsumedParams(node.expression, paramIdx, paramCls, consumed);
+		int a = 0;
+		while (a < node.args().length) { self.mcFindConsumedParams(node.args().get(a), paramIdx, paramCls, consumed); a = a + 1; }
+		int e = 0;
+		while (e < node.elements().length) { self.mcFindConsumedParams(node.elements().get(e), paramIdx, paramCls, consumed); e = e + 1; }
+		int d = 0;
+		while (d < node.declarations().length) { self.mcFindConsumedParams(node.declarations().get(d), paramIdx, paramCls, consumed); d = d + 1; }
+		int ci = 0;
+		while (ci < node.cases().length) {
+			Node cs = node.cases().get(ci);
+			self.mcFindConsumedParams(cs.valueNode, paramIdx, paramCls, consumed);
+			int si = 0;
+			while (si < cs.bodyNodeList().length) { self.mcFindConsumedParams(cs.bodyNodeList().get(si), paramIdx, paramCls, consumed); si = si + 1; }
+			ci = ci + 1;
+		}
+		int m = 0;
+		while (m < node.entries().length) {
+			Node ent = node.entries().get(m);
+			self.mcFindConsumedParams(ent.key, paramIdx, paramCls, consumed);
+			self.mcFindConsumedParams(ent.valueNode, paramIdx, paramCls, consumed);
+			m = m + 1;
+		}
+	}
+
+	private void mcCollectReturnedParamNames(Node? expr, Map<string, int> paramIdx, Map<int, bool> consumed) {
+		if (expr == null) { return; }
+		if (expr.kind == NK_IDENTIFIER) {
+			if (paramIdx.has(expr.name)) { consumed.put(paramIdx.get(expr.name), true); }
+		} else if (expr.kind == NK_CALL_EXPR || expr.kind == NK_NEW_EXPR) {
+			int a = 0;
+			while (a < expr.args().length) { self.mcCollectReturnedParamNames(expr.args().get(a), paramIdx, consumed); a = a + 1; }
+		} else if (expr.kind == NK_TERNARY_EXPR) {
+			self.mcCollectReturnedParamNames(expr.trueExpr, paramIdx, consumed);
+			self.mcCollectReturnedParamNames(expr.falseExpr, paramIdx, consumed);
+		} else if (expr.kind == NK_BINARY_EXPR && expr.op == "??") {
+			self.mcCollectReturnedParamNames(expr.left, paramIdx, consumed);
+			self.mcCollectReturnedParamNames(expr.right, paramIdx, consumed);
+		} else if (expr.kind == NK_CAST_EXPR) {
+			self.mcCollectReturnedParamNames(expr.expr, paramIdx, consumed);
+		} else if (expr.kind == NK_LIST_LITERAL || expr.kind == NK_TUPLE_LITERAL) {
+			int e = 0;
+			while (e < expr.elements().length) { self.mcCollectReturnedParamNames(expr.elements().get(e), paramIdx, consumed); e = e + 1; }
+		} else if (expr.kind == NK_MAP_LITERAL) {
+			int m = 0;
+			while (m < expr.entries().length) { self.mcCollectReturnedParamNames(expr.entries().get(m).valueNode, paramIdx, consumed); m = m + 1; }
+		}
+	}
+
+	private string mcResolveCalleeKey(RealtimeCallable c, Node call) {
+		Node callee = call.callee;
+		if (callee.kind == NK_IDENTIFIER) {
+			string name = callee.name;
+			if (self.analyzed.funcTable.has(name)) {
+				string dkey = AstIdentity.key(self.analyzed.funcTable.get(name));
+				if (self.declarationKeys.has(dkey)) { return self.declarationKeys.get(dkey); }
+			}
+			if (self.analyzed.classTable.has(name)) {
+				string ctorKey = "method:" + name + "." + name;
+				if (self.callables.has(ctorKey)) { return ctorKey; }
+			}
+			return "";
+		}
+		if (callee.kind == NK_FIELD_ACCESS_EXPR) {
+			if (callee.obj.kind == NK_SUPER_EXPR) {
+				if (!self.currentOwner.isEmpty() && self.analyzed.classTable.has(self.currentOwner)) {
+					string parentName = self.analyzed.classTable.get(self.currentOwner).parent ?? "";
+					if (!parentName.isEmpty()) {
+						Node? decl = self.analyzed.classMethod(parentName, callee.field);
+						if (decl != null) {
+							string dkey = AstIdentity.key(decl);
+							if (self.declarationKeys.has(dkey)) { return self.declarationKeys.get(dkey); }
+						}
+					}
+				}
+				return "";
+			}
+			if (callee.obj.kind == NK_IDENTIFIER && self.analyzed.classTable.has(callee.obj.name)) {
+				Node? decl = self.analyzed.classMethod(callee.obj.name, callee.field);
+				if (decl != null) {
+					string dkey = AstIdentity.key(decl);
+					if (self.declarationKeys.has(dkey)) { return self.declarationKeys.get(dkey); }
+				}
+				return "";
+			}
+			Node? recv = self.expressionTypes.infer(callee.obj, c.variables);
+			if (recv != null && self.analyzed.classTable.has(recv.base)) {
+				Node? decl = self.analyzed.classMethod(recv.base, callee.field);
+				if (decl != null) {
+					string dkey = AstIdentity.key(decl);
+					if (self.declarationKeys.has(dkey)) { return self.declarationKeys.get(dkey); }
+				}
+			}
+		}
+		return "";
+	}
+
+	private class Node? mcUnwrapCast(Node? expr) {
+		Node? cur = expr;
+		while (cur != null && cur.kind == NK_CAST_EXPR) { cur = cur.expr; }
+		return cur;
+	}
+
+	private void computeBorrowingReturns() {
+		self.borrowingReturns = {};
+		int index = 0;
+		while (index < self.program.declarations().length) {
+			Node decl = self.program.declarations().get(index);
+			if (decl.kind == NK_CLASS_DECL) {
+				string className = decl.name;
+				Map<string, string> fieldTypes = {};
+				int m = 0;
+				while (m < decl.members().length) {
+					Node mem = decl.members().get(m);
+					if (mem.kind == NK_FIELD_DECL && mem.type != null && self.mustCloseClasses.has(mem.type.base) && mem.type.base != className) {
+						fieldTypes.put(mem.name, mem.type.base);
+					}
+					m = m + 1;
+				}
+				if (fieldTypes.length > 0) {
+					Map<string, bool> ownedTypes = {};
+					m = 0;
+					while (m < decl.members().length) {
+						Node mem = decl.members().get(m);
+						if (mem.kind == NK_METHOD_DECL && mem.bodyNode != null) {
+							Map<string, string> aliases = {};
+							self.mcFindClosedFields(mem.bodyNode, fieldTypes, aliases, ownedTypes);
+						}
+						m = m + 1;
+					}
+					if (ownedTypes.length > 0) {
+						m = 0;
+						while (m < decl.members().length) {
+							Node mem = decl.members().get(m);
+							if (mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.access != "class" && mem.returnType != null && ownedTypes.has(mem.returnType.base)) {
+								string dkey = AstIdentity.key(mem);
+								if (self.declarationKeys.has(dkey)) { self.borrowingReturns.put(self.declarationKeys.get(dkey), true); }
+							}
+							m = m + 1;
+						}
+					}
+				}
+			}
+			index = index + 1;
+		}
+	}
+
+	private void mcFindClosedFields(Node? node, Map<string, string> fieldTypes, Map<string, string> aliases, Map<string, bool> ownedTypes) {
+		if (node == null || node.kind == NK_LAMBDA_EXPR || node.kind == NK_TYPE_EXPR) { return; }
+		if (node.kind == NK_VAR_DECL_STMT) {
+			if (node.initializer != null && node.initializer.kind == NK_FIELD_ACCESS_EXPR && node.initializer.obj.kind == NK_SELF_EXPR && fieldTypes.has(node.initializer.field)) {
+				aliases.put(node.name, fieldTypes.get(node.initializer.field));
+			}
+		} else if (node.kind == NK_CALL_EXPR && node.callee.kind == NK_FIELD_ACCESS_EXPR) {
+			Node recv = node.callee.obj;
+			if (recv.kind == NK_FIELD_ACCESS_EXPR && recv.obj.kind == NK_SELF_EXPR && fieldTypes.has(recv.field)) {
+				string clsName = fieldTypes.get(recv.field);
+				if (self.mustCloseClasses.get(clsName).has(node.callee.field)) { ownedTypes.put(clsName, true); }
+			} else if (recv.kind == NK_IDENTIFIER && aliases.has(recv.name)) {
+				string clsName = aliases.get(recv.name);
+				if (self.mustCloseClasses.get(clsName).has(node.callee.field)) { ownedTypes.put(clsName, true); }
+			}
+		}
+		int s = 0;
+		while (s < node.statements().length) { self.mcFindClosedFields(node.statements().get(s), fieldTypes, aliases, ownedTypes); s = s + 1; }
+		self.mcFindClosedFields(node.initializer, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.valueNode, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.expr, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.callee, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.target, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.obj, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.index, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.left, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.right, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.operand, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.condition, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.trueExpr, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.falseExpr, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.thenBlock, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.elseBlock, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.ifStmt, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.bodyNode, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.tryBlock, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.catchBlock, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.finallyBlock, fieldTypes, aliases, ownedTypes);
+		self.mcFindClosedFields(node.iterable, fieldTypes, aliases, ownedTypes);
+		int a = 0;
+		while (a < node.args().length) { self.mcFindClosedFields(node.args().get(a), fieldTypes, aliases, ownedTypes); a = a + 1; }
+		int e = 0;
+		while (e < node.elements().length) { self.mcFindClosedFields(node.elements().get(e), fieldTypes, aliases, ownedTypes); e = e + 1; }
+	}
+
+	private bool mcIsBorrowedExpr(RealtimeCallable c, Node? expr) {
+		Node? inner = VerifiabilityAnalyzer.mcUnwrapCast(expr);
+		if (inner == null) { return true; }
+		if (inner.kind == NK_NULL_LITERAL || inner.kind == NK_FIELD_ACCESS_EXPR || inner.kind == NK_INDEX_EXPR || inner.kind == NK_IDENTIFIER) {
+			return true;
+		}
+		if (inner.kind == NK_CALL_EXPR) {
+			string calleeKey = self.mcResolveCalleeKey(c, inner);
+			if (!calleeKey.isEmpty() && self.borrowingReturns.has(calleeKey)) { return true; }
+		}
+		return false;
+	}
+
+	private class void mcTransferReturnExpr(Node? expr, Map<string, MustCloseSlot> openVars) {
+		if (expr == null) { return; }
+		if (expr.kind == NK_IDENTIFIER) {
+			openVars.remove(expr.name);
+		} else if (expr.kind == NK_CALL_EXPR || expr.kind == NK_NEW_EXPR) {
+			int a = 0;
+			while (a < expr.args().length) { VerifiabilityAnalyzer.mcTransferReturnExpr(expr.args().get(a), openVars); a = a + 1; }
+		} else if (expr.kind == NK_TERNARY_EXPR) {
+			VerifiabilityAnalyzer.mcTransferReturnExpr(expr.trueExpr, openVars);
+			VerifiabilityAnalyzer.mcTransferReturnExpr(expr.falseExpr, openVars);
+		} else if (expr.kind == NK_BINARY_EXPR && expr.op == "??") {
+			VerifiabilityAnalyzer.mcTransferReturnExpr(expr.left, openVars);
+			VerifiabilityAnalyzer.mcTransferReturnExpr(expr.right, openVars);
+		} else if (expr.kind == NK_CAST_EXPR) {
+			VerifiabilityAnalyzer.mcTransferReturnExpr(expr.expr, openVars);
+		} else if (expr.kind == NK_LIST_LITERAL || expr.kind == NK_TUPLE_LITERAL) {
+			int e = 0;
+			while (e < expr.elements().length) { VerifiabilityAnalyzer.mcTransferReturnExpr(expr.elements().get(e), openVars); e = e + 1; }
+		} else if (expr.kind == NK_MAP_LITERAL) {
+			int m = 0;
+			while (m < expr.entries().length) { VerifiabilityAnalyzer.mcTransferReturnExpr(expr.entries().get(m).valueNode, openVars); m = m + 1; }
+		}
+	}
+
+	private class void mcNullNarrow(Node? condition, Map<string, MustCloseSlot> thenOpen, Map<string, MustCloseSlot> elseOpen) {
+		if (condition == null || condition.kind != NK_BINARY_EXPR) { return; }
+		if (condition.op != "==" && condition.op != "!=") { return; }
+		string varName = "";
+		if (condition.left.kind == NK_IDENTIFIER && condition.right.kind == NK_NULL_LITERAL) {
+			varName = condition.left.name;
+		} else if (condition.right.kind == NK_IDENTIFIER && condition.left.kind == NK_NULL_LITERAL) {
+			varName = condition.right.name;
+		}
+		if (varName.isEmpty()) { return; }
+		if (condition.op == "==") { thenOpen.remove(varName); } else { elseOpen.remove(varName); }
+	}
+
+	private class Map<string, bool> copyBoolSet(Map<string, bool> src) {
+		Map<string, bool> out = {};
+		Vector<string> keys = src.keys();
+		int i = 0;
+		while (i < keys.length) { out.put(keys.get(i), true); i = i + 1; }
+		return out;
+	}
+
+	private class Map<string, MustCloseSlot> copySlots(Map<string, MustCloseSlot> src) {
+		Map<string, MustCloseSlot> out = {};
+		Vector<string> keys = src.keys();
+		int i = 0;
+		while (i < keys.length) {
+			string k = keys.get(i);
+			out.put(k, src.get(k));
+			i = i + 1;
+		}
+		return out;
+	}
+
+	private class void replaceSlots(Map<string, MustCloseSlot> dst, Map<string, MustCloseSlot> src) {
+		Vector<string> oldKeys = dst.keys();
+		int i = 0;
+		while (i < oldKeys.length) { dst.remove(oldKeys.get(i)); i = i + 1; }
+		Vector<string> newKeys = src.keys();
+		i = 0;
+		while (i < newKeys.length) {
+			string k = newKeys.get(i);
+			dst.put(k, src.get(k));
+			i = i + 1;
+		}
+	}
+
+	private class void mergeSlots(Map<string, MustCloseSlot> dst, Map<string, MustCloseSlot> extra) {
+		Vector<string> keys = extra.keys();
+		int i = 0;
+		while (i < keys.length) {
+			string k = keys.get(i);
+			dst.put(k, extra.get(k));
+			i = i + 1;
+		}
+	}
+
+	private bool mcCoveredByFinally(string name, Vector<Map<string, bool>> finallyStack) {
+		int i = 0;
+		while (i < finallyStack.length) {
+			if (finallyStack.get(i).has(name)) { return true; }
+			i = i + 1;
+		}
+		return false;
+	}
+
+	private void mcReportOne(string name, MustCloseSlot slot, Vector<Map<string, bool>> finallyStack, int exitLine, int exitCol, Map<string, bool> reported) {
+		if (self.mcCoveredByFinally(name, finallyStack)) { return; }
+		int line = exitLine > 0 ? exitLine : slot.line;
+		int col = exitLine > 0 ? exitCol : slot.col;
+		string rkey = name + ":" + f"{line}";
+		if (reported.has(rkey)) { return; }
+		reported.put(rkey, true);
+		FeDiagnosticSources.fail(f"@must_close resource '{name}' of type '{slot.className}' may leak on exit", line, col);
+	}
+
+	private void mcReportLeaks(Map<string, MustCloseSlot> openVars, Vector<Map<string, bool>> finallyStack, int exitLine, int exitCol, Map<string, bool> reported, Map<string, bool> skipNames) {
+		Vector<string> keys = openVars.keys();
+		int i = 0;
+		while (i < keys.length) {
+			string name = keys.get(i);
+			if (!skipNames.has(name)) {
+				self.mcReportOne(name, openVars.get(name), finallyStack, exitLine, exitCol, reported);
+			}
+			i = i + 1;
+		}
+	}
+
+	private string mcClassForDecl(RealtimeCallable c, Node stmt) {
+		if (stmt.type != null && self.mustCloseClasses.has(stmt.type.base)) { return stmt.type.base; }
+		if (stmt.initializer != null) {
+			Node? t = self.expressionTypes.infer(stmt.initializer, c.variables);
+			if (t != null && self.mustCloseClasses.has(t.base)) { return t.base; }
+		}
+		return "";
+	}
+
+	private void mcCollectCloses(RealtimeCallable c, Node? node, Map<string, bool> out) {
+		if (node == null) { return; }
+		if (node.kind == NK_BLOCK) {
+			int i = 0;
+			while (i < node.statements().length) { self.mcCollectCloses(c, node.statements().get(i), out); i = i + 1; }
+		} else if (node.kind == NK_EXPR_STMT) {
+			self.mcCollectCloses(c, node.expr, out);
+		} else if (node.kind == NK_IF_STMT) {
+			self.mcCollectCloses(c, node.thenBlock, out);
+			self.mcCollectCloses(c, node.elseBlock, out);
+		} else if (node.kind == NK_ELSE_BLOCK) {
+			self.mcCollectCloses(c, node.bodyNode, out);
+		} else if (node.kind == NK_ELSE_IF) {
+			self.mcCollectCloses(c, node.ifStmt, out);
+		} else if (node.kind == NK_CALL_EXPR) {
+			if (node.callee.kind == NK_FIELD_ACCESS_EXPR && node.callee.obj.kind == NK_IDENTIFIER) {
+				Node? rt = self.expressionTypes.infer(node.callee.obj, c.variables);
+				if (rt != null && self.mustCloseClasses.has(rt.base)) {
+					if (self.mustCloseClasses.get(rt.base).has(node.callee.field)) { out.put(node.callee.obj.name, true); }
+				}
+			}
+			string calleeKey = self.mcResolveCalleeKey(c, node);
+			if (!calleeKey.isEmpty()) {
+				int a = 0;
+				while (a < node.args().length) {
+					Node arg = node.args().get(a);
+					if (arg.kind == NK_IDENTIFIER && self.consumingParams.has(calleeKey + "#" + f"{a}")) { out.put(arg.name, true); }
+					a = a + 1;
+				}
+			}
+		}
+	}
+
+	private void mcScanExpr(RealtimeCallable c, Node? expr, Map<string, MustCloseSlot> openVars, Vector<Map<string, bool>> finallyStack, Map<string, bool> reported) {
+		if (expr == null || expr.kind == NK_LAMBDA_EXPR || expr.kind == NK_TYPE_EXPR) { return; }
+		if (expr.kind == NK_CALL_EXPR) {
+			if (expr.callee.kind == NK_FIELD_ACCESS_EXPR) {
+				self.mcScanExpr(c, expr.callee.obj, openVars, finallyStack, reported);
+				int a = 0;
+				while (a < expr.args().length) { self.mcScanExpr(c, expr.args().get(a), openVars, finallyStack, reported); a = a + 1; }
+				if (expr.callee.obj.kind == NK_IDENTIFIER && openVars.has(expr.callee.obj.name)) {
+					string cls = openVars.get(expr.callee.obj.name).className;
+					if (self.mustCloseClasses.get(cls).has(expr.callee.field)) { openVars.remove(expr.callee.obj.name); }
+				}
+				if (VerifiabilityAnalyzer.isStorageMethod(expr.callee.field)) {
+					a = 0;
+					while (a < expr.args().length) {
+						Node arg = expr.args().get(a);
+						if (arg.kind == NK_IDENTIFIER && openVars.has(arg.name)) { openVars.remove(arg.name); }
+						a = a + 1;
+					}
+				}
+			} else {
+				self.mcScanExpr(c, expr.callee, openVars, finallyStack, reported);
+				int a = 0;
+				while (a < expr.args().length) { self.mcScanExpr(c, expr.args().get(a), openVars, finallyStack, reported); a = a + 1; }
+			}
+			string calleeKey = self.mcResolveCalleeKey(c, expr);
+			if (!calleeKey.isEmpty()) {
+				int a = 0;
+				while (a < expr.args().length) {
+					Node arg = expr.args().get(a);
+					if (arg.kind == NK_IDENTIFIER && openVars.has(arg.name) && self.consumingParams.has(calleeKey + "#" + f"{a}")) {
+						openVars.remove(arg.name);
+					}
+					a = a + 1;
+				}
+			}
+			return;
+		}
+		if (expr.kind == NK_NEW_EXPR) {
+			int a = 0;
+			while (a < expr.args().length) { self.mcScanExpr(c, expr.args().get(a), openVars, finallyStack, reported); a = a + 1; }
+			if (expr.type != null) {
+				string ctorKey = "method:" + expr.type.base + "." + expr.type.base;
+				if (self.callables.has(ctorKey)) {
+					a = 0;
+					while (a < expr.args().length) {
+						Node arg = expr.args().get(a);
+						if (arg.kind == NK_IDENTIFIER && openVars.has(arg.name) && self.consumingParams.has(ctorKey + "#" + f"{a}")) {
+							openVars.remove(arg.name);
+						}
+						a = a + 1;
+					}
+				}
+			}
+			return;
+		}
+		if (expr.kind == NK_ASSIGN_EXPR && expr.op == "=") {
+			self.mcScanExpr(c, expr.valueNode, openVars, finallyStack, reported);
+			if (expr.target.kind == NK_FIELD_ACCESS_EXPR || expr.target.kind == NK_INDEX_EXPR) {
+				self.mcScanExpr(c, expr.target, openVars, finallyStack, reported);
+				if (expr.valueNode.kind == NK_IDENTIFIER && openVars.has(expr.valueNode.name)) { openVars.remove(expr.valueNode.name); }
+				return;
+			}
+			if (expr.target.kind == NK_IDENTIFIER) {
+				string tname = expr.target.name;
+				Node? vt = self.expressionTypes.infer(expr.valueNode, c.variables);
+				Node? innerVal = VerifiabilityAnalyzer.mcUnwrapCast(expr.valueNode);
+				if (openVars.has(tname)) {
+					if (!(innerVal != null && innerVal.kind == NK_IDENTIFIER && innerVal.name == tname)) {
+						self.mcReportOne(tname, openVars.get(tname), finallyStack, expr.line, expr.col, reported);
+						openVars.remove(tname);
+					}
+				}
+				if (innerVal != null && innerVal.kind == NK_IDENTIFIER && openVars.has(innerVal.name)) {
+					MustCloseSlot moved = openVars.get(innerVal.name);
+					openVars.remove(innerVal.name);
+					openVars.put(tname, moved);
+				} else if (!self.mcIsBorrowedExpr(c, expr.valueNode) && vt != null && self.mustCloseClasses.has(vt.base)) {
+					openVars.put(tname, MustCloseSlot(vt.base, expr.line, expr.col));
+				}
+				return;
+			}
+		}
+		self.mcScanExpr(c, expr.left, openVars, finallyStack, reported);
+		self.mcScanExpr(c, expr.right, openVars, finallyStack, reported);
+		self.mcScanExpr(c, expr.operand, openVars, finallyStack, reported);
+		self.mcScanExpr(c, expr.obj, openVars, finallyStack, reported);
+		self.mcScanExpr(c, expr.index, openVars, finallyStack, reported);
+		self.mcScanExpr(c, expr.condition, openVars, finallyStack, reported);
+		self.mcScanExpr(c, expr.trueExpr, openVars, finallyStack, reported);
+		self.mcScanExpr(c, expr.falseExpr, openVars, finallyStack, reported);
+		self.mcScanExpr(c, expr.expr, openVars, finallyStack, reported);
+		self.mcScanExpr(c, expr.valueNode, openVars, finallyStack, reported);
+		int e = 0;
+		while (e < expr.args().length) { self.mcScanExpr(c, expr.args().get(e), openVars, finallyStack, reported); e = e + 1; }
+		e = 0;
+		while (e < expr.elements().length) { self.mcScanExpr(c, expr.elements().get(e), openVars, finallyStack, reported); e = e + 1; }
+	}
+
+	private bool mcStmt(RealtimeCallable c, Node? stmt, Map<string, MustCloseSlot> openVars, Vector<Map<string, bool>> finallyStack, Map<string, bool> reported, Map<string, bool> catchVisible) {
+		if (stmt == null) { return false; }
+		if (stmt.kind == NK_BLOCK) { return self.mcBlock(c, stmt, openVars, finallyStack, reported, catchVisible); }
+		if (stmt.kind == NK_ELSE_BLOCK) { return self.mcBlock(c, stmt.bodyNode, openVars, finallyStack, reported, catchVisible); }
+		if (stmt.kind == NK_ELSE_IF) { return self.mcStmt(c, stmt.ifStmt, openVars, finallyStack, reported, catchVisible); }
+		Node wrapper = Node();
+		wrapper.kind = NK_BLOCK;
+		wrapper.line = stmt.line;
+		wrapper.col = stmt.col;
+		wrapper.statementsMut().push(stmt);
+		return self.mcBlock(c, wrapper, openVars, finallyStack, reported, catchVisible);
+	}
+
+	private bool mcBlock(RealtimeCallable c, Node? block, Map<string, MustCloseSlot> openVars, Vector<Map<string, bool>> finallyStack, Map<string, bool> reported, Map<string, bool> catchVisible) {
+		if (block == null) { return false; }
+		c.openScope();
+		Vector<string> localDeclared = [];
+		bool terminated = false;
+		int i = 0;
+		while (i < block.statements().length && !terminated) {
+			Node stmt = block.statements().get(i);
+			if (stmt.kind == NK_VAR_DECL_STMT) {
+				self.mcScanExpr(c, stmt.initializer, openVars, finallyStack, reported);
+				Node? dt = stmt.type;
+				if (dt == null && stmt.initializer != null) { dt = self.expressionTypes.infer(stmt.initializer, c.variables); }
+				c.bindLocal(stmt.name, dt);
+				string clsName = self.mcClassForDecl(c, stmt);
+				if (!clsName.isEmpty()) {
+					localDeclared.push(stmt.name);
+					Node? innerInit = VerifiabilityAnalyzer.mcUnwrapCast(stmt.initializer);
+					if (innerInit != null && innerInit.kind == NK_IDENTIFIER && openVars.has(innerInit.name)) {
+						MustCloseSlot moved = openVars.get(innerInit.name);
+						openVars.remove(innerInit.name);
+						openVars.put(stmt.name, moved);
+					} else if (stmt.initializer != null && !self.mcIsBorrowedExpr(c, stmt.initializer)) {
+						openVars.put(stmt.name, MustCloseSlot(clsName, stmt.line, stmt.col));
+					}
+				}
+			} else if (stmt.kind == NK_EXPR_STMT) {
+				self.mcScanExpr(c, stmt.expr, openVars, finallyStack, reported);
+			} else if (stmt.kind == NK_RETURN_STMT) {
+				self.mcScanExpr(c, stmt.valueNode, openVars, finallyStack, reported);
+				VerifiabilityAnalyzer.mcTransferReturnExpr(stmt.valueNode, openVars);
+				self.mcReportLeaks(openVars, finallyStack, stmt.line, stmt.col, reported, {});
+				terminated = true;
+			} else if (stmt.kind == NK_THROW_STMT) {
+				self.mcScanExpr(c, stmt.expr, openVars, finallyStack, reported);
+				self.mcReportLeaks(openVars, finallyStack, stmt.line, stmt.col, reported, catchVisible);
+				terminated = true;
+			} else if (stmt.kind == NK_BREAK_STMT || stmt.kind == NK_CONTINUE_STMT) {
+				terminated = true;
+			} else if (stmt.kind == NK_BLOCK) {
+				terminated = self.mcBlock(c, stmt, openVars, finallyStack, reported, catchVisible);
+			} else if (stmt.kind == NK_IF_STMT) {
+				self.mcScanExpr(c, stmt.condition, openVars, finallyStack, reported);
+				Map<string, MustCloseSlot> thenOpen = VerifiabilityAnalyzer.copySlots(openVars);
+				Map<string, MustCloseSlot> elseOpen = VerifiabilityAnalyzer.copySlots(openVars);
+				VerifiabilityAnalyzer.mcNullNarrow(stmt.condition, thenOpen, elseOpen);
+				bool thenTerm = self.mcStmt(c, stmt.thenBlock, thenOpen, finallyStack, reported, catchVisible);
+				bool elseTerm = stmt.elseBlock != null ? self.mcStmt(c, stmt.elseBlock, elseOpen, finallyStack, reported, catchVisible) : false;
+				if (thenTerm && elseTerm) {
+					terminated = true;
+				} else if (thenTerm) {
+					VerifiabilityAnalyzer.replaceSlots(openVars, elseOpen);
+				} else if (elseTerm) {
+					VerifiabilityAnalyzer.replaceSlots(openVars, thenOpen);
+				} else {
+					VerifiabilityAnalyzer.replaceSlots(openVars, thenOpen);
+					VerifiabilityAnalyzer.mergeSlots(openVars, elseOpen);
+				}
+			} else if (stmt.kind == NK_TRY_CATCH_STMT) {
+				Map<string, bool> finClosed = {};
+				self.mcCollectCloses(c, stmt.finallyBlock, finClosed);
+				finallyStack.push(finClosed);
+				Map<string, MustCloseSlot> tryOpen = VerifiabilityAnalyzer.copySlots(openVars);
+				Map<string, bool> tryCatchVisible = VerifiabilityAnalyzer.copyBoolSet(catchVisible);
+				if (stmt.catchBlock != null) {
+					Vector<string> okKeys = openVars.keys();
+					int oki = 0;
+					while (oki < okKeys.length) { tryCatchVisible.put(okKeys.get(oki), true); oki = oki + 1; }
+				}
+				bool tryTerm = self.mcBlock(c, stmt.tryBlock, tryOpen, finallyStack, reported, tryCatchVisible);
+				finallyStack.pop();
+				if (stmt.catchBlock != null) {
+					Map<string, MustCloseSlot> catchOpen = VerifiabilityAnalyzer.copySlots(openVars);
+					finallyStack.push(finClosed);
+					c.openScope();
+					c.bindLocal(stmt.catchVar, stmt.catchType);
+					bool catchTerm = self.mcBlock(c, stmt.catchBlock, catchOpen, finallyStack, reported, catchVisible);
+					c.closeScope();
+					finallyStack.pop();
+					if (!tryTerm && !catchTerm) {
+						VerifiabilityAnalyzer.replaceSlots(openVars, tryOpen);
+						VerifiabilityAnalyzer.mergeSlots(openVars, catchOpen);
+					} else if (!tryTerm) {
+						VerifiabilityAnalyzer.replaceSlots(openVars, tryOpen);
+					} else if (!catchTerm) {
+						VerifiabilityAnalyzer.replaceSlots(openVars, catchOpen);
+					} else {
+						terminated = true;
+					}
+				} else if (!tryTerm) {
+					VerifiabilityAnalyzer.replaceSlots(openVars, tryOpen);
+				} else {
+					terminated = true;
+				}
+				if (stmt.finallyBlock != null) {
+					self.mcBlock(c, stmt.finallyBlock, openVars, finallyStack, reported, catchVisible);
+					Vector<string> fcKeys = finClosed.keys();
+					int fi = 0;
+					while (fi < fcKeys.length) { openVars.remove(fcKeys.get(fi)); fi = fi + 1; }
+				}
+			} else if (stmt.kind == NK_WHILE_STMT || stmt.kind == NK_DO_WHILE_STMT || stmt.kind == NK_FOR_IN_STMT || stmt.kind == NK_C_FOR_STMT) {
+				Map<string, MustCloseSlot> loopOpen = VerifiabilityAnalyzer.copySlots(openVars);
+				if (stmt.bodyNode != null) {
+					self.mcStmt(c, stmt.bodyNode, loopOpen, finallyStack, reported, catchVisible);
+				}
+			}
+			i = i + 1;
+		}
+		if (!terminated && localDeclared.length > 0) {
+			int d = 0;
+			while (d < localDeclared.length) {
+				string name = localDeclared.get(d);
+				if (openVars.has(name)) {
+					MustCloseSlot slot = openVars.get(name);
+					openVars.remove(name);
+					self.mcReportOne(name, slot, finallyStack, block.line, block.col, reported);
+				}
+				d = d + 1;
+			}
+		}
+		c.closeScope();
+		return terminated;
 	}
 }

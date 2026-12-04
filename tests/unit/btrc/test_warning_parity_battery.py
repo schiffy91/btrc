@@ -266,7 +266,7 @@ class WarningHarness:
 
     def _reference(self, source: Path) -> WarningOutcome:
         result = subprocess.run(
-            [sys.executable, "-m", "src.compiler.python.main", str(source), "--no-cache"]
+            [sys.executable, "-m", "src.compiler.python.main", str(source), "--no-cache", "--warn-nullable"]
             + ["-o", str(self._workspace / "reference.c")],
             cwd=REPO,
             capture_output=True,
@@ -277,7 +277,13 @@ class WarningHarness:
         return WarningOutcome(result.returncode, self._blocks(result.stderr), result.stderr)
 
     def _selfhost(self, source: Path) -> WarningOutcome:
-        result = subprocess.run([str(self._btrcc), str(source)], cwd=REPO, capture_output=True, text=True, timeout=300)
+        result = subprocess.run(
+            [str(self._btrcc), str(source), "--warn-nullable"],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
         return WarningOutcome(result.returncode, self._blocks(result.stderr), result.stderr)
 
     @staticmethod
@@ -360,7 +366,7 @@ def test_a_replayed_validation_record_reports_the_same_warnings(immutable_btrcc:
         output = tmp_path / name
         output.mkdir()
         return subprocess.run(
-            [str(immutable_btrcc), str(source), "-o", str(output / "program.c")]
+            [str(immutable_btrcc), str(source), "--warn-nullable", "-o", str(output / "program.c")]
             + ["--emit-units", str(output / "program"), "--module-units", "--jobs", "1"],
             cwd=REPO,
             capture_output=True,

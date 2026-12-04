@@ -760,7 +760,8 @@ int storeInField() {
     Holder h = new Holder();
     Box f = new Box(2);
     h.item = f;
-    return h.item.get();
+    if (h.item != null) { return h.item.get(); }
+    return -1;
 }
 
 int storeInVector() {
@@ -773,7 +774,9 @@ int storeInVector() {
 int storeInGlobal() {
     Box g = new Box(4);
     gBox = g;
-    return gBox.get();
+    Box? saved = gBox;
+    if (saved != null) { return saved.get(); }
+    return -1;
 }
 
 int allocInLoop() {
@@ -788,7 +791,9 @@ int allocInLoop() {
 int passToEscaping() {
     Box p = new Box(5);
     sinkBox(p);
-    return gSink.get();
+    Box? saved = gSink;
+    if (saved != null) { return saved.get(); }
+    return -1;
 }
 
 int localNonEscaping() {

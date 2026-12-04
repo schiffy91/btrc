@@ -471,7 +471,7 @@ def test_owned_temporary_mutex_receiver_is_protected_before_throwing_rhs_under_s
 
         Box failValue() {
             if (alive >= 0) { throw "boom"; }
-            return null;
+            return new Box(99);
         }
 
         int main() {

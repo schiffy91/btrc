@@ -22,8 +22,10 @@ class ScheduledReentry implements IApplicationWork {
 
 	public void run() {
 		self.entered = true;
-		Expect.isTrue(self.registration.cancel() == CALLBACK_CANCELLATION_PENDING);
-		Expect.isTrue(self.registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
+		var registration = self.registration;
+		if (registration == null) { throw "missing registration"; }
+		Expect.isTrue(registration.cancel() == CALLBACK_CANCELLATION_PENDING);
+		Expect.isTrue(registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
 		Expect.isTrue(self.scheduler.pendingCount() == 1);
 		bool fullThrew = false;
 		try { self.scheduler.schedule(self, 100ULL, 0.0, WORK_SUSPENSION_DEFER, 0LL); } catch (string error) { fullThrew = !error.isEmpty(); }

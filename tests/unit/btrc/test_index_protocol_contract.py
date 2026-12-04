@@ -177,13 +177,16 @@ def test_extra_raw_class_indirection_does_not_use_index_protocol(
     tmp_path: Path,
 ) -> None:
     source = """
+        #include <assert.h>
         class Store {
             public int get(int index) { return index; }
             public void set(int index, int value) {}
         }
         int main() {
             var slots = (Store**)malloc(sizeof(void*));
-            slots[0] = null;
+            Store item = new Store();
+            slots[0] = item;
+            assert(slots[0] == item);
             delete slots;
             return 0;
         }

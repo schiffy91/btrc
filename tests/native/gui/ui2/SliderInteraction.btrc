@@ -54,7 +54,7 @@ void captureAdmissionChecks() {
 	Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && credits.used() == 0); queue.close();
 	/* Zero-width promises consume metadata even with every numeric credit free. */
 	pool = ControlEventTerminalPool(2); credits = ControlEventCaptureOwner(1, pool); queue = ControlEventQueue(1, pool, 0, credits);
-	var terminal = credits.reserveRegistration(false, true); Expect.isTrue(terminal != null && credits.available() == 1 && !credits.canReserveKeyChange()); terminal.cancel(); queue.close();
+	var terminal = credits.reserveRegistration(false, true); if (terminal == null) { throw "missing terminal registration"; } Expect.isTrue(credits.available() == 1 && !credits.canReserveKeyChange()); terminal.cancel(); queue.close();
 }
 
 int main() {

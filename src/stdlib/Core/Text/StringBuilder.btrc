@@ -57,7 +57,7 @@ class StringBuilder {
 	///
 	/// @param text the text to add; null and "" add nothing
 	/// @throws a string when the contents would grow past 2147483646 bytes
-	public void append(string text) {
+	public void append(string? text) {
 		if (text == null) { return; }
 		int count = __btrc_string_length(text);
 		if (count <= 0) { return; }

@@ -4,7 +4,7 @@ int mutexCycleAlive = 0;
 int mutexCycleDestroyed = 0;
 
 class MutexCycleNode {
-	public MutexCycleNode next;
+	public MutexCycleNode? next;
 
 	public MutexCycleNode() {
 		self.next = null;

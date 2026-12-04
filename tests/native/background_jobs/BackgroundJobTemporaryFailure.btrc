@@ -20,8 +20,10 @@ BackgroundJobCompletionKind finish(BackgroundJobWork work, BackgroundJobCancella
 
 int main() {
 	BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 1);
-	Expect.isTrue(opened.executor != null);
-	BackgroundJobExecutor executor = opened.executor;
+	var openedExecutor = opened.executor;
+	Expect.isTrue(openedExecutor != null);
+	if (openedExecutor == null) { throw "executor was null"; }
+	BackgroundJobExecutor executor = openedExecutor;
 	Expect.isTrue(executor.submit(BackgroundJobGeneration(1ULL), FailingWork(), finish).kind == BACKGROUND_JOB_SUBMITTED);
 	executor.close(BACKGROUND_JOBS_DRAIN);
 	return 2;

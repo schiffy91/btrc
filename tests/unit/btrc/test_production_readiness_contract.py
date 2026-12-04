@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
+from tests.harness.runner import BTRC_TRANSPILE_TIMEOUT
 from tests.harness.toolchains import HOST_C_COMPILERS
+from tests.unit.btrc.dual_frontend_harness import REPO
 from tests.unit.btrc.production_readiness_harness import (
     compile_diagnostic_pair,
     compile_fixture_pair,
@@ -139,12 +144,43 @@ def test_nullable_stdlib_string_paths_are_dual_compiler_strict_c11(
     semantic_btrcc: Path,
     tmp_path: Path,
 ) -> None:
-    compiled = compile_fixture_pair(
-        semantic_btrcc,
-        tmp_path,
-        STDLIB_STRING_RUNTIME,
-        include_stdlib=True,
+    # This fixture explicitly exercises runtime null-safety on non-nullable stdlib string slots.
+    source = STDLIB_STRING_RUNTIME.read_text()
+    selfhost_src = tmp_path / "program.btrc"
+    selfhost_c = tmp_path / "program.c"
+    selfhost_src.write_text(source)
+    selfhost = subprocess.run(
+        [str(semantic_btrcc), "--warn-nullable", str(selfhost_src)],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        timeout=BTRC_TRANSPILE_TIMEOUT,
     )
+    assert selfhost.returncode == 0, selfhost.stderr
+    selfhost_c.write_text(selfhost.stdout)
+
+    ref_src = tmp_path / f"{STDLIB_STRING_RUNTIME.stem}.reference.btrc"
+    ref_c = tmp_path / f"{STDLIB_STRING_RUNTIME.stem}.reference.c"
+    ref_src.write_text(source)
+    reference = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "src.compiler.python.main",
+            str(ref_src),
+            "--no-cache",
+            "--warn-nullable",
+            "-o",
+            str(ref_c),
+        ],
+        cwd=REPO,
+        env={**os.environ, "BTRC_CACHE_DIR": str(tmp_path / f"cache-{STDLIB_STRING_RUNTIME.stem}")},
+        capture_output=True,
+        text=True,
+        timeout=BTRC_TRANSPILE_TIMEOUT,
+    )
+    assert reference.returncode == 0, reference.stderr
+    compiled = (("selfhost", selfhost_c), ("reference", ref_c))
     run_strict_pair(
         compiled,
         tmp_path,

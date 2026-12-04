@@ -9,7 +9,7 @@ class BridgeWatch {
 	public int calls = 0;
 	public string failure = "";
 	public ControlEventChannel<BridgeReceiver, BridgeSnapshot>? other = null;
-	public void observe() { self.calls++; Expect.isTrue(self.generation == 2 && self.other != null); Expect.isTrue(self.other.publish(BridgeSnapshot(99), 2LL, 0LL, 1LL)); if (self.failure != "") { throw self.failure; } }
+	public void observe() { self.calls++; var other = self.other; Expect.isTrue(self.generation == 2 && other != null); if (other == null) { throw "missing other channel"; } Expect.isTrue(other.publish(BridgeSnapshot(99), 2LL, 0LL, 1LL)); if (self.failure != "") { throw self.failure; } }
 }
 class BridgeSnapshot {
 	public int value;
@@ -63,14 +63,14 @@ class BridgeChecks {
 	class void keyedIntent() {
 		var pool = ControlEventTerminalPool(2); var owner = ControlEventCaptureOwner(3, pool); var queue = ControlEventQueue(1, pool, 0, owner); var scope = CallbackScope(); var receiver = BridgeReceiver();
 		var keyed = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_KEYED); Expect.isTrue(owner.used() == 1 && pool.available() == 2);
-		var first = keyed.prepareKey(1LL, 1LL, 1LL); var next = keyed.prepareKey(1LL, 2LL, 1LL); Expect.isTrue(first != null && next != null && owner.used() == 3);
+		var first = keyed.prepareKey(1LL, 1LL, 1LL); var next = keyed.prepareKey(1LL, 2LL, 1LL); if (first == null || next == null) { throw "missing key preparation"; } Expect.isTrue(owner.used() == 3);
 		int model = 0; var refused = keyed.prepareKey(1LL, 3LL, 1LL); if (refused != null) { model = 1; } Expect.isTrue(refused == null && model == 0);
 		first.abort(); Expect.isTrue(owner.used() == 2); next.validate(); Expect.isTrue(next.commit(BridgeSnapshot(20)) && owner.used() == 1);
 		Expect.isTrue(keyed.publish(BridgeSnapshot(21), 1LL, 2LL, 1LL));
-		var newer = keyed.prepareKey(1LL, 3LL, 1LL); Expect.isTrue(newer != null && newer.commit(BridgeSnapshot(30)));
+		var newer = keyed.prepareKey(1LL, 3LL, 1LL); if (newer == null) { throw "missing newer key"; } Expect.isTrue(newer.commit(BridgeSnapshot(30)));
 		Expect.isTrue(queue.pendingCount() == 2); BridgeChecks.drain(queue);
 		Expect.isTrue(receiver.values.length == 2 && receiver.values.get(0) == 21 && receiver.values.get(1) == 30 && owner.used() == 1);
-		var cancelled = keyed.prepareKey(1LL, 4LL, 1LL); Expect.isTrue(cancelled != null); Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+		var cancelled = keyed.prepareKey(1LL, 4LL, 1LL); if (cancelled == null) { throw "missing cancelled key"; } Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		Expect.isTrue(!cancelled.isOpen()); cancelled.abort(); Expect.isTrue(owner.used() == 0 && pool.available() == 2); queue.close();
 	}
 
@@ -78,18 +78,18 @@ class BridgeChecks {
 		var pool = ControlEventTerminalPool(2); var owner = ControlEventCaptureOwner(2, pool); var queue = ControlEventQueue(1, pool, 0, owner); var scope = CallbackScope(); var receiver = BridgeReceiver();
 		var observer = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_OBSERVER);
 		var terminal = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_TERMINAL); Expect.isTrue(owner.used() == 2 && pool.available() == 1);
-		var ticket = terminal.beginInteraction(); Expect.isTrue(ticket != null); Expect.isTrue(observer.publish(BridgeSnapshot(1), 1LL, 0LL, 1LL));
+		var ticket = terminal.beginInteraction(); if (ticket == null) { throw "missing ticket"; } Expect.isTrue(observer.publish(BridgeSnapshot(1), 1LL, 0LL, 1LL));
 		terminal.publishTerminal(BridgeSnapshot(2), 1LL, 1LL, ticket); Expect.isTrue(observer.publish(BridgeSnapshot(3), 1LL, 0LL, 1LL));
 		Expect.isTrue(terminal.beginInteraction() == null && queue.pendingCount() == 3 && pool.available() == 1);
 		BridgeChecks.drain(queue); Expect.isTrue(receiver.values.length == 3 && receiver.values.get(0) == 1 && receiver.values.get(1) == 2 && receiver.values.get(2) == 3);
-		var again = terminal.beginInteraction(); Expect.isTrue(again != null); again.retire(); Expect.isTrue(owner.used() == 2);
+		var again = terminal.beginInteraction(); if (again == null) { throw "missing again ticket"; } again.retire(); Expect.isTrue(owner.used() == 2);
 		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && owner.used() == 0 && pool.available() == 2); queue.close();
 	}
 
 	class void subscriptionDuringIntent() {
 		var pool = ControlEventTerminalPool(2); var owner = ControlEventCaptureOwner(3, pool); var queue = ControlEventQueue(1, pool, 0, owner); var scope = CallbackScope(); var receiver = BridgeReceiver();
-		var terminal = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_TERMINAL); var ticket = terminal.beginInteraction(); Expect.isTrue(ticket != null && owner.used() == 0);
-		var late = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_KEYED); var key = late.prepareKey(1LL, 1LL, 1LL); Expect.isTrue(key != null && owner.used() == 3);
+		var terminal = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_TERMINAL); var ticket = terminal.beginInteraction(); if (ticket == null) { throw "missing ticket"; } Expect.isTrue(owner.used() == 0);
+		var late = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_KEYED); var key = late.prepareKey(1LL, 1LL, 1LL); if (key == null) { throw "missing key"; } Expect.isTrue(owner.used() == 3);
 		bool refused = false; try { var extra = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_OBSERVER); } catch (string error) { refused = true; } Expect.isTrue(refused && owner.used() == 3);
 		Expect.isTrue(key.commit(BridgeSnapshot(1))); terminal.publishTerminal(BridgeSnapshot(2), 1LL, 1LL, ticket); Expect.isTrue(late.publish(BridgeSnapshot(3), 1LL, 1LL, 1LL));
 		BridgeChecks.drain(queue); Expect.isTrue(receiver.values.length == 3 && receiver.values.get(0) == 1 && receiver.values.get(1) == 2 && receiver.values.get(2) == 3);
@@ -100,7 +100,7 @@ class BridgeChecks {
 		var pool = ControlEventTerminalPool(4); var source = ControlEventCaptureOwner(4, pool); var destination = ControlEventCaptureOwner(2, pool);
 		var before = ControlEventQueue(1, pool, 0, source); var after = ControlEventQueue(1, pool, 0, destination); var scope = CallbackScope(); var receiver = BridgeReceiver();
 		var first = BridgeChecks.channel(before, receiver, scope, CONTROL_CAPTURE_OBSERVER); var second = BridgeChecks.channel(before, receiver, scope, CONTROL_CAPTURE_OBSERVER);
-		var blocker = destination.reserveRegistration(true, false); Expect.isTrue(blocker != null);
+		var blocker = destination.reserveRegistration(true, false); if (blocker == null) { throw "missing blocker"; }
 		Expect.isTrue(first.publish(BridgeSnapshot(1), 1LL, 0LL, 1LL) && second.publish(BridgeSnapshot(2), 1LL, 0LL, 1LL));
 		var refused = ControlEventRebindBatch(); Expect.isTrue(refused.prepare(first, after)); Expect.isTrue(!refused.prepare(second, after));
 		Expect.isTrue(source.used() == 2 && destination.used() == 1 && before.pendingCount() == 2); BridgeChecks.drain(before); Expect.isTrue(receiver.values.length == 2);
@@ -131,7 +131,7 @@ class BridgeChecks {
 	class void cancelledAndSealedRebind() {
 		var pool = ControlEventTerminalPool(3); var source = ControlEventCaptureOwner(3, pool); var destination = ControlEventCaptureOwner(3, pool);
 		var before = ControlEventQueue(1, pool, 0, source); var after = ControlEventQueue(1, pool, 0, destination); var scope = CallbackScope(); var receiver = BridgeReceiver();
-		var first = BridgeChecks.channel(before, receiver, scope, CONTROL_CAPTURE_KEYED); var key = first.prepareKey(1LL, 1LL, 1LL); Expect.isTrue(key != null);
+		var first = BridgeChecks.channel(before, receiver, scope, CONTROL_CAPTURE_KEYED); var key = first.prepareKey(1LL, 1LL, 1LL); if (key == null) { throw "missing key"; }
 		var batch = ControlEventRebindBatch(); Expect.isTrue(batch.prepare(first, after)); Expect.isTrue(first.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		batch.validate(); batch.commitRoutes(); batch.finish(); key.abort(); Expect.isTrue(source.used() == 0 && destination.used() == 0);
 		var second = BridgeChecks.channel(before, receiver, scope, CONTROL_CAPTURE_OBSERVER); Expect.isTrue(second.publish(BridgeSnapshot(5), 1LL, 0LL, 1LL));
@@ -162,7 +162,7 @@ class BridgeChecks {
 		try { var terminal = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_TERMINAL); } catch (string error) { failed = error == "Control terminal reservation capacity exceeded"; }
 		Expect.isTrue(failed && owner.used() == 1 && pool.available() == 0);
 		Expect.isTrue(legacy.cancel() == CALLBACK_CANCELLATION_COMPLETE); var terminal = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_TERMINAL); Expect.isTrue(owner.used() == 2);
-		var ticket = terminal.beginInteraction(); Expect.isTrue(ticket != null); ticket.retire(); Expect.isTrue(observer.publish(BridgeSnapshot(1), 1LL, 0LL, 1LL)); BridgeChecks.drain(queue);
+		var ticket = terminal.beginInteraction(); if (ticket == null) { throw "missing ticket"; } ticket.retire(); Expect.isTrue(observer.publish(BridgeSnapshot(1), 1LL, 0LL, 1LL)); BridgeChecks.drain(queue);
 		Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && owner.used() == 0 && pool.available() == 1); queue.close();
 	}
 
@@ -171,11 +171,11 @@ class BridgeChecks {
 		var legacy = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_LEGACY); bool failed = false;
 		try { legacy.publish(BridgeSnapshot(1), 1LL, 0LL, 0LL); } catch (string error) { failed = error == "Capture queue requires an ordered continuation lease"; }
 		Expect.isTrue(failed && queue.pendingCount() == 0 && queue.normalCount() == 0);
-		var invalid = legacy.beginInteraction(); Expect.isTrue(invalid != null); failed = false;
+		var invalid = legacy.beginInteraction(); if (invalid == null) { throw "missing invalid ticket"; } failed = false;
 		try { legacy.publishTerminal(BridgeSnapshot(2), 1LL, 1LL, invalid); } catch (string error) { failed = error == "Capture queue requires an ordered continuation lease"; }
 		Expect.isTrue(failed && !invalid.isOpen() && queue.pendingCount() == 0);
 		Expect.isTrue(legacy.publish(BridgeSnapshot(3), 1LL, 0LL, 1LL)); BridgeChecks.drain(queue); Expect.isTrue(receiver.values.get(0) == 3);
-		var terminal = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_TERMINAL); var ticket = terminal.beginInteraction(); Expect.isTrue(ticket != null); queue.setWake(BridgeWake());
+		var terminal = BridgeChecks.channel(queue, receiver, scope, CONTROL_CAPTURE_TERMINAL); var ticket = terminal.beginInteraction(); if (ticket == null) { throw "missing ticket"; } queue.setWake(BridgeWake());
 		terminal.publishTerminal(BridgeSnapshot(4), 1LL, 1LL, ticket); Expect.isTrue(ticket.queued() && ticket.isOpen() && queue.pendingCount() == 1);
 		failed = false; try { queue.dispatchOne(); } catch (string error) { failed = true; } Expect.isTrue(failed && receiver.values.length == 1);
 		queue.close(); Expect.isTrue(!ticket.isOpen()); Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && owner.used() == 0 && pool.available() == 4);

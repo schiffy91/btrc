@@ -23,7 +23,9 @@ int main() {
 	Expect.isTrue((n.next?.next?.v ?? -7) == -7);
 
 	// complete the chain
-	n.next.next = Node(30);
+	Node? second = n.next;
+	Expect.isTrue(second != null);
+	if (second != null) { second.next = Node(30); }
 	Expect.isTrue((n.next?.next?.v ?? -7) == 30);
 
 	print("PASS: test_nullable_field_optional_chain");

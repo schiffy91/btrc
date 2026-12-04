@@ -866,11 +866,11 @@ class StatementAnalyzer:
             return
         if not self._may_be_null(value, self.session.nonnull_paths if facts is None else facts):
             return
-        self.session.warning(
-            self._STORE_WARNING.format(context=context, type=target_type.base),
-            getattr(value, "line", 0),
-            getattr(value, "col", 0),
-        )
+        msg = self._STORE_WARNING.format(context=context, type=target_type.base)
+        if getattr(self.session, "warn_nullable", False):
+            self.session.warning(msg, getattr(value, "line", 0), getattr(value, "col", 0))
+        else:
+            self.session.error(msg, getattr(value, "line", 0), getattr(value, "col", 0))
 
     def _nonnull_reference(self, type_expr) -> bool:
         """A source reference that may not hold null: a class, interface or string, not declared nullable."""

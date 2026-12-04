@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from tests.harness.toolchains import HOST_C_COMPILERS
-from tests.unit.btrc.selfhost_snippet_harness import compile_reference_source, compile_source
+from tests.unit.btrc.allocation_tracking_harness import tracked_strict_matrix
+from tests.unit.btrc.selfhost_snippet_harness import REPO, compile_reference_source, compile_source
 from tests.unit.btrc.string_coercion_harness import (
     assert_tracked_strict_pair,
 )
@@ -35,10 +39,53 @@ def test_target_string_coercion_is_exactly_owned_across_both_compilers(
     include_stdlib: bool,
     expected_stdout: str | None,
 ) -> None:
+    fixture = FIXTURES / fixture_name
+    if fixture_name == "StringCoercionStorageRuntime.btrc":
+        # exerciseNullableTarget explicitly tests runtime null-coercion of a nullable class to string.
+        source = fixture.read_text()
+        selfhost_src = tmp_path / "program.btrc"
+        selfhost_c = tmp_path / "program.c"
+        selfhost_src.write_text(source)
+        selfhost = subprocess.run(
+            [str(semantic_btrcc), "--no-stdlib", "--warn-nullable", str(selfhost_src)],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert selfhost.returncode == 0, selfhost.stderr
+        selfhost_c.write_text(selfhost.stdout)
+
+        ref_src = tmp_path / f"{fixture.stem}.btrc"
+        ref_c = tmp_path / f"{fixture.stem}.reference.c"
+        ref_src.write_text(source)
+        reference = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "src.compiler.python.main",
+                str(ref_src),
+                "--no-stdlib",
+                "--no-cache",
+                "--warn-nullable",
+                "-o",
+                str(ref_c),
+            ],
+            cwd=REPO,
+            env={**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "cache")},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert reference.returncode == 0, reference.stderr
+        for artifact in (("selfhost", selfhost_c), ("reference", ref_c)):
+            tracked_strict_matrix(artifact, tmp_path, expected_stdout=expected_stdout)
+        return
+
     assert_tracked_strict_pair(
         semantic_btrcc,
         tmp_path,
-        FIXTURES / fixture_name,
+        fixture,
         include_stdlib=include_stdlib,
         expected_stdout=expected_stdout,
         fatal_error="return cleanup" if fixture_name == "StringCoercionExceptionRuntime.btrc" else None,

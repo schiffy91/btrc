@@ -18,7 +18,8 @@ class QueueReceiver implements IQueueReceiver {
 	public void receive(QueueSnapshot snapshot) {
 		self.values.push(snapshot.value);
 		if (self.fail) { throw "deliberate semantic failure"; }
-		if (self.cancelDuring != null) { var registration = self.cancelDuring; self.cancelDuring = null; Expect.isTrue(registration.cancel() == CALLBACK_CANCELLATION_PENDING); }
+		var registration = self.cancelDuring;
+		if (registration != null) { self.cancelDuring = null; Expect.isTrue(registration.cancel() == CALLBACK_CANCELLATION_PENDING); }
 	}
 
 	class void deliver(IQueueReceiver receiver, QueueSnapshot snapshot) { receiver.receive(snapshot); }
@@ -32,13 +33,18 @@ class QueueRetirementReceiver implements IQueueReceiver {
 	public int calls = 0;
 	public void receive(QueueSnapshot snapshot) {
 		self.calls++;
-		Expect.isTrue(self.channel.cancel() == CALLBACK_CANCELLATION_PENDING);
+		var channel = self.channel;
+		var other = self.other;
+		var ticket = self.ticket;
+		var pool = self.pool;
+		if (channel == null || other == null || ticket == null || pool == null) { throw "missing retirement receiver state"; }
+		Expect.isTrue(channel.cancel() == CALLBACK_CANCELLATION_PENDING);
 		bool refused = false;
-		try { self.channel.publishTerminal(snapshot, 1LL, 1LL, self.ticket); } catch (string error) { refused = true; }
-		Expect.isTrue(refused && self.pool.available() == 0 && self.other.beginInteraction() == null);
+		try { channel.publishTerminal(snapshot, 1LL, 1LL, ticket); } catch (string error) { refused = true; }
+		Expect.isTrue(refused && pool.available() == 0 && other.beginInteraction() == null);
 		refused = false;
-		try { self.ticket.retire(); } catch (string error) { refused = true; }
-		Expect.isTrue(refused && self.pool.available() == 0);
+		try { ticket.retire(); } catch (string error) { refused = true; }
+		Expect.isTrue(refused && pool.available() == 0);
 	}
 }
 
@@ -54,7 +60,7 @@ class QueueFailureChecks {
 		var pool = ControlEventTerminalPool(3); var queue = ControlEventQueue(2, pool);
 		var target = QueueTarget(); var receiver = QueueReceiver(); var scope = CallbackScope();
 		var channel = new ControlEventChannel<IQueueReceiver, QueueSnapshot>(queue, target, receiver, QueueReceiver.deliver, scope);
-		var accepted = channel.beginInteraction(); var unqueued = channel.beginInteraction(); Expect.isTrue(accepted != null && unqueued != null);
+		var accepted = channel.beginInteraction(); var unqueued = channel.beginInteraction(); if (accepted == null || unqueued == null) { throw "missing terminal reservation"; }
 		Expect.isTrue(channel.publish(QueueSnapshot(96), 1LL, 1LL, 0LL)); channel.publishTerminal(QueueSnapshot(97), 1LL, 1LL, accepted);
 		queue.sealNativeSource(); queue.sealNativeSource();
 		Expect.isTrue(queue.pendingCount() == 2 && !queue.canCapture(0) && channel.beginInteraction() == null);
@@ -117,7 +123,7 @@ class QueueFailureChecks {
 		var target = QueueTarget(); var receiver = QueueReceiver(); var scope = CallbackScope();
 		var first = new ControlEventChannel<IQueueReceiver, QueueSnapshot>(firstQueue, target, receiver, QueueReceiver.deliver, scope);
 		var second = new ControlEventChannel<IQueueReceiver, QueueSnapshot>(secondQueue, target, receiver, QueueReceiver.deliver, scope);
-		var base = second.beginInteraction(); var extra = second.beginInteraction(); Expect.isTrue(base != null && extra != null);
+		var base = second.beginInteraction(); var extra = second.beginInteraction(); if (base == null || extra == null) { throw "missing terminal reservation"; }
 		Expect.isTrue(first.cancel() == CALLBACK_CANCELLATION_COMPLETE);
 		int available = secondPool.available(); bool refused = false;
 		try { first.publishTerminal(QueueSnapshot(80), 1LL, 1LL, extra); } catch (string error) { refused = true; }
@@ -134,9 +140,10 @@ class QueueFailureChecks {
 		var target = QueueTarget(); var receiver = QueueRetirementReceiver(); var scope = CallbackScope();
 		var first = new ControlEventChannel<IQueueReceiver, QueueSnapshot>(queue, target, receiver, QueueReceiver.deliver, scope);
 		var second = new ControlEventChannel<IQueueReceiver, QueueSnapshot>(queue, target, receiver, QueueReceiver.deliver, scope);
-		var base = first.beginInteraction(); Expect.isTrue(base != null);
-		var extra = first.beginInteraction(); Expect.isTrue(extra != null);
-		var otherBase = second.beginInteraction(); Expect.isTrue(otherBase != null && pool.available() == 0);
+		var base = first.beginInteraction(); if (base == null) { throw "missing base reservation"; }
+		var extra = first.beginInteraction(); if (extra == null) { throw "missing extra reservation"; }
+		var otherBase = second.beginInteraction(); if (otherBase == null) { throw "missing otherBase reservation"; }
+		Expect.isTrue(pool.available() == 0);
 		receiver.channel = first; receiver.other = second; receiver.ticket = extra; receiver.pool = pool;
 		first.publishTerminal(QueueSnapshot(70), 1LL, 1LL, extra);
 		Expect.isTrue(queue.dispatchOne() && receiver.calls == 1);
@@ -177,7 +184,7 @@ int main() {
 	/* Replacement stays in place only in a replaceable suffix. */
 	Expect.isTrue(first.publish(QueueSnapshot(1), 1LL, 1LL, 1LL));
 	Expect.isTrue(first.publish(QueueSnapshot(2), 1LL, 1LL, 1LL));
-	var terminal = second.beginInteraction(); Expect.isTrue(terminal != null);
+	var terminal = second.beginInteraction(); if (terminal == null) { throw "missing terminal reservation"; }
 	second.publishTerminal(QueueSnapshot(3), 1LL, 1LL, terminal);
 	Expect.isTrue(first.publish(QueueSnapshot(4), 1LL, 1LL, 1LL));
 	Expect.isTrue(second.beginInteraction() == null); // no spare overlapping terminal reservation
@@ -187,7 +194,7 @@ int main() {
 	/* Ordinary pressure cannot spend a reserved terminal credit. */
 	for (int index = 0; index < 4; index++) { Expect.isTrue(first.publish(QueueSnapshot(10 + index), 1LL, (long long)index + 2LL, 1LL)); }
 	Expect.isTrue(!first.publish(QueueSnapshot(90), 1LL, 9LL, 1LL));
-	terminal = second.beginInteraction(); Expect.isTrue(terminal != null);
+	terminal = second.beginInteraction(); if (terminal == null) { throw "missing terminal reservation"; }
 	second.publishTerminal(QueueSnapshot(20), 1LL, 2LL, terminal);
 	while (queue.dispatchOne()) {}
 	Expect.isTrue(receiver.values.get(receiver.values.length - 1) == 20);
@@ -200,7 +207,7 @@ int main() {
 	/* In-flight cancellation is pending and keeps the reserved capacity until
 	 * receiver leave; queued records never enter after cancellation. */
 	receiver.cancelDuring = first;
-	terminal = first.beginInteraction(); Expect.isTrue(terminal != null);
+	terminal = first.beginInteraction(); if (terminal == null) { throw "missing terminal reservation"; }
 	first.publishTerminal(QueueSnapshot(40), 2LL, 12LL, terminal);
 	Expect.isTrue(first.publish(QueueSnapshot(41), 2LL, 12LL, 1LL));
 	Expect.isTrue(second.publish(QueueSnapshot(42), 2LL, 12LL, 1LL));
@@ -215,7 +222,7 @@ int main() {
 	Expect.isTrue(second.publish(QueueSnapshot(50), 2LL, 13LL, 1LL));
 	IControlEventChannel route = second; route.rebind(destination);
 	Expect.isTrue(!queue.dispatchOne() && queue.retired(CONTROL_EVENT_INELIGIBLE) == 2LL);
-	terminal = second.beginInteraction(); Expect.isTrue(terminal != null);
+	terminal = second.beginInteraction(); if (terminal == null) { throw "missing terminal reservation"; }
 	second.rebind(destination);
 	second.publishTerminal(QueueSnapshot(51), 2LL, 14LL, terminal);
 	Expect.isTrue(destination.dispatchOne() && receiver.values.get(receiver.values.length - 1) == 51);
@@ -225,7 +232,7 @@ int main() {
 	try { destination.dispatchOne(); } catch (string error) { failed = true; }
 	Expect.isTrue(failed && destination.retired(CONTROL_EVENT_FAILED) == 1LL);
 	receiver.fail = false;
-	terminal = second.beginInteraction(); Expect.isTrue(terminal != null); terminal.retire();
+	terminal = second.beginInteraction(); if (terminal == null) { throw "missing terminal reservation"; } terminal.retire();
 	Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && pool.available() == 2);
 	destination.close();
 	queue.close();

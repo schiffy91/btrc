@@ -35,7 +35,7 @@ class NativeSHA256 implements ISHA256Digest {
 	/// @returns the digest as 64 lowercase hexadecimal digits
 	/// @throws "native SHA256 failed" when CommonCrypto reports a failure, on
 	/// macOS and iOS only
-	public string digest(string text) { return NativeSHA256Provider.digest(text); }
+	public string digest(string? text) { return NativeSHA256Provider.digest(text); }
 
 	/// The SHA-256 of a byte buffer.
 	///
@@ -48,5 +48,5 @@ class NativeSHA256 implements ISHA256Digest {
 	/// @throws "native SHA256 failed" or "native SHA256 allocation failed"
 	/// when CommonCrypto fails or its state cannot be allocated, on macOS and
 	/// iOS only
-	public string digestBytes(Bytes bytes) { return NativeSHA256Provider.digestBytes(bytes); }
+	public string digestBytes(Bytes? bytes) { return NativeSHA256Provider.digestBytes(bytes); }
 }

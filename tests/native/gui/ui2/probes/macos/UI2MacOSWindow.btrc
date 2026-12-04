@@ -195,7 +195,7 @@ void verifyCapturedRootPressure() {
 	bool rejected = false; try { window.attachRoot(root); } catch (string error) { rejected = true; }
 	Expect.isTrue(rejected && window.root() == null && root.nativeView().superview() == null && root.stateNode().generation() == generation);
 	windowScope.cancel(); window.attachRoot(root); Expect.isTrue(window.root() == root && root.stateNode().generation() == generation + 1LL);
-	var blocker = context.detachedEvents.captureOwner().reserveRegistration(true, false); Expect.isTrue(blocker != null);
+	var blocker = context.detachedEvents.captureOwner().reserveRegistration(true, false); if (blocker == null) { throw "missing blocker"; }
 	generation = root.stateNode().generation(); rejected = false; try { window.detachRoot(); } catch (string error) { rejected = true; }
 	Expect.isTrue(rejected && window.root() == root && root.nativeView().superview() != null && root.stateNode().generation() == generation && window.isOpen());
 	blocker.cancel(); Expect.isTrue(window.detachRoot() == root && root.nativeView().superview() == null);

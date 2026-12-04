@@ -190,8 +190,7 @@ int main() {
 	Expect.isTrue(Image.tryCreate(-1, 2) == null);
 	Expect.isTrue(Image.tryCreate(2147483647, 2147483647) == null);
 	var allocated = Image.tryCreate(2, 3);
-	Expect.isTrue(allocated != null);
-	Expect.isTrue(allocated.width == 2 && allocated.height == 3 && allocated.pixel(1, 2) == RGBA(0, 0, 0, 0));
+	Expect.isTrue(allocated != null && allocated.width == 2 && allocated.height == 3 && allocated.pixel(1, 2) == RGBA(0, 0, 0, 0));
 	assertRegionFades();
 	assertPixelComposition();
 	assertBulkPainting();

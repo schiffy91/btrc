@@ -216,6 +216,8 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "parent=" + self.canonOptStr(node.parent);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "interfaces=" + self.canonStrList(node.interfaces(), d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_abstract=" + self.canonBool(node.isAbstract);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "must_close=" + self.canonBool(node.mustClose);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "must_close_methods=" + self.canonStr(node.mustCloseMethods);
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
@@ -247,6 +249,9 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_ui=" + self.canonBool(node.isUi);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "ui_blocking=" + self.canonBool(node.uiBlocking);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "ui_effect=" + self.canonStr(node.uiEffect);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_nothrow=" + self.canonBool(node.isNothrow);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_noalloc=" + self.canonBool(node.isNoalloc);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_alloc_arena=" + self.canonBool(node.isAllocArena);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "keep_return=" + self.canonBool(node.keepReturn);
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
@@ -393,6 +398,9 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_ui=" + self.canonBool(node.isUi);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "ui_blocking=" + self.canonBool(node.uiBlocking);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "ui_effect=" + self.canonStr(node.uiEffect);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_nothrow=" + self.canonBool(node.isNothrow);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_noalloc=" + self.canonBool(node.isNoalloc);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_alloc_arena=" + self.canonBool(node.isAllocArena);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_abstract=" + self.canonBool(node.isAbstract);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_override=" + self.canonBool(node.isOverride);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "keep_return=" + self.canonBool(node.keepReturn);

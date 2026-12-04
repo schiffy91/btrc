@@ -69,7 +69,8 @@ int main(int argc, char** argv) {
 	if (analyzed.structTable.has("B")) {
 		SemanticInitializerPlan plan = SemanticTypeSystem.initializerSlots(analyzed.structTable.get("B"), brace, analyzed);
 		assert(plan.slots.get(0).member().name == "y");
-		assert(plan.slots.get(0).type.base == "double");
+		Node? slotType = plan.slots.get(0).type;
+		assert(slotType != null && slotType.base == "double");
 		var operands = OwnershipOperandPlanner(analyzed, analyzer.operatorSemantics(), analyzer.expressionTypes(), CTypeLowerer(analyzed, abi));
 		var aggregates = AggregateValueLowerer(analyzed, analyzer.managedValueSemantics(), operands);
 		Map<string, Node> empty = {};
@@ -79,11 +80,13 @@ int main(int argc, char** argv) {
 		expected.kind = NK_TYPE_EXPR;
 		expected.base = "B";
 		AggregateEvaluationPlan recordPlan = aggregates.plan(brace, expected, environment);
-		assert(recordPlan.operands.get(0).contextualType.base == "double");
+		Node? recordType = recordPlan.operands.get(0).contextualType;
+		assert(recordType != null && recordType.base == "double");
 		expected.base = "double";
 		expected.isArray = true;
 		AggregateEvaluationPlan arrayPlan = aggregates.plan(brace, expected, environment);
-		assert(arrayPlan.operands.get(0).contextualType.base == "double");
+		Node? arrayType = arrayPlan.operands.get(0).contextualType;
+		assert(arrayType != null && arrayType.base == "double");
 	}
 	printf("ok\n");
 	return 0;

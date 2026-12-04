@@ -88,7 +88,7 @@ class ProcessStatus {
 ///     int descriptors[2];
 ///     if (ChildProcess.openPipe(descriptors) != 0) { return 1; }
 ///     ChildProcessCapture capture = ChildProcessCapture(descriptors[0], 4);
-///     if (write(descriptors[1], "hello", 5) != 5) { return 1; }
+///     if ((long long)write(descriptors[1], "hello", 5) != 5LL) { return 1; }
 ///     close(descriptors[1]);
 ///     while (capture.open) { capture.readReady(); }
 ///     if (capture.text() != "hell" || !capture.exceeded || capture.failed) { return 1; }

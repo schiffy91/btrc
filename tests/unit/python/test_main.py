@@ -300,8 +300,8 @@ def test_analyzer_error_fallback_format(tmp_path, monkeypatch, capsys):
 
     real = SemanticAnalyzer.analyze
 
-    def fake(self, program, *, prune_stdlib=False):
-        result = real(self, program, prune_stdlib=prune_stdlib)
+    def fake(self, program, *, prune_stdlib=False, **kwargs):
+        result = real(self, program, prune_stdlib=prune_stdlib, **kwargs)
         result.errors.append("a bare error with no location")
         return result
 
@@ -317,8 +317,8 @@ def test_analyzer_error_bad_location(tmp_path, monkeypatch, capsys):
     src = write(tmp_path / "ab.btrc", BARE)
     real = SemanticAnalyzer.analyze
 
-    def fake(self, program, *, prune_stdlib=False):
-        result = real(self, program, prune_stdlib=prune_stdlib)
+    def fake(self, program, *, prune_stdlib=False, **kwargs):
+        result = real(self, program, prune_stdlib=prune_stdlib, **kwargs)
         result.errors.append("bad loc at foo:bar")
         return result
 
@@ -334,8 +334,8 @@ def test_analyzer_warning(tmp_path, monkeypatch, capsys):
     src = write(tmp_path / "w.btrc", HELLO)
     real = SemanticAnalyzer.analyze
 
-    def fake(self, program, *, prune_stdlib=False):
-        result = real(self, program, prune_stdlib=prune_stdlib)
+    def fake(self, program, *, prune_stdlib=False, **kwargs):
+        result = real(self, program, prune_stdlib=prune_stdlib, **kwargs)
         result.warnings.append("located warning at 1:1")
         result.warnings.append("plain warning no loc")
         result.warnings.append("bad warning at x:y")
@@ -816,12 +816,28 @@ def test_cached_stdlib_decls_never_executes_legacy_pickle(tmp_path, monkeypatch)
 @pytest.mark.parametrize("debug", [False, True])
 @pytest.mark.parametrize("relaxed", [False, True])
 def test_cached_warning_preserves_imported_location_and_text(tmp_path, monkeypatch, capsys, debug, relaxed):
+    from src.compiler.python.analyzer.program import Diag
+
     dependency = tmp_path / "Boxes.btrc"
-    dependency.write_text("class Box { public int value = 7; }\nint readBox(Box? box) { return box.value; }\n")
+    dependency.write_text("class Box { public int value = 7; }\nint readBox(Box box) { return box.value; }\n")
     source = tmp_path / "Main.btrc"
     source.write_text("import ./Boxes.btrc;\nint main() { return readBox(Box()) == 7 ? 0 : 1; }\n")
     output = tmp_path / "Main.c"
     monkeypatch.setenv("BTRC_CACHE_DIR", str(tmp_path / "cache"))
+    real = SemanticAnalyzer.analyze
+
+    def fake(self, program, *, prune_stdlib=False, **kwargs):
+        result = real(self, program, prune_stdlib=prune_stdlib, **kwargs)
+        decl = next((d for d in program.declarations if getattr(d, "name", None) == "readBox"), None)
+        if decl is not None:
+            line = getattr(decl, "line", 2)
+            col = getattr(decl, "col", 1)
+            src_file = getattr(decl, "source_file", None)
+            result.warnings.append(f"imported warning at {line}:{col}")
+            result.diags.append(Diag("imported warning", line, col, "warning", src_file))
+        return result
+
+    monkeypatch.setattr(SemanticAnalyzer, "analyze", fake)
     flags = [
         str(source),
         "--relaxed-imports" if relaxed else "--no-stdlib",
@@ -833,7 +849,7 @@ def test_cached_warning_preserves_imported_location_and_text(tmp_path, monkeypat
     cold = capsys.readouterr()
     assert "(cached)" not in cold.out
     assert "warning:" in cold.err and str(dependency) in cold.err
-    assert "box.value" in cold.err
+    assert "readBox" in cold.err
     first = output.read_bytes()
     output.unlink()
     run_main(monkeypatch, flags)

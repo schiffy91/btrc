@@ -105,42 +105,48 @@ RUNTIME_SOURCE = r"""
             );
         assert(stringResult == "old=1");
 
-        Item capturedItem = new Item(4);
-        int itemResult =
-            ((Item ignored) => capturedItem.value)(
-                (Item)(capturedItem = new Item(9))
-            );
-        assert(itemResult == 4);
-        assert(capturedItem.value == 9);
-        capturedItem = null;
+        {
+            Item capturedItem = new Item(4);
+            int itemResult =
+                ((Item ignored) => capturedItem.value)(
+                    (Item)(capturedItem = new Item(9))
+                );
+            assert(itemResult == 4);
+            assert(capturedItem.value == 9);
+        }
         assert(alive == 0);
     }
 
     void exerciseManagedReturns() {
-        Item source = new Item(11);
-        Item borrowed = (() => source)();
-        source = null;
-        assert(alive == 1 && borrowed.value == 11);
-        borrowed = null;
+        {
+            Item? borrowed = null;
+            {
+                Item source = new Item(11);
+                borrowed = (() => source)();
+            }
+            assert(alive == 1 && borrowed != null && borrowed.value == 11);
+        }
         assert(alive == 0);
 
-        Item owned = (() => new Item(12))();
-        assert(alive == 1 && owned.value == 12);
-        owned = null;
+        {
+            Item owned = (() => new Item(12))();
+            assert(alive == 1 && owned.value == 12);
+        }
         assert(alive == 0);
     }
 
     void exerciseUnwind() {
-        Item captured = new Item(20);
-        try {
-            ((int argument) => captured.value)(
-                throwingArgument()
-            );
-        } catch (string error) {
-            assert(error == "argument failed");
-            assert(captured.value == 20);
+        {
+            Item captured = new Item(20);
+            try {
+                ((int argument) => captured.value)(
+                    throwingArgument()
+                );
+            } catch (string error) {
+                assert(error == "argument failed");
+                assert(captured.value == 20);
+            }
         }
-        captured = null;
         assert(alive == 0);
     }
 

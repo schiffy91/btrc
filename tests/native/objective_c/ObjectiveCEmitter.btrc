@@ -124,7 +124,7 @@ IRModule contextModule(string mode) {
 	else if (mode == "class-body") { configure.body = IRNode.literal("0"); }
 	else if (mode == "class-protocol-name") { context.protocols = ["Invalid;Protocol"]; }
 	else if (mode == "class-protocol-duplicate") { context.protocols = ["ContextValue", "ContextValue"]; }
-	else if (mode == "class-protocol-list") { context.protocols = null; }
+	else if (mode == "class-protocol-list") { context.protocols = (Vector<string>)null; }
 	return module;
 }
 
@@ -229,7 +229,7 @@ int main(int argc, char** argv) {
 			else if (mode == "block-duplicate") { ((IRNativePayload)block.payload).params.push(IRParam("int", "delta")); }
 			else if (mode == "block-void") { ((IRNativePayload)block.payload).params.get(0).cType = "void"; }
 			else if (mode == "block-result") { ((IRNativePayload)block.payload).targetType = ""; }
-			else if (mode == "block-params") { ((IRNativePayload)block.payload).params = null; }
+			else if (mode == "block-params") { ((IRNativePayload)block.payload).params = (Vector<IRParam>)null; }
 		}
 	}
 	RealtimeIRVerifier(module).validate(module);

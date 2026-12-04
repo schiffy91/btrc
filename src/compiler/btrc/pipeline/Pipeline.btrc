@@ -1127,6 +1127,7 @@ class CompilerPipeline {
 		}
 		if (options.runDce && !options.stdlibStrict && !usesArchive) { analyzer.configureStdlibBodies(StdlibReachability.classify(program.declarations(), self.hostedAbi)); }
 		analyzer.configureReportUiEscapes(options.reportUiEscapes);
+		analyzer.configureWarnNullable(options.warnNullable);
 		Analyzed analyzed = analyzer.analyze(program, self.hostedAbi);
 		BtrccPhaseTimer.mark("analyze");
 		/* The shader payloads --gpu-target and --gpu-metallib select for the

@@ -71,7 +71,7 @@ def test_guarded_snapshot_owns_bounded_values(guarded_project, native_compile, s
     source, sdk, triple = guarded_project
     source.write_text("""import ./Foundation.btrc;
 int main() {
-    var owner = CreateEvent(); ConfigureEvent(owner, 0);
+    var owner = CreateEvent(); if (owner == null) { return 1; } ConfigureEvent(owner, 0);
     assert(eventSnapshot(owner, -1) == null && eventSnapshot(owner, 2) == null);
     var copied = eventSnapshot(owner, 3);
     if (copied == null) { return 1; }

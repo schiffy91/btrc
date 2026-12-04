@@ -52,7 +52,7 @@ class Compiler {
 	public BtrccCompilationResult compile(string source, string sourcePath, BtrccOptions options) {
 		var cache = self.cache;
 		/* A stored generation does not know the archives a compile links. */
-		if (cache == null || !options.useCache || options.packageArchives.length > 0 || options.reportUiEscapes) { return self.pipeline.compile(source, sourcePath, options); }
+		if (cache == null || !options.useCache || options.packageArchives.length > 0 || options.reportUiEscapes || options.warnNullable) { return self.pipeline.compile(source, sourcePath, options); }
 		var input = self.pipeline.resolve(source, sourcePath, options);
 		if (input.nativeIdentity.isEmpty()) { return self.pipeline.compileResolved(input, options); }
 		string identity = self.artifactIdentity(source, input, options);

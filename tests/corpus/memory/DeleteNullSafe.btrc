@@ -20,14 +20,14 @@ class Obj {
 
 // A never-allocated managed local: scope exit must null-guard and not destroy.
 void neverAllocated() {
-	Obj o = null;
+	Obj? o = null;
 	Expect.isTrue(o == null);
 }
 
 // Replacing an owned local with null releases its previous reference; scope
 // exit then sees the null slot and remains a no-op.
 void nulledMidScope() {
-	Obj a = new Obj(1);
+	Obj? a = new Obj(1);
 	Expect.isTrue(alive == 1);
 	a = null;
 	Expect.isTrue(a == null && alive == 0);

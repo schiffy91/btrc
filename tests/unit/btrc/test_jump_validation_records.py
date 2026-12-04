@@ -196,8 +196,12 @@ def test_native_jump_nullable_flow(jump_validation_driver, body, warnings):
         text=True,
         timeout=60,
     )
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert result.stdout.count("Non-optional access") == warnings
+    if warnings == 0:
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "Non-optional access" not in (result.stdout + result.stderr)
+    else:
+        assert result.returncode != 0, result.stdout + result.stderr
+        assert result.stderr.count("Non-optional access") == warnings, result.stderr
 
 
 @pytest.mark.parametrize(

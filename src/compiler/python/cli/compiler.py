@@ -169,6 +169,11 @@ class CompilerCommand:
             action="store_true",
             help="Report every reached @ui(blocking) escape hatch in non-stdlib code",
         )
+        parser.add_argument(
+            "--warn-nullable",
+            action="store_true",
+            help="Emit legacy warnings instead of errors for unguarded nullable accesses and stores",
+        )
         parser.add_argument("--debug", action="store_true", help="Emit #line directives for source debugging")
         parser.add_argument("--no-cache", action="store_true", help="Disable on-disk compilation caches")
         parser.add_argument(
@@ -333,6 +338,7 @@ class CompilerCommand:
             strict_imports=args.strict_imports,
             stdlib_strict=args.stdlib_strict,
             report_ui_escapes=args.report_ui_escapes,
+            warn_nullable=args.warn_nullable,
             use_ast_cache=not args.no_cache and not args.debug,
             use_cache=not args.no_cache,
             map_stdlib_positions=True,

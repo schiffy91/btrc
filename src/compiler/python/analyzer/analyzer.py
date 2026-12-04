@@ -19,7 +19,7 @@ from .macros import SourceMacroAnalyzer
 from .ownership import CallableValueSemantics, OwnershipAnalyzer
 from .program import AnalysisSession, AnalyzedProgram, DeclarationIndex
 from .reachability import StdlibReachability
-from .realtime import RealtimeAnalyzer, UiEffectAnalyzer
+from .realtime import RealtimeAnalyzer, UiEffectAnalyzer, VerifiabilityAnalyzer
 from .statements import StatementAnalyzer
 from .storage import StorageModel
 from .types import NumericLiteralSemantics, TypeIdentity, TypeSystem
@@ -76,6 +76,7 @@ class SemanticAnalyzer:
         flow = ControlFlowAnalyzer(session, types, index)
         realtime = RealtimeAnalyzer(session, index, runtime_helpers)
         ui_effects = UiEffectAnalyzer(session, index)
+        verifiability = VerifiabilityAnalyzer(session, index)
         statements = StatementAnalyzer(
             session,
             declarations,
@@ -128,6 +129,7 @@ class SemanticAnalyzer:
         self.generated_symbols = generated_symbols
         self.realtime = realtime
         self.ui_effects = ui_effects
+        self.verifiability = verifiability
         self.signature_types = signature_types
         self.hierarchy = hierarchy
 
@@ -137,10 +139,12 @@ class SemanticAnalyzer:
         *,
         prune_stdlib: bool = False,
         report_ui_escapes: bool = False,
+        warn_nullable: bool = False,
     ) -> AnalyzedProgram:
         """Register declarations, analyze bodies, and freeze the result."""
         state = self.session
         state.begin(program)
+        state.warn_nullable = warn_nullable
         self.ownership.begin()
         self.statements.begin()
         self.declarations.register(program)
@@ -171,6 +175,7 @@ class SemanticAnalyzer:
         self.ownership.validate_native_invocations(program)
         realtime_safe_callables = self.realtime.analyze(program)
         self.ui_effects.analyze(program, report_escapes=report_ui_escapes)
+        self.verifiability.analyze(program)
         self.ownership.validate_generic_type_facts()
         self.generated_symbols.validate_program_symbols(program)
         self.ownership.settle_raw_borrow_obligations()

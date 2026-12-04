@@ -44,12 +44,12 @@ def test_parameter_and_capture_follow_own_physical_projection(
         {_ITEM}
 
         void advanceField(Item? value, Item expected) {{
-            value = value.next;
+            if (value != null) {{ value = value.next; }}
             assert(value == expected);
         }}
 
         void advanceAutomatic(Item? value, Item expected) {{
-            value = value.automatic;
+            if (value != null) {{ value = value.automatic; }}
             assert(value == expected);
         }}
 
@@ -61,14 +61,14 @@ def test_parameter_and_capture_follow_own_physical_projection(
 
             Item? fieldCapture = head;
             var followField = () => {{
-                fieldCapture = fieldCapture.next;
+                if (fieldCapture != null) {{ fieldCapture = fieldCapture.next; }}
                 assert(fieldCapture == tail);
             }};
             followField();
 
             Item? automaticCapture = head;
             var followAutomatic = () => {{
-                automaticCapture = automaticCapture.automatic;
+                if (automaticCapture != null) {{ automaticCapture = automaticCapture.automatic; }}
                 assert(automaticCapture == tail);
             }};
             followAutomatic();

@@ -72,6 +72,9 @@ static void touches(unsigned phase, POINT origin, bool keepAlive) {
             lastKeepAlive = GetTickCount64();
         }
     }
+    if (seen != 2) {
+        fprintf(stderr, "touches(phase=%u) failed: seen=%u origin=(%ld,%ld)\n", phase, seen, (long)origin.x, (long)origin.y);
+    }
     assert(seen == 2);
 }
 
@@ -103,7 +106,12 @@ int main(void) {
     btrcShimMenuDestroy(tree);
     assert(!GetMenu(window->handle));
     SetWindowPos(window->handle, HWND_TOPMOST, 40, 40, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
-    while (btrcShimPollEvent(&event)) {}
+    SetForegroundWindow(window->handle);
+    UpdateWindow(window->handle);
+    for (int settle = 0; settle < 5; settle++) {
+        while (btrcShimPollEvent(&event)) {}
+        Sleep(20);
+    }
     assert(InitializeTouchInjection(4,TOUCH_FEEDBACK_NONE));
     Sleep(50);
     POINT origin = {0,0};

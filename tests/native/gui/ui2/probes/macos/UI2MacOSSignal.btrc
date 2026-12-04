@@ -115,6 +115,7 @@ void verifyContinuation(CFStringRef mode) {
 
 int main() {
 	var mode = CFStringCreateWithCString(null, "BTRC.UI2.SignalCommonMode", kCFStringEncodingUTF8);
+	if (mode == null) { throw "missing CFString mode"; }
 	CFRunLoopAddCommonMode(CFRunLoopGetMain(), mode);
 	verifyContinuation(mode);
 	for (int iteration = 0; iteration < 100; iteration++) {

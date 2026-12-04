@@ -20,7 +20,9 @@ int main() {
 	Expect.isTrue(inventory.length == 2 && inventory.generation() == 1ULL);
 	Expect.isTrue(inventory.at(0).id() == "device-a" && inventory.at(1).id() == "device-b");
 	Expect.isTrue(inventory.at(0).inputChannels() == 3 && inventory.at(1).outputChannels() == 3);
-	Expect.isTrue(inventory.defaultInput().id() == "device-a" && inventory.defaultOutput().id() == "device-b");
+	var defaultIn = inventory.defaultInput();
+	var defaultOut = inventory.defaultOutput();
+	Expect.isTrue(defaultIn != null && defaultIn.id() == "device-a" && defaultOut != null && defaultOut.id() == "device-b");
 	var capability = inventory.at(0).streamCapability();
 	Expect.isTrue(capability.isKnown() && capability.sampleRateRangeCount() == 1);
 	Expect.isTrue(capability.sampleRateRangeAt(0).minimum() == 8000 && capability.sampleRateRangeAt(0).maximum() == 96000);
@@ -35,7 +37,8 @@ int main() {
 	Expect.isTrue(hardware.refresh().inventory().generation() == 1ULL);
 	inventoryScenario(2);
 	Expect.isTrue(hardware.refresh().inventory().generation() == 2ULL);
-	Expect.isTrue(hardware.find("device-b").nativeId() == 44u);
+	var foundB = hardware.find("device-b");
+	Expect.isTrue(foundB != null && foundB.nativeId() == 44u);
 	Expect.isTrue(inventory.generation() == 1ULL && inventory.at(1).name() == "device-b");
 	inventoryScenario(3);
 	Expect.isTrue(hardware.refresh().inventory().at(1).name() == "Renamed output");
@@ -58,7 +61,9 @@ int main() {
 	}
 	inventoryScenario(21);
 	var shortDefault = hardware.refresh();
-	Expect.isTrue(shortDefault.succeeded() && shortDefault.inventory().defaultInput().id() == "device-a" && shortDefault.inventory().defaultOutput() == null);
+	Expect.isTrue(shortDefault.succeeded());
+	var shortDefaultIn = shortDefault.inventory().defaultInput();
+	Expect.isTrue(shortDefaultIn != null && shortDefaultIn.id() == "device-a" && shortDefault.inventory().defaultOutput() == null);
 	print("PASS: CoreAudio inventory validates SDK data and publishes stable snapshots");
 	return 0;
 }

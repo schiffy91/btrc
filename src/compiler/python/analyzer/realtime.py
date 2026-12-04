@@ -1549,4 +1549,1297 @@ class UiEffectAnalyzer:
             self.session.error(message, effect.line, effect.col)
 
 
-__all__ = ["RealtimeAnalyzer", "RealtimeEffect", "RealtimeWitness", "UiEffectAnalyzer"]
+class VerifiabilityAnalyzer:
+    """Enforce ``@nothrow``, ``@noalloc``, ``@alloc(arena)``, and ``@must_close``."""
+
+    _HEAP_CALLS = frozenset({"malloc", "calloc", "realloc", "aligned_alloc", "strdup", "strndup"})
+    _STRING_ALLOC_METHODS = frozenset(
+        {
+            "substring",
+            "concat",
+            "split",
+            "join",
+            "replace",
+            "trim",
+            "toUpper",
+            "toLower",
+            "repeat",
+            "padStart",
+            "padEnd",
+        }
+    )
+    _COLLECTION_ALLOC_TYPES = frozenset({"Vector", "Array", "List", "Map", "Set", "Bytes", "StringBuilder"})
+    _COLLECTION_ALLOC_METHODS = frozenset(
+        {
+            "push",
+            "append",
+            "appendBytes",
+            "insert",
+            "put",
+            "add",
+            "reserve",
+            "resize",
+            "clone",
+            "copy",
+            "concat",
+            "toString",
+            "fromString",
+            "slice",
+        }
+    )
+    _ARENA_EXEMPT_TYPES = frozenset({"Arena", "BufferPool", "SlabPool", "ObjectPool"})
+    _DEFAULT_CLOSE_METHODS = frozenset({"close", "submit", "release", "cancel", "destroy", "restore", "finish"})
+    _STORAGE_METHODS = frozenset({"push", "put", "add", "set", "insert", "append"})
+
+    def __init__(self, session: AnalysisSession, index: DeclarationIndex) -> None:
+        self.session = session
+        self.index = index
+        self.callables: dict[str, RealtimeCallable] = {}
+        self._declaration_keys: dict[int, str] = {}
+        self._property_keys: dict[tuple[str, str, str], str] = {}
+        self._interface_implementors: dict[tuple[str, str], list[str]] = {}
+        self._override_implementors: dict[tuple[str, str], list[str]] = {}
+        self._nothrow_roots: set[str] = set()
+        self._noalloc_roots: set[str] = set()
+        self._alloc_arena_roots: set[str] = set()
+        self._must_close_classes: dict[str, frozenset[str]] = {}
+        self._consuming_params: set[tuple[str, int]] = set()
+        self._borrowing_returns: set[str] = set()
+        self._current_owner: str = ""
+
+    def analyze(self, program: ast.Program) -> None:
+        self._collect_must_close_classes(program)
+        has_nothrow, has_noalloc, has_alloc_arena = self._has_effect_roots(program)
+        if not (has_nothrow or has_noalloc or has_alloc_arena or self._must_close_classes):
+            return
+        self._index_callables(program)
+        self._index_dispatch_tables()
+        if has_nothrow:
+            self._check_nothrow()
+        if has_noalloc:
+            self._check_alloc(arena_allowed=False)
+        if has_alloc_arena:
+            self._check_alloc(arena_allowed=True)
+        if self._must_close_classes:
+            self._check_must_close()
+
+    def _collect_must_close_classes(self, program: ast.Program) -> None:
+        for decl in program.declarations:
+            if isinstance(decl, ast.ClassDecl) and getattr(decl, "must_close", False):
+                raw = getattr(decl, "must_close_methods", "") or ""
+                methods = (
+                    frozenset(m.strip() for m in raw.split(",") if m.strip()) if raw else self._DEFAULT_CLOSE_METHODS
+                )
+                self._must_close_classes[decl.name] = methods
+
+    def _has_effect_roots(self, program: ast.Program) -> tuple[bool, bool, bool]:
+        has_nt = False
+        has_na = False
+        has_aa = False
+        for decl in program.declarations:
+            if isinstance(decl, ast.FunctionDecl):
+                if decl.body is None or id(decl.body) in self.session.unreached_stdlib_bodies:
+                    continue
+                if getattr(decl, "is_nothrow", False):
+                    has_nt = True
+                if getattr(decl, "is_noalloc", False):
+                    has_na = True
+                if getattr(decl, "is_alloc_arena", False):
+                    has_aa = True
+            elif isinstance(decl, ast.ClassDecl):
+                for member in decl.members:
+                    if not isinstance(member, ast.MethodDecl) or member.body is None:
+                        continue
+                    if id(member.body) in self.session.unreached_stdlib_bodies:
+                        continue
+                    if getattr(member, "is_nothrow", False):
+                        has_nt = True
+                    if getattr(member, "is_noalloc", False):
+                        has_na = True
+                    if getattr(member, "is_alloc_arena", False):
+                        has_aa = True
+        return has_nt, has_na, has_aa
+
+    def _index_callables(self, program: ast.Program) -> None:
+        for decl in program.declarations:
+            source_file = getattr(decl, "source_file", None)
+            if isinstance(decl, ast.FunctionDecl):
+                if decl.body is None or id(decl.body) in self.session.unreached_stdlib_bodies:
+                    continue
+                key = f"function:{decl.name}"
+                self._add_callable(key, decl.name, decl, decl.body, source_file)
+                if getattr(decl, "is_nothrow", False):
+                    self._nothrow_roots.add(key)
+                if getattr(decl, "is_noalloc", False):
+                    self._noalloc_roots.add(key)
+                if getattr(decl, "is_alloc_arena", False):
+                    self._alloc_arena_roots.add(key)
+            elif isinstance(decl, ast.ClassDecl):
+                for member in decl.members:
+                    if isinstance(member, ast.MethodDecl):
+                        if member.body is None or id(member.body) in self.session.unreached_stdlib_bodies:
+                            continue
+                        label = f"{decl.name}.{member.name}"
+                        key = f"method:{label}"
+                        self._add_callable(key, label, member, member.body, source_file)
+                        if getattr(member, "is_nothrow", False):
+                            self._nothrow_roots.add(key)
+                        if getattr(member, "is_noalloc", False):
+                            self._noalloc_roots.add(key)
+                        if getattr(member, "is_alloc_arena", False):
+                            self._alloc_arena_roots.add(key)
+                    elif isinstance(member, ast.PropertyDecl):
+                        if (
+                            member.getter_body is not None
+                            and id(member.getter_body) not in self.session.unreached_stdlib_bodies
+                        ):
+                            gkey = f"property:{decl.name}.{member.name}:get"
+                            self._property_keys[(decl.name, member.name, "get")] = gkey
+                            self._add_callable(
+                                gkey, f"{decl.name}.{member.name}.get", member, member.getter_body, source_file
+                            )
+                        if (
+                            member.setter_body is not None
+                            and id(member.setter_body) not in self.session.unreached_stdlib_bodies
+                        ):
+                            skey = f"property:{decl.name}.{member.name}:set"
+                            self._property_keys[(decl.name, member.name, "set")] = skey
+                            self._add_callable(
+                                skey, f"{decl.name}.{member.name}.set", member, member.setter_body, source_file
+                            )
+
+    def _add_callable(self, key: str, label: str, decl, body: ast.Block, source_file) -> None:
+        callable_ = RealtimeCallable(key, label, decl, body, source_file, frozenset())
+        self.callables[key] = callable_
+        self._declaration_keys[id(decl)] = key
+
+    def _class_interfaces(self, class_name: str) -> set[str]:
+        result: set[str] = set()
+        seen: set[str] = set()
+        cur: str | None = class_name
+        while cur and cur not in seen and cur in self.index.class_table:
+            seen.add(cur)
+            info = self.index.class_table[cur]
+            for iface in info.interfaces:
+                stack = [iface]
+                while stack:
+                    iname = stack.pop()
+                    if not iname or iname in result:
+                        continue
+                    result.add(iname)
+                    iinfo = self.index.interface_table.get(iname)
+                    if iinfo is not None and iinfo.parent:
+                        stack.append(iinfo.parent)
+            cur = info.parent
+        return result
+
+    def _index_dispatch_tables(self) -> None:
+        for class_name, info in self.index.class_table.items():
+            if info.is_abstract:
+                continue
+            for iface in self._class_interfaces(class_name):
+                iinfo = self.index.interface_table.get(iface)
+                if iinfo is None:
+                    continue
+                for mname in iinfo.methods:
+                    impl = info.methods.get(mname)
+                    if impl is not None and id(impl) in self._declaration_keys:
+                        self._interface_implementors.setdefault((iface, mname), []).append(
+                            self._declaration_keys[id(impl)]
+                        )
+            seen: set[str] = {class_name}
+            cur = info.parent
+            while cur and cur not in seen and cur in self.index.class_table:
+                seen.add(cur)
+                pinfo = self.index.class_table[cur]
+                for mname, impl in info.methods.items():
+                    if mname in pinfo.methods and id(impl) in self._declaration_keys:
+                        target = self._declaration_keys[id(impl)]
+                        if target != self._declaration_keys.get(id(pinfo.methods[mname])):
+                            self._override_implementors.setdefault((cur, mname), []).append(target)
+                cur = pinfo.parent
+
+    def _reset_events(self) -> None:
+        for callable_ in self.callables.values():
+            callable_.events.clear()
+            callable_.settled = False
+
+    def _owner_of(self, callable_: RealtimeCallable) -> str:
+        return callable_.label.split(".", 1)[0] if "." in callable_.label else ""
+
+    def _add_edge(self, callable_: RealtimeCallable, target: str, node) -> None:
+        if not callable_.settled:
+            callable_.events.append(RealtimeEdge(target, getattr(node, "line", 0), getattr(node, "col", 0)))
+
+    def _add_effect(self, callable_: RealtimeCallable, category: str, operation: str, node) -> None:
+        if callable_.settled:
+            return
+        callable_.settled = True
+        callable_.events.append(
+            RealtimeEffect(
+                category,
+                operation,
+                getattr(node, "line", 0),
+                getattr(node, "col", 0),
+                callable_.source_file,
+            )
+        )
+
+    def _resolve_call_edges(self, callable_: RealtimeCallable, call: ast.CallExpr, *, arena_allowed: bool) -> None:
+        callee = call.callee
+        if isinstance(callee, ast.Identifier):
+            name = callee.name
+            if name in self.index.function_table:
+                target = self._declaration_keys.get(id(self.index.function_table[name]))
+                if target is not None:
+                    self._add_edge(callable_, target, call)
+                return
+            if name in self.index.class_table:
+                ctor = self.index.class_table[name].methods.get(name)
+                if ctor is not None:
+                    target = self._declaration_keys.get(id(ctor))
+                    if target is not None:
+                        self._add_edge(callable_, target, call)
+                return
+            return
+        if isinstance(callee, ast.FieldAccessExpr):
+            if isinstance(callee.obj, ast.SuperExpr):
+                if self._current_owner:
+                    info = self.index.class_table.get(self._current_owner)
+                    if info is not None and info.parent:
+                        pinfo = self.index.class_table.get(info.parent)
+                        if pinfo is not None:
+                            decl = pinfo.methods.get(callee.field)
+                            if decl is not None and id(decl) in self._declaration_keys:
+                                self._add_edge(callable_, self._declaration_keys[id(decl)], call)
+                return
+            if isinstance(callee.obj, ast.Identifier) and callee.obj.name in self.index.class_table:
+                owner = callee.obj.name
+                if arena_allowed and owner in self._ARENA_EXEMPT_TYPES:
+                    return
+                decl = self.index.class_table[owner].methods.get(callee.field)
+                if decl is not None and id(decl) in self._declaration_keys:
+                    self._add_edge(callable_, self._declaration_keys[id(decl)], call)
+                return
+            receiver = self.session.node_types.get(id(callee.obj))
+            if receiver is None:
+                return
+            if arena_allowed and receiver.base in self._ARENA_EXEMPT_TYPES:
+                return
+            if receiver.base in self.index.interface_table:
+                for target in self._interface_implementors.get((receiver.base, callee.field), ()):
+                    self._add_edge(callable_, target, call)
+                return
+            if receiver.base in self.index.class_table:
+                decl = self.index.class_table[receiver.base].methods.get(callee.field)
+                if decl is not None and id(decl) in self._declaration_keys:
+                    self._add_edge(callable_, self._declaration_keys[id(decl)], call)
+                for target in self._override_implementors.get((receiver.base, callee.field), ()):
+                    self._add_edge(callable_, target, call)
+
+    def _resolve_property_edge(self, callable_: RealtimeCallable, access: ast.FieldAccessExpr, kind: str) -> None:
+        owner = None
+        if isinstance(access.obj, ast.Identifier) and access.obj.name in self.index.class_table:
+            owner = access.obj.name
+        else:
+            receiver = self.session.node_types.get(id(access.obj))
+            if receiver is not None and receiver.base in self.index.class_table:
+                owner = receiver.base
+        if owner is None:
+            return
+        info = self.index.class_table[owner]
+        if access.field not in info.properties:
+            return
+        declared_owner = info.property_owners.get(access.field, owner)
+        target = self._property_keys.get((declared_owner, access.field, kind))
+        if target is not None:
+            self._add_edge(callable_, target, access)
+
+    def _fixed_point(self, roots: set[str]) -> dict[str, RealtimeWitness]:
+        unsafe = {
+            key
+            for key, callable_ in self.callables.items()
+            if any(isinstance(ev, RealtimeEffect) for ev in callable_.events)
+        }
+        changed = True
+        while changed:
+            changed = False
+            for key, callable_ in self.callables.items():
+                if key in unsafe:
+                    continue
+                if any(isinstance(ev, RealtimeEdge) and ev.target in unsafe for ev in callable_.events):
+                    unsafe.add(key)
+                    changed = True
+        summaries: dict[str, RealtimeWitness] = {}
+        for key in self.callables:
+            if key in unsafe and key in roots:
+                witness = self._first_witness(key, unsafe, frozenset())
+                if witness is not None:
+                    summaries[key] = witness
+        return summaries
+
+    def _first_witness(self, key: str, unsafe: set[str], visiting: frozenset[str]) -> RealtimeWitness | None:
+        if key in visiting:
+            return None
+        visiting = visiting | {key}
+        callable_ = self.callables[key]
+        for ev in callable_.events:
+            if isinstance(ev, RealtimeEffect):
+                return RealtimeWitness(ev)
+            if ev.target not in unsafe or ev.target in visiting:
+                continue
+            downstream = self._first_witness(ev.target, unsafe, visiting)
+            if downstream is not None:
+                return RealtimeWitness(downstream.effect, (ev, *downstream.path))
+        return None
+
+    def _witness_path(self, root: RealtimeCallable, witness: RealtimeWitness) -> str:
+        labels = [root.label]
+        for edge in witness.path:
+            target = self.callables.get(edge.target)
+            labels.append(target.label if target is not None else edge.target)
+        return " -> ".join(labels)
+
+    # ---- @nothrow ----
+
+    def _check_nothrow(self) -> None:
+        self._reset_events()
+        for callable_ in self.callables.values():
+            if callable_.body is None:
+                continue
+            self._current_owner = self._owner_of(callable_)
+            self._scan_nothrow_stmt(callable_, callable_.body, 0)
+        for key, witness in self._fixed_point(self._nothrow_roots).items():
+            root = self.callables[key]
+            effect = witness.effect
+            msg = (
+                f"@nothrow callable '{root.label}' reaches forbidden throw operation "
+                f"'{effect.operation}' via {self._witness_path(root, witness)}"
+            )
+            with self.session.source(effect.source_file):
+                self.session.error(msg, effect.line, effect.col)
+
+    def _scan_nothrow_stmt(self, callable_: RealtimeCallable, stmt, catch_depth: int) -> None:
+        if stmt is None or callable_.settled:
+            return
+        if isinstance(stmt, ast.Block):
+            for child in stmt.statements:
+                self._scan_nothrow_stmt(callable_, child, catch_depth)
+        elif isinstance(stmt, ast.ThrowStmt):
+            self._scan_nothrow_expr(callable_, stmt.expr, catch_depth)
+            if catch_depth == 0:
+                self._add_effect(callable_, "throw", "throw statement", stmt)
+        elif isinstance(stmt, ast.TryCatchStmt):
+            has_catch = stmt.catch_block is not None
+            self._scan_nothrow_stmt(callable_, stmt.try_block, catch_depth + (1 if has_catch else 0))
+            if stmt.catch_block is not None:
+                self._scan_nothrow_stmt(callable_, stmt.catch_block, catch_depth)
+            if stmt.finally_block is not None:
+                self._scan_nothrow_stmt(callable_, stmt.finally_block, catch_depth)
+        elif isinstance(stmt, ast.VarDeclStmt):
+            self._scan_nothrow_expr(callable_, stmt.initializer, catch_depth)
+        elif isinstance(stmt, ast.ReturnStmt):
+            self._scan_nothrow_expr(callable_, stmt.value, catch_depth)
+        elif isinstance(stmt, ast.ExprStmt):
+            self._scan_nothrow_expr(callable_, stmt.expr, catch_depth)
+        elif isinstance(stmt, ast.IfStmt):
+            self._scan_nothrow_expr(callable_, stmt.condition, catch_depth)
+            self._scan_nothrow_stmt(callable_, stmt.then_block, catch_depth)
+            if isinstance(stmt.else_block, ast.ElseBlock):
+                self._scan_nothrow_stmt(callable_, stmt.else_block.body, catch_depth)
+            elif isinstance(stmt.else_block, ast.ElseIf):
+                self._scan_nothrow_stmt(callable_, stmt.else_block.if_stmt, catch_depth)
+        elif isinstance(stmt, (ast.WhileStmt, ast.DoWhileStmt)):
+            self._scan_nothrow_expr(callable_, stmt.condition, catch_depth)
+            self._scan_nothrow_stmt(callable_, stmt.body, catch_depth)
+        elif isinstance(stmt, (ast.ForInStmt, ast.ParallelForStmt)):
+            self._scan_nothrow_expr(callable_, stmt.iterable, catch_depth)
+            self._scan_nothrow_stmt(callable_, stmt.body, catch_depth)
+        elif isinstance(stmt, ast.CForStmt):
+            if isinstance(stmt.init, ast.ForInitVar):
+                for d in stmt.init.declarations:
+                    self._scan_nothrow_stmt(callable_, d, catch_depth)
+            elif isinstance(stmt.init, ast.ForInitExpr):
+                self._scan_nothrow_expr(callable_, stmt.init.expression, catch_depth)
+            self._scan_nothrow_expr(callable_, stmt.condition, catch_depth)
+            self._scan_nothrow_expr(callable_, stmt.update, catch_depth)
+            self._scan_nothrow_stmt(callable_, stmt.body, catch_depth)
+        elif isinstance(stmt, ast.SwitchStmt):
+            self._scan_nothrow_expr(callable_, stmt.value, catch_depth)
+            for case in stmt.cases:
+                self._scan_nothrow_expr(callable_, case.value, catch_depth)
+                for s in case.body:
+                    self._scan_nothrow_stmt(callable_, s, catch_depth)
+        elif isinstance(stmt, ast.DeleteStmt):
+            self._scan_nothrow_expr(callable_, stmt.expr, catch_depth)
+
+    def _scan_nothrow_expr(self, callable_: RealtimeCallable, expr, catch_depth: int) -> None:
+        if expr is None or callable_.settled or isinstance(expr, ast.LambdaExpr):
+            return
+        if isinstance(expr, ast.CallExpr):
+            if isinstance(expr.callee, ast.FieldAccessExpr):
+                self._scan_nothrow_expr(callable_, expr.callee.obj, catch_depth)
+            elif not isinstance(expr.callee, ast.Identifier):
+                self._scan_nothrow_expr(callable_, expr.callee, catch_depth)
+            for arg in expr.args:
+                self._scan_nothrow_expr(callable_, arg, catch_depth)
+            if catch_depth == 0:
+                self._resolve_call_edges(callable_, expr, arena_allowed=False)
+            return
+        if isinstance(expr, ast.NewExpr):
+            for arg in expr.args:
+                self._scan_nothrow_expr(callable_, arg, catch_depth)
+            if catch_depth == 0 and expr.type is not None and expr.type.base in self.index.class_table:
+                ctor = self.index.class_table[expr.type.base].methods.get(expr.type.base)
+                if ctor is not None and id(ctor) in self._declaration_keys:
+                    self._add_edge(callable_, self._declaration_keys[id(ctor)], expr)
+            return
+        if isinstance(expr, ast.AssignExpr):
+            if isinstance(expr.target, ast.FieldAccessExpr):
+                self._scan_nothrow_expr(callable_, expr.target.obj, catch_depth)
+                if catch_depth == 0:
+                    self._resolve_property_edge(callable_, expr.target, "set")
+            else:
+                self._scan_nothrow_expr(callable_, expr.target, catch_depth)
+            self._scan_nothrow_expr(callable_, expr.value, catch_depth)
+            return
+        if isinstance(expr, ast.FieldAccessExpr):
+            self._scan_nothrow_expr(callable_, expr.obj, catch_depth)
+            if catch_depth == 0:
+                self._resolve_property_edge(callable_, expr, "get")
+            return
+        for child in self._expr_children(expr):
+            self._scan_nothrow_expr(callable_, child, catch_depth)
+
+    @staticmethod
+    def _expr_children(expr) -> tuple:
+        t = type(expr)
+        if t in (
+            ast.IntLiteral,
+            ast.FloatLiteral,
+            ast.StringLiteral,
+            ast.CharLiteral,
+            ast.BoolLiteral,
+            ast.NullLiteral,
+            ast.Identifier,
+            ast.SelfExpr,
+            ast.SuperExpr,
+            ast.TypeExpr,
+            ast.LambdaExpr,
+        ):
+            return ()
+        if t is ast.BinaryExpr:
+            return (expr.left, expr.right)
+        if t is ast.UnaryExpr:
+            return (expr.operand,)
+        if t is ast.IndexExpr:
+            return (expr.obj, expr.index)
+        if t is ast.FieldAccessExpr:
+            return (expr.obj,)
+        if t is ast.CastExpr:
+            return (expr.expr,)
+        if t is ast.TernaryExpr:
+            return (expr.condition, expr.true_expr, expr.false_expr)
+        if t is ast.AssignExpr:
+            return (expr.target, expr.value)
+        if t is ast.CallExpr:
+            return (expr.callee, *expr.args)
+        if t is ast.NewExpr:
+            return tuple(expr.args)
+        if t in (ast.ListLiteral, ast.TupleLiteral, ast.BraceInitializer, ast.CommaExpr):
+            return tuple(expr.elements)
+        if t is ast.MapLiteral:
+            out = []
+            for entry in expr.entries:
+                out.append(entry.key)
+                out.append(entry.value)
+            return tuple(out)
+        if t is ast.FStringLiteral:
+            return tuple(part.expression for part in expr.parts if isinstance(part, ast.FStringExpr))
+        if t is ast.SpawnExpr:
+            return (expr.fn,)
+        if t is ast.CompoundLiteral:
+            return (expr.initializer,)
+        if t is ast.SizeofExpr:
+            return (expr.operand.expr,) if isinstance(expr.operand, ast.SizeofExprOp) else ()
+        return ()
+
+    # ---- @noalloc and @alloc(arena) ----
+
+    def _check_alloc(self, *, arena_allowed: bool) -> None:
+        self._reset_events()
+        roots = self._alloc_arena_roots if arena_allowed else self._noalloc_roots
+        for callable_ in self.callables.values():
+            if callable_.body is None:
+                continue
+            self._current_owner = self._owner_of(callable_)
+            if arena_allowed and self._current_owner in self._ARENA_EXEMPT_TYPES:
+                continue
+            self._scan_alloc_stmt(callable_, callable_.body, arena_allowed=arena_allowed)
+        prefix = "@alloc(arena)" if arena_allowed else "@noalloc"
+        kind_word = "heap allocation" if arena_allowed else "allocation"
+        for key, witness in self._fixed_point(roots).items():
+            root = self.callables[key]
+            effect = witness.effect
+            msg = (
+                f"{prefix} callable '{root.label}' reaches forbidden {kind_word} "
+                f"'{effect.operation}' via {self._witness_path(root, witness)}"
+            )
+            with self.session.source(effect.source_file):
+                self.session.error(msg, effect.line, effect.col)
+
+    def _scan_alloc_stmt(self, callable_: RealtimeCallable, stmt, *, arena_allowed: bool) -> None:
+        if stmt is None or callable_.settled:
+            return
+        if isinstance(stmt, ast.Block):
+            for child in stmt.statements:
+                self._scan_alloc_stmt(callable_, child, arena_allowed=arena_allowed)
+        elif isinstance(stmt, ast.VarDeclStmt):
+            self._scan_alloc_expr(callable_, stmt.initializer, arena_allowed=arena_allowed)
+        elif isinstance(stmt, ast.ReturnStmt):
+            self._scan_alloc_expr(callable_, stmt.value, arena_allowed=arena_allowed)
+        elif isinstance(stmt, ast.ExprStmt):
+            self._scan_alloc_expr(callable_, stmt.expr, arena_allowed=arena_allowed)
+        elif isinstance(stmt, ast.IfStmt):
+            self._scan_alloc_expr(callable_, stmt.condition, arena_allowed=arena_allowed)
+            self._scan_alloc_stmt(callable_, stmt.then_block, arena_allowed=arena_allowed)
+            if isinstance(stmt.else_block, ast.ElseBlock):
+                self._scan_alloc_stmt(callable_, stmt.else_block.body, arena_allowed=arena_allowed)
+            elif isinstance(stmt.else_block, ast.ElseIf):
+                self._scan_alloc_stmt(callable_, stmt.else_block.if_stmt, arena_allowed=arena_allowed)
+        elif isinstance(stmt, (ast.WhileStmt, ast.DoWhileStmt)):
+            self._scan_alloc_expr(callable_, stmt.condition, arena_allowed=arena_allowed)
+            self._scan_alloc_stmt(callable_, stmt.body, arena_allowed=arena_allowed)
+        elif isinstance(stmt, (ast.ForInStmt, ast.ParallelForStmt)):
+            self._scan_alloc_expr(callable_, stmt.iterable, arena_allowed=arena_allowed)
+            self._scan_alloc_stmt(callable_, stmt.body, arena_allowed=arena_allowed)
+        elif isinstance(stmt, ast.CForStmt):
+            if isinstance(stmt.init, ast.ForInitVar):
+                for d in stmt.init.declarations:
+                    self._scan_alloc_stmt(callable_, d, arena_allowed=arena_allowed)
+            elif isinstance(stmt.init, ast.ForInitExpr):
+                self._scan_alloc_expr(callable_, stmt.init.expression, arena_allowed=arena_allowed)
+            self._scan_alloc_expr(callable_, stmt.condition, arena_allowed=arena_allowed)
+            self._scan_alloc_expr(callable_, stmt.update, arena_allowed=arena_allowed)
+            self._scan_alloc_stmt(callable_, stmt.body, arena_allowed=arena_allowed)
+        elif isinstance(stmt, ast.SwitchStmt):
+            self._scan_alloc_expr(callable_, stmt.value, arena_allowed=arena_allowed)
+            for case in stmt.cases:
+                self._scan_alloc_expr(callable_, case.value, arena_allowed=arena_allowed)
+                for s in case.body:
+                    self._scan_alloc_stmt(callable_, s, arena_allowed=arena_allowed)
+        elif isinstance(stmt, ast.TryCatchStmt):
+            self._scan_alloc_stmt(callable_, stmt.try_block, arena_allowed=arena_allowed)
+            self._scan_alloc_stmt(callable_, stmt.catch_block, arena_allowed=arena_allowed)
+            self._scan_alloc_stmt(callable_, stmt.finally_block, arena_allowed=arena_allowed)
+        elif isinstance(stmt, (ast.ThrowStmt, ast.DeleteStmt)):
+            self._scan_alloc_expr(callable_, stmt.expr, arena_allowed=arena_allowed)
+
+    def _scan_alloc_expr(self, callable_: RealtimeCallable, expr, *, arena_allowed: bool) -> None:
+        if expr is None or callable_.settled or isinstance(expr, ast.LambdaExpr):
+            return
+        if isinstance(expr, ast.NewExpr):
+            base = expr.type.base if expr.type is not None else "object"
+            self._add_effect(callable_, "allocation", f"new {base}", expr)
+            return
+        if isinstance(expr, (ast.ListLiteral, ast.MapLiteral)):
+            self._add_effect(callable_, "allocation", "collection literal", expr)
+            return
+        if isinstance(expr, ast.FStringLiteral):
+            self._add_effect(callable_, "allocation", "string interpolation", expr)
+            return
+        if isinstance(expr, ast.BinaryExpr) and expr.op == "+":
+            lt = self.session.node_types.get(id(expr.left))
+            rt = self.session.node_types.get(id(expr.right))
+            if (lt is not None and lt.base == "string") or (rt is not None and rt.base == "string"):
+                self._add_effect(callable_, "allocation", "string concatenation", expr)
+                return
+        if isinstance(expr, ast.CallExpr):
+            if isinstance(expr.callee, ast.Identifier):
+                name = expr.callee.name
+                if name in self._HEAP_CALLS:
+                    self._add_effect(callable_, "allocation", f"heap call '{name}()'", expr)
+                    return
+                if name in self.index.class_table:
+                    self._add_effect(callable_, "allocation", f"object allocation '{name}()'", expr)
+                    return
+                for arg in expr.args:
+                    self._scan_alloc_expr(callable_, arg, arena_allowed=arena_allowed)
+                self._resolve_call_edges(callable_, expr, arena_allowed=arena_allowed)
+                return
+            if isinstance(expr.callee, ast.FieldAccessExpr):
+                self._scan_alloc_expr(callable_, expr.callee.obj, arena_allowed=arena_allowed)
+                for arg in expr.args:
+                    self._scan_alloc_expr(callable_, arg, arena_allowed=arena_allowed)
+                receiver = self.session.node_types.get(id(expr.callee.obj))
+                if receiver is not None:
+                    if arena_allowed and receiver.base in self._ARENA_EXEMPT_TYPES:
+                        return
+                    if receiver.base == "string" and expr.callee.field in self._STRING_ALLOC_METHODS:
+                        self._add_effect(callable_, "allocation", f"string.{expr.callee.field}()", expr)
+                        return
+                    if (
+                        receiver.base in self._COLLECTION_ALLOC_TYPES
+                        and expr.callee.field in self._COLLECTION_ALLOC_METHODS
+                    ):
+                        self._add_effect(callable_, "allocation", f"{receiver.base}.{expr.callee.field}()", expr)
+                        return
+                self._resolve_call_edges(callable_, expr, arena_allowed=arena_allowed)
+                return
+            self._scan_alloc_expr(callable_, expr.callee, arena_allowed=arena_allowed)
+            for arg in expr.args:
+                self._scan_alloc_expr(callable_, arg, arena_allowed=arena_allowed)
+            return
+        if isinstance(expr, ast.AssignExpr):
+            if isinstance(expr.target, ast.FieldAccessExpr):
+                self._scan_alloc_expr(callable_, expr.target.obj, arena_allowed=arena_allowed)
+                self._resolve_property_edge(callable_, expr.target, "set")
+            else:
+                self._scan_alloc_expr(callable_, expr.target, arena_allowed=arena_allowed)
+            self._scan_alloc_expr(callable_, expr.value, arena_allowed=arena_allowed)
+            return
+        if isinstance(expr, ast.FieldAccessExpr):
+            self._scan_alloc_expr(callable_, expr.obj, arena_allowed=arena_allowed)
+            self._resolve_property_edge(callable_, expr, "get")
+            return
+        for child in self._expr_children(expr):
+            self._scan_alloc_expr(callable_, child, arena_allowed=arena_allowed)
+
+    # ---- @must_close ----
+
+    def _check_must_close(self) -> None:
+        self._compute_consuming_params()
+        self._compute_borrowing_returns()
+        for callable_ in self.callables.values():
+            if callable_.body is None:
+                continue
+            self._current_owner = self._owner_of(callable_)
+            open_vars: dict[str, tuple[str, int, int]] = {}
+            reported: set[tuple[str, int]] = set()
+            terminated = self._mc_block(callable_, callable_.body, open_vars, [], reported, frozenset())
+            if not terminated:
+                self._mc_report_leaks(
+                    callable_,
+                    open_vars,
+                    [],
+                    getattr(callable_.body, "line", 0),
+                    getattr(callable_.body, "col", 0),
+                    reported,
+                )
+        self._current_owner = ""
+
+    def _compute_consuming_params(self) -> None:
+        self._consuming_params.clear()
+        for key, callable_ in self.callables.items():
+            decl = callable_.declaration
+            if callable_.body is None or not isinstance(decl, (ast.FunctionDecl, ast.MethodDecl)):
+                continue
+            param_idx: dict[str, int] = {}
+            param_cls: dict[str, str] = {}
+            for idx, param in enumerate(decl.params):
+                if param.type is not None and param.type.base in self._must_close_classes:
+                    param_idx[param.name] = idx
+                    param_cls[param.name] = param.type.base
+            if not param_idx:
+                continue
+            consumed: set[int] = set()
+            self._mc_find_consumed_params(callable_.body, param_idx, param_cls, consumed)
+            for idx in consumed:
+                self._consuming_params.add((key, idx))
+
+    def _mc_find_consumed_params(
+        self,
+        node,
+        param_idx: dict[str, int],
+        param_cls: dict[str, str],
+        consumed: set[int],
+    ) -> None:
+        if node is None or isinstance(node, ast.LambdaExpr):
+            return
+        if isinstance(node, ast.Block):
+            for s in node.statements:
+                self._mc_find_consumed_params(s, param_idx, param_cls, consumed)
+            return
+        if isinstance(node, ast.VarDeclStmt):
+            self._mc_find_consumed_params(node.initializer, param_idx, param_cls, consumed)
+            return
+        if isinstance(node, ast.ExprStmt):
+            self._mc_find_consumed_params(node.expr, param_idx, param_cls, consumed)
+            return
+        if isinstance(node, ast.ReturnStmt):
+            self._mc_collect_returned_param_names(node.value, param_idx, consumed)
+            self._mc_find_consumed_params(node.value, param_idx, param_cls, consumed)
+            return
+        if isinstance(node, ast.ThrowStmt):
+            self._mc_find_consumed_params(node.expr, param_idx, param_cls, consumed)
+            return
+        if isinstance(node, ast.IfStmt):
+            self._mc_find_consumed_params(node.condition, param_idx, param_cls, consumed)
+            self._mc_find_consumed_params(node.then_block, param_idx, param_cls, consumed)
+            if isinstance(node.else_block, ast.ElseBlock):
+                self._mc_find_consumed_params(node.else_block.body, param_idx, param_cls, consumed)
+            elif isinstance(node.else_block, ast.ElseIf):
+                self._mc_find_consumed_params(node.else_block.if_stmt, param_idx, param_cls, consumed)
+            return
+        if isinstance(node, (ast.WhileStmt, ast.DoWhileStmt)):
+            self._mc_find_consumed_params(node.condition, param_idx, param_cls, consumed)
+            self._mc_find_consumed_params(node.body, param_idx, param_cls, consumed)
+            return
+        if isinstance(node, (ast.ForInStmt, ast.ParallelForStmt)):
+            self._mc_find_consumed_params(node.iterable, param_idx, param_cls, consumed)
+            self._mc_find_consumed_params(node.body, param_idx, param_cls, consumed)
+            return
+        if isinstance(node, ast.CForStmt):
+            if isinstance(node.init, ast.ForInitVar):
+                for d in node.init.declarations:
+                    self._mc_find_consumed_params(d, param_idx, param_cls, consumed)
+            elif isinstance(node.init, ast.ForInitExpr):
+                self._mc_find_consumed_params(node.init.expression, param_idx, param_cls, consumed)
+            self._mc_find_consumed_params(node.condition, param_idx, param_cls, consumed)
+            self._mc_find_consumed_params(node.update, param_idx, param_cls, consumed)
+            self._mc_find_consumed_params(node.body, param_idx, param_cls, consumed)
+            return
+        if isinstance(node, ast.TryCatchStmt):
+            self._mc_find_consumed_params(node.try_block, param_idx, param_cls, consumed)
+            self._mc_find_consumed_params(node.catch_block, param_idx, param_cls, consumed)
+            self._mc_find_consumed_params(node.finally_block, param_idx, param_cls, consumed)
+            return
+        if isinstance(node, ast.SwitchStmt):
+            self._mc_find_consumed_params(node.value, param_idx, param_cls, consumed)
+            for cs in node.cases:
+                self._mc_find_consumed_params(cs.value, param_idx, param_cls, consumed)
+                for s in cs.body:
+                    self._mc_find_consumed_params(s, param_idx, param_cls, consumed)
+            return
+        if isinstance(node, ast.CallExpr) and isinstance(node.callee, ast.FieldAccessExpr):
+            if isinstance(node.callee.obj, ast.Identifier) and node.callee.obj.name in param_idx:
+                pname = node.callee.obj.name
+                if node.callee.field in self._must_close_classes[param_cls[pname]]:
+                    consumed.add(param_idx[pname])
+            if node.callee.field in self._STORAGE_METHODS:
+                for arg in node.args:
+                    if isinstance(arg, ast.Identifier) and arg.name in param_idx:
+                        consumed.add(param_idx[arg.name])
+        elif isinstance(node, ast.AssignExpr) and node.op == "=":
+            if isinstance(node.target, (ast.FieldAccessExpr, ast.IndexExpr)):
+                if isinstance(node.value, ast.Identifier) and node.value.name in param_idx:
+                    consumed.add(param_idx[node.value.name])
+        for child in self._expr_children(node):
+            self._mc_find_consumed_params(child, param_idx, param_cls, consumed)
+
+    def _mc_collect_returned_param_names(self, expr, param_idx: dict[str, int], consumed: set[int]) -> None:
+        if expr is None:
+            return
+        if isinstance(expr, ast.Identifier):
+            if expr.name in param_idx:
+                consumed.add(param_idx[expr.name])
+        elif isinstance(expr, (ast.CallExpr, ast.NewExpr)):
+            for arg in expr.args:
+                self._mc_collect_returned_param_names(arg, param_idx, consumed)
+        elif isinstance(expr, ast.TernaryExpr):
+            self._mc_collect_returned_param_names(expr.true_expr, param_idx, consumed)
+            self._mc_collect_returned_param_names(expr.false_expr, param_idx, consumed)
+        elif isinstance(expr, ast.BinaryExpr) and expr.op == "??":
+            self._mc_collect_returned_param_names(expr.left, param_idx, consumed)
+            self._mc_collect_returned_param_names(expr.right, param_idx, consumed)
+        elif isinstance(expr, ast.CastExpr):
+            self._mc_collect_returned_param_names(expr.expr, param_idx, consumed)
+        elif isinstance(expr, (ast.ListLiteral, ast.TupleLiteral)):
+            for el in expr.elements:
+                self._mc_collect_returned_param_names(el, param_idx, consumed)
+        elif isinstance(expr, ast.MapLiteral):
+            for entry in expr.entries:
+                self._mc_collect_returned_param_names(entry.value, param_idx, consumed)
+
+    def _mc_resolve_callee_key(self, call: ast.CallExpr) -> str | None:
+        callee = call.callee
+        if isinstance(callee, ast.Identifier):
+            name = callee.name
+            if name in self.index.function_table:
+                return self._declaration_keys.get(id(self.index.function_table[name]))
+            if name in self.index.class_table:
+                ctor = self.index.class_table[name].methods.get(name)
+                if ctor is not None:
+                    return self._declaration_keys.get(id(ctor))
+            return None
+        if isinstance(callee, ast.FieldAccessExpr):
+            if isinstance(callee.obj, ast.SuperExpr):
+                if self._current_owner:
+                    info = self.index.class_table.get(self._current_owner)
+                    if info is not None and info.parent:
+                        pinfo = self.index.class_table.get(info.parent)
+                        if pinfo is not None:
+                            decl = pinfo.methods.get(callee.field)
+                            if decl is not None:
+                                return self._declaration_keys.get(id(decl))
+                return None
+            if isinstance(callee.obj, ast.Identifier) and callee.obj.name in self.index.class_table:
+                decl = self.index.class_table[callee.obj.name].methods.get(callee.field)
+                if decl is not None:
+                    return self._declaration_keys.get(id(decl))
+                return None
+            receiver = self.session.node_types.get(id(callee.obj))
+            if receiver is not None and receiver.base in self.index.class_table:
+                decl = self.index.class_table[receiver.base].methods.get(callee.field)
+                if decl is not None:
+                    return self._declaration_keys.get(id(decl))
+        return None
+
+    def _mc_unwrap_cast(self, expr):
+        while isinstance(expr, ast.CastExpr):
+            expr = expr.expr
+        return expr
+
+    def _compute_borrowing_returns(self) -> None:
+        self._borrowing_returns.clear()
+        for class_name, info in self.index.class_table.items():
+            field_types: dict[str, str] = {}
+            for fname, fdecl in info.fields.items():
+                if (
+                    fdecl.type is not None
+                    and fdecl.type.base in self._must_close_classes
+                    and fdecl.type.base != class_name
+                ):
+                    field_types[fname] = fdecl.type.base
+            if not field_types:
+                continue
+            owned_types: set[str] = set()
+            for mdecl in info.methods.values():
+                if mdecl.body is None:
+                    continue
+                aliases: dict[str, str] = {}
+                self._mc_find_closed_fields(mdecl.body, field_types, aliases, owned_types)
+            if not owned_types:
+                continue
+            for mdecl in info.methods.values():
+                if mdecl.is_constructor or mdecl.access == "class":
+                    continue
+                if mdecl.return_type is not None and mdecl.return_type.base in owned_types:
+                    mkey = self._declaration_keys.get(id(mdecl))
+                    if mkey is not None:
+                        self._borrowing_returns.add(mkey)
+
+    def _mc_find_closed_fields(
+        self,
+        node,
+        field_types: dict[str, str],
+        aliases: dict[str, str],
+        owned_types: set[str],
+    ) -> None:
+        if node is None or isinstance(node, ast.LambdaExpr):
+            return
+        if isinstance(node, ast.Block):
+            for s in node.statements:
+                self._mc_find_closed_fields(s, field_types, aliases, owned_types)
+            return
+        if isinstance(node, ast.VarDeclStmt):
+            if (
+                isinstance(node.initializer, ast.FieldAccessExpr)
+                and isinstance(node.initializer.obj, ast.SelfExpr)
+                and node.initializer.field in field_types
+            ):
+                aliases[node.name] = field_types[node.initializer.field]
+            self._mc_find_closed_fields(node.initializer, field_types, aliases, owned_types)
+            return
+        if isinstance(node, ast.ExprStmt):
+            self._mc_find_closed_fields(node.expr, field_types, aliases, owned_types)
+            return
+        if isinstance(node, ast.ReturnStmt):
+            self._mc_find_closed_fields(node.value, field_types, aliases, owned_types)
+            return
+        if isinstance(node, ast.IfStmt):
+            self._mc_find_closed_fields(node.condition, field_types, aliases, owned_types)
+            self._mc_find_closed_fields(node.then_block, field_types, aliases, owned_types)
+            if isinstance(node.else_block, ast.ElseBlock):
+                self._mc_find_closed_fields(node.else_block.body, field_types, aliases, owned_types)
+            elif isinstance(node.else_block, ast.ElseIf):
+                self._mc_find_closed_fields(node.else_block.if_stmt, field_types, aliases, owned_types)
+            return
+        if isinstance(node, (ast.WhileStmt, ast.DoWhileStmt)):
+            self._mc_find_closed_fields(node.condition, field_types, aliases, owned_types)
+            self._mc_find_closed_fields(node.body, field_types, aliases, owned_types)
+            return
+        if isinstance(node, (ast.ForInStmt, ast.ParallelForStmt)):
+            self._mc_find_closed_fields(node.iterable, field_types, aliases, owned_types)
+            self._mc_find_closed_fields(node.body, field_types, aliases, owned_types)
+            return
+        if isinstance(node, ast.CForStmt):
+            self._mc_find_closed_fields(node.body, field_types, aliases, owned_types)
+            return
+        if isinstance(node, ast.TryCatchStmt):
+            self._mc_find_closed_fields(node.try_block, field_types, aliases, owned_types)
+            self._mc_find_closed_fields(node.catch_block, field_types, aliases, owned_types)
+            self._mc_find_closed_fields(node.finally_block, field_types, aliases, owned_types)
+            return
+        if isinstance(node, ast.CallExpr) and isinstance(node.callee, ast.FieldAccessExpr):
+            recv = node.callee.obj
+            if (
+                isinstance(recv, ast.FieldAccessExpr)
+                and isinstance(recv.obj, ast.SelfExpr)
+                and recv.field in field_types
+            ):
+                cls_name = field_types[recv.field]
+                if node.callee.field in self._must_close_classes[cls_name]:
+                    owned_types.add(cls_name)
+            elif isinstance(recv, ast.Identifier) and recv.name in aliases:
+                cls_name = aliases[recv.name]
+                if node.callee.field in self._must_close_classes[cls_name]:
+                    owned_types.add(cls_name)
+        for child in self._expr_children(node):
+            self._mc_find_closed_fields(child, field_types, aliases, owned_types)
+
+    def _mc_is_borrowed_expr(self, expr) -> bool:
+        inner = self._mc_unwrap_cast(expr)
+        if isinstance(inner, (ast.NullLiteral, ast.FieldAccessExpr, ast.IndexExpr, ast.Identifier)):
+            return True
+        if isinstance(inner, ast.CallExpr):
+            callee_key = self._mc_resolve_callee_key(inner)
+            if callee_key is not None and callee_key in self._borrowing_returns:
+                return True
+        return False
+
+    def _mc_transfer_return_expr(self, expr, open_vars: dict[str, tuple[str, int, int]]) -> None:
+        if expr is None:
+            return
+        if isinstance(expr, ast.Identifier):
+            open_vars.pop(expr.name, None)
+        elif isinstance(expr, (ast.CallExpr, ast.NewExpr)):
+            for arg in expr.args:
+                self._mc_transfer_return_expr(arg, open_vars)
+        elif isinstance(expr, ast.TernaryExpr):
+            self._mc_transfer_return_expr(expr.true_expr, open_vars)
+            self._mc_transfer_return_expr(expr.false_expr, open_vars)
+        elif isinstance(expr, ast.BinaryExpr) and expr.op == "??":
+            self._mc_transfer_return_expr(expr.left, open_vars)
+            self._mc_transfer_return_expr(expr.right, open_vars)
+        elif isinstance(expr, ast.CastExpr):
+            self._mc_transfer_return_expr(expr.expr, open_vars)
+        elif isinstance(expr, (ast.ListLiteral, ast.TupleLiteral)):
+            for el in expr.elements:
+                self._mc_transfer_return_expr(el, open_vars)
+        elif isinstance(expr, ast.MapLiteral):
+            for entry in expr.entries:
+                self._mc_transfer_return_expr(entry.value, open_vars)
+
+    def _mc_null_narrow(
+        self,
+        condition,
+        then_open: dict[str, tuple[str, int, int]],
+        else_open: dict[str, tuple[str, int, int]],
+    ) -> None:
+        if not isinstance(condition, ast.BinaryExpr) or condition.op not in ("==", "!="):
+            return
+        var_name: str | None = None
+        if isinstance(condition.left, ast.Identifier) and isinstance(condition.right, ast.NullLiteral):
+            var_name = condition.left.name
+        elif isinstance(condition.right, ast.Identifier) and isinstance(condition.left, ast.NullLiteral):
+            var_name = condition.right.name
+        if var_name is None:
+            return
+        if condition.op == "==":
+            then_open.pop(var_name, None)
+        else:
+            else_open.pop(var_name, None)
+
+    def _mc_class_for_decl(self, stmt: ast.VarDeclStmt) -> str | None:
+        if stmt.type is not None and stmt.type.base in self._must_close_classes:
+            return stmt.type.base
+        if stmt.initializer is not None:
+            t = self.session.node_types.get(id(stmt.initializer))
+            if t is not None and t.base in self._must_close_classes:
+                return t.base
+        return None
+
+    def _mc_covered_by_finally(self, name: str, finally_stack: list[set[str]]) -> bool:
+        return any(name in closed for closed in finally_stack)
+
+    def _mc_report_leaks(
+        self,
+        callable_: RealtimeCallable,
+        open_vars: dict[str, tuple[str, int, int]],
+        finally_stack: list[set[str]],
+        exit_line: int,
+        exit_col: int,
+        reported: set[tuple[str, int]],
+        skip_names: frozenset[str] = frozenset(),
+    ) -> None:
+        for name, (cls_name, decl_line, decl_col) in list(open_vars.items()):
+            if name in skip_names or self._mc_covered_by_finally(name, finally_stack):
+                continue
+            line = exit_line if exit_line > 0 else decl_line
+            col = exit_col if exit_line > 0 else decl_col
+            if (name, line) in reported:
+                continue
+            reported.add((name, line))
+            with self.session.source(callable_.source_file):
+                self.session.error(
+                    f"@must_close resource '{name}' of type '{cls_name}' may leak on exit",
+                    line,
+                    col,
+                )
+
+    def _mc_collect_closes(self, node, out: set[str]) -> None:
+        if node is None:
+            return
+        if isinstance(node, ast.Block):
+            for s in node.statements:
+                self._mc_collect_closes(s, out)
+        elif isinstance(node, ast.ExprStmt):
+            self._mc_collect_closes(node.expr, out)
+        elif isinstance(node, ast.IfStmt):
+            self._mc_collect_closes(node.then_block, out)
+            if isinstance(node.else_block, ast.ElseBlock):
+                self._mc_collect_closes(node.else_block.body, out)
+            elif isinstance(node.else_block, ast.ElseIf):
+                self._mc_collect_closes(node.else_block.if_stmt, out)
+        elif isinstance(node, ast.CallExpr):
+            if isinstance(node.callee, ast.FieldAccessExpr) and isinstance(node.callee.obj, ast.Identifier):
+                recv_type = self.session.node_types.get(id(node.callee.obj))
+                if recv_type is not None and recv_type.base in self._must_close_classes:
+                    if node.callee.field in self._must_close_classes[recv_type.base]:
+                        out.add(node.callee.obj.name)
+            callee_key = self._mc_resolve_callee_key(node)
+            if callee_key is not None:
+                for idx, arg in enumerate(node.args):
+                    if isinstance(arg, ast.Identifier) and (callee_key, idx) in self._consuming_params:
+                        out.add(arg.name)
+
+    def _mc_scan_expr(
+        self,
+        callable_: RealtimeCallable,
+        expr,
+        open_vars: dict[str, tuple[str, int, int]],
+        finally_stack: list[set[str]],
+        reported: set[tuple[str, int]],
+    ) -> None:
+        if expr is None or isinstance(expr, ast.LambdaExpr):
+            return
+        if isinstance(expr, ast.CallExpr):
+            if isinstance(expr.callee, ast.FieldAccessExpr):
+                self._mc_scan_expr(callable_, expr.callee.obj, open_vars, finally_stack, reported)
+                for arg in expr.args:
+                    self._mc_scan_expr(callable_, arg, open_vars, finally_stack, reported)
+                if isinstance(expr.callee.obj, ast.Identifier) and expr.callee.obj.name in open_vars:
+                    cls_name = open_vars[expr.callee.obj.name][0]
+                    if expr.callee.field in self._must_close_classes[cls_name]:
+                        open_vars.pop(expr.callee.obj.name, None)
+                if expr.callee.field in self._STORAGE_METHODS:
+                    for arg in expr.args:
+                        if isinstance(arg, ast.Identifier) and arg.name in open_vars:
+                            open_vars.pop(arg.name, None)
+            else:
+                self._mc_scan_expr(callable_, expr.callee, open_vars, finally_stack, reported)
+                for arg in expr.args:
+                    self._mc_scan_expr(callable_, arg, open_vars, finally_stack, reported)
+            callee_key = self._mc_resolve_callee_key(expr)
+            if callee_key is not None:
+                for idx, arg in enumerate(expr.args):
+                    if (
+                        isinstance(arg, ast.Identifier)
+                        and arg.name in open_vars
+                        and (callee_key, idx) in self._consuming_params
+                    ):
+                        open_vars.pop(arg.name, None)
+            return
+        if isinstance(expr, ast.NewExpr):
+            for arg in expr.args:
+                self._mc_scan_expr(callable_, arg, open_vars, finally_stack, reported)
+            if expr.type is not None and expr.type.base in self.index.class_table:
+                ctor = self.index.class_table[expr.type.base].methods.get(expr.type.base)
+                ctor_key = self._declaration_keys.get(id(ctor)) if ctor is not None else None
+                if ctor_key is not None:
+                    for idx, arg in enumerate(expr.args):
+                        if (
+                            isinstance(arg, ast.Identifier)
+                            and arg.name in open_vars
+                            and (ctor_key, idx) in self._consuming_params
+                        ):
+                            open_vars.pop(arg.name, None)
+            return
+        if isinstance(expr, ast.AssignExpr) and expr.op == "=":
+            self._mc_scan_expr(callable_, expr.value, open_vars, finally_stack, reported)
+            if isinstance(expr.target, (ast.FieldAccessExpr, ast.IndexExpr)):
+                self._mc_scan_expr(callable_, expr.target, open_vars, finally_stack, reported)
+                if isinstance(expr.value, ast.Identifier) and expr.value.name in open_vars:
+                    open_vars.pop(expr.value.name, None)
+                return
+            if isinstance(expr.target, ast.Identifier):
+                tname = expr.target.name
+                val_type = self.session.node_types.get(id(expr.value))
+                inner_val = self._mc_unwrap_cast(expr.value)
+                if tname in open_vars:
+                    if not (isinstance(inner_val, ast.Identifier) and inner_val.name == tname):
+                        self._mc_report_leaks(
+                            callable_,
+                            {tname: open_vars[tname]},
+                            finally_stack,
+                            expr.line,
+                            expr.col,
+                            reported,
+                        )
+                        open_vars.pop(tname, None)
+                if isinstance(inner_val, ast.Identifier) and inner_val.name in open_vars:
+                    open_vars[tname] = open_vars.pop(inner_val.name)
+                elif (
+                    not self._mc_is_borrowed_expr(expr.value)
+                    and val_type is not None
+                    and val_type.base in self._must_close_classes
+                ):
+                    open_vars[tname] = (val_type.base, expr.line, expr.col)
+                return
+        for child in self._expr_children(expr):
+            self._mc_scan_expr(callable_, child, open_vars, finally_stack, reported)
+
+    def _mc_block(
+        self,
+        callable_: RealtimeCallable,
+        block: ast.Block | None,
+        open_vars: dict[str, tuple[str, int, int]],
+        finally_stack: list[set[str]],
+        reported: set[tuple[str, int]],
+        catch_visible: frozenset[str],
+    ) -> bool:
+        if block is None:
+            return False
+        local_declared: list[str] = []
+        terminated = False
+        for stmt in block.statements:
+            if terminated:
+                break
+            if isinstance(stmt, ast.VarDeclStmt):
+                self._mc_scan_expr(callable_, stmt.initializer, open_vars, finally_stack, reported)
+                cls_name = self._mc_class_for_decl(stmt)
+                if cls_name is not None:
+                    local_declared.append(stmt.name)
+                    inner_init = self._mc_unwrap_cast(stmt.initializer) if stmt.initializer is not None else None
+                    if isinstance(inner_init, ast.Identifier) and inner_init.name in open_vars:
+                        open_vars[stmt.name] = open_vars.pop(inner_init.name)
+                    elif stmt.initializer is not None and not self._mc_is_borrowed_expr(stmt.initializer):
+                        open_vars[stmt.name] = (cls_name, stmt.line, stmt.col)
+            elif isinstance(stmt, ast.ExprStmt):
+                self._mc_scan_expr(callable_, stmt.expr, open_vars, finally_stack, reported)
+            elif isinstance(stmt, ast.ReturnStmt):
+                self._mc_scan_expr(callable_, stmt.value, open_vars, finally_stack, reported)
+                self._mc_transfer_return_expr(stmt.value, open_vars)
+                self._mc_report_leaks(callable_, open_vars, finally_stack, stmt.line, stmt.col, reported)
+                terminated = True
+            elif isinstance(stmt, ast.ThrowStmt):
+                self._mc_scan_expr(callable_, stmt.expr, open_vars, finally_stack, reported)
+                self._mc_report_leaks(
+                    callable_, open_vars, finally_stack, stmt.line, stmt.col, reported, skip_names=catch_visible
+                )
+                terminated = True
+            elif isinstance(stmt, (ast.BreakStmt, ast.ContinueStmt)):
+                terminated = True
+            elif isinstance(stmt, ast.Block):
+                terminated = self._mc_block(callable_, stmt, open_vars, finally_stack, reported, catch_visible)
+            elif isinstance(stmt, ast.IfStmt):
+                self._mc_scan_expr(callable_, stmt.condition, open_vars, finally_stack, reported)
+                then_open = dict(open_vars)
+                else_open = dict(open_vars)
+                self._mc_null_narrow(stmt.condition, then_open, else_open)
+                then_term = self._mc_stmt(callable_, stmt.then_block, then_open, finally_stack, reported, catch_visible)
+                else_node = (
+                    stmt.else_block.body
+                    if isinstance(stmt.else_block, ast.ElseBlock)
+                    else (stmt.else_block.if_stmt if isinstance(stmt.else_block, ast.ElseIf) else None)
+                )
+                else_term = (
+                    self._mc_stmt(callable_, else_node, else_open, finally_stack, reported, catch_visible)
+                    if else_node is not None
+                    else False
+                )
+                if then_term and else_term:
+                    terminated = True
+                elif then_term:
+                    open_vars.clear()
+                    open_vars.update(else_open)
+                elif else_term:
+                    open_vars.clear()
+                    open_vars.update(then_open)
+                else:
+                    merged = dict(then_open)
+                    merged.update(else_open)
+                    open_vars.clear()
+                    open_vars.update(merged)
+            elif isinstance(stmt, ast.TryCatchStmt):
+                fin_closed: set[str] = set()
+                self._mc_collect_closes(stmt.finally_block, fin_closed)
+                finally_stack.append(fin_closed)
+                try_open = dict(open_vars)
+                try_catch_visible = (
+                    catch_visible | frozenset(open_vars.keys()) if stmt.catch_block is not None else catch_visible
+                )
+                try_term = self._mc_block(
+                    callable_, stmt.try_block, try_open, finally_stack, reported, try_catch_visible
+                )
+                finally_stack.pop()
+                if stmt.catch_block is not None:
+                    catch_open = dict(open_vars)
+                    finally_stack.append(fin_closed)
+                    catch_term = self._mc_block(
+                        callable_, stmt.catch_block, catch_open, finally_stack, reported, catch_visible
+                    )
+                    finally_stack.pop()
+                    if not try_term and not catch_term:
+                        open_vars.clear()
+                        open_vars.update(try_open)
+                        open_vars.update(catch_open)
+                    elif not try_term:
+                        open_vars.clear()
+                        open_vars.update(try_open)
+                    elif not catch_term:
+                        open_vars.clear()
+                        open_vars.update(catch_open)
+                    else:
+                        terminated = True
+                elif not try_term:
+                    open_vars.clear()
+                    open_vars.update(try_open)
+                else:
+                    terminated = True
+                if stmt.finally_block is not None:
+                    self._mc_block(callable_, stmt.finally_block, open_vars, finally_stack, reported, catch_visible)
+                    for closed_name in fin_closed:
+                        open_vars.pop(closed_name, None)
+            elif isinstance(stmt, (ast.WhileStmt, ast.DoWhileStmt, ast.ForInStmt, ast.CForStmt)):
+                loop_open = dict(open_vars)
+                if stmt.body is not None:
+                    self._mc_stmt(callable_, stmt.body, loop_open, finally_stack, reported, catch_visible)
+        if not terminated and local_declared:
+            for name in local_declared:
+                if name in open_vars:
+                    self._mc_report_leaks(
+                        callable_,
+                        {name: open_vars.pop(name)},
+                        finally_stack,
+                        getattr(block, "line", 0),
+                        getattr(block, "col", 0),
+                        reported,
+                    )
+        return terminated
+
+    def _mc_stmt(
+        self,
+        callable_: RealtimeCallable,
+        stmt,
+        open_vars: dict[str, tuple[str, int, int]],
+        finally_stack: list[set[str]],
+        reported: set[tuple[str, int]],
+        catch_visible: frozenset[str],
+    ) -> bool:
+        if stmt is None:
+            return False
+        if isinstance(stmt, ast.Block):
+            return self._mc_block(callable_, stmt, open_vars, finally_stack, reported, catch_visible)
+        return self._mc_block(
+            callable_,
+            ast.Block(statements=[stmt], line=getattr(stmt, "line", 0), col=getattr(stmt, "col", 0)),
+            open_vars,
+            finally_stack,
+            reported,
+            catch_visible,
+        )
+
+
+__all__ = ["RealtimeAnalyzer", "RealtimeEffect", "RealtimeWitness", "UiEffectAnalyzer", "VerifiabilityAnalyzer"]

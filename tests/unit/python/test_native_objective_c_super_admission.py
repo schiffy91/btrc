@@ -920,7 +920,9 @@ def test_scoped_super_factories_share_native_headers(admission_project, native_c
     first = manifest()
     (root / "btrc.toml").write_text(first.replace("[[native.sources]]", callback + "[[native.sources]]"))
     setup = """
-    var value = AdmissionArgument.new();
+    AdmissionArgument? value = AdmissionArgument.new();
+    assert(value != null);
+    if (value == null) { return 1; }
     AdmissionBase? second = AdmissionBase.initWithObject((Receiver)receiver, scope(), value);
     assert(second != null && AdmissionBase.live() == 2);
     second = null;

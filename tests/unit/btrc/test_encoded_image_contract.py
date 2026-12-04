@@ -25,6 +25,7 @@ def test_encoded_image_contract_runs_with_both_frontends(semantic_btrcc: Path, t
         "reference": tmp_path / "EncodedImageReference.c",
         "selfhost": tmp_path / "EncodedImageSelfhost.c",
     }
+    # EncodedImageContract tests runtime null rejection on non-nullable sniff/decode parameters.
     reference = _compile(
         [
             sys.executable,
@@ -32,13 +33,14 @@ def test_encoded_image_contract_runs_with_both_frontends(semantic_btrcc: Path, t
             "src.compiler.python.main",
             "--no-stdlib",
             "--no-cache",
+            "--warn-nullable",
             str(FIXTURE),
             "-o",
             str(generated["reference"]),
         ],
         REPOSITORY,
     )
-    selfhost = _compile([str(semantic_btrcc), "--no-stdlib", str(FIXTURE)], REPOSITORY)
+    selfhost = _compile([str(semantic_btrcc), "--no-stdlib", "--warn-nullable", str(FIXTURE)], REPOSITORY)
     assert reference.returncode == 0, reference.stderr
     assert selfhost.returncode == 0, selfhost.stderr
     generated["selfhost"].write_text(selfhost.stdout)

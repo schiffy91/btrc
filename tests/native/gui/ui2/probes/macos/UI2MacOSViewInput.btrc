@@ -41,7 +41,7 @@ int main() {
 	var input = MacOSViewInput(view.nativeView(), receiver, null, null, view.stateNode());
 	var location = frame.origin; location.x = 50.0; location.y = 50.0;
 	var down = NSEvent.mouseEventWithType(NSEventTypeLeftMouseDown, location, 0UL, 0.0, window.windowNumber(), null, 1L, 1L, 1.0);
-	Expect.isTrue(down != null);
+	if (down == null) { throw "missing mouse event"; }
 	view.stateNode().setEnabled(false); Expect.isTrue(input.invoke(down) == down && receiver.presses == 0);
 	view.stateNode().setEnabled(true); Expect.isTrue(input.invoke(down) == null && receiver.presses == 1);
 	view.stateNode().setEnabled(false); input.detach(); Expect.isTrue(receiver.cancels == 1);

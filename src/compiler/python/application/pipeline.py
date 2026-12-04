@@ -873,6 +873,7 @@ class CompilationPipeline:
         *,
         prune_stdlib: bool = False,
         report_ui_escapes: bool = False,
+        warn_nullable: bool = False,
     ):
         """Analyze for ``target``'s data model, the host's when unset."""
         start = time.perf_counter()
@@ -880,6 +881,7 @@ class CompilationPipeline:
             program,
             prune_stdlib=prune_stdlib,
             report_ui_escapes=report_ui_escapes,
+            warn_nullable=warn_nullable,
         )
         self._timed(profile, "analyze", start)
         return analyzed
@@ -1134,6 +1136,7 @@ class CompilationPipeline:
                 source.native_plan.target,
                 prune_stdlib=options.dce and not options.stdlib_strict and not uses_archive,
                 report_ui_escapes=options.report_ui_escapes,
+                warn_nullable=options.warn_nullable,
             )
         except RecursionError as error:
             return self._result(

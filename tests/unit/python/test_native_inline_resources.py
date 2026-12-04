@@ -86,12 +86,13 @@ int main() {
     assert(failed.called && failed.status == -3 && failed.value == null);
     assert(InlineCalls() == 1 && InlineEnds() == 0);
     var opened = InlineInit(input, (size_t)3, InlineSuccess);
-    assert(opened.called && opened.status == InlineSuccess && opened.value != null);
+    assert(opened.called && opened.status == InlineSuccess);
     var owner = opened.value;
+    if (owner == null) { return 1; }
     release opened;
     input[0] = 99;
     assert(InlineRead(owner) == 11);
-    var alias = owner;
+    InlineRecord alias = owner;
     release owner;
     assert(alias.close() == 91 && !alias.isOpen());
     assert(alias.close() == 91 && InlineEnds() == 1);
@@ -186,6 +187,7 @@ int main() {
     assert(InlineBackingLive() == 0 && InlineCalls() == 1 && InlineEnds() == 0);
     var opened = InlineInit(input, (size_t)3, InlineSuccess);
     assert(opened.called && InlineBackingLive() == 2);
+    if (opened.value == null) { return 1; }
     opened.value.close();
     assert(InlineBackingLive() == 0 && InlineEnds() == 1);
     return 0;
@@ -223,8 +225,11 @@ int main() {
     var failed = InlineInit(-8);
     assert(failed.called && failed.status == -8 && failed.value == null && InlineEnds() == 0);
     var opened = InlineInit(InlineSuccess);
-    assert(opened.called && opened.value != null && InlineRead(opened.value) == 11);
-    opened.value.close(); opened.value.close();
+    if (!opened.called || opened.value == null) { return 1; }
+    InlineRecord owner = opened.value;
+    assert(InlineRead(owner) == 11);
+    owner.close(); owner.close();
+    release owner;
     release opened;
     assert(InlineEnds() == 1);
     InlineInit(InlineSuccess);
@@ -271,7 +276,7 @@ def test_inline_initializer_narrow_unsigned_length(inline_project, native_compil
 int main() {
     unsigned char input[3] = {11, 0, 29};
     var value = InlineInit(input, 3u, InlineSuccess);
-    assert(value.called && value.value != null);
+    if (!value.called || value.value == null) { return 1; }
     value.value.close();
     return 0;
 }
@@ -297,7 +302,7 @@ int main() {
     var failed = InlineInit(input, (size_t)3, 0);
     assert(failed.called && failed.status == 0 && failed.value == null);
     var opened = InlineInit(input, (size_t)3, -9);
-    assert(opened.called && opened.status == -9 && opened.value != null);
+    if (!opened.called || opened.status != -9 || opened.value == null) { return 1; }
     opened.value.close(); assert(InlineEnds() == 1);
     return 0;
 }
@@ -389,6 +394,7 @@ def test_inline_input_attachment_owns_copy_and_oom_retry(attachment_project, nat
     source.write_text("""import ./Foundation.btrc;
 int main() {
     var opened = InlineInit(InlineSuccess);
+    if (opened.value == null) { return 1; }
     InlineRecord owner = opened.value;
     unsigned char input[3] = {11, 0, 29};
     InlineFailNextInput();
@@ -402,8 +408,10 @@ int main() {
     assert(InlineRead(alias) == 11 && InlineSets() == 1);
     assert(alias.close() == 91 && !alias.isOpen());
     var empty = InlineInit(InlineSuccess);
-    assert(InlineSet(empty.value, null, (size_t)0));
-    empty.value.close();
+    if (empty.value == null) { return 1; }
+    InlineRecord emptyOwner = empty.value;
+    assert(InlineSet(emptyOwner, null, (size_t)0));
+    emptyOwner.close();
     assert(InlineSets() == 2 && InlineEnds() == 2);
     return 0;
 }
@@ -424,7 +432,9 @@ def test_inline_input_attachment_rejects_alias_replacement(attachment_project, n
     source, sdk, triple = attachment_project
     source.write_text(f"""import ./Foundation.btrc;
 int main() {{
-    var opened = InlineInit(InlineSuccess); InlineRecord owner = opened.value;
+    var opened = InlineInit(InlineSuccess);
+    if (opened.value == null) {{ return 1; }}
+    InlineRecord owner = opened.value;
     assert(InlineSet(owner, null, (size_t)0));
     {operation}
     return 0;
@@ -443,7 +453,9 @@ def test_inline_input_attachment_serializes_concurrent_close(attachment_project,
     source.write_text("""import ./Foundation.btrc;
 import Library.Media.Realtime.OwnedBuffer;
 int main() {
-    var opened = InlineInit(InlineSuccess); InlineRecord owner = opened.value;
+    var opened = InlineInit(InlineSuccess);
+    if (opened.value == null) { return 1; }
+    InlineRecord owner = opened.value;
     OwnedBuffer<unsigned char> input = OwnedBuffer((size_t)3);
     assert(input.opened()); input.set((size_t)0, 11); input.set((size_t)2, 29);
     InlinePause();
@@ -517,10 +529,12 @@ class Action implements IInlineAction {{
 }}
 int main() {{
     var opened = InlineInit(InlineSuccess);
-    var action = Action(opened.value);
+    if (opened.value == null) {{ return 1; }}
+    InlineRecord owner = opened.value;
+    var action = Action(owner);
     InlineWithAction(action);
-    assert(action.calls == 2 && opened.value.isOpen());
-    opened.value.close(); assert(InlineEnds() == 1);
+    assert(action.calls == 2 && owner.isOpen());
+    owner.close(); assert(InlineEnds() == 1);
     return 0;
 }}
 """)
@@ -566,7 +580,9 @@ class Action implements IInlineAction {
 }
 int main() {
     var opened = InlineInit(InlineSuccess);
-    InlineVisit(opened.value, Action(opened.value));
+    if (opened.value == null) { return 1; }
+    InlineRecord owner = opened.value;
+    InlineVisit(owner, Action(owner));
     return 0;
 }
 """)
@@ -581,7 +597,9 @@ def test_inline_input_attachment_rejects_concurrent_borrow(attachment_project, n
     source, sdk, triple = attachment_project
     source.write_text("""import ./Foundation.btrc;
 int main() {
-    var opened = InlineInit(InlineSuccess); InlineRecord owner = opened.value;
+    var opened = InlineInit(InlineSuccess);
+    if (opened.value == null) { return 1; }
+    InlineRecord owner = opened.value;
     InlinePause();
     var attach = spawn(() => { return InlineSet(owner, null, (size_t)0); });
     InlineWait();

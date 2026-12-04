@@ -379,6 +379,7 @@ def test_ui_native_web_manifest_and_sources_are_clean_and_isolated() -> None:
         if not b.operating_systems or target.operating_system in b.operating_systems
     }
     assert matched_bindings == {
+        "UIWatchdog.btrc": "UIThreadIdentity.h",
         "Web/WebApplication.btrc": "Web/WebDom.h",
         "Web/WebGPUCanvas.btrc": "Web/WebDom.h",
         "Web/WebView.btrc": "Web/WebDom.h",

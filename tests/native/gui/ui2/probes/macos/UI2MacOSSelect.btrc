@@ -38,12 +38,12 @@ int main() {
 	select.setSelectedIndex(-1); Expect.isTrue(select.selectedKey() == null);
 	select.setSelectedKey("disabled"); Expect.isTrue(select.selectedIndex() == 2 && !select.isItemEnabled(2));
 	select.setSelectedKey("one"); Expect.isTrue(!context.dispatchOne() && receiver.events.isEmpty());
-	var native = (NSPopUpButton?)select.nativeView(); Expect.isTrue(native != null);
+	var native = (NSPopUpButton?)select.nativeView(); if (native == null) { throw "missing NSPopUpButton"; }
 	var loading = SelectionFixture.model(); loading.selectedKey = null; loading.availability = SELECT_AVAILABILITY_LOADING; loading.statusText = "Loading";
 	select.setOptions(loading); Expect.isTrue(BTRCUI2SelectProbe.presentation(native, AppKitText.nativeValue("Loading"), 3L, -1L));
 	Expect.isTrue(select.selectedKey() == null && select.itemCount() == 3);
 	select.setOptions(SelectionFixture.model()); Expect.isTrue(BTRCUI2SelectProbe.presentation(native, AppKitText.nativeValue("Duplicate"), 3L, 0L));
-	var window = NSWindow.new(); window.setReleasedWhenClosed(false); window.setContentView(select.nativeView());
+	var window = NSWindow.new(); if (window == null) { throw "missing NSWindow"; } window.setReleasedWhenClosed(false); window.setContentView(select.nativeView());
 	select.stateNode().attachWindow(context.createQueue(), true, WINDOW_EXPOSURE_EXPOSED);
 	for (int cycle = 0; cycle < 100; cycle++) {
 		select.setSelectedKey("one"); receiver.events.clear();
@@ -65,7 +65,7 @@ int main() {
 		Expect.isTrue(receiver.events.get(1).cancelReason == CONTROL_CANCEL_PLATFORM_INTERRUPTION);
 		receiver.events.clear();
 		BTRCUI2SelectProbe.begin(native); BTRCUI2SelectProbe.highlight(native, 0L);
-		var oldItem = BTRCUI2SelectProbe.item(native, 1L);
+		var oldItem = BTRCUI2SelectProbe.item(native, 1L); if (oldItem == null) { throw "missing menu item"; }
 		var replacement = SelectionFixture.model(); select.setOptions(replacement);
 		BTRCUI2SelectProbe.dispatchOld(oldItem, native); BTRCUI2SelectProbe.end(native);
 		while (context.dispatchOne()) {}

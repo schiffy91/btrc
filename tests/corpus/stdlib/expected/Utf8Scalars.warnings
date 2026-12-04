@@ -1,2 +1,0 @@
-tests/corpus/stdlib/Utf8Scalars.btrc:112:28: Possibly-null value stored in non-nullable argument 1 of 'valid' of type 'string' — check for null first
-tests/corpus/stdlib/Utf8Scalars.btrc:82:27: Possibly-null value stored in non-nullable argument 1 of 'width' of type 'string' — check for null first

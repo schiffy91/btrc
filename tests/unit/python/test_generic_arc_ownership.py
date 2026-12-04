@@ -219,13 +219,16 @@ GENERIC_LOCAL_SOURCE = r"""
         owner.store(borrowed);
         assert(itemsAlive == 1 && owner.slot == borrowed);
         owner.store(new Item(101));
-        assert(itemsAlive == 2 && owner.slot.id == 101);
+        assert(itemsAlive == 2 && owner.slot != null && owner.slot.id == 101);
         owner.store(borrowed);
         assert(itemsAlive == 1 && owner.slot == borrowed);
         {
             PropertyHolder holder = new PropertyHolder();
             owner.storeProperty(holder);
-            assert(itemsAlive == 2 && holder.value.id == 102);
+            {
+                Item? held = holder.value;
+                assert(itemsAlive == 2 && held != null && held.id == 102);
+            }
             delete holder;
             assert(itemsAlive == 1);
         }

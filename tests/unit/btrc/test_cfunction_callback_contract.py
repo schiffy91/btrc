@@ -87,10 +87,11 @@ def test_ordered_call_storage_does_not_retain_alias_across_class_upcast(
         }
 
         int main() {
-            ChildAlias value = new Child();
-            accept(marker(), value);
-            assert(markerCalls == 1);
-            value = null;
+            {
+                ChildAlias value = new Child();
+                accept(marker(), value);
+                assert(markerCalls == 1);
+            }
             return 0;
         }
     """

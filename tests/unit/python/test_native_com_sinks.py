@@ -500,6 +500,7 @@ import ./Counters.btrc;
 void adviseAndUnadvise() {
 	var scope = CallbackScope();
 	var counter = CounterCreate(1);
+	if (counter == null) { assert(false); return; }
 	int before = destroyed;
 	int seen = changes;
 	ICallbackRegistration registration = makeCounterEvents(counter, Events(scope, false), scope);
@@ -520,6 +521,7 @@ void adviseAndUnadvise() {
 void unadviseInsideEvent() {
 	var scope = CallbackScope();
 	var counter = CounterCreate(10);
+	if (counter == null) { assert(false); return; }
 	int before = destroyed;
 	int seen = changes;
 	ICallbackRegistration registration = makeCounterEvents(counter, Events(scope, true), scope);
@@ -535,6 +537,7 @@ void unadviseInsideEvent() {
 void sourceKeepsTheSink() {
 	var scope = CallbackScope();
 	var counter = CounterCreate(0);
+	if (counter == null) { assert(false); return; }
 	int before = destroyed;
 	int seen = changes;
 	ServerKeepSinks(1);
@@ -552,6 +555,7 @@ void sourceKeepsTheSink() {
 void adviseFails() {
 	var scope = CallbackScope();
 	var counter = CounterCreate(0);
+	if (counter == null) { assert(false); return; }
 	int before = destroyed;
 	ServerFailNextAdvise();
 	string failure = "";
@@ -564,6 +568,7 @@ void adviseFails() {
 
 void strings() {
 	var counter = CounterCreate(0);
+	if (counter == null) { assert(false); return; }
 	string? name = counter.name();
 	assert(name != null && name.equals("aé𝄞"));
 	string? path = counter.path();

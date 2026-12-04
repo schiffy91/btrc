@@ -1,1 +1,0 @@
-tests/corpus/memory/NullableGenericArc.btrc:28:17: Non-optional access '.value' on nullable type 'Box?' — use '?.value' or check for null

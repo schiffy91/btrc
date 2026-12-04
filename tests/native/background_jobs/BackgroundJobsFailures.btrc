@@ -37,8 +37,10 @@ void startupFailure(int operation, int occurrence) {
 void shutdownRetry(int operation) {
 	job_fault_reset();
 	BackgroundJobsOpen opened = BackgroundJobExecutor.open(3, 4);
-	Expect.isTrue(opened.kind == BACKGROUND_JOBS_OPENED && opened.executor != null);
-	BackgroundJobExecutor executor = opened.executor;
+	var openedExecutor = opened.executor;
+	Expect.isTrue(opened.kind == BACKGROUND_JOBS_OPENED && openedExecutor != null);
+	if (openedExecutor == null) { throw "executor was null"; }
+	BackgroundJobExecutor executor = openedExecutor;
 	for (int index = 0; index < 4; index++) {
 		Expect.isTrue(executor.submit(BackgroundJobGeneration(1ULL), FaultProbeWork(), completeFaultProbe).kind == BACKGROUND_JOB_SUBMITTED);
 	}
@@ -78,8 +80,10 @@ int main() {
 	job_fault_at(FAULT_CREATE, 3);
 	job_fault_at(FAULT_JOIN, 1);
 	BackgroundJobsOpen partial = BackgroundJobExecutor.open(3, 4);
-	Expect.isTrue(partial.kind == BACKGROUND_JOBS_OPEN_THREAD_FAILED && partial.executor != null);
-	BackgroundJobExecutor partialExecutor = partial.executor;
+	var partialMaybeExecutor = partial.executor;
+	Expect.isTrue(partial.kind == BACKGROUND_JOBS_OPEN_THREAD_FAILED && partialMaybeExecutor != null);
+	if (partialMaybeExecutor == null) { throw "partial executor was null"; }
+	BackgroundJobExecutor partialExecutor = partialMaybeExecutor;
 	Expect.isTrue(!partialExecutor.isOpen());
 	Expect.isTrue(job_fault_live_threads() == 1);
 	Expect.isTrue(partialExecutor.close(BACKGROUND_JOBS_CANCEL_PENDING).kind == BACKGROUND_JOBS_CLOSED);
@@ -89,8 +93,10 @@ int main() {
 
 	/* Work destructors cannot strand later work or recursively free the queue. */
 	BackgroundJobsOpen cleanup = BackgroundJobExecutor.open(1, 4);
-	Expect.isTrue(cleanup.executor != null);
-	BackgroundJobExecutor cleanupExecutor = cleanup.executor;
+	var cleanupMaybeExecutor = cleanup.executor;
+	Expect.isTrue(cleanupMaybeExecutor != null);
+	if (cleanupMaybeExecutor == null) { throw "cleanup executor was null"; }
+	BackgroundJobExecutor cleanupExecutor = cleanupMaybeExecutor;
 	Expect.isTrue(cleanupExecutor.submit(BackgroundJobGeneration(1ULL), ReentrantCloseWork(cleanupExecutor), completeFaultProbe).kind == BACKGROUND_JOB_SUBMITTED);
 	for (int index = 0; index < 3; index++) {
 		Expect.isTrue(cleanupExecutor.submit(BackgroundJobGeneration(1ULL), FaultProbeWork(), completeFaultProbe).kind == BACKGROUND_JOB_SUBMITTED);

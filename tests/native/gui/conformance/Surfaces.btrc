@@ -127,9 +127,11 @@ class GPUFrame implements IConformanceCase {
 		var picture = GUI.capture(root, layers);
 		double scale = (double)picture.width / window.contentWidth();
 		var shown = picture.pixel((int)(100.0 * scale), (int)(60.0 * scale));
-		Expect.isTrue(shown.red == 0 && shown.blue == 255, "a capture shows the GPU view's pixels where the view is");
+		/* Display-managed captures (for example AppKit on a Display P3 screen)
+		 * may round sRGB endpoints by a few units across the backing profile. */
+		Expect.isTrue(shown.red <= 8 && shown.blue >= 247, "a capture shows the GPU view's pixels where the view is");
 		var outside = picture.pixel((int)(260.0 * scale), (int)(160.0 * scale));
-		Expect.isFalse(outside.red == 0 && outside.blue == 255, "and nowhere else");
+		Expect.isFalse(outside.red <= 8 && outside.blue >= 247, "and nowhere else");
 		view.requestCapture();
 		var pipeline = view.createPipeline(conformanceCover, conformanceTint, GPURenderState().colorTarget(view.frameRenderer().format(), GPU_BLEND_ALPHA));
 		Expect.isTrue(view.beginFrame(0.0, 0.0, 0.0) == GPU_SURFACE_FRAME_READY);

@@ -18,7 +18,7 @@ class HeldReceiver {
 		self.values.push(snapshot.value);
 		if (snapshot.value == 1 && self.terminalChannel != null) {
 			var channel = self.terminalChannel; var ticket = self.ticket; var queue = self.queue;
-			Expect.isTrue(channel != null && ticket != null && queue != null);
+			if (channel == null || ticket == null || queue == null) { throw "missing held callback state"; }
 			Expect.isTrue(queue.normalCount() == 1 && queue.heldCount() == 1 && queue.canCapture(0) && !queue.canCapture(1));
 			Expect.isTrue(!channel.publish(HeldSnapshot(99), 1LL, 9LL, 0LL));
 			channel.publishTerminal(HeldSnapshot(3), 1LL, 1LL, ticket);
@@ -82,9 +82,9 @@ class HeldChecks {
 		Expect.isTrue(first.publish(HeldSnapshot(1), 1LL, 1LL, 0LL));
 		Expect.isTrue(second.publishCaptured(HeldSnapshot(2), 1LL, 1LL, 1LL));
 		Expect.isTrue(second.publishCaptured(HeldSnapshot(3), 1LL, 1LL, 1LL));
-		var preparation = second.prepareSnapshot(); Expect.isTrue(preparation != null);
+		var preparation = second.prepareSnapshot(); if (preparation == null) { throw "missing preparation"; }
 		Expect.isTrue(queue.heldCount() == 1 && queue.preparedCount() == 1 && second.prepareSnapshot() == null);
-		var ticket = first.beginInteraction(); Expect.isTrue(ticket != null);
+		var ticket = first.beginInteraction(); if (ticket == null) { throw "missing ticket"; }
 		first.publishTerminal(HeldSnapshot(4), 1LL, 1LL, ticket);
 		/* The reservation predates the terminal, but its snapshot does not. */
 		Expect.isTrue(second.publishPrepared(HeldSnapshot(5), 1LL, 1LL, 1LL, preparation));
@@ -109,7 +109,7 @@ class HeldChecks {
 		var changes = new ControlEventChannel<HeldReceiver, HeldSnapshot>(queue, target, receiver, HeldReceiver.deliver, scope);
 		var model = HeldModel(changes);
 		Expect.isTrue(blocker.publish(HeldSnapshot(1), 1LL, 1LL, 0LL));
-		var preparation = blocker.prepareSnapshot(); Expect.isTrue(preparation != null);
+		var preparation = blocker.prepareSnapshot(); if (preparation == null) { throw "missing preparation"; }
 		Expect.isTrue(!model.setValue(20) && model.value == 10 && queue.pendingCount() == 1 && queue.preparedCount() == 1);
 		preparation.retire(); preparation.retire(); Expect.isTrue(queue.preparedCount() == 0);
 		bool failed = false; try { model.setValue(30, true); } catch (string error) { failed = true; }
@@ -128,7 +128,7 @@ class HeldChecks {
 		var target = HeldTarget(); var receiver = HeldReceiver(); var scope = CallbackScope();
 		var channel = new ControlEventChannel<HeldReceiver, HeldSnapshot>(queue, target, receiver, HeldReceiver.deliver, scope);
 		Expect.isTrue(channel.publish(HeldSnapshot(10), 1LL, 1LL, 1LL));
-		var preparation = channel.prepareSnapshot(); Expect.isTrue(preparation != null);
+		var preparation = channel.prepareSnapshot(); if (preparation == null) { throw "missing preparation"; }
 		if (retireOriginal) { Expect.isTrue(queue.dispatchOne()); }
 		Expect.isTrue(channel.publishPrepared(HeldSnapshot(20), 1LL, 1LL, 1LL, preparation));
 		Expect.isTrue(!preparation.isOpen() && queue.preparedCount() == 0 && queue.heldCount() == 0 && queue.normalCount() == 1);
@@ -144,7 +144,7 @@ class HeldChecks {
 		var target = HeldTarget(); var receiver = HeldReceiver(); var scope = CallbackScope();
 		var channel = new ControlEventChannel<HeldReceiver, HeldSnapshot>(queue, target, receiver, HeldReceiver.deliver, scope);
 		Expect.isTrue(channel.publish(HeldSnapshot(10), 1LL, 1LL, 0LL));
-		var queued = channel.prepareSnapshot(); var unused = channel.prepareSnapshot(); Expect.isTrue(queued != null && unused != null);
+		var queued = channel.prepareSnapshot(); var unused = channel.prepareSnapshot(); if (queued == null || unused == null) { throw "missing preparation"; }
 		Expect.isTrue(channel.publishPrepared(HeldSnapshot(20), 1LL, 1LL, 1LL, queued));
 		Expect.isTrue(queue.heldCount() == 1 && queue.preparedCount() == 1);
 		if (closeQueue) { queue.close(); } else { Expect.isTrue(channel.cancel() == CALLBACK_CANCELLATION_COMPLETE); }
@@ -158,16 +158,16 @@ class HeldChecks {
 		var target = HeldTarget(); var receiver = HeldReceiver(); var scope = CallbackScope();
 		var channel = new ControlEventChannel<HeldReceiver, HeldSnapshot>(queue, target, receiver, HeldReceiver.deliver, scope);
 		Expect.isTrue(channel.publish(HeldSnapshot(10), 1LL, 1LL, 0LL));
-		var original = channel.prepareSnapshot(); Expect.isTrue(original != null);
+		var original = channel.prepareSnapshot(); if (original == null) { throw "missing original"; }
 		Expect.isTrue(channel.publishPrepared(HeldSnapshot(20), 1LL, 1LL, 1LL, original));
-		var replacement = channel.prepareSnapshot(); Expect.isTrue(replacement != null);
+		var replacement = channel.prepareSnapshot(); if (replacement == null) { throw "missing replacement"; }
 		Expect.isTrue(queue.heldCount() == 1 && queue.preparedCount() == 1 && channel.prepareSnapshot() == null);
 		Expect.isTrue(channel.publishPrepared(HeldSnapshot(30), 1LL, 1LL, 1LL, replacement));
 		Expect.isTrue(original.isOpen() && original.queued() && !replacement.isOpen());
 		bool refused = false; try { var stolen = original.consume(); stolen.retire(); } catch (string error) { refused = true; }
 		Expect.isTrue(refused && original.isOpen());
 		Expect.isTrue(queue.heldCount() == 1 && queue.preparedCount() == 0 && queue.normalCount() == 1 && queue.pendingCount() == 2);
-		var available = channel.prepareSnapshot(); Expect.isTrue(available != null);
+		var available = channel.prepareSnapshot(); if (available == null) { throw "missing available"; }
 		while (queue.dispatchOne()) {}
 		Expect.isTrue(!original.isOpen() && available.isOpen() && queue.preparedCount() == 1 && queue.heldCount() == 0);
 		Expect.isTrue(receiver.values.length == 2 && receiver.values.get(0) == 10 && receiver.values.get(1) == 30);
@@ -181,14 +181,14 @@ class HeldChecks {
 		var first = new ControlEventChannel<HeldReceiver, HeldSnapshot>(queue, target, receiver, HeldReceiver.deliver, scope);
 		var second = new ControlEventChannel<HeldReceiver, HeldSnapshot>(queue, target, receiver, HeldReceiver.deliver, scope);
 		var otherQueue = new ControlEventChannel<HeldReceiver, HeldSnapshot>(destination, target, receiver, HeldReceiver.deliver, scope);
-		var preparation = first.prepareSnapshot(); Expect.isTrue(preparation != null);
+		var preparation = first.prepareSnapshot(); if (preparation == null) { throw "missing preparation"; }
 		bool refused = false; try { second.publishPrepared(HeldSnapshot(1), 1LL, 1LL, 1LL, preparation); } catch (string error) { refused = true; }
 		Expect.isTrue(refused && preparation.isOpen() && queue.preparedCount() == 1);
 		refused = false; try { otherQueue.publishPrepared(HeldSnapshot(2), 1LL, 1LL, 1LL, preparation); } catch (string error) { refused = true; }
 		Expect.isTrue(refused && preparation.isOpen() && queue.preparedCount() == 1 && destination.preparedCount() == 0);
 		first.rebind(queue); Expect.isTrue(preparation.isOpen());
 		first.rebind(destination); Expect.isTrue(!preparation.isOpen() && queue.preparedCount() == 0);
-		var fresh = first.prepareSnapshot(); Expect.isTrue(fresh != null && destination.preparedCount() == 1);
+		var fresh = first.prepareSnapshot(); if (fresh == null) { throw "missing fresh"; } Expect.isTrue(destination.preparedCount() == 1);
 		refused = false; try { first.publishPrepared(HeldSnapshot(3), 1LL, 1LL, 1LL, preparation); } catch (string error) { refused = true; }
 		Expect.isTrue(refused && fresh.isOpen() && destination.preparedCount() == 1);
 		Expect.isTrue(first.publishPrepared(HeldSnapshot(4), 1LL, 1LL, 1LL, fresh));

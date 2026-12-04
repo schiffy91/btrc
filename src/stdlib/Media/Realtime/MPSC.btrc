@@ -2,9 +2,10 @@
 //! or allocate after they are opened.
 //!
 //! Multiple producer threads may push concurrently while one consumer thread
-//! drains values without locks or heap allocation. Uses two bounded
-//! power-of-two `Atomic<uint>` sequence index rings so arbitrary capacities up
-//! to `1u << 29` work cleanly under 32-bit wraparound and `@realtime` rules.
+//! drains values without locks or heap allocation. Uses one bounded
+//! power-of-two `Atomic<uint>` sequence ring (`ringSize >= 2`) so arbitrary
+//! capacities up to `1u << 29` work cleanly under 32-bit wraparound and
+//! `@realtime` rules without slot-recycling races.
 
 import Library.Media.Realtime.SPSC;
 
@@ -73,25 +74,19 @@ class MPSCQueues {
 		uint maxCap = 1u << 29u;
 		if (capacity == 0u || capacity > maxCap) { return MPSC_QUEUE_CAPACITY_OUT_OF_RANGE; }
 		if (valueSize == (size_t)0) { return MPSC_QUEUE_INVALID_ARGUMENT; }
-		if ((size_t)capacity > (size_t)(-1) / valueSize) { return MPSC_QUEUE_SIZE_OVERFLOW; }
 
-		uint ringSize = MPSCQueues.nextPowerOfTwo(capacity);
+		uint ringSize = capacity <= 1u ? 2u : MPSCQueues.nextPowerOfTwo(capacity);
+		if ((size_t)ringSize > (size_t)(-1) / valueSize) { return MPSC_QUEUE_SIZE_OVERFLOW; }
 		struct MPSCQueueStorage* queue = (struct MPSCQueueStorage*)calloc((size_t)1, sizeof(struct MPSCQueueStorage));
 		if (queue == null) { return MPSC_QUEUE_OUT_OF_MEMORY; }
 
-		queue->values = (unsigned char*)calloc((size_t)capacity, valueSize);
-		queue->freeSeqs = (Atomic<uint>*)calloc((size_t)ringSize, sizeof(Atomic<uint>));
-		queue->freeSlots = (uint*)calloc((size_t)ringSize, sizeof(uint));
+		queue->values = (unsigned char*)calloc((size_t)ringSize, valueSize);
 		queue->readySeqs = (Atomic<uint>*)calloc((size_t)ringSize, sizeof(Atomic<uint>));
-		queue->readySlots = (uint*)calloc((size_t)ringSize, sizeof(uint));
 		queue->cursors = (Atomic<uint>*)calloc((size_t)MPSC_CURSOR_COUNT, sizeof(Atomic<uint>));
 
-		if (queue->values == null || queue->freeSeqs == null || queue->freeSlots == null || queue->readySeqs == null || queue->readySlots == null || queue->cursors == null) {
+		if (queue->values == null || queue->readySeqs == null || queue->cursors == null) {
 			free(queue->values);
-			free(queue->freeSeqs);
-			free(queue->freeSlots);
 			free(queue->readySeqs);
-			free(queue->readySlots);
 			free(queue->cursors);
 			free(queue);
 			return MPSC_QUEUE_OUT_OF_MEMORY;
@@ -103,14 +98,12 @@ class MPSCQueues {
 		queue->ringMask = ringSize - 1u;
 		for (uint i = 0u; i < ringSize; i++) {
 			if (i < capacity) {
-				queue->freeSlots[i] = i;
-				queue->freeSeqs[i].init(i + 1u);
+				queue->readySeqs[i].init(i);
 			} else {
-				queue->freeSlots[i] = 0u;
-				queue->freeSeqs[i].init(i);
+				/* Cells above `capacity` stay closed until the consumer pops
+				 * `(i - capacity)` and publishes `readySeqs[i] = i`. */
+				queue->readySeqs[i].init(i - ringSize);
 			}
-			queue->readySlots[i] = 0u;
-			queue->readySeqs[i].init(i);
 		}
 		queue->cursors[MPSC_FREE_ENQUEUE].init(capacity);
 		queue->cursors[MPSC_FREE_DEQUEUE].init(0u);
@@ -124,35 +117,24 @@ class MPSCQueues {
 	class @realtime MPSCQueuePushKind tryPushBorrowedStatus(struct MPSCQueueStorage* queue, const void* value) {
 		if (queue == null || value == null) { return MPSC_PUSH_INVALID; }
 		uint mask = queue->ringMask;
-		uint ringSize = queue->ringSize;
-		uint claimedSlot = 0u;
-		bool gotSlot = false;
 		uint maxAttempts = 4096u;
 		for (uint attempt = 0u; attempt < maxAttempts; attempt++) {
-			uint pos = queue->cursors[MPSC_FREE_DEQUEUE].load(MemoryOrder.RELAXED);
+			uint pos = queue->cursors[MPSC_READY_ENQUEUE].load(MemoryOrder.RELAXED);
 			uint cell = pos & mask;
-			uint seq = queue->freeSeqs[cell].load(MemoryOrder.ACQUIRE);
-			uint expected = pos + 1u;
-			if (seq == expected) {
+			uint seq = queue->readySeqs[cell].load(MemoryOrder.ACQUIRE);
+			int diff = (int)(seq - pos);
+			if (diff == 0) {
 				uint expectedPos = pos;
-				if (queue->cursors[MPSC_FREE_DEQUEUE].compareExchangeStrong(&expectedPos, pos + 1u, MemoryOrder.RELAXED, MemoryOrder.RELAXED)) {
-					claimedSlot = queue->freeSlots[cell];
-					queue->freeSeqs[cell].store(pos + ringSize, MemoryOrder.RELEASE);
-					gotSlot = true;
-					break;
+				if (queue->cursors[MPSC_READY_ENQUEUE].compareExchangeStrong(&expectedPos, pos + 1u, MemoryOrder.RELAXED, MemoryOrder.RELAXED)) {
+					SPSCQueues.copyBytes(queue->values + (size_t)cell * queue->valueSize, (const unsigned char*)value, queue->valueSize);
+					queue->readySeqs[cell].store(pos + 1u, MemoryOrder.RELEASE);
+					return MPSC_PUSH_OK;
 				}
-			} else if ((int)(seq - expected) < 0) {
+			} else if (diff < 0) {
 				return MPSC_PUSH_FULL;
 			}
 		}
-		if (!gotSlot) { return MPSC_PUSH_CONTENDED; }
-
-		SPSCQueues.copyBytes(queue->values + (size_t)claimedSlot * queue->valueSize, (const unsigned char*)value, queue->valueSize);
-		uint readyPos = queue->cursors[MPSC_READY_ENQUEUE].fetchAdd(1u, MemoryOrder.RELAXED);
-		uint readyCell = readyPos & mask;
-		queue->readySlots[readyCell] = claimedSlot;
-		queue->readySeqs[readyCell].store(readyPos + 1u, MemoryOrder.RELEASE);
-		return MPSC_PUSH_OK;
+		return MPSC_PUSH_CONTENDED;
 	}
 
 	/// Realtime boolean wrapper over `tryPushBorrowedStatus`.
@@ -162,20 +144,17 @@ class MPSCQueues {
 	class @realtime bool tryPopBorrowed(struct MPSCQueueStorage* queue, void* output) {
 		if (queue == null || output == null) { return false; }
 		uint mask = queue->ringMask;
-		uint ringSize = queue->ringSize;
 		uint pos = queue->cursors[MPSC_READY_DEQUEUE].load(MemoryOrder.RELAXED);
 		uint cell = pos & mask;
 		uint seq = queue->readySeqs[cell].load(MemoryOrder.ACQUIRE);
 		if (seq != pos + 1u) { return false; }
-		uint slot = queue->readySlots[cell];
-		SPSCQueues.copyBytes((unsigned char*)output, queue->values + (size_t)slot * queue->valueSize, queue->valueSize);
-		queue->readySeqs[cell].store(pos + ringSize, MemoryOrder.RELEASE);
+		SPSCQueues.copyBytes((unsigned char*)output, queue->values + (size_t)cell * queue->valueSize, queue->valueSize);
+		/* Opening cell `(pos + capacity) & mask` enforces exact `capacity`:
+		 * that cell was last read at `pos + capacity - ringSize <= pos`. */
+		uint openPos = pos + queue->capacity;
+		uint openCell = openPos & mask;
+		queue->readySeqs[openCell].store(openPos, MemoryOrder.RELEASE);
 		queue->cursors[MPSC_READY_DEQUEUE].store(pos + 1u, MemoryOrder.RELAXED);
-		uint freePos = queue->cursors[MPSC_FREE_ENQUEUE].load(MemoryOrder.RELAXED);
-		uint freeCell = freePos & mask;
-		queue->freeSlots[freeCell] = slot;
-		queue->freeSeqs[freeCell].store(freePos + 1u, MemoryOrder.RELEASE);
-		queue->cursors[MPSC_FREE_ENQUEUE].store(freePos + 1u, MemoryOrder.RELAXED);
 		return true;
 	}
 

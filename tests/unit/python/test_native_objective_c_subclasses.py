@@ -226,7 +226,7 @@ class Views implements IViewFactory {
 	public Views(string layer) { self.layer = layer; }
 	public IView create() {
 		created++;
-		if (mode == 5) { return null; }
+		if (mode == 5) { return (IView)null; }
 		return View(created);
 	}
 	public string layerClass() {

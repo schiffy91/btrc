@@ -7,8 +7,10 @@ class DestructorWatch {
 	public ControlEventChannel<DestructorReceiver, DestructorSnapshot>? other = null;
 
 	public void observe() {
-		Expect.isTrue(self.generation == 2 && self.other != null);
-		Expect.isTrue(self.other.publish(DestructorSnapshot(99), 2LL, 0LL, 1LL));
+		var other = self.other;
+		Expect.isTrue(self.generation == 2 && other != null);
+		if (other == null) { throw "missing other channel"; }
+		Expect.isTrue(other.publish(DestructorSnapshot(99), 2LL, 0LL, 1LL));
 		throw "first cleanup failure";
 	}
 }

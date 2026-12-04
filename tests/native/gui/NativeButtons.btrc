@@ -73,7 +73,7 @@ void clickNativeButton(IContainer root, MacOSButton button) {
 	if (window == null) { throw "Button is not in a window"; }
 	var down = NSEvent.mouseEventWithType(NSEventTypeLeftMouseDown, point, 0UL, 0.0, window.windowNumber(), null, 1L, 1L, 1.0f);
 	var up = NSEvent.mouseEventWithType(NSEventTypeLeftMouseUp, point, 0UL, 0.0, window.windowNumber(), null, 2L, 1L, 0.0f);
-	Expect.isTrue(down != null && up != null);
+	if (down == null || up == null) { throw "Cannot synthesize mouse events"; }
 	NSApplication.sharedApplication().postEvent(up, false);
 	// Synthetic events have no WindowServer activation. Deliver the down event
 	// through NSWindow routing; native button tracking consumes the queued up.
@@ -139,7 +139,8 @@ void verifyActionLifetime() {
 	IMacOSAction? retired = null;
 	{
 		var control = ActionButtonProbe.new();
-		Expect.isTrue(control != null && ActionButtonProbe.liveCount() == 1L);
+		if (control == null) { throw "Cannot allocate ActionButtonProbe"; }
+		Expect.isTrue(ActionButtonProbe.liveCount() == 1L);
 		abandonActionQueue(control);
 		Expect.isTrue(!control.hasAction());
 		var actions = MacOSActionQueue(3);
@@ -199,7 +200,7 @@ class ButtonInput implements IApplicationWork {
 		Expect.isTrue(actions.take() == null);
 		var otherActions = MacOSActionQueue();
 		var unowned = NSButton.new();
-		Expect.isTrue(unowned != null);
+		if (unowned == null) { throw "Cannot allocate NSButton"; }
 		var expectedAction = actions.bind(unowned);
 		bool duplicateRejected = false;
 		try { otherActions.bind(unowned); } catch (string error) { duplicateRejected = true; }
@@ -279,8 +280,12 @@ int main() {
 	GUI.initialize();
 	verifyBoundedActions();
 	verifyActionLifetime();
-	verifyCoordinates(NSView.new(), false);
-	verifyCoordinates(FlippedTestView.new(), true);
+	var plainView = NSView.new();
+	if (plainView == null) { throw "Cannot allocate NSView"; }
+	verifyCoordinates(plainView, false);
+	var flippedView = FlippedTestView.new();
+	if (flippedView == null) { throw "Cannot allocate FlippedTestView"; }
+	verifyCoordinates(flippedView, true);
 	var window = GUI.createWindow("Native actions", 400.0, 140.0);
 	var root = GUI.createContainer();
 	window.attachRoot(root);

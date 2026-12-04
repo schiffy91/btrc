@@ -57,9 +57,23 @@ def sdk_environment():
     }
 
 
-def _transpile(frontend, fixture, generated, plan, request, environment, *, with_text=False, with_audio=False):
+def _transpile(
+    frontend,
+    fixture,
+    generated,
+    plan,
+    request,
+    environment,
+    *,
+    with_text=False,
+    with_audio=False,
+    warn_nullable=False,
+):
     target = "macos-arm64" if platform.machine() == "arm64" else "macos-x86_64"
-    flags = ["--strict-imports", "--target", target, "--emit-link-plan", str(plan), str(fixture)]
+    flags = ["--strict-imports", "--target", target, "--emit-link-plan", str(plan)]
+    if warn_nullable:
+        flags.append("--warn-nullable")
+    flags.append(str(fixture))
     # Apple provider modules are kept private in the shipped stdlib; conformance
     # fixtures compile against the white-box provider root.
     data_root = request.getfixturevalue("gui_provider_root")
@@ -166,10 +180,19 @@ def test_imageio_provider(compiler, fixture, hooks, tmp_path, request, sdk_envir
     if hooks:
         header, symbols, companions = CLEANUP_BINDING
         source = NativeBindingPackage.write(source, tmp_path / "package", header, symbols, companions)
-    payload = _transpile(compiler, source, generated, plan, request, sdk_environment)
+    warn_nullable = fixture == "AppleEncodedImageDecoderConformance"
+    payload = _transpile(compiler, source, generated, plan, request, sdk_environment, warn_nullable=warn_nullable)
     if compiler == "btrc":
         reference_plan = tmp_path / "reference.json"
-        _transpile("python", source, tmp_path / "reference.c", reference_plan, request, sdk_environment)
+        _transpile(
+            "python",
+            source,
+            tmp_path / "reference.c",
+            reference_plan,
+            request,
+            sdk_environment,
+            warn_nullable=warn_nullable,
+        )
         assert plan.read_bytes() == reference_plan.read_bytes()
     arguments = []
     if not hooks:

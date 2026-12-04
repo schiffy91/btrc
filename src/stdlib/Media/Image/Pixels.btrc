@@ -627,7 +627,7 @@ class Image {
 	/// @param opacity 0 restores the background and 1 keeps the current pixels
 	/// @returns false, changing nothing, when `background` is null, `opacity` is
 	/// outside 0..1 or the rectangle does not fit inside the image
-	public bool fadeRegion(Image background, int x, int y, double opacity) {
+	public bool fadeRegion(Image? background, int x, int y, double opacity) {
 		if (background == null || !(opacity >= 0.0 && opacity <= 1.0) || !self.containsRegion(x, y, background.width, background.height)) { return false; }
 		self.markDirty(x, y, background.width, background.height);
 		for (int row = 0; row < background.height; row++) {

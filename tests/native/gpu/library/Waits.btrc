@@ -31,18 +31,21 @@ int main() {
 	var blocked = copyBatch(device, source, destination);
 	timer.start();
 	string timedOut = "";
-	try { blocked.submitAndWait(50); } catch (string error) { timedOut = error; }
+	try { blocked.submitAndWait(50); } catch (string error) { timedOut = error; } finally { blocked.close(); }
 	print(f"submitAndWait: {timedOut} after at least 50 ms: {timer.elapsedMillis() >= 50.0f}");
 	var later = copyBatch(device, source, destination).submit();
 	fakeGpuReleaseFences();
 	fakeGpuSetFenceMode(0u);
 	print(f"after the signal: {fence.wait(50) == GPU_FENCE_SIGNALED} {later.wait(50) == GPU_FENCE_SIGNALED} {fence.state() == GPU_FENCE_SIGNALED}");
+	later.close();
+	fence.close();
 	copyBatch(device, source, destination).submitAndWait(50);
 	print("submitAndWait after the signal: returned");
 
 	fakeGpuSetFenceMode(2u);
 	var failing = copyBatch(device, source, destination).submit();
 	print(f"failed fence: {failing.wait() == GPU_FENCE_FAILED} {failing.error()}");
+	failing.close();
 	string failed = "";
 	try { copyBatch(device, source, destination).submitAndWait(); } catch (string error) { failed = error; }
 	print(f"failed submitAndWait: {failed}");
@@ -56,6 +59,7 @@ int main() {
 	fakeGpuSetFenceMode(0u);
 	device.waitIdle(50);
 	print(f"waitIdle after the signal: returned {idle.state() == GPU_FENCE_SIGNALED}");
+	idle.close();
 	device.close();
 	print("PASS: waits");
 	return 0;

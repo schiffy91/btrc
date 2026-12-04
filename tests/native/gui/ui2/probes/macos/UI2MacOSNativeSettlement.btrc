@@ -20,8 +20,10 @@ class NativeSettlementProbe implements IMacOSNativeSettlement {
 
 	public void settleNative() {
 		self.calls++; bool rejected = false; try { self.context.dispatchOne(); } catch (string error) { rejected = true; } Expect.isTrue(rejected);
-		if (self.repeat && self.calls == 1) { self.registration.request(); }
-		if (self.cancelInside) { Expect.isTrue(self.registration.cancel() == CALLBACK_CANCELLATION_PENDING); }
+		var registration = self.registration;
+		if (registration == null) { throw "missing registration"; }
+		if (self.repeat && self.calls == 1) { registration.request(); }
+		if (self.cancelInside) { Expect.isTrue(registration.cancel() == CALLBACK_CANCELLATION_PENDING); }
 		if (self.fail) { throw "native settlement failure"; }
 	}
 }

@@ -9,7 +9,7 @@ bool throwFromMutexSetCycle = false;
 
 class MutexSetCycleNode {
 	public int id;
-	public MutexSetCycleNode next;
+	public MutexSetCycleNode? next;
 
 	public MutexSetCycleNode(int id) {
 		self.id = id;

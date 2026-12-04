@@ -40,7 +40,7 @@ class PartialConstruction {
 }
 
 class InternalCycleChild {
-	public InternalCycleOwner owner;
+	public InternalCycleOwner? owner;
 
 	public InternalCycleChild() {
 		self.owner = null;

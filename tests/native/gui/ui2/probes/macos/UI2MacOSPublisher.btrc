@@ -49,13 +49,16 @@ class MacPublisherReceiver implements IApplicationPublicationHandler, IAppKitNot
 
 	public void invoke(NSNotification notification) {
 		Expect.isTrue(NSThread.isMainThread()); self.turns++;
-		for (int index = 0; index < 64; index++) { if (!self.publisher.deliverOne()) { break; } }
-		if (self.publisher.pending()) { self.signal.wake(); }
+		var publisher = self.publisher;
+		if (publisher == null) { throw "missing publisher"; }
+		for (int index = 0; index < 64; index++) { if (!publisher.deliverOne()) { break; } }
+		if (publisher.pending()) { self.signal.wake(); }
 	}
 }
 
 int main() {
 	var mode = CFStringCreateWithCString(null, "BTRC.UI2.PublisherCommonMode", kCFStringEncodingUTF8);
+	if (mode == null) { throw "missing CFString mode"; }
 	CFRunLoopAddCommonMode(CFRunLoopGetMain(), mode);
 	var signal = MacOSRunLoopSignal();
 	UI2PublisherFailureChecks.cancellationIdentity(signal); UI2PublisherFailureChecks.callbackCancellation(signal); UI2PublisherFailureChecks.receipts(signal);

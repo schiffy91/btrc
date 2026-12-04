@@ -100,7 +100,7 @@ class Owner {
 
 typedef TextBox TextBoxAlias;
 
-Owner activeOwner = null;
+Owner? activeOwner = null;
 
 Label makeLabel() {
     makeCalls++;
@@ -116,6 +116,7 @@ Owner targetOwner() {
     targetCalls++;
     assert(orderStep == 0);
     orderStep = 1;
+    if (activeOwner == null) { throw "missing activeOwner"; }
     return activeOwner;
 }
 
@@ -130,7 +131,7 @@ void ordinaryUpdate() {
     text += makeLabel();
     assert(text.text == "ordinary!");
     assert(liveLabels == 0 && liveBoxes == 1);
-    text = null;
+    release text;
 }
 
 void genericUpdate() {
@@ -138,14 +139,14 @@ void genericUpdate() {
     text += makeGenericLabel();
     assert(text.text == "generic!");
     assert(liveLabels == 0 && liveBoxes == 1);
-    text = null;
+    release text;
 }
 
 void baseUpdate() {
     BaseBox box = new BaseBox();
     box += new ChildValue();
     assert(liveBoxes == 1);
-    box = null;
+    release box;
 }
 
 void effectUpdate() {
@@ -154,7 +155,7 @@ void effectUpdate() {
     orderStep = 0;
     targetOwner().text += makeOrderedLabel();
     assert(orderStep == 2 && targetCalls == initialTargetCalls + 1);
-    assert(activeOwner.text.text == "effect!");
+    assert(activeOwner != null && activeOwner.text.text == "effect!");
     assert(liveLabels == 0 && liveBoxes == 1);
     activeOwner = null;
 }
@@ -164,7 +165,7 @@ void aliasUpdate() {
     text += makeLabel();
     assert(text.text == "alias!");
     assert(liveLabels == 0 && liveBoxes == 1);
-    text = null;
+    release text;
 }
 
 int main() {
@@ -237,8 +238,8 @@ int main() {
     box.add(value);
     assert(conversions == 1);
     assert(box.value.generation == 2);
-    box = null;
-    value = null;
+    release box;
+    release value;
     assert(liveWords == 0);
     return 0;
 }
@@ -308,12 +309,12 @@ int replaceWithBomb(Holder holder) {
 
 void precommitMatrix() {
     DestroyingOwner simple = new DestroyingOwner(false);
-    simple = null;
+    release simple;
     assert(simplePrecommitCaught == 1);
     assert(liveValues == 0 && valueDrops == 2);
 
     DestroyingOwner compound = new DestroyingOwner(true);
-    compound = null;
+    release compound;
     assert(compoundPrecommitCaught == 1);
     assert(liveValues == 0 && valueDrops == 4);
 }
@@ -327,7 +328,7 @@ void simplePostcommitMatrix() {
         ownedCaught = error == "destructor failed";
     }
     assert(ownedCaught && owned.field.value == 101 && liveValues == 1);
-    owned = null;
+    release owned;
     assert(liveValues == 0);
 
     Holder borrowedOwner = new Holder(200, true);
@@ -339,9 +340,9 @@ void simplePostcommitMatrix() {
         borrowedCaught = error == "destructor failed";
     }
     assert(borrowedCaught && borrowedOwner.field == borrowed && liveValues == 1);
-    borrowedOwner = null;
+    release borrowedOwner;
     assert(liveValues == 1);
-    borrowed = null;
+    release borrowed;
     assert(liveValues == 0);
 }
 
@@ -354,7 +355,7 @@ void compoundPostcommitMatrix() {
         caught = error == "destructor failed";
     }
     assert(caught && holder.field.value == 301 && liveValues == 1);
-    holder = null;
+    release holder;
     assert(liveValues == 0);
 }
 

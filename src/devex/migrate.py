@@ -2148,6 +2148,10 @@ _MEMBER_MODIFIERS: frozenset[TokenKind] = frozenset(
         TokenKind.AT_REALTIME,
         TokenKind.AT_UI,
         TokenKind.AT_BLOCKING,
+        TokenKind.AT_NOTHROW,
+        TokenKind.AT_NOALLOC,
+        TokenKind.AT_ALLOC,
+        TokenKind.AT_MUST_CLOSE,
     }
 )
 _COLLECTION_ELEMENT_ARGUMENT: dict[str, int] = {"Vector": 0, "Array": 0, "List": 0, "Set": 0, "Map": 1}

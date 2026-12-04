@@ -290,9 +290,9 @@ def test_generic_compound_rhs_conversion_materializes_concrete_to_string(
 
         int main() {
             {
-                Value<int, string> left = new Value<int, string>();
-                Value<int, string> right = new Value<int, string>();
-                Box<Value<int, string>> box = new Box<Value<int, string>>(left);
+                Value<int, string>? left = new Value<int, string>();
+                Value<int, string>? right = new Value<int, string>();
+                Box<Value<int, string>>? box = new Box<Value<int, string>>(left);
                 box.add(right);
                 assert(conversions == 1 && additions == 1);
                 assert(liveValues == 3);
@@ -345,10 +345,11 @@ def test_managed_compound_upcasts_a_derived_overload_result(
         }
 
         int main() {
-            Base value = new Base();
-            value += 1;
-            assert(additions == 1);
-            value = null;
+            {
+                Base value = new Base();
+                value += 1;
+                assert(additions == 1);
+            }
             return 0;
         }
     """
@@ -412,7 +413,7 @@ def test_managed_identifier_slots_replace_exactly_one_ownership_unit(
             public void __del__() { alive--; drops++; }
         }
 
-        Item globalSlot = null;
+        Item? globalSlot = null;
 
         Item makeWhileTwoAreAlive(int id) {
             rhsCalls++;
@@ -421,10 +422,10 @@ def test_managed_identifier_slots_replace_exactly_one_ownership_unit(
         }
 
         void localMatrix() {
-            Item left = new Item(1);
-            Item right = new Item(2);
+            Item? left = new Item(1);
+            Item? right = new Item(2);
             left = makeWhileTwoAreAlive(3);
-            assert(rhsCalls == 1 && alive == 2 && drops == 1 && left.id == 3);
+            assert(rhsCalls == 1 && alive == 2 && drops == 1 && left != null && left.id == 3);
             left = right;
             assert(alive == 1 && drops == 2 && left == right);
             left = left;
@@ -437,7 +438,7 @@ def test_managed_identifier_slots_replace_exactly_one_ownership_unit(
 
         void globalMatrix() {
             globalSlot = new Item(4);
-            Item borrowed = new Item(5);
+            Item? borrowed = new Item(5);
             globalSlot = borrowed;
             assert(alive == 1 && drops == 4 && globalSlot == borrowed);
             globalSlot = globalSlot;
@@ -461,7 +462,7 @@ def test_managed_identifier_slots_replace_exactly_one_ownership_unit(
 
         class GenericSlots<T> {
             public void exercise(T first, T second) {
-                T local = first;
+                T? local = first;
                 local = second;
                 local = local;
                 local = null;
@@ -469,8 +470,8 @@ def test_managed_identifier_slots_replace_exactly_one_ownership_unit(
         }
 
         void genericMatrix() {
-            Item first = new Item(8);
-            Item second = new Item(9);
+            Item? first = new Item(8);
+            Item? second = new Item(9);
             GenericSlots<Item> slots = new GenericSlots<Item>();
             slots.exercise(first, second);
             assert(alive == 2 && drops == 7);
@@ -581,12 +582,12 @@ def test_typedef_managed_slots_dispatch_semantically_and_store_physically(
         typedef Item ItemAlias;
         typedef string TextAlias;
 
-        ItemAlias globalItem = null;
-        TextAlias globalText = "";
+        ItemAlias? globalItem = null;
+        TextAlias? globalText = "";
 
         class AliasRoots {
-            class ItemAlias item = null;
-            class TextAlias text = "";
+            class ItemAlias? item = null;
+            class TextAlias? text = "";
         }
 
         class AliasHolder {
@@ -611,22 +612,22 @@ def test_typedef_managed_slots_dispatch_semantically_and_store_physically(
             AliasRoots.item += 1;
             AliasRoots.text += "s";
 
-            ItemAlias local = new Item(5);
+            ItemAlias? local = new Item(5);
             local += 1;
-            TextAlias localText = "l";
+            TextAlias? localText = "l";
             localText += "!";
 
-            AliasHolder holder = new AliasHolder(
+            AliasHolder? holder = new AliasHolder(
                 new Item(7), "h"
             );
             holder.bump();
 
-            assert(globalItem.value == 2);
-            assert(globalText.equals("g"));
-            assert(AliasRoots.item.value == 4);
-            assert(AliasRoots.text.equals("s"));
-            assert(local.value == 6);
-            assert(localText.equals("l!"));
+            assert(globalItem?.value == 2);
+            assert(globalText == "g");
+            assert(AliasRoots.item?.value == 4);
+            assert(AliasRoots.text == "s");
+            assert(local?.value == 6);
+            assert(localText == "l!");
             assert(holder.item.value == 8);
             assert(holder.text.equals("h!"));
             assert(liveItems == 4);
@@ -727,12 +728,12 @@ def test_arc_field_publication_keeps_owned_replacement_armed_until_commit(
         }
 
         int main() {
-            Owner simple = new Owner(1);
+            Owner? simple = new Owner(1);
             simple = null;
             assert(simpleCaught == 1);
             assert(liveValues == 0 && valueDrops == 2);
 
-            Owner compound = new Owner(2);
+            Owner? compound = new Owner(2);
             compound = null;
             assert(compoundCaught == 1);
             assert(liveValues == 0 && valueDrops == 4);
@@ -848,7 +849,7 @@ def test_nested_managed_field_assignment_has_one_result_boundary(
 
         class Node {
             public Node direct;
-            public Node() { live_nodes++; self.direct = null; }
+            public Node() { live_nodes++; }
             public void __del__() { live_nodes--; }
         }
 
@@ -1034,10 +1035,10 @@ def test_managed_compound_physical_slots_commit_once_and_unwind_safely(
             }
         }
 
-        Item globalItem = null;
+        Item? globalItem = null;
 
         class Roots {
-            class Item item = null;
+            class Item? item = null;
         }
 
         class Holder {
@@ -1092,7 +1093,7 @@ def test_managed_compound_physical_slots_commit_once_and_unwind_safely(
 
         class Link {
             public Link next;
-            public Link() { self.next = null; liveLinks++; }
+            public Link() { liveLinks++; }
             public Link __add__(Link replacement) { return replacement; }
             public void __del__() { liveLinks--; }
         }
@@ -1100,81 +1101,85 @@ def test_managed_compound_physical_slots_commit_once_and_unwind_safely(
         void rootAndLocalMatrix() {
             globalItem = new Item(1, false);
             globalItem += 2;
-            assert(globalItem.id == 3 && liveItems == 1);
+            assert(globalItem?.id == 3 && liveItems == 1);
 
             Roots.item = new Item(4, false);
             Roots.item += 3;
-            assert(Roots.item.id == 7 && liveItems == 2);
+            assert(Roots.item?.id == 7 && liveItems == 2);
 
-            Item local = new Item(10, false);
-            local += (local = new Item(11, false)).id;
-            assert(local.id == 21 && liveItems == 3);
+            {
+                Item local = new Item(10, false);
+                local += (local = new Item(11, false)).id;
+                assert(local.id == 21 && liveItems == 3);
+            }
 
-            local = null;
             globalItem = null;
             Roots.item = null;
             assert(liveItems == 0);
         }
 
         void fieldAndGenericMatrix() {
-            Holder holder = new Holder(20);
-            Item result = (
-                holder.item += (holder = new Holder(30)).scalar
-            );
-            assert(result.id == 50);
-            result = null;
-            holder = null;
+            {
+                Holder holder = new Holder(20);
+                Item result = (
+                    holder.item += (holder = new Holder(30)).scalar
+                );
+                assert(result.id == 50);
+            }
             assert(liveItems == 0);
 
-            GenericBox<Item> box = new GenericBox<Item>(
-                new Item(40, false)
-            );
-            Item genericResult = box.bump(2);
-            assert(genericResult.id == 42);
-            genericResult = null;
-            box = null;
+            {
+                GenericBox<Item> box = new GenericBox<Item>(
+                    new Item(40, false)
+                );
+                Item genericResult = box.bump(2);
+                assert(genericResult.id == 42);
+            }
             assert(liveItems == 0);
         }
 
         void rhsOwnershipMatrix() {
-            Pair left = new Pair(1);
-            Pair right = new Pair(2);
-            left += right;
-            assert(left.value == 3 && right.value == 2 && livePairs == 2);
-            left = null;
-            right = null;
+            {
+                Pair left = new Pair(1);
+                Pair right = new Pair(2);
+                left += right;
+                assert(left.value == 3 && right.value == 2 && livePairs == 2);
+            }
             assert(livePairs == 0);
 
-            TextBox text = new TextBox("start");
-            text += new Label();
-            assert(text.text == "start!");
-            assert(liveLabels == 0 && liveTextBoxes == 1);
-            text = null;
+            {
+                TextBox text = new TextBox("start");
+                text += new Label();
+                assert(text.text == "start!");
+                assert(liveLabels == 0 && liveTextBoxes == 1);
+            }
             assert(liveTextBoxes == 0);
         }
 
         void unwindMatrix() {
-            Item local = new Item(60, false);
-            bool operatorCaught = false;
-            try {
-                local += 99;
-            } catch (string error) {
-                operatorCaught = error == "operator failed";
+            {
+                Item local = new Item(60, false);
+                bool operatorCaught = false;
+                try {
+                    local += 99;
+                } catch (string error) {
+                    operatorCaught = error == "operator failed";
+                }
+                assert(operatorCaught && local.id == 60 && liveItems == 1);
             }
-            assert(operatorCaught && local.id == 60 && liveItems == 1);
-            local = null;
             assert(liveItems == 0);
 
-            Holder holder = new Holder(70);
-            bool destructorCaught = false;
-            try {
-                holder.item += replaceCurrentWithBomb(holder);
-            } catch (string error) {
-                destructorCaught = error == "destructor failed";
+            {
+                Holder holder = new Holder(70);
+                bool destructorCaught = false;
+                try {
+                    holder.item += replaceCurrentWithBomb(holder);
+                } catch (string error) {
+                    destructorCaught = error == "destructor failed";
+                }
+                assert(destructorCaught);
+                assert(holder.item.id == 71 && liveItems == 1);
             }
-            assert(destructorCaught);
-            assert(holder.item.id == 71 && liveItems == 1);
-            holder = null;
             assert(liveItems == 0);
         }
 
@@ -1183,8 +1188,6 @@ def test_managed_compound_physical_slots_commit_once_and_unwind_safely(
             Link old = new Link();
             root.next = old;
             root.next += root;
-            old = null;
-            root = null;
         }
 
         int main() {
@@ -1289,7 +1292,7 @@ def test_managed_field_upcasts_preserve_prepared_value_type(
             class Value? shared = null;
         }
         int readValue(Value? value) {
-            assert(value != null);
+            if (value == null) { assert(false); return -1; }
             return value.read();
         }
         Concrete makeValue(bool fail) {
@@ -1362,17 +1365,17 @@ def test_borrowed_storage_upcasts_preserve_prepared_value_type(semantic_btrcc, t
             public void __del__() { liveValues--; }
             public int read() { return self.number; }
         }
-        struct Borrowed { Value value; };
+        struct Borrowed { Value? value; };
         int nextIndex() { targetEvaluations++; return 0; }
         int main() {
             {
                 var owner = Concrete(7);
                 struct Borrowed borrowed = {null};
-                Value values[1] = {null};
+                Value? values[1] = {null};
                 borrowed.value = owner;
                 Value? assigned = (values[nextIndex()] = owner);
                 assert(targetEvaluations == 1 && assigned == values[0]);
-                assert(borrowed.value.read() == 7 && values[0].read() == 7);
+                assert(borrowed.value?.read() == 7 && values[0]?.read() == 7);
                 assigned = null;
                 borrowed.value = null;
                 values[nextIndex()] = null;

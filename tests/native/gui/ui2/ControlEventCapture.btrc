@@ -18,15 +18,17 @@ class CaptureReceiver {
 		self.values.push(value);
 		if (self.cancelDuring) {
 			var owner = self.owner; var registration = self.registration;
-			Expect.isTrue(owner != null && registration != null && owner.entered() && self.pending == 1);
+			if (owner == null || registration == null) { throw "missing cancelDuring state"; }
+			Expect.isTrue(owner.entered() && self.pending == 1);
 			registration.cancel(); Expect.isTrue(owner.used() == 0 && owner.entered() && self.pending == 1);
 		}
 		if (self.publishDuring) {
 			self.publishDuring = false; var owner = self.owner; var queue = self.queue; var registration = self.registration; var other = self.other;
-			Expect.isTrue(owner != null && queue != null && registration != null && other != null && owner.entered());
+			if (owner == null || queue == null || registration == null || other == null) { throw "missing publishDuring state"; }
+			Expect.isTrue(owner.entered());
 			CaptureChecks.snapshot(owner, queue, registration, self, 2);
 			CaptureChecks.snapshot(owner, queue, other, self, 3);
-			var ordered = owner.reserveOrdered(registration); Expect.isTrue(ordered != null);
+			var ordered = owner.reserveOrdered(registration); if (ordered == null) { throw "missing ordered lease"; }
 			CaptureChecks.ordered(queue, registration, self, 4, ordered);
 			bool refused = false; try { queue.dispatchOne(); } catch (string error) { refused = true; }
 			Expect.isTrue(refused && owner.entered());
@@ -100,41 +102,42 @@ class CaptureChecks {
 	class void replacementAndBaseRecovery() {
 		var pool = ControlEventTerminalPool(8); var owner = ControlEventCaptureOwner(4, pool); var queue = ControlEventQueue(1, pool, 0, owner); var receiver = CaptureReceiver();
 		var first = owner.reserveRegistration(true, false); var second = owner.reserveRegistration(true, true);
-		Expect.isTrue(first != null && second != null && owner.used() == 4);
+		if (first == null || second == null) { throw "missing registration"; }
+		Expect.isTrue(owner.used() == 4);
 		CaptureChecks.snapshot(owner, queue, first, receiver, 10); CaptureChecks.snapshot(owner, queue, first, receiver, 11);
-		var base = owner.reserveBarrier(second); Expect.isTrue(base != null);
+		var base = owner.reserveBarrier(second); if (base == null) { throw "missing barrier"; }
 		CaptureChecks.terminal(queue, pool, second, receiver, 20, base);
 		CaptureChecks.snapshot(owner, queue, first, receiver, 12); CaptureChecks.snapshot(owner, queue, first, receiver, 13);
 		Expect.isTrue(queue.pendingCount() == 3 && owner.used() == 4 && owner.reserveBarrier(second) == null);
 		while (queue.dispatchOne()) {}
 		Expect.isTrue(receiver.values.length == 3 && receiver.values.get(0) == 11 && receiver.values.get(1) == 20 && receiver.values.get(2) == 13);
 		Expect.isTrue(queue.retired(CONTROL_EVENT_SUPERSEDED) == 2LL && owner.used() == 4);
-		var rearmed = owner.reserveBarrier(second); Expect.isTrue(rearmed != null); rearmed.cancel();
+		var rearmed = owner.reserveBarrier(second); if (rearmed == null) { throw "missing rearmed barrier"; } rearmed.cancel();
 		CaptureChecks.snapshot(owner, queue, first, receiver, 30);
-		base = owner.reserveBarrier(second); Expect.isTrue(base != null); CaptureChecks.terminal(queue, pool, second, receiver, 40, base);
+		base = owner.reserveBarrier(second); if (base == null) { throw "missing barrier"; } CaptureChecks.terminal(queue, pool, second, receiver, 40, base);
 		queue.cancelRegistration(second.identity());
 		CaptureChecks.snapshot(owner, queue, first, receiver, 35); Expect.isTrue(queue.pendingCount() == 2);
 		Expect.isTrue(owner.reserveBarrier(second) == null && owner.used() == 4);
-		Expect.isTrue(queue.dispatchOne()); rearmed = owner.reserveBarrier(second); Expect.isTrue(rearmed != null); rearmed.cancel();
+		Expect.isTrue(queue.dispatchOne()); rearmed = owner.reserveBarrier(second); if (rearmed == null) { throw "missing rearmed barrier"; } rearmed.cancel();
 		Expect.isTrue(queue.dispatchOne() && receiver.values.get(receiver.values.length - 1) == 35);
 		Expect.isTrue(pool.available() == 8); CaptureChecks.close(owner, queue, receiver);
 	}
 
 	class void subscriptionObligations() {
 		var pool = ControlEventTerminalPool(8);
-		var owner = ControlEventCaptureOwner(4, pool); var first = owner.reserveRegistration(true, true); Expect.isTrue(first != null && owner.used() == 2);
-		var old = owner.capture(first); var lease = owner.reserveBarrier(first); Expect.isTrue(lease != null); var barrier = lease.commit();
-		var second = owner.reserveRegistration(true, false); Expect.isTrue(second != null && owner.used() == 4);
+		var owner = ControlEventCaptureOwner(4, pool); var first = owner.reserveRegistration(true, true); if (first == null) { throw "missing first"; } Expect.isTrue(owner.used() == 2);
+		var old = owner.capture(first); var lease = owner.reserveBarrier(first); if (lease == null) { throw "missing lease"; } var barrier = lease.commit();
+		var second = owner.reserveRegistration(true, false); if (second == null) { throw "missing second"; } Expect.isTrue(owner.used() == 4);
 		Expect.isTrue(owner.reserveRegistration(true, false) == null && owner.used() == 4);
 		second.cancel(); second.cancel(); Expect.isTrue(owner.used() == 2);
-		barrier.retired(); var overlap = owner.reserveBarrier(first); Expect.isTrue(overlap != null && owner.used() == 3); overlap.cancel();
-		old.retired(); var ready = owner.reserveBarrier(first); Expect.isTrue(ready != null); ready.cancel(); owner.seal(); Expect.isTrue(owner.used() == 0);
-		var consumed = ControlEventCaptureOwner(3, pool); var source = consumed.reserveRegistration(true, false); Expect.isTrue(source != null);
-		var prior = consumed.capture(source); var once = consumed.reserveBarrier(source); Expect.isTrue(once != null); var final = once.commit();
+		barrier.retired(); var overlap = owner.reserveBarrier(first); if (overlap == null) { throw "missing overlap"; } Expect.isTrue(owner.used() == 3); overlap.cancel();
+		old.retired(); var ready = owner.reserveBarrier(first); if (ready == null) { throw "missing ready"; } ready.cancel(); owner.seal(); Expect.isTrue(owner.used() == 0);
+		var consumed = ControlEventCaptureOwner(3, pool); var source = consumed.reserveRegistration(true, false); if (source == null) { throw "missing source"; }
+		var prior = consumed.capture(source); var once = consumed.reserveBarrier(source); if (once == null) { throw "missing once"; } var final = once.commit();
 		var later = consumed.reserveRegistration(true, false); Expect.isTrue(later != null && consumed.used() == 3);
 		final.retired(); prior.retired(); Expect.isTrue(consumed.used() == 2); consumed.seal(); Expect.isTrue(consumed.used() == 0);
-		var future = ControlEventCaptureOwner(3, pool); source = future.reserveRegistration(true, false); Expect.isTrue(source != null);
-		once = future.reserveBarrier(source); Expect.isTrue(once != null && future.used() == 2);
+		var future = ControlEventCaptureOwner(3, pool); source = future.reserveRegistration(true, false); if (source == null) { throw "missing source"; }
+		once = future.reserveBarrier(source); if (once == null) { throw "missing once"; } Expect.isTrue(future.used() == 2);
 		Expect.isTrue(future.reserveRegistration(true, false) == null && future.used() == 2);
 		once.cancel(); later = future.reserveRegistration(true, false); Expect.isTrue(later != null && future.used() == 2);
 		future.seal(); Expect.isTrue(future.used() == 0);
@@ -142,9 +145,9 @@ class CaptureChecks {
 
 	class void localKeysAndOrderedRecords() {
 		var pool = ControlEventTerminalPool(2); var owner = ControlEventCaptureOwner(2, pool); var queue = ControlEventQueue(1, pool, 0, owner); var receiver = CaptureReceiver();
-		var registration = owner.reserveRegistration(true, false); Expect.isTrue(registration != null);
+		var registration = owner.reserveRegistration(true, false); if (registration == null) { throw "missing registration"; }
 		CaptureChecks.snapshot(owner, queue, registration, receiver, 1, 1LL);
-		var next = owner.reserveKeyChange(registration); Expect.isTrue(next != null); var transition = next.commit(); transition.retired();
+		var next = owner.reserveKeyChange(registration); if (next == null) { throw "missing next"; } var transition = next.commit(); transition.retired();
 		CaptureChecks.snapshot(owner, queue, registration, receiver, 2, 2LL);
 		int model = 2; var refused = owner.reserveKeyChange(registration); if (refused != null) { model = 3; refused.cancel(); }
 		Expect.isTrue(refused == null && model == 2 && owner.used() == 2);
@@ -154,8 +157,8 @@ class CaptureChecks {
 		while (queue.dispatchOne()) {}
 		Expect.isTrue(receiver.values.length == 2 && receiver.values.get(0) == 1 && receiver.values.get(1) == 4 && owner.used() == 1);
 		Expect.isTrue(owner.reserveOrdered(registration) == null && owner.used() == 1); CaptureChecks.close(owner, queue, receiver);
-		var orderedOwner = ControlEventCaptureOwner(3, pool); registration = orderedOwner.reserveRegistration(true, false); Expect.isTrue(registration != null);
-		var prepared = orderedOwner.reserveOrdered(registration); Expect.isTrue(prepared != null && orderedOwner.used() == 3);
+		var orderedOwner = ControlEventCaptureOwner(3, pool); registration = orderedOwner.reserveRegistration(true, false); if (registration == null) { throw "missing registration"; }
+		var prepared = orderedOwner.reserveOrdered(registration); if (prepared == null) { throw "missing prepared"; } Expect.isTrue(orderedOwner.used() == 3);
 		var receipt = prepared.commit(); bool released = false; try { prepared.cancel(); } catch (string error) { released = true; }
 		Expect.isTrue(released && orderedOwner.used() == 3); receipt.retired(); Expect.isTrue(orderedOwner.used() == 1);
 		orderedOwner.seal(); Expect.isTrue(orderedOwner.used() == 0);
@@ -163,7 +166,7 @@ class CaptureChecks {
 
 	class void enteredOwnership() {
 		var pool = ControlEventTerminalPool(8); var owner = ControlEventCaptureOwner(5, pool); var queue = ControlEventQueue(1, pool, 0, owner); var receiver = CaptureReceiver();
-		var first = owner.reserveRegistration(true, false); var second = owner.reserveRegistration(true, false); Expect.isTrue(first != null && second != null);
+		var first = owner.reserveRegistration(true, false); var second = owner.reserveRegistration(true, false); if (first == null || second == null) { throw "missing registration"; }
 		receiver.owner = owner; receiver.queue = queue; receiver.registration = first; receiver.other = second; receiver.publishDuring = true;
 		CaptureChecks.snapshot(owner, queue, first, receiver, 1);
 		Expect.isTrue(queue.dispatchOne() && !owner.entered() && owner.used() == 5 && queue.pendingCount() == 3);
@@ -172,7 +175,7 @@ class CaptureChecks {
 		receiver.owner = null; receiver.queue = null; receiver.registration = null; receiver.other = null;
 		CaptureChecks.close(owner, queue, receiver);
 		var cancelled = ControlEventCaptureOwner(1, pool); var cancelledQueue = ControlEventQueue(1, pool, 0, cancelled); var during = CaptureReceiver();
-		var live = cancelled.reserveRegistration(true, false); Expect.isTrue(live != null);
+		var live = cancelled.reserveRegistration(true, false); if (live == null) { throw "missing live registration"; }
 		during.owner = cancelled; during.registration = live; during.cancelDuring = true;
 		CaptureChecks.snapshot(cancelled, cancelledQueue, live, during, 9);
 		Expect.isTrue(cancelledQueue.dispatchOne() && cancelled.used() == 0 && !cancelled.entered() && during.pending == 0);
@@ -182,9 +185,9 @@ class CaptureChecks {
 	class void metadataAndForeignOwners() {
 		var pool = ControlEventTerminalPool(8);
 		var disabled = ControlEventCaptureOwner(0, pool); Expect.isTrue(disabled.reserveRegistration(false, true) == null);
-		var owner = ControlEventCaptureOwner(1, pool); var registration = owner.reserveRegistration(false, true); Expect.isTrue(registration != null && owner.used() == 0);
+		var owner = ControlEventCaptureOwner(1, pool); var registration = owner.reserveRegistration(false, true); if (registration == null) { throw "missing registration"; } Expect.isTrue(owner.used() == 0);
 		Expect.isTrue(owner.reserveRegistration(false, false) == null);
-		var first = owner.reserveBarrier(registration); Expect.isTrue(first != null && owner.reserveBarrier(registration) == null); first.cancel();
+		var first = owner.reserveBarrier(registration); if (first == null) { throw "missing first"; } Expect.isTrue(owner.reserveBarrier(registration) == null); first.cancel();
 		var other = ControlEventCaptureOwner(1, pool); bool foreign = false;
 		try { other.reserveBarrier(registration); } catch (string error) { foreign = true; }
 		Expect.isTrue(foreign && owner.used() == 0 && other.used() == 0); owner.seal(); other.seal();
@@ -192,18 +195,18 @@ class CaptureChecks {
 
 	class void cancellationAndRebind() {
 		var pool = ControlEventTerminalPool(8); var owner = ControlEventCaptureOwner(4, pool); var queue = ControlEventQueue(1, pool, 0, owner); var receiver = CaptureReceiver();
-		var registration = owner.reserveRegistration(true, true); Expect.isTrue(registration != null);
+		var registration = owner.reserveRegistration(true, true); if (registration == null) { throw "missing registration"; }
 		CaptureChecks.snapshot(owner, queue, registration, receiver, 1);
-		var destination = ControlEventCaptureOwner(2, pool); var blocker = destination.reserveRegistration(true, false); Expect.isTrue(blocker != null);
+		var destination = ControlEventCaptureOwner(2, pool); var blocker = destination.reserveRegistration(true, false); if (blocker == null) { throw "missing blocker"; }
 		var prepared = destination.reserveRegistration(true, true); Expect.isTrue(prepared == null && owner.used() == 2 && receiver.pending == 1 && destination.used() == 1);
-		blocker.cancel(); prepared = destination.reserveRegistration(true, true); Expect.isTrue(prepared != null && destination.used() == 2);
+		blocker.cancel(); prepared = destination.reserveRegistration(true, true); if (prepared == null) { throw "missing prepared"; } Expect.isTrue(destination.used() == 2);
 		// Destination reservation stays unexposed until the whole move can commit.
 		queue.cancelRegistration(registration.identity()); registration.cancel(); Expect.isTrue(owner.used() == 0 && receiver.pending == 0);
 		var destinationQueue = ControlEventQueue(1, pool, 0, destination); CaptureChecks.snapshot(destination, destinationQueue, prepared, receiver, 2);
 		bool stale = false; try { owner.capture(registration); } catch (string error) { stale = true; }
 		Expect.isTrue(stale && destinationQueue.dispatchOne() && receiver.values.length == 1 && receiver.values.get(0) == 2);
 		CaptureChecks.close(owner, queue, receiver); CaptureChecks.close(destination, destinationQueue, receiver);
-		var draining = ControlEventCaptureOwner(2, pool); registration = draining.reserveRegistration(true, true); Expect.isTrue(registration != null);
+		var draining = ControlEventCaptureOwner(2, pool); registration = draining.reserveRegistration(true, true); if (registration == null) { throw "missing registration"; }
 		var record = draining.capture(registration); registration.cancel(); Expect.isTrue(draining.used() == 1);
 		record.retired(); Expect.isTrue(draining.used() == 0); draining.seal();
 	}
@@ -212,7 +215,7 @@ class CaptureChecks {
 		var pool = ControlEventTerminalPool(8); var owner = ControlEventCaptureOwner(6, pool);
 		{ var temporary = owner.reserveRegistration(true, true); Expect.isTrue(temporary != null && owner.used() == 2); }
 		Expect.isTrue(owner.used() == 0);
-		var registration = owner.reserveRegistration(true, false); Expect.isTrue(registration != null);
+		var registration = owner.reserveRegistration(true, false); if (registration == null) { throw "missing registration"; }
 		{ var lease = owner.reserveOrdered(registration); Expect.isTrue(lease != null && owner.used() == 3); }
 		Expect.isTrue(owner.used() == 1);
 		{ var receipt = owner.capture(registration); Expect.isTrue(owner.used() == 1); }
@@ -221,8 +224,8 @@ class CaptureChecks {
 			receipt = null;
 			Expect.isTrue(receiver.pending == 1 && queue.dispatchOne() && receiver.values.get(0) == 1); queue.close(); }
 		Expect.isTrue(owner.used() == 0);
-		var ordered = ControlEventCaptureOwner(3, pool); var source = ordered.reserveRegistration(true, false); Expect.isTrue(source != null);
-		var lease = ordered.reserveOrdered(source); Expect.isTrue(lease != null); ControlEventCaptureBarrier? barrier = lease.commit(); lease = null;
+		var ordered = ControlEventCaptureOwner(3, pool); var source = ordered.reserveRegistration(true, false); if (source == null) { throw "missing source"; }
+		var lease = ordered.reserveOrdered(source); if (lease == null) { throw "missing lease"; } ControlEventCaptureBarrier? barrier = lease.commit(); lease = null;
 		Expect.isTrue(ordered.used() == 3); barrier = null; Expect.isTrue(ordered.used() == 1); source.cancel(); Expect.isTrue(ordered.used() == 0);
 	}
 
@@ -230,7 +233,7 @@ class CaptureChecks {
 		var pool = ControlEventTerminalPool(8); var owner = ControlEventCaptureOwner(2, pool); var queue = ControlEventQueue(1, pool, 0, owner);
 		bool refused = false; try { var duplicate = ControlEventQueue(1, pool, 0, owner); } catch (string error) { refused = true; } Expect.isTrue(refused);
 		var other = ControlEventCaptureOwner(2, pool); var foreignQueue = ControlEventQueue(1, pool, 0, other);
-		var registration = owner.reserveRegistration(true, false); Expect.isTrue(registration != null); var receipt = owner.capture(registration); var receiver = CaptureReceiver();
+		var registration = owner.reserveRegistration(true, false); if (registration == null) { throw "missing registration"; } var receipt = owner.capture(registration); var receiver = CaptureReceiver();
 		refused = false; try { foreignQueue.enqueue(ControlEventRecord(registration.identity(), 1LL, 1LL, 1LL, CaptureInvocation(receiver, 1), null, receipt)); } catch (string error) { refused = true; }
 		Expect.isTrue(refused && receiver.pending == 0 && owner.used() == 1 && foreignQueue.pendingCount() == 0);
 		refused = false; try { queue.enqueue(ControlEventRecord(pool.registrationIdentity(), 1LL, 1LL, 1LL, CaptureInvocation(receiver, 2), null, receipt)); } catch (string error) { refused = true; }
@@ -248,14 +251,14 @@ class CaptureChecks {
 
 	class void atomicAdmission() {
 		var pool = ControlEventTerminalPool(8); var owner = ControlEventCaptureOwner(3, pool); var queue = ControlEventQueue(1, pool, 0, owner); var receiver = CaptureReceiver();
-		var registration = owner.reserveRegistration(true, false); Expect.isTrue(registration != null); var receipt = owner.capture(registration);
+		var registration = owner.reserveRegistration(true, false); if (registration == null) { throw "missing registration"; } var receipt = owner.capture(registration);
 		var hook = CaptureHook(receiver, 1); hook.failAdmission = true; bool failed = false;
 		try { queue.enqueue(ControlEventRecord(registration.identity(), 1LL, 1LL, 1LL, hook, null, receipt)); } catch (string error) { failed = error == "admission failure"; }
 		Expect.isTrue(failed && hook.admissions == 1 && hook.retirements == 0 && receiver.pending == 0 && queue.pendingCount() == 0);
 		hook.failAdmission = false; Expect.isTrue(queue.enqueue(ControlEventRecord(registration.identity(), 1LL, 1LL, 1LL, hook, null, receipt)));
 		Expect.isTrue(queue.dispatchOne() && hook.retirements == 1 && receiver.pending == 0);
 		for (int index = 0; index < 3; index++) {
-			var lease = owner.reserveBarrier(registration); Expect.isTrue(lease != null); var barrier = lease.commit();
+			var lease = owner.reserveBarrier(registration); if (lease == null) { throw "missing lease"; } var barrier = lease.commit();
 			Expect.isTrue(pool.reserve()); var ticket = ControlEventTicket(pool, registration.identity(), true); var attempt = CaptureHook(receiver, 2);
 			if (index == 0) { ticket.retire(); } else { attempt.abandon = ticket; attempt.failRetirement = index == 2; }
 			failed = false; try { queue.enqueue(ControlEventRecord(registration.identity(), 1LL, 1LL, 0LL, attempt, ticket, barrier)); }
@@ -273,7 +276,7 @@ class CaptureChecks {
 
 	class void cancelledAdmission() {
 		var pool = ControlEventTerminalPool(2); var owner = ControlEventCaptureOwner(1, pool); var queue = ControlEventQueue(1, pool, 0, owner);
-		var registration = owner.reserveRegistration(true, false); Expect.isTrue(registration != null); var receipt = owner.capture(registration); registration.cancel();
+		var registration = owner.reserveRegistration(true, false); if (registration == null) { throw "missing registration"; } var receipt = owner.capture(registration); registration.cancel();
 		var receiver = CaptureReceiver(); var hook = CaptureHook(receiver, 1); bool failed = false;
 		try { queue.enqueue(ControlEventRecord(registration.identity(), 1LL, 1LL, 1LL, hook, null, receipt)); } catch (string error) { failed = true; }
 		Expect.isTrue(failed && hook.admissions == 0 && queue.pendingCount() == 0 && owner.used() == 1); receipt.retired(); Expect.isTrue(owner.used() == 0); queue.close();
@@ -281,7 +284,7 @@ class CaptureChecks {
 
 	class void atomicReplacement() {
 		var pool = ControlEventTerminalPool(8); var owner = ControlEventCaptureOwner(1, pool); var queue = ControlEventQueue(1, pool, 0, owner); var receiver = CaptureReceiver();
-		var registration = owner.reserveRegistration(true, false); Expect.isTrue(registration != null);
+		var registration = owner.reserveRegistration(true, false); if (registration == null) { throw "missing registration"; }
 		var old = CaptureHook(receiver, 1); var receipt = owner.capture(registration);
 		Expect.isTrue(queue.enqueue(ControlEventRecord(registration.identity(), 1LL, 1LL, 1LL, old, null, receipt)));
 		var next = CaptureHook(receiver, 2); next.failAdmission = true; var candidate = owner.capture(registration); bool failed = false;
@@ -300,7 +303,7 @@ class CaptureChecks {
 
 	class void replacementRevalidation() {
 		var pool = ControlEventTerminalPool(2); var owner = ControlEventCaptureOwner(1, pool); var queue = ControlEventQueue(1, pool, 0, owner); var receiver = CaptureReceiver();
-		var registration = owner.reserveRegistration(true, false); Expect.isTrue(registration != null); var old = CaptureHook(receiver, 1);
+		var registration = owner.reserveRegistration(true, false); if (registration == null) { throw "missing registration"; } var old = CaptureHook(receiver, 1);
 		Expect.isTrue(queue.enqueue(ControlEventRecord(registration.identity(), 1LL, 1LL, 1LL, old, null, owner.capture(registration))));
 		var next = CaptureHook(receiver, 2); next.closeDuring = queue; next.failRetirement = true; var candidate = owner.capture(registration); bool failed = false;
 		try { queue.enqueue(ControlEventRecord(registration.identity(), 1LL, 1LL, 1LL, next, null, candidate)); } catch (string error) { failed = error == "Semantic queue is closed"; }
@@ -311,7 +314,7 @@ class CaptureChecks {
 	class void failureRetirement() {
 		for (int index = 0; index < 4; index++) {
 			var pool = ControlEventTerminalPool(2); var owner = ControlEventCaptureOwner(1, pool); var queue = ControlEventQueue(1, pool, 0, owner); var receiver = CaptureReceiver();
-			var registration = owner.reserveRegistration(true, false); Expect.isTrue(registration != null);
+			var registration = owner.reserveRegistration(true, false); if (registration == null) { throw "missing registration"; }
 			if (index == 0) { queue.setWake(CaptureWake()); }
 			receiver.fail = index == 1;
 			ControlEventDisposition disposition = index == 2 ? CONTROL_EVENT_STALE_GENERATION : (index == 3 ? CONTROL_EVENT_INELIGIBLE : CONTROL_EVENT_DELIVERED);

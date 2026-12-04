@@ -43,6 +43,13 @@ EXCEPTIONS = {
     "btrc/analyzer/validation/Borrows.btrc:BorrowValidator.rawParamStmtSafe": "Proves all expression uses nonescaping; jumps and labels carry no parameter value.",
     "btrc/analyzer/validation/ControlFlow.btrc:ControlFlowValidator.containsLoopBreak": "Finds only break targeting this loop; goto exits belong to the callable jump index.",
     "btrc/ir/optimization/JavaAdapters.btrc:JavaAdapterValidator.kindName": "Formats an already rejected JNI-adapter statement; unknown kinds retain the generic diagnostic.",
+    "python/analyzer/realtime.py:VerifiabilityAnalyzer._scan_nothrow_stmt": "Scans statement effects for @nothrow; goto carries no throw effect.",
+    "python/analyzer/realtime.py:VerifiabilityAnalyzer._scan_alloc_stmt": "Scans statement effects for @noalloc/@alloc(arena); goto allocates nothing.",
+    "python/analyzer/realtime.py:VerifiabilityAnalyzer._mc_find_consumed_params": "Collects syntactic parameter-closing operations; goto closes nothing.",
+    "btrc/analyzer/Realtime.btrc:VerifiabilityAnalyzer.mcFindConsumedParams": "Collects syntactic parameter-closing operations; goto closes nothing.",
+    "python/analyzer/realtime.py:VerifiabilityAnalyzer._mc_find_closed_fields": "Collects fields closed by an owning class; goto closes no fields.",
+    "python/analyzer/realtime.py:VerifiabilityAnalyzer._mc_block": "Tracks structured @must_close resource lifetimes across block exits; jump-safety is enforced separately by ControlFlowValidator.",
+    "btrc/analyzer/Realtime.btrc:VerifiabilityAnalyzer.mcBlock": "Tracks structured @must_close resource lifetimes across block exits; jump-safety is enforced separately by ControlFlowValidator.",
 }
 
 

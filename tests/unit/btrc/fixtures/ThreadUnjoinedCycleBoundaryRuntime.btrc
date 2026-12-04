@@ -4,7 +4,7 @@ int threadCycleAlive = 0;
 int threadCycleDestroyed = 0;
 
 class ThreadCycleNode {
-	public ThreadCycleNode next;
+	public ThreadCycleNode? next;
 
 	public ThreadCycleNode() {
 		self.next = null;

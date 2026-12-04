@@ -202,10 +202,10 @@ int main() { return escaped() == 2 ? 0 : 1; }
 
 def test_a_local_whose_address_escaped_loses_its_narrowing_in_both(harness: ParityHarness) -> None:
     reference, selfhost = harness.compile("EscapedGuard", ESCAPED_GUARD)
-    assert reference.returncode == selfhost.returncode == 0
+    assert reference.returncode == selfhost.returncode != 0
     assert reference.diagnostics == selfhost.diagnostics
     assert [_message(block) for block in reference.diagnostics] == [
-        "warning: Non-optional access '.get' on nullable type 'Box?' — use '?.get' or check for null"
+        "error: Non-optional access '.get' on nullable type 'Box?' — use '?.get' or check for null"
     ]
     assert ":14:58" in reference.diagnostics[0]
 

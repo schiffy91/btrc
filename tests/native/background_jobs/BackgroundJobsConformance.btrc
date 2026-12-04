@@ -50,8 +50,10 @@ BackgroundJobCompletionKind retainCancellation(BackgroundJobWork work, Backgroun
 BackgroundJobExecutor openExecutor(int workers, int capacity) {
 	BackgroundJobsOpen opened = BackgroundJobExecutor.open(workers, capacity);
 	Expect.isTrue(opened.kind == BACKGROUND_JOBS_OPENED);
-	Expect.isTrue(opened.executor != null);
-	return opened.executor;
+	var executor = opened.executor;
+	Expect.isTrue(executor != null);
+	if (executor == null) { throw "background job executor was null"; }
+	return executor;
 }
 
 void waitStarted(int identity) {
@@ -74,8 +76,10 @@ BackgroundJobCompletion waitCompletion(BackgroundJobExecutor executor) {
 	for (int attempt = 0; attempt < 2000000; attempt++) {
 		BackgroundJobPoll polled = executor.poll();
 		if (polled.kind == BACKGROUND_JOB_POLL_READY) {
-			Expect.isTrue(polled.completion != null);
-			return polled.completion;
+			var completion = polled.completion;
+			Expect.isTrue(completion != null);
+			if (completion == null) { throw "background job completion was null"; }
+			return completion;
 		}
 		Expect.isTrue(polled.kind == BACKGROUND_JOB_POLL_EMPTY || polled.kind == BACKGROUND_JOB_POLL_BUSY);
 		job_probe_yield();
@@ -92,8 +96,10 @@ BackgroundJobSubmit submitProbe(BackgroundJobExecutor executor, BackgroundJobGen
 BackgroundJobCompletion awaitReady(BackgroundJobExecutor executor) {
 	BackgroundJobPoll awaited = executor.awaitCompletion();
 	Expect.isTrue(awaited.kind == BACKGROUND_JOB_POLL_READY);
-	Expect.isTrue(awaited.completion != null);
-	return awaited.completion;
+	var completion = awaited.completion;
+	Expect.isTrue(completion != null);
+	if (completion == null) { throw "awaited background job completion was null"; }
+	return completion;
 }
 
 int completionIdentity(BackgroundJobCompletion completion) {
@@ -108,15 +114,19 @@ int main() {
 
 	BackgroundJobSubmit first = submitProbe(executor, firstGeneration, 1, JOB_PROBE_HOLD);
 	Expect.isTrue(first.kind == BACKGROUND_JOB_SUBMITTED);
-	Expect.isTrue(first.ticket != null);
-	BackgroundJobTicket firstTicket = first.ticket;
+	var firstMaybeTicket = first.ticket;
+	Expect.isTrue(firstMaybeTicket != null);
+	if (firstMaybeTicket == null) { throw "first ticket was null"; }
+	BackgroundJobTicket firstTicket = firstMaybeTicket;
 	waitStarted(1);
 	Expect.isTrue(job_probe_disposals(1) == 0);
 
 	BackgroundJobSubmit queued = submitProbe(executor, firstGeneration, 2, JOB_PROBE_COMPLETE);
 	Expect.isTrue(queued.kind == BACKGROUND_JOB_SUBMITTED);
-	Expect.isTrue(queued.ticket != null);
-	BackgroundJobTicket queuedTicket = queued.ticket;
+	var queuedMaybeTicket = queued.ticket;
+	Expect.isTrue(queuedMaybeTicket != null);
+	if (queuedMaybeTicket == null) { throw "queued ticket was null"; }
+	BackgroundJobTicket queuedTicket = queuedMaybeTicket;
 	Expect.isTrue(executor.outstanding() == 2);
 
 	/* Rejection retains no stdlib envelope or managed work reference. */
@@ -177,7 +187,9 @@ int main() {
 	BackgroundJobSubmit running = submitProbe(executor, BackgroundJobGeneration(2ULL), 3, JOB_PROBE_CANCEL);
 	Expect.isTrue(running.kind == BACKGROUND_JOB_SUBMITTED);
 	waitStarted(3);
-	BackgroundJobCancel cancelledRunning = executor.cancel(running.ticket);
+	var runningTicket = running.ticket;
+	if (runningTicket == null) { throw "running ticket was null"; }
+	BackgroundJobCancel cancelledRunning = executor.cancel(runningTicket);
 	Expect.isTrue(cancelledRunning.kind == BACKGROUND_JOB_CANCEL_REQUESTED);
 	BackgroundJobCompletion runningCompletion = waitCompletion(executor);
 	Expect.isTrue(runningCompletion.kind == BACKGROUND_JOB_CANCELLED);
@@ -281,8 +293,12 @@ int main() {
 	BackgroundJobCompletion laterCompletion = waitCompletion(reuse);
 	delete laterCompletion;
 	Expect.isTrue(later.token != null && !later.token.requested());
-	BackgroundJobCancellation earlierToken = earlier.token;
-	BackgroundJobCancellation laterToken = later.token;
+	var earlierMaybeToken = earlier.token;
+	var laterMaybeToken = later.token;
+	if (earlierMaybeToken == null) { throw "earlier cancellation token was null"; }
+	if (laterMaybeToken == null) { throw "later cancellation token was null"; }
+	BackgroundJobCancellation earlierToken = earlierMaybeToken;
+	BackgroundJobCancellation laterToken = laterMaybeToken;
 	Expect.isTrue(reuse.close(BACKGROUND_JOBS_DRAIN).kind == BACKGROUND_JOBS_CLOSED);
 	delete reuse;
 	earlierToken.request();

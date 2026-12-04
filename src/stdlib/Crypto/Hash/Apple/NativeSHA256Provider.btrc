@@ -17,14 +17,14 @@ class NativeSHA256Provider {
 		return result.toString();
 	}
 
-	class string digest(string text) {
+	class string digest(string? text) {
 		string input = text == null ? "" : text;
 		unsigned char output[32];
 		if (CC_SHA256((void*)input, (CC_LONG)input.length, output) == null) { throw "native SHA256 failed"; }
 		return NativeSHA256Provider.render(output);
 	}
 
-	class string digestBytes(Bytes bytes) {
+	class string digestBytes(Bytes? bytes) {
 		if (bytes == null) { return NativeSHA256Provider.digest(""); }
 		int length = bytes.length;
 		if (length < 0) { throw "SHA256 message is too large"; }

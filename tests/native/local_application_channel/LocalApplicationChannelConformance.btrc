@@ -25,7 +25,9 @@ int main() {
 	LocalApplicationChannelConfiguration configuration = LocalApplicationChannelConfiguration(4, 4096, 5000, 16);
 	LocalApplicationChannelOpenResult opened = LocalApplicationChannelServer.open(endpoint, configuration);
 	Expect.isTrue(opened.opened());
-	LocalApplicationChannelServer server = opened.server;
+	var openedServer = opened.server;
+	if (openedServer == null) { throw "opened local application channel server was null"; }
+	LocalApplicationChannelServer server = openedServer;
 	LocalApplicationChannelOpenResult duplicate = LocalApplicationChannelServer.open(endpoint, configuration);
 	Expect.isTrue(duplicate.kind == LOCAL_APPLICATION_CHANNEL_OPEN_ALREADY_RUNNING);
 
@@ -34,7 +36,8 @@ int main() {
 	if (child == (pid_t)0) {
 		Bytes request = Bytes.fromString("agent-command");
 		LocalApplicationChannelClientResult response = LocalApplicationChannelClient.request(endpoint, request, configuration, 5000);
-		if (!response.completed() || response.response.toStringLossy() != "application-state") { _exit(10); }
+		var responseBytes = response.response;
+		if (!response.completed() || responseBytes == null || responseBytes.toStringLossy() != "application-state") { _exit(10); }
 		_exit(0);
 	}
 
@@ -47,6 +50,7 @@ int main() {
 		polls++;
 	}
 	Expect.isTrue(delivered != null);
+	if (delivered == null) { throw "delivered request was null"; }
 	LocalApplicationChannelRequest request = delivered;
 	Expect.isTrue(request.payload().toStringLossy() == "agent-command");
 	Expect.isTrue(server.respond(request, Bytes.fromString("application-state")).tag == LocalApplicationChannelResponseResult.Queued);

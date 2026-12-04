@@ -28,17 +28,18 @@ class EdgeResurrector {
 
 	public void __del__() {
 		edgeHookCalls++;
-		resurrectionSinks[0].stored = self;
+		ResurrectionSink? sink = resurrectionSinks[0];
+		if (sink != null) { sink.stored = self; }
 	}
 }
 
 class ResurrectionSink {
-	public EdgeResurrector stored;
+	public EdgeResurrector? stored;
 
 	public ResurrectionSink() { self.stored = null; }
 }
 
-ResurrectionSink resurrectionSinks[1];
+ResurrectionSink? resurrectionSinks[1];
 
 void retainDestroying(keep RetainResurrector value) { assert(value != null); }
 
@@ -67,7 +68,7 @@ void rejectNewPersistentEdge() {
 		caught = error == "cannot retain destroying managed object";
 	}
 	assert(caught && edgeHookCalls == 1);
-	assert(resurrectionSinks[0].stored == null);
+	assert(resurrectionSinks[0] == sink && sink.stored == null);
 	assert(resurrectionChildrenAlive == 0);
 	resurrectionSinks[0] = null;
 	delete sink;

@@ -135,6 +135,7 @@ class Node {
      * managed edge for a `interfaces` it never fills. Read it
      * through interfaces(), write it through interfacesMut(). */
 	public Vector<string>? interfacesStorage;
+	public string mustCloseMethods;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `methods` it never fills. Read it
      * through methods(), write it through methodsMut(). */
@@ -272,9 +273,13 @@ class Node {
 	public int targetLine;
 	public int targetCol;
 	public bool isAbstract;
+	public bool mustClose;
 	public bool isRealtime;
 	public bool isUi;
 	public bool uiBlocking;
+	public bool isNothrow;
+	public bool isNoalloc;
+	public bool isAllocArena;
 	public bool keepReturn;
 	public bool isForward;
 	public bool isUnion;
@@ -328,12 +333,17 @@ class Node {
 		self.name = "";
 		self.genericValueParams = [];
 		self.isAbstract = false;
+		self.mustClose = false;
+		self.mustCloseMethods = "";
 		self.nameLine = 0;
 		self.nameCol = 0;
 		self.isRealtime = false;
 		self.isUi = false;
 		self.uiBlocking = false;
 		self.uiEffect = "";
+		self.isNothrow = false;
+		self.isNoalloc = false;
+		self.isAllocArena = false;
 		self.keepReturn = false;
 		self.isForward = false;
 		self.isUnion = false;

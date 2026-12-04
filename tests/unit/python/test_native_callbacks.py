@@ -515,16 +515,17 @@ def test_managed_c_resource_borrow_survives_registered_callback(resource_project
         """import ./Foundation.btrc;
 #include <assert.h>
 class Holder { public WidgetRef? widget; }
-class Roots { class Holder holder = null; }
+class Roots { class Holder? holder = null; }
 void clearOwner() {
-	Roots.holder.widget = null;
+	if (Roots.holder != null) { Roots.holder.widget = null; }
 	assert(WidgetLive() == 1 && WidgetDestroyed() == 0);
 }
 int main() {
-	Roots.holder = Holder();
-	Roots.holder.widget = WidgetCreate(17);
+	var holder = Holder();
+	holder.widget = WidgetCreate(17);
+	Roots.holder = holder;
 	InstallHook(clearOwner);
-	assert(VisitBorrowed(Roots.holder.widget) == 17);
+	assert(VisitBorrowed(holder.widget) == 17);
 	assert(WidgetLive() == 0 && WidgetDestroyed() == 1);
 	Roots.holder = null;
 	return 0;

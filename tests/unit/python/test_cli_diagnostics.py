@@ -84,8 +84,8 @@ def test_message_containing_at_survives(tmp_path, monkeypatch, capsys, workdir):
     msg = "variable shadows a parameter declared at 3:1"
     real = SemanticAnalyzer.analyze
 
-    def fake(self, program, *, prune_stdlib=False):
-        result = real(self, program, prune_stdlib=prune_stdlib)
+    def fake(self, program, *, prune_stdlib=False, **kwargs):
+        result = real(self, program, prune_stdlib=prune_stdlib, **kwargs)
         user_decl = next((decl for decl in program.declarations if getattr(decl, "source_file", None) == src), None)
         if user_decl is not None:
             result.errors.append(msg)  # raw, the way string-parsing used to corrupt
@@ -102,8 +102,8 @@ def test_warning_diag_native_position(tmp_path, monkeypatch, capsys, workdir):
     src = write(tmp_path / "w.btrc", 'int main() { print("OK"); return 0; }\n')
     real = SemanticAnalyzer.analyze
 
-    def fake(self, program, *, prune_stdlib=False):
-        result = real(self, program, prune_stdlib=prune_stdlib)
+    def fake(self, program, *, prune_stdlib=False, **kwargs):
+        result = real(self, program, prune_stdlib=prune_stdlib, **kwargs)
         user_decl = next((decl for decl in program.declarations if getattr(decl, "source_file", None) == src), None)
         if user_decl is not None:
             result.warnings.append("suspicious cast at 1:14")

@@ -7,7 +7,7 @@ int workerCycleAlive = 0;
 int workerCycleHooks = 0;
 
 class WorkerCycleNode {
-	public WorkerCycleNode next;
+	public WorkerCycleNode? next;
 
 	public WorkerCycleNode() {
 		self.next = null;

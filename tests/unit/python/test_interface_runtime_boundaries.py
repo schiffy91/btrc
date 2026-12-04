@@ -86,7 +86,7 @@ def test_inferred_nullable_alias_is_an_automatic_owner(tmp_path, sanitized, inte
             assert(admitted != null);
             var retainedAdmission = admitted;
             release admitted;
-            assert(destroyed == 0 && retainedAdmission.value == 7);
+            assert(destroyed == 0 && retainedAdmission != null && retainedAdmission.value == 7);
             release retainedAdmission;
             assert(destroyed == 1);
         }
@@ -271,7 +271,7 @@ def test_runtime_interface_dispatch_across_translation_units(tmp_path, sanitized
             assert((IUnrelated?)view == null);
             var container = Container();
             container.child = view;
-            queried.press();
+            if (queried != null) { queried.press(); }
             return container.child.value();
         }
     """
@@ -309,7 +309,9 @@ def test_runtime_interface_directory_is_sparse_and_calls_do_not_allocate(tmp_pat
             for (int i = 0; i < 50000; i++) {{
                 {last_interface}? queried = ({last_interface}?)first;
                 assert(queried != null && (void*)queried == (void*)first);
-                sum += first.value() + queried.value();
+                if (queried != null) {{
+                    sum += first.value() + queried.value();
+                }}
             }}
             assert(sum == 1700000);
             assert(dispatchCount() == 100000);
@@ -511,8 +513,8 @@ def test_nullable_interface_query_preserves_identity_and_temporary_cleanup(tmp_p
             IButton? button = (IButton?)view;
             assert(button != null);
             assert((IMarker?)view != null);
-            button.press();
-            assert(view.value() == 8 && native.nativeValue() == 16);
+            if (button != null) { button.press(); }
+            assert(view.value() == 8 && native != null && native.nativeValue() == 16);
             IView? absent = null;
             assert((INativeView?)absent == null);
             INativeView? temporary = (INativeView?)create(true);
@@ -612,8 +614,7 @@ def test_nullable_interface_preserves_identity_and_cleanup(tmp_path, sanitized, 
             IView? empty = make(false);
             assert(empty == null);
             IView? view = make(true);
-            assert(view != null);
-            assert(view.value() == 9);
+            assert(view != null && view.value() == 9);
             IView? alias = view;
             assert((void*)alias == (void*)view);
         }

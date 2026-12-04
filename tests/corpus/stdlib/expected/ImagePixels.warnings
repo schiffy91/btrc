@@ -1,4 +1,0 @@
-tests/corpus/stdlib/ImagePixels.btrc:178:34: Possibly-null value stored in non-nullable argument 1 of 'fadeRegion' of type 'Image' — check for null first
-tests/corpus/stdlib/ImagePixels.btrc:194:16: Non-optional access '.width' on nullable type 'Image?' — use '?.width' or check for null
-tests/corpus/stdlib/ImagePixels.btrc:194:40: Non-optional access '.height' on nullable type 'Image?' — use '?.height' or check for null
-tests/corpus/stdlib/ImagePixels.btrc:194:65: Non-optional access '.pixel' on nullable type 'Image?' — use '?.pixel' or check for null

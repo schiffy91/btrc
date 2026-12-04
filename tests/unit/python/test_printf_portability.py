@@ -282,7 +282,7 @@ def test_generic_builtin_names_remain_shadowable(tmp_path, c_compiler):
 
         int main() {
             Reporter<string> reporter = new Reporter<string>();
-            reporter.report(null);
+            reporter.report("ignored");
             return 0;
         }
         """

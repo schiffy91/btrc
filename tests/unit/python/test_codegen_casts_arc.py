@@ -69,7 +69,7 @@ def test_arc_class_field_with_generic_collection_release():
 def test_unused_cycle_visitor_is_structured_and_dead_eliminated():
     c = emit_c("""
         class Link {
-            public Link next;
+            public Link? next;
             public Link() { self.next = null; }
         }
         int main() { return 0; }
@@ -85,7 +85,7 @@ def test_managed_field_assignment_is_warning_clean_in_both_contexts(tmp_path: Pa
         int calls = 0;
         class Node {
             public int value;
-            public Node next;
+            public Node? next;
             public Node(int value) { self.value = value; self.next = null; }
         }
         Node makeNode(int value) { calls++; return new Node(value); }
@@ -94,13 +94,13 @@ def test_managed_field_assignment_is_warning_clean_in_both_contexts(tmp_path: Pa
             bool skipped = false && (head.next = makeNode(2)) != null;
             assert(!skipped);
             assert(calls == 0);
-            Node chosen = true ? head : (head.next = makeNode(3));
+            Node? chosen = true ? head : (head.next = makeNode(3));
             assert(chosen == head);
             assert(calls == 0);
             head.next = makeNode(7);
             assert(calls == 1);
-            Node assigned = (head.next = head.next);
-            assert(assigned.value == 7);
+            Node? assigned = (head.next = head.next);
+            assert(assigned != null && assigned.value == 7);
         }
         int main() { exercise(); return 0; }
     """)

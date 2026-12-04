@@ -36,9 +36,11 @@ class ContainerFaultView implements IMacOSView {
 	public bool lateAttempted = false;
 	public bool lateRejected = false;
 	public MacOSViewState stateNode() {
-		if (!self.lateAttempted && self.preparedQueue != null && self.preparedQueue.captureOwner().used() > 0 && self.lateTarget != null) {
+		var preparedQueue = self.preparedQueue;
+		var lateTarget = self.lateTarget;
+		if (!self.lateAttempted && preparedQueue != null && preparedQueue.captureOwner().used() > 0 && lateTarget != null) {
 			self.lateAttempted = true;
-			try { self.lateTarget.observe(ContainerObservation(), self.lateOwner); } catch (string error) { self.lateRejected = true; }
+			try { lateTarget.observe(ContainerObservation(), self.lateOwner); } catch (string error) { self.lateRejected = true; }
 		}
 		return self._view.stateNode();
 	}
@@ -50,7 +52,8 @@ class ContainerFaultView implements IMacOSView {
 	public ICallbackRegistration onInteractionStateChanged(IViewInteractionStateHandler receiver, CallbackScope owner) { return self._view.onInteractionStateChanged(receiver, owner); }
 
 	public void attachTo(NSView parent) {
-		if (self.observer != null) { bool rejected = false; try { self.observer.attach(self); } catch (string error) { rejected = true; } Expect.isTrue(rejected); }
+		var observer = self.observer;
+		if (observer != null) { bool rejected = false; try { observer.attach(self); } catch (string error) { rejected = true; } Expect.isTrue(rejected); }
 		if (self.failAttach && !self.attachAfter) { throw "forward-before"; }
 		self._view.attachTo(parent);
 		var foreign = self.foreign; if (foreign != null) { self._view.detachFrom(parent); self._view.attachTo(foreign); }
@@ -227,14 +230,14 @@ void verifyLayouts() {
 }
 
 void verifyMarkedMove(bool stack) {
-	var probe = BTRCUI2ContainerProbe.new(); if (probe == null) { throw "Cannot allocate native container probe"; } var layout = MacOSStackLayout(false, 0.0); var root = MacOSContainer(stack ? (IMacOSContainerLayout)layout : null); var field = MacOSView(probe.field()); var sibling = MacOSView();
+	var probe = BTRCUI2ContainerProbe.new(); if (probe == null) { throw "Cannot allocate native container probe"; } var probeField = probe.field(); if (probeField == null) { throw "missing probe field"; } var layout = MacOSStackLayout(false, 0.0); var root = MacOSContainer(stack ? (IMacOSContainerLayout)layout : null); var field = MacOSView(probeField); var sibling = MacOSView();
 	root.attach(field); root.attach(sibling); probe.begin(root.nativeView());
 	root.move(field, 1); Expect.isTrue(probe.verifyFieldFirst(false)); root.move(field, 0); Expect.isTrue(probe.verifyFieldFirst(true));
 	probe.finish(); Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE);
 }
 
 void verifyMarkedDetachFailure() {
-	var probe = BTRCUI2ContainerProbe.new(); if (probe == null) { throw "Cannot allocate native container probe"; } var root = MacOSContainer(); var field = MacOSView(probe.field()); var sibling = MacOSView();
+	var probe = BTRCUI2ContainerProbe.new(); if (probe == null) { throw "Cannot allocate native container probe"; } var probeField = probe.field(); if (probeField == null) { throw "missing probe field"; } var root = MacOSContainer(); var field = MacOSView(probeField); var sibling = MacOSView();
 	root.attach(field); root.attach(sibling); probe.begin(root.nativeView()); var failing = ContainerFaultView(); failing.failAttach = true;
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_DETACH, field, -1), edit(CONTAINER_EDIT_INSERT, failing, 0)];
 	var result = root.applyBatch(root.treeRevision(), edits);
@@ -249,7 +252,7 @@ void verifyCaptureRoutes() {
 	var owner = CallbackScope(); var observer = ContainerObservation(); first.onInteractionStateChanged(observer, owner); second.onInteractionStateChanged(observer, owner);
 	long long generation = first.stateNode().generation(); first.stateNode().setLayoutParticipating(false); Expect.isTrue(context.detachedEvents.pendingCount() == 1);
 	var blocker1 = queue.captureOwner().reserveRegistration(true, false); var blocker2 = queue.captureOwner().reserveRegistration(true, false); var blocker3 = queue.captureOwner().reserveRegistration(true, false);
-	Expect.isTrue(blocker1 != null && blocker2 != null && blocker3 != null);
+	if (blocker1 == null || blocker2 == null || blocker3 == null) { throw "missing blocker"; }
 	Vector<ContainerEdit> edits = [edit(CONTAINER_EDIT_INSERT, first, 0), edit(CONTAINER_EDIT_INSERT, second, 1)];
 	var result = root.applyBatch(root.treeRevision(), edits);
 	Expect.isTrue(result.kind == CONTAINER_BATCH_REJECTED && root.childCount() == 0 && first.nativeView().superview() == null && second.nativeView().superview() == null);
@@ -275,7 +278,7 @@ void verifyCapturedFailedConsistent() {
 void verifyCapturedCloseWithoutDestination() {
 	var context = MacOSViewContext(ContainerWake(), 1, null, 1); var queue = context.createQueue(); var root = MacOSContainer(); root.stateNode().configure(context); root.stateNode().attachWindow(queue, true, WINDOW_EXPOSURE_EXPOSED);
 	var child = MacOSView(); root.attach(child); var scope = CallbackScope(); child.onInteractionStateChanged(ContainerObservation(), scope);
-	var blocker = context.detachedEvents.captureOwner().reserveRegistration(true, false); Expect.isTrue(blocker != null);
+	var blocker = context.detachedEvents.captureOwner().reserveRegistration(true, false); if (blocker == null) { throw "missing blocker"; }
 	Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE && !child.isOpen());
 	Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && queue.captureOwner().used() == 0 && context.detachedEvents.captureOwner().used() == 1);
 	blocker.cancel(); context.close();
@@ -285,7 +288,7 @@ class ContainerLateObserver implements IMacOSViewEligibility {
 	public MacOSViewState? state;
 	public bool rejected = false;
 	public CallbackScope owner = CallbackScope();
-	public void eligibilityLost() { try { self.state.observe(ContainerObservation(), self.owner); } catch (string error) { self.rejected = true; } }
+	public void eligibilityLost() { var state = self.state; if (state == null) { throw "missing state"; } try { state.observe(ContainerObservation(), self.owner); } catch (string error) { self.rejected = true; } }
 }
 
 void verifyLateSubscriptionRefusal() {
@@ -308,8 +311,9 @@ void verifyPreflightSubscriptionRefusal() {
 }
 
 void verifyPendingImageMutation(int cycle) {
-	var probe = BTRCUI2ContainerProbe.new(); Expect.isTrue(probe != null);
-	var root = MacOSContainer(); var field = MacOSView(probe.field()); var image = MacOSImageView();
+	var probe = BTRCUI2ContainerProbe.new(); if (probe == null) { throw "missing container probe"; }
+	var probeField = probe.field(); if (probeField == null) { throw "missing probe field"; }
+	var root = MacOSContainer(); var field = MacOSView(probeField); var image = MacOSImageView();
 	root.attach(field); root.attach(image); probe.begin(root.nativeView());
 	var previous = MacOSImageHandle.create(PendingImageGate.pixels(31), 4); image.setImageHandle(previous); previous.close();
 	var retained = image; var gate = PendingImageGate(); int red = 100 + cycle;
@@ -338,7 +342,8 @@ void verifyPendingImageMutation(int cycle) {
 	} finally {
 		gate.proceed.store(true, MemoryOrder.RELEASE); completed = worker.join();
 	}
-	Expect.isTrue(!gate.expired.load(MemoryOrder.ACQUIRE) && completed != null && completed.isOpen());
+	if (completed == null) { throw "missing completed image"; }
+	Expect.isTrue(!gate.expired.load(MemoryOrder.ACQUIRE) && completed.isOpen());
 	retained.setImageHandle(completed); completed.close();
 	Expect.isTrue(BTRCUI2ContainerProbe.imageView(retained.nativeView(), (long)red));
 	Expect.isTrue(root.childCount() == 2 && probe.verifyFieldFirst(false));
@@ -349,7 +354,7 @@ void verifyPendingImageMutation(int cycle) {
 	MacOSImageHandle? lateImage = null;
 	try { lateGate.waitReady(); probe.finish(); Expect.isTrue(root.close() == CALLBACK_CANCELLATION_COMPLETE && !retained.isOpen()); }
 	finally { lateGate.proceed.store(true, MemoryOrder.RELEASE); lateImage = late.join(); }
-	Expect.isTrue(lateImage != null);
+	if (lateImage == null) { throw "missing late image"; }
 	bool rejected = false; try { retained.setImageHandle(lateImage); } catch (string error) { rejected = true; }
 	lateImage.close(); Expect.isTrue(rejected && !lateImage.isOpen() && !lateGate.expired.load(MemoryOrder.ACQUIRE));
 }

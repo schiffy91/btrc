@@ -440,7 +440,12 @@ int use(int key) {{
 def test_a_callee_that_starts_returning_replays_no_stale_warning(compiler: str, form: str, tmp_path, request):
     """SB-D5: "never returns" is a body fact; the caller's warnings depend on it."""
     cold, _, clean = _incremental_matches_clean(
-        compiler, request, tmp_path, _DIVERGENCE_PROGRAMS[form], {"Lib.btrc": ("exit(1);", "return;")}
+        compiler,
+        request,
+        tmp_path,
+        _DIVERGENCE_PROGRAMS[form],
+        {"Lib.btrc": ("exit(1);", "return;")},
+        "--warn-nullable",
     )
     assert not cold.diagnostics
     assert any("Possibly-null value stored" in line for line in clean.diagnostics), clean.diagnostics
@@ -501,6 +506,7 @@ def test_verify_mode_accepts_a_record_whose_answers_moved(compiler: str, tmp_pat
         tmp_path,
         _DISPATCH_PROGRAM,
         {"Sub.btrc": ("exit(2);", "return;")},
+        "--warn-nullable",
         environment={"BTRC_VERIFY_VALIDATION_RECORDS": "1"},
     )
     assert any("Possibly-null value stored" in line for line in clean.diagnostics), clean.diagnostics

@@ -428,9 +428,10 @@ def test_dead_statement_between_jump_and_target_is_rejected():
 )
 def test_jump_nullable_facts_join_only_paths_reaching_label(body, count):
     result = _analyze("class Box { public int value; } void f(Box? box, bool flag) { " + body + " }")
-    assert result.errors == [], result.errors
-    warnings = [warning for warning in result.warnings if "Non-optional access" in warning]
-    assert len(warnings) == count, warnings
+    unexpected = [error for error in result.errors if "Non-optional access" not in error]
+    assert unexpected == [], unexpected
+    nullable_errors = [error for error in result.errors if "Non-optional access" in error]
+    assert len(nullable_errors) == count, nullable_errors
 
 
 def test_goto_bypassing_throw_does_not_make_callee_nonreturning():
@@ -439,8 +440,9 @@ def test_goto_bypassing_throw_does_not_make_callee_nonreturning():
         void maybe(bool flag) { if (flag) { jump("done"); } throw "stop"; label("done"); }
         int use(Box? box, bool flag) { maybe(flag); return box.value; }
     """)
-    assert result.errors == []
-    assert len([warning for warning in result.warnings if "Non-optional access" in warning]) == 1
+    unexpected = [error for error in result.errors if "Non-optional access" not in error]
+    assert unexpected == [], unexpected
+    assert len([error for error in result.errors if "Non-optional access" in error]) == 1
 
 
 def test_lambda_jump_names_do_not_change_outer_completion_or_nullable_flow():
@@ -454,8 +456,9 @@ def test_lambda_jump_names_do_not_change_outer_completion_or_nullable_flow():
             jump("done"); label("done"); box.value;
         }
     """)
-    assert result.errors == []
-    assert len([warning for warning in result.warnings if "Non-optional access" in warning]) == 1
+    unexpected = [error for error in result.errors if "Non-optional access" not in error]
+    assert unexpected == [], unexpected
+    assert len([error for error in result.errors if "Non-optional access" in error]) == 1
 
 
 def test_typed_lambda_tail_target_requires_return():

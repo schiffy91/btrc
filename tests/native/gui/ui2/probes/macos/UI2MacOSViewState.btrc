@@ -18,10 +18,14 @@ class TreeSettlement implements IMacOSViewEligibility {
 	public int calls = 0;
 	public bool fail = false;
 	public void eligibilityLost() {
-		if (self.parent == null) { return; }
+		var parent = self.parent;
+		if (parent == null) { return; }
+		var first = self.first;
+		var second = self.second;
+		if (first == null || second == null) { throw "missing settlement children"; }
 		self.calls++;
-		Expect.isTrue(!self.parent.hasChild(self.first) && !self.parent.hasChild(self.second));
-		Expect.isTrue(!self.first.effectiveEligible() && !self.second.effectiveEligible());
+		Expect.isTrue(!parent.hasChild(first) && !parent.hasChild(second));
+		Expect.isTrue(!first.effectiveEligible() && !second.effectiveEligible());
 		if (self.fail) { throw "injected settlement failure"; }
 	}
 }
@@ -35,7 +39,9 @@ class ClosingViewObservation implements IViewInteractionStateHandler {
 	public void interactionChanged(ViewInteractionState state) {
 		bool rejected = false; try { self.context.dispatchOne(); } catch (string error) { rejected = true; } Expect.isTrue(rejected);
 		self.calls++; Expect.isTrue(self.view.close() == CALLBACK_CANCELLATION_PENDING);
-		Expect.isTrue(self.registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
+		var registration = self.registration;
+		if (registration == null) { throw "missing registration"; }
+		Expect.isTrue(registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
 	}
 }
 class FailedViewSettlement implements IMacOSViewEligibility {
@@ -126,7 +132,7 @@ int main() {
 	var closing = MacOSView(); closing.stateNode().configure(context); var closer = ClosingViewObservation(closing, context); var closingOwner = CallbackScope();
 	closer.registration = closing.onInteractionStateChanged(closer, closingOwner); closing.setVisible(false);
 	Expect.isTrue(context.dispatchOne() && closer.calls == 1);
-	Expect.isTrue(closing.pollClose() == CALLBACK_CANCELLATION_COMPLETE && closer.registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(closing.pollClose() == CALLBACK_CANCELLATION_COMPLETE && closer.registration != null && closer.registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
 	Expect.isTrue(closingOwner.cancel() == CALLBACK_CANCELLATION_COMPLETE && !context.pending());
 	var settlement = TreeSettlement(); var parent = MacOSViewState(settlement);
 	var first = MacOSViewState(settlement); var second = MacOSViewState(settlement);

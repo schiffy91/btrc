@@ -23,6 +23,7 @@ enum GPUFenceState { GPU_FENCE_PENDING, GPU_FENCE_SIGNALED, GPU_FENCE_FAILED };
 /// fence.wait(1000);
 /// fence.close();
 /// ```
+@must_close(close, wait, driverAwait)
 class GPUFence {
 	private GPUDevice _device;
 	private BtrcGpuFence* _fence = null;

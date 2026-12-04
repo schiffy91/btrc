@@ -40,6 +40,9 @@
       is_ui=false
       ui_blocking=false
       ui_effect=""
+      is_nothrow=false
+      is_noalloc=false
+      is_alloc_arena=false
       keep_return=false
       name_line=1
       name_col=5
@@ -105,6 +108,9 @@
       is_ui=false
       ui_blocking=false
       ui_effect=""
+      is_nothrow=false
+      is_noalloc=false
+      is_alloc_arena=false
       keep_return=false
       name_line=5
       name_col=5

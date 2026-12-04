@@ -20,7 +20,7 @@ def test_generic_method_lowers_scalar_and_managed_static_fields(
         }
         class Globals {
             class int calls = 0;
-            class Item shared = null;
+            class Item? shared = null;
         }
         class Installer<T> {
             public Installer() {}
@@ -34,9 +34,9 @@ def test_generic_method_lowers_scalar_and_managed_static_fields(
         int main() {
             Installer<int> installer = Installer();
             assert(installer.install(new Item(1)) == 1);
-            assert(alive == 1 && Globals.shared.value == 1);
+            assert(alive == 1 && Globals.shared?.value == 1);
             assert(installer.install(new Item(2)) == 2);
-            assert(alive == 1 && Globals.shared.value == 2);
+            assert(alive == 1 && Globals.shared?.value == 2);
             installer.clear();
             assert(alive == 0 && Globals.shared == null);
             return 0;
@@ -75,7 +75,7 @@ def test_static_managed_strong_slot_preserves_exact_ownership(
         }
 
         class Globals {
-            class Item shared = null;
+            class Item? shared = null;
         }
 
         Item makeItem(int value) {
@@ -93,11 +93,11 @@ def test_static_managed_strong_slot_preserves_exact_ownership(
 
             Globals.shared = makeItem(2);
             assert(produced == 1);
-            assert(alive == 2 && Globals.shared.value == 2);
+            assert(alive == 2 && Globals.shared?.value == 2);
 
-            assert((Globals.shared = makeItem(3)).value == 3);
+            assert((Globals.shared = makeItem(3))?.value == 3);
             assert(produced == 2);
-            assert(alive == 2 && Globals.shared.value == 3);
+            assert(alive == 2 && Globals.shared?.value == 3);
 
             Globals.shared = null;
             assert(alive == 1 && Globals.shared == null);

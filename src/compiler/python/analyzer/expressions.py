@@ -2755,11 +2755,11 @@ class ExpressionAnalyzer:
             and (not getattr(expr, "optional", False))
             and id(expr.obj) not in self.session.known_nonnull_expression_ids
         ):
-            self.session.warning(
-                f"Non-optional access '.{expr.field}' on nullable type '{obj_type.base}?' — use '?.{expr.field}' or check for null",
-                expr.line,
-                expr.col,
-            )
+            msg = f"Non-optional access '.{expr.field}' on nullable type '{obj_type.base}?' — use '?.{expr.field}' or check for null"
+            if getattr(self.session, "warn_nullable", False):
+                self.session.warning(msg, expr.line, expr.col)
+            else:
+                self.session.error(msg, expr.line, expr.col)
         if obj_type and obj_type.base == "Thread":
             valid = {"join"}
             if expr.field not in valid:

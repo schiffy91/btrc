@@ -75,7 +75,7 @@ class GPUStagingSlab {
 	}
 
 	/// Releases the driver upload buffer and resets slab tracking state.
-	public void close() {
+	public @nothrow void close() {
 		self.mapped = null;
 		if (self.buffer == null) { return; }
 		btrc_gpu_buffer_destroy(self.buffer);
@@ -498,18 +498,20 @@ class GPUStagingPool {
 	}
 
 	/// Non-blocking poll that reclaims all completed head submissions and returns how many completed.
-	public int reclaim() {
+	public @nothrow int reclaim() {
 		if (!self._open) { return 0; }
 		int reclaimed = 0;
-		while (self._pending.length > 0) {
-			GPUStagingSubmission head = self._pending.get(0);
-			if (head.fence.state() == GPU_FENCE_PENDING) {
-				break;
+		try {
+			while (self._pending.length > 0) {
+				GPUStagingSubmission head = self._pending.get(0);
+				if (head.fence.state() == GPU_FENCE_PENDING) {
+					break;
+				}
+				self._pending.remove(0);
+				self.releaseSubmission(head);
+				reclaimed++;
 			}
-			self._pending.remove(0);
-			self.releaseSubmission(head);
-			reclaimed++;
-		}
+		} catch (string ignored) {}
 		return reclaimed;
 	}
 
@@ -524,30 +526,32 @@ class GPUStagingPool {
 	}
 
 	/// Releases all pending submissions, overflow buffers, retired resources and upload slabs. Idempotent.
-	public void close() {
+	public @nothrow void close() {
 		if (!self._open) { return; }
 		self.reclaim();
-		for (int i = 0; i < self._pending.length; i++) {
-			self.releaseSubmission(self._pending.get(i));
-		}
-		self._pending.clear();
-		for (int i = 0; i < self._openOverflows.length; i++) {
-			self._openOverflows.get(i).close();
-		}
-		self._openOverflows.clear();
-		for (int i = 0; i < self._openRetiredBuffers.length; i++) {
-			self._openRetiredBuffers.get(i).close();
-		}
-		self._openRetiredBuffers.clear();
-		for (int i = 0; i < self._openRetiredTextures.length; i++) {
-			self._openRetiredTextures.get(i).close();
-		}
-		self._openRetiredTextures.clear();
-		self._openSlabs.clear();
-		for (int i = 0; i < self._slabs.length; i++) {
-			self._slabs.get(i).close();
-		}
-		self._slabs.clear();
+		try {
+			for (int i = 0; i < self._pending.length; i++) {
+				self.releaseSubmission(self._pending.get(i));
+			}
+			self._pending.clear();
+			for (int i = 0; i < self._openOverflows.length; i++) {
+				self._openOverflows.get(i).close();
+			}
+			self._openOverflows.clear();
+			for (int i = 0; i < self._openRetiredBuffers.length; i++) {
+				self._openRetiredBuffers.get(i).close();
+			}
+			self._openRetiredBuffers.clear();
+			for (int i = 0; i < self._openRetiredTextures.length; i++) {
+				self._openRetiredTextures.get(i).close();
+			}
+			self._openRetiredTextures.clear();
+			self._openSlabs.clear();
+			for (int i = 0; i < self._slabs.length; i++) {
+				self._slabs.get(i).close();
+			}
+			self._slabs.clear();
+		} catch (string ignored) {}
 		self._currentSlab = null;
 		self._capacityBytes = 0ULL;
 		self._openBytes = 0ULL;

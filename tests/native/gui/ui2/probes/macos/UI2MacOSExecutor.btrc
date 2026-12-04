@@ -71,8 +71,10 @@ class ExecutorClosingReceiver implements IApplicationPublicationHandler {
 
 	public void deliver(ApplicationPublication publication) {
 		self.calls++;
+		var registration = self.registration;
+		if (registration == null) { throw "missing registration"; }
 		Expect.isTrue(self.executor.close() == CALLBACK_CANCELLATION_PENDING);
-		Expect.isTrue(self.registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
+		Expect.isTrue(registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
 	}
 }
 class ExecutorNativeFailure implements IApplicationWork, IApplicationPublicationHandler {
@@ -86,6 +88,7 @@ class ExecutorNativeFailure implements IApplicationWork, IApplicationPublication
 }
 void verifyAcceptanceCycle() {
 	var mode = CFStringCreateWithCString(null, "BTRC.UI2.ExecutorCommonMode", kCFStringEncodingUTF8);
+	if (mode == null) { throw "missing CFString mode"; }
 	CFRunLoopAddCommonMode(CFRunLoopGetMain(), mode);
 	var signal = MacOSRunLoopSignal(); var executor = MacOSApplicationExecutor(2, signal);
 	var sourceScope = CallbackScope(); signal.subscribe(ExecutorTurn(executor), sourceScope);

@@ -93,6 +93,8 @@ class CompilerOptions:
     stdlib_strict: bool = False
     # Report every reached @ui(blocking) escape hatch in non-stdlib code.
     report_ui_escapes: bool = False
+    # Downgrade strict nullable access/store errors back to legacy warnings.
+    warn_nullable: bool = False
     use_ast_cache: bool = True
     use_cache: bool = True
     map_stdlib_positions: bool = False
@@ -132,6 +134,7 @@ class CompilerOptions:
             and not self.package_archives
             and not self.freestanding
             and not self.report_ui_escapes
+            and not self.warn_nullable
         )
 
 

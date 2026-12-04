@@ -386,7 +386,7 @@ import ./Counters.btrc;
 
 void exercise() {
 	var counter = CounterCreate(5);
-	assert(counter != null);
+	if (counter == null) { assert(false); return; }
 	assert(COMApartment.liveClaims() == 1);
 	assert(counter.value() == 5);
 	// A status-results method without an output returns its nonnegative HRESULT.
@@ -422,7 +422,8 @@ void exercise() {
 	// The owned-outputs result class carries the HRESULT and adopts on every status.
 	var even = counter.split();
 	ICounter? half = even.value;
-	assert(even.status == 1 && half != null && half.value() == 7);
+	if (half == null) { assert(false); return; }
+	assert(even.status == 1 && half.value() == 7);
 	var odd = half.split();
 	ICounter? third = odd.value;
 	assert(odd.status < 0 && third != null && third.value() == 3);

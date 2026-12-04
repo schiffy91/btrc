@@ -95,8 +95,9 @@ def test_cxx_view_use_after_owner_close_aborts(pugixml_project, native_compile, 
         + f"""
 int main() {{
     PugiParseOutcome outcome = parse("<song version=\\"7\\"/>");
-    assert(outcome.called && outcome.value != null);
-    PugiDocument document = outcome.value;
+    PugiDocument? maybeDocument = outcome.value;
+    if (!outcome.called || maybeDocument == null) {{ return 1; }}
+    PugiDocument document = maybeDocument;
     {use}
     return 0;
 }}

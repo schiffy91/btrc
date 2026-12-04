@@ -8,7 +8,7 @@ int throwingThreadDestroyed = 0;
 bool throwFromThreadCycle = false;
 
 class ThrowingThreadCycleNode {
-	public ThrowingThreadCycleNode next;
+	public ThrowingThreadCycleNode? next;
 
 	public ThrowingThreadCycleNode() {
 		self.next = null;

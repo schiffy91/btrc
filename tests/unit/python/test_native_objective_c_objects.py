@@ -891,7 +891,7 @@ int main() {
 	Roots.value = NativeBorrow.make();
 	installHook(clearOwner);
 	bool caught = false;
-	try { assert(READ_CALL == 17); }
+	try { assert(Roots.value != null && READ_CALL == 17); }
 	catch (string error) { caught = true; }
 	assert(caught == EXPECTED_FAILURE);
 	assert(NativeBorrow.live() == 0 && NativeBorrow.destroyed() == 1);

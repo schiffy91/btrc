@@ -34,6 +34,7 @@ int main() {
 	pool.retireTexture(retiredTex);
 	var fence1 = batch1.submit();
 	pool.markSubmitted(fence1);
+	fence1.close();
 
 	var batch2 = GPUCommandBatch.begin(device);
 	bool s3 = pool.tryStageBytes(batch2, dest, 0L, chunk);
@@ -43,6 +44,7 @@ int main() {
 	bool s4 = pool.tryStageTexture2D(batch2, tex, img, 0, 0);
 	var fence2 = batch2.submit();
 	pool.markSubmitted(fence2);
+	fence2.close();
 
 	/* Both 1024-byte slabs are now full and pending; next stage must backpressure cleanly. */
 	var batch3 = GPUCommandBatch.begin(device);
@@ -72,6 +74,7 @@ int main() {
 	bool reused = pool.tryStageBytes(batch4, dest, 0L, chunk);
 	var fence4 = batch4.submit();
 	pool.markSubmitted(fence4);
+	fence4.close();
 	int reclaimed2 = pool.reclaim();
 	int createsAfterReuse = (int)fakeGpuCallCount("buffer_create");
 	print(f"reused cleanly: {reused && reclaimed2 == 1 && createsAfterReuse == createsAfterReclaim}");

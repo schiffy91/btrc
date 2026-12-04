@@ -14,7 +14,7 @@ class SharedVictim {
 }
 
 class SharedHolder {
-	public SharedVictim item;
+	public SharedVictim? item;
 
 	public SharedHolder() { self.item = null; }
 }
@@ -59,9 +59,9 @@ void rejectSharedPersistentDelete() {
 	/* Both exact incoming owners must still be registered after rejection. */
 	assert(caught);
 	assert(first.item != null && second.item == first.item);
-	assert(first.item.id == 20 && sharedVictimsAlive == 1);
+	assert(first.item?.id == 20 && sharedVictimsAlive == 1);
 	release second.item;
-	assert(second.item == null && first.item.id == 20);
+	assert(second.item == null && first.item?.id == 20);
 	delete first.item;
 	assert(first.item == null && sharedVictimsAlive == 0);
 	delete first;

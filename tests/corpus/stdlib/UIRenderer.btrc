@@ -105,13 +105,13 @@ void assertRowCrossAlignment() {
 	Expect.isTrue(frame.ok());
 	UILayoutBox rowBox = requireBox(frame, "align-row");
 	Expect.isTrue(rowBox.bounds.height == 90);
-	Expect.isTrue(frame.boxFor("align-tall").bounds.y == rowBox.bounds.y + 5);
-	Expect.isTrue(frame.boxFor("align-centred").bounds.y == rowBox.bounds.y + 5 + 30);
-	Expect.isTrue(frame.boxFor("align-ended").bounds.y == rowBox.bounds.y + 5 + 25);
+	Expect.isTrue(requireBox(frame, "align-tall").bounds.y == rowBox.bounds.y + 5);
+	Expect.isTrue(requireBox(frame, "align-centred").bounds.y == rowBox.bounds.y + 5 + 30);
+	Expect.isTrue(requireBox(frame, "align-ended").bounds.y == rowBox.bounds.y + 5 + 25);
 	UIElement endRow = UIElement.row("end-row").style("gap: 0px; padding: 0px; align-items: end").child(UIElement.column("end-tall").style("padding: 0px; width: 60px; height: 80px")).child(UIElement.column("end-short").style("padding: 0px; height: 20px"));
 	UIFrame endFrame = UIRenderer().layout(UIElement.column("end-root").style("padding: 0px; gap: 0px").child(endRow), 300, 200);
 	Expect.isTrue(endFrame.ok());
-	Expect.isTrue(endFrame.boxFor("end-short").bounds.y == endFrame.boxFor("end-row").bounds.y + 60);
+	Expect.isTrue(requireBox(endFrame, "end-short").bounds.y == requireBox(endFrame, "end-row").bounds.y + 60);
 	Expect.isTrue(UIStyle.validate("align-items: start").ok());
 	Expect.isTrue(!UIStyle.validate("align-items: top").ok());
 }
@@ -498,20 +498,22 @@ void assertRetainedMeasurements() {
 	Expect.isTrue(first.ok() && renderer.measuredNodeCount() == 103 && renderer.reusedNodeCount() == 0);
 	UIFrame same = renderer.layoutImmutable(root, 400, 200);
 	Expect.isTrue(same.ok() && renderer.measuredNodeCount() == 0 && renderer.reusedNodeCount() == 103 && renderer.retainedMeasurementCount() == 103);
-	Expect.isTrue(first.boxFor("retained").style == same.boxFor("retained").style && first.boxFor("retained").style.isFrozen());
-	assertFrozenStyleRejectsMutation(first.boxFor("retained").style);
-	first.boxFor("retained").style = first.boxFor("retained").style.copy();
-	first.boxFor("retained").style.apply("padding: 99px");
-	first.boxFor("retained").style.background().red = 255;
+	UILayoutBox firstRetained = requireBox(first, "retained");
+	UILayoutBox sameRetained = requireBox(same, "retained");
+	Expect.isTrue(firstRetained.style == sameRetained.style && firstRetained.style.isFrozen());
+	assertFrozenStyleRejectsMutation(firstRetained.style);
+	firstRetained.style = firstRetained.style.copy();
+	firstRetained.style.apply("padding: 99px");
+	firstRetained.style.background().red = 255;
 	UIElement changed = UIElement.column("root").child(retained).child(UIElement.text("changing", "After"));
 	UIFrame next = renderer.layoutImmutable(changed, 400, 200);
 	Expect.isTrue(next.ok() && renderer.measuredNodeCount() == 2 && renderer.reusedNodeCount() == 101);
-	Expect.isTrue(next.boxFor("retained").style.padding() == 2 && next.boxFor("retained").style.background().red == 17);
-	Expect.isTrue(same.boxFor("retained").style.padding() == 2 && same.boxFor("retained").style.background().red == 17);
-	Expect.isTrue(next.boxFor("changing").element.contentText() == "After" && first.boxFor("changing").element.contentText() == "Before");
+	Expect.isTrue(requireBox(next, "retained").style.padding() == 2 && requireBox(next, "retained").style.background().red == 17);
+	Expect.isTrue(sameRetained.style.padding() == 2 && sameRetained.style.background().red == 17);
+	Expect.isTrue(requireBox(next, "changing").element.contentText() == "After" && requireBox(first, "changing").element.contentText() == "Before");
 	Expect.isTrue(renderer.layoutImmutable(changed, 240, 200).ok() && renderer.reusedNodeCount() == 0);
 	sheet.extend("retained", "padding: 6px");
-	Expect.isTrue(renderer.layoutImmutable(changed, 240, 200).boxFor("retained").style.padding() == 6 && renderer.reusedNodeCount() == 0);
+	Expect.isTrue(requireBox(renderer.layoutImmutable(changed, 240, 200), "retained").style.padding() == 6 && renderer.reusedNodeCount() == 0);
 	sheet.kindRule(UI_TEXT, "line-height: 30px");
 	UIFrame kindChanged = renderer.layoutImmutable(changed, 240, 200);
 	UILayoutBox kindChangedBox = requireBox(kindChanged, "retained:0");
@@ -523,20 +525,20 @@ void assertRetainedMeasurements() {
 	Expect.isTrue(renderer.layoutImmutable(UIElement.column("empty"), 240, 200).ok() && renderer.retainedMeasurementCount() == 1);
 	Expect.isTrue(renderer.layoutImmutable(changed, 240, 200).ok() && renderer.reusedNodeCount() == 0);
 	changed.child(UIElement.text("mutable-addition", "New"));
-	Expect.isTrue(renderer.layout(changed, 240, 200).boxFor("mutable-addition").element.contentText() == "New" && renderer.retainedMeasurementCount() == 0);
+	Expect.isTrue(requireBox(renderer.layout(changed, 240, 200), "mutable-addition").element.contentText() == "New" && renderer.retainedMeasurementCount() == 0);
 
 	// A virtual row's assigned height must not modify cached intrinsic size.
 	UIElement row = UIElement.row("row").style("align-items: center").child(UIElement.text("row-text", "Short"));
 	UIRenderer virtualRenderer = UIRenderer();
 	UIElement grid = UIElement.virtualGrid("grid", UIVirtualGrid(1, 1, 100, 0)).child(row);
 	UIFrame gridFrame = virtualRenderer.layoutImmutable(grid, 240, 200);
-	Expect.isTrue(gridFrame.ok() && gridFrame.boxFor("row").bounds.height == 100);
+	Expect.isTrue(gridFrame.ok() && requireBox(gridFrame, "row").bounds.height == 100);
 	UIElement tallerGrid = UIElement.virtualGrid("grid", UIVirtualGrid(1, 1, 140, 0)).child(row);
 	UIFrame tallerFrame = virtualRenderer.layoutImmutable(tallerGrid, 240, 200);
-	Expect.isTrue(tallerFrame.ok() && virtualRenderer.reusedNodeCount() == 2 && tallerFrame.boxFor("row").bounds.height == 140);
-	Expect.isTrue(tallerFrame.boxFor("row-text").bounds.y == gridFrame.boxFor("row-text").bounds.y + 20);
+	Expect.isTrue(tallerFrame.ok() && virtualRenderer.reusedNodeCount() == 2 && requireBox(tallerFrame, "row").bounds.height == 140);
+	Expect.isTrue(requireBox(tallerFrame, "row-text").bounds.y == requireBox(gridFrame, "row-text").bounds.y + 20);
 	UIFrame columnFrame = virtualRenderer.layoutImmutable(UIElement.column("column").child(row), 240, 200);
-	Expect.isTrue(columnFrame.ok() && virtualRenderer.reusedNodeCount() == 2 && columnFrame.boxFor("row").bounds.height < 100);
+	Expect.isTrue(columnFrame.ok() && virtualRenderer.reusedNodeCount() == 2 && requireBox(columnFrame, "row").bounds.height < 100);
 
 	UIElement deep = UIElement.column("deep:0");
 	UIElement cursor = deep;
@@ -568,10 +570,11 @@ void assertDirectionalPadding() {
 	UIRenderer renderer = UIRenderer.styled(sheet);
 	UIFrame frame = renderer.layoutImmutable(root, 100, 100);
 	Expect.isTrue(frame.ok());
-	UIResolvedStyle style = frame.boxFor("inset-root").style;
+	UIResolvedStyle style = requireBox(frame, "inset-root").style;
 	Expect.isTrue(style.padding() == 3 && style.paddingTop() == 5 && style.paddingRight() == 9 && style.paddingBottom() == 3 && style.paddingLeft() == 7);
-	Expect.isTrue(frame.boxFor("inset-root").bounds.height == 28);
-	Expect.isTrue(frame.boxFor("inset-child").bounds.x == 7 && frame.boxFor("inset-child").bounds.y == 5 && frame.boxFor("inset-child").bounds.width == 84);
+	Expect.isTrue(requireBox(frame, "inset-root").bounds.height == 28);
+	UILayoutBox insetChild = requireBox(frame, "inset-child");
+	Expect.isTrue(insetChild.bounds.x == 7 && insetChild.bounds.y == 5 && insetChild.bounds.width == 84);
 	UIResolvedStyle copy = style.copy();
 	copy.apply("padding-left: 11px");
 	Expect.isTrue(copy.paddingLeft() == 11 && style.paddingLeft() == 7 && copy.paddingTop() == 5 && copy.paddingRight() == 9 && copy.paddingBottom() == 3);
@@ -579,11 +582,13 @@ void assertDirectionalPadding() {
 	Expect.isTrue(copy.paddingTop() == 2 && copy.paddingRight() == 2 && copy.paddingBottom() == 2 && copy.paddingLeft() == 2);
 	UIElement row = UIElement.row("inset-row").style("padding: 0px; padding-top: 5px; padding-bottom: 3px; padding-left: 7px; padding-right: 9px; height: 40px; align-items: end").child(UIElement.column("inset-row-child").style("padding: 0px; height: 20px"));
 	UIFrame rowFrame = UIRenderer().layout(row, 100, 100);
-	Expect.isTrue(rowFrame.ok() && rowFrame.boxFor("inset-row-child").bounds.x == 7 && rowFrame.boxFor("inset-row-child").bounds.y == 17 && rowFrame.boxFor("inset-row-child").bounds.width == 84);
+	UILayoutBox insetRowChild = requireBox(rowFrame, "inset-row-child");
+	Expect.isTrue(rowFrame.ok() && insetRowChild.bounds.x == 7 && insetRowChild.bounds.y == 17 && insetRowChild.bounds.width == 84);
 	UIElement grid = UIElement.virtualGrid("inset-grid", UIVirtualGrid(8, 2, 20, 0)).style("gap: 0px; padding: 0px; padding-top: 5px; padding-bottom: 3px; padding-left: 7px; padding-right: 9px").child(UIElement.column("inset-grid-child").style("padding: 0px"));
 	UIFrame gridFrame = UIRenderer().layout(grid, 100, 60);
 	Expect.isTrue(gridFrame.ok() && gridFrame.contentHeight == 88);
-	Expect.isTrue(gridFrame.boxFor("inset-grid-child").bounds.x == 7 && gridFrame.boxFor("inset-grid-child").bounds.y == 5 && gridFrame.boxFor("inset-grid-child").bounds.width == 42);
+	UILayoutBox insetGridChild = requireBox(gridFrame, "inset-grid-child");
+	Expect.isTrue(insetGridChild.bounds.x == 7 && insetGridChild.bounds.y == 5 && insetGridChild.bounds.width == 42);
 	Image source = Image(1, 1);
 	source.setRGBA(0, 0, 201, 37, 19, 255);
 	UIElement picture = UIElement.image("inset-image", source, "cover").style("width: 30px; height: 25px; padding: 0px; padding-top: 5px; padding-bottom: 3px; padding-left: 7px; padding-right: 9px");
@@ -598,7 +603,7 @@ void assertDirectionalPadding() {
 	}
 	UIElement wide = UIElement.column("wide-padding").style("padding: 0px; padding-left: 90px; padding-right: 90px").child(UIElement.column("wide-child").style("padding: 0px; height: 5px"));
 	UIFrame narrow = UIRenderer().layout(wide, 30, 30);
-	Expect.isTrue(narrow.ok() && narrow.boxFor("wide-child").bounds.width == 1);
+	Expect.isTrue(narrow.ok() && requireBox(narrow, "wide-child").bounds.width == 1);
 }
 
 void assertTransparentButtonFeedback() {
@@ -638,8 +643,9 @@ void assertDisabledButtonText() {
 			Expect.isTrue(renderer.activate("disabled-button").eventCount() == 0);
 			Expect.isTrue(renderer.currentFrame().image.diff(disabled.image).exact());
 			UIFrame enabled = renderer.render(button.copy().enabled(true), 200, 60);
-			Expect.isTrue(enabled.boxFor("disabled-button").bounds.width == box.bounds.width);
-			Expect.isTrue(enabled.boxFor("disabled-button").bounds.height == box.bounds.height);
+			UILayoutBox enabledBox = requireBox(enabled, "disabled-button");
+			Expect.isTrue(enabledBox.bounds.width == box.bounds.width);
+			Expect.isTrue(enabledBox.bounds.height == box.bounds.height);
 			Expect.isTrue(enabled.image.diff(disabled.image).changedPixels > 20);
 			Expect.isTrue(renderer.activate("disabled-button").eventCount() == 1);
 			Expect.isTrue(renderer.render(button, 200, 60).image.diff(disabled.image).exact());
@@ -714,12 +720,13 @@ void assertEllipsis() {
 		label.style("text-overflow: ellipsis; padding: 4px; font-size: 14px; line-height: 20px; font-weight: 400");
 		UIRenderer renderer = UIRenderer(null, null, typography);
 		UIFrame first = renderer.layoutImmutable(label, 68, 60);
-		Expect.isTrue(first.ok() && first.boxFor("fitted").displayText() == "iiii…");
-		Expect.isTrue(first.boxFor("fitted").element.contentText() == "iiiiWW");
-		UITextLayout retained = requireTextLayout(requireBox(first, "fitted"));
-		Expect.isTrue(renderer.layoutImmutable(label, 68, 60).boxFor("fitted").textLayout() == retained && renderer.measuredNodeCount() == 0);
+		UILayoutBox fittedBox = requireBox(first, "fitted");
+		Expect.isTrue(first.ok() && fittedBox.displayText() == "iiii…");
+		Expect.isTrue(fittedBox.element.contentText() == "iiiiWW");
+		UITextLayout retained = requireTextLayout(fittedBox);
+		Expect.isTrue(requireBox(renderer.layoutImmutable(label, 68, 60), "fitted").textLayout() == retained && renderer.measuredNodeCount() == 0);
 		UIFrame wide = renderer.layoutImmutable(label, 90, 60);
-		Expect.isTrue(wide.ok() && wide.boxFor("fitted").displayText() == "iiiiWW" && retained.lineAt(0).text() == "iiii…");
+		Expect.isTrue(wide.ok() && requireBox(wide, "fitted").displayText() == "iiiiWW" && retained.lineAt(0).text() == "iiii…");
 		Expect.isTrue(renderer.render(label, 68, 60).ok());
 	}
 }
@@ -743,13 +750,13 @@ void assertWrappedText() {
 	UIRenderer renderer = UIRenderer();
 	UIFrame first = renderer.layoutImmutable(root, 92, 180);
 	Expect.isTrue(first.ok());
-	Expect.isTrue(first.boxFor("wrapped").bounds.height == 48 && first.boxFor("after-wrap").bounds.y == 56);
+	Expect.isTrue(requireBox(first, "wrapped").bounds.height == 48 && requireBox(first, "after-wrap").bounds.y == 56);
 	UITextLayout retained = requireTextLayout(requireBox(first, "wrapped"));
 	Expect.isTrue(retained.lineCount() == 2);
-	Expect.isTrue(renderer.layoutImmutable(root, 92, 180).boxFor("wrapped").textLayout() == retained && renderer.measuredNodeCount() == 0);
+	Expect.isTrue(requireBox(renderer.layoutImmutable(root, 92, 180), "wrapped").textLayout() == retained && renderer.measuredNodeCount() == 0);
 	UIFrame narrow = renderer.layoutImmutable(root, 56, 180);
-	Expect.isTrue(narrow.ok() && narrow.boxFor("wrapped").textLayout().lineCount() == 4);
-	Expect.isTrue(retained.lineCount() == 2 && first.boxFor("wrapped").bounds.height == 48);
+	Expect.isTrue(narrow.ok() && requireTextLayout(requireBox(narrow, "wrapped")).lineCount() == 4);
+	Expect.isTrue(retained.lineCount() == 2 && requireBox(first, "wrapped").bounds.height == 48);
 	UIFrame painted = renderer.render(root, 92, 180);
 	Expect.isTrue(painted.ok() && !painted.image.isEmpty());
 	bool secondLineInk = false;
@@ -761,7 +768,8 @@ void assertWrappedText() {
 	}
 	Expect.isTrue(secondLineInk);
 	UIFrame noWrap = renderer.layout(UIElement.text("single", "one two three").style("text-wrap: nowrap; padding: 4px; line-height: 20px"), 56, 180);
-	Expect.isTrue(noWrap.ok() && noWrap.boxFor("single").bounds.height == 28 && noWrap.boxFor("single").textLayout() == null);
+	UILayoutBox singleBox = requireBox(noWrap, "single");
+	Expect.isTrue(noWrap.ok() && singleBox.bounds.height == 28 && singleBox.textLayout() == null);
 	Expect.isTrue(!UIStyle.validate("text-wrap: ellipsis").ok());
 	UIResolvedStyle style = UIResolvedStyle(UI_TEXT);
 	style.apply("text-wrap: wrap");
@@ -795,7 +803,7 @@ void assertVerticalScrollbar() {
 	menus.activate("tuning");
 	Expect.isTrue(menus.selectPopup().rowHeight() == popup.rowHeight());
 	Expect.isTrue(menus.selectPopup().bounds().width == popup.bounds().width);
-	UIResolvedStyle triggerStyle = menus.currentFrame().boxFor("tuning").style;
+	UIResolvedStyle triggerStyle = requireBox(menus.currentFrame(), "tuning").style;
 	UIResolvedStyle menuStyle = UISelectPopup.textStyle(triggerStyle);
 	Expect.isTrue(triggerStyle.lineHeight() == 60 && menuStyle.fontSize() == 17 && menuStyle.lineHeight() == 21);
 	UIRect paddedFirst = menus.selectPopup().optionBounds(0);
@@ -842,7 +850,8 @@ void assertVerticalScrollbar() {
 		if (event.kind() == UI_SCROLLED) { Expect.isTrue(event.elementId() == "albums"); scrolled = true; }
 	}
 	Expect.isTrue(scrolled);
-	Expect.isTrue(dragged.frame.virtualGridFor("albums").firstVisibleDataIndex() > 1900);
+	UIVirtualGridViewport? draggedGrid = dragged.frame.virtualGridFor("albums");
+	Expect.isTrue(draggedGrid != null && draggedGrid.firstVisibleDataIndex() > 1900);
 	renderer.pointerReleased(x, y + bar.travel());
 	renderer.pointerPressed(x, 5);
 	Expect.isTrue(renderer.currentFrame().viewport.scrollY() == initial.contentHeight - 360);
@@ -886,15 +895,15 @@ void assertPinnedScrollbar() {
 	UIScrollbar bar = renderer.verticalScrollbar();
 	Expect.isTrue(bar.track().y == 64 && bar.track().height == 132 && bar.thumb().height == 28);
 	UIFrame moved = renderer.scrollBy(0, 50).frame;
-	Expect.isTrue(moved.boxFor("header-action").bounds.y - moved.viewport.scrollY() == 0);
+	Expect.isTrue(requireBox(moved, "header-action").bounds.y - moved.viewport.scrollY() == 0);
 	Expect.isTrue(moved.image.pixel(150, 25) == headerPixel);
 	Expect.isTrue(moved.hitId(20, 15, true) == "header-action");
 	Expect.isTrue(moved.clickableId(150, 15).isEmpty());
 	renderer.pointerMoved(150, 15);
 	Expect.isTrue(renderer.wheelBy(0, 200).eventCount() == 0 && renderer.currentFrame().viewport.scrollY() == 50);
-	Expect.isTrue(initial.boxFor("header-action").bounds.y == 0);
+	Expect.isTrue(requireBox(initial, "header-action").bounds.y == 0);
 	renderer.scrollBy(0, 50);
-	Expect.isTrue(renderer.currentFrame().boxFor("header-action").bounds.y == 100);
+	Expect.isTrue(requireBox(renderer.currentFrame(), "header-action").bounds.y == 100);
 	Expect.isTrue(renderer.verticalScrollbar().track().y == 64);
 	renderer.pointerMoved(150, 100);
 	Expect.isTrue(!renderer.tickScrollbar(100.0));
@@ -1007,7 +1016,8 @@ int main() {
 	UIElement cropped = UIElement.image("cropped", cropSource, "crop").imageRevision(7ULL).style("padding: 0px; width: 40px; height: 40px").imageRegion(UIImageRegion(0.5, 0.25, 0.5, 0.5));
 	UIElement copiedCrop = cropped.copy();
 	Expect.isTrue(copiedCrop.contentImageRegion() == cropped.contentImageRegion());
-	Expect.isTrue(copiedCrop.contentImageRevision() == 7ULL && copiedCrop.contentImage().data == cropSource.data);
+	Image? copiedCropImg = copiedCrop.contentImage();
+	Expect.isTrue(copiedCrop.contentImageRevision() == 7ULL && copiedCropImg != null && copiedCropImg.data == cropSource.data);
 	UIFrame cropFrame = UIRenderer().render(cropped, 40, 40);
 	Expect.isTrue(cropFrame.ok());
 	Expect.isTrue(cropFrame.image.pixel(1, 1).red == 120 && cropFrame.image.pixel(1, 1).green == 60);
@@ -1099,7 +1109,7 @@ int main() {
 	Expect.isTrue(originalContainer.childCount() == 1 && copiedContainer.childCount() == 2);
 	Expect.isTrue(originalContainer.childAt(0) == copiedContainer.childAt(0));
 	UIFrame copiedFrame = UIRenderer.styled(sheet).layout(copiedContainer, 320, 120);
-	Expect.isTrue(copiedFrame.ok() && copiedFrame.boxFor("copy-root").style.gap() == 9);
+	Expect.isTrue(copiedFrame.ok() && requireBox(copiedFrame, "copy-root").style.gap() == 9);
 	UIElement replacementChild = UIElement.text("copy-child", "Replacement");
 	UIElement replacedContainer = copiedContainer.copy().replaceChild(0, replacementChild);
 	Expect.isTrue(replacedContainer.childCount() == 2 && replacedContainer.childAt(0) == replacementChild);
@@ -1108,7 +1118,7 @@ int main() {
 	UIRenderer replacementRenderer = UIRenderer.styled(sheet);
 	Expect.isTrue(replacementRenderer.layoutImmutable(copiedContainer, 320, 120).ok());
 	UIFrame replacementFrame = replacementRenderer.layoutImmutable(replacedContainer, 320, 120);
-	Expect.isTrue(replacementFrame.ok() && replacementFrame.boxFor("copy-child").element.contentText() == "Replacement");
+	Expect.isTrue(replacementFrame.ok() && requireBox(replacementFrame, "copy-child").element.contentText() == "Replacement");
 	Expect.isTrue(replacementRenderer.measuredNodeCount() == 2 && replacementRenderer.reusedNodeCount() == 1);
 	Expect.isTrue(replacedContainer.replaceChild(0, replacementChild).childAt(0) == replacementChild);
 
@@ -1225,9 +1235,11 @@ int main() {
 	Expect.isTrue(menuRenderer.textMenu() == null && menuRenderer.selectedText() == "a\xc3\xa9 melody");
 	menuRenderer.moveCaretRight();
 	menuRenderer.openTextMenu(menuX, menuY, false);
-	Expect.isTrue(!menuRenderer.textMenu().enabled(0) && !menuRenderer.textMenu().enabled(1) && !menuRenderer.textMenu().enabled(2));
+	UITextMenu? disabledMenu = menuRenderer.textMenu();
+	Expect.isTrue(disabledMenu != null && !disabledMenu.enabled(0) && !disabledMenu.enabled(1) && !disabledMenu.enabled(2));
 	menuRenderer.navigateTextMenu(1);
-	Expect.isTrue(menuRenderer.textMenu().highlighted == UI_TEXT_EDIT_SELECT_ALL);
+	UITextMenu? navMenu = menuRenderer.textMenu();
+	Expect.isTrue(navMenu != null && navMenu.highlighted == UI_TEXT_EDIT_SELECT_ALL);
 	menuRenderer.dismiss();
 	Expect.isTrue(menuRenderer.textMenu() == null && menuRenderer.focusedId() == "edit");
 	menuRenderer.openTextMenu(menuX, menuY, true);

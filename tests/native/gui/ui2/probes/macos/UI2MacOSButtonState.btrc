@@ -137,7 +137,7 @@ int main() {
 	button.setVisible(false); Expect.isTrue(actions.pendingCount() == 0 && receiver.calls == 0);
 	Expect.isTrue(button.activate()); actions.dispatchOne(); Expect.isTrue(receiver.calls == 0);
 	button.setVisible(true); Expect.isTrue(button.activate()); actions.dispatchOne(); Expect.isTrue(receiver.calls == 1);
-	Expect.isTrue(button.activate()); var taken = actions.take(); Expect.isTrue(taken != null);
+	Expect.isTrue(button.activate()); var taken = actions.take(); if (taken == null) { throw "missing taken action"; }
 	button.setVisible(false); taken.deliver(); Expect.isTrue(receiver.calls == 1 && taken.ineligibleCount() == 3LL);
 	button.setVisible(true);
 	Expect.isTrue(button.activate() && actions.pendingCount() == 1);

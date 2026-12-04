@@ -114,7 +114,7 @@ class Visitor implements ITransform {
 }
 int main() {
 	var owner = Holder(); owner.probe = BlockProbe.make(); owner.visitor = Visitor(owner);
-	assert(owner.probe.visit(20, owner.visitor) == 82);
+	assert(owner.probe != null && owner.visitor != null && owner.probe.visit(20, owner.visitor) == 82);
 	assert(destroyed == 1); assert(BlockProbe.live() == 0); return 0;
 }
 """,
@@ -129,6 +129,7 @@ class Number implements INumber { public long invoke(long value) { return value;
 int main() {
 	char bytes[32]; strcpy(bytes, "BTRC native callback");
 	var reason = NSString.stringWithUTF8String(bytes);
+	if (reason == null) { return 1; }
 	var process = NSProcessInfo.processInfo();
 	for (int index = 0; index < 100; index++) {
 		process.performActivityWithOptions(NSActivityBackground, reason, Notification());
@@ -420,7 +421,7 @@ int main() {
 	var receiver = Receiver(SAVE);
 	Payload.visit(receiver);
 	assert(Payload.live() == (SAVE ? 1 : 0));
-	if (SAVE) { assert(receiver.saved.number() == 41); receiver.saved = null; }
+	if (SAVE) { assert(receiver.saved != null && receiver.saved.number() == 41); receiver.saved = null; }
 	assert(Payload.live() == 0); assert(Payload.destroyed() == 1); return 0;
 }
 """.replace("SAVE", "true" if scenario == "retain" else "false")
@@ -535,7 +536,8 @@ void run(bool inlineWork, bool cancelled) {
 	int before = delivered;
 	int beforeDestroyed = destroyed;
 	var scope = CallbackScope();
-	var work = Work();
+	Work? work = Work();
+	if (work == null) { return; }
 	if (inlineWork && cancelled) { work.scope = scope; }
 	var request = inlineWork ? OneShotProbe.inlineWork(work, scope) : NSRunLoop.currentRunLoop().performBlock(work, scope);
 	work = null;

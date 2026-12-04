@@ -139,6 +139,7 @@ int main() {
 	var opened = LocalApplicationChannelServer.open(endpoint, configuration);
 	var openedServer = opened.server;
 	Expect.isTrue(opened.opened() && openedServer != null);
+	if (openedServer == null) { throw "opened server was null"; }
 	LocalApplicationChannelServer server = openedServer;
 	Expect.isTrue(LocalApplicationChannelServer.open(endpoint, configuration).kind == LOCAL_APPLICATION_CHANNEL_OPEN_ALREADY_RUNNING);
 
@@ -211,6 +212,7 @@ int main() {
 	var reopened = LocalApplicationChannelServer.open(endpoint, configuration);
 	var reopenedServer = reopened.server;
 	Expect.isTrue(reopened.opened() && reopenedServer != null);
+	if (reopenedServer == null) { throw "reopened server was null"; }
 	LocalApplicationChannelServer replacement = reopenedServer;
 	Expect.isTrue(replacement.respond(request, Bytes()).tag == LocalApplicationChannelResponseResult.Invalid);
 	Expect.isTrue(unlink(endpoint) == 0);
@@ -241,6 +243,7 @@ int main() {
 	var recovered = LocalApplicationChannelServer.open(endpoint, configuration);
 	var recoveredServer = recovered.server;
 	Expect.isTrue(recovered.opened() && recoveredServer != null);
+	if (recoveredServer == null) { throw "recovered server was null"; }
 	LocalApplicationChannelServer recoveredChecked = recoveredServer;
 	recoveredChecked.close();
 	Expect.isTrue(access(endpoint, F_OK) != 0);

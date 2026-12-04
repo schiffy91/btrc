@@ -45,8 +45,8 @@ RAW_MANAGED_SLOT_SOURCE = r"""
 
     void exerciseBorrowedSlot() {
         string borrowed = f"borrowed={2}";
-        string slot = borrowed;
-        assert(slot[0] == 'b');
+        string? slot = borrowed;
+        assert(slot != null && slot[0] == 'b');
 
         slot = slot;
         assert(slot == borrowed);
@@ -112,7 +112,7 @@ RAW_MANAGED_SLOT_UNWIND_SOURCE = r"""
 EXTERN_MANAGED_GLOBAL_SOURCE = r"""
     #include <assert.h>
 
-    extern string shared;
+    extern string? shared;
 
     void resetExternal() {
         shared = null;
@@ -132,11 +132,11 @@ DEFINED_MANAGED_GLOBAL_SOURCE = r"""
     extern void arc_test_allocation_checkpoint();
     extern long arc_test_allocation_delta();
 
-    string shared;
+    string? shared;
 
     void exerciseDefinedGlobal() {
         shared = f"defined={7}";
-        assert(shared[0] == 'd');
+        assert(shared != null && shared[0] == 'd');
         shared = shared;
         shared = null;
     }

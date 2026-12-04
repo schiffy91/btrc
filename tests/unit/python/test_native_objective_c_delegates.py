@@ -340,6 +340,8 @@ class WindowEvents implements IWindowEvents {
 void exercise() {
 	var app = NSApplication.sharedApplication();
 	var window = NSWindow.new();
+	assert(window != null);
+	if (window == null) { return; }
 	window.setReleasedWhenClosed(false);
 	window.setStyleMask(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable);
 	var scope = CallbackScope();
@@ -1133,6 +1135,7 @@ class NotificationCallback implements INotificationCallback {
 }
 int main() {
 	var name = NSString.stringWithUTF8String("BTRC.NativeNotification");
+	if (name == null) { return 1; }
 	for (int index = 0; index < 100; index++) {
 		var scope = CallbackScope();
 		ICallbackRegistration subscription = NSNotificationCenter.defaultCenter().addObserverForName(name, null, null, NotificationCallback(scope), scope);

@@ -95,7 +95,7 @@ def test_dispatch_reloads_the_table_and_releases_once(dispatch_project, native_c
 int main() {
     unsigned char bytes[3] = {1, 2, 3};
     var codec = CodecOpen();
-    assert(codec != null);
+    if (codec == null) { return 1; }
     assert(codec.decode(bytes, 3) == 6);
     codec.reset();
     codec.reset();
@@ -104,13 +104,14 @@ int main() {
     assert(codec.decode(bytes, 3) == 12);
     CodecSwap(codec);
     assert(codec.decode(bytes, 3) == 6);
-    var alias = codec;
+    Codec alias = codec;
     alias.close();
     assert(!codec.isOpen() && CodecDestroyedCount() == 1);
     codec.close();
     assert(CodecDestroyedCount() == 1);
     for (int iteration = 0; iteration < 1000; iteration++) {
         var transient = CodecOpen();
+        if (transient == null) { return 1; }
         assert(transient.decode(bytes, 2) == 3);
     }
     assert(CodecDestroyedCount() == 1001);
@@ -126,12 +127,18 @@ int main() {
 @pytest.mark.parametrize(
     ("body", "expected"),
     [
-        ("var codec = CodecOpen(); CodecBreak(codec); codec.decode(bytes, 3);", "null table slot decode"),
         (
-            "var codec = CodecOpen(); CodecDetach(codec); codec.decode(bytes, 3);",
+            "var codec = CodecOpen(); if (codec == null) { return 1; } CodecBreak(codec); codec.decode(bytes, 3);",
+            "null table slot decode",
+        ),
+        (
+            "var codec = CodecOpen(); if (codec == null) { return 1; } CodecDetach(codec); codec.decode(bytes, 3);",
             "Native dispatch Codec.decode: null function table",
         ),
-        ("var codec = CodecOpen(); codec.close(); codec.decode(bytes, 3);", "use after close"),
+        (
+            "var codec = CodecOpen(); if (codec == null) { return 1; } codec.close(); codec.decode(bytes, 3);",
+            "use after close",
+        ),
     ],
 )
 def test_dispatch_failures_abort_before_the_slot_runs(dispatch_project, native_compile, body, expected):

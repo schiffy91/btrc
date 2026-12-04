@@ -11,7 +11,7 @@ bool throwWorkerCleanup = false;
 
 class WorkerCleanupNode {
 	public int id;
-	public WorkerCleanupNode next;
+	public WorkerCleanupNode? next;
 
 	public WorkerCleanupNode(int id) {
 		self.id = id;

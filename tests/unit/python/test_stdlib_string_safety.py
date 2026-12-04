@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 from src.compiler.python import Compiler, CompilerOptions
-from src.compiler.python.ir.lowering.lowerer import IRLowerer
 from tests.harness.toolchains import HOST_C_COMPILERS, requires_host_c_compiler
 
 STRING_SOURCE = r"""
@@ -44,15 +43,13 @@ int main() {
 
 @functools.lru_cache(maxsize=1)
 def _emit_string_runtime() -> str:
-    compiler = Compiler()
-    analyzed = compiler.compile_frontend(
+    result = Compiler().compile(
         STRING_SOURCE,
         __file__,
-        filename="<stdlib-string-safety>",
-    ).analyzed
-    assert not analyzed.errors
-    module = compiler.pipeline.optimize(IRLowerer(analyzed).lower(), CompilerOptions())
-    return compiler.pipeline.emit(module)
+        CompilerOptions(use_cache=False, warn_nullable=True),
+    )
+    assert result.successful and result.c_source is not None, result.failure or result.diagnostics
+    return result.c_source
 
 
 @requires_host_c_compiler

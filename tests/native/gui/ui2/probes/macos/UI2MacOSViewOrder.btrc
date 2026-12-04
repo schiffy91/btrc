@@ -4,7 +4,9 @@ import Library.UI.Native.MacOS.MacOSView;
 
 int main() {
 	var probe = BTRCUI2ViewOrder.new();
+	if (probe == null) { throw "missing view order probe"; }
 	var child = probe.childView(); var parent = probe.parentView(); var sibling = probe.siblingView();
+	if (child == null || parent == null || sibling == null) { throw "missing view order views"; }
 	Expect.isTrue(probe.verifyChildFirst(true));
 	MacOSView.moveNative(child, parent, sibling, true); Expect.isTrue(probe.verifyChildFirst(false));
 	MacOSView.moveNative(child, parent, sibling, false); Expect.isTrue(probe.verifyChildFirst(true));
@@ -14,6 +16,7 @@ int main() {
 	bool rejected = false; try { MacOSView.moveNative(child, parent, child, true); } catch (string error) { rejected = true; }
 	Expect.isTrue(rejected && probe.verifyChildFirst(true));
 	var foreign = NSView.new();
+	if (foreign == null) { throw "missing foreign NSView"; }
 	rejected = false; try { MacOSView.moveNative(child, foreign, null, true); } catch (string error) { rejected = true; }
 	Expect.isTrue(rejected && probe.verifyChildFirst(true));
 	rejected = false; try { MacOSView.moveNative(child, parent, foreign, true); } catch (string error) { rejected = true; }

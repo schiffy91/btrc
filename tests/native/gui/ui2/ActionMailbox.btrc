@@ -36,13 +36,14 @@ class MailboxModel {
 }
 
 class MailboxChecks {
-	class void deliverNext(ActionMailbox mailbox) { var action = mailbox.take(); Expect.isTrue(action != null); action.deliver(); }
+	class void deliverNext(ActionMailbox mailbox) { var action = mailbox.take(); if (action == null) { throw "expected queued action"; } action.deliver(); }
 
 	class void captureOrder() {
 		Vector<int> delivered = []; var mailbox = ActionMailbox(3);
 		var first = MailboxAction(1, delivered); var second = MailboxAction(2, delivered); var third = MailboxAction(3, delivered);
 		var firstPreparation = mailbox.reserve(first, 1); var secondPreparation = mailbox.reserve(second, 1);
-		Expect.isTrue(firstPreparation != null && secondPreparation != null && mailbox.preparedCount() == 2);
+		if (firstPreparation == null || secondPreparation == null) { throw "missing reservation"; }
+		Expect.isTrue(mailbox.preparedCount() == 2);
 		Expect.isTrue(mailbox.enqueue(third, 1));
 		Expect.isTrue(mailbox.reserve(third, 1) == null && mailbox.pendingCount() == 1);
 		Expect.isTrue(mailbox.enqueueReserved(secondPreparation) && mailbox.enqueueReserved(firstPreparation));
@@ -62,7 +63,7 @@ class MailboxChecks {
 
 	class void preflightAndRetirement() {
 		Vector<int> delivered = []; var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(1); var model = MailboxModel();
-		var reservation = mailbox.reserve(action, 1); Expect.isTrue(reservation != null);
+		var reservation = mailbox.reserve(action, 1); if (reservation == null) { throw "missing reservation"; }
 		Expect.isTrue(!model.activate(mailbox, action) && model.activations == 0 && mailbox.pendingCount() == 0);
 		reservation.retire(); reservation.retire(); Expect.isTrue(mailbox.preparedCount() == 0);
 		MailboxChecks.abandon(mailbox, action); Expect.isTrue(mailbox.preparedCount() == 0);
@@ -75,30 +76,30 @@ class MailboxChecks {
 
 	class void ownerAndFailure() {
 		Vector<int> delivered = []; var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(1); var other = ActionMailbox(1);
-		var reservation = mailbox.reserve(action, 1); Expect.isTrue(reservation != null);
+		var reservation = mailbox.reserve(action, 1); if (reservation == null) { throw "missing reservation"; }
 		action.failAdmission = true;
 		bool foreign = false; try { other.enqueueReserved(reservation); } catch (string error) { foreign = error == "Native action reservation belongs to another mailbox"; }
 		Expect.isTrue(foreign && action.admissionCalls == 0 && reservation.isOpen() && mailbox.preparedCount() == 1 && other.preparedCount() == 0);
 		bool failed = false; try { mailbox.enqueueReserved(reservation); } catch (string error) { failed = error == "Action admission failed"; }
 		Expect.isTrue(failed && !reservation.isOpen() && mailbox.preparedCount() == 0 && mailbox.pendingCount() == 0);
 		reservation.retire(); action.failAdmission = false;
-		var stale = mailbox.reserve(action, 1); Expect.isTrue(stale != null); action.generation++;
+		var stale = mailbox.reserve(action, 1); if (stale == null) { throw "missing stale reservation"; } action.generation++;
 		Expect.isTrue(!mailbox.enqueueReserved(stale) && !stale.isOpen() && mailbox.preparedCount() == 0 && mailbox.pendingCount() == 0);
-		var fresh = mailbox.reserve(action, 2); Expect.isTrue(fresh != null && mailbox.enqueueReserved(fresh));
+		var fresh = mailbox.reserve(action, 2); if (fresh == null) { throw "missing fresh reservation"; } Expect.isTrue(mailbox.enqueueReserved(fresh));
 		fresh.retire(); Expect.isTrue(mailbox.reserve(action, 2) == null && mailbox.pendingCount() == 1);
 		action.open = false; mailbox.prune(); mailbox.prune(); Expect.isTrue(mailbox.pendingCount() == 0 && mailbox.preparedCount() == 0);
-		action.open = true; var retry = mailbox.reserve(action, 2); Expect.isTrue(retry != null); retry.retire();
+		action.open = true; var retry = mailbox.reserve(action, 2); if (retry == null) { throw "missing retry reservation"; } retry.retire();
 	}
 
 	class void nestedAndWraparound() {
 		Vector<int> delivered = []; var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(2);
-		var outer = mailbox.reserve(action, 1); var inner = mailbox.reserve(action, 1); Expect.isTrue(outer != null && inner != null);
+		var outer = mailbox.reserve(action, 1); var inner = mailbox.reserve(action, 1); if (outer == null || inner == null) { throw "missing reservation"; }
 		Expect.isTrue(mailbox.enqueueReserved(inner)); outer.retire(); Expect.isTrue(mailbox.preparedCount() == 0 && mailbox.pendingCount() == 1);
 		MailboxChecks.deliverNext(mailbox);
 		for (int index = 0; index < 100; index++) {
-			var first = mailbox.reserve(action, 1); Expect.isTrue(first != null && mailbox.enqueueReserved(first));
+			var first = mailbox.reserve(action, 1); if (first == null) { throw "missing first reservation"; } Expect.isTrue(mailbox.enqueueReserved(first));
 			Expect.isTrue(mailbox.enqueue(action, 1)); MailboxChecks.deliverNext(mailbox);
-			var second = mailbox.reserve(action, 1); Expect.isTrue(second != null); second.retire();
+			var second = mailbox.reserve(action, 1); if (second == null) { throw "missing second reservation"; } second.retire();
 			MailboxChecks.deliverNext(mailbox); first.retire();
 			Expect.isTrue(mailbox.pendingCount() == 0 && mailbox.preparedCount() == 0);
 		}
@@ -117,7 +118,7 @@ class MailboxChecks {
 		bool failed = false; try { var refused = mailbox.reserve(last, 1); } catch (string error) { failed = error == "Action admission failed"; }
 		Expect.isTrue(failed && mailbox.pendingCount() == 4 && mailbox.preparedCount() == 0);
 		failing.failAdmission = false; mailbox.prune(); Expect.isTrue(mailbox.pendingCount() == 3);
-		var preparation = mailbox.reserve(last, 1); Expect.isTrue(preparation != null && mailbox.preparedCount() == 1);
+		var preparation = mailbox.reserve(last, 1); if (preparation == null) { throw "missing preparation"; } Expect.isTrue(mailbox.preparedCount() == 1);
 		MailboxChecks.deliverNext(mailbox); MailboxChecks.deliverNext(mailbox); MailboxChecks.deliverNext(mailbox);
 		preparation.retire(); Expect.isTrue(mailbox.pendingCount() == 0 && mailbox.preparedCount() == 0);
 		Expect.isTrue(delivered.length == 3 && delivered.get(0) == 2 && delivered.get(1) == 3 && delivered.get(2) == 4);
@@ -125,15 +126,15 @@ class MailboxChecks {
 
 	class void deliveryFailure() {
 		Vector<int> delivered = []; var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(1);
-		var reservation = mailbox.reserve(action, 1); Expect.isTrue(reservation != null && mailbox.enqueueReserved(reservation)); action.failDelivery = true;
+		var reservation = mailbox.reserve(action, 1); if (reservation == null) { throw "missing reservation"; } Expect.isTrue(mailbox.enqueueReserved(reservation)); action.failDelivery = true;
 		bool failed = false; try { MailboxChecks.deliverNext(mailbox); } catch (string error) { failed = error == "Action delivery failed"; }
 		Expect.isTrue(failed && mailbox.pendingCount() == 0 && mailbox.preparedCount() == 0 && delivered.length == 1);
-		var next = mailbox.reserve(action, 1); Expect.isTrue(next != null); next.retire(); reservation.retire();
+		var next = mailbox.reserve(action, 1); if (next == null) { throw "missing next reservation"; } next.retire(); reservation.retire();
 	}
 
 	class void legacyOverflow() {
 		Vector<int> delivered = []; var action = MailboxAction(1, delivered); var mailbox = ActionMailbox(1);
-		var reservation = mailbox.reserve(action, 1); Expect.isTrue(reservation != null);
+		var reservation = mailbox.reserve(action, 1); if (reservation == null) { throw "missing reservation"; }
 		Expect.isTrue(!mailbox.enqueue(action, 1) && mailbox.preparedCount() == 1);
 		Expect.isTrue(mailbox.enqueueReserved(reservation) && mailbox.preparedCount() == 0 && mailbox.hasPending());
 		reservation.retire(); Expect.isTrue(mailbox.hasPending() && mailbox.reserve(action, 1) == null);

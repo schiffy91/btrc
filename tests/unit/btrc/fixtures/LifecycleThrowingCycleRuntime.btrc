@@ -7,7 +7,7 @@ int secondChildHooks = 0;
 
 class ThrowCycleChild {
 	public int id;
-	public ThrowCycleChild next;
+	public ThrowCycleChild? next;
 
 	public ThrowCycleChild(int id) {
 		self.id = id;

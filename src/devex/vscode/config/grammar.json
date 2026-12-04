@@ -186,7 +186,7 @@
           }
         },
         {
-          "match": "@(?:vertex_input|specialize|blocking|position|realtime|flat|gpu|ui)\\b",
+          "match": "@(?:vertex_input|must_close|specialize|blocking|position|realtime|noalloc|nothrow|alloc|flat|gpu|ui)\\b",
           "name": "storage.modifier.annotation.btrc"
         }
       ]
@@ -342,7 +342,7 @@
           }
         },
         {
-          "match": "(\\()\\s*\\b(blocking|instance)\\b(?=\\s*(?:\\)))",
+          "match": "(\\()\\s*\\b(blocking|instance|arena)\\b(?=\\s*(?:\\)))",
           "captures": {
             "1": {
               "name": "punctuation.section.paren.begin.btrc"

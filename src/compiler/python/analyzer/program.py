@@ -606,6 +606,7 @@ class AnalysisSession(AnalysisContext):
         self.warnings = []
         self.diagnostics = []
         self.current_source_file = None
+        self.warn_nullable = False
         self.unreached_stdlib_bodies = frozenset()
         self.unreached_stdlib_declarations = frozenset()
         self.callable_owner_demands = set()

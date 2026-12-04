@@ -64,7 +64,7 @@ int returnFromLoop() {
 	return -1;
 }
 
-CForToken transferFromLoop() {
+CForToken? transferFromLoop() {
 	for (CForToken token = new CForToken(40); true; token.value++) {
 		return token;
 	}
@@ -149,9 +149,9 @@ int main() {
 	assert(cforAlive == 0);
 	assert(cforDestroyed == beforeReturn + 1);
 
-	CForToken transferred = transferFromLoop();
+	CForToken? transferred = transferFromLoop();
 	assert(cforAlive == 1);
-	assert(transferred.value == 40);
+	assert(transferred != null && transferred.value == 40);
 	delete transferred;
 	assert(cforAlive == 0);
 

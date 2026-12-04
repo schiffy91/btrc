@@ -6,7 +6,7 @@ int polymorphicCycleDestroyed = 0;
 class CleanupBase {}
 
 class CleanupDerived extends CleanupBase {
-	public CleanupDerived peer;
+	public CleanupDerived? peer;
 
 	public CleanupDerived() {
 		self.peer = null;

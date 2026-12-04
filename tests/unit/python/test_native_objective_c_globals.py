@@ -266,10 +266,14 @@ int main() {
 	for (int index = 0; index < 100; index++) {
 		GlobalProbe.replace(7);
 		var first = currentProbe;
-		assert(first != null && first.number() == 7 && GlobalProbe.live() == 1);
+		assert(first != null);
+		if (first == null) { return 1; }
+		assert(first.number() == 7 && GlobalProbe.live() == 1);
 		GlobalProbe.replace(9);
 		var second = currentProbe;
-		assert(second != null && second != first && first.number() == 7 && second.number() == 9);
+		assert(second != null);
+		if (second == null) { return 1; }
+		assert(second != first && first.number() == 7 && second.number() == 9);
 		assert(GlobalProbe.live() == 2);
 		GlobalProbe.replace(0);
 		assert(currentProbe == null && first.number() == 7 && second.number() == 9);

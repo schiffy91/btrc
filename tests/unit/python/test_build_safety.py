@@ -503,10 +503,12 @@ def test_container_builds_never_prune_global_podman_state():
 
 def test_devcontainer_policy_and_generated_output_are_unambiguously_filtered():
     assert {path.name for path in DEVCONTAINER_CONFIG.glob("*.nix")} == {
+        "attic-cache.nix",
         "containerfile.nix",
         "default.nix",
         "devcontainer.nix",
         "embedded-web-shell.nix",
+        "fleet-agent.nix",
         "host.nix",
         # The .#platforms shell's additions, which the CI image never imports.
         "platforms.nix",

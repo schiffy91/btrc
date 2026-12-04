@@ -8,12 +8,19 @@ whose first `-init` claims the receiver for the rest of the process
 the class exactly as UIKit does; the iOS simulator test runs UIApplicationMain.
 """
 
+import os
+import platform
 import subprocess
+import sys
+from types import SimpleNamespace
 
 import pytest
 
+from src.compiler.python.application.compiler import Compiler
+from src.compiler.python.application.results import CompilerOptions
 from src.runtime.link_plan.native_plan import NativePlanBuilder
-from tests.unit.python.native_import_fixtures import apple_environment
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
+from tests.unit.python.native_import_fixtures import REPO, apple_environment
 from tests.unit.python.native_import_fixtures import native_compile as native_compile
 from tests.unit.python.native_import_fixtures import native_project as native_project
 
@@ -130,6 +137,44 @@ def instantiated_project(native_project):
     (root / "btrc.toml").write_text(MANIFEST)
     (source.parent / "Foundation.btrc").write_text("")
     return source
+
+
+def _compile_warn_nullable(source, request, *, plan_path=None):
+    if request.node.callspec.params["native_compile"] == "reference":
+        options = CompilerOptions(include_stdlib=False, warn_nullable=True)
+        result = Compiler().compile(source.read_text(), str(source), options)
+        if plan_path is not None and result.successful:
+            plan_path.write_text(result.native_plan.canonical_json(), encoding="utf-8")
+        return result
+    binary = request.getfixturevalue("immutable_btrcc")
+    if sys.platform == "darwin":
+        target = "macos-arm64" if platform.machine() == "arm64" else "macos-x86_64"
+    else:
+        target = "linux-aarch64" if platform.machine() in ("aarch64", "arm64") else "linux-x86_64"
+    result = subprocess.run(
+        [
+            str(binary),
+            "--no-stdlib",
+            "--warn-nullable",
+            "--target",
+            target,
+            *([] if plan_path is None else ["--emit-link-plan", str(plan_path)]),
+            str(source),
+        ],
+        env={**os.environ, "BTRC_HOME": str(REPO / "src")},
+        capture_output=True,
+        text=True,
+        timeout=TRANSPILE_TIMEOUT,
+    )
+    if result.returncode:
+        assert not result.stdout, "failed native compilation emitted partial C"
+    return SimpleNamespace(
+        successful=result.returncode == 0,
+        c_source=result.stdout if result.returncode == 0 else None,
+        cache_hit=False,
+        failure=result.stderr,
+        diagnostics=[SimpleNamespace(message=result.stderr)] if result.returncode else [],
+    )
 
 
 def _build_and_run(source, native_compile, sanitize):
@@ -414,7 +459,7 @@ class Factory implements ISceneDelegateFactory {
 	public Factory(int tag) { self.tag = tag; }
 	public ISceneDelegate create() {
 		created++;
-		if (self.tag < 0) { return null; }
+		NULL_RETURN
 		return Scene(self.tag);
 	}
 	public void __del__() { factoriesDestroyed++; }
@@ -463,10 +508,20 @@ def scene_project(native_project):
         ("no-factory", 3, "", ""),
     ],
 )
-def test_instance_scoped_scene_delegates(scene_project, native_compile, sanitize, scenario, mode, setup, failure):
+def test_instance_scoped_scene_delegates(
+    scene_project, native_compile, sanitize, scenario, mode, setup, failure, request
+):
     source = scene_project
-    source.write_text(SCENE_PROGRAM.replace("MODE", str(mode)).replace("SETUP", setup))
-    completed = _build_and_run(source, native_compile, sanitize)
+    null_return = "if (self.tag < 0) { return null; }" if scenario == "null-receiver" else ""
+    source.write_text(
+        SCENE_PROGRAM.replace("MODE", str(mode)).replace("SETUP", setup).replace("NULL_RETURN", null_return)
+    )
+    compiler = (
+        (lambda path, *, plan_path=None: _compile_warn_nullable(path, request, plan_path=plan_path))
+        if scenario == "null-receiver"
+        else native_compile
+    )
+    completed = _build_and_run(source, compiler, sanitize)
     if failure is None:
         assert completed.returncode == 0, completed.stderr
     else:

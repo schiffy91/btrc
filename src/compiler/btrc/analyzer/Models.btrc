@@ -532,6 +532,8 @@ class Analyzed {
 	public ValidationJournal? journal = null;
 	/* Analyzer warnings in the order validation reported them. */
 	public Vector<SemanticWarning> warnings = [];
+	/* Downgrade strict nullable access/store errors back to legacy warnings. */
+	public bool warnNullable = false;
 
 	public Analyzed() {
 		self.nativeDeclarations = [];

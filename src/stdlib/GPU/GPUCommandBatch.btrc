@@ -25,6 +25,7 @@ import Library.GPU.GPUTexture;
 /// batch.copyBufferToBuffer(src, 0, dst, 0, 16);
 /// batch.submitAndWait();
 /// ```
+@must_close(submit, submitAndWait, close)
 class GPUCommandBatch {
 	private GPUDevice _device;
 	private BtrcGpuBatch* _batch = null;
@@ -157,7 +158,11 @@ class GPUCommandBatch {
 	/// "GPU work failed: <message>" when it failed.
 	public @blocking(gpu_wait) void submitAndWait(long timeoutMilliseconds = 30000) {
 		var fence = self.submit();
-		fence.driverAwait(timeoutMilliseconds);
+		try {
+			fence.driverAwait(timeoutMilliseconds);
+		} finally {
+			fence.close();
+		}
 	}
 
 	/// Discards an unsubmitted batch. Idempotent.

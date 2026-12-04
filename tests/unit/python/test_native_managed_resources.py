@@ -827,7 +827,7 @@ int main() {
         var key = CFStringCreateWithCString(null, "number", kCFStringEncodingUTF8);
         int expected = 42;
         var number = CFNumberCreate(null, kCFNumberIntType, &expected);
-        assert(dictionary != null && key != null && number != null);
+        if (dictionary == null || key == null || number == null) { return 1; }
         CFDictionarySetValue(dictionary, key, number);
         CFDictionaryRef view = dictionary;
         var erased = CFDictionaryGetValue(view, key);
@@ -953,39 +953,41 @@ def test_checked_resource_projection_lifetime(checked_resource_project, native_c
     source.write_text(r"""import ./Foundation.btrc;
 #include <assert.h>
 class Holder { public RootRef? value; }
-Holder active = null;
+Holder? active = null;
 bool failProjection = false;
-void projectionReenter() { active.value = null; if (failProjection) { throw "query failed"; } }
+void projectionReenter() { if (active != null) { active.value = null; } if (failProjection) { throw "query failed"; } }
 int main() {
-    active = Holder();
+    var holder = Holder();
+    active = holder;
     if (!RootBalanced()) { projectionReenter(); }
     for (int iteration = 0; iteration < 32; iteration++) {
-        active.value = RootCreate(1);
+        holder.value = RootCreate(1);
         RootArm();
         RootRef? absent = null;
-        assert((ItemRef?)absent == null && active.value != null);
-        var projected = (ItemRef?)active.value;
-        assert(active.value == null && projected != null);
+        assert((ItemRef?)absent == null && holder.value != null);
+        var projected = (ItemRef?)holder.value;
+        assert(holder.value == null && projected != null);
         release projected;
         assert(RootBalanced());
-        active.value = RootCreate(2);
+        holder.value = RootCreate(2);
         RootArm();
-        assert((ItemRef?)active.value == null);
+        assert((ItemRef?)holder.value == null);
         assert(RootBalanced());
         assert((ItemRef?)RootCreate(2) == null);
         assert(RootBalanced());
-        active.value = RootCreate(1);
+        holder.value = RootCreate(1);
         RootArm(); failProjection = true;
         bool caught = false;
-        try { var result = (ItemRef?)active.value; }
+        try { var result = (ItemRef?)holder.value; }
         catch (string error) { caught = true; }
-        assert(caught && active.value == null && RootBalanced());
+        assert(caught && holder.value == null && RootBalanced());
         failProjection = false;
         try { var result = (ItemRef?)RootCreate(1); throw "caller failed"; }
         catch (string error) { }
         assert(RootBalanced());
     }
     release active;
+    release holder;
     return 0;
 }
 """)

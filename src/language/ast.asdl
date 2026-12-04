@@ -34,6 +34,7 @@ module Btrc {
                      generic_param* generic_value_params,
                      class_member* members, identifier? parent,
                      identifier* interfaces, bool is_abstract,
+                     bool must_close, string must_close_methods,
                      int name_line, int name_col)
          | InterfaceDecl(identifier name, method_sig* methods,
                          identifier? parent, identifier* generic_params,
@@ -42,7 +43,8 @@ module Btrc {
          | FunctionDecl(type_expr return_type, identifier name,
                         param* params, block? body, gpu_stage? gpu,
                         bool is_realtime, bool is_ui, bool ui_blocking,
-                        string ui_effect,
+                        string ui_effect, bool is_nothrow, bool is_noalloc,
+                        bool is_alloc_arena,
                         bool keep_return, int name_line, int name_col)
          -- `union U { ... };` and `union U;` share StructDecl; is_union
          -- selects the C keyword, the plain-member rule and first-member
@@ -124,6 +126,7 @@ module Btrc {
                               param* params,
                               block? body, gpu_stage? gpu, bool is_realtime,
                               bool is_ui, bool ui_blocking, string ui_effect,
+                              bool is_nothrow, bool is_noalloc, bool is_alloc_arena,
                               bool is_abstract, bool is_override,
                               bool keep_return, int name_line, int name_col)
                  | PropertyDecl(string access, bool is_private_static,

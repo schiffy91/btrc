@@ -85,8 +85,10 @@ import Library.System.Concurrency;
 int main() {
     BackgroundJobsOpen opened = BackgroundJobExecutor.open(1, 1);
     assert(opened.kind == BACKGROUND_JOBS_OPENED);
-    assert(opened.executor != null);
-    BackgroundJobExecutor executor = opened.executor;
+    BackgroundJobExecutor? maybeExecutor = opened.executor;
+    assert(maybeExecutor != null);
+    if (maybeExecutor == null) { return 1; }
+    BackgroundJobExecutor executor = maybeExecutor;
     BackgroundJobsClose closed = executor.close(BACKGROUND_JOBS_DRAIN);
     assert(closed.kind == BACKGROUND_JOBS_CLOSED);
     print("PASS: planned background jobs runtime");

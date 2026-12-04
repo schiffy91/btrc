@@ -3,7 +3,7 @@
 int cycleLinkAlive = 0;
 
 class CycleLink<T> {
-	public CycleLink<T> next;
+	public CycleLink<T>? next;
 
 	public CycleLink() {
 		self.next = null;

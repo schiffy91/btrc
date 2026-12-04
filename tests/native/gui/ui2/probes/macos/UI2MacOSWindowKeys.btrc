@@ -17,9 +17,9 @@ int main() {
 	var application = NSApplication.sharedApplication(); var context = MacOSViewContext(KeyFailureWake());
 	var window = MacOSWindow("key failure", 100.0, 100.0, null, context); var owner = CallbackScope(); var handler = FailingWindowKeys();
 	var registration = window.onKey(handler, owner); var native = window.nativeWindow(); var location = native.frame().origin;
-	var characters = NSString.stringWithUTF8String(" "); Expect.isTrue(characters != null);
+	var characters = NSString.stringWithUTF8String(" "); if (characters == null) { throw "missing characters"; }
 	var event = NSEvent.keyEventWithType(NSEventTypeKeyDown, location, 0UL, 0.0, native.windowNumber(), null, characters, characters, false, (unsigned short)49);
-	Expect.isTrue(event != null); application.sendEvent(event); Expect.isTrue(handler.calls == 1);
+	if (event == null) { throw "missing key event"; } application.sendEvent(event); Expect.isTrue(handler.calls == 1);
 	bool recorded = false; try { context.checkNativeFailure(); } catch (string error) { recorded = error == "window key failure"; }
 	Expect.isTrue(recorded && window.isOpen()); application.sendEvent(event); Expect.isTrue(handler.calls == 1);
 	Expect.isTrue(registration.cancel() == CALLBACK_CANCELLATION_COMPLETE && owner.cancel() == CALLBACK_CANCELLATION_COMPLETE);

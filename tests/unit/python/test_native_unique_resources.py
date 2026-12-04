@@ -1,12 +1,20 @@
 """Unique SDK resources share an ordinary ARC owner, never an SDK retain."""
 
+import os
+import platform
 import subprocess
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from src.compiler.python.application.compiler import Compiler
+from src.compiler.python.application.results import CompilerOptions
 from src.runtime.link_plan.native_plan import NativePlanBuilder
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 from tests.unit.python.native_import_fixtures import (
+    REPO,
     apple_environment,
     run_native_executable,
 )
@@ -72,6 +80,7 @@ def test_unique_copied_results_preserve_owned_data(copied_project, native_compil
 import Library.Core.Bytes;
 int main() {
     var owner = WidgetCreate(7);
+    if (owner == null) { return 1; }
     var text = WidgetText(owner);
     var bytes = WidgetBytes(owner, 0);
     var empty = WidgetBytes(owner, 1);
@@ -217,7 +226,8 @@ class Holder { public WidgetRef? value; public Holder(WidgetRef? value) { self.v
 int main() {
     for (int index = 0; index < 40; index++) {
         var value = WidgetCreate(42);
-        assert(value != null && value.isOpen());
+        if (value == null) { return 1; }
+        assert(value.isOpen());
         var alias = value;
         var holder = new Holder(value);
         release value;
@@ -229,7 +239,8 @@ int main() {
     }
     assert(WidgetDestroyed() == 40);
     var original = WidgetCreate(7);
-    var alias = original;
+    if (original == null) { return 1; }
+    WidgetRef alias = original;
     original.close();
     assert(!alias.isOpen() && WidgetLive() == 0 && WidgetDestroyed() == 41);
     alias.close();
@@ -239,7 +250,7 @@ int main() {
     WidgetCreate(1);
     assert(WidgetLive() == 0 && WidgetDestroyed() == 42);
     bool caught = false;
-    try { var value = WidgetCreate(8); assert(value.isOpen()); throw "expected"; }
+    try { var value = WidgetCreate(8); if (value == null) { return 1; } assert(value.isOpen()); throw "expected"; }
     catch (string error) { caught = error == "expected"; }
     assert(caught && WidgetLive() == 0 && WidgetDestroyed() == 43);
     var create = WidgetCreate;
@@ -281,13 +292,14 @@ static inline int WidgetVisit(WidgetRef widget, int (*callback)(void*), void* co
     source.write_text(
         """import ./Foundation.btrc;
 class Visitor implements IVisitor {
-    public WidgetRef? value;
-    public Visitor(WidgetRef? value) { self.value = value; }
+    public WidgetRef value;
+    public Visitor(WidgetRef value) { self.value = value; }
     public int invoke() { self.value.close(); return 0; }
 }
 int main() {
     var value = WidgetCreate(9);
-    var alias = value;
+    if (value == null) { return 1; }
+    WidgetRef alias = value;
 """
         + (
             "    WidgetVisit(value, Visitor(alias));\n"
@@ -457,11 +469,15 @@ class Visitor implements IVisitor {
     public Holder holder;
     public Visitor(Holder holder) { self.holder = holder; }
     public int invoke(int stage) {
-        if (stage == 0) { self.holder.value.close(); }
+        if (stage == 0) { if (self.holder.value != null) { self.holder.value.close(); } }
         else {
-            assert(!self.holder.value.isOpen());
+            assert(self.holder.value != null && !self.holder.value.isOpen());
 """
-        + ("            self.holder.value.close();\n" if reentrant else "            self.holder.value = null;\n")
+        + (
+            "            if (self.holder.value != null) { self.holder.value.close(); }\n"
+            if reentrant
+            else "            self.holder.value = null;\n"
+        )
         + """
         }
         return 0;
@@ -507,7 +523,7 @@ def test_unique_concurrent_close_joins_destructor(unique_project, native_compile
     )
     source.write_text("""import ./Foundation.btrc;
 int main() {
-    var value = WidgetCreate(1); value.close(); assert(!value.isOpen()); return 0;
+    var value = WidgetCreate(1); if (value == null) { return 1; } value.close(); assert(!value.isOpen()); return 0;
 }
 """)
     compiled = native_compile(source)
@@ -606,13 +622,15 @@ static inline int WidgetRef_isOpen(WidgetRef widget) { return widget->value + 20
 void check(WidgetRef? value, bool opened = value != null && value.isOpen()) { assert(opened); }
 int main() {
     var value = WidgetCreate(1);
+    if (value == null) { return 1; }
     assert(WidgetRef_close(value) == 101 && WidgetRef_isOpen(value) == 201);
     assert(value.isOpen() && WidgetDestroyed() == 0);
     check(value);
-    var close = () => { value.close(); };
+    var close = () => { if (value != null) { value.close(); } };
     close();
     assert(!value.isOpen() && WidgetDestroyed() == 1);
     var second = WidgetCreate(2);
+    if (second == null) { return 1; }
     second.close();
     assert(!second.isOpen() && WidgetDestroyed() == 2);
     return 0;
@@ -650,7 +668,9 @@ def test_unique_selected_record_resource(unique_project, native_compile, record_
     header.write_text(header.read_text().replace("WidgetRead(" + pointer, "WidgetRead(const " + pointer))
     source.write_text("""import ./Foundation.btrc;
 int main() {
-    var value = WidgetCreate(42); var alias = value;
+    var value = WidgetCreate(42);
+    if (value == null) { return 1; }
+    WidgetRef alias = value;
     assert(value.isOpen() && WidgetRead(alias) == 42);
     release value; assert(WidgetRead(alias) == 42);
     alias.close(); assert(!alias.isOpen() && WidgetLive() == 0 && WidgetDestroyed() == 1);
@@ -727,7 +747,9 @@ def test_unique_status_release_preserves_completed_outcome(unique_project, nativ
     source.write_text(
         """import ./Foundation.btrc;
 int main() {
-    var value = WidgetCreate(1); var alias = value;
+    var value = WidgetCreate(1);
+    if (value == null) { return 1; }
+    WidgetRef alias = value;
     var result = value.close();
     assert(result == EXPECTED && alias.close() == result);
     assert(!alias.isOpen() && WidgetDestroyed() == 1);
@@ -764,13 +786,40 @@ def test_unique_status_policy_rejects_partial_conflicting_and_void(unique_projec
     assert "status" in str(compiled.failure) + str(compiled.diagnostics)
 
 
-def test_unique_status_close_on_null_rejected(unique_project, native_compile):
+def _compile_warn_nullable(source, request):
+    if request.node.callspec.params["native_compile"] == "reference":
+        options = CompilerOptions(include_stdlib=False, warn_nullable=True)
+        return Compiler().compile(source.read_text(), str(source), options)
+    binary = request.getfixturevalue("immutable_btrcc")
+    if sys.platform == "darwin":
+        target = "macos-arm64" if platform.machine() == "arm64" else "macos-x86_64"
+    else:
+        target = "linux-aarch64" if platform.machine() in ("aarch64", "arm64") else "linux-x86_64"
+    result = subprocess.run(
+        [str(binary), "--no-stdlib", "--warn-nullable", "--target", target, str(source)],
+        env={**os.environ, "BTRC_HOME": str(REPO / "src")},
+        capture_output=True,
+        text=True,
+        timeout=TRANSPILE_TIMEOUT,
+    )
+    if result.returncode:
+        assert not result.stdout, "failed native compilation emitted partial C"
+    return SimpleNamespace(
+        successful=result.returncode == 0,
+        c_source=result.stdout if result.returncode == 0 else None,
+        cache_hit=False,
+        failure=result.stderr,
+        diagnostics=[SimpleNamespace(message=result.stderr)] if result.returncode else [],
+    )
+
+
+def test_unique_status_close_on_null_rejected(unique_project, native_compile, request):
     source, sdk, triple = unique_project
     configure_status_release(source)
     source.write_text(
         "import ./Foundation.btrc;\nint main() { var value = WidgetCreate(-1); value.close(); return 0; }\n"
     )
-    compiled = native_compile(source)
+    compiled = _compile_warn_nullable(source, request)
     assert compiled.successful, str(compiled.failure) + str(compiled.diagnostics)
     run_native_executable(
         compiled.c_source,
@@ -808,7 +857,9 @@ def test_unique_indeterminate_release_never_retries(unique_project, native_compi
     source.write_text(
         """import ./Foundation.btrc;
 int main() {
-    var owner = WidgetCreate(MODE); var alias = owner;
+    var owner = WidgetCreate(MODE);
+    if (owner == null) { return 1; }
+    WidgetRef alias = owner;
     assert(owner.isOpen());
     var status = owner.close();
     assert(status == STATUS && alias.close() == status && !alias.isOpen());
@@ -859,8 +910,10 @@ int main() {
     unitReset(MODE);
     AudioComponentDescription description = {kAudioUnitType_Output, kAudioUnitSubType_HALOutput, kAudioUnitManufacturer_Apple, 0u, 0u};
     var opened = unitNew(unitFind(null, &description));
-    assert(opened.status == 0 && opened.value != null);
-    var unit = opened.value; release opened;
+    assert(opened.status == 0);
+    var unit = opened.value;
+    if (unit == null) { return 1; }
+    release opened;
     var status = unit.close();
     assert((status == 0) == SUCCESS && unit.close() == status);
     assert(!unit.isOpen() && unitDisposals() == 1 && pendingSessions() == LIVE);
@@ -924,14 +977,17 @@ cleanup-status = "discard"
 """)
     source.write_text("""import ./Foundation.btrc;
 int main() {
-    var stream = tmpfile(); assert(stream != null && stream.isOpen());
-    var alias = stream;
+    var stream = tmpfile();
+    if (stream == null) { return 1; }
+    assert(stream.isOpen());
+    FILE alias = stream;
     assert(fputc(65, stream) == 65);
     release stream;
     assert(alias.close() == 0 && !alias.isOpen());
     assert(alias.close() == 0);
     release alias;
-    var automatic = tmpfile(); assert(automatic != null);
+    var automatic = tmpfile();
+    if (automatic == null) { return 1; }
     assert(fputc(66, automatic) == 66);
     return 0;
 }
@@ -981,7 +1037,7 @@ int main() {
         var value = result.value;
         release result;
         if (mode == 2) { assert(value == null); }
-        else { assert(value != null && WidgetRead(value) == mode); assert(value.close() == 37); }
+        else { if (value == null) { return 1; } assert(WidgetRead(value) == mode); assert(value.close() == 37); }
         release value; assert(WidgetLive() == 0);
     }
     assert(WidgetDestroyed() == 2);
@@ -1258,14 +1314,19 @@ int main() {
     int flags = SQLiteReadWrite | SQLiteCreate;
     var opened = sqlite3_open_v2(":memory:", flags, null);
     assert(opened.status == 0 && opened.value != null && opened.value.isOpen());
-    var database = opened.value; release opened;
+    var database = opened.value;
+    if (database == null) { return 1; }
+    release opened;
     assert(sqlite3_errcode(database) == 0);
     assert(database.close() == 0 && database.close() == 0 && !database.isOpen());
     release database;
     var failed = sqlite3_open_v2(":memory:", flags, "BTRC_missing_vfs");
-    assert(failed.status != 0 && failed.value != null && failed.value.isOpen());
-    assert(sqlite3_errcode(failed.value) != 0);
-    assert(failed.value.close() == 0);
+    if (failed.status == 0 || failed.value == null) { return 1; }
+    sqlite3 failedDatabase = failed.value;
+    assert(failedDatabase.isOpen());
+    assert(sqlite3_errcode(failedDatabase) != 0);
+    assert(failedDatabase.close() == 0);
+    release failedDatabase;
     release failed;
     sqlite3_open_v2(":memory:", flags, null);
     sqlite3_open_v2(":memory:", flags, "BTRC_missing_vfs");
@@ -1298,8 +1359,11 @@ field = "tailOffset"
                 "    assert(database.close() == 0",
                 """
     var prepared = sqlite3_prepare_v3(database, "SELECT 1; SELECT 2", 18, 0U);
-    assert(prepared.status == 0 && prepared.value != null && prepared.tailOffset == 9);
-    assert(prepared.value.close() == 0);
+    if (prepared.status != 0 || prepared.value == null) { return 1; }
+    sqlite3_stmt statement = prepared.value;
+    assert(prepared.tailOffset == 9);
+    assert(statement.close() == 0);
+    release statement;
     var failedPrepare = sqlite3_prepare_v3(database, "SELECT FROM", 11, 0U);
     assert(failedPrepare.status != 0 && failedPrepare.value == null);
     var comment = sqlite3_prepare_v3(database, " --comment", 10, 0U);

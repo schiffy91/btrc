@@ -212,6 +212,7 @@ class Renderer implements IRender {
 @realtime int silence(unsigned int frames, float* samples) { samples[0] = 0.0f; return 0; }
 int main() {
     var owner = WidgetCreate(7);
+    if (owner == null) { return 1; }
     var scope = new CallbackScope();
     var receiver = new Renderer();
     var registration = installRender(owner, 1u, receiver, silence, scope);
@@ -310,8 +311,10 @@ int main() {
     unitReset(0);
     AudioComponentDescription description = {kAudioUnitType_Output, kAudioUnitSubType_HALOutput, kAudioUnitManufacturer_Apple, 0u, 0u};
     var result = unitNew(unitFind(null, &description));
-    assert(result.status == 0 && result.value != null);
-    var unit = result.value; release result;
+    assert(result.status == 0);
+    var unit = result.value;
+    if (unit == null) { return 1; }
+    release result;
     UInt32 enabled = 1u;
     assert(unitSet(unit, kAudioOutputUnitProperty_EnableIO, kAudioUnitScope_Input, 1u, &enabled, (UInt32)sizeof(UInt32)) == 0);
     assert(unitInitialize(unit) == 0 && unitRegistrations() == 0);

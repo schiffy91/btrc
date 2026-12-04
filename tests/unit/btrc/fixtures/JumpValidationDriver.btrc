@@ -64,7 +64,7 @@ class JumpRecords implements IValidationRecords {
 		var transport = ValidationJournal();
 		transport.facts.push(ValidationFact(VALIDATION_HOSTED_CALL, declaration));
 		string? transported = self.codec.encode(declaration, transport, foreign);
-		Expect.isTrue(transported != null);
+		if (transported == null) { Expect.isTrue(false); return false; }
 		Vector<string> fields = Strings.split(transported.trim(), "\t");
 		fields.set(0, f"{VALIDATION_JUMP_BODY}");
 		Expect.isTrue(self.codec.decode(Strings.join(fields, "\t") + "\n") == null);
@@ -97,7 +97,7 @@ class JumpValidationFixture {
 			node.name = spelling.valueString.substring(1, spelling.valueString.length - 2);
 			node.nameLine = spelling.line;
 			node.nameCol = spelling.col;
-			node.expr = null;
+			node.expr = (Node)null;
 		}
 		return program;
 	}

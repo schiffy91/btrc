@@ -49,10 +49,10 @@ int main() {
     assert(value == 4);
     assert(negative.value == -5);
 
-    value = null;
-    sum = null;
-    original = null;
-    negative = null;
+    release value;
+    release sum;
+    release original;
+    release negative;
     return 0;
 }
 """

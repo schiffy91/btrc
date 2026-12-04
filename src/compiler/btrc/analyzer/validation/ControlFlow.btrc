@@ -1768,7 +1768,9 @@ class NullableFlow {
 		Node? objectType = self.types.inferType(access.obj, vars);
 		if (objectType == null || !objectType.isNullable) { return; }
 		self.warned.put(access, true);
-		self.state.analyzed.recordWarning("Non-optional access '." + access.field + "' on nullable type '" + objectType.base + "?' — use '?." + access.field + "' or check for null", access);
+		string msg = "Non-optional access '." + access.field + "' on nullable type '" + objectType.base + "?' — use '?." + access.field + "' or check for null";
+		if (self.state.analyzed.warnNullable) { self.state.analyzed.recordWarning(msg, access); }
+		else { TypeValidator.fail(msg, access); }
 	}
 
 	/* A call through a `CFunction<...>?` the facts have not proved non-null
@@ -1795,7 +1797,9 @@ class NullableFlow {
 		if (value == null || targetType == null || targetNullable || !self.nonnullReference(targetType) || self.storeWarned.has(value)) { return; }
 		if (!self.mayBeNull(value, facts, vars)) { return; }
 		self.storeWarned.put(value, true);
-		self.state.analyzed.recordWarning("Possibly-null value stored in non-nullable " + context + " of type '" + targetType.base + "' — check for null first", value);
+		string msg = "Possibly-null value stored in non-nullable " + context + " of type '" + targetType.base + "' — check for null first";
+		if (self.state.analyzed.warnNullable) { self.state.analyzed.recordWarning(msg, value); }
+		else { TypeValidator.fail(msg, value); }
 	}
 
 	/* A source reference that may not hold null: a class, interface or string, not declared nullable. */

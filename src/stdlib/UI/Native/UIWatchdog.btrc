@@ -70,7 +70,7 @@ class UIWatchdog {
 	///
 	/// @param millis positive stall threshold in milliseconds, or 0 to disable
 	/// @param failOnStall when true, exceeding the budget throws a stall error
-	class void setBudgetMillis(double millis, bool failOnStall = false) {
+	class @nothrow @noalloc void setBudgetMillis(double millis, bool failOnStall = false) {
 		UIWatchdog._initialized = true;
 		if (!Math.isFinite(millis) || millis <= 0.0) {
 			UIWatchdog._budgetNanos = 0LL;
@@ -117,14 +117,14 @@ class UIWatchdog {
 	}
 
 	/// Marks the end of an intentional blocking scope opened by `enterBlocking`.
-	class void leaveBlocking() {
+	class @nothrow @noalloc void leaveBlocking() {
 		if (UIWatchdog._allowBlockingDepth > 0) {
 			UIWatchdog._allowBlockingDepth = UIWatchdog._allowBlockingDepth - 1;
 		}
 	}
 
 	/// Returns the current nesting depth of intentional blocking scopes.
-	class int allowBlockingDepth() { return UIWatchdog._allowBlockingDepth; }
+	class @nothrow @noalloc int allowBlockingDepth() { return UIWatchdog._allowBlockingDepth; }
 
 	/// Dynamic blocking guard callback registered with `BlockingGuard`.
 	///
@@ -168,7 +168,7 @@ class UIWatchdog {
 	}
 
 	/// Decrements UI dispatch depth after a callback exits via an exception without masking it.
-	class void abort() {
+	class @nothrow @noalloc void abort() {
 		if (UIWatchdog._dispatchDepth > 0) {
 			UIWatchdog._dispatchDepth = UIWatchdog._dispatchDepth - 1;
 		}
@@ -209,22 +209,22 @@ class UIWatchdog {
 	}
 
 	/// Returns the current nested UI callback dispatch depth.
-	class int dispatchDepth() { return UIWatchdog._dispatchDepth; }
+	class @nothrow @noalloc int dispatchDepth() { return UIWatchdog._dispatchDepth; }
 
 	/// Returns the number of callbacks that exceeded the configured budget since the last reset.
-	class int stallCount() { return UIWatchdog._stallCount; }
+	class @nothrow @noalloc int stallCount() { return UIWatchdog._stallCount; }
 
 	/// Returns the number of forbidden blocking calls caught since the last reset.
-	class int blockingViolationCount() { return UIWatchdog._blockingViolationCount; }
+	class @nothrow @noalloc int blockingViolationCount() { return UIWatchdog._blockingViolationCount; }
 
 	/// Returns the longest observed callback duration in milliseconds since the last reset.
-	class double maxStallMillis() { return (double)UIWatchdog._maxElapsedNanos / 1000000.0; }
+	class @nothrow @noalloc double maxStallMillis() { return (double)UIWatchdog._maxElapsedNanos / 1000000.0; }
 
 	/// Returns the label of the most recent callback that exceeded the budget, or empty string.
-	class string lastStallLabel() { return UIWatchdog._lastStallLabel; }
+	class @nothrow @noalloc string lastStallLabel() { return UIWatchdog._lastStallLabel; }
 
 	/// Clears recorded stall counts, blocking violation counts, maximum duration, and last stall label.
-	class void resetMetrics() {
+	class @nothrow @noalloc void resetMetrics() {
 		UIWatchdog._stallCount = 0;
 		UIWatchdog._blockingViolationCount = 0;
 		UIWatchdog._maxElapsedNanos = 0LL;

@@ -48,17 +48,20 @@ class ScheduledNativeWork implements IApplicationWork {
 	public void run() {
 		Expect.isTrue(NSThread.isMainThread() && (unsigned long long)MacOSRunLoopSignal.now() >= self.expected);
 		Expect.isTrue(self.owner.turns > self.previousTurn); self.previousTurn = self.owner.turns; self.calls++;
-		Expect.isTrue(self.registration.cancel() == CALLBACK_CANCELLATION_PENDING);
+		var registration = self.registration;
+		if (registration == null) { throw "missing registration"; }
+		Expect.isTrue(registration.cancel() == CALLBACK_CANCELLATION_PENDING);
 		if (self.calls < 3) { self.submit(self.calls == 1 ? 0.0 : 0.02); }
 	}
 }
 int main() {
 	var mode = CFStringCreateWithCString(null, "BTRC.UI2.SchedulerCommonMode", kCFStringEncodingUTF8);
+	if (mode == null) { throw "missing CFString mode"; }
 	CFRunLoopAddCommonMode(CFRunLoopGetMain(), mode);
 	var signal = MacOSRunLoopSignal(); var owner = SchedulerTurn(signal); var scope = CallbackScope();
 	signal.subscribe(owner, scope); var work = ScheduledNativeWork(owner); work.submit(0.04);
 	while (work.calls < 3) { CFRunLoopRunInMode(mode, 2.0, (Boolean)1); }
-	Expect.isTrue(work.registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && owner.queue.pendingCount() == 0);
+	Expect.isTrue(work.registration != null && work.registration.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE && owner.queue.pendingCount() == 0);
 	Expect.isTrue(owner.queue.close() == CALLBACK_CANCELLATION_COMPLETE && scope.cancel() == CALLBACK_CANCELLATION_COMPLETE && signal.close());
 	print("PASS: UI2 macOS scheduled work uses common-mode deadlines and later turns"); return 0;
 }

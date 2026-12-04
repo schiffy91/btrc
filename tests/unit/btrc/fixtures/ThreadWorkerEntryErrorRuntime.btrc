@@ -33,7 +33,7 @@ class EntryCapture {
 
 class EntryDrainNode {
 	public int id;
-	public EntryDrainNode next;
+	public EntryDrainNode? next;
 
 	public EntryDrainNode(int id) {
 		self.id = id;

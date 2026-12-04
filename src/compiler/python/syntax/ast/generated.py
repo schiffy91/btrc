@@ -42,6 +42,8 @@ class ClassDecl:
     parent: Optional[str] = None
     interfaces: list[str] = _dc_field(default_factory=list)
     is_abstract: bool = False
+    must_close: bool = False
+    must_close_methods: str = ""
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
     line: int = _dc_field(default=0, compare=False)
@@ -74,6 +76,9 @@ class FunctionDecl:
     is_ui: bool = False
     ui_blocking: bool = False
     ui_effect: str = ""
+    is_nothrow: bool = False
+    is_noalloc: bool = False
+    is_alloc_arena: bool = False
     keep_return: bool = False
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
@@ -234,6 +239,9 @@ class MethodDecl:
     is_ui: bool = False
     ui_blocking: bool = False
     ui_effect: str = ""
+    is_nothrow: bool = False
+    is_noalloc: bool = False
+    is_alloc_arena: bool = False
     is_abstract: bool = False
     is_override: bool = False
     keep_return: bool = False

@@ -63,7 +63,7 @@ void verify(bool inlineCall, bool cancel) {
     int before = delivered;
     int freed = destroyed;
     var scope = CallbackScope();
-    var receiver = Receiver();
+    Receiver? receiver = Receiver();
     var request = inlineCall ? FinishNow(7, receiver, scope) : FinishLater(7, receiver, scope);
     receiver = null;
     if (!inlineCall) {
@@ -88,7 +88,7 @@ int main() {
     assert(destroyed == freed + 1 && delivered == before);
     assert(abandoned.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE);
     var scope = CallbackScope();
-    var receiver = Receiver();
+    Receiver? receiver = Receiver();
     receiver.scope = scope;
     var request = FinishNow(7, receiver, scope);
     receiver = null;

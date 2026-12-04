@@ -16,8 +16,9 @@ class Box {
 def _nullable_warnings(body: str) -> list[str]:
     program = Parser(Lexer(PRELUDE + body, "<nullable-flow>").tokenize()).parse()
     result = SemanticAnalyzer().analyze(program)
-    assert result.errors == []
-    return [warning for warning in result.warnings if "Non-optional access" in warning]
+    unexpected = [error for error in result.errors if "Non-optional access" not in error]
+    assert unexpected == [], unexpected
+    return [error for error in result.errors if "Non-optional access" in error]
 
 
 def test_short_circuit_guards_refine_only_the_reachable_rhs():
@@ -559,8 +560,9 @@ def test_code_after_a_call_that_never_returns_is_unreachable():
 def _store_warnings(body: str) -> list[str]:
     program = Parser(Lexer(PRELUDE + body, "<nullable-flow>").tokenize()).parse()
     result = SemanticAnalyzer().analyze(program)
-    assert result.errors == []
-    return [warning for warning in result.warnings if warning.startswith("Possibly-null value stored")]
+    unexpected = [error for error in result.errors if not error.startswith("Possibly-null value stored")]
+    assert unexpected == [], unexpected
+    return [error for error in result.errors if error.startswith("Possibly-null value stored")]
 
 
 def _store(context: str, type_name: str, line: int, col: int) -> str:

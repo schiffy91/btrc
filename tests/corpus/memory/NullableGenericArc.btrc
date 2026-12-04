@@ -24,8 +24,8 @@ int main() {
 		boxes.push(new Box(7));
 
 		Expect.isTrue(boxes[0] == null);
-		Expect.isTrue(boxes[1] != null);
-		Expect.isTrue(boxes[1].value == 7);
+		Box? second = boxes[1];
+		Expect.isTrue(second != null && second.value == 7);
 		Expect.isTrue(alive == 1);
 	}
 

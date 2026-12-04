@@ -30,8 +30,10 @@ BackgroundJobCompletionKind holdRetryWork(BackgroundJobWork work, BackgroundJobC
 int main() {
 	job_fault_reset();
 	var opened = BackgroundJobExecutor.open(1, 1);
-	Expect.isTrue(opened.kind == BACKGROUND_JOBS_OPENED && opened.executor != null);
-	BackgroundJobExecutor executor = opened.executor;
+	var openedExec = opened.executor;
+	Expect.isTrue(opened.kind == BACKGROUND_JOBS_OPENED && openedExec != null);
+	if (openedExec == null) { return 1; }
+	BackgroundJobExecutor executor = openedExec;
 	/* Hold the sole worker outside the queue mutex, so the retry cannot race
 	 * an unrelated worker-startup lock and return EBUSY nondeterministically. */
 	AtomicBuffer<int> storage = AtomicBuffer(1);

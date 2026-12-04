@@ -2630,22 +2630,23 @@ def test_unique_resource_lifetime_helpers_match_frontends(tmp_path, immutable_bt
         "Holder makeHolder(int value) { return new Holder(value); }\n"
     )
     close = (
-        "assert(holder.value.close() == -37 && alias.close() == -37);"
+        "assert(holder.value != null && holder.value.close() == -37 && alias.close() == -37);"
         if status_release
-        else "holder.value.close(); alias.close();"
+        else "if (holder.value != null) { holder.value.close(); } alias.close();"
     )
     (source / "Local.btrc").write_text(
         "import ./Resource.btrc;\nimport ./Shared.btrc;\n"
         "void sample() {\n"
         " for (int index = 0; index < 3; index++) { var holder = makeHolder(42); var alias = holder.value;\n"
-        "  assert(alias != null && alias.isOpen() && WidgetRead(alias) == 42 && WidgetLive() == 1);\n"
+        "  if (alias == null) { assert(false); return; }\n"
+        "  assert(alias.isOpen() && WidgetRead(alias) == 42 && WidgetLive() == 1);\n"
         f"  {close}\n"
         "  assert(!alias.isOpen() && WidgetLive() == 0 && WidgetDestroyed() == index + 1);\n"
         " }\n"
         " assert(WidgetDestroyed() == 3);\n"
         " { var holder = makeHolder(7); assert(WidgetRead(holder.value) == 7 && WidgetLive() == 1); }\n"
         " assert(WidgetLive() == 0 && WidgetDestroyed() == 4);\n"
-        ' try { var holder = makeHolder(8); assert(holder.value.isOpen()); throw "expected"; }\n'
+        ' try { var holder = makeHolder(8); assert(holder.value != null && holder.value.isOpen()); throw "expected"; }\n'
         ' catch (string error) { assert(error == "expected"); }\n'
         " assert(WidgetLive() == 0 && WidgetDestroyed() == 5);\n"
         " var absent = WidgetCreate(-1); assert(absent == null && WidgetRead(absent) == -1); WidgetCreate(9);\n"
@@ -3468,7 +3469,7 @@ Owner build() {{
 void exercise() {{
  Owner retained = build();
  assert(destroyed == 0);
- assert(retained.edge.tag() == 1);
+ assert(retained.edge != null && retained.edge.tag() == 1);
 }}
 """)
     (source / "Main.btrc").write_text(
@@ -4130,7 +4131,7 @@ def test_native_release_slots_have_no_arc_edges(tmp_path, native_project, immuta
         + ("import Library.Core.Collections.Vector;\n" if storage == "vector" else "")
         + declaration
         + "int main() {\nfor (int index = 0; index < 4; index++) {\n"
-        + "var owner = WidgetCreate(41); assert(owner != null);\n"
+        + "var owner = WidgetCreate(41); assert(owner != null); if (owner == null) { return 1; }\n"
         + operation
         + "\nassert(WidgetLive() == 0 && WidgetDestroyed() == index + 1);\n}\nreturn 0;\n}\n"
     )
@@ -4215,7 +4216,7 @@ def test_default_helpers_use_stabilized_argument_types(tmp_path, immutable_btrcc
         "import ./Shared.btrc;\nint main() {\n"
         " Backend backend = new Backend();\n"
         f" Setup result = {callee}(backend);\n"
-        " assert(result.backend != null); assert(result.backend.number() == 42);\n"
+        " assert(result.backend != null && result.backend.number() == 42);\n"
         ' assert(result.message == "ok"); print("PASS"); return 0; }\n'
     )
     generated = _compile_and_run_module_frontends(source, tmp_path, immutable_btrcc, "PASS\n")
@@ -4819,6 +4820,7 @@ class Renderer implements IRender {
 int main() {
     assert(extraValue() == 14);
     var owner = WidgetCreate(7);
+    if (owner == null) { return 1; }
     var scope = new CallbackScope();
     var receiver = new Renderer();
     var registration = installRender(owner, 1u, receiver, silence, scope);

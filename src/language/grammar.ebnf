@@ -129,6 +129,10 @@
     realtime      -- requires a transitively realtime-safe function body
     ui            -- enforces non-blocking UI-thread execution; @ui(blocking) waives enforcement
     blocking      -- declares a blocking UI effect category on a function or method
+    nothrow       -- requires a transitively non-throwing function or method body
+    noalloc       -- forbids heap allocations, ARC objects, strings, and collections transitively
+    alloc         -- @alloc(arena) allows arena/pool allocation while forbidding arbitrary heap allocation
+    must_close    -- marks a resource class whose owned locals must be closed, returned, or stored on all paths
     position      -- struct field: clip-space position out of a vertex stage,
                   --   pixel-centre coordinate into a pixel stage
     flat          -- struct field: passed to the pixel stage without interpolation
@@ -273,13 +277,26 @@
                      "@blocking(category)" tags a callable with one of blocking_io,
                      gpu_wait, thread_wait, heavy_compute or process_spawn. *) ;
 
+  effect_annotation = "@nothrow"
+                    | "@noalloc"
+                    | "@alloc" "(" "arena" ")"
+                      (* "@nothrow" rejects any reachable throw leaving the callable.
+                         "@noalloc" forbids heap/ARC/string/collection allocation transitively.
+                         "@alloc(arena)" permits Arena/BufferPool allocation while forbidding
+                         arbitrary heap allocation. *) ;
+
+  must_close_annotation = "@must_close" [ "(" ident_list ")" ]
+                          (* Marks a class as a linear resource handle whose owned locals must be
+                             closed, returned, or stored in a field on all control-flow paths. *) ;
+
   member_body = [ "abstract" ] [ "override" ] [ gpu_annotation ] [ "@realtime" ]
-                [ ui_annotation ] [ "keep" ] method_or_field_or_property
+                [ ui_annotation ] { effect_annotation } [ "keep" ] method_or_field_or_property
                 (* Modifier order is fixed as shown. "abstract" is only
                    accepted inside an abstract class. "override" applies only
                    to non-constructor methods and requires a compatible method
                    inherited from a parent class; dispatch remains static.
-                   @gpu cannot be combined with @realtime, @ui or @blocking.
+                   @gpu cannot be combined with @realtime, @ui, @blocking,
+                   @nothrow, @noalloc or @alloc.
                    "keep" marks the return value as keep-retained. *) ;
 
   method_or_field_or_property

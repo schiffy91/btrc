@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
 	Expect.isTrue(inheritedDataRejected);
 	string? missing = null;
 	Vector<string> nullArguments = [];
-	nullArguments.push(missing);
+	nullArguments.push((string)missing);
 	bool nullArgumentRejected = false;
 	try {
 		ChildProcess.run("/bin/true", nullArguments);
@@ -48,7 +48,7 @@ int main(int argc, char** argv) {
 	}
 	Expect.isTrue(nullArgumentRejected);
 	Vector<string> nullEnvironment = [];
-	nullEnvironment.push(missing);
+	nullEnvironment.push((string)missing);
 	bool nullEnvironmentRejected = false;
 	try {
 		ChildProcess.run("/bin/true", emptyArguments, environment=nullEnvironment);

@@ -439,7 +439,11 @@ def test_native_record_input_object_survives_reentrant_mutation(
         '[[native.frameworks]]\nname = "Foundation"\n',
         encoding="utf-8",
     )
-    clear = "self.input.child.object = null; self.input.child = null;" if nested else "self.input.object = null;"
+    clear = (
+        "if (self.input.child != null) { self.input.child.object = null; } self.input.child = null;"
+        if nested
+        else "self.input.object = null;"
+    )
     initialize = (
         "{ var child = ChildInput(); child.object = TrackedObject.make(); input.child = child; }"
         if nested

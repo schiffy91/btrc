@@ -108,7 +108,7 @@ SCOPE_SHADOW_SOURCES = (
                 }
             }
 
-            Item select(Items items) {
+            Item? select(Items items) {
                 for Item in items {
                     return Item;
                 }
@@ -117,8 +117,8 @@ SCOPE_SHADOW_SOURCES = (
 
             int main() {
                 Items items = new Items();
-                Item result = select(items);
-                bool valid = itemsAlive == 1 && result.value == 42;
+                Item? result = select(items);
+                bool valid = itemsAlive == 1 && result != null && result.value == 42;
                 if (!valid) {
                     delete items;
                     return 1;
@@ -312,7 +312,7 @@ LEXICAL_IDENTITY_SOURCES = (
                 public void __del__() { resourcesAlive--; }
             }
 
-            Resource select() {
+            Resource? select() {
                 Resource value = new Resource(1);
                 try {
                     Resource value = new Resource(2);
@@ -324,8 +324,8 @@ LEXICAL_IDENTITY_SOURCES = (
             }
 
             int main() {
-                Resource result = select();
-                bool valid = resourcesAlive == 1 && result.id == 2;
+                Resource? result = select();
+                bool valid = resourcesAlive == 1 && result != null && result.id == 2;
                 delete result;
                 return valid && resourcesAlive == 0 ? 0 : 1;
             }
@@ -347,7 +347,7 @@ LEXICAL_IDENTITY_SOURCES = (
             }
 
             class Box<T> {
-                public Resource select() {
+                public Resource? select() {
                     Resource value = new Resource(1);
                     try {
                         Resource value = new Resource(2);
@@ -383,8 +383,8 @@ LEXICAL_IDENTITY_SOURCES = (
 
             int main() {
                 Box<int> box = new Box<int>();
-                Resource result = box.select();
-                bool valid = resourcesAlive == 1 && result.id == 2;
+                Resource? result = box.select();
+                bool valid = resourcesAlive == 1 && result != null && result.id == 2;
                 delete result;
                 valid = valid && resourcesAlive == 0;
                 valid = valid && box.destroyInnerThenReturn();

@@ -18,11 +18,21 @@ import Library.UI.Native.MacOS.AppKitText;
 
 int closeAttempts = 0;
 
+OwnedViewProbe makeOwnedViewProbe() {
+	var probe = OwnedViewProbe.new();
+	if (probe == null) { throw "Cannot allocate OwnedViewProbe"; }
+	return probe;
+}
+
 class FailingLayout implements IMacOSContainerLayout {
 	private NSView _view;
 	public int forgets = 0;
 
-	public FailingLayout() { self._view = NSView.new(); }
+	public FailingLayout() {
+		var view = NSView.new();
+		if (view == null) { throw "Cannot allocate NSView"; }
+		self._view = view;
+	}
 
 	public NSView nativeView() { return self._view; }
 
@@ -40,7 +50,7 @@ class FailingLayout implements IMacOSContainerLayout {
 void verifyLayoutRollback() {
 	var layout = FailingLayout();
 	var container = MacOSContainer(layout);
-	var child = MacOSView(OwnedViewProbe.new());
+	var child = MacOSView(makeOwnedViewProbe());
 	for (int index = 0; index < 2; index++) {
 		bool original = index == 0;
 		child.nativeView().setTranslatesAutoresizingMaskIntoConstraints(original);
@@ -68,7 +78,7 @@ class FailingView implements IMacOSView {
 	private bool _closing = false;
 
 	public FailingView(IContainer? observer = null, bool failClose = true) {
-		self._view = MacOSView(OwnedViewProbe.new());
+		self._view = MacOSView(makeOwnedViewProbe());
 		self._observer = observer;
 		self._failClose = failClose;
 	}
@@ -171,7 +181,7 @@ class FailingView implements IMacOSView {
 void verifyPendingSubtree() {
 	var window = MacOSWindow("Pending subtree", 480.0, 240.0);
 	var root = MacOSContainer();
-	var immediate = MacOSView(OwnedViewProbe.new());
+	var immediate = MacOSView(makeOwnedViewProbe());
 	var pending = FailingView(null, false);
 	pending.remainingPolls = 3;
 	root.attach(immediate);
@@ -253,7 +263,7 @@ void verifyPendingWindow(bool nativeClose) {
 	var pending = FailingView(null, false);
 	pending.remainingPolls = 10;
 	first.attachRoot(pending);
-	second.attachRoot(MacOSView(OwnedViewProbe.new()));
+	second.attachRoot(MacOSView(makeOwnedViewProbe()));
 	first.show(); second.show();
 	app.post(ObservePendingWindow(app, first, second, nativeClose));
 	app.run();
@@ -312,7 +322,7 @@ void verifyWindowRoots() {
 	IWindow first = firstOwner;
 	IWindow second = MacOSWindow("Second", 640.0, 360.0);
 	var root = MacOSContainer();
-	var child = MacOSView(OwnedViewProbe.new());
+	var child = MacOSView(makeOwnedViewProbe());
 	root.attach(child);
 	root.nativeView().setAutoresizingMask(NSViewWidthSizable);
 	Expect.isTrue(first.isOpen() && first.root() == null && first.detachRoot() == null);
@@ -360,7 +370,7 @@ void verifyWindowRoots() {
 
 void verifyWindowRollback() {
 	IWindow window = MacOSWindow("Root rollback", 480.0, 240.0);
-	var root = MacOSView(OwnedViewProbe.new());
+	var root = MacOSView(makeOwnedViewProbe());
 	var initial = root.nativeView().frame();
 	initial.origin.x = 11.0;
 	initial.origin.y = 17.0;
@@ -462,7 +472,7 @@ class ObserveNativeClose implements IApplicationWork {
 		Expect.isTrue(!self._root.isOpen() && !self._child.isOpen());
 		Expect.isTrue(OwnedViewProbe.liveCount() == 0L && self._second.isOpen());
 		var root = MacOSContainer();
-		var child = MacOSView(OwnedViewProbe.new());
+		var child = MacOSView(makeOwnedViewProbe());
 		root.attach(child);
 		self._second.attachRoot(root);
 		self.secondRoot = root;
@@ -475,7 +485,7 @@ void verifyApplicationWindows(MacOSApplication app) {
 	IWindow first = app.createWindow("Native close delivery", 480.0, 240.0);
 	IWindow second = app.createWindow("Application shutdown", 480.0, 240.0);
 	var root = MacOSContainer();
-	var child = MacOSView(OwnedViewProbe.new());
+	var child = MacOSView(makeOwnedViewProbe());
 	root.attach(child);
 	first.attachRoot(root);
 	first.show();
@@ -504,11 +514,11 @@ void verifyResizeKeepsTopLayout() {
 	var nested = MacOSContainer();
 	root.attach(nested);
 	nested.arrange(40.0, 30.0, 200.0, 120.0);
-	var child = MacOSView(OwnedViewProbe.new());
+	var child = MacOSView(makeOwnedViewProbe());
 	unsigned long mask = child.nativeView().autoresizingMask();
 	root.attach(child);
 	child.arrange(10.0, 20.0, 100.0, 30.0);
-	var leaf = MacOSView(OwnedViewProbe.new());
+	var leaf = MacOSView(makeOwnedViewProbe());
 	nested.attach(leaf);
 	leaf.arrange(6.0, 8.0, 50.0, 24.0);
 	Expect.isTrue(!root.nativeView().isFlipped() && !nested.nativeView().isFlipped());
@@ -536,7 +546,7 @@ void verifyResizeKeepsTopLayout() {
 void verifyApplicationCloseFailure() {
 	var app = MacOSApplication();
 	IWindow healthy = app.createWindow("Healthy sibling", 480.0, 240.0);
-	var healthyRoot = MacOSView(OwnedViewProbe.new());
+	var healthyRoot = MacOSView(makeOwnedViewProbe());
 	healthy.attachRoot(healthyRoot);
 	IWindow failing = app.createWindow("Failing sibling", 480.0, 240.0);
 	failing.attachRoot(FailingView());
@@ -570,7 +580,7 @@ int verifyContainers() {
 	var buttonOwner = MacOSButton("Library", actions);
 	IButton button = buttonOwner;
 	ITextField field = MacOSTextField("Search library");
-	var observed = MacOSView(OwnedViewProbe.new());
+	var observed = MacOSView(makeOwnedViewProbe());
 	Expect.isTrue(OwnedViewProbe.liveCount() == 1L);
 	root.attach(button);
 	nested.attach(field);
@@ -601,7 +611,7 @@ int verifyContainers() {
 	var detached = nested.detach(field);
 	Expect.isTrue(detached == field && detached.isOpen() && nested.childCount() == 1);
 	ITextField? editable = (ITextField?)detached;
-	Expect.isTrue(editable != null);
+	if (editable == null) { throw "Expected detached ITextField"; }
 	editable.setText("Still the same native field");
 	root.attach(detached);
 	Expect.isTrue(root.childCount() == 3 && field.text() == "Still the same native field");
@@ -628,7 +638,7 @@ int verifyContainers() {
 	var escaped = escapedField();
 	Expect.isTrue(!escaped.isOpen());
 	var rollbackOwner = MacOSContainer();
-	var rollbackChild = MacOSView(OwnedViewProbe.new());
+	var rollbackChild = MacOSView(makeOwnedViewProbe());
 	OwnedViewProbe.failNextAttachment();
 	rejected = false;
 	try { rollbackOwner.attach(rollbackChild); } catch (string error) { rejected = true; }
@@ -651,7 +661,7 @@ int verifyContainers() {
 	verifyResizeKeepsTopLayout();
 	verifyWindowRollback();
 	var escapedRoot = MacOSContainer();
-	var escapedChild = MacOSView(OwnedViewProbe.new());
+	var escapedChild = MacOSView(makeOwnedViewProbe());
 	escapedRoot.attach(escapedChild);
 	var nativeWindow = escapedWindow(escapedRoot);
 	Expect.isTrue(!nativeWindow.isVisible() && !escapedRoot.isOpen() && !escapedChild.isOpen());

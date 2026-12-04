@@ -3,7 +3,7 @@
 int linkAlive = 0;
 
 class Link<T> {
-	public Link<T> next;
+	public Link<T>? next;
 
 	public Link() {
 		self.next = null;

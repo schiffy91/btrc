@@ -35,7 +35,7 @@ void clickSlider(ISlider slider) {
 	Expect.isTrue(hit != null && (hit == view || hit.isDescendantOf(view)));
 	var down = NSEvent.mouseEventWithType(NSEventTypeLeftMouseDown, point, 0UL, 0.0, window.windowNumber(), null, 1L, 1L, 1.0f);
 	var up = NSEvent.mouseEventWithType(NSEventTypeLeftMouseUp, point, 0UL, 0.0, window.windowNumber(), null, 2L, 1L, 0.0f);
-	Expect.isTrue(down != null && up != null);
+	if (down == null || up == null) { throw "Cannot synthesize mouse events"; }
 	NSApplication.sharedApplication().postEvent(up, false);
 	// Match native button tests: AppKit routes/tracks the synthetic click,
 	// without assuming WindowServer activation (including on a locked Mac).

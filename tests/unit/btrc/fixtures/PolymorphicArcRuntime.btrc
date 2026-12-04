@@ -30,7 +30,7 @@ class Base {
 
 class Derived extends Base {
 	public Payload payload;
-	public Base peer;
+	public Base? peer;
 
 	public Derived(int id) {
 		self.payload = new Payload(id);

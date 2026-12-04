@@ -61,7 +61,7 @@ class DesignatorRecords implements IValidationRecords {
 				replacement.integerValue = number;
 				probe.facts.push(replacement);
 				string? text = self.codec.encode(declaration, probe, foreign);
-				Expect.isTrue(text != null);
+				if (text == null) { Expect.isTrue(false); continue; }
 				Vector<ValidationFact>? restored = self.codec.decode(text);
 				Expect.isTrue(restored != null && restored.length == 1 && restored.get(0).integerValue == number);
 			}

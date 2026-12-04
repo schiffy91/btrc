@@ -372,7 +372,8 @@ class Application implements IApplicationDelegate {
 		var buttonScope = CallbackScope();
 		var fieldScope = CallbackScope();
 		UIControl button = UIButton.buttonWithType(UIButtonTypeSystem);
-		UIControl field = UITextField.new();
+		UIControl? field = UITextField.new();
+		if (field == null) { exit(4); return; }
 		ICallbackRegistration tap = button.addTarget(Tap(), UIControlEventTouchUpInside, buttonScope);
 		var edit = Edit(fieldScope);
 		ICallbackRegistration typing = field.addTarget(edit, UIControlEventEditingChanged, fieldScope);
@@ -810,8 +811,9 @@ class Interruption implements IInterruptionObserver {
 		if (!NSThread.isMainThread()) { offMain++; }
 		if ((AVAudioSession?)notification.object() != null) { sessions++; }
 		NSDictionary? info = notification.userInfo();
-		if (info != null) {
-			NSNumber? type = (NSNumber?)info.objectForKey(AVAudioSessionInterruptionTypeKey);
+		var typeKey = AVAudioSessionInterruptionTypeKey;
+		if (info != null && typeKey != null) {
+			NSNumber? type = (NSNumber?)info.objectForKey(typeKey);
 			if (type != null) { lastType = type.intValue(); }
 		}
 		self.scope.cancel();
@@ -827,7 +829,8 @@ class Start implements IStartTimer {
 		bool target = false;
 		if (next != null) { target = next.targetForAction(sel_registerName("btrcProbe:"), null) != null; }
 		printf("btrc-responder delegate=%d asked=%d target=%d\\n", (int)(next != null), asked, (int)target);
-		UIView view = UIView.new();
+		UIView? view = UIView.new();
+		if (view == null) { exit(4); return; }
 		UITraitEnvironment? environment = (UITraitEnvironment?)view;
 		UITraitEnvironment? application = (UITraitEnvironment?)self.application;
 		bool traits = false;
@@ -841,9 +844,12 @@ class Start implements IStartTimer {
 		ICallbackRegistration observation = NSNotificationCenter.defaultCenter().addObserverForName(AVAudioSessionInterruptionNotification, AVAudioSession.sharedInstance(), NSOperationQueue.mainQueue(), Interruption(scope), scope);
 		// AVAudioSession posts from a thread of its own; so does this one, which waits for the main queue.
 		var poster = spawn(() => {
-				NSMutableDictionary info = NSMutableDictionary.dictionary();
-				info.setValue(NSNumber.numberWithInt(1), AVAudioSessionInterruptionTypeKey);
-				NSNotificationCenter.defaultCenter().postNotificationName(AVAudioSessionInterruptionNotification, AVAudioSession.sharedInstance(), info);
+				NSMutableDictionary? info = NSMutableDictionary.dictionary();
+				var key = AVAudioSessionInterruptionTypeKey;
+				var name = AVAudioSessionInterruptionNotification;
+				if (info == null || key == null || name == null) { exit(4); return; }
+				info.setValue(NSNumber.numberWithInt(1), key);
+				NSNotificationCenter.defaultCenter().postNotificationName(name, AVAudioSession.sharedInstance(), info);
 			});
 		for (int index = 0; index < 1000 && deliveries == 0; index++) {
 			NSRunLoop.currentRunLoop().runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.01));

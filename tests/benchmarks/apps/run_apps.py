@@ -328,7 +328,7 @@ def measure_real_installed_apps(runs: int) -> dict[str, object]:
         mems = []
         for _ in range(min(runs, 3)):
             with tempfile.TemporaryDirectory(prefix="btrsmith-app-bench-") as tmp:
-                tmp_path = Path(tmp)
+                tmp_path = Path(tmp).resolve()
                 res = _time_command(
                     [str(btrsmith_bin)],
                     env={

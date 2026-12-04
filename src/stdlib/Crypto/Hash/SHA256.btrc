@@ -34,13 +34,13 @@ interface ISHA256Digest {
 	///
 	/// @param text the message; null is the empty message
 	/// @returns the digest as 64 lowercase hexadecimal digits
-	string digest(string text);
+	string digest(string? text);
 
 	/// The SHA-256 of a byte buffer.
 	///
 	/// @param bytes the message; null is the empty message
 	/// @returns the digest as 64 lowercase hexadecimal digits
-	string digestBytes(Bytes bytes);
+	string digestBytes(Bytes? bytes);
 }
 
 /// A hash fed raw byte ranges, for keyed constructions such as HMAC.
@@ -219,7 +219,7 @@ class SHA256State implements IBinaryDigest {
 	/// appends nothing
 	/// @throws "SHA256 is finalized" when `bytes` is not empty and `finish`
 	/// has run
-	public void updateBytes(Bytes bytes) {
+	public void updateBytes(Bytes? bytes) {
 		if (bytes == null) { return; }
 		unsigned char chunk[64];
 		int total = bytes.length;
@@ -272,7 +272,7 @@ class SHA256 {
 	/// @param bytes the next part of the message, borrowed for the call; null
 	/// appends nothing
 	/// @throws "SHA256 is finalized" after `finish`
-	public void appendBytes(Bytes bytes) {
+	public void appendBytes(Bytes? bytes) {
 		if (bytes == null) { self.state.update(null, 0); }
 		else { self.state.updateBytes(bytes); }
 	}
@@ -282,7 +282,7 @@ class SHA256 {
 	/// @param text the next part of the message, borrowed for the call; null
 	/// appends nothing
 	/// @throws "SHA256 is finalized" after `finish`
-	public void appendText(string text) { self.state.update((unsigned char*)text, text == null ? 0 : text.length); }
+	public void appendText(string? text) { self.state.update((unsigned char*)text, text == null ? 0 : text.length); }
 
 	/// Ends the message and returns its digest.
 	///
@@ -301,21 +301,21 @@ class SHA256 {
 	/// @param text the message, borrowed for the call; null is the empty
 	/// message
 	/// @returns the digest as 64 lowercase hexadecimal digits
-	class string digest(string text) { var hash = SHA256(); hash.appendText(text); return hash.finish(); }
+	class string digest(string? text) { var hash = SHA256(); hash.appendText(text); return hash.finish(); }
 
 	/// The SHA-256 of a byte buffer.
 	///
 	/// @param bytes the message, borrowed for the call; null is the empty
 	/// message
 	/// @returns the digest as 64 lowercase hexadecimal digits
-	class string digestBytes(Bytes bytes) { var hash = SHA256(); hash.appendBytes(bytes); return hash.finish(); }
+	class string digestBytes(Bytes? bytes) { var hash = SHA256(); hash.appendBytes(bytes); return hash.finish(); }
 
 	/// The SHA-256 of a byte buffer, as bytes.
 	///
 	/// @param bytes the message, borrowed for the call; null is the empty
 	/// message
 	/// @returns the 32 digest bytes, a new `Bytes` the caller owns
-	class Bytes digestRawBytes(Bytes bytes) {
+	class Bytes digestRawBytes(Bytes? bytes) {
 		var state = SHA256State();
 		state.updateBytes(bytes);
 		return state.finishBytes();

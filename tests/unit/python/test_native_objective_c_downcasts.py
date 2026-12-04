@@ -203,7 +203,9 @@ int main() {
 		assert((match != null) == (index % 3 == 1));
 	}
 	// Foundation: an NSLock is an NSLocking.
-	NSLock lock = NSLock.new();
+	NSLock? lock = NSLock.new();
+	assert(lock != null);
+	if (lock == null) { return 1; }
 	NSLocking? locking = (NSLocking?)lock;
 	assert(locking != null);
 	if (locking != null) {

@@ -49,7 +49,7 @@ void exerciseClassFields(int base) {
 		nullable.store(source);
 	}
 	assert(genericFieldItemsAlive == 1);
-	assert(nullable.stored.id == base + 1);
+	assert(nullable.stored?.id == base + 1);
 	delete nullable;
 	assert(genericFieldItemsAlive == 0);
 }
@@ -71,7 +71,7 @@ void exerciseStringFields(int base) {
 		string source = (base + 1).toString();
 		nullable.store(source);
 	}
-	assert(nullable.stored.toInt() == base + 1);
+	assert(nullable.stored?.toInt() == base + 1);
 	assert((int)__btrc_string_live_count() == baseline + 1);
 	delete nullable;
 	assert((int)__btrc_string_live_count() == baseline);
@@ -91,7 +91,7 @@ void exerciseMutexFields(int base) {
 		Mutex<int> source = Mutex(base + 1);
 		nullable.store(source);
 	}
-	assert(nullable.stored.get() == base + 1);
+	assert(nullable.stored?.get() == base + 1);
 	delete nullable;
 }
 

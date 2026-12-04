@@ -40,11 +40,11 @@ PLACED_SETUP_SOURCES = (
     [
         'int main() { string s = f"{1}"; return s.len(); }',
         *PLACED_SETUP_SOURCES,
-        'int main() { string x = null; string y = x ?? "y"; return y.len(); }',
+        'int main() { string? x = null; string y = x ?? "y"; return y.len(); }',
         "int main() { int n = 1; var t = spawn(() => n); return t.join(); }",
         """
     class Item { public Item() {} }
-    class Holder { public Item item; public Holder() { self.item = null; } }
+    class Holder { public Item? item; public Holder() { self.item = null; } }
     int main() { Holder h = new Holder(); h.item = new Item(); return 0; }
     """,
     ],

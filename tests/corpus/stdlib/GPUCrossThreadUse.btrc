@@ -50,6 +50,7 @@ int main() {
 		});
 	var fence = submitter.join();
 	print(f"fence from a worker waited on main: {fence.wait() == GPU_FENCE_SIGNALED}");
+	fence.close();
 
 	Thread<GPUDevice> opener = spawn(() => { return GPUDevice.open(); });
 	var second = opener.join();

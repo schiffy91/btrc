@@ -266,6 +266,8 @@ class BtrccCommandLine {
 				options.stdlibStrict = true;
 			} else if (option == "--report-ui-escapes") {
 				options.reportUiEscapes = true;
+			} else if (option == "--warn-nullable") {
+				options.warnNullable = true;
 			} else if (option == "--no-dce") {
 				options.runDce = false;
 			} else if (option == "--stdlib-dir") {

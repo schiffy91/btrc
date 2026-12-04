@@ -34,8 +34,7 @@ int main(int argc, char** argv) {
 	if (mode == 2) {
 		Vector<string>? result = picker.chooseFile(FilePickerRequest.openFiles("Choose disks", "/tmp", diskFilters));
 		assert(filePickerCalls() == 1);
-		assert(result != null && result.length == 2);
-		assert(result.get(0) == "/tmp/one.raw" && result.get(1) == "/tmp/two.qcow2");
+		assert(result != null && result.length == 2 && result.get(0) == "/tmp/one.raw" && result.get(1) == "/tmp/two.qcow2");
 	} else if (mode == 3) {
 		Vector<string>? result = picker.chooseFile(FilePickerRequest.openDirectory("Choose folder", "/tmp", true));
 		assert(filePickerCalls() == 1);
@@ -43,13 +42,11 @@ int main(int argc, char** argv) {
 	} else if (mode == 4) {
 		Vector<string>? result = picker.chooseFile(FilePickerRequest.openDirectories("Choose folders", "/tmp", true));
 		assert(filePickerCalls() == 1);
-		assert(result != null && result.length == 2);
-		assert(result.get(0) == "/tmp/dir-a" && result.get(1) == "/tmp/dir-b");
+		assert(result != null && result.length == 2 && result.get(0) == "/tmp/dir-a" && result.get(1) == "/tmp/dir-b");
 	} else if (mode == 5) {
 		Vector<string>? result = picker.chooseFile(FilePickerRequest.openFilesAndDirectories("Choose items", "/tmp", qcowFilter, true));
 		assert(filePickerCalls() == 1);
-		assert(result != null && result.length == 2);
-		assert(result.get(0) == "/tmp/disk.raw" && result.get(1) == "/tmp/shared");
+		assert(result != null && result.length == 2 && result.get(0) == "/tmp/disk.raw" && result.get(1) == "/tmp/shared");
 	} else if (mode == 6) {
 		Vector<string>? result = picker.chooseFile(FilePickerRequest.saveFile("Save image", "snapshot.qcow2", "/tmp", qcowFilter, true));
 		assert(filePickerCalls() == 1);

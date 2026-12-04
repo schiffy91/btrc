@@ -12,7 +12,7 @@ int main() {
 	assert(semantic == letters);
 	assert(letters == semantic);
 
-	string missing = null;
+	string? missing = null;
 	string fallback = missing ?? raw;
 	assert(fallback == semantic);
 	return 0;

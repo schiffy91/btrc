@@ -295,18 +295,26 @@ class CancellationHolder {
 }
 
 class CancellationGlobals {
-    class CancellationHolder holder = null;
+    class CancellationHolder? holder = null;
 }
 
 bool cancelFromUnregister(void* raw) {
-    assert(CancellationGlobals.holder.registration.cancel() == CALLBACK_CANCELLATION_PENDING);
-    assert(CancellationGlobals.holder.registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
+    var holder = CancellationGlobals.holder;
+    assert(holder != null);
+    if (holder != null) {
+        assert(holder.registration.cancel() == CALLBACK_CANCELLATION_PENDING);
+        assert(holder.registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
+    }
     return fake_unregister(raw);
 }
 
 void cancelFromDestroy(void* raw) {
-    assert(CancellationGlobals.holder.registration.cancel() == CALLBACK_CANCELLATION_PENDING);
-    assert(CancellationGlobals.holder.registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
+    var holder = CancellationGlobals.holder;
+    assert(holder != null);
+    if (holder != null) {
+        assert(holder.registration.cancel() == CALLBACK_CANCELLATION_PENDING);
+        assert(holder.registration.pollCompletion() == CALLBACK_CANCELLATION_PENDING);
+    }
     destroyContext(raw);
 }
 
@@ -723,7 +731,7 @@ class FailureRegistrationHolder {
 }
 
 class FailureGlobals {
-    class FailureRegistrationHolder holder = null;
+    class FailureRegistrationHolder? holder = null;
 }
 Atomic<uint> barrierEstablished;
 Atomic<uint> destroyStarted;
@@ -747,7 +755,8 @@ void normalDestroy(void* raw) {
 
 void reenteringDestroy(void* raw) {
     (void*)raw;
-    FailureGlobals.holder.registration.close();
+    var holder = FailureGlobals.holder;
+    if (holder != null) { holder.registration.close(); }
 }
 
 void throwingDestroy(void* raw) {
@@ -785,7 +794,8 @@ bool unregisterSuccess(void* unused) {
 
 bool reenteringUnregister(void* unused) {
     (void*)unused;
-    FailureGlobals.holder.registration.close();
+    var holder = FailureGlobals.holder;
+    if (holder != null) { holder.registration.close(); }
     return true;
 }
 
@@ -1052,12 +1062,12 @@ class Context implements ICallbackContext {
 	public CallbackState? registration;
 	public bool unregister() {
 		unregistered++;
-		assert(self.registration.cancel() == CALLBACK_CANCELLATION_PENDING);
+		assert(self.registration?.cancel() == CALLBACK_CANCELLATION_PENDING);
 		return true;
 	}
 	public bool close() {
 		closed++;
-		assert(self.registration.cancel() == CALLBACK_CANCELLATION_PENDING);
+		assert(self.registration?.cancel() == CALLBACK_CANCELLATION_PENDING);
 		self.receiver = null;
 		self.registration = null;
 		return true;
@@ -1439,7 +1449,7 @@ class TerminalContext implements ICallbackContext {
 void terminalContext(bool published) {
 	int before = destroyed;
 	var scope = CallbackScope();
-	var context = TerminalContext();
+	TerminalContext? context = TerminalContext();
 	var state = scope.create(context);
 	context.registration = state;
 	context = null;
@@ -2195,10 +2205,11 @@ def test_realtime_invoke_cannot_change_registration_lifecycle(
             }
         }
         class CallbackGlobals {
-            class CurrentRegistration current = null;
+            class CurrentRegistration? current = null;
         }
         @realtime static void closesRegistration(void* raw) {
-            CallbackGlobals.current.registration.close();
+            var current = CallbackGlobals.current;
+            if (current != null) { current.registration.close(); }
         }
         void destroy(void* raw) {}
         bool activate(CFunction<void, void*> callback, void* raw,

@@ -279,6 +279,8 @@ def test_macos_tls_client_stream_loopback_and_zero_framework_leakage(tmp_path: P
             "ec",
             "-pkeyopt",
             "ec_paramgen_curve:prime256v1",
+            "-pkeyopt",
+            "ec_param_enc:named_curve",
             "-nodes",
             "-days",
             "1",
@@ -305,6 +307,8 @@ def test_macos_tls_client_stream_loopback_and_zero_framework_leakage(tmp_path: P
             "ec",
             "-pkeyopt",
             "ec_paramgen_curve:prime256v1",
+            "-pkeyopt",
+            "ec_param_enc:named_curve",
             "-nodes",
             "-subj",
             "/CN=localhost",
@@ -322,6 +326,7 @@ def test_macos_tls_client_stream_loopback_and_zero_framework_leakage(tmp_path: P
             openssl,
             "x509",
             "-req",
+            "-sha256",
             "-in",
             str(srv_csr),
             "-CA",
@@ -748,7 +753,7 @@ int main() {
 import Library.System.Process.ChildProcess;
 import Library.System.Process.PipeProcess;
 int main() {
-	string found = ChildProcess.findExecutable("cmd");
+	string? found = ChildProcess.findExecutable("cmd");
 	if (found == "__never__") {
 		PipeProcess p = PipeProcess("cmd", ["/c", "echo", "hi"]);
 		p.close();
