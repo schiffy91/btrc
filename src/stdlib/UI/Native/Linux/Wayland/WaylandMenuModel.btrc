@@ -1,0 +1,97 @@
+//! Pure-BTRC Wayland menu popup geometry, row navigation, and hit-testing model.
+
+import Library.Core.Collections.Vector;
+
+/// Pure-BTRC popup menu level state machine matching `Menus.c`.
+class WaylandMenuModel {
+	/// Menu bar height in logical pixels.
+	class int barHeight() { return 28; }
+
+	/// Menu row height in logical pixels.
+	class int rowHeight() { return 26; }
+
+	/// Top and bottom menu margin in logical pixels.
+	class int margin() { return 4; }
+
+	private Vector<bool> rowSelectable = [];
+	private int firstRow = 0;
+	private int visibleRows = 1;
+	private int selectedRow = -1;
+	private int popupWidth = 96;
+	private int popupHeight = 34;
+
+	/// Creates a menu level model from per-row selectability and window bounds.
+	public WaylandMenuModel(Vector<bool> selectable, int windowWidth, int windowHeight, double measuredWidth) {
+		for (int i = 0; i < selectable.length; i++) { self.rowSelectable.push(selectable.get(i)); }
+		int minWidth = windowWidth > 64 ? windowWidth : 64;
+		int ceilWidth = (int)measuredWidth;
+		if ((double)ceilWidth < measuredWidth) { ceilWidth++; }
+		int clampedWidth = ceilWidth < 96 ? 96 : ceilWidth;
+		self.popupWidth = clampedWidth < minWidth ? clampedWidth : minWidth;
+		int fitRows = (windowHeight - 2 * WaylandMenuModel.margin()) / WaylandMenuModel.rowHeight();
+		if (fitRows < 1) { fitRows = 1; }
+		self.visibleRows = selectable.length < fitRows ? selectable.length : fitRows;
+		if (self.visibleRows < 1) { self.visibleRows = 1; }
+		self.popupHeight = 2 * WaylandMenuModel.margin() + WaylandMenuModel.rowHeight() * self.visibleRows;
+	}
+
+	/// Returns the computed logical popup width.
+	public int width() { return self.popupWidth; }
+
+	/// Returns the computed logical popup height.
+	public int height() { return self.popupHeight; }
+
+	/// Returns the number of visible rows in the scroll viewport.
+	public int visible() { return self.visibleRows; }
+
+	/// Returns the first visible row index.
+	public int first() { return self.firstRow; }
+
+	/// Returns the currently selected row index, or `-1` if none.
+	public int selected() { return self.selectedRow; }
+
+	/// Returns true when row `index` is in range and selectable (enabled and not a separator).
+	public bool isSelectable(int index) {
+		if (index < 0 || index >= self.rowSelectable.length) { return false; }
+		return self.rowSelectable.get(index);
+	}
+
+	/// Selects `row` and adjusts the scroll viewport so it stays visible.
+	public bool selectRow(int row) {
+		if (self.selectedRow == row) { return false; }
+		self.selectedRow = row;
+		if (row >= 0 && row < self.firstRow) { self.firstRow = row; }
+		if (row >= self.firstRow + self.visibleRows) { self.firstRow = row - self.visibleRows + 1; }
+		return true;
+	}
+
+	/// Steps selection forward (`direction > 0`) or backward (`direction < 0`), skipping non-selectable rows.
+	public int step(int direction) {
+		int count = self.rowSelectable.length;
+		if (count <= 0) { return self.selectedRow; }
+		int row = self.selectedRow;
+		if (row < 0 && direction < 0) { row = 0; }
+		for (int i = 0; i < count; i++) {
+			row = (row + direction + count) % count;
+			if (self.isSelectable(row)) {
+				self.selectRow(row);
+				return row;
+			}
+		}
+		return self.selectedRow;
+	}
+
+	/// Maps a popup-local logical Y coordinate to a row index, or `-1` outside the row area.
+	public int rowAtY(double y) {
+		int m = WaylandMenuModel.margin();
+		int rh = WaylandMenuModel.rowHeight();
+		if (y < (double)m) { return -1; }
+		int offset = (int)((y - (double)m) / (double)rh);
+		if (offset < 0 || offset >= self.visibleRows) { return -1; }
+		int row = self.firstRow + offset;
+		return row >= 0 && row < self.rowSelectable.length ? row : -1;
+	}
+
+	/// Computes the logical Y anchor for opening a nested submenu from `row`.
+	public int submenuAnchorY(int row) { return WaylandMenuModel.margin() + (row - self.firstRow) * WaylandMenuModel.rowHeight(); }
+}

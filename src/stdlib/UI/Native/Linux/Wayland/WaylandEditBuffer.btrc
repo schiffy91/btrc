@@ -1,0 +1,296 @@
+//! Pure-BTRC grapheme-aware text edit buffer for Linux Wayland controls.
+//!
+//! Replaces the pure state-machine logic of `EditBuffer.c` with type-safe,
+//! bounds-checked BTRC built directly on `Library.Core.Text.Grapheme`.
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Text.Grapheme;
+
+/// Snapshot of a Wayland text-input-v3 surrounding-text window (<= 4000 UTF-8 bytes).
+class WaylandEditContext {
+	/// UTF-8 slice surrounding the active selection, never splitting a scalar.
+	public string text;
+	/// Byte offset of the caret relative to `text`.
+	public int cursor;
+	/// Byte offset of the selection anchor relative to `text`.
+	public int anchor;
+
+	/// Creates a surrounding-text window value.
+	public WaylandEditContext(string text, int cursor, int anchor) {
+		self.text = text;
+		self.cursor = cursor;
+		self.anchor = anchor;
+	}
+}
+
+class WaylandEditHistoryEntry {
+	public Bytes raw;
+	public Grapheme clusters;
+	public int anchor;
+	public int caret;
+
+	public WaylandEditHistoryEntry(Bytes raw, Grapheme clusters, int anchor, int caret) {
+		self.raw = raw;
+		self.clusters = clusters;
+		self.anchor = anchor;
+		self.caret = caret;
+	}
+
+	public int estimatedBytes() { return 64 + (self.clusters.length + 1) * 4 + 1 + self.raw.length; }
+}
+
+/// Transactional UTF-8 grapheme text editor with bounded undo/redo history.
+///
+/// Every byte offset names an extended grapheme boundary. Invalid UTF-8 inputs
+/// leave the buffer unchanged and return false.
+class WaylandEditBuffer {
+	private Bytes _raw = Bytes();
+	private Grapheme _clusters = Grapheme.analyze("");
+	private int _anchor = 0;
+	private int _caret = 0;
+	private Vector<WaylandEditHistoryEntry> _undo = [];
+	private Vector<WaylandEditHistoryEntry> _redo = [];
+
+	/// Creates an empty edit buffer positioned at byte offset 0.
+	public WaylandEditBuffer() {}
+
+	/// Returns the current UTF-8 text.
+	public string text() { return self._raw.toString(); }
+
+	/// Returns the current UTF-8 byte length.
+	public int byteLength() { return self._raw.length; }
+
+	/// Returns the number of extended grapheme clusters in the buffer.
+	public int clusterCount() { return self._clusters.length; }
+
+	/// Returns the current selection anchor byte offset.
+	public int anchor() { return self._anchor; }
+
+	/// Returns the current caret byte offset.
+	public int caret() { return self._caret; }
+
+	private int edge(bool right) { return (self._anchor > self._caret) == right ? self._anchor : self._caret; }
+
+	private int adjacent(bool forward) {
+		if (forward) {
+			if (self._caret >= self._raw.length) { return self._raw.length; }
+			return self._clusters.ceil(self._caret + 1);
+		}
+		return self._caret > 0 ? self._clusters.floor(self._caret - 1) : 0;
+	}
+
+	private class bool isUtf8Boundary(Bytes data, int pos) {
+		if (pos <= 0 || pos >= data.length) { return true; }
+		return (data.get(pos) & 0xc0) != 0x80;
+	}
+
+	private class bool validateUtf8(Bytes data) {
+		int n = data.length;
+		int i = 0;
+		while (i < n) {
+			int b0 = data.get(i);
+			if (b0 < 0x80) {
+				i++;
+			} else if (b0 >= 0xc2 && b0 <= 0xdf) {
+				if (i + 1 >= n) { return false; }
+				int b1 = data.get(i + 1);
+				if ((b1 & 0xc0) != 0x80) { return false; }
+				i += 2;
+			} else if (b0 >= 0xe0 && b0 <= 0xef) {
+				if (i + 2 >= n) { return false; }
+				int b1 = data.get(i + 1);
+				int b2 = data.get(i + 2);
+				if ((b1 & 0xc0) != 0x80 || (b2 & 0xc0) != 0x80) { return false; }
+				if (b0 == 0xe0 && b1 < 0xa0) { return false; }
+				if (b0 == 0xed && b1 >= 0xa0) { return false; }
+				i += 3;
+			} else if (b0 >= 0xf0 && b0 <= 0xf4) {
+				if (i + 3 >= n) { return false; }
+				int b1 = data.get(i + 1);
+				int b2 = data.get(i + 2);
+				int b3 = data.get(i + 3);
+				if ((b1 & 0xc0) != 0x80 || (b2 & 0xc0) != 0x80 || (b3 & 0xc0) != 0x80) { return false; }
+				if (b0 == 0xf0 && b1 < 0x90) { return false; }
+				if (b0 == 0xf4 && b1 >= 0x90) { return false; }
+				i += 4;
+			} else {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private class Bytes spliceBytes(Bytes source, int begin, int end, Bytes insert) {
+		int suffix = source.length - end;
+		Bytes out = Bytes();
+		out.reserve(begin + insert.length + suffix);
+		if (begin > 0) { out.appendBytes(source.slice(0, begin)); }
+		if (insert.length > 0) { out.appendBytes(insert); }
+		if (suffix > 0) { out.appendBytes(source.slice(end, source.length)); }
+		return out;
+	}
+
+	private class void trimStack(Vector<WaylandEditHistoryEntry> stack) {
+		int bytes = 0;
+		int keepFrom = 0;
+		int count = 0;
+		for (int i = stack.length - 1; i >= 0; i--) {
+			bytes += stack.get(i).estimatedBytes();
+			count++;
+			if (count > 64 || bytes > 4194304) {
+				keepFrom = i + 1;
+				break;
+			}
+		}
+		if (keepFrom > 0) {
+			Vector<WaylandEditHistoryEntry> trimmed = [];
+			for (int i = keepFrom; i < stack.length; i++) {
+				trimmed.push(stack.get(i));
+			}
+			stack.clear();
+			for (int i = 0; i < trimmed.length; i++) {
+				stack.push(trimmed.get(i));
+			}
+		}
+	}
+
+	private bool applyBytes(int begin, int end, Bytes insert) {
+		if (begin == end && insert.length == 0) { return true; }
+		if (!WaylandEditBuffer.validateUtf8(insert)) { return false; }
+		Bytes nextRaw = WaylandEditBuffer.spliceBytes(self._raw, begin, end, insert);
+		Grapheme nextClusters = Grapheme.analyzeBytes(nextRaw);
+		self._undo.push(WaylandEditHistoryEntry(self._raw, self._clusters, self._anchor, self._caret));
+		self._redo.clear();
+		WaylandEditBuffer.trimStack(self._undo);
+		self._raw = nextRaw;
+		self._clusters = nextClusters;
+		int pos = nextClusters.ceil(begin + insert.length);
+		self._anchor = pos;
+		self._caret = pos;
+		return true;
+	}
+
+	/// Resets the buffer to `raw`, clearing undo and redo stacks on success.
+	public bool resetBytes(Bytes raw) {
+		if (!WaylandEditBuffer.validateUtf8(raw)) { return false; }
+		Grapheme nextClusters = Grapheme.analyzeBytes(raw);
+		self._undo.clear();
+		self._redo.clear();
+		self._raw = raw.slice(0, raw.length);
+		self._clusters = nextClusters;
+		self._anchor = raw.length;
+		self._caret = raw.length;
+		return true;
+	}
+
+	/// Resets the buffer to UTF-8 text `text`, clearing history on success.
+	public bool reset(string text) { return self.resetBytes(Bytes.fromString(text)); }
+
+	/// Moves the selection anchor and caret to the nearest grapheme boundary at or before each offset.
+	public void select(int anchor, int caret) {
+		int a = anchor < 0 ? 0 : anchor;
+		int c = caret < 0 ? 0 : caret;
+		self._anchor = self._clusters.floor(a);
+		self._caret = self._clusters.floor(c);
+	}
+
+	/// Moves the caret one extended grapheme cluster forward or backward, optionally extending selection.
+	public void move(bool forward, bool extend) {
+		if (!extend && self._anchor != self._caret) {
+			self._caret = self.edge(forward);
+		} else {
+			self._caret = self.adjacent(forward);
+		}
+		if (!extend) { self._anchor = self._caret; }
+	}
+
+	/// Returns the currently selected UTF-8 substring.
+	public string selection() {
+		int begin = self.edge(false);
+		int end = self.edge(true);
+		if (begin >= end) { return ""; }
+		return self._raw.slice(begin, end).toString();
+	}
+
+	/// Returns the preview text obtained by inserting `preedit` over the active selection without mutating state.
+	public string draft(string preedit) {
+		Bytes insert = Bytes.fromString(preedit);
+		return WaylandEditBuffer.spliceBytes(self._raw, self.edge(false), self.edge(true), insert).toString();
+	}
+
+	/// Replaces the current selection with `raw` UTF-8 bytes.
+	public bool replaceBytes(Bytes raw) { return self.applyBytes(self.edge(false), self.edge(true), raw); }
+
+	/// Replaces the current selection with UTF-8 `text`.
+	public bool replace(string text) { return self.replaceBytes(Bytes.fromString(text)); }
+
+	/// Replaces `[begin, end)` with `text` when both bounds sit on grapheme boundaries.
+	public bool replaceRange(int begin, int end, string text) {
+		if (begin < 0 || begin > end || end > self._raw.length) { return false; }
+		if (self._clusters.floor(begin) != begin || self._clusters.floor(end) != end) { return false; }
+		return self.applyBytes(begin, end, Bytes.fromString(text));
+	}
+
+	/// Deletes the active selection or one adjacent grapheme cluster.
+	public bool deleteChar(bool forward) {
+		int begin = self.edge(false);
+		int end = self.edge(true);
+		if (begin == end) {
+			if (forward) {
+				end = self.adjacent(true);
+			} else {
+				begin = self.adjacent(false);
+			}
+		}
+		return self.applyBytes(begin, end, Bytes());
+	}
+
+	/// Undoes (`redo == false`) or redoes (`redo == true`) one transactional edit.
+	public bool undo(bool redo) {
+		Vector<WaylandEditHistoryEntry> source = redo ? self._redo : self._undo;
+		Vector<WaylandEditHistoryEntry> target = redo ? self._undo : self._redo;
+		if (source.length == 0) { return false; }
+		WaylandEditHistoryEntry entry = source.pop();
+		target.push(WaylandEditHistoryEntry(self._raw, self._clusters, self._anchor, self._caret));
+		WaylandEditBuffer.trimStack(target);
+		self._raw = entry.raw;
+		self._clusters = entry.clusters;
+		self._anchor = entry.anchor;
+		self._caret = entry.caret;
+		return true;
+	}
+
+	/// Computes the <= 4000-byte UTF-8 surrounding-text window for Wayland text-input-v3, or null if selection exceeds 4000 bytes.
+	public WaylandEditContext? context() {
+		int length = self._raw.length;
+		int begin = self.edge(false);
+		int end = self.edge(true);
+		if (end - begin > 4000) { return null; }
+		int spare = 4000 - (end - begin);
+		int after = length - end < spare / 2 ? length - end : spare / 2;
+		int before = begin < spare - after ? begin : spare - after;
+		begin -= before;
+		end += length - end < spare - before ? length - end : spare - before;
+		while (begin < length && !WaylandEditBuffer.isUtf8Boundary(self._raw, begin)) { begin++; }
+		while (end > begin && !WaylandEditBuffer.isUtf8Boundary(self._raw, end)) { end--; }
+		string slice = self._raw.slice(begin, end).toString();
+		return WaylandEditContext(slice, self._caret - begin, self._anchor - begin);
+	}
+
+	/// Deletes `before` bytes preceding the selection and `after` bytes following it while preserving selection.
+	public bool deleteAround(int before, int after) {
+		int left = self.edge(false);
+		int right = self.edge(true);
+		int length = self._raw.length;
+		if (before < 0 || after < 0 || before > left || after > length - right) { return true; }
+		if (!WaylandEditBuffer.isUtf8Boundary(self._raw, left - before) || !WaylandEditBuffer.isUtf8Boundary(self._raw, right + after)) { return true; }
+		if (before == 0 && after == 0) { return true; }
+		int nextAnchor = self._anchor - before;
+		int nextCaret = self._caret - before;
+		Bytes selected = self._raw.slice(left, right);
+		bool ok = self.applyBytes(left - before, right + after, selected);
+		if (ok) { self.select(nextAnchor, nextCaret); }
+		return ok;
+	}
+}

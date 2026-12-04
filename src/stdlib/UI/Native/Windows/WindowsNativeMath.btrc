@@ -1,0 +1,74 @@
+//! Pure-BTRC helpers for Windows menu text formatting, virtual-key lookup, and HID touch math.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Text.StringBuilder;
+
+/// Pure-BTRC Windows menu and precision-touchpad helper routines.
+class WindowsNativeMath {
+	/// Escapes `&` mnemonics as `&&` and appends `\t<shortcut>` when a shortcut is present.
+	class string formatMenuDisplayText(string title, string shortcut) {
+		StringBuilder sb = StringBuilder();
+		for (int i = 0; i < title.length; i++) {
+			string ch = title.substring(i, 1);
+			if (ch == "&") { sb.append("&&"); }
+			else { sb.append(ch); }
+		}
+		if (!shortcut.isEmpty()) {
+			sb.append("\t");
+			sb.append(shortcut);
+		}
+		return sb.toString();
+	}
+
+	/// Maps a named BTRC menu key string to its Win32 `VK_*` virtual-key code (0 if unknown).
+	class int namedVirtualKey(string key) {
+		if (key == "Escape") { return 0x1b; }
+		if (key == "Enter") { return 0x0d; }
+		if (key == "Space") { return 0x20; }
+		if (key == "Tab") { return 0x09; }
+		if (key == "Backspace") { return 0x08; }
+		if (key == "Delete") { return 0x2e; }
+		if (key == "PageUp") { return 0x21; }
+		if (key == "PageDown") { return 0x22; }
+		if (key == "Home") { return 0x24; }
+		if (key == "End") { return 0x23; }
+		if (key == "Left") { return 0x25; }
+		if (key == "Up") { return 0x26; }
+		if (key == "Right") { return 0x27; }
+		if (key == "Down") { return 0x28; }
+		return 0;
+	}
+
+	/// Returns true when row `index` and every 1-based ancestor in `parents` are enabled.
+	class bool menuRowEnabled(Vector<int> parents, Vector<bool> enabledFlags, int index) {
+		if (index < 0 || index >= parents.length || index >= enabledFlags.length) { return false; }
+		int row = index + 1;
+		int guard = 0;
+		while (row > 0 && row <= parents.length && guard <= parents.length) {
+			if (!enabledFlags.get(row - 1)) { return false; }
+			row = parents.get(row - 1);
+			guard++;
+		}
+		return true;
+	}
+
+	/// Computes Windows HID precision-touchpad physical axis dimension in 96-DPI pixels.
+	class double hidAxisDimension(int physicalMin, int physicalMax, int logicalMin, int logicalMax, unsigned int units, unsigned int unitsExp) {
+		double size = (double)physicalMax - (double)physicalMin;
+		unsigned int unit = units & 0xffu;
+		if (size <= 0.0 || (unit != 0x11u && unit != 0x13u)) {
+			return (double)logicalMax - (double)logicalMin;
+		}
+		int exponent = (int)(unitsExp & 15u);
+		if (exponent >= 8) { exponent -= 16; }
+		while (exponent < 0) {
+			size = size / 10.0;
+			exponent++;
+		}
+		while (exponent > 0) {
+			size = size * 10.0;
+			exponent--;
+		}
+		return size * (unit == 0x13u ? 96.0 : 96.0 / 2.54);
+	}
+}

@@ -1,0 +1,172 @@
+//! Pure-BTRC Wayland wire framing codec (header packing, 32-bit integers, 24.8 fixed-point, padded arrays, and NUL-terminated strings).
+
+import Library.Core.Bytes;
+
+/// Decoded Wayland message header (object ID, opcode, and total byte size).
+class WaylandWireHeader {
+	/// Target Wayland object ID.
+	public unsigned int objectId;
+	/// 16-bit opcode within the object's interface.
+	public unsigned int opcode;
+	/// Total message size in bytes (always a multiple of 4, >= 8).
+	public unsigned int size;
+
+	/// Creates a decoded Wayland wire header.
+	public WaylandWireHeader(unsigned int objectId, unsigned int opcode, unsigned int size) {
+		self.objectId = objectId;
+		self.opcode = opcode;
+		self.size = size;
+	}
+}
+
+/// Cursor-based pure-BTRC Wayland wire reader matching `Wire.c` validation rules.
+class WaylandWireReader {
+	private Bytes data;
+	private int offset = 0;
+	private bool ok = true;
+
+	/// Maximum valid Wayland wire payload size (matching `MAX_MESSAGE`).
+	class int maxMessageBytes() { return 65536; }
+
+	/// Creates a wire reader over `data` starting at byte offset `start`.
+	public WaylandWireReader(Bytes data, int start = 0) {
+		self.data = data;
+		self.offset = start < 0 ? 0 : start;
+	}
+
+	/// Returns true when every read so far remained in-bounds and structurally valid.
+	public bool isValid() { return self.ok; }
+
+	/// Returns the number of unread bytes remaining in the buffer.
+	public int remaining() { return self.offset <= self.data.length ? self.data.length - self.offset : 0; }
+
+	/// Reads a little-endian 32-bit unsigned word.
+	public unsigned int readUint32() {
+		if (!self.ok || self.remaining() < 4) {
+			self.ok = false;
+			return 0u;
+		}
+		unsigned int b0 = (unsigned int)self.data.get(self.offset);
+		unsigned int b1 = (unsigned int)self.data.get(self.offset + 1);
+		unsigned int b2 = (unsigned int)self.data.get(self.offset + 2);
+		unsigned int b3 = (unsigned int)self.data.get(self.offset + 3);
+		self.offset += 4;
+		return b0 | (b1 << 8u) | (b2 << 16u) | (b3 << 24u);
+	}
+
+	/// Reads a signed 32-bit integer.
+	public int readInt32() { return (int)self.readUint32(); }
+
+	/// Reads a Wayland 24.8 signed fixed-point value as `double`.
+	public double readFixed() { return (double)self.readInt32() / 256.0; }
+
+	/// Reads a Wayland 8-byte message header and validates size alignment.
+	public WaylandWireHeader? readHeader() {
+		if (!self.ok || self.remaining() < 8) {
+			self.ok = false;
+			return null;
+		}
+		unsigned int objectId = self.readUint32();
+		unsigned int word = self.readUint32();
+		unsigned int opcode = word & 0xffffu;
+		unsigned int size = word >> 16u;
+		if (size < 8u || (size & 3u) != 0u || (int)size > WaylandWireReader.maxMessageBytes()) {
+			self.ok = false;
+			return null;
+		}
+		return WaylandWireHeader(objectId, opcode, size);
+	}
+
+	/// Reads a 4-byte-padded Wayland byte array.
+	public Bytes readArray() {
+		unsigned int rawSize = self.readUint32();
+		if (!self.ok || (int)rawSize > WaylandWireReader.maxMessageBytes()) {
+			self.ok = false;
+			return Bytes();
+		}
+		int size = (int)rawSize;
+		int padded = (size + 3) & ~3;
+		if (padded > self.remaining()) {
+			self.ok = false;
+			return Bytes();
+		}
+		Bytes out = Bytes();
+		out.reserve(size);
+		for (int i = 0; i < size; i++) { out.push(self.data.get(self.offset + i)); }
+		self.offset += padded;
+		return out;
+	}
+
+	/// Reads a NUL-terminated Wayland wire string with no embedded NUL bytes.
+	public string readString() {
+		Bytes raw = self.readArray();
+		if (!self.ok || raw.length == 0 || raw.get(raw.length - 1) != 0) {
+			self.ok = false;
+			return "";
+		}
+		for (int i = 0; i < raw.length - 1; i++) {
+			if (raw.get(i) == 0) {
+				self.ok = false;
+				return "";
+			}
+		}
+		Bytes body = Bytes();
+		body.reserve(raw.length - 1);
+		for (int i = 0; i < raw.length - 1; i++) { body.push(raw.get(i)); }
+		return body.toString();
+	}
+}
+
+/// Pure-BTRC Wayland wire request encoder matching `Wire.c` packet layout.
+class WaylandWireWriter {
+	private Bytes buffer = Bytes();
+
+	/// Creates an empty wire writer.
+	public WaylandWireWriter() {}
+
+	/// Returns the encoded bytes accumulated so far.
+	public Bytes bytes() { return self.buffer; }
+
+	/// Appends a little-endian 32-bit unsigned integer.
+	public void writeUint32(unsigned int value) {
+		self.buffer.push((int)(value & 0xffu));
+		self.buffer.push((int)((value >> 8u) & 0xffu));
+		self.buffer.push((int)((value >> 16u) & 0xffu));
+		self.buffer.push((int)((value >> 24u) & 0xffu));
+	}
+
+	/// Appends a signed 32-bit integer.
+	public void writeInt32(int value) { self.writeUint32((unsigned int)value); }
+
+	/// Appends a Wayland 24.8 signed fixed-point value.
+	public void writeFixed(double value) {
+		double scaled = value * 256.0;
+		int fixed = scaled >= 0.0 ? (int)(scaled + 0.5) : (int)(scaled - 0.5);
+		self.writeInt32(fixed);
+	}
+
+	/// Appends a 4-byte-padded Wayland byte array.
+	public void writeArray(Bytes payload) {
+		self.writeUint32((unsigned int)payload.length);
+		self.buffer.appendBytes(payload);
+		int pad = (4 - (payload.length & 3)) & 3;
+		for (int i = 0; i < pad; i++) { self.buffer.push(0); }
+	}
+
+	/// Appends a NUL-terminated, 4-byte-padded Wayland string.
+	public void writeString(string text) {
+		Bytes raw = Bytes.fromString(text);
+		raw.push(0);
+		self.writeArray(raw);
+	}
+
+	/// Encodes a complete framed Wayland message (`objectId`, `opcode`, `body`).
+	class Bytes frameMessage(unsigned int objectId, unsigned int opcode, Bytes body) {
+		WaylandWireWriter out = WaylandWireWriter();
+		unsigned int totalSize = (unsigned int)(8 + body.length);
+		out.writeUint32(objectId);
+		out.writeUint32((opcode & 0xffffu) | (totalSize << 16u));
+		out.buffer.appendBytes(body);
+		return out.bytes();
+	}
+}

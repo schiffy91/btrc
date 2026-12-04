@@ -1,10 +1,19 @@
 #include "TextLines.h"
+#include "TextLayoutBridge.h"
 #include "../../../../Core/Text/Unicode/LineBreak.h"
 
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+static BtrcWaylandSeparatorSizeFn separatorSizeProvider;
+static BtrcWaylandTabAdvanceFn tabAdvanceProvider;
+
+void btrcWaylandTextLayoutPublish(BtrcWaylandSeparatorSizeFn separatorFn, BtrcWaylandTabAdvanceFn tabAdvanceFn) {
+    separatorSizeProvider = separatorFn;
+    tabAdvanceProvider = tabAdvanceFn;
+}
 
 typedef struct {
     BtrcSystemTextRun *run;
@@ -80,9 +89,14 @@ static BtrcWaylandTextLine *span(BtrcSystemTextFont *font, char *text, size_t be
         /* An indivisible word may already extend past the allocated edge.
          * GTK computes the tab's remaining space from the available layout
          * width in that case, while retaining the word's full advance. */
-        double position = availableWidth >= 0 ? fmin(line->advance, availableWidth) : line->advance;
-        double gap = tabWidth - fmod(position, tabWidth);
-        if (gap < tabWidth / 8) { gap += tabWidth; }
+        double gap = 0;
+        if (tabAdvanceProvider) {
+            gap = tabAdvanceProvider(line->advance, tabWidth, availableWidth);
+        } else {
+            double position = availableWidth >= 0 ? fmin(line->advance, availableWidth) : line->advance;
+            gap = tabWidth - fmod(position, tabWidth);
+            if (gap < tabWidth / 8) { gap += tabWidth; }
+        }
         line->advance += gap;
         first = last + 1;
     }
@@ -144,6 +158,7 @@ static BtrcWaylandTextLine *fit(const Paragraph *p, size_t begin, size_t *first)
 }
 
 static size_t separatorSize(const char *text, size_t end) {
+    if (separatorSizeProvider) { return separatorSizeProvider(text, end); }
     if (end && text[end - 1] == '\n') { return end > 1 && text[end - 2] == '\r' ? 2 : 1; }
     if (end && text[end - 1] == '\r') { return 1; }
     if (end >= 3 && (unsigned char)text[end - 3] == 0xe2 && (unsigned char)text[end - 2] == 0x80 &&

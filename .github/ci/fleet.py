@@ -94,13 +94,9 @@ def load_fleet_manifest(path: Path) -> tuple[str, list[FleetJob]]:
                 run=str(entry["run"]),
                 requires={str(k): str(v) for k, v in entry.get("requires", {}).items()},
                 locks=tuple(str(x) for x in entry.get("locks", ())),
-                resources={
-                    str(k): int(v) for k, v in entry.get("resources", {}).items()
-                },
+                resources={str(k): int(v) for k, v in entry.get("resources", {}).items()},
                 vm_image=str(entry.get("vm_image", "")),
-                max_ui_waivers=int(entry["max_ui_waivers"])
-                if "max_ui_waivers" in entry
-                else None,
+                max_ui_waivers=int(entry["max_ui_waivers"]) if "max_ui_waivers" in entry else None,
             )
         )
     return repo, jobs
@@ -177,7 +173,7 @@ class ReceiptStore:
             return False
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except OSError, json.JSONDecodeError:
             return False
         return (
             doc.get("status") == "passed"
@@ -186,9 +182,7 @@ class ReceiptStore:
             and doc.get("profile") == job.capability_profile()
         )
 
-    def record_pass(
-        self, job: FleetJob, tree_hash: str, node_name: str, duration_s: float
-    ) -> Path:
+    def record_pass(self, job: FleetJob, tree_hash: str, node_name: str, duration_s: float) -> Path:
         self.root.mkdir(parents=True, exist_ok=True)
         path = self.receipt_path(job, tree_hash)
         doc = {
@@ -207,9 +201,7 @@ class ReceiptStore:
         return path
 
 
-def select_node(
-    job: FleetJob, nodes: list[FleetNode], actor: str = TRUSTED_OWNER
-) -> FleetNode | None:
+def select_node(job: FleetJob, nodes: list[FleetNode], actor: str = TRUSTED_OWNER) -> FleetNode | None:
     """Select the cheapest eligible node; untrusted actors never touch owned hardware."""
     eligible: list[FleetNode] = []
     for node in nodes:
@@ -277,13 +269,9 @@ def git_tree_hash(repo_root: Path) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Capability-based fleet dispatcher (ci-local v2)"
-    )
+    parser = argparse.ArgumentParser(description="Capability-based fleet dispatcher (ci-local v2)")
     parser.add_argument("--manifest", type=Path, default=Path(".github/ci/fleet.toml"))
-    parser.add_argument(
-        "--receipts", type=Path, default=Path.home() / ".cache/btrc/fleet-receipts"
-    )
+    parser.add_argument("--receipts", type=Path, default=Path.home() / ".cache/btrc/fleet-receipts")
     parser.add_argument("--actor", default=TRUSTED_OWNER)
     parser.add_argument("--tree-hash", default=None)
     args = parser.parse_args()

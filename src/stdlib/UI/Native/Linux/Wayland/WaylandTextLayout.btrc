@@ -1,0 +1,170 @@
+//! Pure-BTRC text wrapping, tab-stop geometry, and glyph-run alpha blending
+//! for Linux Wayland native controls (replacing pure logic from `TextLines.c`
+//! and `ControlText.c`).
+
+import Library.Core.Bytes;
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Core.Text.LineBreak;
+
+/// Clipped pixel bounding box for a painted glyph run on a logical canvas.
+class WaylandGlyphClipRect {
+	/// Inclusive left pixel coordinate.
+	public int x0;
+	/// Inclusive top pixel coordinate.
+	public int y0;
+	/// Exclusive right pixel coordinate.
+	public int x1;
+	/// Exclusive bottom pixel coordinate.
+	public int y1;
+
+	/// Creates a clipped pixel rectangle.
+	public WaylandGlyphClipRect(int x0, int y0, int x1, int y1) {
+		self.x0 = x0;
+		self.y0 = y0;
+		self.x1 = x1;
+		self.y1 = y1;
+	}
+}
+
+/// Pure-BTRC text-layout math helpers for Wayland `TextLines` and `ControlText`.
+class WaylandTextLayout {
+	/// Returns the trailing line-separator byte length at `end` (`\r\n` = 2, `\n`/`\r` = 1, U+2028/U+2029 = 3, else 0).
+	class int separatorSize(Bytes data, int end) {
+		if (end <= 0 || end > data.length) { return 0; }
+		int last = data.get(end - 1);
+		if (last == 10) {
+			return (end > 1 && data.get(end - 2) == 13) ? 2 : 1;
+		}
+		if (last == 13) { return 1; }
+		if (end >= 3 && data.get(end - 3) == 0xe2 && data.get(end - 2) == 0x80 && (last == 0xa8 || last == 0xa9)) {
+			return 3;
+		}
+		return 0;
+	}
+
+	/// Zero-allocation raw-pointer line-separator byte length helper for Wayland `TextLines`.
+	class size_t separatorSizeRaw(const char* text, size_t end) {
+		if (text == null || end == (size_t)0) { return (size_t)0; }
+		unsigned char last = (unsigned char)text[end - (size_t)1];
+		if (last == (unsigned char)10) {
+			return (end > (size_t)1 && (unsigned char)text[end - (size_t)2] == (unsigned char)13) ? (size_t)2 : (size_t)1;
+		}
+		if (last == (unsigned char)13) { return (size_t)1; }
+		if (end >= (size_t)3 && (unsigned char)text[end - (size_t)3] == (unsigned char)0xe2 && (unsigned char)text[end - (size_t)2] == (unsigned char)0x80 && (last == (unsigned char)0xa8 || last == (unsigned char)0xa9)) {
+			return (size_t)3;
+		}
+		return (size_t)0;
+	}
+
+	/// Computes the horizontal advance added by a tab character at `currentAdvance`.
+	///
+	/// Matches GTK/Pango tab-stop semantics: snaps to the next `tabWidth` stop
+	/// (clamped to `availableWidth` when non-negative), guaranteeing at least `tabWidth / 8`.
+	class double tabAdvance(double currentAdvance, double tabWidth, double availableWidth) {
+		if (tabWidth <= 0.0) { return 0.0; }
+		double position = (availableWidth >= 0.0 && availableWidth < currentAdvance) ? availableWidth : currentAdvance;
+		double rem = position - Math.floor(position / tabWidth) * tabWidth;
+		double gap = tabWidth - rem;
+		if (gap < tabWidth / 8.0) { gap += tabWidth; }
+		return gap;
+	}
+
+	/// Trims one trailing soft-break space or horizontal tab from `[begin, end)`.
+	class int trimSoftEnd(Bytes data, int begin, int end, bool soft) {
+		if (soft && end > begin && end <= data.length) {
+			int last = data.get(end - 1);
+			if (last == 32 || last == 9) { return end - 1; }
+		}
+		return end;
+	}
+
+	/// Splits UTF-8 `text` into UAX #14 paragraph ranges (each returning `[begin, contentEnd]` pairs).
+	class Vector<int> paragraphBounds(string text) {
+		Bytes raw = Bytes.fromString(text);
+		Vector<LineBreakOpportunity> breaks = LineBreak.opportunitiesBytes(raw);
+		Vector<int> ranges = [];
+		int start = 0;
+		for (int i = 0; i < breaks.length; i++) {
+			LineBreakOpportunity op = breaks.get(i);
+			if (op.mandatory) {
+				int end = op.byteOffset;
+				int sep = WaylandTextLayout.separatorSize(raw, end);
+				ranges.push(start);
+				ranges.push(end - sep);
+				start = end;
+			}
+		}
+		if (ranges.length == 0 || start <= raw.length) {
+			if (ranges.length == 0 || start < raw.length || (raw.length > 0 && WaylandTextLayout.separatorSize(raw, raw.length) > 0)) {
+				ranges.push(start);
+				ranges.push(raw.length);
+			}
+		}
+		return ranges;
+	}
+
+	private class int clampInt(double value, int maximum) {
+		if (value <= 0.0) { return 0; }
+		if (value >= (double)maximum) { return maximum; }
+		return (int)value;
+	}
+
+	/// Computes the clamped destination pixel rectangle for a glyph run on a scaled canvas.
+	class WaylandGlyphClipRect clipGlyphRect(int canvasWidth, int canvasHeight, double scale, double frameX, double frameY, double frameW, double frameH, double clipX, double clipY, double clipW, double clipH, double penX, double baselineY, int inkLeft, int inkTop, int inkW, int inkH) {
+		double left = Math.floor(penX * scale + 0.5) + (double)inkLeft;
+		double top = Math.floor(baselineY * scale + 0.5) + (double)inkTop;
+		double fClipL = frameX > clipX ? frameX : clipX;
+		double fClipT = frameY > clipY ? frameY : clipY;
+		double fClipR = (frameX + frameW) < (clipX + clipW) ? (frameX + frameW) : (clipX + clipW);
+		double fClipB = (frameY + frameH) < (clipY + clipH) ? (frameY + frameH) : (clipY + clipH);
+		double clipLeft = Math.ceil(fClipL * scale - 0.5);
+		double clipTop = Math.ceil(fClipT * scale - 0.5);
+		double clipRight = Math.ceil(fClipR * scale - 0.5);
+		double clipBottom = Math.ceil(fClipB * scale - 0.5);
+		double xMin = left > clipLeft ? left : clipLeft;
+		double yMin = top > clipTop ? top : clipTop;
+		double xMax = (left + (double)inkW) < clipRight ? (left + (double)inkW) : clipRight;
+		double yMax = (top + (double)inkH) < clipBottom ? (top + (double)inkH) : clipBottom;
+		return WaylandGlyphClipRect(WaylandTextLayout.clampInt(xMin, canvasWidth), WaylandTextLayout.clampInt(yMin, canvasHeight), WaylandTextLayout.clampInt(xMax, canvasWidth), WaylandTextLayout.clampInt(yMax, canvasHeight));
+	}
+
+	/// Blends an 8-bit coverage mask or straight RGBA8 glyph bitmap into an RGBA8 canvas using Porter-Duff src-over.
+	class void blendGlyphRun(Bytes dstRgba, int canvasW, int canvasH, Bytes srcBitmap, int inkW, int inkH, bool isRgba, double dstLeft, double dstTop, WaylandGlyphClipRect clip, int fgR, int fgG, int fgB, int fgA) {
+		if (fgA <= 0 || inkW <= 0 || inkH <= 0) { return; }
+		for (int y = clip.y0; y < clip.y1; y++) {
+			int sy = (int)((double)y - dstTop);
+			if (sy < 0 || sy >= inkH) { continue; }
+			for (int x = clip.x0; x < clip.x1; x++) {
+				int sx = (int)((double)x - dstLeft);
+				if (sx < 0 || sx >= inkW) { continue; }
+				int pixel = sy * inkW + sx;
+				int sr = fgR;
+				int sg = fgG;
+				int sb = fgB;
+				int coverage = 0;
+				if (!isRgba) {
+					coverage = srcBitmap.get(pixel);
+				} else {
+					int sp = pixel * 4;
+					sr = srcBitmap.get(sp);
+					sg = srcBitmap.get(sp + 1);
+					sb = srcBitmap.get(sp + 2);
+					coverage = srcBitmap.get(sp + 3);
+				}
+				int sa = (coverage * fgA + 127) / 255;
+				if (sa <= 0) { continue; }
+				int dp = (y * canvasW + x) * 4;
+				int dr = dstRgba.get(dp);
+				int dg = dstRgba.get(dp + 1);
+				int db = dstRgba.get(dp + 2);
+				int da = dstRgba.get(dp + 3);
+				int inv = 255 - sa;
+				dstRgba.set(dp, (sr * sa + dr * inv + 127) / 255);
+				dstRgba.set(dp + 1, (sg * sa + dg * inv + 127) / 255);
+				dstRgba.set(dp + 2, (sb * sa + db * inv + 127) / 255);
+				dstRgba.set(dp + 3, sa + (da * inv + 127) / 255);
+			}
+		}
+	}
+}

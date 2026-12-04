@@ -3,8 +3,12 @@ import Library.Core.Collections.Vector;
 import Library.Core.Text.Grapheme;
 import Library.Core.Text.LineBreak;
 
-/* Connects Linux Wayland's native EditBuffer and TextLines C helpers to the
- * pure-BTRC Library.Core.Text.Grapheme and LineBreak implementations. */
+import ./WaylandSliderModel.btrc;
+import ./WaylandTextLayout.btrc;
+
+/* Connects Linux Wayland's native EditBuffer, TextLines, and Slider C shims to
+ * pure-BTRC Library.Core.Text.{Grapheme,LineBreak}, WaylandSliderModel, and
+ * WaylandTextLayout implementations. */
 class WaylandUnicode {
 	class int computeGraphemes(const char* text, size_t bytes, uint32_t** outOffsets, size_t* outCount) {
 		if (bytes > (size_t)2147483647) { return 2; }
@@ -50,9 +54,25 @@ class WaylandUnicode {
 		} catch (string error) { return 1; }
 	}
 
-	class void install() { btrcWaylandUnicodePublish(waylandUnicodeGraphemes, waylandUnicodeLineBreaks); }
+	class void install() {
+		btrcWaylandUnicodePublish(waylandUnicodeGraphemes, waylandUnicodeLineBreaks);
+		btrcWaylandSliderPublish(waylandSliderMarked, waylandSliderCenter, waylandSliderPosition, waylandSliderPaint);
+		btrcWaylandTextLayoutPublish(waylandTextSeparatorSize, waylandTextTabAdvance);
+	}
 }
 
 int waylandUnicodeGraphemes(const char* text, size_t bytes, uint32_t** outOffsets, size_t* outCount) { return WaylandUnicode.computeGraphemes(text, bytes, outOffsets, outCount); }
 
 int waylandUnicodeLineBreaks(const char* text, size_t bytes, uint32_t** outOffsets, bool** outMandatory, size_t* outCount) { return WaylandUnicode.computeLineBreaks(text, bytes, outOffsets, outMandatory, outCount); }
+
+bool waylandSliderMarked(double minimum, double maximum, double step) { return WaylandSliderModel(minimum, maximum, minimum, step).isMarked(); }
+
+double waylandSliderCenter(double minimum, double maximum, double value, double frameX, double frameWidth) { return WaylandSliderModel(minimum, maximum, value, 0.0).center(frameX, frameWidth); }
+
+double waylandSliderPosition(double minimum, double maximum, double frameX, double frameWidth, double x) { return WaylandSliderModel(minimum, maximum, minimum, 0.0).valueAtPosition(frameX, frameWidth, x); }
+
+void waylandSliderPaint(double minimum, double maximum, double step, double value, unsigned char* rgba, int width, int height, double scale, double frameX, double frameY, double frameW, double frameH, double clipX, double clipY, double clipW, double clipH, bool dark, bool enabled, bool focused) { WaylandSliderModel(minimum, maximum, value, step).paintRawRgba(rgba, width, height, scale, frameX, frameY, frameW, frameH, clipX, clipY, clipW, clipH, dark, enabled, focused); }
+
+size_t waylandTextSeparatorSize(const char* text, size_t end) { return WaylandTextLayout.separatorSizeRaw(text, end); }
+
+double waylandTextTabAdvance(double currentAdvance, double tabWidth, double availableWidth) { return WaylandTextLayout.tabAdvance(currentAdvance, tabWidth, availableWidth); }

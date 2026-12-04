@@ -1,0 +1,215 @@
+//! Pure-BTRC geometry and track rasterizer for Linux Wayland sliders.
+//!
+//! Mirrors the pure math and pixel blending in `Slider.c` in safe BTRC.
+
+import Library.Core.Bytes;
+import Library.Core.Math;
+
+/// Pure-BTRC Linux Wayland slider geometry and track painter.
+class WaylandSliderModel {
+	/// Minimum slider domain value.
+	public double minimum;
+	/// Maximum slider domain value.
+	public double maximum;
+	/// Current slider value.
+	public double value;
+	/// Discrete tick step size (0 disables ticks).
+	public double step;
+
+	/// Creates a slider model with the given domain and step.
+	public WaylandSliderModel(double minimum, double maximum, double value, double step) {
+		self.minimum = minimum;
+		self.maximum = maximum;
+		self.value = value;
+		self.step = step;
+	}
+
+	/// Returns true when discrete tick marks should be drawn (<= 64 intervals).
+	public bool isMarked() {
+		double span = self.maximum - self.minimum;
+		return span > 0.0 && self.step > 0.0 && span / self.step <= 64.0;
+	}
+
+	private class double inset(double frameWidth) {
+		double half = frameWidth / 2.0;
+		return half < 17.0 ? half : 17.0;
+	}
+
+	/// Returns the logical X coordinate of the slider knob center.
+	public double center(double frameX, double frameWidth) {
+		double margin = WaylandSliderModel.inset(frameWidth);
+		double ratio = self.maximum > self.minimum ? (self.value - self.minimum) / (self.maximum - self.minimum) : 0.0;
+		return frameX + margin + ratio * (frameWidth - 2.0 * margin);
+	}
+
+	/// Converts a logical pointer X coordinate into a clamped slider value.
+	public double valueAtPosition(double frameX, double frameWidth, double x) {
+		double margin = WaylandSliderModel.inset(frameWidth);
+		double travel = frameWidth - 2.0 * margin;
+		double ratio = 0.0;
+		if (travel > 0.0) {
+			ratio = (x - frameX - margin) / travel;
+			if (ratio < 0.0) { ratio = 0.0; }
+			if (ratio > 1.0) { ratio = 1.0; }
+		}
+		return self.minimum + (self.maximum - self.minimum) * ratio;
+	}
+
+	/// Rasterizes the slider track, tick marks, focus ring, and handle into an RGBA8 buffer.
+	public void paintRgba(Bytes rgba, int width, int height, double scale, double frameX, double frameY, double frameW, double frameH, double clipX, double clipY, double clipW, double clipH, bool dark, bool enabled, bool focused) {
+		if (width <= 0 || height <= 0 || scale <= 0.0) { return; }
+		double margin = WaylandSliderModel.inset(frameW);
+		double start = frameX + margin;
+		double end = frameX + frameW - margin;
+		double knob = self.center(frameX, frameW);
+		bool marks = self.isMarked();
+		double centerY = frameY + (frameH - (marks ? 6.0 : 0.0)) / 2.0;
+		double markCount = marks ? (self.maximum - self.minimum) / self.step : 0.0;
+		double minDim = frameW < frameH ? frameW : frameH;
+		double radius = 9.0 < (minDim / 2.0) ? 9.0 : (minDim / 2.0);
+
+		double xMin = frameX > clipX ? frameX : clipX;
+		double yMin = frameY > clipY ? frameY : clipY;
+		double xMax = (frameX + frameW) < (clipX + clipW) ? (frameX + frameW) : (clipX + clipW);
+		double yMax = (frameY + frameH) < (clipY + clipH) ? (frameY + frameH) : (clipY + clipH);
+
+		int left = (int)Math.floor(xMin * scale);
+		int top = (int)Math.floor(yMin * scale);
+		int right = (int)Math.ceil(xMax * scale);
+		int bottom = (int)Math.ceil(yMax * scale);
+		if (left < 0) { left = 0; }
+		if (top < 0) { top = 0; }
+		if (right > width) { right = width; }
+		if (bottom > height) { bottom = height; }
+
+		int rest = dark ? 83 : 185;
+		int handle = dark ? 222 : 245;
+		if (!enabled) { handle = dark ? 117 : 205; }
+
+		for (int y = top; y < bottom; y++) {
+			for (int x = left; x < right; x++) {
+				double px = ((double)x + 0.5) / scale;
+				double py = ((double)y + 0.5) / scale;
+				if (px < frameX || px >= frameX + frameW || py < frameY || py >= frameY + frameH) { continue; }
+				if (px < clipX || px >= clipX + clipW || py < clipY || py >= clipY + clipH) { continue; }
+				double dx = px - knob;
+				double dy = py - centerY;
+				double dist = Math.sqrt(dx * dx + dy * dy);
+				int r = rest;
+				int g = rest;
+				int b = rest;
+				bool draw = false;
+				if (dist < radius) {
+					r = handle;
+					g = handle;
+					b = handle;
+					draw = true;
+				} else if (focused && dist < radius + 2.0) {
+					r = 53;
+					g = 132;
+					b = 228;
+					draw = true;
+				} else if (px >= start && px <= end && Math.abs(py - centerY) < 2.0) {
+					if (px < knob && enabled) {
+						r = 53;
+						g = 132;
+						b = 228;
+					}
+					draw = true;
+				} else if (marks && end > start && py >= centerY + radius && py < centerY + radius + 5.0) {
+					double n = Math.floor(((px - start) * markCount / (end - start)) + 0.5);
+					if (n >= 0.0 && n <= Math.floor(markCount) && Math.abs(px - start - n * (end - start) / markCount) <= 0.7) {
+						draw = true;
+					}
+				}
+				if (draw) {
+					int offset = (y * width + x) * 4;
+					if (offset >= 0 && offset + 3 < rgba.length) {
+						rgba.set(offset, r);
+						rgba.set(offset + 1, g);
+						rgba.set(offset + 2, b);
+						rgba.set(offset + 3, 255);
+					}
+				}
+			}
+		}
+	}
+
+	/// Rasterizes the slider directly into a raw Wayland RGBA8 scene buffer.
+	public void paintRawRgba(unsigned char* rgba, int width, int height, double scale, double frameX, double frameY, double frameW, double frameH, double clipX, double clipY, double clipW, double clipH, bool dark, bool enabled, bool focused) {
+		if (rgba == null || width <= 0 || height <= 0 || scale <= 0.0) { return; }
+		double margin = WaylandSliderModel.inset(frameW);
+		double start = frameX + margin;
+		double end = frameX + frameW - margin;
+		double knob = self.center(frameX, frameW);
+		bool marks = self.isMarked();
+		double centerY = frameY + (frameH - (marks ? 6.0 : 0.0)) / 2.0;
+		double markCount = marks ? (self.maximum - self.minimum) / self.step : 0.0;
+		double minDim = frameW < frameH ? frameW : frameH;
+		double radius = 9.0 < (minDim / 2.0) ? 9.0 : (minDim / 2.0);
+
+		double xMin = frameX > clipX ? frameX : clipX;
+		double yMin = frameY > clipY ? frameY : clipY;
+		double xMax = (frameX + frameW) < (clipX + clipW) ? (frameX + frameW) : (clipX + clipW);
+		double yMax = (frameY + frameH) < (clipY + clipH) ? (frameY + frameH) : (clipY + clipH);
+
+		int left = (int)Math.floor(xMin * scale);
+		int top = (int)Math.floor(yMin * scale);
+		int right = (int)Math.ceil(xMax * scale);
+		int bottom = (int)Math.ceil(yMax * scale);
+		if (left < 0) { left = 0; }
+		if (top < 0) { top = 0; }
+		if (right > width) { right = width; }
+		if (bottom > height) { bottom = height; }
+
+		int rest = dark ? 83 : 185;
+		int handle = dark ? 222 : 245;
+		if (!enabled) { handle = dark ? 117 : 205; }
+
+		for (int y = top; y < bottom; y++) {
+			for (int x = left; x < right; x++) {
+				double px = ((double)x + 0.5) / scale;
+				double py = ((double)y + 0.5) / scale;
+				if (px < frameX || px >= frameX + frameW || py < frameY || py >= frameY + frameH) { continue; }
+				if (px < clipX || px >= clipX + clipW || py < clipY || py >= clipY + clipH) { continue; }
+				double dx = px - knob;
+				double dy = py - centerY;
+				double dist = Math.sqrt(dx * dx + dy * dy);
+				unsigned char r = (unsigned char)rest;
+				unsigned char g = (unsigned char)rest;
+				unsigned char b = (unsigned char)rest;
+				bool draw = false;
+				if (dist < radius) {
+					r = (unsigned char)handle;
+					g = (unsigned char)handle;
+					b = (unsigned char)handle;
+					draw = true;
+				} else if (focused && dist < radius + 2.0) {
+					r = (unsigned char)53;
+					g = (unsigned char)132;
+					b = (unsigned char)228;
+					draw = true;
+				} else if (px >= start && px <= end && Math.abs(py - centerY) < 2.0) {
+					if (px < knob && enabled) {
+						r = (unsigned char)53;
+						g = (unsigned char)132;
+						b = (unsigned char)228;
+					}
+					draw = true;
+				} else if (marks && end > start && py >= centerY + radius && py < centerY + radius + 5.0) {
+					double n = Math.floor(((px - start) * markCount / (end - start)) + 0.5);
+					if (n >= 0.0 && n <= Math.floor(markCount) && Math.abs(px - start - n * (end - start) / markCount) <= 0.7) {
+						draw = true;
+					}
+				}
+				if (draw) {
+					size_t offset = ((size_t)y * (size_t)width + (size_t)x) * (size_t)4;
+					rgba[offset] = r;
+					rgba[offset + (size_t)1] = g;
+					rgba[offset + (size_t)2] = b;
+					rgba[offset + (size_t)3] = (unsigned char)255;
+				}
+			}
+		}
+	}
+}
