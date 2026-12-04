@@ -1509,7 +1509,8 @@ class UiEffectAnalyzer {
 		self.currentOwner = "";
 	}
 
-	public void validate() {
+	public void validate(bool reportEscapes = false) {
+		if (reportEscapes) { self.reportUiEscapes(); }
 		self.collectInterfaceUiMethods();
 		if (!self.hasUiRoot()) { return; }
 		self.indexCallables();
@@ -1529,6 +1530,34 @@ class UiEffectAnalyzer {
 				RealtimeWitness? witness = self.firstWitness(key, unsafe, visiting);
 				if (witness != null) {
 					self.fail(root, witness);
+				}
+			}
+			index = index + 1;
+		}
+	}
+
+	private bool isUserSourceNode(Node node) {
+		FeResolvedSource? resolved = FeDiagnosticSources.resolved;
+		if (resolved == null) { return true; }
+		return resolved.userLineForCombined(node.line) != null;
+	}
+
+	private void reportUiEscapes() {
+		int index = 0;
+		while (index < self.program.declarations().length) {
+			Node declaration = self.program.declarations().get(index);
+			if (declaration.kind == NK_FUNCTION_DECL) {
+				if (self.analyzed.bodyReached(declaration.bodyNode) && declaration.uiBlocking && self.isUserSourceNode(declaration)) {
+					self.analyzed.warnings.push(SemanticWarning(f"@ui(blocking) escape hatch on '{declaration.name}'", declaration));
+				}
+			} else if (declaration.kind == NK_CLASS_DECL) {
+				int m = 0;
+				while (m < declaration.members().length) {
+					Node item = declaration.members().get(m);
+					if (item.kind == NK_METHOD_DECL && self.analyzed.bodyReached(item.bodyNode) && item.uiBlocking && self.isUserSourceNode(item)) {
+						self.analyzed.warnings.push(SemanticWarning(f"@ui(blocking) escape hatch on '{declaration.name}.{item.name}'", item));
+					}
+					m = m + 1;
 				}
 			}
 			index = index + 1;

@@ -3,6 +3,7 @@
  * input, starts a loop, or transfers managed snapshots across threads. */
 import Library.Interop.Callback;
 import Library.Core.Collections.Vector;
+import Library.UI.Native.UIWatchdog;
 
 enum ControlEventDisposition {
 	CONTROL_EVENT_DELIVERED,
@@ -711,8 +712,11 @@ class ControlEventQueue {
 		self._records.remove(0);
 		self._dispatching = true;
 		ControlEventDisposition disposition = CONTROL_EVENT_FAILED;
-		try { disposition = record.invoke(); }
-		finally { self._dispatching = false; self.retireRecord(record, disposition); }
+		long long watchdogStart = UIWatchdog.enter("ControlEvent.deliver");
+		bool watchdogCompleted = false;
+		try { disposition = record.invoke(); watchdogCompleted = true; }
+		finally { self._dispatching = false; self.retireRecord(record, disposition); if (!watchdogCompleted) { UIWatchdog.abort(); } }
+		UIWatchdog.leave("ControlEvent.deliver", watchdogStart);
 		return true;
 	}
 

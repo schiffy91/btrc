@@ -86,7 +86,7 @@ def matched_sans_font(style=""):
         font = lines[0] if lines else ""
         family = lines[1].split(",", 1)[0].strip() if len(lines) > 1 and lines[1].strip() else candidate
         last = (query, lines)
-        if _is_static_truetype(font):
+        if (candidate == "sans-serif" or family.lower() == candidate.lower()) and _is_static_truetype(font):
             return font, family
     raise AssertionError(f"no static TrueType sans font matched: {last}")
 

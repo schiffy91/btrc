@@ -119,6 +119,8 @@ class BtrccOptions {
 	public bool strictImports;
 	/* Validate imported stdlib bodies even when the program does not use them. */
 	public bool stdlibStrict = false;
+	/* Report every reached @ui(blocking) escape hatch in non-stdlib code. */
+	public bool reportUiEscapes = false;
 	public bool runDce;
 	public bool showHelp;
 	public bool showStdlibDirectory;

@@ -624,7 +624,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("binary16", "float", "method", (("uint", "word"),), "Reads the low 16 bits of a word as an IEEE half-precision float."),
     )),
     ("Gzip", (
-        BuiltinMemberSpec("decode", "Bytes", "method", (("Bytes", "input"), ("int", "maximum"),), "Decompresses a complete gzip file."),
+        BuiltinMemberSpec("decode", "Bytes", "method", (("Bytes", "input"), ("int", "maximum"), ("BufferPool?", "pool"),), "Decompresses a complete gzip file."),
     )),
     ("JSONNum", (
         BuiltinMemberSpec("toDouble", "double", "method", (("string", "token"),), "Converts a JSON number token to a double."),
@@ -812,6 +812,10 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("deadlineAfter", "long long", "method", (("long long", "durationMilliseconds"),), "The deadline a duration from now."),
         BuiltinMemberSpec("remaining", "long long", "method", (("long long", "deadline"),), "The milliseconds left before a deadline."),
         BuiltinMemberSpec("before", "bool", "method", (("long long", "deadline"),), "Whether a deadline is still in the future."),
+    )),
+    ("BlockingGuard", (
+        BuiltinMemberSpec("setChecker", "void", "method", (("__fn_ptr<void, string>?", "checker"),), "Installs or clears the callback invoked before blocking operations."),
+        BuiltinMemberSpec("check", "void", "method", (("string", "operation"),), "Runs the installed blocking checker, if any, for `operation`."),
     )),
     ("SSHWire", (
         BuiltinMemberSpec("keyType", "string", "method", (), "The key type name OpenSSH gives Ed25519 keys."),
@@ -1069,8 +1073,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("segmentForegroundMask", "Bytes", "method", (("Image", "image"), ("int", "outWidth"), ("int", "outHeight"),), "Estimates which pixels belong to the photo's foreground subject, as an 8-bit matte."),
     )),
     ("JPEG", (
-        BuiltinMemberSpec("decode", "Image", "method", (("Bytes", "bytes"), ("int", "maxPixels"),), "Decodes a JPEG to an opaque RGBA image in its stored orientation."),
-        BuiltinMemberSpec("decodeScaled", "Image", "method", (("Bytes", "bytes"), ("int", "maxEdge"), ("int", "maxPixels"),), "Decodes at full, quarter or eighth resolution, keeping the long edge at least maxEdge when possible."),
+        BuiltinMemberSpec("decode", "Image", "method", (("Bytes", "bytes"), ("int", "maxPixels"), ("BufferPool?", "pool"), ("Arena?", "scratch"),), "Decodes a JPEG to an opaque RGBA image in its stored orientation."),
+        BuiltinMemberSpec("decodeScaled", "Image", "method", (("Bytes", "bytes"), ("int", "maxEdge"), ("int", "maxPixels"), ("BufferPool?", "pool"), ("Arena?", "scratch"),), "Decodes at full, quarter or eighth resolution, keeping the long edge at least maxEdge when possible."),
         BuiltinMemberSpec("decodeDctBlocks", "JPEGDctImage", "method", (("Bytes", "bytes"), ("int", "maxPixels"),), "Decodes sequential, progressive or arithmetic 8-bit JPEG entropy streams into quantized zig-zag DCT blocks, without the CPU inverse transform or color conversion. A JPEG decoded to quantized DCT blocks, one `JPEGDctComponent` per color component."),
         BuiltinMemberSpec("decodeLossless16", "JPEGLosslessPlane", "method", (("Bytes", "bytes"), ("int", "maxPixels"),), "Decodes a lossless Huffman JPEG (`SOF3`) of 2 to 16 bits, as DNG and TIFF camera RAW tiles hold, to its raw samples."),
         BuiltinMemberSpec("encodeLossless16", "Bytes", "method", (("int", "width"), ("int", "height"), ("int", "components"), ("int", "precision"), ("Array<unsigned short>", "samples"),), "Encodes raw samples as a lossless Huffman JPEG (`SOF3`) with predictor 1 and no point transform."),
@@ -1081,8 +1085,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("inspect", "JPEGHeader", "method", (("Bytes", "bytes"),), "Reads a JPEG's segments up to its first scan, decoding no pixels."),
     )),
     ("PNG", (
-        BuiltinMemberSpec("decode", "Image", "method", (("Bytes", "bytes"), ("int", "maxPixels"),), "Decodes a PNG to straight 8-bit RGBA, with colour samples as stored."),
-        BuiltinMemberSpec("decodeForDisplay", "Image", "method", (("Bytes", "bytes"), ("int", "maxPixels"),), "Decodes a PNG to 8-bit RGBA for display, as `SystemImageDecoder` does on Linux, Windows and Android."),
+        BuiltinMemberSpec("decode", "Image", "method", (("Bytes", "bytes"), ("int", "maxPixels"), ("BufferPool?", "pool"), ("Arena?", "scratch"),), "Decodes a PNG to straight 8-bit RGBA, with colour samples as stored."),
+        BuiltinMemberSpec("decodeForDisplay", "Image", "method", (("Bytes", "bytes"), ("int", "maxPixels"), ("BufferPool?", "pool"), ("Arena?", "scratch"),), "Decodes a PNG to 8-bit RGBA for display, as `SystemImageDecoder` does on Linux, Windows and Android."),
         BuiltinMemberSpec("encode", "Bytes", "method", (("Image", "image"),), "Encodes an image as a non-interlaced 8-bit PNG."),
     )),
     ("PNGHeader", (
@@ -1664,15 +1668,22 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("UIWatchdog", (
         BuiltinMemberSpec("configureFromEnvironment", "void", "method", (), "Reloads `BTRC_UI_WATCHDOG_BUDGET_MS` and `BTRC_UI_WATCHDOG_FAIL` from the process environment."),
         BuiltinMemberSpec("setBudgetMillis", "void", "method", (("double", "millis"), ("bool", "failOnStall"),), "Sets the per-callback stall budget in milliseconds and whether stalls throw."),
+        BuiltinMemberSpec("setFailOnBlocking", "void", "method", (("bool", "failOnBlocking"),), "Enables or disables dynamic blocking-call assertions on the active UI thread."),
+        BuiltinMemberSpec("failOnBlocking", "bool", "method", (), "Returns whether dynamic blocking-call assertions are enabled on the UI thread."),
+        BuiltinMemberSpec("enterBlocking", "void", "method", (), "Marks the start of an intentional blocking scope (such as a modal dialog) on the UI thread."),
+        BuiltinMemberSpec("leaveBlocking", "void", "method", (), "Marks the end of an intentional blocking scope opened by `enterBlocking`."),
+        BuiltinMemberSpec("allowBlockingDepth", "int", "method", (), "Returns the current nesting depth of intentional blocking scopes."),
+        BuiltinMemberSpec("checkBlocking", "void", "method", (("string", "operation"),), "Dynamic blocking guard callback registered with `BlockingGuard`."),
         BuiltinMemberSpec("budgetMillis", "double", "method", (), "Returns the configured stall budget in milliseconds, or 0 when disabled."),
         BuiltinMemberSpec("enter", "long long", "method", (("string", "label"),), "Begins timing a UI callback and increments the active UI dispatch depth."),
         BuiltinMemberSpec("abort", "void", "method", (), "Decrements UI dispatch depth after a callback exits via an exception without masking it."),
         BuiltinMemberSpec("leave", "void", "method", (("string", "label"), ("long long", "startNanos"),), "Finishes timing a UI callback, records any budget overrun, and optionally throws."),
         BuiltinMemberSpec("dispatchDepth", "int", "method", (), "Returns the current nested UI callback dispatch depth."),
         BuiltinMemberSpec("stallCount", "int", "method", (), "Returns the number of callbacks that exceeded the configured budget since the last reset."),
+        BuiltinMemberSpec("blockingViolationCount", "int", "method", (), "Returns the number of forbidden blocking calls caught since the last reset."),
         BuiltinMemberSpec("maxStallMillis", "double", "method", (), "Returns the longest observed callback duration in milliseconds since the last reset."),
         BuiltinMemberSpec("lastStallLabel", "string", "method", (), "Returns the label of the most recent callback that exceeded the budget, or empty string."),
-        BuiltinMemberSpec("resetMetrics", "void", "method", (), "Clears recorded stall counts, maximum duration, and last stall label."),
+        BuiltinMemberSpec("resetMetrics", "void", "method", (), "Clears recorded stall counts, blocking violation counts, maximum duration, and last stall label."),
     )),
     ("WebView", (
         BuiltinMemberSpec("create", "IWebView", "method", (), "Creates an embedded web view using the target's configured provider."),

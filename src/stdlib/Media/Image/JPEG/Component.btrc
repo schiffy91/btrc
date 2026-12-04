@@ -1,3 +1,5 @@
+import Library.Core.Memory.Arena;
+
 import ./Huffman.btrc;
 import ./Transform.btrc;
 
@@ -8,14 +10,22 @@ import ./Transform.btrc;
 class JPEGPlane<T> {
 	private T* data = null;
 	private int count = 0;
+	private bool ownsData = true;
 
-	public JPEGPlane(int count, string contents) {
+	public JPEGPlane(int count, string contents, T* borrowed = null) {
 		if (count < 0 || (size_t)count > (size_t)(-1) / sizeof(T)) { throw f"Could not allocate {contents}"; }
+		if (borrowed != null) {
+			self.data = borrowed;
+			self.count = count;
+			self.ownsData = false;
+			return;
+		}
 		if (count > 0) {
 			self.data = (T*)calloc((size_t)count, sizeof(T));
 			if (self.data == null) { throw f"Could not allocate {contents}"; }
 		}
 		self.count = count;
+		self.ownsData = true;
 	}
 
 	public T get(int index) {
@@ -29,9 +39,10 @@ class JPEGPlane<T> {
 	}
 
 	public void __del__() {
-		free(self.data);
+		if (self.ownsData) { free(self.data); }
 		self.data = null;
 		self.count = 0;
+		self.ownsData = false;
 	}
 }
 
@@ -91,14 +102,14 @@ class JPEGComponent {
 		return (3 * column + adjacent + 8 - (x & 1)) >> 4;
 	}
 
-	public JPEGComponent(int id, int h, int v, int table, int columns, int rows, bool lossless = false, bool wideLossless = false) {
+	public JPEGComponent(int id, int h, int v, int table, int columns, int rows, bool lossless = false, bool wideLossless = false, Arena? scratch = null) {
 		self.id = id; self.h = h; self.v = v; self.table = table;
 		self.columns = columns; self.rows = rows;
 		self.lossless = lossless;
 		self.wideLossless = lossless && wideLossless;
 		if (self.wideLossless) { self.samples16 = JPEGComponent.sampleStore16(columns * rows); }
-		else if (lossless) { self.samples = JPEGComponent.sampleStore(columns * rows); }
-		else { self.coefficients = JPEGComponent.coefficientStore(columns * rows * 64); }
+		else if (lossless) { self.samples = JPEGComponent.sampleStore(columns * rows, scratch); }
+		else { self.coefficients = JPEGComponent.coefficientStore(columns * rows * 64, scratch); }
 		Array<int> precision = Array(64);
 		precision.fill(-1);
 		self.precision = precision;
@@ -109,12 +120,29 @@ class JPEGComponent {
 		return store;
 	}
 
-	class JPEGPlane<int> coefficientStore(int count) {
+	class JPEGPlane<int> coefficientStore(int count, Arena? scratch = null) {
+		if (scratch != null && count > 0 && count <= 16777216) {
+			int bytes = count * (int)sizeof(int);
+			try {
+				struct ArenaBytes slice = scratch.allocBytes(bytes, 16);
+				memset(slice.data, 0, (size_t)bytes);
+				JPEGPlane<int> arenaStore = JPEGPlane(count, "JPEG coefficients", (int*)(void*)slice.data);
+				return arenaStore;
+			} catch (string ignored) {}
+		}
 		JPEGPlane<int> store = JPEGPlane(count, "JPEG coefficients");
 		return store;
 	}
 
-	class JPEGPlane<unsigned char> sampleStore(int count) {
+	class JPEGPlane<unsigned char> sampleStore(int count, Arena? scratch = null) {
+		if (scratch != null && count > 0 && count <= 33554432) {
+			try {
+				struct ArenaBytes slice = scratch.allocBytes(count, 16);
+				memset(slice.data, 0, (size_t)count);
+				JPEGPlane<unsigned char> arenaStore = JPEGPlane(count, "JPEG samples", slice.data);
+				return arenaStore;
+			} catch (string ignored) {}
+		}
 		JPEGPlane<unsigned char> store = JPEGPlane(count, "JPEG samples");
 		return store;
 	}
@@ -132,10 +160,10 @@ class JPEGComponent {
 		return packed;
 	}
 
-	public void reconstruct(JPEGTransform transform, int scaleDiv = 1) {
+	public void reconstruct(JPEGTransform transform, int scaleDiv = 1, Arena? scratch = null) {
 		self.sampleBlockEdge = 8 / scaleDiv;
 		int samplesPerBlock = self.sampleBlockEdge * self.sampleBlockEdge;
-		self.samples = JPEGComponent.sampleStore(self.columns * self.rows * samplesPerBlock);
+		self.samples = JPEGComponent.sampleStore(self.columns * self.rows * samplesPerBlock, scratch);
 		int qsteps[64];
 		for (int i = 0; i < 64; i++) { qsteps[i] = self.quant.get(i); }
 		int blockCoef[64];

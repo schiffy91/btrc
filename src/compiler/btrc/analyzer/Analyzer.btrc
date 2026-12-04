@@ -33,6 +33,7 @@ class SemanticAnalyzer {
 	private SourceRuntimeSymbols sourceRuntimeSymbols;
 	private IValidationRecords? validationRecords = null;
 	private Map<string, bool>? stdlibKeys = null;
+	private bool reportUiEscapes = false;
 	/* The #define/#undef name rules conditioning shares (M1-M4). */
 	private SourceMacroRules macroRules;
 
@@ -87,7 +88,7 @@ class SemanticAnalyzer {
 		realtime.useRecords(self.validationRecords);
 		realtime.validate();
 		UiEffectAnalyzer uiEffects = UiEffectAnalyzer(program, self.analysis, self.expressions);
-		uiEffects.validate();
+		uiEffects.validate(self.reportUiEscapes);
 		validator.validateCompletedGeneratedSymbols();
 		BtrccPhaseTimer.mark("a-realtime");
 		/* Entry points and the functions they reach, typed under the GPU
@@ -105,6 +106,8 @@ class SemanticAnalyzer {
 	}
 
 	public void configureStdlibBodies(Map<string, bool> keys) { self.stdlibKeys = keys; }
+
+	public void configureReportUiEscapes(bool report) { self.reportUiEscapes = report; }
 
 	/* Body selection grows monotonically as inference finds implicit owners
 	 * and specializations. The returned program contains whole declarations

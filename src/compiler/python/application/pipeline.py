@@ -872,10 +872,15 @@ class CompilationPipeline:
         target: PackageTarget | None = None,
         *,
         prune_stdlib: bool = False,
+        report_ui_escapes: bool = False,
     ):
         """Analyze for ``target``'s data model, the host's when unset."""
         start = time.perf_counter()
-        analyzed = self._new_analyzer(target).analyze(program, prune_stdlib=prune_stdlib)
+        analyzed = self._new_analyzer(target).analyze(
+            program,
+            prune_stdlib=prune_stdlib,
+            report_ui_escapes=report_ui_escapes,
+        )
         self._timed(profile, "analyze", start)
         return analyzed
 
@@ -1128,6 +1133,7 @@ class CompilationPipeline:
                 profile,
                 source.native_plan.target,
                 prune_stdlib=options.dce and not options.stdlib_strict and not uses_archive,
+                report_ui_escapes=options.report_ui_escapes,
             )
         except RecursionError as error:
             return self._result(

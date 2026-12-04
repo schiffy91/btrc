@@ -2017,6 +2017,16 @@ name = "transpose"
 doc = "Whether GEMM reads the stored matrix with its axes exchanged."
 
 [[members]]
+type = "BlockingGuard"
+name = "check"
+doc = "Runs the installed blocking checker, if any, for `operation`."
+
+[[members]]
+type = "BlockingGuard"
+name = "setChecker"
+doc = "Installs or clears the callback invoked before blocking operations."
+
+[[members]]
 type = "BluetoothAdapter"
 name = "address"
 doc = "The adapter's own address, read once when it was opened."
@@ -24573,8 +24583,23 @@ doc = "Decrements UI dispatch depth after a callback exits via an exception with
 
 [[members]]
 type = "UIWatchdog"
+name = "allowBlockingDepth"
+doc = "Returns the current nesting depth of intentional blocking scopes."
+
+[[members]]
+type = "UIWatchdog"
+name = "blockingViolationCount"
+doc = "Returns the number of forbidden blocking calls caught since the last reset."
+
+[[members]]
+type = "UIWatchdog"
 name = "budgetMillis"
 doc = "Returns the configured stall budget in milliseconds, or 0 when disabled."
+
+[[members]]
+type = "UIWatchdog"
+name = "checkBlocking"
+doc = "Dynamic blocking guard callback registered with `BlockingGuard`."
 
 [[members]]
 type = "UIWatchdog"
@@ -24593,6 +24618,16 @@ doc = "Begins timing a UI callback and increments the active UI dispatch depth."
 
 [[members]]
 type = "UIWatchdog"
+name = "enterBlocking"
+doc = "Marks the start of an intentional blocking scope (such as a modal dialog) on the UI thread."
+
+[[members]]
+type = "UIWatchdog"
+name = "failOnBlocking"
+doc = "Returns whether dynamic blocking-call assertions are enabled on the UI thread."
+
+[[members]]
+type = "UIWatchdog"
 name = "lastStallLabel"
 doc = "Returns the label of the most recent callback that exceeded the budget, or empty string."
 
@@ -24603,18 +24638,28 @@ doc = "Finishes timing a UI callback, records any budget overrun, and optionally
 
 [[members]]
 type = "UIWatchdog"
+name = "leaveBlocking"
+doc = "Marks the end of an intentional blocking scope opened by `enterBlocking`."
+
+[[members]]
+type = "UIWatchdog"
 name = "maxStallMillis"
 doc = "Returns the longest observed callback duration in milliseconds since the last reset."
 
 [[members]]
 type = "UIWatchdog"
 name = "resetMetrics"
-doc = "Clears recorded stall counts, maximum duration, and last stall label."
+doc = "Clears recorded stall counts, blocking violation counts, maximum duration, and last stall label."
 
 [[members]]
 type = "UIWatchdog"
 name = "setBudgetMillis"
 doc = "Sets the per-callback stall budget in milliseconds and whether stalls throw."
+
+[[members]]
+type = "UIWatchdog"
+name = "setFailOnBlocking"
+doc = "Enables or disables dynamic blocking-call assertions on the active UI thread."
 
 [[members]]
 type = "UIWatchdog"
@@ -26820,6 +26865,11 @@ doc = "Decompresses exactly `count` bytes into a new buffer."
 type = "ZlibReader"
 name = "readInto"
 doc = "Decompresses exactly `count` bytes into `target`, starting at `offset`."
+
+[[members]]
+type = "ZlibReader"
+name = "releaseBuffers"
+doc = "Returns any pooled DEFLATE window buffer to its `BufferPool`."
 
 [[members]]
 type = "ZoomGridInteraction"

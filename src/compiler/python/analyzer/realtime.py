@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from src.compiler.python.abi.hosted import HOSTED_ABI
 from src.compiler.python.frontend.native.models import NativeHeaderSource
+from src.compiler.python.frontend.sources import CompilerStdlibSource
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
 from src.compiler.python.syntax.ast import generated as ast
 
@@ -1079,7 +1080,9 @@ class UiEffectAnalyzer:
         self._override_implementors: dict[tuple[str, str], list[str]] = {}
         self._current_owner: str = ""
 
-    def analyze(self, program: ast.Program) -> None:
+    def analyze(self, program: ast.Program, *, report_escapes: bool = False) -> None:
+        if report_escapes:
+            self._report_ui_escapes(program)
         self._collect_interface_ui_methods()
         if not self._has_ui_root(program):
             return
@@ -1094,6 +1097,35 @@ class UiEffectAnalyzer:
             witness = summaries.get(key)
             if witness is not None:
                 self._report(callable_, witness)
+
+    def _report_ui_escapes(self, program: ast.Program) -> None:
+        for declaration in program.declarations:
+            source_file = getattr(declaration, "source_file", None)
+            if CompilerStdlibSource.authenticated(source_file) or isinstance(source_file, NativeHeaderSource):
+                continue
+            if isinstance(declaration, ast.FunctionDecl):
+                if id(declaration.body) in self.session.unreached_stdlib_bodies:
+                    continue
+                if getattr(declaration, "ui_blocking", False):
+                    with self.session.source(source_file):
+                        self.session.warning(
+                            f"@ui(blocking) escape hatch on '{declaration.name}'",
+                            declaration.line,
+                            declaration.col,
+                        )
+            elif isinstance(declaration, ast.ClassDecl):
+                for member in declaration.members:
+                    if not isinstance(member, ast.MethodDecl):
+                        continue
+                    if id(member.body) in self.session.unreached_stdlib_bodies:
+                        continue
+                    if getattr(member, "ui_blocking", False):
+                        with self.session.source(source_file):
+                            self.session.warning(
+                                f"@ui(blocking) escape hatch on '{declaration.name}.{member.name}'",
+                                member.line,
+                                member.col,
+                            )
 
     def _collect_interface_ui_methods(self) -> None:
         for iface_name in self.index.interface_table:

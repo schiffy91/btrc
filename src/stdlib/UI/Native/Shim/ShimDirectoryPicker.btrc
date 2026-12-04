@@ -1,5 +1,6 @@
 import Library.Core.Text.Strings;
 import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.Shim;
 import Library.UI.Native.Shim.ShimWindow;
 import Library.UI.Native.Shim.DialogPump;
@@ -22,6 +23,7 @@ class ShimDirectoryPicker implements IDirectoryPicker {
 		if (parent != null && !parent.isOpen()) { return null; }
 		var dialog = btrcShimFolderDialogOpen(parent == null ? null : parent.nativeWindow(), request.initialDirectory, request.title);
 		if (dialog == null) { throw "directory picker is unavailable"; }
+		UIWatchdog.enterBlocking();
 		try {
 			while (btrcShimFolderDialogState(dialog) == 0) { self._pump.pumpOnce(50); }
 			int state = btrcShimFolderDialogState(dialog);
@@ -30,6 +32,6 @@ class ShimDirectoryPicker implements IDirectoryPicker {
 			if (state == 1) { return directory; }
 			if (state == 2) { return null; }
 			throw "directory picker failed: " + Strings.copy((char*)btrcShimError());
-		} finally { btrcShimFolderDialogRelease(dialog); }
+		} finally { UIWatchdog.leaveBlocking(); btrcShimFolderDialogRelease(dialog); }
 	}
 }

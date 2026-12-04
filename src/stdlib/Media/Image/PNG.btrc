@@ -22,6 +22,9 @@
 //! block of fixed Huffman codes, which is quick and compact for flat or smooth
 //! images; a photograph compresses less well than with a tuned encoder.
 
+import Library.Core.Memory.Arena;
+import Library.Core.Memory.BufferPool;
+
 import ./PNG/Reader.btrc;
 import ./PNG/Writer.btrc;
 
@@ -53,6 +56,8 @@ class PNG {
 	/// grayscale image is ignored, and data after a complete raster is not read.
 	///
 	/// @param maxPixels the most pixels to accept
+	/// @param pool optional owner-thread `BufferPool` for reusing the 32 KiB DEFLATE window
+	/// @param scratch optional owner-thread `Arena` for scanline scratch buffers
 	/// @returns a new image
 	/// @throws "PNG exceeds pixel limit" when the image has more than `maxPixels`
 	/// pixels or more than an `Image` holds
@@ -65,7 +70,7 @@ class PNG {
 	/// @throws another message, such as "Invalid PNG signature", "PNG chunk fails
 	/// its CRC" or "Unknown critical PNG chunk", when the file is malformed,
 	/// truncated or uses a critical chunk this reader does not know
-	class Image decode(Bytes bytes, int maxPixels = 64000000) { return PNGReader(bytes, maxPixels).decode(); }
+	class Image decode(Bytes bytes, int maxPixels = 64000000, BufferPool? pool = null, Arena? scratch = null) { return PNGReader(bytes, maxPixels, pool, scratch).decode(); }
 
 	/// Decodes a PNG to 8-bit RGBA for display, as `SystemImageDecoder` does on
 	/// Linux, Windows and Android.
@@ -79,9 +84,11 @@ class PNG {
 	/// when the rest of the file is missing.
 	///
 	/// @param maxPixels the most pixels to accept
+	/// @param pool optional owner-thread `BufferPool` for reusing the 32 KiB DEFLATE window
+	/// @param scratch optional owner-thread `Arena` for scanline scratch buffers
 	/// @returns a new image
 	/// @throws the same messages as `decode`
-	class Image decodeForDisplay(Bytes bytes, int maxPixels) { return PNGReader(bytes, maxPixels).decode(true); }
+	class Image decodeForDisplay(Bytes bytes, int maxPixels, BufferPool? pool = null, Arena? scratch = null) { return PNGReader(bytes, maxPixels, pool, scratch).decode(true); }
 
 	/// Encodes an image as a non-interlaced 8-bit PNG.
 	///

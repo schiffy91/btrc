@@ -131,7 +131,13 @@ class SemanticAnalyzer:
         self.signature_types = signature_types
         self.hierarchy = hierarchy
 
-    def analyze(self, program: Program, *, prune_stdlib: bool = False) -> AnalyzedProgram:
+    def analyze(
+        self,
+        program: Program,
+        *,
+        prune_stdlib: bool = False,
+        report_ui_escapes: bool = False,
+    ) -> AnalyzedProgram:
         """Register declarations, analyze bodies, and freeze the result."""
         state = self.session
         state.begin(program)
@@ -164,7 +170,7 @@ class SemanticAnalyzer:
             self.generics.close_generic_instance_graph()
         self.ownership.validate_native_invocations(program)
         realtime_safe_callables = self.realtime.analyze(program)
-        self.ui_effects.analyze(program)
+        self.ui_effects.analyze(program, report_escapes=report_ui_escapes)
         self.ownership.validate_generic_type_facts()
         self.generated_symbols.validate_program_symbols(program)
         self.ownership.settle_raw_borrow_obligations()

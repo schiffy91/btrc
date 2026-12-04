@@ -15,6 +15,9 @@
 //! upright thumbnails. `JPEG.decodeLossless16` and `JPEG.encodeLossless16`
 //! read and write the 2- to 16-bit lossless frames of camera RAW tiles.
 
+import Library.Core.Memory.Arena;
+import Library.Core.Memory.BufferPool;
+
 import ./JPEG/Component.btrc;
 import ./JPEG/Reader.btrc;
 import ./JPEG/Writer.btrc;
@@ -161,6 +164,8 @@ class JPEG {
 	/// stored values, so samples of fewer than 8 bits are not scaled up to 0..255.
 	///
 	/// @param maxPixels the most pixels to accept
+	/// @param pool optional owner-thread `BufferPool` for reusing temporary quantization buffers
+	/// @param scratch optional owner-thread `Arena` for reusing coefficient and sample planes
 	/// @returns a new image whose every pixel has alpha 255
 	/// @throws "JPEG exceeds pixel limit" when the frame has more than `maxPixels`
 	/// pixels or more than an `Image` holds
@@ -175,10 +180,13 @@ class JPEG {
 	/// @throws another message, such as "Invalid JPEG signature", "Unsupported
 	/// JPEG coding process" or "Missing JPEG end marker", when the data is
 	/// malformed, truncated or in a coding process this reader lacks
-	class Image decode(Bytes bytes, int maxPixels = 64000000) { return JPEGReader(bytes, maxPixels).decode(); }
+	class Image decode(Bytes bytes, int maxPixels = 64000000, BufferPool? pool = null, Arena? scratch = null) { return JPEGReader(bytes, maxPixels, pool, scratch).decode(); }
 
 	/// Decodes at full, quarter or eighth resolution, keeping the long edge at least maxEdge when possible.
-	class Image decodeScaled(Bytes bytes, int maxEdge, int maxPixels = 64000000) { return JPEGReader(bytes, maxPixels).decodeScaled(maxEdge); }
+	///
+	/// @param pool optional owner-thread `BufferPool` for reusing temporary quantization buffers
+	/// @param scratch optional owner-thread `Arena` for reusing coefficient and sample planes
+	class Image decodeScaled(Bytes bytes, int maxEdge, int maxPixels = 64000000, BufferPool? pool = null, Arena? scratch = null) { return JPEGReader(bytes, maxPixels, pool, scratch).decodeScaled(maxEdge); }
 
 	/// Decodes sequential, progressive or arithmetic 8-bit JPEG entropy streams into quantized zig-zag DCT blocks, without the CPU inverse transform or color conversion.
 	/// A JPEG decoded to quantized DCT blocks, one `JPEGDctComponent` per color component.

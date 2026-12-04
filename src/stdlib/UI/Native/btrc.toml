@@ -1693,6 +1693,14 @@ read-only-borrows = [
 os = ["web"]
 
 [[native.bindings]]
+module = "UIWatchdog"
+header = "UIThreadIdentity.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcUiCurrentThreadToken"]
+os = ["android", "ios", "linux", "macos", "windows", "web"]
+
+[[native.bindings]]
 module = "Web.WebApplication"
 header = "Web/WebDom.h"
 language = "c"

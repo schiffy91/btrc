@@ -19,6 +19,7 @@
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
+import Library.Core.Memory.BufferPool;
 
 import ./Contexts.btrc;
 import ./Dictionary.btrc;
@@ -31,6 +32,7 @@ import ./Tables.btrc;
 /// `decode` once.
 class BrotliDecoder {
 	private BrotliBits bits;
+	private BufferPool? pool = null;
 	private Bytes output;
 	private int window;
 	private int recent[4];
@@ -50,10 +52,12 @@ class BrotliDecoder {
 	///
 	/// @param compressed the complete stream; the decoder keeps a reference
 	/// and copies nothing
+	/// @param pool optional owner-thread `BufferPool` used to acquire the output buffer
 	/// @throws "Invalid Brotli window size" for the reserved window code
 	/// @throws "Truncated Brotli stream" when `compressed` is empty
-	public BrotliDecoder(Bytes compressed) {
+	public BrotliDecoder(Bytes compressed, BufferPool? pool = null) {
 		self.bits = BrotliBits(compressed);
+		self.pool = pool;
 		int width = 16;
 		if (self.bits.read(1) != 0) {
 			int shortCode = self.bits.read(3);
@@ -103,6 +107,14 @@ class BrotliDecoder {
 	/// more than `expected`, is malformed or is truncated
 	public Bytes decode(int expected) {
 		if (expected < 0) { throw "Invalid Brotli output size"; }
+		if (expected > 0) {
+			var pool = self.pool;
+			if (pool != null) {
+				self.output = pool.acquireBytes(expected);
+			} else if (expected <= 67108864) {
+				self.output.reserve(expected);
+			}
+		}
 		bool last = false;
 		while (!last) {
 			last = self.bits.read(1) != 0;

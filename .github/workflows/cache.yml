@@ -56,13 +56,17 @@ jobs:
       - name: build
         run: nix build --print-build-logs ".#${{ matrix.attr }}"
       - name: push to Attic cache
-        if: ${{ vars.BTRC_CACHE_URL != '' && vars.BTRC_ATTIC_CACHE != '' && secrets.ATTIC_TOKEN != '' }}
+        if: vars.BTRC_CACHE_URL != '' && vars.BTRC_ATTIC_CACHE != ''
         env:
           ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
           BTRC_CACHE_URL: ${{ vars.BTRC_CACHE_URL }}
           BTRC_ATTIC_CACHE: ${{ vars.BTRC_ATTIC_CACHE }}
         run: |
           set -euo pipefail
+          if [ -z "$ATTIC_TOKEN" ]; then
+            echo "no ATTIC_TOKEN secret: skipping Attic push"
+            exit 0
+          fi
           out=$(nix path-info ".#${{ matrix.attr }}")
           nix run --inputs-from . nixpkgs#attic-client -- login btrc "$BTRC_CACHE_URL" "$ATTIC_TOKEN"
           # shellcheck disable=SC2086

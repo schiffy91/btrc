@@ -330,6 +330,7 @@ const RealInput *realInputWayland(void) {
     if (!wl.seat || !wl.output || !wl.pointers || !wl.keyboards || !wl.toplevels || wl.width <= 0) { return NULL; }
     wl.pointer = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(wl.pointers, wl.seat);
     wl.keyboard = zwp_virtual_keyboard_manager_v1_create_virtual_keyboard(wl.keyboards, wl.seat);
-    if (!keyFor('a')) { return NULL; }
+    /* Slot 0 is evdev KEY_ESC (1 -> XKB 9), matching Linux hardware keyboards. */
+    if (!keyFor(NAMED_KEY | 0xff1b)) { return NULL; }
     return &waylandInput;
 }

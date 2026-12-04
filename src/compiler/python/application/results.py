@@ -91,6 +91,8 @@ class CompilerOptions:
     strict_imports: bool = True
     # Validate all imported stdlib bodies, including callables the program does not use.
     stdlib_strict: bool = False
+    # Report every reached @ui(blocking) escape hatch in non-stdlib code.
+    report_ui_escapes: bool = False
     use_ast_cache: bool = True
     use_cache: bool = True
     map_stdlib_positions: bool = False
@@ -129,6 +131,7 @@ class CompilerOptions:
             and self.stdlib_archive is None
             and not self.package_archives
             and not self.freestanding
+            and not self.report_ui_escapes
         )
 
 

@@ -117,6 +117,31 @@ class MonotonicClock {
 	class bool before(long long deadline) { return MonotonicClock.remaining(deadline) > 0LL; }
 }
 
+/// Process-wide hook allowing runtime watchdogs (such as `UIWatchdog`) to
+/// reject synchronous blocking operations dynamically on protected threads
+/// without introducing reverse dependencies into `Library.Core`.
+///
+/// When no checker is installed, `check` performs a single null check and
+/// returns immediately.
+class BlockingGuard {
+	private class CFunction<void, string>? _checker = null;
+
+	/// Installs or clears the callback invoked before blocking operations.
+	///
+	/// @param checker callback receiving the blocking operation name, or null to disable
+	class void setChecker(CFunction<void, string>? checker) { BlockingGuard._checker = checker; }
+
+	/// Runs the installed blocking checker, if any, for `operation`.
+	///
+	/// @param operation descriptive label of the blocking stdlib operation
+	class void check(string operation) {
+		var checker = BlockingGuard._checker;
+		if (checker != null) {
+			checker(operation);
+		}
+	}
+}
+
 /// A stopwatch on the monotonic clock, with nanosecond readings.
 ///
 /// Call `start`, then read `elapsed` or `elapsedMillis` while it runs or after
@@ -212,6 +237,7 @@ class Timer {
 	/// @param seconds how long to sleep; NaN, an infinity, 0 or less, and
 	/// 2147483647 or more return at once without sleeping
 	class @blocking(thread_wait) void sleep(double seconds) {
+		BlockingGuard.check("Timer.sleep");
 		if (!Math.isFinite(seconds) || seconds <= 0.0 || seconds >= 2147483647.0) {
 			return;
 		}
@@ -232,6 +258,7 @@ class Timer {
 	///
 	/// @param ms how long to sleep; 0 or less returns at once
 	class @blocking(thread_wait) void sleepMillis(int ms) {
+		BlockingGuard.check("Timer.sleepMillis");
 		if (ms <= 0) {
 			return;
 		}

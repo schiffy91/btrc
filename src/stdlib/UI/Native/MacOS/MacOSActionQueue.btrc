@@ -2,6 +2,7 @@ import Library.Interop.Callback;
 import Library.Core.Collections.Vector;
 import Library.UI.Native.IButton;
 import Library.UI.Native.ActionMailbox;
+import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.MacOS.MacOSViewState;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 
@@ -126,8 +127,11 @@ class MacOSAction implements IMacOSAction, IAppKitButtonAction, IAppKitButtonAdm
 		if (handler == null) { return; }
 		var receiver = handler.enter();
 		if (receiver == null) { return; }
-		try { receiver.invoke(); }
-		finally { handler.leave(); handler.pollCompletion(); }
+		long long watchdogStart = UIWatchdog.enter("IButtonAction.invoke");
+		bool watchdogCompleted = false;
+		try { receiver.invoke(); watchdogCompleted = true; }
+		finally { handler.leave(); handler.pollCompletion(); if (!watchdogCompleted) { UIWatchdog.abort(); } }
+		UIWatchdog.leave("IButtonAction.invoke", watchdogStart);
 	}
 
 	public void discard() {

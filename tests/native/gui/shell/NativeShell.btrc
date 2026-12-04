@@ -249,13 +249,12 @@ int main(int argc, char** argv) {
 		fflush(stdout);
 		Expect.isTrue(nativeHandles == 0);
 		if (journey.frame) { frames++; }
-		const char* draftText = (const char*)journey.draft;
-		if (draftText == null) { draftText = ""; }
+		string draftText = journey.draft ?? "";
 		if (!restore && argc == 3) { shellStateCheckpoint(argv[2], draftText, journey.anchor, cycle + 1); }
 		if (restore) {
-			printf("RESTORE draft=%s anchor=%.0f commits=%d actions=%d\n", draftText, journey.anchor, shellStateCommits(), action.count);
+			printf("RESTORE draft=%s anchor=%.0f commits=%d actions=%d\n", draftText != null ? draftText : "", journey.anchor, shellStateCommits(), action.count);
 		} else {
-			printf("SHELL draft=%s anchor=%.0f commits=%d\n", draftText, journey.anchor, action.count);
+			printf("SHELL draft=%s anchor=%.0f commits=%d\n", draftText != null ? draftText : "", journey.anchor, action.count);
 		}
 	}
 	printf("SHELL cycles=%d frames=%d native=%d private=%d registrations=%d dirty-close=missing\n", cycles, frames, nativeHandles, privateHandles, liveRegistrations);

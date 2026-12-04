@@ -37,10 +37,15 @@ class UIWatchdog {
 	private class bool _initialized = false;
 	private class long long _budgetNanos = 0LL;
 	private class bool _failOnStall = false;
+	private class bool _failOnBlocking = false;
 	private class int _dispatchDepth = 0;
+	private class int _allowBlockingDepth = 0;
 	private class int _stallCount = 0;
+	private class int _blockingViolationCount = 0;
 	private class long long _maxElapsedNanos = 0LL;
 	private class string _lastStallLabel = "";
+	private class string _activeLabel = "";
+	private class unsigned long long _uiThreadToken = 0ULL;
 
 	private class void ensureInitialized() {
 		if (UIWatchdog._initialized) { return; }
@@ -56,6 +61,7 @@ class UIWatchdog {
 		string rawFail = Environment.get("BTRC_UI_WATCHDOG_FAIL", "");
 		bool fail = rawFail == "1" || rawFail == "true" || rawFail == "TRUE";
 		UIWatchdog.setBudgetMillis(millis, fail);
+		UIWatchdog.setFailOnBlocking(fail);
 	}
 
 	/// Sets the per-callback stall budget in milliseconds and whether stalls throw.
@@ -81,6 +87,64 @@ class UIWatchdog {
 		UIWatchdog._failOnStall = failOnStall;
 	}
 
+	/// Enables or disables dynamic blocking-call assertions on the active UI thread.
+	///
+	/// When enabled, blocking operations in `FileSystem`, `Process`, `Timer`,
+	/// `GPUFence.wait`, and `GPUDevice.waitIdle` throw if invoked on the UI thread
+	/// while `dispatchDepth() > 0` and `allowBlockingDepth() == 0`.
+	///
+	/// @param failOnBlocking true to reject unwaived blocking operations on the UI thread
+	class void setFailOnBlocking(bool failOnBlocking) {
+		UIWatchdog._initialized = true;
+		UIWatchdog._failOnBlocking = failOnBlocking;
+		if (failOnBlocking) {
+			BlockingGuard.setChecker(UIWatchdog.checkBlocking);
+		} else {
+			BlockingGuard.setChecker(null);
+		}
+	}
+
+	/// Returns whether dynamic blocking-call assertions are enabled on the UI thread.
+	class bool failOnBlocking() {
+		UIWatchdog.ensureInitialized();
+		return UIWatchdog._failOnBlocking;
+	}
+
+	/// Marks the start of an intentional blocking scope (such as a modal dialog) on the UI thread.
+	class void enterBlocking() {
+		UIWatchdog.ensureInitialized();
+		UIWatchdog._allowBlockingDepth = UIWatchdog._allowBlockingDepth + 1;
+	}
+
+	/// Marks the end of an intentional blocking scope opened by `enterBlocking`.
+	class void leaveBlocking() {
+		if (UIWatchdog._allowBlockingDepth > 0) {
+			UIWatchdog._allowBlockingDepth = UIWatchdog._allowBlockingDepth - 1;
+		}
+	}
+
+	/// Returns the current nesting depth of intentional blocking scopes.
+	class int allowBlockingDepth() { return UIWatchdog._allowBlockingDepth; }
+
+	/// Dynamic blocking guard callback registered with `BlockingGuard`.
+	///
+	/// Throws when `failOnBlocking()` is enabled and the current thread is actively
+	/// executing a UI callback outside an `enterBlocking()` scope.
+	///
+	/// @param operation descriptive name of the blocking operation being entered
+	class void checkBlocking(string operation) {
+		if (!UIWatchdog._failOnBlocking || UIWatchdog._dispatchDepth <= 0 || UIWatchdog._allowBlockingDepth > 0) {
+			return;
+		}
+		unsigned long long uiThread = UIWatchdog._uiThreadToken;
+		if (uiThread == 0ULL || (unsigned long long)btrcUiCurrentThreadToken() != uiThread) {
+			return;
+		}
+		UIWatchdog._blockingViolationCount = UIWatchdog._blockingViolationCount + 1;
+		string active = UIWatchdog._activeLabel.isEmpty() ? "UI callback" : UIWatchdog._activeLabel;
+		throw f"UI watchdog blocking call '{operation}' forbidden during {active}";
+	}
+
 	/// Returns the configured stall budget in milliseconds, or 0 when disabled.
 	class double budgetMillis() {
 		UIWatchdog.ensureInitialized();
@@ -93,7 +157,11 @@ class UIWatchdog {
 	/// @returns monotonic start timestamp in nanoseconds, or 0 when disabled
 	class long long enter(string label) {
 		UIWatchdog.ensureInitialized();
+		if (UIWatchdog._dispatchDepth == 0) {
+			UIWatchdog._uiThreadToken = (unsigned long long)btrcUiCurrentThreadToken();
+		}
 		UIWatchdog._dispatchDepth = UIWatchdog._dispatchDepth + 1;
+		UIWatchdog._activeLabel = label;
 		if (UIWatchdog._budgetNanos <= 0LL) { return 0LL; }
 		long long now = MonotonicClock.nanoseconds();
 		return now > 0LL ? now : 0LL;
@@ -104,6 +172,10 @@ class UIWatchdog {
 		if (UIWatchdog._dispatchDepth > 0) {
 			UIWatchdog._dispatchDepth = UIWatchdog._dispatchDepth - 1;
 		}
+		if (UIWatchdog._dispatchDepth == 0) {
+			UIWatchdog._uiThreadToken = 0ULL;
+			UIWatchdog._activeLabel = "";
+		}
 	}
 
 	/// Finishes timing a UI callback, records any budget overrun, and optionally throws.
@@ -113,6 +185,10 @@ class UIWatchdog {
 	class void leave(string label, long long startNanos) {
 		if (UIWatchdog._dispatchDepth > 0) {
 			UIWatchdog._dispatchDepth = UIWatchdog._dispatchDepth - 1;
+		}
+		if (UIWatchdog._dispatchDepth == 0) {
+			UIWatchdog._uiThreadToken = 0ULL;
+			UIWatchdog._activeLabel = "";
 		}
 		if (startNanos <= 0LL || UIWatchdog._budgetNanos <= 0LL) { return; }
 		long long endNanos = MonotonicClock.nanoseconds();
@@ -138,15 +214,19 @@ class UIWatchdog {
 	/// Returns the number of callbacks that exceeded the configured budget since the last reset.
 	class int stallCount() { return UIWatchdog._stallCount; }
 
+	/// Returns the number of forbidden blocking calls caught since the last reset.
+	class int blockingViolationCount() { return UIWatchdog._blockingViolationCount; }
+
 	/// Returns the longest observed callback duration in milliseconds since the last reset.
 	class double maxStallMillis() { return (double)UIWatchdog._maxElapsedNanos / 1000000.0; }
 
 	/// Returns the label of the most recent callback that exceeded the budget, or empty string.
 	class string lastStallLabel() { return UIWatchdog._lastStallLabel; }
 
-	/// Clears recorded stall counts, maximum duration, and last stall label.
+	/// Clears recorded stall counts, blocking violation counts, maximum duration, and last stall label.
 	class void resetMetrics() {
 		UIWatchdog._stallCount = 0;
+		UIWatchdog._blockingViolationCount = 0;
 		UIWatchdog._maxElapsedNanos = 0LL;
 		UIWatchdog._lastStallLabel = "";
 	}

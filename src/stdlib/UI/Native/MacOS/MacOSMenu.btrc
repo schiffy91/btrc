@@ -4,6 +4,7 @@ import Library.UI.Native.App;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.KeyChords;
 import Library.UI.Native.Menu;
+import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.MacOS.AppKitText;
 
 /* An action item's native target. AppKit calls it inside menu tracking, so
@@ -52,7 +53,13 @@ class MacOSMenuSession implements ICallbackRegistration {
 
 	public void deliver(int id) {
 		var handler = self._handler;
-		if (self._open && handler != null) { handler.menuItemChosen(id); }
+		if (self._open && handler != null) {
+			long long watchdogStart = UIWatchdog.enter("IMenuHandler.menuItemChosen");
+			bool watchdogCompleted = false;
+			try { handler.menuItemChosen(id); watchdogCompleted = true; }
+			finally { if (!watchdogCompleted) { UIWatchdog.abort(); } }
+			UIWatchdog.leave("IMenuHandler.menuItemChosen", watchdogStart);
+		}
 	}
 
 	/* Queue work for the next executor turn under this session's cancellation. */

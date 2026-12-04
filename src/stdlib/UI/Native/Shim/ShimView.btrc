@@ -3,6 +3,7 @@ import Library.Core.Math;
 import Library.Core.Collections.Vector;
 import Library.UI.Native.App;
 import Library.UI.Native.IView;
+import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.ControlEventQueue;
 import Library.UI.Native.Shim.ShimContext;
 import Library.UI.Native.Shim.ShimActionQueue;
@@ -228,8 +229,11 @@ class ShimViewInput implements ICallbackRegistration {
 		var handler = self._pointer;
 		if (handler == null || !self.admitted()) { return false; }
 		bool consumed = false;
-		try { consumed = handler.pointer(event); }
-		finally { self.leave(); }
+		long long watchdogStart = UIWatchdog.enter("IViewPointerHandler.pointer");
+		bool watchdogCompleted = false;
+		try { consumed = handler.pointer(event); watchdogCompleted = true; }
+		finally { self.leave(); if (!watchdogCompleted) { UIWatchdog.abort(); } }
+		UIWatchdog.leave("IViewPointerHandler.pointer", watchdogStart);
 		return consumed;
 	}
 
@@ -237,8 +241,11 @@ class ShimViewInput implements ICallbackRegistration {
 		var handler = self._scroll;
 		if (handler == null || !self.admitted()) { return false; }
 		bool consumed = false;
-		try { consumed = handler.scroll(event); }
-		finally { self.leave(); }
+		long long watchdogStart = UIWatchdog.enter("IViewScrollHandler.scroll");
+		bool watchdogCompleted = false;
+		try { consumed = handler.scroll(event); watchdogCompleted = true; }
+		finally { self.leave(); if (!watchdogCompleted) { UIWatchdog.abort(); } }
+		UIWatchdog.leave("IViewScrollHandler.scroll", watchdogStart);
 		return consumed;
 	}
 
@@ -246,8 +253,11 @@ class ShimViewInput implements ICallbackRegistration {
 		var handler = self._magnify;
 		if (handler == null || !self.admitted()) { return false; }
 		bool consumed = false;
-		try { consumed = handler.magnify(event); }
-		finally { self.leave(); }
+		long long watchdogStart = UIWatchdog.enter("IViewMagnifyHandler.magnify");
+		bool watchdogCompleted = false;
+		try { consumed = handler.magnify(event); watchdogCompleted = true; }
+		finally { self.leave(); if (!watchdogCompleted) { UIWatchdog.abort(); } }
+		UIWatchdog.leave("IViewMagnifyHandler.magnify", watchdogStart);
 		return consumed;
 	}
 
@@ -255,14 +265,18 @@ class ShimViewInput implements ICallbackRegistration {
 		var handler = self._touch;
 		if (handler == null || !self.admitted()) { return false; }
 		bool consumed = false;
+		long long watchdogStart = UIWatchdog.enter("IViewTouchHandler.touches");
+		bool watchdogCompleted = false;
 		try {
 			if (event.gesture == null) { consumed = handler.touches(event); }
 			else {
 				var gestures = (IViewTouchGestureHandler?)handler;
 				if (gestures != null) { consumed = gestures.touchGesture(event); }
 			}
+			watchdogCompleted = true;
 		}
-		finally { self.leave(); }
+		finally { self.leave(); if (!watchdogCompleted) { UIWatchdog.abort(); } }
+		UIWatchdog.leave("IViewTouchHandler.touches", watchdogStart);
 		return consumed;
 	}
 

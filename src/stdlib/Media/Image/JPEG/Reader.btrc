@@ -1,3 +1,5 @@
+import Library.Core.Memory.Arena;
+import Library.Core.Memory.BufferPool;
 import Library.Media.Image.Pixels;
 
 import ./Scan.btrc;
@@ -43,17 +45,30 @@ class JPEGReader {
 	private bool allowWideLossless = false;
 	private int samplePrecision = 8;
 	private int maxPixels;
+	private BufferPool? pool = null;
+	private Arena? scratch = null;
+	private Vector<Array<int>> pooledQuants = [];
 
-	public JPEGReader(Bytes bytes, int maxPixels) {
+	public JPEGReader(Bytes bytes, int maxPixels, BufferPool? pool = null, Arena? scratch = null) {
 		if (bytes == null || maxPixels <= 0) { throw "Invalid JPEG decode request"; }
 		self.bytes = bytes;
 		self.input = JPEGBits(bytes, 0);
 		self.maxPixels = maxPixels;
+		self.pool = pool;
+		self.scratch = scratch;
 		self.conditioning = JPEGConditioning();
 		Array<Array<int>> quant = Array(4);
 		Array<JPEGHuffman> huffman = Array(8);
 		self.quant = quant;
 		self.huffman = huffman;
+	}
+
+	private void releasePooledQuants() {
+		var pool = self.pool;
+		if (pool != null) {
+			for q in self.pooledQuants { pool.releaseInts(q); }
+		}
+		self.pooledQuants.clear();
 	}
 
 	private void frame(int p, int end, int marker) {
@@ -100,7 +115,7 @@ class JPEGReader {
 			var sampling = self.bytes.get(i + 1);
 			var h = sampling >> 4;
 			var v = sampling & 15;
-			self.planes.push(JPEGComponent(id, h, v, self.bytes.get(i + 2), self.columns * h, self.rows * v, self.lossless, wide));
+			self.planes.push(JPEGComponent(id, h, v, self.bytes.get(i + 2), self.columns * h, self.rows * v, self.lossless, wide, self.scratch));
 		}
 	}
 
@@ -110,7 +125,14 @@ class JPEGReader {
 			p++;
 			var octets = 1 + (spec >> 4);
 			if ((spec & 15) > 3 || octets > 2 || end - p < 64 * octets) { throw "Invalid JPEG quantization table"; }
-			Array<int> steps = Array(64);
+			var pool = self.pool;
+			Array<int> steps;
+			if (pool != null) {
+				steps = pool.acquireInts(64);
+				self.pooledQuants.push(steps);
+			} else {
+				steps = Array(64);
+			}
 			for (int i = 0; i < 64; i++) {
 				var value = octets == 1 ? self.bytes.get(p) : self.bytes.readU16BE(p);
 				if (value == 0) { throw "Zero JPEG quantization step"; }
@@ -198,7 +220,7 @@ class JPEGReader {
 		var transform = JPEGTransform();
 		for plane in self.planes {
 			if (plane.precision.get(0) < 0 || (!self.lossless && plane.quant == null)) { throw "Missing JPEG component scan"; }
-			if (!self.lossless) { plane.reconstruct(transform, scaleDiv); }
+			if (!self.lossless) { plane.reconstruct(transform, scaleDiv, self.scratch); }
 			plane.setRaster(self.width, self.height, self.maxH, self.maxV);
 		}
 		int outWidth = (self.width + scaleDiv - 1) / scaleDiv;
@@ -319,19 +341,37 @@ class JPEGReader {
 	}
 
 	public Image decode() {
-		self.parseStream();
-		return self.raster();
+		var scratch = self.scratch;
+		struct ArenaMark mark;
+		if (scratch != null) { mark = scratch.mark(); }
+		try {
+			self.parseStream();
+			return self.raster();
+		} finally {
+			self.planes.clear();
+			self.releasePooledQuants();
+			if (scratch != null) { scratch.resetTo(mark); }
+		}
 	}
 
 	public Image decodeScaled(int maxEdge) {
-		self.parseStream();
-		int edge = self.width > self.height ? self.width : self.height;
-		int divisor = 1;
-		if (maxEdge > 0 && !self.lossless) {
-			if (edge / 8 >= maxEdge) { divisor = 8; }
-			else if (edge / 4 >= maxEdge) { divisor = 4; }
+		var scratch = self.scratch;
+		struct ArenaMark mark;
+		if (scratch != null) { mark = scratch.mark(); }
+		try {
+			self.parseStream();
+			int edge = self.width > self.height ? self.width : self.height;
+			int divisor = 1;
+			if (maxEdge > 0 && !self.lossless) {
+				if (edge / 8 >= maxEdge) { divisor = 8; }
+				else if (edge / 4 >= maxEdge) { divisor = 4; }
+			}
+			return self.raster(divisor);
+		} finally {
+			self.planes.clear();
+			self.releasePooledQuants();
+			if (scratch != null) { scratch.resetTo(mark); }
 		}
-		return self.raster(divisor);
 	}
 
 	public JPEGLosslessPlane decodeLossless16() {

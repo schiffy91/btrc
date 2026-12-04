@@ -1,4 +1,6 @@
 import Library.Core.Compression.ZlibReader;
+import Library.Core.Memory.Arena;
+import Library.Core.Memory.BufferPool;
 import Library.Crypto.Hash.CRC32;
 import Library.Media.Image.Pixels;
 
@@ -26,6 +28,8 @@ class PNGRows {
 class PNGReader {
 	private Bytes bytes;
 	private int maxPixels;
+	private BufferPool? pool = null;
+	private Arena? scratch = null;
 	private CRC32 checksum;
 	public int width = 0;
 	public int height = 0;
@@ -34,7 +38,7 @@ class PNGReader {
 	public bool interlaced = false;
 	private int channels = 1;
 	// 256 RGBA entries. An index past the stored palette is opaque black.
-	private Bytes palette;
+	private Bytes? palette = null;
 	private int paletteCount = 0;
 	private bool transparency = false;
 	private bool keyed = false;
@@ -49,13 +53,22 @@ class PNGReader {
 	private Vector<int> data = [];
 	private long long compressed = 0LL;
 
-	public PNGReader(Bytes bytes, int maxPixels) {
+	public PNGReader(Bytes bytes, int maxPixels, BufferPool? pool = null, Arena? scratch = null) {
 		if (bytes == null || maxPixels <= 0) { throw "Invalid PNG decode request"; }
 		self.bytes = bytes;
 		self.maxPixels = maxPixels;
+		self.pool = pool;
+		self.scratch = scratch;
 		self.checksum = CRC32();
-		self.palette = Bytes.zeros(1024);
-		for (int i = 0; i < 256; i++) { self.palette.set(i * 4 + 3, 255); }
+	}
+
+	private Bytes ensurePalette() {
+		var existing = self.palette;
+		if (existing != null) { return existing; }
+		Bytes pal = Bytes.zeros(1024);
+		for (int i = 0; i < 256; i++) { pal.set(i * 4 + 3, 255); }
+		self.palette = pal;
+		return pal;
 	}
 
 	// Returns the payload size of the chunk at `at` once its bounds and name hold.
@@ -107,8 +120,9 @@ class PNGReader {
 		var count = size / 3;
 		var indexable = 1 << self.depth;
 		self.paletteCount = count < indexable ? count : indexable;
+		Bytes pal = self.ensurePalette();
 		for (int i = 0; i < self.paletteCount; i++) {
-			for (int k = 0; k < 3; k++) { self.palette.set(i * 4 + k, self.bytes.get(start + i * 3 + k)); }
+			for (int k = 0; k < 3; k++) { pal.set(i * 4 + k, self.bytes.get(start + i * 3 + k)); }
 		}
 	}
 
@@ -118,7 +132,8 @@ class PNGReader {
 		var mask = (1 << self.depth) - 1;
 		if (self.colorType == 3) {
 			if (size == 0 || size > self.paletteCount) { return; }
-			for (int i = 0; i < size; i++) { self.palette.set(i * 4 + 3, self.bytes.get(start + i)); }
+			Bytes pal = self.ensurePalette();
+			for (int i = 0; i < size; i++) { pal.set(i * 4 + 3, self.bytes.get(start + i)); }
 		} else if (self.colorType == 0 && size == 2) {
 			self.keyRed = self.bytes.readU16BE(start) & mask;
 			self.keyed = true;
@@ -290,8 +305,9 @@ class PNGReader {
 				var bit = i * depth;
 				var sample = ((int)row[bit >> 3] >> (8 - depth - (bit & 7))) & mask;
 				if (kind == 3) {
+					Bytes pal = self.ensurePalette();
 					int entry = sample * 4;
-					red = self.palette.get(entry); green = self.palette.get(entry + 1); blue = self.palette.get(entry + 2); alpha = self.palette.get(entry + 3);
+					red = pal.get(entry); green = pal.get(entry + 1); blue = pal.get(entry + 2); alpha = pal.get(entry + 3);
 				} else {
 					red = sample * scale; green = red; blue = red;
 					if (self.keyed && sample == self.keyRed) { alpha = 0; }
@@ -299,8 +315,9 @@ class PNGReader {
 			} else if (depth == 8) {
 				unsigned char* pixel = row + i * span;
 				if (kind == 3) {
+					Bytes pal = self.ensurePalette();
 					int entry = (int)pixel[0] * 4;
-					red = self.palette.get(entry); green = self.palette.get(entry + 1); blue = self.palette.get(entry + 2); alpha = self.palette.get(entry + 3);
+					red = pal.get(entry); green = pal.get(entry + 1); blue = pal.get(entry + 2); alpha = pal.get(entry + 3);
 				} else if (kind == 0 || kind == 4) {
 					red = pixel[0]; green = red; blue = red;
 					if (kind == 4) { alpha = pixel[1]; }
@@ -360,31 +377,56 @@ class PNGReader {
 		if (expected > self.compressed * 1032LL) { throw "PNG image data is too short"; }
 		var image = Image.tryCreate(self.width, self.height);
 		if (image == null) { throw "Could not allocate PNG raster"; }
-		var rows = PNGRows.tryCreate((rowBytes + 1LL) * 2LL);
-		if (rows == null) { throw "Could not allocate PNG scanlines"; }
-		var inflate = ZlibReader(self.bytes, self.data);
-		// Each buffer holds the filter type, then the scanline.
-		unsigned char* current = rows.data;
-		unsigned char* previous = rows.data + rowBytes + 1LL;
-		var unit = pixelBits >= 8 ? pixelBits / 8 : 1;
-		for (int p = 0; p < passes.length; p += 4) {
-			var left = passes.get(p);
-			var top = passes.get(p + 1);
-			var columns = (self.width - left + passes.get(p + 2) - 1) / passes.get(p + 2);
-			var lines = (self.height - top + passes.get(p + 3) - 1) / passes.get(p + 3);
-			if (columns <= 0 || lines <= 0) { continue; }
-			var size = (int)(((long long)columns * pixelBits + 7LL) / 8LL);
-			memset(previous, 0, (size_t)(size + 1));
-			for (int line = 0; line < lines; line++) {
-				inflate.read(current, size + 1);
-				self.unfilter((int)current[0], current + 1, previous + 1, size, unit);
-				self.store(image, current + 1, columns, left, passes.get(p + 2), top + line * passes.get(p + 3));
-				unsigned char* swap = current;
-				current = previous;
-				previous = swap;
+		long long scanlineBytes = (rowBytes + 1LL) * 2LL;
+		var scratch = self.scratch;
+		bool usingArena = false;
+		struct ArenaMark arenaMark;
+		unsigned char* scanBase = null;
+		PNGRows? rows = null;
+		if (scratch != null && scanlineBytes > 0LL && scanlineBytes <= 16777216LL) {
+			arenaMark = scratch.mark();
+			try {
+				struct ArenaBytes arenaBuf = scratch.allocBytes((int)scanlineBytes, 16);
+				scanBase = arenaBuf.data;
+				usingArena = true;
+			} catch (string ignored) {
+				scratch.resetTo(arenaMark);
+				usingArena = false;
 			}
 		}
-		inflate.finish(false);
-		return image;
+		if (!usingArena) {
+			rows = PNGRows.tryCreate(scanlineBytes);
+			if (rows == null) { throw "Could not allocate PNG scanlines"; }
+			scanBase = rows.data;
+		}
+		var inflate = ZlibReader(self.bytes, self.data, self.pool);
+		try {
+			// Each buffer holds the filter type, then the scanline.
+			unsigned char* current = scanBase;
+			unsigned char* previous = scanBase + rowBytes + 1LL;
+			var unit = pixelBits >= 8 ? pixelBits / 8 : 1;
+			for (int p = 0; p < passes.length; p += 4) {
+				var left = passes.get(p);
+				var top = passes.get(p + 1);
+				var columns = (self.width - left + passes.get(p + 2) - 1) / passes.get(p + 2);
+				var lines = (self.height - top + passes.get(p + 3) - 1) / passes.get(p + 3);
+				if (columns <= 0 || lines <= 0) { continue; }
+				var size = (int)(((long long)columns * pixelBits + 7LL) / 8LL);
+				memset(previous, 0, (size_t)(size + 1));
+				for (int line = 0; line < lines; line++) {
+					inflate.read(current, size + 1);
+					self.unfilter((int)current[0], current + 1, previous + 1, size, unit);
+					self.store(image, current + 1, columns, left, passes.get(p + 2), top + line * passes.get(p + 3));
+					unsigned char* swap = current;
+					current = previous;
+					previous = swap;
+				}
+			}
+			inflate.finish(false);
+			return image;
+		} finally {
+			inflate.releaseBuffers();
+			if (usingArena && scratch != null) { scratch.resetTo(arenaMark); }
+		}
 	}
 }

@@ -325,3 +325,213 @@ def test_formatter_preserves_ui_and_blocking_annotations_idempotently() -> None:
     assert "@ui(int, int) pair(int a, int b)" in once
     assert "@ui(blocking) void showModal()" in once
     assert "@blocking(heavy_compute) int decode(int x)" in once
+
+
+def test_report_ui_escapes_matches_both_frontends(
+    semantic_btrcc: Path,
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "UiEscapeReport.btrc"
+    source.write_text(
+        "import Library.Core.Time.Timer;\n"
+        "\n"
+        "@ui(blocking) void modalOpen() { Timer.sleepMillis(0); }\n"
+        "\n"
+        "class Controller {\n"
+        "\tpublic Controller() {}\n"
+        "\tpublic @ui void fastTick() {}\n"
+        "\tpublic @ui(blocking) void shutdownDrain() { Timer.sleepMillis(0); }\n"
+        "}\n"
+        "\n"
+        "int main() {\n"
+        "\tmodalOpen();\n"
+        "\tController c = Controller();\n"
+        "\tc.fastTick();\n"
+        "\tc.shutdownDrain();\n"
+        "\treturn 0;\n"
+        "}\n"
+    )
+    ref_out = tmp_path / "Ref.c"
+    self_out = tmp_path / "Self.c"
+    ref_cmd = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "src.compiler.python.main",
+            str(source),
+            "--report-ui-escapes",
+            "--no-cache",
+            "-o",
+            str(ref_out),
+        ],
+        cwd=REPOSITORY,
+        env={**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "ref-cache")},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    self_cmd = subprocess.run(
+        [
+            str(semantic_btrcc),
+            "--report-ui-escapes",
+            "--no-cache",
+            str(source),
+            "-o",
+            str(self_out),
+        ],
+        cwd=REPOSITORY,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert ref_cmd.returncode == 0, ref_cmd.stderr
+    assert self_cmd.returncode == 0, self_cmd.stderr
+    assert "@ui(blocking) escape hatch on 'modalOpen'" in ref_cmd.stderr
+    assert "@ui(blocking) escape hatch on 'Controller.shutdownDrain'" in ref_cmd.stderr
+    assert "fastTick" not in ref_cmd.stderr
+    assert ref_cmd.stderr == self_cmd.stderr
+
+    # Without --report-ui-escapes, neither compiler emits escape hatch warnings.
+    quiet_ref = _reference(source, tmp_path / "QuietRef.c", tmp_path / "quiet-cache")
+    quiet_self = _selfhost(semantic_btrcc, source, tmp_path / "QuietSelf.c")
+    assert quiet_ref.returncode == 0
+    assert quiet_self.returncode == 0
+    assert "escape hatch" not in quiet_ref.stderr
+    assert "escape hatch" not in quiet_self.stderr
+
+
+@pytest.mark.skipif(not HOST_C_COMPILERS, reason="requires a strict C11 compiler")
+def test_watchdog_dynamic_blocking_guard_and_codec_pools_run(
+    semantic_btrcc: Path,
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "WatchdogAndCodecPools.btrc"
+    source.write_text(
+        "import Library.Core.Bytes;\n"
+        "import Library.Core.Compression.Brotli.Decoder;\n"
+        "import Library.Core.Compression.Gzip;\n"
+        "import Library.Core.Compression.ZlibReader;\n"
+        "import Library.Core.Memory.Arena;\n"
+        "import Library.Core.Memory.BufferPool;\n"
+        "import Library.Core.Time.Timer;\n"
+        "import Library.Media.Image.JPEG;\n"
+        "import Library.Media.Image.PNG;\n"
+        "import Library.Media.Image.Pixels;\n"
+        "import Library.System.Concurrency.NativeWorker;\n"
+        "import Library.System.FileSystem;\n"
+        "import Library.UI.Native.UIWatchdog;\n"
+        "\n"
+        "class WorkerIoBody implements INativeWorkerBody {\n"
+        "\tpublic bool ok = false;\n"
+        "\tpublic WorkerIoBody() {}\n"
+        "\tpublic int workLoop() {\n"
+        "\t\tTimer.sleepMillis(1);\n"
+        '\t\tFileSystem.readText("/nonexistent-watchdog-worker-path");\n'
+        "\t\tself.ok = true;\n"
+        "\t\treturn 0;\n"
+        "\t}\n"
+        "}\n"
+        "\n"
+        "int main() {\n"
+        "\t// 1. Dynamic blocking assertions on the UI thread.\n"
+        "\tUIWatchdog.resetMetrics();\n"
+        "\tUIWatchdog.setFailOnBlocking(true);\n"
+        '\tlong long turn = UIWatchdog.enter("dynamic-turn");\n'
+        "\tbool caughtFs = false;\n"
+        "\ttry {\n"
+        '\t\tFileSystem.readText("/nonexistent-watchdog-ui-path");\n'
+        "\t} catch (string err) {\n"
+        '\t\tcaughtFs = err.contains("FileSystem.readText") && err.contains("dynamic-turn");\n'
+        "\t}\n"
+        "\tif (!caughtFs || UIWatchdog.blockingViolationCount() != 1) { return 1; }\n"
+        "\n"
+        "\t// Worker thread blocking I/O must NOT false-positive while UI thread is inside enter().\n"
+        "\tWorkerIoBody body = WorkerIoBody();\n"
+        "\tNativeWorker worker = NativeWorker();\n"
+        "\tif (worker.start(body) != NATIVE_WORKER_STARTED) { return 2; }\n"
+        "\tif (!worker.join() || worker.workerFailed() || !body.ok) { return 3; }\n"
+        "\tif (UIWatchdog.blockingViolationCount() != 1) { return 4; }\n"
+        "\n"
+        "\t// Explicit enterBlocking()/leaveBlocking() permits modal/waived blocking.\n"
+        "\tUIWatchdog.enterBlocking();\n"
+        "\ttry {\n"
+        "\t\tTimer.sleepMillis(1);\n"
+        '\t\tFileSystem.readText("/nonexistent-watchdog-modal-path");\n'
+        "\t} finally {\n"
+        "\t\tUIWatchdog.leaveBlocking();\n"
+        "\t}\n"
+        "\tif (UIWatchdog.blockingViolationCount() != 1) { return 5; }\n"
+        '\tUIWatchdog.leave("dynamic-turn", turn);\n'
+        "\tUIWatchdog.setFailOnBlocking(false);\n"
+        "\n"
+        "\t// 2. Pooled stdlib codecs reuse BufferPool and Arena cleanly.\n"
+        "\tBufferPool pool = BufferPool();\n"
+        "\tArena scratch = Arena(65536);\n"
+        "\n"
+        '\tBytes? gz = Bytes.fromHex("1f8b0800000000000003010500faff68656c6c6f86a6103605000000");\n'
+        '\tif (gz == null || Gzip.decode(gz, 1024, pool).toString() != "hello") { return 6; }\n'
+        '\tBytes? zl = Bytes.fromHex("7801010500faff68656c6c6f062c0215");\n'
+        '\tif (zl == null || ZlibReader.inflate(zl, 0, zl.length, 5, pool).toString() != "hello") { return 7; }\n'
+        '\tBytes? br = Bytes.fromHex("40001068656c6c6f03");\n'
+        "\tif (br == null) { return 8; }\n"
+        "\tBytes brOut = BrotliDecoder(br, pool).decode(5);\n"
+        '\tif (brOut.toString() != "hello") { return 9; }\n'
+        "\tpool.releaseBytes(brOut);\n"
+        "\n"
+        "\tImage img = Image(32, 32);\n"
+        "\timg.fill(RGBA(180, 90, 45, 255));\n"
+        "\tBytes pngBytes = PNG.encode(img);\n"
+        "\tBytes jpgBytes = JPEG.encode(img, 90);\n"
+        "\tfor (int i = 0; i < 4; i++) {\n"
+        "\t\tImage p = PNG.decode(pngBytes, 64000000, pool, scratch);\n"
+        "\t\tif (!p.diff(img).exact() || scratch.usedBytes != 0) { return 10; }\n"
+        "\t\tImage j = JPEG.decode(jpgBytes, 64000000, pool, scratch);\n"
+        "\t\tif (j.width != 32 || !j.diff(img, 6).matches() || scratch.usedBytes != 0) { return 11; }\n"
+        "\t}\n"
+        "\tif (pool.retainedBytes < 32768L) { return 12; }\n"
+        '\tprint("PASS WatchdogAndCodecPools");\n'
+        "\treturn 0;\n"
+        "}\n"
+    )
+    generated = {
+        "reference": tmp_path / "WatchdogPoolsRef.c",
+        "selfhost": tmp_path / "WatchdogPoolsSelf.c",
+    }
+    reference = _reference(source, generated["reference"], tmp_path / "ref-cache")
+    selfhost = _selfhost(semantic_btrcc, source, generated["selfhost"])
+    assert reference.returncode == 0, reference.stderr
+    assert selfhost.returncode == 0, selfhost.stderr
+
+    for frontend, c_source in generated.items():
+        for compiler in HOST_C_COMPILERS:
+            executable = tmp_path / f"WatchdogPools-{frontend}-{Path(compiler).name}"
+            built = subprocess.run(
+                [
+                    compiler,
+                    "-std=c11",
+                    "-pedantic-errors",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-O2",
+                    str(c_source),
+                    "-pthread",
+                    "-lm",
+                    "-o",
+                    str(executable),
+                ],
+                cwd=REPOSITORY,
+                capture_output=True,
+                text=True,
+                timeout=90,
+            )
+            assert built.returncode == 0, built.stderr
+            run = subprocess.run(
+                [str(executable)],
+                cwd=REPOSITORY,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            assert run.returncode == 0, f"{frontend} exit {run.returncode}: {run.stderr}"
+            assert run.stdout == "PASS WatchdogAndCodecPools\n"

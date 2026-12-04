@@ -24,6 +24,7 @@
 import Library.Core.Bytes;
 import Library.Core.Collections.Array;
 import Library.Core.Collections.Vector;
+import Library.Core.Memory.BufferPool;
 
 import ./DeflateStream.btrc;
 
@@ -84,6 +85,7 @@ class Gzip {
 	/// @param input the whole compressed file
 	/// @param maximum the most output bytes to accept, over all members
 	/// together
+	/// @param pool optional owner-thread `BufferPool` for reusing the 32 KiB DEFLATE window and staging block
 	/// @returns the decompressed bytes of every member, joined in order
 	/// @throws "Invalid gzip input" when `input` is null or empty or
 	/// `maximum` is negative
@@ -91,54 +93,62 @@ class Gzip {
 	/// `maximum`
 	/// @throws a message naming the problem when a member header, the DEFLATE
 	/// data, a checksum or a size is invalid, or the input ends early
-	class Bytes decode(Bytes input, int maximum) {
+	class Bytes decode(Bytes input, int maximum, BufferPool? pool = null) {
 		if (input == null || input.length == 0 || maximum < 0) { throw "Invalid gzip input"; }
 		Vector<int> range = [0, input.length];
-		var stream = DeflateStream(input, range);
+		var stream = DeflateStream(input, range, pool);
 		var crc = GzipCRC32();
 		var result = Bytes();
-		var block = Bytes.zeros(32768);
-		bool first = true;
-		while (stream.more()) {
-			int header = stream.inputOffset();
-			if (!first) {
-				bool padding = true;
-				for (int i = header; padding && i < input.length; i++) { padding = input.get(i) == 0; }
-				if (padding) { break; }
+		int initialReserve = input.length <= maximum / 2 ? input.length * 2 : maximum;
+		if (initialReserve > 0 && initialReserve <= 16777216) { result.reserve(initialReserve); }
+		Bytes block = pool != null ? pool.acquireBytes(32768) : Bytes.zeros(32768);
+		if (pool != null) { block.resetZeros(32768); }
+		try {
+			bool first = true;
+			while (stream.more()) {
+				int header = stream.inputOffset();
+				if (!first) {
+					bool padding = true;
+					for (int i = header; padding && i < input.length; i++) { padding = input.get(i) == 0; }
+					if (padding) { break; }
+				}
+				first = false;
+				if (stream.byte() != 31 || stream.byte() != 139 || stream.byte() != 8) { throw "Invalid gzip member header"; }
+				int flags = stream.byte();
+				if ((flags & 224) != 0) { throw "Reserved gzip flags"; }
+				for (int j = 0; j < 6; j++) { stream.byte(); }
+				if ((flags & 4) != 0) {
+					int length = stream.byte();
+					length |= stream.byte() << 8;
+					for (int j = 0; j < length; j++) { stream.byte(); }
+				}
+				for (int flag = 8; flag <= 16; flag *= 2) {
+					if ((flags & flag) != 0) { while (stream.byte() != 0) {} }
+				}
+				if ((flags & 2) != 0) {
+					unsigned int expected = crc.crc(input, header, stream.inputOffset()) & 65535u;
+					int value = stream.byte();
+					value |= stream.byte() << 8;
+					if ((unsigned int)value != expected) { throw "Invalid gzip header checksum"; }
+				}
+				stream.reset(32768);
+				int start = result.length;
+				while (true) {
+					int room = maximum - result.length;
+					int wanted = room < block.length ? room + 1 : block.length;
+					int got = stream.readInto(block, 0, wanted);
+					if (got > room) { throw "gzip exceeds its output limit"; }
+					if (got > 0) { result.appendBytes(got == block.length ? block : block.slice(0, got)); }
+					if (got < wanted) { break; }
+				}
+				stream.finish(true);
+				if (stream.readU32LE() != crc.crc(result, start, result.length)) { throw "Invalid gzip data checksum"; }
+				if (stream.readU32LE() != (unsigned int)(result.length - start)) { throw "Invalid gzip member size"; }
 			}
-			first = false;
-			if (stream.byte() != 31 || stream.byte() != 139 || stream.byte() != 8) { throw "Invalid gzip member header"; }
-			int flags = stream.byte();
-			if ((flags & 224) != 0) { throw "Reserved gzip flags"; }
-			for (int j = 0; j < 6; j++) { stream.byte(); }
-			if ((flags & 4) != 0) {
-				int length = stream.byte();
-				length |= stream.byte() << 8;
-				for (int j = 0; j < length; j++) { stream.byte(); }
-			}
-			for (int flag = 8; flag <= 16; flag *= 2) {
-				if ((flags & flag) != 0) { while (stream.byte() != 0) {} }
-			}
-			if ((flags & 2) != 0) {
-				unsigned int expected = crc.crc(input, header, stream.inputOffset()) & 65535u;
-				int value = stream.byte();
-				value |= stream.byte() << 8;
-				if ((unsigned int)value != expected) { throw "Invalid gzip header checksum"; }
-			}
-			stream.reset(32768);
-			int start = result.length;
-			while (true) {
-				int room = maximum - result.length;
-				int wanted = room < block.length ? room + 1 : block.length;
-				int got = stream.readInto(block, 0, wanted);
-				if (got > room) { throw "gzip exceeds its output limit"; }
-				if (got > 0) { result.appendBytes(got == block.length ? block : block.slice(0, got)); }
-				if (got < wanted) { break; }
-			}
-			stream.finish(true);
-			if (stream.readU32LE() != crc.crc(result, start, result.length)) { throw "Invalid gzip data checksum"; }
-			if (stream.readU32LE() != (unsigned int)(result.length - start)) { throw "Invalid gzip member size"; }
+			return result;
+		} finally {
+			stream.releaseBuffers();
+			if (pool != null) { pool.releaseBytes(block); }
 		}
-		return result;
 	}
 }

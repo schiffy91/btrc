@@ -1,6 +1,7 @@
 import Library.Core.Text.Strings;
 import Library.Core.Collections.Vector;
 import Library.UI.Native.IFilePicker;
+import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.Shim;
 import Library.UI.Native.Shim.ShimWindow;
 import Library.UI.Native.Shim.DialogPump;
@@ -21,6 +22,7 @@ class ShimFilePicker implements IFilePicker {
 			string detail = Strings.copy((char*)btrcShimError());
 			throw detail.isEmpty() ? "file picker is unavailable" : detail;
 		}
+		UIWatchdog.enterBlocking();
 		try {
 			while (btrcShimFileDialogState(dialog) == 0) {
 				if (self._pump.quitRequested()) { return null; }
@@ -49,6 +51,6 @@ class ShimFilePicker implements IFilePicker {
 				string detail = Strings.copy((char*)btrcShimError());
 				throw detail.isEmpty() ? "file picker failed" : "file picker failed: " + detail;
 			}
-		} finally { btrcShimFileDialogRelease(dialog); }
+		} finally { UIWatchdog.leaveBlocking(); btrcShimFileDialogRelease(dialog); }
 	}
 }

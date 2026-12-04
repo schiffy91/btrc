@@ -1,4 +1,4 @@
-btrc-symbols 1 0b9c919e-3732078-266
+btrc-symbols 1 cbd7c980-3739837-266
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -287,6 +287,7 @@ Bits	Core/Bytes/Bits.btrc
 Blas	GPU/Blas.btrc
 BlasMatrix	GPU/Blas.btrc
 BlasType	GPU/Blas.btrc
+BlockingGuard	Core/Time/Timer.btrc
 BluetoothAdapter	Hardware/Bluetooth/BluetoothAdapter.btrc
 BluetoothAddress	Hardware/Bluetooth/BluetoothAddress.btrc
 BluetoothBondedPeers	Hardware/Bluetooth/BluetoothAdapter.btrc

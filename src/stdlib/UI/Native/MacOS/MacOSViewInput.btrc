@@ -1,6 +1,7 @@
 import Library.Interop.Callback;
 import Library.Core.Collections.Vector;
 import Library.UI.Native.IView;
+import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.MacOS.AppKitEvents;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 import Library.UI.Native.MacOS.MacOSViewState;
@@ -114,8 +115,11 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 		var handler = self._pointer;
 		if (handler == null) { return false; }
 		bool consumed = false; self._entered++;
-		try { consumed = handler.pointer(AppPointerEvent(action, button, self._x, self._y, self._modifiers, clicks)); }
-		finally { self._entered--; }
+		long long watchdogStart = UIWatchdog.enter("IViewPointerHandler.pointer");
+		bool watchdogCompleted = false;
+		try { consumed = handler.pointer(AppPointerEvent(action, button, self._x, self._y, self._modifiers, clicks)); watchdogCompleted = true; }
+		finally { self._entered--; if (!watchdogCompleted) { UIWatchdog.abort(); } }
+		UIWatchdog.leave("IViewPointerHandler.pointer", watchdogStart);
 		self._context.checkNativeFailure();
 		return consumed;
 	}
@@ -130,21 +134,33 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 
 	private bool scroll(IViewScrollHandler handler, AppScrollEvent event) {
 		bool consumed = false; self._entered++;
-		try { consumed = handler.scroll(event); } finally { self._entered--; }
+		long long watchdogStart = UIWatchdog.enter("IViewScrollHandler.scroll");
+		bool watchdogCompleted = false;
+		try { consumed = handler.scroll(event); watchdogCompleted = true; }
+		finally { self._entered--; if (!watchdogCompleted) { UIWatchdog.abort(); } }
+		UIWatchdog.leave("IViewScrollHandler.scroll", watchdogStart);
 		self._context.checkNativeFailure();
 		return consumed;
 	}
 
 	private bool magnify(IViewMagnifyHandler handler, AppMagnifyEvent event) {
 		bool consumed = false; self._entered++;
-		try { consumed = handler.magnify(event); } finally { self._entered--; }
+		long long watchdogStart = UIWatchdog.enter("IViewMagnifyHandler.magnify");
+		bool watchdogCompleted = false;
+		try { consumed = handler.magnify(event); watchdogCompleted = true; }
+		finally { self._entered--; if (!watchdogCompleted) { UIWatchdog.abort(); } }
+		UIWatchdog.leave("IViewMagnifyHandler.magnify", watchdogStart);
 		self._context.checkNativeFailure();
 		return consumed;
 	}
 
 	private bool touches(IViewTouchHandler handler, AppTouchEvent event) {
 		bool consumed = false; self._entered++;
-		try { consumed = handler.touches(event); } finally { self._entered--; }
+		long long watchdogStart = UIWatchdog.enter("IViewTouchHandler.touches");
+		bool watchdogCompleted = false;
+		try { consumed = handler.touches(event); watchdogCompleted = true; }
+		finally { self._entered--; if (!watchdogCompleted) { UIWatchdog.abort(); } }
+		UIWatchdog.leave("IViewTouchHandler.touches", watchdogStart);
 		self._context.checkNativeFailure();
 		return consumed;
 	}

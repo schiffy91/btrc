@@ -5,6 +5,7 @@ import Library.Core.Collections.Vector;
 import Library.Interop.Callback;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.IView;
+import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.MacOS.AppKitText;
 import Library.UI.Native.MacOS.AppKitEvents;
 import Library.UI.Native.MacOS.MacOSView;
@@ -173,7 +174,13 @@ class MacOSWindowKeys implements IAppKitEventMonitor {
 		var event = AppKeyboardEvent(action, key, modifiers, AppScanCode(APP_SCAN_MAC_VIRTUAL, (int)physical));
 		var editor = (NSTextView?)self._window.firstResponder();
 		event.textEditing = editor != null && editor.isEditable();
-		return self._handler.key(event) ? null : native;
+		long long watchdogStart = UIWatchdog.enter("IWindowKeyHandler.key");
+		bool watchdogCompleted = false;
+		bool consumed = false;
+		try { consumed = self._handler.key(event); watchdogCompleted = true; }
+		finally { if (!watchdogCompleted) { UIWatchdog.abort(); } }
+		UIWatchdog.leave("IWindowKeyHandler.key", watchdogStart);
+		return consumed ? null : native;
 	}
 }
 
@@ -642,7 +649,8 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 		alert.setMessageText(AppKitText.nativeValue(title));
 		alert.setInformativeText(AppKitText.nativeValue(message));
 		alert.addButtonWithTitle(AppKitText.nativeValue("OK"));
-		alert.runModal();
+		UIWatchdog.enterBlocking();
+		try { alert.runModal(); } finally { UIWatchdog.leaveBlocking(); }
 	}
 
 	public @blocking(thread_wait) int confirm(string title, string message, Vector<string> buttons) {
@@ -655,13 +663,17 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 		int count = buttons == null ? 0 : buttons.length;
 		if (count <= 0) {
 			alert.addButtonWithTitle(AppKitText.nativeValue("OK"));
-			long response = alert.runModal();
+			long response = 0L;
+			UIWatchdog.enterBlocking();
+			try { response = alert.runModal(); } finally { UIWatchdog.leaveBlocking(); }
 			return response == 1000L ? 0 : -1;
 		}
 		for (int index = 0; index < count; index++) {
 			alert.addButtonWithTitle(AppKitText.nativeValue(buttons.get(index)));
 		}
-		long response = alert.runModal();
+		long response = 0L;
+		UIWatchdog.enterBlocking();
+		try { response = alert.runModal(); } finally { UIWatchdog.leaveBlocking(); }
 		int chosen = (int)(response - 1000L);
 		return chosen >= 0 && chosen < count ? chosen : -1;
 	}

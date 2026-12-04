@@ -1,4 +1,5 @@
 import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.MacOS.AppKitText;
 import Library.Media.Realtime.OwnedBuffer;
 import Library.Core.Text.Strings;
@@ -32,7 +33,9 @@ class MacOSDirectoryPicker implements IDirectoryPicker {
 			if (directory == null) { throw "initial directory could not be represented"; }
 			panel.setDirectoryURL(directory);
 		}
-		var response = panel.runModal();
+		long response = 0L;
+		UIWatchdog.enterBlocking();
+		try { response = panel.runModal(); } finally { UIWatchdog.leaveBlocking(); }
 		if (response == NSModalResponseCancel || response == NSModalResponseAbort) { return null; }
 		if (response != NSModalResponseOK) { throw "directory picker returned an unknown response"; }
 		var selected = panel.URL();

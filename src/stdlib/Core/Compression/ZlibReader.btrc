@@ -22,6 +22,7 @@
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
+import Library.Core.Memory.BufferPool;
 
 import ./DeflateStream.btrc;
 
@@ -41,29 +42,42 @@ class ZlibReader {
 	/// @param input the bytes that hold the stream
 	/// @param ranges half-open pairs `[start0, end0, start1, end1, ...]` of
 	/// offsets into `input`, read in order as one stream
+	/// @param pool optional owner-thread `BufferPool` for reusing the 32 KiB DEFLATE window
 	/// @throws "Invalid zlib header" when the method is not DEFLATE, the
 	/// window is above 32 KiB, the check bits are wrong or the stream needs a
 	/// preset dictionary
 	/// @throws a DEFLATE message when a range is out of bounds or the ranges
 	/// end before the header
-	public ZlibReader(Bytes input, Vector<int> ranges) {
-		self.stream = DeflateStream(input, ranges);
+	public ZlibReader(Bytes input, Vector<int> ranges, BufferPool? pool = null) {
+		self.stream = DeflateStream(input, ranges, pool);
 		var method = self.stream.byte();
 		var flags = self.stream.byte();
-		if ((method & 15) != 8 || (method >> 4) > 7 || ((method << 8) | flags) % 31 != 0 || (flags & 32) != 0) { throw "Invalid zlib header"; }
+		if ((method & 15) != 8 || (method >> 4) > 7 || ((method << 8) | flags) % 31 != 0 || (flags & 32) != 0) {
+			self.stream.releaseBuffers();
+			throw "Invalid zlib header";
+		}
 		self.stream.reset(1 << ((method >> 4) + 8));
 	}
 
 	/// Inflates one zlib stream from input[start, end) and verifies its Adler-32.
 	/// The stream must produce exactly outputSize bytes. Padding after its trailer is allowed.
-	class Bytes inflate(Bytes input, int start, int end, int outputSize) {
+	///
+	/// @param pool optional owner-thread `BufferPool` for reusing the 32 KiB DEFLATE window
+	class Bytes inflate(Bytes input, int start, int end, int outputSize, BufferPool? pool = null) {
 		if (input == null || start < 0 || start >= end || end > input.length || outputSize < 0) { throw "Invalid zlib input range or output size"; }
 		Vector<int> ranges = [start, end];
-		var reader = ZlibReader(input, ranges);
-		var output = reader.readBytes(outputSize);
-		reader.finishStream(true, false);
-		return output;
+		var reader = ZlibReader(input, ranges, pool);
+		try {
+			var output = reader.readBytes(outputSize);
+			reader.finishStream(true, false);
+			return output;
+		} finally {
+			reader.releaseBuffers();
+		}
 	}
+
+	/// Returns any pooled DEFLATE window buffer to its `BufferPool`.
+	public void releaseBuffers() { self.stream.releaseBuffers(); }
 
 	private void updateAdlerByte(int value) {
 		self.low = (self.low + (unsigned int)value) % 65521u;

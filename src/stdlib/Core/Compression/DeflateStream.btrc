@@ -1,5 +1,6 @@
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
+import Library.Core.Memory.BufferPool;
 
 import ./DeflateHuffman.btrc;
 
@@ -14,7 +15,10 @@ class DeflateStream {
 	private int limit = 0;
 	private unsigned int hold = 0u;
 	private int bits = 0;
-	private Bytes window;
+	private BufferPool? pool = null;
+	private Bytes? window;
+	private Bytes? sizesScratch = null;
+	private Bytes? allScratch = null;
 	private int cursor = 0;
 	private long long produced = 0LL;
 	private int reach;
@@ -34,10 +38,17 @@ class DeflateStream {
 	private Vector<int> distanceExtra;
 	private Vector<int> order;
 
-	public DeflateStream(Bytes input, Vector<int> ranges) {
+	public DeflateStream(Bytes input, Vector<int> ranges, BufferPool? pool = null) {
 		self.input = input;
 		self.ranges = ranges;
-		self.window = Bytes.zeros(32768);
+		self.pool = pool;
+		if (pool != null) {
+			Bytes win = pool.acquireBytes(32768);
+			win.resetZeros(32768);
+			self.window = win;
+		} else {
+			self.window = Bytes.zeros(32768);
+		}
 		self.lengthBase = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
 		self.lengthExtra = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
 		self.distanceBase = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
@@ -48,10 +59,22 @@ class DeflateStream {
 		for (int i = 288; i < 320; i++) { fixed.set(i, 5); }
 		self.fixedLengths = DeflateHuffman(fixed, 0, 288, false);
 		self.fixedDistances = DeflateHuffman(fixed, 288, 32, false);
+		self.allScratch = fixed;
 		self.lengths = self.fixedLengths;
 		self.distances = self.fixedDistances;
 		self.reach = 32768;
 	}
+
+	public void releaseBuffers() {
+		var pool = self.pool;
+		var win = self.window;
+		if (pool != null && win != null) {
+			self.window = null;
+			pool.releaseBytes(win);
+		}
+	}
+
+	public void __del__() { self.releaseBuffers(); }
 
 	public void reset(int reach) {
 		self.reach = reach;
@@ -120,11 +143,15 @@ class DeflateStream {
 		var distances = self.take(5) + 1;
 		var count = self.take(4) + 4;
 		if (literals > 286 || distances > 30) { throw "Invalid DEFLATE Huffman table sizes"; }
-		var sizes = Bytes.zeros(19);
+		Bytes sizes = self.sizesScratch ?? Bytes.zeros(19);
+		if (self.sizesScratch == null) { self.sizesScratch = sizes; }
+		else { sizes.resetZeros(19); }
 		for (int i = 0; i < count; i++) { sizes.set(self.order.get(i), self.take(3)); }
 		var code = DeflateHuffman(sizes, 0, 19, true);
 		var total = literals + distances;
-		var all = Bytes.zeros(total);
+		Bytes all = self.allScratch ?? Bytes.zeros(320);
+		if (self.allScratch == null) { self.allScratch = all; }
+		all.resetZeros(total);
 		int i = 0;
 		while (i < total) {
 			var value = self.symbol(code);
@@ -187,6 +214,8 @@ class DeflateStream {
 		if (count < 0 || (count > 0 && (target == null || offset < 0 || count > target.length - offset))) {
 			throw "Invalid DEFLATE output span";
 		}
+		var win = self.window;
+		if (win == null) { throw "DEFLATE stream is closed"; }
 		int done = 0;
 		while (done < count) {
 			if (self.copyLength > 0) {
@@ -194,8 +223,8 @@ class DeflateStream {
 				var from = (self.cursor - self.copyDistance) & 32767;
 				var to = self.cursor;
 				for (int i = 0; i < n; i++) {
-					int value = self.window.get(from);
-					self.window.set(to, value);
+					int value = win.get(from);
+					win.set(to, value);
 					target.set(offset + done + i, value);
 					from = (from + 1) & 32767;
 					to = (to + 1) & 32767;
@@ -207,7 +236,7 @@ class DeflateStream {
 			} else if (self.mode == 2) {
 				var symbol = self.symbol(self.lengths);
 				if (symbol < 256) {
-					self.window.set(self.cursor, symbol);
+					win.set(self.cursor, symbol);
 					target.set(offset + done, symbol);
 					self.cursor = (self.cursor + 1) & 32767;
 					self.produced++;
@@ -220,7 +249,7 @@ class DeflateStream {
 					continue;
 				}
 				int value = self.take(8);
-				self.window.set(self.cursor, value);
+				win.set(self.cursor, value);
 				target.set(offset + done, value);
 				self.cursor = (self.cursor + 1) & 32767;
 				self.stored--;
@@ -237,6 +266,8 @@ class DeflateStream {
 	// Writes up to count bytes, returning fewer only on reaching the final block.
 	public int readSome(unsigned char* target, int count) {
 		if (count < 0 || (count > 0 && target == null)) { throw "Invalid DEFLATE output span"; }
+		var win = self.window;
+		if (win == null) { throw "DEFLATE stream is closed"; }
 		int done = 0;
 		while (done < count) {
 			if (self.copyLength > 0) {
@@ -244,8 +275,8 @@ class DeflateStream {
 				var from = (self.cursor - self.copyDistance) & 32767;
 				var to = self.cursor;
 				for (int i = 0; i < n; i++) {
-					int value = self.window.get(from);
-					self.window.set(to, value);
+					int value = win.get(from);
+					win.set(to, value);
 					target[done + i] = (unsigned char)value;
 					from = (from + 1) & 32767;
 					to = (to + 1) & 32767;
@@ -257,7 +288,7 @@ class DeflateStream {
 			} else if (self.mode == 2) {
 				var symbol = self.symbol(self.lengths);
 				if (symbol < 256) {
-					self.window.set(self.cursor, symbol);
+					win.set(self.cursor, symbol);
 					target[done] = (unsigned char)symbol;
 					self.cursor = (self.cursor + 1) & 32767;
 					self.produced++;
@@ -270,7 +301,7 @@ class DeflateStream {
 					continue;
 				}
 				int value = self.take(8);
-				self.window.set(self.cursor, value);
+				win.set(self.cursor, value);
 				target[done] = (unsigned char)value;
 				self.cursor = (self.cursor + 1) & 32767;
 				self.stored--;

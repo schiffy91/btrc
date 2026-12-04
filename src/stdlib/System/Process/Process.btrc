@@ -23,6 +23,7 @@
 
 import Library.Core.Bytes;
 import Library.Core.Collections.Vector;
+import Library.Core.Time.Timer;
 import Library.System.Process.ChildProcess;
 import Library.System.Process.Command;
 import Library.System.Process.PipeProcess;
@@ -75,7 +76,10 @@ class Process {
 	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
 	/// marks unavailable, and an iOS app cannot start a child process.
 	/// @see ChildProcess.run
-	class @blocking(process_spawn) ExecResult run(string executable, Vector<string> arguments = [], string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, string stdinData = "", Bytes? stdinBytes = null, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COLLECT, bool foreground = false, ChildStdin stdinMode = CHILD_STDIN_NULL, bool check = false) { return ChildProcess.run(executable, arguments, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment, timeoutMilliseconds=timeoutMilliseconds, maxStdoutBytes=maxStdoutBytes, maxStderrBytes=maxStderrBytes, stdinData=stdinData, stdout=stdout, stderr=stderr, foreground=foreground, stdinMode=stdinMode, stdinBytes=stdinBytes, check=check); }
+	class @blocking(process_spawn) ExecResult run(string executable, Vector<string> arguments = [], string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, string stdinData = "", Bytes? stdinBytes = null, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COLLECT, bool foreground = false, ChildStdin stdinMode = CHILD_STDIN_NULL, bool check = false) {
+		BlockingGuard.check("Process.run");
+		return ChildProcess.run(executable, arguments, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment, timeoutMilliseconds=timeoutMilliseconds, maxStdoutBytes=maxStdoutBytes, maxStderrBytes=maxStderrBytes, stdinData=stdinData, stdout=stdout, stderr=stderr, foreground=foreground, stdinMode=stdinMode, stdinBytes=stdinBytes, check=check);
+	}
 
 	/// Runs a command line through `/bin/sh -c` and returns its result.
 	///
@@ -105,7 +109,10 @@ class Process {
 	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
 	/// marks unavailable, and an iOS app cannot start a child process.
 	/// @see UnixShell.run
-	class @blocking(process_spawn) ExecResult shell(string command, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COMBINE, bool logCommand = false, bool logFailure = false, bool check = false, string redactSubstring = "", string stdin = "", Bytes? stdinBytes = null, string cwd = "", Vector<string> env = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, bool foreground = false) { return UnixShell().run(command, stdout=stdout, stderr=stderr, logCommand=logCommand, logFailure=logFailure, throwOnFailure=check, redactSubstring=redactSubstring, stdin=stdin, cwd=cwd, env=env, timeoutMilliseconds=timeoutMilliseconds, maxStdoutBytes=maxStdoutBytes, maxStderrBytes=maxStderrBytes, foreground=foreground, stdinBytes=stdinBytes); }
+	class @blocking(process_spawn) ExecResult shell(string command, CommandOutput stdout = COMMAND_OUTPUT_COLLECT, CommandOutput stderr = COMMAND_OUTPUT_COMBINE, bool logCommand = false, bool logFailure = false, bool check = false, string redactSubstring = "", string stdin = "", Bytes? stdinBytes = null, string cwd = "", Vector<string> env = [], int timeoutMilliseconds = 0, int maxStdoutBytes = 8388608, int maxStderrBytes = 8388608, bool foreground = false) {
+		BlockingGuard.check("Process.shell");
+		return UnixShell().run(command, stdout=stdout, stderr=stderr, logCommand=logCommand, logFailure=logFailure, throwOnFailure=check, redactSubstring=redactSubstring, stdin=stdin, cwd=cwd, env=env, timeoutMilliseconds=timeoutMilliseconds, maxStdoutBytes=maxStdoutBytes, maxStderrBytes=maxStderrBytes, foreground=foreground, stdinBytes=stdinBytes);
+	}
 
 	/// Starts a program that runs alongside the caller.
 	///
@@ -123,7 +130,10 @@ class Process {
 	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
 	/// marks unavailable, and an iOS app cannot start a child process.
 	/// @see BackgroundProcess.start
-	class @blocking(process_spawn) BackgroundProcess start(string executable, Vector<string> arguments = [], Vector<string> environment = [], Vector<string> unsetEnvironment = [], string cwd = "", CommandOutput stdout = COMMAND_OUTPUT_STREAM, CommandOutput stderr = COMMAND_OUTPUT_STREAM, ChildStdin stdinMode = CHILD_STDIN_INHERIT, bool killOnDrop = false) { return BackgroundProcess.start(executable, arguments, environment=environment, unsetEnvironment=unsetEnvironment, cwd=cwd, stdout=stdout, stderr=stderr, stdinMode=stdinMode, killOnDrop=killOnDrop); }
+	class @blocking(process_spawn) BackgroundProcess start(string executable, Vector<string> arguments = [], Vector<string> environment = [], Vector<string> unsetEnvironment = [], string cwd = "", CommandOutput stdout = COMMAND_OUTPUT_STREAM, CommandOutput stderr = COMMAND_OUTPUT_STREAM, ChildStdin stdinMode = CHILD_STDIN_INHERIT, bool killOnDrop = false) {
+		BlockingGuard.check("Process.start");
+		return BackgroundProcess.start(executable, arguments, environment=environment, unsetEnvironment=unsetEnvironment, cwd=cwd, stdout=stdout, stderr=stderr, stdinMode=stdinMode, killOnDrop=killOnDrop);
+	}
 
 	/// The file `run` would execute for a program name.
 	///
@@ -154,7 +164,10 @@ class Process {
 	/// children with `posix_spawn_file_actions_addchdir_np`, which the iOS SDK
 	/// marks unavailable, and an iOS app cannot start a child process.
 	/// @see PipeProcess
-	class @blocking(process_spawn) PipeProcess pipe(string executable, Vector<string> arguments = [], string errorLog = "", string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) { return PipeProcess(executable, arguments, errorLog=errorLog, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment); }
+	class @blocking(process_spawn) PipeProcess pipe(string executable, Vector<string> arguments = [], string errorLog = "", string cwd = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) {
+		BlockingGuard.check("Process.pipe");
+		return PipeProcess(executable, arguments, errorLog=errorLog, cwd=cwd, environment=environment, unsetEnvironment=unsetEnvironment);
+	}
 
 	/// Replaces the running program with another one in the same process.
 	///
@@ -179,6 +192,7 @@ class Process {
 	/// @platform windows unsupported Always throws "Process.exec is
 	/// unavailable on Windows".
 	class @blocking(process_spawn) void exec(Vector<string> command, string argv0 = "", Vector<string> environment = [], Vector<string> unsetEnvironment = []) {
+		BlockingGuard.check("Process.exec");
 		if (command == null || command.length == 0) {
 			throw "Process.exec requires a non-empty command vector";
 		}
