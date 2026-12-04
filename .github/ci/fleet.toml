@@ -1,0 +1,62 @@
+# Declarative capability-based test fleet manifest for btrc.
+# Consumed by .github/ci/fleet.py (ci-local v2) to route jobs by hardware
+# capability across FRACTAL-NORTH, M1 Max, STEAM-DECK-OLED, and Hetzner CAX31.
+
+schema = 2
+repo = "schiffy91/btrc"
+
+[jobs.unit-linux-x64]
+run = "make test-shard-unit"
+requires = { os = "linux", arch = "x86_64", isolation = "sandbox" }
+resources = { cpus = 8, ram_gib = 16, timeout_min = 30 }
+
+[jobs.btrc-linux-x64]
+run = "make test-shard-btrc"
+requires = { os = "linux", arch = "x86_64", isolation = "sandbox" }
+resources = { cpus = 8, ram_gib = 16, timeout_min = 30 }
+
+[jobs.corpus-linux-x64]
+run = "make test-shard-corpus-python test-shard-corpus-btrc"
+requires = { os = "linux", arch = "x86_64", isolation = "sandbox" }
+resources = { cpus = 8, ram_gib = 16, timeout_min = 35 }
+
+[jobs.c11-linux-x64]
+run = "make test-c11"
+requires = { os = "linux", arch = "x86_64", isolation = "sandbox" }
+resources = { cpus = 8, ram_gib = 16, timeout_min = 40 }
+
+[jobs.gpu-nvidia-cuda]
+run = "make test-gpu-cuda"
+requires = { os = "linux", arch = "x86_64", gpu = "nvidia-cuda", isolation = "bare-metal" }
+locks = ["gpu:nvidia"]
+resources = { cpus = 8, ram_gib = 16, timeout_min = 25 }
+
+[jobs.gpu-amd-wayland]
+run = "make test-gpu-vulkan test-e40-linux"
+requires = { os = "linux", arch = "x86_64", gpu = "amd-vulkan", display = "wayland", isolation = "bare-metal" }
+locks = ["display:wayland"]
+resources = { cpus = 4, ram_gib = 12, timeout_min = 30 }
+
+[jobs.windows-x64-native]
+run = "python -m pytest tests/unit/python/test_windows_filesystem_handles.py"
+requires = { os = "windows", arch = "x86_64", isolation = "vm-ephemeral" }
+vm_image = "windows11-x64-btrc"
+resources = { cpus = 8, ram_gib = 16, timeout_min = 30 }
+
+[jobs.windows-x64-gpu]
+run = "make test-windows-d3d12"
+requires = { os = "windows", arch = "x86_64", gpu = "d3d12", isolation = "vm-vfio" }
+vm_image = "windows11-x64-btrc"
+locks = ["gpu:nvidia"]
+resources = { cpus = 8, ram_gib = 24, timeout_min = 35 }
+
+[jobs.macos-metal-ios]
+run = "make test-shard-unit test-shard-btrc test-e40-macos"
+requires = { os = "macos", arch = "arm64", gpu = "apple-metal", isolation = "bare-metal" }
+locks = ["gui:cocoa"]
+resources = { cpus = 8, ram_gib = 24, timeout_min = 45 }
+
+[jobs.linux-arm64]
+run = "make test-fast test-c11"
+requires = { os = "linux", arch = "arm64", isolation = "sandbox" }
+resources = { cpus = 8, ram_gib = 16, timeout_min = 35 }
