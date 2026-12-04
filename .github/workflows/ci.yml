@@ -193,7 +193,12 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
       - run: nix develop --command make NIX= generated-check lint format-check
@@ -215,7 +220,12 @@ jobs:
       # Pin action implementations by commit so moving tags cannot alter CI.
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
 
@@ -287,7 +297,12 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
       - run: nix build .#checks.x86_64-linux.vm-test --no-link --print-build-logs
@@ -308,7 +323,12 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
       - run: make devcontainer
@@ -447,7 +467,12 @@ jobs:
         with:
           fetch-depth: 0
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
       - run: make devcontainer
@@ -476,7 +501,12 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
       - run: make devcontainer
@@ -558,7 +588,12 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
 
@@ -833,8 +868,12 @@ jobs:
           fi
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
         if: steps.select.outputs.tests != ''
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
-        if: steps.select.outputs.tests != ''
+        if: (steps.select.outputs.tests != '') && vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
       - name: Put spirv-val on PATH
@@ -893,8 +932,12 @@ jobs:
           fi
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
         if: steps.select.outputs.tests != ''
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
-        if: steps.select.outputs.tests != ''
+        if: (steps.select.outputs.tests != '') && vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
       - name: Run the lane's tests on lavapipe

@@ -170,6 +170,21 @@ def test_every_nix_cache_step_keeps_flakehub_off() -> None:
     assert steps
     for step in steps:
         assert re.search(r"(?m)^        with:\n(?:          .*\n)*?          use-flakehub: false$", step), step
+        assert "vars.BTRC_CACHE_URL == ''" in step, step
+
+
+def test_every_nix_installer_step_configures_btrc_substituter() -> None:
+    steps = [
+        _code(step)
+        for path in _workflow_paths()
+        for job in _jobs(path.read_text(encoding="utf-8")).values()
+        for step in _steps(job)
+        if "DeterminateSystems/determinate-nix-action@" in step or "cachix/install-nix-action@" in step
+    ]
+    assert steps
+    for step in steps:
+        assert "extra-substituters = ${{ vars.BTRC_CACHE_URL }}" in step, step
+        assert "extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}" in step, step
 
 
 def _yaml(text: str) -> object:
@@ -2989,6 +3004,10 @@ def test_a_gpu_lane_runs_the_tests_its_globs_select_and_gates_their_skips(
     for step in after:
         if step.get("uses") == UPLOAD_ARTIFACT:
             assert step["if"] == "always()"
+            continue
+        if "DeterminateSystems/magic-nix-cache-action@" in step.get("uses", ""):
+            assert step["if"] == "(steps.select.outputs.tests != '') && vars.BTRC_CACHE_URL == ''", step
+            assert "continue-on-error" not in step
             continue
         assert step["if"] == "steps.select.outputs.tests != ''", step
         assert "continue-on-error" not in step

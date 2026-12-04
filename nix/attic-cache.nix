@@ -32,8 +32,24 @@
 
 let
   cfg = config.services.btrcAtticCache;
+  clientCfg = config.services.btrcAtticClient;
 in
 {
+  options.services.btrcAtticClient = {
+    enable = lib.mkEnableOption "btrc Attic Nix binary cache client substituter";
+
+    cacheUrl = lib.mkOption {
+      type = lib.types.str;
+      default = "https://cache.btrc.dev/btrc";
+      description = "Attic substituter URL (for example https://cache.btrc.dev/btrc).";
+    };
+
+    publicKey = lib.mkOption {
+      type = lib.types.str;
+      description = "Nix signing public key printed by `attic cache info btrc`.";
+    };
+  };
+
   options.services.btrcAtticCache = {
     enable = lib.mkEnableOption "btrc self-hosted Attic Nix binary cache";
 
@@ -73,44 +89,52 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    services.atticd = {
-      enable = true;
-      environmentFile = cfg.credentialsFile;
-      settings = {
-        listen = cfg.listenAddress;
-        api-endpoint = "https://${cfg.domain}/";
-        database.url = "sqlite:///var/lib/atticd/server.db?mode=rwc";
-        storage = {
-          type = "s3";
-          region = "auto";
-          bucket = cfg.r2Bucket;
-          endpoint = cfg.r2Endpoint;
-        };
-        chunking = {
-          nar-size-threshold = 65536;
-          min-size = 16384;
-          avg-size = 65536;
-          max-size = 262144;
-        };
-        compression = {
-          type = "zstd";
-          level = 8;
-        };
-        garbage-collection = {
-          interval = "12 hours";
-          default-retention-period = cfg.retentionPeriod;
+  config = lib.mkMerge [
+    (lib.mkIf clientCfg.enable {
+      nix.settings = {
+        extra-substituters = [ clientCfg.cacheUrl ];
+        extra-trusted-public-keys = [ clientCfg.publicKey ];
+      };
+    })
+    (lib.mkIf cfg.enable {
+      services.atticd = {
+        enable = true;
+        environmentFile = cfg.credentialsFile;
+        settings = {
+          listen = cfg.listenAddress;
+          api-endpoint = "https://${cfg.domain}/";
+          database.url = "sqlite:///var/lib/atticd/server.db?mode=rwc";
+          storage = {
+            type = "s3";
+            region = "auto";
+            bucket = cfg.r2Bucket;
+            endpoint = cfg.r2Endpoint;
+          };
+          chunking = {
+            nar-size-threshold = 65536;
+            min-size = 16384;
+            avg-size = 65536;
+            max-size = 262144;
+          };
+          compression = {
+            type = "zstd";
+            level = 8;
+          };
+          garbage-collection = {
+            interval = "12 hours";
+            default-retention-period = cfg.retentionPeriod;
+          };
         };
       };
-    };
 
-    services.caddy = {
-      enable = true;
-      virtualHosts."${cfg.domain}".extraConfig = ''
-        reverse_proxy ${cfg.listenAddress}
-      '';
-    };
+      services.caddy = {
+        enable = true;
+        virtualHosts."${cfg.domain}".extraConfig = ''
+          reverse_proxy ${cfg.listenAddress}
+        '';
+      };
 
-    networking.firewall.allowedTCPPorts = [ 80 443 ];
-  };
+      networking.firewall.allowedTCPPorts = [ 80 443 ];
+    })
+  ];
 }

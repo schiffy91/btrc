@@ -216,7 +216,12 @@ jobs:
       # Pin action implementations by commit so moving tags cannot alter CI.
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
 
@@ -301,7 +306,12 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
 
@@ -465,7 +475,12 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
 
@@ -596,7 +611,12 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
 
@@ -699,8 +719,12 @@ jobs:
           fi
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
         if: steps.select.outputs.tests != ''
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
-        if: steps.select.outputs.tests != ''
+        if: (steps.select.outputs.tests != '') && vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
       # Determinate Nix collects unrooted store paths when the runner's disk fills.
@@ -735,7 +759,12 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
       - name: Root the native header reader
@@ -764,11 +793,19 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: DeterminateSystems/determinate-nix-action@c70cb8ae92d68c66953db28a26a63db1665bc837 # v3.21.5
         if: inputs.diagnostic_runner != 'macos-15-intel'
+        with:
+          extra-conf: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
         if: inputs.diagnostic_runner == 'macos-15-intel'
         with:
           install_url: https://releases.nixos.org/nix/nix-2.35.2/install
+          extra_nix_config: |
+            extra-substituters = ${{ vars.BTRC_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.BTRC_CACHE_PUBLIC_KEY }}
       - uses: DeterminateSystems/magic-nix-cache-action@908b263ff629f4cc17666315b7fd3ec127c6244d # v14
+        if: vars.BTRC_CACHE_URL == ''
         with:
           use-flakehub: false
 
