@@ -45,6 +45,7 @@ struct BtrcShimWindow {
 	bool textInput;
 	struct BtrcWinPad *pads;
 	bool pointerPadActive;
+	bool hasLastPointerFrame;
 	HANDLE lastPointerDevice;
 	UINT32 lastPointerFrame;
 	int cursor;

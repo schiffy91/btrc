@@ -759,7 +759,7 @@ jobs:
       - name: Close the sign-in panel that covers the desktop
         if: ${{ !cancelled() }}
         shell: powershell
-        run: Get-Process WWAHost, CloudExperienceHost, StartMenuExperienceHost, SearchHost, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force
+        run: Get-Process WWAHost, CloudExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force
       - name: Run the Win32 GUI shell journey through each compiler's program
         if: ${{ !cancelled() }}
         env:

@@ -535,6 +535,10 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 /* The content window: where the window's driver surface is. It takes no
  * input; what falls on it falls on the window. */
 static LRESULT CALLBACK btrcWinContentProcedure(HWND handle, UINT message, WPARAM wide, LPARAM value) {
+	if (message == WM_POINTERDOWN || message == WM_POINTERUPDATE || message == WM_POINTERUP) {
+		BtrcShimWindow* window = btrcWinWindowOf(GetParent(handle));
+		if (window != NULL) { btrcWinObserveTouch(window, message, wide, value); }
+	}
 	switch (message) {
 	case WM_NCHITTEST: return HTTRANSPARENT;
 	case WM_ERASEBKGND: {

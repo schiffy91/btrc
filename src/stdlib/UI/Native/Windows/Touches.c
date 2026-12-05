@@ -226,20 +226,23 @@ void btrcWinTouchReset(BtrcShimWindow *window) {
         window->pads = p->next; freePad(p);
     }
     window->pointerPadActive = false;
+    window->hasLastPointerFrame = false;
     window->lastPointerDevice = NULL;
 }
 
 static void pointerFrame(BtrcShimWindow *window, UINT32 id) {
     POINTER_INFO info;
+    memset(&info, 0, sizeof info);
     if (!GetPointerInfo(id,&info) || (info.pointerType != PT_TOUCH && info.pointerType != PT_TOUCHPAD)) return;
     bool pad = info.pointerType == PT_TOUCHPAD;
     if (pad && !window->pointerPadActive) {
         for (BtrcWinPad *device = window->pads; device; device = device->next) if (device->delivered) return;
     }
-    if (window->lastPointerDevice == info.sourceDevice && window->lastPointerFrame == info.frameId) return;
+    if (window->hasLastPointerFrame && window->lastPointerDevice == info.sourceDevice && window->lastPointerFrame == info.frameId) return;
     UINT32 count = 0;
+    SetLastError(0);
     BOOL ok = pad ? padFrame && padFrame(id,&count,NULL) : GetPointerFrameTouchInfo(id,&count,NULL);
-    if (!ok || !count) return;
+    if ((!ok && GetLastError() != ERROR_INSUFFICIENT_BUFFER) || !count) return;
     POINTER_TOUCH_INFO *contacts = calloc(count,sizeof *contacts);
     if (!contacts) return;
     UINT32 capacity = count;
@@ -251,6 +254,7 @@ static void pointerFrame(BtrcShimWindow *window, UINT32 id) {
     BtrcShimEvent *events = calloc(count, sizeof *events);
     if (!events) { free(contacts); return; }
     ULONGLONG now = GetTickCount64();
+    window->hasLastPointerFrame = true;
     window->lastPointerDevice = info.sourceDevice; window->lastPointerFrame = info.frameId;
     unsigned active = 0;
     double scale = btrcWinScale(window->handle);
