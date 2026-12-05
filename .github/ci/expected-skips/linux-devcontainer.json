@@ -628,6 +628,20 @@
       "note": "The real sound-server test records the selected sink through its monitor."
     },
     {
+      "id": "linux-dmabuf-device",
+      "files": [
+        "tests/unit/python/test_gui_shared_frame_view.py"
+      ],
+      "nodes": [
+        "*::test_linux_shared_frame_view*",
+        "*::test_wayland_preview_shared_frame_view*"
+      ],
+      "reason": "^requires Wayland and udmabuf or the Linux system DMA heap$",
+      "category": "capability",
+      "covered_by": [],
+      "note": "Kernel-backed DMA-BUF shared-frame producers require read/write access to /dev/udmabuf or /dev/dma_heap/system, which rootless podman on hosted Linux runners does not expose."
+    },
+    {
       "id": "gpu-metal-device",
       "files": [
         "tests/unit/python/test_gpu_metal_driver.py",

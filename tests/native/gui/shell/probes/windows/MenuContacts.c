@@ -106,14 +106,15 @@ static bool tryInject(TouchInjector *inj, POINTER_FLAGS flags, POINT origin, boo
 
 static void describeWindow(const char *tag, HWND w) {
     wchar_t cls[64] = L"";
-    wchar_t title[64] = L"";
     DWORD pid = 0;
+    RECT rc = {0, 0, 0, 0};
     if (w) {
         GetClassNameW(w, cls, 64);
-        GetWindowTextW(w, title, 64);
         GetWindowThreadProcessId(w, &pid);
+        GetWindowRect(w, &rc);
     }
-    fprintf(stderr, " %s=%p[%ls/'%ls' pid=%lu]", tag, (void *)w, cls, title, (unsigned long)pid);
+    fprintf(stderr, " %s=%p[%ls pid=%lu rect=(%ld,%ld,%ld,%ld)]", tag, (void *)w, cls, (unsigned long)pid,
+        (long)rc.left, (long)rc.top, (long)rc.right, (long)rc.bottom);
 }
 
 static void failInject(TouchInjector *inj, POINTER_FLAGS flags, POINT origin, const char *label, DWORD err, ULONGLONG elapsedMs) {
@@ -129,6 +130,7 @@ static void failInject(TouchInjector *inj, POINTER_FLAGS flags, POINT origin, co
     fprintf(stderr, "Inject(%s, mode=%s, flags=0x%lx) failed: err=%lu elapsed=%llums origin=(%ld,%ld) screen=(%d,%d) session=%lu desktop=%ls\n",
         label, inj->useSynth ? "synth" : "legacy", (unsigned long)flags, (unsigned long)err, (unsigned long long)elapsedMs,
         (long)origin.x, (long)origin.y, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), (unsigned long)session, desktop);
+    fflush(stderr);
     assert(false && "touch injection failed");
 }
 
@@ -138,47 +140,19 @@ static void inject(TouchInjector *inj, POINTER_FLAGS flags, POINT origin, const 
     failInject(inj, flags, origin, label, err, GetTickCount64() - startTick);
 }
 
-static void tapKey(WORD vk) {
-    INPUT inputs[2];
-    memset(inputs, 0, sizeof inputs);
-    inputs[0].type = INPUT_KEYBOARD;
-    inputs[0].ki.wVk = vk;
-    inputs[1].type = INPUT_KEYBOARD;
-    inputs[1].ki.wVk = vk;
-    inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
-    SendInput(2, inputs, sizeof inputs[0]);
-}
-
 static void bringToFront(HWND window) {
     int screenW = GetSystemMetrics(SM_CXSCREEN);
     int screenH = GetSystemMetrics(SM_CYSCREEN);
     int left = screenW > 400 ? (screenW - 340) / 2 : 40;
     int top = screenH > 320 ? (screenH - 280) / 2 : 40;
     SetWindowPos(window, HWND_TOPMOST, left, top, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
-    tapKey(VK_MENU);
-    for (int attempt = 0; attempt < 3; attempt++) {
-        HWND front = GetForegroundWindow();
-        DWORD other = front ? GetWindowThreadProcessId(front, NULL) : 0;
-        DWORD self = GetCurrentThreadId();
-        bool joined = other != 0 && other != self && AttachThreadInput(self, other, TRUE);
-        SetWindowPos(window, HWND_TOPMOST, left, top, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
-        BringWindowToTop(window);
-        SetForegroundWindow(window);
-        if (joined) AttachThreadInput(self, other, FALSE);
-        UpdateWindow(window);
-        BtrcShimEvent ev;
-        for (int settle = 0; settle < 5; settle++) {
-            while (btrcShimPollEvent(&ev)) {}
-            Sleep(20);
-        }
-        POINT origin = {0, 0};
-        if (ClientToScreen(window, &origin)) {
-            HWND under = WindowFromPoint((POINT){origin.x + 40, origin.y + 40});
-            HWND root = under ? GetAncestor(under, GA_ROOT) : NULL;
-            if (root == window && GetForegroundWindow() == window) return;
-        }
-        tapKey(VK_ESCAPE);
-        Sleep(100);
+    BringWindowToTop(window);
+    SetForegroundWindow(window);
+    UpdateWindow(window);
+    BtrcShimEvent ev;
+    for (int settle = 0; settle < 5; settle++) {
+        while (btrcShimPollEvent(&ev)) {}
+        Sleep(20);
     }
 }
 
@@ -230,6 +204,7 @@ static void logTouchFailure(TouchInjector *inj, HWND window, unsigned phase, uns
     describeWindow("under", under);
     describeWindow("underRoot", root);
     fputc('\n', stderr);
+    fflush(stderr);
 }
 
 int main(void) {

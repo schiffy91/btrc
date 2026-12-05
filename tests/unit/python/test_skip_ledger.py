@@ -699,6 +699,7 @@ def test_the_linux_manifest_names_coverage_for_every_tool_the_mac_alone_has():
         "ios-simulator-bound",
         "linux-snd-aloop",
         "linux-pulse-monitor",
+        "linux-dmabuf-device",
         "macos-only-fskit",
         "vulkan-metal-parity-needs-macos",
         "windows-daemon-native",

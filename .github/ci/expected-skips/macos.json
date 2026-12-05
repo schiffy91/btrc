@@ -759,6 +759,36 @@
       "category": "platform",
       "covered_by": [],
       "note": "Cross-target native-binding transpilation for linux-aarch64 requires a standalone aarch64-linux sysroot, which macOS dev shells do not carry."
+    },
+    {
+      "id": "peer-credentials-non-macos",
+      "files": [
+        "tests/unit/python/test_local_application_channel_runtime.py"
+      ],
+      "nodes": [
+        "*::test_connected_peer_identity"
+      ],
+      "reason": "^requires Linux credentials or a Windows named pipe$",
+      "category": "platform",
+      "covered_by": [
+        "linux-devcontainer"
+      ],
+      "note": "Peer-credential identity proof exercises Linux SO_PEERCRED or Windows named-pipe impersonation; linux-devcontainer runs it."
+    },
+    {
+      "id": "stdlib-dependencies-linux-elf",
+      "files": [
+        "tests/unit/python/test_stdlib_dependencies.py"
+      ],
+      "nodes": [
+        "*::test_a_linux_programs_imports_are_read_and_classified"
+      ],
+      "reason": "^reads an ELF program built by the host compiler$",
+      "category": "platform",
+      "covered_by": [
+        "linux-devcontainer"
+      ],
+      "note": "Compiles and inspects a host Linux ELF binary with BinaryImports; linux-devcontainer runs it natively."
     }
   ]
 }

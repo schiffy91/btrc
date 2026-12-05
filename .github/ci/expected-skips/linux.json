@@ -593,10 +593,9 @@
     {
       "id": "native-gui-no-display",
       "files": [
-        "tests/unit/python/test_native_*.py",
-        "tests/unit/python/test_gui_shared_frame_view.py"
+        "tests/unit/python/test_native_*.py"
       ],
-      "reason": "^(native (GUI|Wayland) backend is unavailable: no WAYLAND_DISPLAY( or DISPLAY)?|the Linux GUI provider requires a native Wayland session|requires a Wayland session with virtual pointer and keyboard protocols|software capture before GPU selection is a Wayland provider capability|requires Wayland and udmabuf or the Linux system DMA heap)$",
+      "reason": "^(native (GUI|Wayland) backend is unavailable: no WAYLAND_DISPLAY( or DISPLAY)?|the Linux GUI provider requires a native Wayland session|requires a Wayland session with virtual pointer and keyboard protocols|software capture before GPU selection is a Wayland provider capability)$",
       "category": "capability",
       "gating": {
         "env": [
@@ -645,6 +644,20 @@
       },
       "covered_by": [],
       "note": "The real sound-server test records the selected sink through its monitor."
+    },
+    {
+      "id": "linux-dmabuf-device",
+      "files": [
+        "tests/unit/python/test_gui_shared_frame_view.py"
+      ],
+      "nodes": [
+        "*::test_linux_shared_frame_view*",
+        "*::test_wayland_preview_shared_frame_view*"
+      ],
+      "reason": "^requires Wayland and udmabuf or the Linux system DMA heap$",
+      "category": "capability",
+      "covered_by": [],
+      "note": "Kernel-backed DMA-BUF shared-frame producers require read/write access to /dev/udmabuf or /dev/dma_heap/system, which rootless podman on hosted Linux runners does not expose."
     },
     {
       "id": "gpu-metal-device",

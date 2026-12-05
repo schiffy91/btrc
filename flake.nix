@@ -79,10 +79,10 @@
             # (labwc's headless backend) display inside its own session bus,
             # with the AT-SPI accessibility bus. On Wayland, a wlroots
             # compositor's virtual pointer and keyboard send real input.
-            # fontconfig.bin, glib.bin and grim are CLI-only test observers
-            # (fc-match, gdbus, compositor screenshots), with no headers or
-            # pkg-config files.
-            xvfb dbus (atSpiCore pkgs) labwc wlr-randr fontconfig.bin glib.bin grim
+            # fontconfig.bin, glib.bin, grim and wl-clipboard are CLI-only test
+            # observers (fc-match, gdbus, compositor screenshots, clipboard),
+            # with no headers or pkg-config files.
+            xvfb dbus (atSpiCore pkgs) labwc wlr-randr fontconfig.bin glib.bin grim wl-clipboard
           ];
       };
       files = import ./nix { inherit cfg lib; };
