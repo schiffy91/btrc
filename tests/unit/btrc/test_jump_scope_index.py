@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.harness.toolchains import TRANSPILE_TIMEOUT
 from tests.unit.btrc.selfhost_snippet_harness import strict_build_and_run
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -23,7 +24,7 @@ def reference_jump_index_c(tmp_path_factory):
         env={**os.environ, "BTRC_HOME": str(ROOT / "src")},
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=TRANSPILE_TIMEOUT,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     return generated

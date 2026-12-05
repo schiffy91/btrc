@@ -32,8 +32,9 @@ case "$action" in
   save)
     mkdir -p "$directory" build/test-btrcc
     podman save "$image" | gzip -1 > "$directory/devcontainer.tar.gz"
-    # Binaries only: beside each compiler lies 90 MB of generated C that no later job reads.
-    (cd build && find test-btrcc -type f \( -name btrcc -o -name driver \) -print0 | tar --null -T - -cf -) |
+    # Include btrcc.c beside btrcc (~14 MB gzipped) so compiler_variant() tests
+    # recompile C with -D flags instead of re-transpiling the whole compiler.
+    (cd build && find test-btrcc -type f \( -name btrcc -o -name btrcc.c -o -name driver \) -print0 | tar --null -T - -cf -) |
       gzip -1 > "$directory/test-btrcc.tar.gz"
     ;;
   restore)

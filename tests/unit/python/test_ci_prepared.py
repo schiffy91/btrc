@@ -74,9 +74,11 @@ def test_a_run_saves_its_image_and_compilers_once_and_each_job_restores_them(tmp
     built = consumer / "build" / "test-btrcc"
     assert sorted(path.relative_to(built).as_posix() for path in built.rglob("*") if path.is_file()) == [
         "aaaa/btrcc",
+        "aaaa/btrcc.c",
         "drivers/dddd/driver",
     ]
     assert (built / "aaaa" / "btrcc").read_text() == "compiler"
+    assert (built / "aaaa" / "btrcc.c").read_text() == "generated C"
 
 
 def test_a_job_with_nothing_prepared_builds_the_image_itself(tmp_path, runner):
