@@ -803,7 +803,8 @@ void exercise() {
 
 	JniHost two = JniHost.create(2);
 	JniHost? sum = two.add(JniHost.create(3));
-	assert(sum != null && sum.value() == 5);
+	if (sum == null) { assert(false); return; }
+	assert(sum.value() == 5);
 	assert(JavaVirtualMachine.liveClaims() == 2);
 
 	assert(JniHost.isExpected("aé𝄞"));
@@ -834,7 +835,8 @@ void exercise() {
 /* Primitive arrays are owners of one global reference; spans copy in and out. */
 void exerciseArrays() {
 	JavaIntArray? squares = JniArrays.squares(5);
-	assert(squares != null && squares.length() == 5);
+	if (squares == null) { assert(false); return; }
+	assert(squares.length() == 5);
 	int seen[5] = {-1, -1, -1, -1, -1};
 	squares.read(0, Span(seen));
 	assert(seen[0] == 0 && seen[1] == 1 && seen[2] == 4 && seen[3] == 9 && seen[4] == 16);
@@ -856,7 +858,8 @@ void exerciseArrays() {
 	const double samples[3] = {1.0, 2.5, -4.0};
 	JavaDoubleArray? scaled = JniArrays.scaled(JavaDoubleArray.create(Span(samples)), 2.0);
 	double twice[3] = {0.0, 0.0, 0.0};
-	assert(scaled != null && scaled.length() == 3);
+	if (scaled == null) { assert(false); return; }
+	assert(scaled.length() == 3);
 	scaled.read(0, Span(twice));
 	assert(twice[0] == 2.0 && twice[1] == 5.0 && twice[2] == -8.0);
 
@@ -864,7 +867,7 @@ void exerciseArrays() {
 	JniArrays.setStamps(JavaLongArray.create(Span(moments)));
 	JavaLongArray? stamps = JniArrays.stamps();
 	long long kept[2] = {0LL, 0LL};
-	assert(stamps != null);
+	if (stamps == null) { assert(false); return; }
 	stamps.read(0, Span(kept));
 	assert(kept[0] == 6000000000LL && kept[1] == -1LL);
 	JniArrays.setStamps(null);

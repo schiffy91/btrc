@@ -51,7 +51,7 @@ class FairnessReceiver implements IApplicationPublicationHandler, IWindowKeyHand
 		unsigned long long began = btrcShimTicksNS(); Expect.isTrue(btrcShimIsMainThread());
 		Expect.isTrue(publication.generation == 1LL && publication.sequence == publication.payload);
 		e40Deliver(1, publication.sequence);
-		var producer = self.producer; Expect.isTrue(producer != null); producer.ready.store(true, MemoryOrder.RELEASE);
+		var producer = self.producer; Expect.isTrue(producer != null); if (producer == null) { return; } producer.ready.store(true, MemoryOrder.RELEASE);
 		e40Handler(1, began);
 	}
 
@@ -164,6 +164,7 @@ int main(int argc, char** argv) {
 	FairnessChecks.ready(application, 1);
 	var firstNative = (IShimWindow?)first; var secondNative = (IShimWindow?)second;
 	Expect.isTrue(firstNative != null && secondNative != null);
+	if (firstNative == null || secondNative == null) { return 1; }
 	e40Phase("measurement-start-begin", -1);
 	e40Start(firstNative.nativeId(), secondNative.nativeId(), argv[3]);
 	e40Phase("measurement-start-end", -1);

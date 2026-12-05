@@ -33,7 +33,9 @@ DuplexAudioOpenRequest request(IAudioDeviceProvider provider) {
 	Expect.isTrue(inventory.find("hw:CARD=TestCard,DEV=0") != null && inventory.find("plughw:0,0") != null);
 	var output = inventory.defaultOutput();
 	var input = inventory.defaultInput();
-	Expect.isTrue(output != null && input != null && output.id() == "default" && output.name() == "Default audio device");
+	Expect.isTrue(output != null && input != null);
+	if (output == null || input == null) { throw "missing default audio device"; }
+	Expect.isTrue(output.id() == "default" && output.name() == "Default audio device");
 	Expect.isTrue(output.inputChannels() == 2 && output.outputChannels() == 2);
 	return DuplexAudioOpenRequest.duplex(inventory.generation(), input.id(), AudioChannelSelection.leading(1), output.id(), AudioChannelSelection.leading(2), AudioStreamRequest(48000, 128));
 }

@@ -45,9 +45,13 @@ int main(int argc, char** argv) {
 	var inventory = result.inventory();
 	string saved = "plughw:CARD=SavedRoute,DEV=7";
 	var fallback = inventory.defaultOutput();
-	Expect.isTrue(fallback != null && fallback.id() == "default");
+	Expect.isTrue(fallback != null);
+	if (fallback == null) { return 1; }
+	Expect.isTrue(fallback.id() == "default");
 	var selected = inventory.find(saved);
-	Expect.isTrue(selected != null && selected.name() == "My persisted stereo output");
+	Expect.isTrue(selected != null);
+	if (selected == null) { return 1; }
+	Expect.isTrue(selected.name() == "My persisted stereo output");
 	Expect.isTrue(selected.outputChannels() == 256 && fallback.name() == "Independent default" && fallback.inputChannels() == 256);
 	Expect.isTrue(inventory.find("unlisted") == null);
 	Atomic<uint> blocks;

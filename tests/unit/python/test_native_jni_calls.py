@@ -185,7 +185,8 @@ void exercise() {
 
 	JniHost two = JniHost.create(2);
 	JniHost? sum = two.add(JniHost.create(3));
-	assert(sum != null && sum.value() == 5);
+	if (sum == null) { assert(false); return; }
+	assert(sum.value() == 5);
 	JniHost? fallback = two.add(null);
 	assert(fallback != null && fallback.value() == 102);
 	two.setCount(7);

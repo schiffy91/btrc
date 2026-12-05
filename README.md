@@ -16,6 +16,7 @@ Basically, every "write once, run anywhere" option carries a heavy catch. You ju
 - **Native.** Wrapping apps in an embedded browser or heavy VM blows past mobile cellular download limits, wastes memory and battery, and leaves software feeling foreign on every OS.
 - **GPU accelerated.** Modern graphics, media, and ML workloads belong on the GPU, yet writing and maintaining separate Metal, Vulkan, CUDA, and WebGPU codepaths plus hand-packed buffer layouts is slow and error-prone.
 - **Memory-safe.** Manual memory management lets leaks, buffer overflows, and use-after-free bugs slip into production, especially at the pace coding agents write code.
+- **Formally verified.** Unit tests and code review only check the inputs and timings someone thought of, letting rare edge cases, protocol violations, lock-free races, and silent miscompilations reach production. Proving correctness mathematically today means maintaining a second model in a separate proof language (Lean, Coq, TLA+) that few engineers or agents know and that drifts from the code that actually ships.
 - **Supply-chain safe.** Pulling in hundreds of transitive third-party packages for basic plumbing exposes every build to abandoned maintainers, silent regressions, and compromised updates.
 - **Package management.** Ad-hoc build scripts, system library mismatches, and fragile vendoring waste hours trying to reproduce a build across developer machines and CI.
 - **In-distribution for agents.** Exotic syntax and heavy type-system gymnastics burn agent retries and context, making models fight the compiler instead of solving product problems.
@@ -34,6 +35,7 @@ Instead of forcing every application team to absorb those sins into its own code
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Fast, tiny native binaries (KB/MB), no GC pauses | Yes | Yes | Yes | No | No (GC) | Yes | Yes |
 | Memory-safe by default, manual override when needed | Yes | Borrow checker | Yes | Yes (GC) | Yes (GC) | No | No |
+| Built-in compile-time and formal verification (no separate proof language) | Yes (SMT/MC planned) | External (Kani / Verus) | Partial | No | No | External (CBMC) | No |
 | Links existing native libraries (C, C++, ObjC, Java, COM) | Yes | FFI / `unsafe` | Interop layer | Native glue | `cgo` overhead | Partial | C native / partial |
 | Unified CPU + GPU shaders (Metal, Vulkan, CUDA, WebGPU) | Yes | External crates | Metal only | No | No | No | No |
 | Native UI + batteries-included stdlib (all 7 platforms) | Yes | No | Apple-first | Webview only | Partial | No | No |
@@ -46,7 +48,8 @@ Instead of forcing every application team to absorb those sins into its own code
 btrc is a self-hosted six-stage compiler (Lexer, Parser, Analyzer, IR Generator, Optimizer, and Emitters) driven by formal grammar and AST specifications. Every language feature is lowered in IR before reaching the backend emitters:
 
 - **Strict C11 and WebAssembly output.** For CPU code, btrc emits clean, warning-free C11 across parallel module units compiled by Clang, GCC, MSVC, or Emscripten (`wasm32-web`). You get decades of native codegen optimization, standard debuggers, and sanitizers (ASan, UBSan, TSan) with zero runtime VM overhead.
-- **Memory management without a GC.** Classes use automatic reference counting with a cycle collector, avoiding stop-the-world pauses. The optimizer eliminates most refcount traffic statically through borrowed parameter inference, retain/release elision, escape-analysis stack promotion, and non-atomic thread-local counts. Value `struct`s carry zero header overhead, `@realtime` verifies zero allocations at compile time, and raw pointers remain available when you opt in.
+- **Memory management without a GC.** Classes use automatic reference counting with a cycle collector, avoiding stop-the-world pauses. The optimizer eliminates most refcount traffic statically through borrowed parameter inference, retain/release elision, escape-analysis stack promotion, and non-atomic thread-local counts. Value `struct`s carry zero header overhead, `Library.Core.Memory` (`Arena`, `SlabPool<T>`, `ObjectPool<T>`, `BufferPool`) and `GPUStagingPool` eliminate hot-loop heap churn, and raw pointers remain available when you opt in.
+- **Verification built into the language and stdlib.** Instead of asking every app team to maintain a separate theorem-prover model, btrc eats the verification burden once in the compiler and standard library so your batteries-included foundation is rock solid. Fast decidable proofs run on every build today: strict `T?` nullability, `@must_close` linear handles (`GPUFence`, `GPUCommandBatch`, file leases, snapshots), `@nothrow` cleanup paths, `@noalloc` / `@alloc(arena)` allocation bounds, `@ui` + `@blocking(category)` non-blocking call graphs (with `--report-ui-escapes` and `UIWatchdog`), and `@realtime` bounded execution (forbidding allocation, throws, unbounded loops, and recursion). Deeper formal proofs are planned on the same btrc source and stdlib primitives: SMT `@requires`/`@ensures` contracts across codecs, parsers, and memory pools, lock-free concurrency model checking on emitted C11 (`SPSCQueue`, `MPSCQueue`, executors, ARC gates), and compiler translation validation, so apps inherit verified primitives without writing proof scripts.
 - **First-class GPU shaders.** Mark functions `@gpu compute`, `@gpu vertex`, or `@gpu pixel` using plain value `struct`s and regular pure btrc helpers. The compiler verifies GPU legality and CPU/GPU struct byte layouts at compile time, then emits native **Metal (MSL)** on Apple, **Vulkan (SPIR-V)** on Linux, Windows, and Android, **CUDA (PTX + cuBLAS)** on NVIDIA, and **WebGPU (WGSL)** on Web.
 - **Native OS integration and zero-copy interop.** The 11-domain standard library is written in btrc and binds directly to each OS (`UI.Native` maps to AppKit, UIKit, Wayland, Win32, Android Views, and real browser DOM; `UI.Canvas` renders directly to native GPU surfaces). Existing C, C++, Objective-C, Java, COM, and DBus libraries link through `btrc.toml`, and `Library.Scripting` embeds a virtualized bytecode VM with JSON-configured permissions for safe user plugins in the same language.
 
@@ -161,6 +164,40 @@ for the duration of one call.
 btrc is a little stricter than C where C is genuinely dangerous: that
 `(size_t)4` is required, because mixing `int` with `size_t` in an arithmetic
 operator is a compile error rather than a platform-dependent surprise.
+
+### Compile-time guarantees
+
+Annotations let the compiler verify thread, allocation, exception, nullability,
+and resource-lifetime rules across call graphs in both the reference and
+self-hosted compilers:
+
+```
+@must_close(close)
+class FileLease {
+    public @nothrow void close() { /* ... */ }
+}
+
+@blocking(heavy_compute)
+Image decodeThumbnail(Bytes encoded) {
+    /* heavy decode: rejected when called synchronously from @ui */
+}
+
+@alloc(arena)
+void packTile(Arena scratch, Span<float> dst) {
+    /* may allocate from scratch Arena, never arbitrary heap/ARC */
+}
+
+@ui
+void onRowClick(string? selectedPath) {
+    if (selectedPath == null) { return; }      // strict T? narrowing required
+    var lease = FileLease();
+    try { /* ... */ } finally { lease.close(); } // @must_close checked on all paths
+}
+```
+
+Pass `--report-ui-escapes` to list every `@ui(blocking)` waiver in a build, and
+run apps with `BTRC_UI_WATCHDOG_FAIL=1` to catch runtime UI-thread stalls or
+blocking calls during testing.
 
 ### GPU compute
 

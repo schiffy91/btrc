@@ -38,7 +38,8 @@ int main() {
 	var root = GUI.createContainer();
 	IShimView? native = (IShimView?)root;
 	Expect.isTrue(native != null);
-	var stuck = StuckView(native == null ? null : native.node().context);
+	if (native == null) { return 1; }
+	var stuck = StuckView(native.node().context);
 	root.attach(stuck);
 	window.attachRoot(root);
 	GUI.post(Quit());

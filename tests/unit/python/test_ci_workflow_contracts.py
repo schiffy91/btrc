@@ -2266,7 +2266,7 @@ def test_the_linux_gui_shard_runs_each_session_and_keeps_its_evidence() -> None:
 
     job = _parsed("ci.yml")["jobs"]["linux-gui"]
     assert job["name"] == "linux-gui (${{ matrix.cell }})"
-    assert job["timeout-minutes"] == "90"
+    assert job["timeout-minutes"] == "120"
     assert job["runs-on"] == "ubuntu-latest"
     rows = [shard.row for shard in TIERS.shards if shard.job == "ci.yml/linux-gui"]
     # Native Wayland is Linux's shipping GUI provider and gates every GUI tier.
