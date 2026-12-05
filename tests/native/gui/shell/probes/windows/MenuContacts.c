@@ -240,14 +240,19 @@ static void bringToFront(HWND window) {
 typedef struct MsgTrace {
     HWND top;
     HWND content;
+    WNDPROC origTop;
+    WNDPROC origContent;
+    unsigned ptrAnyTop;
+    unsigned ptrAnyContent;
     unsigned ptrDownTop;
     unsigned ptrDownContent;
-    unsigned ptrDownOther;
     unsigned ptrUpd;
     unsigned ptrUp;
+    UINT firstPtrMsg;
     unsigned wmTouch;
     unsigned wmMouseMove;
     unsigned wmLBtnDown;
+    ULONG_PTR lastMoveExtra;
     bool probed;
     BOOL piOk;
     DWORD piErr;
@@ -260,39 +265,83 @@ typedef struct MsgTrace {
 } MsgTrace;
 
 static MsgTrace gTrace;
-static HHOOK gHook;
 
-static LRESULT CALLBACK traceWndProcHook(int code, WPARAM wParam, LPARAM lParam) {
-    if (code >= 0 && lParam) {
-        const CWPSTRUCT *m = (const CWPSTRUCT *)lParam;
-        if (m->message == WM_POINTERDOWN) {
-            if (m->hwnd == gTrace.top) gTrace.ptrDownTop++;
-            else if (m->hwnd == gTrace.content) gTrace.ptrDownContent++;
-            else gTrace.ptrDownOther++;
-            if (!gTrace.probed) {
-                gTrace.probed = true;
-                UINT32 pid = GET_POINTERID_WPARAM(m->wParam);
-                POINTER_INFO pi;
-                memset(&pi, 0, sizeof pi);
-                SetLastError(0);
-                gTrace.piOk = GetPointerInfo(pid, &pi);
-                gTrace.piErr = GetLastError();
-                gTrace.piType = pi.pointerType;
-                gTrace.piFrame = pi.frameId;
-                gTrace.piDev = pi.sourceDevice;
-                UINT32 cnt = 0;
-                SetLastError(0);
-                gTrace.frameOk = GetPointerFrameTouchInfo(pid, &cnt, NULL);
-                gTrace.frameErr = GetLastError();
-                gTrace.frameCount = cnt;
+static void recordMsg(HWND hwnd, UINT msg, WPARAM wParam) {
+    if (msg >= 0x0241 && msg <= 0x0257) {
+        if (hwnd == gTrace.top) gTrace.ptrAnyTop++;
+        else if (hwnd == gTrace.content) gTrace.ptrAnyContent++;
+        if (!gTrace.firstPtrMsg) gTrace.firstPtrMsg = msg;
+        if (msg == WM_POINTERDOWN) {
+            if (hwnd == gTrace.top) gTrace.ptrDownTop++;
+            else if (hwnd == gTrace.content) gTrace.ptrDownContent++;
+        } else if (msg == WM_POINTERUPDATE) gTrace.ptrUpd++;
+        else if (msg == WM_POINTERUP) gTrace.ptrUp++;
+        if (!gTrace.probed && (msg == WM_POINTERDOWN || msg == WM_POINTERUPDATE || msg == WM_POINTERENTER)) {
+            gTrace.probed = true;
+            UINT32 pid = GET_POINTERID_WPARAM(wParam);
+            POINTER_INFO pi;
+            memset(&pi, 0, sizeof pi);
+            SetLastError(0);
+            gTrace.piOk = GetPointerInfo(pid, &pi);
+            gTrace.piErr = GetLastError();
+            gTrace.piType = pi.pointerType;
+            gTrace.piFrame = pi.frameId;
+            gTrace.piDev = pi.sourceDevice;
+            UINT32 cnt = 0;
+            SetLastError(0);
+            gTrace.frameOk = GetPointerFrameTouchInfo(pid, &cnt, NULL);
+            gTrace.frameErr = GetLastError();
+            gTrace.frameCount = cnt;
+        }
+    } else if (msg == WM_TOUCH) gTrace.wmTouch++;
+    else if (msg == WM_MOUSEMOVE) { gTrace.wmMouseMove++; gTrace.lastMoveExtra = (ULONG_PTR)GetMessageExtraInfo(); }
+    else if (msg == WM_LBUTTONDOWN) gTrace.wmLBtnDown++;
+}
+
+static LRESULT CALLBACK traceTopProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    recordMsg(hwnd, msg, wParam);
+    return CallWindowProcW(gTrace.origTop, hwnd, msg, wParam, lParam);
+}
+
+static LRESULT CALLBACK traceContentProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    recordMsg(hwnd, msg, wParam);
+    return CallWindowProcW(gTrace.origContent, hwnd, msg, wParam, lParam);
+}
+
+static void traceReset(void) {
+    gTrace.ptrAnyTop = gTrace.ptrAnyContent = 0;
+    gTrace.ptrDownTop = gTrace.ptrDownContent = 0;
+    gTrace.ptrUpd = gTrace.ptrUp = gTrace.wmTouch = 0;
+    gTrace.wmMouseMove = gTrace.wmLBtnDown = 0;
+    gTrace.firstPtrMsg = 0;
+    gTrace.lastMoveExtra = 0;
+    gTrace.probed = false;
+    gTrace.piOk = gTrace.frameOk = FALSE;
+    gTrace.piErr = gTrace.frameErr = 0;
+    gTrace.piType = 0;
+    gTrace.piFrame = 0;
+    gTrace.piDev = NULL;
+    gTrace.frameCount = 0;
+}
+
+static void logPointerDevices(void) {
+    UINT32 count = 0;
+    BOOL ok = GetPointerDevices(&count, NULL);
+    fprintf(stderr, " smDig=0x%x maxT=%d ptrDevs=%d/%u",
+        GetSystemMetrics(SM_DIGITIZER), GetSystemMetrics(SM_MAXIMUMTOUCHES), (int)ok, (unsigned)count);
+    if (ok && count > 0 && count <= 16) {
+        POINTER_DEVICE_INFO *devs = calloc(count, sizeof *devs);
+        if (devs && GetPointerDevices(&count, devs)) {
+            for (UINT32 i = 0; i < count; i++) {
+                RECT pr = {0}, dr = {0};
+                BOOL rok = GetPointerDeviceRects(devs[i].device, &pr, &dr);
+                fprintf(stderr, " dev%u(t=%u max=%u rok=%d disp=%ld,%ld,%ld,%ld)",
+                    (unsigned)i, (unsigned)devs[i].pointerDeviceType, (unsigned)devs[i].maxActiveContacts,
+                    (int)rok, (long)dr.left, (long)dr.top, (long)dr.right, (long)dr.bottom);
             }
-        } else if (m->message == WM_POINTERUPDATE) gTrace.ptrUpd++;
-        else if (m->message == WM_POINTERUP) gTrace.ptrUp++;
-        else if (m->message == WM_TOUCH) gTrace.wmTouch++;
-        else if (m->message == WM_MOUSEMOVE) gTrace.wmMouseMove++;
-        else if (m->message == WM_LBUTTONDOWN) gTrace.wmLBtnDown++;
+        }
+        free(devs);
     }
-    return CallNextHookEx(gHook, code, wParam, lParam);
 }
 
 static unsigned waitTouches(TouchInjector *inj, HWND window, unsigned phase, POINT origin, bool keepAlive, ULONGLONG timeoutMs, unsigned *outOtherEvents, unsigned *outAnyTouch, unsigned otherTypes[16]) {
@@ -339,13 +388,15 @@ static void logTouchFailure(TouchInjector *inj, HWND window, unsigned phase, uns
         phase, inj->useSynth ? "synth" : "legacy", seen, anyTouch, otherEvents);
     unsigned shown = otherEvents < 16 ? otherEvents : 16;
     for (unsigned i = 0; i < shown; i++) fprintf(stderr, "%s%u", i ? "," : "", otherTypes[i]);
-    fprintf(stderr, "] hook(pDown=%u/%u/%u pUpd=%u pUp=%u touch=%u move=%u lbtn=%u probed=%d pi=%d/e%lu/t%u/f%u/d%p fr=%d/e%lu/c%u) origin=(%ld,%ld) target=(%ld,%ld) screen=(%d,%d) dpi=%u selfPid=%lu",
-        gTrace.ptrDownTop, gTrace.ptrDownContent, gTrace.ptrDownOther, gTrace.ptrUpd, gTrace.ptrUp,
-        gTrace.wmTouch, gTrace.wmMouseMove, gTrace.wmLBtnDown, (int)gTrace.probed,
+    fprintf(stderr, "] sub(pAny=%u/%u pDown=%u/%u pUpd=%u pUp=%u first=0x%x touch=%u move=%u(ex=0x%llx) lbtn=%u probed=%d pi=%d/e%lu/t%u/f%u/d%p fr=%d/e%lu/c%u) origin=(%ld,%ld) target=(%ld,%ld) screen=(%d,%d) dpi=%u selfPid=%lu",
+        gTrace.ptrAnyTop, gTrace.ptrAnyContent, gTrace.ptrDownTop, gTrace.ptrDownContent, gTrace.ptrUpd, gTrace.ptrUp,
+        (unsigned)gTrace.firstPtrMsg, gTrace.wmTouch, gTrace.wmMouseMove, (unsigned long long)gTrace.lastMoveExtra,
+        gTrace.wmLBtnDown, (int)gTrace.probed,
         (int)gTrace.piOk, (unsigned long)gTrace.piErr, (unsigned)gTrace.piType, (unsigned)gTrace.piFrame, (void *)gTrace.piDev,
         (int)gTrace.frameOk, (unsigned long)gTrace.frameErr, (unsigned)gTrace.frameCount,
         (long)origin.x, (long)origin.y, (long)target.x, (long)target.y,
         GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), (unsigned)GetDpiForWindow(window), (unsigned long)GetCurrentProcessId());
+    logPointerDevices();
     describeWindow("win", window);
     describeWindow("fg", GetForegroundWindow());
     describeWindow("under", under);
@@ -391,7 +442,10 @@ int main(void) {
     memset(&gTrace, 0, sizeof gTrace);
     gTrace.top = window->handle;
     gTrace.content = window->content;
-    gHook = SetWindowsHookExW(WH_CALLWNDPROC, traceWndProcHook, NULL, GetCurrentThreadId());
+    gTrace.origTop = (WNDPROC)SetWindowLongPtrW(window->handle, GWLP_WNDPROC, (LONG_PTR)traceTopProc);
+    if (window->content) {
+        gTrace.origContent = (WNDPROC)SetWindowLongPtrW(window->content, GWLP_WNDPROC, (LONG_PTR)traceContentProc);
+    }
     POINT origin = {0, 0};
     assert(ClientToScreen(window->handle, &origin));
     ULONGLONG startTick = GetTickCount64();
@@ -402,11 +456,20 @@ int main(void) {
     if (seen != 2) {
         logTouchFailure(&inj, window->handle, BTRC_SHIM_TOUCH_BEGAN, seen, otherEvents, anyTouch, otherTypes, origin);
         if (injectorSwitchToLegacy(&inj)) {
+            typedef BOOL (WINAPI *RegPadFn)(HWND, BOOL);
+            HMODULE u32 = GetModuleHandleW(L"user32.dll");
+            FARPROC rp = u32 ? GetProcAddress(u32, "RegisterTouchpadCapableWindow") : NULL;
+            if (!rp && u32) rp = GetProcAddress(u32, MAKEINTRESOURCEA(2689));
+            if (rp) {
+                RegPadFn fn = NULL;
+                memcpy(&fn, &rp, sizeof fn);
+                BOOL r = fn(window->handle, FALSE);
+                fprintf(stderr, "Unregistered RegisterTouchpadCapableWindow(FALSE) -> %d (err=%lu)\n", (int)r, (unsigned long)GetLastError());
+                fflush(stderr);
+            }
             bringToFront(window->handle);
             Sleep(100);
-            memset(&gTrace, 0, sizeof gTrace);
-            gTrace.top = window->handle;
-            gTrace.content = window->content;
+            traceReset();
             origin = (POINT){0, 0};
             assert(ClientToScreen(window->handle, &origin));
             startTick = GetTickCount64();
@@ -434,7 +497,8 @@ int main(void) {
         logTouchFailure(&inj, window->handle, BTRC_SHIM_TOUCH_ENDED, seen, otherEvents, anyTouch, otherTypes, origin);
     }
     assert(seen == 2);
-    if (gHook) { UnhookWindowsHookEx(gHook); gHook = NULL; }
+    if (gTrace.origContent && window->content) SetWindowLongPtrW(window->content, GWLP_WNDPROC, (LONG_PTR)gTrace.origContent);
+    if (gTrace.origTop) SetWindowLongPtrW(window->handle, GWLP_WNDPROC, (LONG_PTR)gTrace.origTop);
     injectorClose(&inj);
     btrcShimWindowDestroy(window);
     puts("PASS Windows menus and two contacts");
