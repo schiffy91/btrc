@@ -104,16 +104,35 @@ static bool tryInject(TouchInjector *inj, POINTER_FLAGS flags, POINT origin, boo
     return false;
 }
 
+static bool isCoreWindow(HWND w) {
+    if (!w) return false;
+    wchar_t cls[64] = L"";
+    return GetClassNameW(w, cls, 64) > 0 && wcscmp(cls, L"Windows.UI.Core.CoreWindow") == 0;
+}
+
 static void describeWindow(const char *tag, HWND w) {
     wchar_t cls[64] = L"";
+    wchar_t exe[MAX_PATH] = L"";
+    const wchar_t *base = L"";
     DWORD pid = 0;
     RECT rc = {0, 0, 0, 0};
     if (w) {
         GetClassNameW(w, cls, 64);
         GetWindowThreadProcessId(w, &pid);
         GetWindowRect(w, &rc);
+        if (pid) {
+            HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+            if (proc) {
+                DWORD len = MAX_PATH;
+                if (QueryFullProcessImageNameW(proc, 0, exe, &len)) {
+                    const wchar_t *slash = wcsrchr(exe, L'\\');
+                    base = slash ? slash + 1 : exe;
+                }
+                CloseHandle(proc);
+            }
+        }
     }
-    fprintf(stderr, " %s=%p[%ls pid=%lu rect=(%ld,%ld,%ld,%ld)]", tag, (void *)w, cls, (unsigned long)pid,
+    fprintf(stderr, " %s=%p[%ls exe=%ls pid=%lu rect=(%ld,%ld,%ld,%ld)]", tag, (void *)w, cls, base, (unsigned long)pid,
         (long)rc.left, (long)rc.top, (long)rc.right, (long)rc.bottom);
 }
 
@@ -140,6 +159,36 @@ static void inject(TouchInjector *inj, POINTER_FLAGS flags, POINT origin, const 
     failInject(inj, flags, origin, label, err, GetTickCount64() - startTick);
 }
 
+static void tapKey(WORD vk) {
+    INPUT inputs[2];
+    memset(inputs, 0, sizeof inputs);
+    inputs[0].type = INPUT_KEYBOARD;
+    inputs[0].ki.wVk = vk;
+    inputs[1].type = INPUT_KEYBOARD;
+    inputs[1].ki.wVk = vk;
+    inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(2, inputs, sizeof inputs[0]);
+}
+
+static bool isWindowExposedAndFront(HWND window, HWND *outUnderRoot) {
+    POINT origin = {0, 0};
+    HWND root = NULL;
+    if (ClientToScreen(window, &origin)) {
+        HWND under = WindowFromPoint((POINT){origin.x + 40, origin.y + 40});
+        root = under ? GetAncestor(under, GA_ROOT) : NULL;
+    }
+    if (outUnderRoot) *outUnderRoot = root;
+    return root == window && GetForegroundWindow() == window;
+}
+
+static void pumpSettle(void) {
+    BtrcShimEvent ev;
+    for (int settle = 0; settle < 5; settle++) {
+        while (btrcShimPollEvent(&ev)) {}
+        Sleep(20);
+    }
+}
+
 static void bringToFront(HWND window) {
     int screenW = GetSystemMetrics(SM_CXSCREEN);
     int screenH = GetSystemMetrics(SM_CYSCREEN);
@@ -149,10 +198,42 @@ static void bringToFront(HWND window) {
     BringWindowToTop(window);
     SetForegroundWindow(window);
     UpdateWindow(window);
-    BtrcShimEvent ev;
-    for (int settle = 0; settle < 5; settle++) {
-        while (btrcShimPollEvent(&ev)) {}
-        Sleep(20);
+    pumpSettle();
+    HWND underRoot = NULL;
+    if (isWindowExposedAndFront(window, &underRoot)) return;
+    /* A Windows 11 CoreWindow shell overlay (sign-in panel, Start, Search) sits
+     * above HWND_TOPMOST. Only dismiss/activate when another window holds the
+     * foreground or covers our client area so VK_MENU never hits our window. */
+    for (int attempt = 0; attempt < 3; attempt++) {
+        HWND front = GetForegroundWindow();
+        if (underRoot && underRoot != window && isCoreWindow(underRoot)) {
+            PostMessageW(underRoot, WM_CLOSE, 0, 0);
+        }
+        if (front && front != window && front != underRoot && isCoreWindow(front)) {
+            PostMessageW(front, WM_CLOSE, 0, 0);
+        }
+        if (GetForegroundWindow() != window) {
+            tapKey(VK_ESCAPE);
+            Sleep(120);
+        }
+        front = GetForegroundWindow();
+        if (front != window) {
+            tapKey(VK_MENU);
+            DWORD other = front ? GetWindowThreadProcessId(front, NULL) : 0;
+            DWORD self = GetCurrentThreadId();
+            bool joined = other != 0 && other != self && AttachThreadInput(self, other, TRUE);
+            SetWindowPos(window, HWND_TOPMOST, left, top, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
+            BringWindowToTop(window);
+            SetForegroundWindow(window);
+            if (joined) AttachThreadInput(self, other, FALSE);
+        } else {
+            SetWindowPos(window, HWND_TOPMOST, left, top, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
+            BringWindowToTop(window);
+        }
+        UpdateWindow(window);
+        pumpSettle();
+        if (isWindowExposedAndFront(window, &underRoot)) return;
+        Sleep(100);
     }
 }
 
@@ -252,6 +333,7 @@ int main(void) {
         if (injectorSwitchToLegacy(&inj)) {
             bringToFront(window->handle);
             Sleep(100);
+            origin = (POINT){0, 0};
             assert(ClientToScreen(window->handle, &origin));
             startTick = GetTickCount64();
             inject(&inj, POINTER_FLAG_DOWN | POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT, origin, "down-legacy", true, startTick);
