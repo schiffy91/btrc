@@ -886,13 +886,24 @@ class StorageValidator {
 		if (canonical == null) { return; }
 		string subject = (isGlobal ? "Global '" : "Variable '") + declaration.name + "'";
 		self.types.validateNonescapingRichEnumRole(canonical, subject, "object", declaration);
+		self.types.validateNonescapingStructRole(canonical, subject, "object", declaration);
 		string richEnum = self.types.nonescapingRichEnum(canonical);
-		if (richEnum == "" || canonical.pointerDepth != 0 || canonical.isArray) { return; }
+		if (richEnum != "" && canonical.pointerDepth == 0 && !canonical.isArray) {
+			if (isGlobal || canonical.isStatic || canonical.isExtern) {
+				TypeValidator.fail(subject + " cannot store nonescaping rich enum '" + richEnum + "'; " + TypeValidator.nonescapingRichEnumReason(), declaration);
+			}
+			if (declaration.initializer == null) {
+				TypeValidator.fail(subject + " must initialize its nonescaping rich enum '" + richEnum + "' borrow", declaration);
+			}
+			return;
+		}
+		string structName = self.types.nonescapingStruct(canonical);
+		if (structName == "") { return; }
 		if (isGlobal || canonical.isStatic || canonical.isExtern) {
-			TypeValidator.fail(subject + " cannot store nonescaping rich enum '" + richEnum + "'; " + TypeValidator.nonescapingRichEnumReason(), declaration);
+			TypeValidator.fail(subject + " cannot store nonescaping struct '" + structName + "'; " + TypeValidator.nonescapingStructReason(), declaration);
 		}
 		if (declaration.initializer == null) {
-			TypeValidator.fail(subject + " must initialize its nonescaping rich enum '" + richEnum + "' borrow", declaration);
+			TypeValidator.fail(subject + " must initialize its nonescaping struct '" + structName + "' borrow", declaration);
 		}
 	}
 
@@ -1514,6 +1525,45 @@ class StorageValidator {
 		}
 	}
 
+	private void rejectNonescapingSpanStore(Node expression, Node? canonicalTarget) {
+		if (canonicalTarget != null && canonicalTarget.base == "Span" && canonicalTarget.pointerDepth == 0 && !canonicalTarget.isArray) {
+			TypeValidator.fail("Nonescaping Span<T> cannot be reassigned; declare a new local", expression);
+		}
+	}
+
+	private void rejectNonescapingStructStore(Node expression, Node? canonicalTarget, Map<string, Node> vars) {
+		bool inShallowStruct = self.types.nonescapingStruct(canonicalTarget) != "";
+		Node? node = expression.target;
+		while (node != null && (node.kind == NK_FIELD_ACCESS_EXPR || node.kind == NK_INDEX_EXPR)) {
+			Node current = node;
+			Node? receiver = self.types.resolveAliases(self.types.inferType(current.obj, vars));
+			if (receiver != null && !receiver.isArray && (receiver.pointerDepth > 0 || self.types.managedOwnershipType(receiver) || SemanticTypeSystem.isString(receiver))) { return; }
+			if (self.types.nonescapingStruct(receiver) != "") { inShallowStruct = true; }
+			node = current.obj;
+		}
+		if (!inShallowStruct) { return; }
+		string rootName = node != null && node.kind == NK_IDENTIFIER ? node.name : "";
+		int slotOrder = self.state.bindingOrders.has(rootName) ? self.state.bindingOrders.get(rootName) : 0;
+		Vector<string> collected = self.types.borrowedOwnersInExpression(expression.valueNode, false, vars);
+		for path in collected {
+			int dot = path.indexOf(".");
+			string ownerRoot = dot < 0 ? path : path.substring(0, dot);
+			int ownerOrder = self.state.bindingOrders.has(ownerRoot) ? self.state.bindingOrders.get(ownerRoot) : 0;
+			if (ownerOrder > slotOrder) {
+				TypeValidator.fail("Cannot store shorter-lived owner '" + ownerRoot + "' into nonescaping struct '" + rootName + "'; " + TypeValidator.nonescapingStructReason(), expression);
+			}
+		}
+		if (rootName != "" && collected.length > 0) {
+			Vector<string> recorded = self.state.borrowerTargets.has(rootName) ? self.state.borrowerTargets.get(rootName).copy() : [];
+			for path in collected {
+				if (path == rootName) { continue; }
+				if (!recorded.contains(path)) { recorded.push(path); }
+				if (!self.state.activeBorrows.has(path)) { self.state.activeBorrows.put(path, rootName); }
+			}
+			if (recorded.length > 0) { self.state.borrowerTargets.put(rootName, recorded); }
+		}
+	}
+
 	public void validateAssignment(Node expression, Map<string, Node> vars) {
 		if (!self.isLvalue(expression.target, vars)) {
 			TypeValidator.fail("Assignment target is not assignable", expression);
@@ -1534,6 +1584,8 @@ class StorageValidator {
 			TypeValidator.fail("Struct '" + flexibleStruct + "' with a flexible array member cannot be assigned or copied", expression);
 		}
 		self.rejectNonescapingRichEnumStore(expression, canonicalStorageTarget, vars);
+		self.types.rejectBorrowedOwnerMutation(expression.target, "reassign", expression);
+		self.rejectNonescapingSpanStore(expression, canonicalStorageTarget);
 		Node? target = storageTarget;
 		target = self.assignmentTargetValueType(expression.target, target, vars);
 		Node? source = self.types.inferType(expression.valueNode,  vars);
@@ -1545,11 +1597,12 @@ class StorageValidator {
 		}
 		bool virtualTarget = self.isVirtualUpdateTarget(expression.target, vars);
 		if (expression.op != "=" && target != null && (self.types.managedOwnershipType(target) || SemanticTypeSystem.isString(target))) {
-			bool supportedPhysical = expression.target.kind == NK_IDENTIFIER || (expression.target.kind == NK_FIELD_ACCESS_EXPR && !virtualTarget);
+			bool supportedPhysical = expression.target.kind == NK_IDENTIFIER || (expression.target.kind == NK_FIELD_ACCESS_EXPR && !virtualTarget && self.types.nonescapingStruct(self.types.inferType(expression.target.obj, vars)) == "");
 			if (!supportedPhysical) {
 				TypeValidator.fail("Managed compound updates require a direct local/global or " + "physical field; use an explicit local value and simple " + "store for virtual or indirect targets", expression);
 			}
 		}
+		self.rejectNonescapingStructStore(expression, canonicalStorageTarget, vars);
 		bool genericNull = false;
 		if (expression.op == "=") {
 			Node? setterType = self.indexedSetterValueType(expression.target, vars);

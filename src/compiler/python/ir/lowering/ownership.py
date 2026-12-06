@@ -548,9 +548,21 @@ class CycleMetadata:
         )
         outgoing = []
         for candidate in candidates:
-            if self._graph_values.is_arc(candidate):
-                outgoing.extend(self._runtime_type_candidates(candidate))
+            outgoing.extend(self._slot_outgoing_managed_types(candidate))
         return outgoing
+
+    def _slot_outgoing_managed_types(self, type_expr: TypeExpr) -> list[TypeExpr]:
+        canonical = self._graph_values.canonical(type_expr) or type_expr
+        if canonical.is_array and canonical.array_size is not None:
+            return self._slot_outgoing_managed_types(TypeSystem.strip_outer_storage(canonical, array=True))
+        if canonical.pointer_depth == 0 and not canonical.is_array and canonical.base == "Tuple":
+            outgoing: list[TypeExpr] = []
+            for argument in canonical.generic_args or ():
+                outgoing.extend(self._slot_outgoing_managed_types(argument))
+            return outgoing
+        if self._graph_values.is_arc(canonical):
+            return self._runtime_type_candidates(canonical)
+        return []
 
     def _runtime_type_candidates(self, static_type: TypeExpr) -> list[TypeExpr]:
         static_type = self._graph_values.canonical(static_type) or static_type
@@ -620,7 +632,12 @@ class CycleMetadata:
         return result
 
     def _type_has_visit_action(self, type_expr: TypeExpr, seen: set[tuple]) -> bool:
-        return self.visit_action(type_expr, seen) is not None
+        canonical = self._values.canonical(type_expr) or type_expr
+        if canonical.is_array and canonical.array_size is not None:
+            return self._type_has_visit_action(TypeSystem.strip_outer_storage(canonical, array=True), seen)
+        if canonical.pointer_depth == 0 and not canonical.is_array and canonical.base == "Tuple":
+            return any(self._type_has_visit_action(argument, seen) for argument in (canonical.generic_args or ()))
+        return self.visit_action(canonical, seen) is not None
 
     def _emitted_name(self, type_expr: TypeExpr) -> str:
         if type_expr.generic_args:
@@ -719,6 +736,48 @@ class ManagedValueSemantics:
         if info is not None and info.native_invocation:
             return False
         return self.is_string(type_expr) or self.is_class(type_expr) or self.is_mutex(type_expr)
+
+    def is_value_tuple(self, type_expr: TypeExpr | None) -> bool:
+        canonical = self.canonical(type_expr)
+        return bool(
+            canonical is not None
+            and canonical.pointer_depth == 0
+            and not canonical.is_array
+            and canonical.base == "Tuple"
+            and canonical.generic_args
+        )
+
+    def tuple_has_managed_leaves(self, type_expr: TypeExpr | None) -> bool:
+        canonical = self.canonical(type_expr)
+        if not self.is_value_tuple(canonical):
+            return False
+        assert canonical is not None
+        return any(self.is_managed(arg) or self.tuple_has_managed_leaves(arg) for arg in (canonical.generic_args or ()))
+
+    def tuple_leaves(
+        self, type_expr: TypeExpr | None
+    ) -> tuple[list[tuple[tuple[str, ...], TypeExpr]], list[tuple[tuple[str, ...], TypeExpr]]]:
+        """Split a value tuple into unmanaged and managed leaves by field path."""
+        scalar_leaves: list[tuple[tuple[str, ...], TypeExpr]] = []
+        managed_leaves: list[tuple[tuple[str, ...], TypeExpr]] = []
+        canonical = self.canonical(type_expr)
+        if not self.is_value_tuple(canonical):
+            return scalar_leaves, managed_leaves
+        assert canonical is not None
+
+        def collect(current: TypeExpr, path: tuple[str, ...]) -> None:
+            for index, arg in enumerate(current.generic_args or ()):
+                leaf_path = (*path, f"_{index}")
+                resolved_arg = self.canonical(arg) or arg
+                if self.is_managed(resolved_arg):
+                    managed_leaves.append((leaf_path, arg))
+                elif self.is_value_tuple(resolved_arg) and self.tuple_has_managed_leaves(resolved_arg):
+                    collect(resolved_arg, leaf_path)
+                else:
+                    scalar_leaves.append((leaf_path, arg))
+
+        collect(canonical, ())
+        return scalar_leaves, managed_leaves
 
     def runtime_name(self, type_expr: TypeExpr) -> str:
         """Return the concrete ownership-bookkeeping name for a value."""
@@ -3151,7 +3210,9 @@ class OwnershipLowerer:
     def _receiver_operands(self, receiver, provenance: CallableBodyFacts) -> list:
         receiver_type = self._canonical_receiver_type(self._session.type_of(receiver))
         if receiver_type is not None and receiver_type.is_array:
-            return [receiver]
+            if isinstance(receiver, Identifier):
+                return [receiver]
+            return self.assignment_target_operands(receiver, provenance)
         if (
             isinstance(receiver, Identifier)
             and receiver_type is not None

@@ -18,6 +18,7 @@ from src.compiler.python.ir.nodes import (
     IRBlock,
     IRCall,
     IRCast,
+    IRExpr,
     IRExprStmt,
     IRFieldAccess,
     IRFor,
@@ -410,6 +411,36 @@ class ClassLowerer:
                         )
                     )
                 )
+            elif self._values.tuple_has_managed_leaves(member.type):
+                scalar_leaves, managed_leaves = self._values.tuple_leaves(member.type)
+                init_name = self._session.fresh_temp("__btrc_tuple_init")
+                field_stmts.append(
+                    IRVarDecl(c_type=CType(text=self._types.render(member.type)), name=init_name, init=value)
+                )
+                init_var = IRVar(name=init_name)
+                for path, _leaf_type in scalar_leaves:
+                    field_stmts.append(
+                        IRAssign(
+                            target=self._tuple_slot(target, path),
+                            value=self._tuple_slot(init_var, path),
+                        )
+                    )
+                for path, leaf_type in managed_leaves:
+                    leaf_slot = self._tuple_slot(target, path)
+                    leaf_value = self._tuple_slot(init_var, path)
+                    if self._values.is_arc(leaf_type):
+                        field_stmts.append(
+                            IRExprStmt(
+                                expr=self._lifetime.replace_edge_value(
+                                    leaf_slot, leaf_value, leaf_type, IRVar(name="self"), adopt=False
+                                )
+                            )
+                        )
+                    else:
+                        field_stmts.append(IRAssign(target=leaf_slot, value=leaf_value))
+                        field_stmts.append(
+                            IRExprStmt(expr=self._lifetime.retain_edge_value(leaf_slot, leaf_type, IRVar(name="self")))
+                        )
             else:
                 field_stmts.append(IRAssign(target=target, value=value))
             if self._is_managed_field(member) and (not self._values.is_arc(member.type)):
@@ -707,9 +738,9 @@ class ClassLowerer:
                     resolved_ft = self._session.active_specialization.substitution.resolve(resolved_ft) or resolved_ft
                 if resolved_ft is not None and resolved_ft.is_array and resolved_ft.array_size is not None:
                     elem_t = TypeSystem.strip_outer_storage(resolved_ft, array=True)
-                    if self._values.is_managed(elem_t):
+                    _, tuple_managed = self._values.tuple_leaves(elem_t)
+                    if self._values.is_managed(elem_t) or tuple_managed:
                         idx_name = self._session.fresh_temp("__btrc_arr_i")
-                        old_name = self._session.fresh_temp("__btrc_destroy_elem")
                         slot = IRIndex(
                             obj=IRFieldAccess(obj=IRVar(name="self"), field=fname, arrow=True),
                             index=IRVar(name=idx_name),
@@ -718,23 +749,28 @@ class ClassLowerer:
                             self._analyzed, self._session, self._types, self._signatures, self._expressions
                         )
                         bound_expr = self._expressions.lower_expr(resolved_ft.array_size, dest_prov)
+                        if self._values.is_managed(elem_t):
+                            loop_stmts = [self._emit_slot_release(slot, elem_t)]
+                        else:
+                            loop_stmts = [
+                                self._emit_slot_release(self._tuple_slot(slot, path), leaf_type)
+                                for path, leaf_type in tuple_managed
+                            ]
                         body_stmts.append(
                             IRFor(
                                 init=IRVarDecl(c_type=CType(text="int"), name=idx_name, init=IRLiteral(text="0")),
                                 condition=IRBinOp(left=IRVar(name=idx_name), op="<", right=bound_expr),
                                 update=IRUnaryOp(op="++", operand=IRVar(name=idx_name), prefix=False),
-                                body=IRBlock(
-                                    stmts=[
-                                        IRVarDecl(
-                                            c_type=CType(text=self._types.render(elem_t)), name=old_name, init=slot
-                                        ),
-                                        IRAssign(target=slot, value=IRLiteral(text="NULL")),
-                                        IRExprStmt(expr=self._lifetime.release_value(IRVar(name=old_name), elem_t)),
-                                    ]
-                                ),
+                                body=IRBlock(stmts=loop_stmts),
                             )
                         )
                         continue
+                _, tuple_managed = self._values.tuple_leaves(resolved_ft)
+                if tuple_managed:
+                    base_slot = IRFieldAccess(obj=IRVar(name="self"), field=fname, arrow=True)
+                    for path, leaf_type in tuple_managed:
+                        body_stmts.append(self._emit_slot_release(self._tuple_slot(base_slot, path), leaf_type))
+                    continue
                 if self._values.is_managed(fd.type):
                     body_stmts.append(
                         self._emit_field_release(
@@ -875,15 +911,21 @@ class ClassLowerer:
                 )
             parent_name = parent_info.parent
 
-    def _emit_field_release(self, field_name: str, field_type) -> IRBlock:
-        """Release one internal field without a reentrant collector flush."""
-        fa = IRFieldAccess(obj=IRVar(name="self"), field=field_name, arrow=True)
+    @staticmethod
+    def _tuple_slot(base: IRExpr, path: tuple[str, ...]) -> IRExpr:
+        slot = base
+        for member in path:
+            slot = IRFieldAccess(obj=slot, field=member, arrow=False)
+        return slot
+
+    def _emit_slot_release(self, slot: IRExpr, field_type) -> IRBlock:
+        """Release one internal class slot without a reentrant collector flush."""
         if self._values.is_arc(field_type):
             return IRBlock(
                 stmts=[
                     IRExprStmt(
                         expr=self._lifetime.replace_edge_value(
-                            fa, IRLiteral(text="NULL"), field_type, IRVar(name="self"), adopt=False
+                            slot, IRLiteral(text="NULL"), field_type, IRVar(name="self"), adopt=False
                         )
                     )
                 ]
@@ -891,12 +933,16 @@ class ClassLowerer:
         old_name = self._session.fresh_temp("__btrc_destroy_field")
         return IRBlock(
             stmts=[
-                IRVarDecl(c_type=CType(text=self._types.render(field_type)), name=old_name, init=fa),
+                IRVarDecl(c_type=CType(text=self._types.render(field_type)), name=old_name, init=slot),
                 IRExprStmt(expr=self._lifetime.unlink_edge_value(IRVar(name=old_name), field_type, IRVar(name="self"))),
-                IRAssign(target=fa, value=IRLiteral(text="NULL")),
+                IRAssign(target=slot, value=IRLiteral(text="NULL")),
                 IRExprStmt(expr=self._lifetime.release_edge_value(IRVar(name=old_name), field_type)),
             ]
         )
+
+    def _emit_field_release(self, field_name: str, field_type) -> IRBlock:
+        """Release one internal field without a reentrant collector flush."""
+        return self._emit_slot_release(IRFieldAccess(obj=IRVar(name="self"), field=field_name, arrow=True), field_type)
 
     def emit_property(
         self,

@@ -966,6 +966,7 @@ _PRIMITIVE_TYPE_NAMES = frozenset(
 _BUILTIN_CAST_BASES = frozenset(("Vector", "List", "Map", "Set", "Array", "Atomic", "Span", "Thread", "Mutex", "Tuple"))
 _FUNCTION_POINTER_BASES = frozenset({"__fn_ptr", "__realtime_fn_ptr"})
 NONESCAPING_RICH_ENUM_REASON = "its managed payloads are borrowed references that it never retains"
+NONESCAPING_STRUCT_REASON = "its managed fields are borrowed references that it never retains"
 THREAD_AGGREGATE_RESULT_MESSAGE = (
     "Thread<T> aggregate result type cannot contain string or class references; "
     "return the managed value directly or use a scalar-only aggregate"
@@ -2244,6 +2245,59 @@ class TypeSystem:
                 return contained
         return None
 
+    def nonescaping_struct(self, type_expr) -> str | None:
+        """Name the struct this by-value type is, if its fields borrow managed references."""
+        canonical = self.canonical_type(type_expr)
+        if canonical is None or canonical.pointer_depth > 0 or self.is_active_type_parameter(canonical):
+            return None
+        name = TypeSystem.record_tag_name(canonical.base)
+        declaration = self.index.struct_table.get(name)
+        if declaration is None or declaration.is_forward or declaration.is_union:
+            return None
+        visiting = frozenset({f"struct:{declaration.name}"})
+        borrows = any(
+            self._payload_borrows_managed_reference(field.type, visiting) for field in self.record_fields(declaration)
+        )
+        return declaration.name if borrows else None
+
+    def type_borrows_managed_reference(self, type_expr) -> bool:
+        """Whether a value expression of this type carries a managed reference without retaining it."""
+        return self._payload_borrows_managed_reference(type_expr, frozenset())
+
+    def contains_nonescaping_struct(self, type_expr, visiting=frozenset()) -> str | None:
+        """Name a nonescaping struct that this storage transitively contains."""
+        canonical = self.canonical_type(type_expr)
+        if canonical is None:
+            return None
+        direct = self.nonescaping_struct(canonical)
+        if direct is not None:
+            return direct
+        if self.nonescaping_rich_enum(canonical) is not None:
+            return None
+        if canonical.base in _FUNCTION_POINTER_BASES or canonical.base in {
+            "Thread",
+            "Mutex",
+            "SPSCQueue",
+            "MPSCQueue",
+            "SlabPool",
+            "ArenaSlice",
+            "OwnedBuffer",
+            "AtomicBuffer",
+            "Span",
+        }:
+            return None
+        for argument in canonical.generic_args or []:
+            contained = self.contains_nonescaping_struct(argument, visiting)
+            if contained is not None:
+                return contained
+        if canonical.pointer_depth > 0:
+            return None
+        for field, nested in self._aggregate_field_types(canonical, visiting):
+            contained = self.contains_nonescaping_struct(field, nested)
+            if contained is not None:
+                return contained
+        return None
+
     def contains_atomic_storage(self, type_expr, visiting=frozenset()) -> bool:
         """Return whether storage transitively contains a direct Atomic owner."""
         canonical = self.canonical_type(type_expr)
@@ -2481,7 +2535,9 @@ class TypeSystem:
                 type_line,
                 type_col,
             )
-        self.validate_nonescaping_rich_enum_role(canonical, subject, role, type_line, type_col)
+        if not (canonical and canonical.base in set(active_type_params)):
+            self.validate_nonescaping_rich_enum_role(canonical, subject, role, type_line, type_col)
+            self.validate_nonescaping_struct_role(canonical, subject, role, type_line, type_col)
         if canonical and canonical.base != "Atomic" and self.contains_atomic_storage(canonical):
             self.session.error(
                 f"{subject} cannot embed an Atomic<T> owner in shallow copyable storage; "
@@ -2597,6 +2653,31 @@ class TypeSystem:
             message = f"{subject} cannot store nonescaping rich enum '{rich_enum}'; {NONESCAPING_RICH_ENUM_REASON}"
         elif role == "return":
             message = f"{subject} cannot be nonescaping rich enum '{rich_enum}'; {NONESCAPING_RICH_ENUM_REASON}"
+        if message is not None:
+            self.report_type_shape_error(message, None, line, col)
+
+    def validate_nonescaping_struct_role(self, type_expr, subject, role, line, col) -> None:
+        """A shallow struct holding managed fields is a lexical borrow only."""
+        canonical = self.canonical_type(type_expr)
+        if canonical is None or self.nonescaping_rich_enum(canonical) is not None:
+            return
+        struct_name = self.nonescaping_struct(canonical)
+        message = None
+        if struct_name is None:
+            contained = self.contains_nonescaping_struct(canonical)
+            if contained is not None:
+                message = f"{subject} cannot contain nonescaping struct '{contained}' in aggregate or managed storage"
+        elif canonical.is_nullable:
+            message = f"Struct '{struct_name}' borrows its managed fields and cannot be nullable"
+        elif role == "stable_field" or (
+            role == "field"
+            and not subject.startswith("Struct field ")
+            and not subject.startswith("Union field ")
+            and not subject.startswith("Rich-enum payload ")
+        ):
+            message = f"{subject} cannot store nonescaping struct '{struct_name}'; {NONESCAPING_STRUCT_REASON}"
+        elif role == "return":
+            message = f"{subject} cannot be nonescaping struct '{struct_name}'; {NONESCAPING_STRUCT_REASON}"
         if message is not None:
             self.report_type_shape_error(message, None, line, col)
 

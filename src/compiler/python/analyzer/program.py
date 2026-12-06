@@ -598,6 +598,10 @@ class AnalysisSession(AnalysisContext):
         # unless a typed position claimed the literal (contextual_literal_ids).
         self.inferred_literal_mismatches: list[tuple[object, str, int, int]] = []
         self.contextual_literal_ids: set[int] = set()
+        self.active_borrows: dict[str, str] = {}
+        self.borrower_targets: dict[str, list[str]] = {}
+        self.binding_orders: dict[str, int] = {}
+        self.next_binding_order: int = 2
 
     def declaration_reached(self, declaration) -> bool:
         """Whether a top-level declaration or class is reached by stdlib pruning."""
@@ -635,18 +639,32 @@ class AnalysisSession(AnalysisContext):
         self.reported_type_shape_errors = set()
         self.inferred_literal_mismatches = []
         self.contextual_literal_ids = set()
+        self.active_borrows = {}
+        self.borrower_targets = {}
+        self.binding_orders = {}
+        self.next_binding_order = 2
         self._declaration_type_parameters = frozenset()
         self._initializing_variable = None
 
     @contextmanager
-    def scope_frame(self) -> Iterator[Scope]:
+    def scope_frame(self, *, isolate_borrows: bool = False) -> Iterator[Scope]:
         """Install and reliably restore one lexical child scope."""
         previous = self.scope
+        previous_borrows = dict(self.active_borrows)
+        previous_targets = {name: list(targets) for name, targets in self.borrower_targets.items()}
+        previous_orders = dict(self.binding_orders)
         self.scope = Scope(parent=previous)
+        if isolate_borrows:
+            self.active_borrows = {}
+            self.borrower_targets = {}
+            self.binding_orders = {}
         try:
             yield self.scope
         finally:
             self.scope = previous
+            self.active_borrows = previous_borrows
+            self.borrower_targets = previous_targets
+            self.binding_orders = previous_orders
 
     @property
     def declaration_type_parameters(self) -> frozenset[str]:

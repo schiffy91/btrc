@@ -748,6 +748,8 @@ class CallableLambdaPlan {
 	public IRFunction liftedFunction;
 	public IRStructDef environmentDefinition;
 	public Vector<IRNode> bodyPrefix;
+	public Vector<string> arrayLengthCaptures;
+	public Map<string, IRNode> capturedArrayLengths;
 	public bool hasEnvironment;
 	public bool materialized;
 
@@ -764,6 +766,8 @@ class CallableLambdaPlan {
 		self.liftedFunction = IRFunction();
 		self.environmentDefinition = IRStructDef();
 		self.bodyPrefix = [];
+		self.arrayLengthCaptures = [];
+		self.capturedArrayLengths = {};
 		self.hasEnvironment = false;
 		self.materialized = false;
 	}
@@ -929,10 +933,16 @@ class CallableValueLowerer {
 			while (captureIndex < plan.captures.length) {
 				string capture = plan.captures.get(captureIndex);
 				Node captureType = self.concreteType(variableTypes.get(capture));
-				IRStructField field = IRStructField(self.concreteCType(variableTypes.get(capture)), self.hostedAbi.lexicalBindingCName(capture, false));
+				string fieldName = self.hostedAbi.lexicalBindingCName(capture, false);
+				IRStructField field = IRStructField(self.concreteCType(variableTypes.get(capture)), fieldName);
 				field.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(captureType, self.analyzed);
 				field.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(captureType, self.analyzed);
 				plan.environmentDefinition.fields.push(field);
+				if (captureType.isArray && self.context.arrayCapacities.has(capture)) {
+					plan.arrayLengthCaptures.push(capture);
+					plan.capturedArrayLengths.put(capture, self.context.arrayCapacities.get(capture));
+					plan.environmentDefinition.fields.push(IRStructField("size_t", "__btrc_cap_len_" + fieldName));
+				}
 				captureIndex = captureIndex + 1;
 			}
 
@@ -964,8 +974,13 @@ class CallableValueLowerer {
 		int captureIndex = 0;
 		while (captureIndex < lambda.captures.length) {
 			string capture = lambda.captures.get(captureIndex);
-			IRNode target = IRNode.fieldAccess(IRNode.variable(plan.environmentStorage), self.hostedAbi.lexicalBindingCName(capture, false), false);
+			string fieldName = self.hostedAbi.lexicalBindingCName(capture, false);
+			IRNode target = IRNode.fieldAccess(IRNode.variable(plan.environmentStorage), fieldName, false);
 			plan.statements.push(IRNode.assignment(target, IRNode.variable(self.context.sourceCName(capture))));
+			if (lambda.capturedArrayLengths.has(capture)) {
+				IRNode lenTarget = IRNode.fieldAccess(IRNode.variable(plan.environmentStorage), "__btrc_cap_len_" + fieldName, false);
+				plan.statements.push(IRNode.assignment(lenTarget, lambda.capturedArrayLengths.get(capture)));
+			}
 			captureIndex = captureIndex + 1;
 		}
 		return plan;
@@ -985,7 +1000,11 @@ class CallableValueLowerer {
 		int captureIndex = 0;
 		while (captureIndex < lambda.captures.length) {
 			string capture = lambda.captures.get(captureIndex);
-			invocation.prefix.push(IRNode.binary(IRNode.fieldAccess(IRNode.variable(environmentStorage), self.hostedAbi.lexicalBindingCName(capture, false), false), "=", captureValues.get(captureIndex)));
+			string fieldName = self.hostedAbi.lexicalBindingCName(capture, false);
+			invocation.prefix.push(IRNode.binary(IRNode.fieldAccess(IRNode.variable(environmentStorage), fieldName, false), "=", captureValues.get(captureIndex)));
+			if (lambda.capturedArrayLengths.has(capture)) {
+				invocation.prefix.push(IRNode.binary(IRNode.fieldAccess(IRNode.variable(environmentStorage), "__btrc_cap_len_" + fieldName, false), "=", lambda.capturedArrayLengths.get(capture)));
+			}
 			captureIndex = captureIndex + 1;
 		}
 		invocation.environmentArgument = IRNode.cast("void*", IRNode.addressOf(IRNode.variable(environmentStorage)));
@@ -1041,7 +1060,8 @@ class CallableValueLowerer {
 			while (captureIndex < plan.captures.length) {
 				string capture = plan.captures.get(captureIndex);
 				Node captureType = self.concreteType(variableTypes.get(capture));
-				IRStructField field = IRStructField(self.concreteCType(variableTypes.get(capture)), self.hostedAbi.lexicalBindingCName(capture, false));
+				string fieldName = self.hostedAbi.lexicalBindingCName(capture, false);
+				IRStructField field = IRStructField(self.concreteCType(variableTypes.get(capture)), fieldName);
 				field.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(captureType, self.analyzed);
 				field.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(captureType, self.analyzed);
 				plan.environmentDefinition.fields.push(field);

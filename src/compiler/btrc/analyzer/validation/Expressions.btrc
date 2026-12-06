@@ -51,7 +51,7 @@ class InferredLiteralMismatch {
 	}
 }
 
-class ExpressionValidator {
+class ExpressionValidator implements ICallInitializerValidator {
 	private SemanticValidationState state;
 	private OperatorSemantics operators;
 	private SourceMacroNamespace sourceMacros;
@@ -177,28 +177,33 @@ class ExpressionValidator {
 
 	public bool contextualAggregateInitializer(Node? initializer) { return initializer != null && (initializer.kind == NK_BRACE_INITIALIZER || initializer.kind == NK_LIST_LITERAL || initializer.kind == NK_MAP_LITERAL); }
 
-	/* Collection literal arguments take their parameter's element types. */
-	private void validateInitializerArguments(Map<string, Node> vars) {
-		if (!self.calls.hasInitializerArguments()) { return; }
-		for check in self.calls.takeInitializerArguments() { self.validateTypedInitializer(check.expected, check.argument, check.subject, vars); }
-	}
-
 	/* A collection literal whose type is inferred takes it from its first
-	 * element, or from its first entry's key and value, so every other one
-	 * must fit that type; an empty literal takes its type from the context and
-	 * neither sets nor breaks it. A literal in a typed position (a declared
-	 * binding, an assignment, a return, an argument, a field or a default)
+	 * non-empty element or entry (widened across numeric entries), so every
+	 * other one must fit that type; an empty literal takes its type from the
+	 * context and neither sets nor breaks it. A literal in a typed position
 	 * takes that position's type instead and is checked against it. A call
 	 * argument's position is known only after the argument is validated, so a
 	 * mismatch waits for the end of its statement (checkInferredLiterals). */
 	private void recordInferredLiteral(Node expression, Map<string, Node> vars) {
 		InferredLiteralMismatch? mismatch = self.inferredLiteralMismatch(expression, vars);
-		if (mismatch != null) { self.literalMismatches.push(mismatch); }
+		if (mismatch != null) {
+			self.literalMismatches.push(mismatch);
+			return;
+		}
+		string undeclared = self.undeclaredCollectionLiteralMessage(expression);
+		if (undeclared != "") {
+			self.literalMismatches.push(InferredLiteralMismatch(expression, expression, undeclared));
+		}
+	}
+
+	private bool nonBoolNumericScalar(Node? typeExpr) {
+		Node? canonical = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, self.state.analyzed.typedefTable);
+		return canonical != null && canonical.base != "bool" && NumericSemantics.isType(canonical, self.state.analyzed);
 	}
 
 	private InferredLiteralMismatch? inferredLiteralMismatch(Node expression, Map<string, Node> vars) {
 		if (expression.kind == NK_LIST_LITERAL) {
-			Node? expected = self.firstLiteralPartType(expression.elements(), vars);
+			Node? expected = self.inferredLiteralPartType(expression.elements(), vars);
 			int index = 0;
 			while (expected != null && index < expression.elements().length) {
 				Node element = expression.elements().get(index);
@@ -214,8 +219,8 @@ class ExpressionValidator {
 			keys.push(entry.key);
 			values.push(entry.valueNode);
 		}
-		Node? keyType = self.firstLiteralPartType(keys, vars);
-		Node? valueType = self.firstLiteralPartType(values, vars);
+		Node? keyType = self.inferredLiteralPartType(keys, vars);
+		Node? valueType = self.inferredLiteralPartType(values, vars);
 		int index = 0;
 		while (index < keys.length) {
 			string message = keyType == null ? "" : self.literalPartMismatch("Map key " + Strings.fromInt(index), keyType, keys.get(index), vars);
@@ -227,18 +232,100 @@ class ExpressionValidator {
 		return null;
 	}
 
-	private Node? firstLiteralPartType(Vector<Node> parts, Map<string, Node> vars) {
-		for part in parts {
-			if (!ExpressionValidator.emptyContextualLiteral(part)) { return self.types.inferType(part, vars); }
+	private Node? inferredLiteralPartType(Vector<Node> parts, Map<string, Node> vars) {
+		Node? inferred = null;
+		int start = 0;
+		int index = 0;
+		while (index < parts.length) {
+			Node part = parts.get(index);
+			if (!ExpressionValidator.emptyContextualLiteral(part)) {
+				inferred = self.types.inferType(part, vars);
+				start = index + 1;
+				break;
+			}
+			index = index + 1;
 		}
-		return null;
+		if (inferred == null || !self.nonBoolNumericScalar(inferred)) { return inferred; }
+		index = start;
+		while (index < parts.length) {
+			Node part = parts.get(index);
+			index = index + 1;
+			if (ExpressionValidator.emptyContextualLiteral(part)) { continue; }
+			Node? actual = self.types.inferType(part, vars);
+			if (actual == null) { continue; }
+			if (!self.nonBoolNumericScalar(actual)) { break; }
+			Node? canInferred = SemanticTypeSystem.resolveOuterTypedefType(inferred, self.state.analyzed.typedefTable);
+			Node? canActual = SemanticTypeSystem.resolveOuterTypedefType(actual, self.state.analyzed.typedefTable);
+			if (canInferred == null || canActual == null) { break; }
+			if (canInferred.base == canActual.base) { continue; }
+			Node? widened = NumericSemantics.resultType(canInferred, canActual, self.state.analyzed);
+			if (widened == null) { break; }
+			inferred = widened;
+		}
+		return inferred;
 	}
 
 	private string literalPartMismatch(string label, Node expected, Node value, Map<string, Node> vars) {
 		if (ExpressionValidator.emptyContextualLiteral(value)) { return ""; }
 		Node? actual = self.types.inferType(value, vars);
-		if (actual == null || self.types.assignmentCompatible(expected, actual)) { return ""; }
-		return label + " has type '" + self.types.formatType(actual) + "' but expected '" + self.types.formatType(expected) + "'";
+		if (actual != null && !self.types.assignmentCompatible(expected, actual)) {
+			return label + " has type '" + self.types.formatType(actual) + "' but expected '" + self.types.formatType(expected) + "'";
+		}
+		return self.calls.managedStringSourceError(expected, value, label, vars);
+	}
+
+	private bool hasPendingLiteralMismatch(Node part) {
+		for mismatch in self.literalMismatches {
+			if (mismatch.literal == part) { return true; }
+		}
+		return false;
+	}
+
+	private void contextualizeInferredEmptyParts(Node expression, Map<string, Node> vars) {
+		if (self.contextualLiterals.has(AstIdentity.key(expression))) { return; }
+		if (expression.kind == NK_LIST_LITERAL && expression.elements().length > 0) {
+			Node? elementType = self.inferredLiteralPartType(expression.elements(), vars);
+			if (elementType == null) { return; }
+			for element in expression.elements() {
+				if (self.hasPendingLiteralMismatch(element)) { return; }
+			}
+			for element in expression.elements() {
+				if (ExpressionValidator.emptyContextualLiteral(element)) {
+					self.contextualizeGenericConstructor(elementType, element, vars);
+				}
+			}
+			return;
+		}
+		if (expression.kind == NK_MAP_LITERAL && expression.entries().length > 0) {
+			Vector<Node> keys = [];
+			Vector<Node> values = [];
+			for entry in expression.entries() {
+				if (self.hasPendingLiteralMismatch(entry.key) || self.hasPendingLiteralMismatch(entry.valueNode)) { return; }
+				keys.push(entry.key);
+				values.push(entry.valueNode);
+			}
+			Node? keyType = self.inferredLiteralPartType(keys, vars);
+			Node? valueType = self.inferredLiteralPartType(values, vars);
+			for entry in expression.entries() {
+				if (keyType != null && ExpressionValidator.emptyContextualLiteral(entry.key)) {
+					self.contextualizeGenericConstructor(keyType, entry.key, vars);
+				}
+				if (valueType != null && ExpressionValidator.emptyContextualLiteral(entry.valueNode)) {
+					self.contextualizeGenericConstructor(valueType, entry.valueNode, vars);
+				}
+			}
+		}
+	}
+
+	private bool ternaryHasCollectionLiteral(Node? expression, string collection) {
+		if (expression == null) { return false; }
+		if (expression.kind == NK_LIST_LITERAL) { return collection == "Vector"; }
+		if (expression.kind == NK_MAP_LITERAL) { return collection == "Map"; }
+		if (expression.kind == NK_BRACE_INITIALIZER) { return expression.elements().length == 0 && (collection == "Vector" || collection == "Map"); }
+		if (expression.kind == NK_TERNARY_EXPR) {
+			return self.ternaryHasCollectionLiteral(expression.trueExpr, collection) || self.ternaryHasCollectionLiteral(expression.falseExpr, collection);
+		}
+		return false;
 	}
 
 	private void markContextualLiteral(Node expression) {
@@ -249,11 +336,18 @@ class ExpressionValidator {
 	 * a declared initializer does. */
 	private void validateAssignedCollectionLiteral(Node expression, Map<string, Node> vars) {
 		Node value = expression.valueNode;
-		if (value.kind != NK_LIST_LITERAL && value.kind != NK_MAP_LITERAL) { return; }
+		if (value.kind != NK_LIST_LITERAL && value.kind != NK_MAP_LITERAL && value.kind != NK_TERNARY_EXPR) { return; }
 		Node? target = self.types.resolveAliases(self.types.inferType(expression.target, vars));
 		if (target == null || target.isArray) { return; }
 		bool sequence = target.genericArgs().length == 1 && (target.base == "Array" || target.base == "List" || target.base == "Set" || target.base == "Vector");
-		if (sequence || (target.base == "Map" && target.genericArgs().length == 2)) { self.validateInitializerValue(target, value, "Assignment", vars); }
+		bool mapTarget = target.base == "Map" && target.genericArgs().length == 2;
+		if (value.kind == NK_TERNARY_EXPR) {
+			if ((sequence && self.ternaryHasCollectionLiteral(value, target.base)) || (mapTarget && self.ternaryHasCollectionLiteral(value, "Map"))) {
+				self.validateTypedInitializer(target, value, "Assignment", vars);
+			}
+			return;
+		}
+		if (sequence || mapTarget) { self.validateInitializerValue(target, value, "Assignment", vars); }
 	}
 
 	public int inferredLiteralMark() { return self.literalMismatches.length; }
@@ -284,15 +378,20 @@ class ExpressionValidator {
 		return node.kind == NK_MAP_LITERAL && node.entries().length == 0;
 	}
 
+	private string undeclaredCollectionLiteralMessage(Node? expression) {
+		if (expression == null || (expression.kind != NK_LIST_LITERAL && expression.kind != NK_MAP_LITERAL)) { return ""; }
+		string collection = expression.kind == NK_LIST_LITERAL ? "Vector" : "Map";
+		if (self.state.analyzed.isClass(collection) || self.state.analyzed.isGenericClass(collection)) { return ""; }
+		string kind = expression.kind == NK_LIST_LITERAL ? "List" : "Map";
+		return kind + " literal needs the " + collection + " class; add 'import Library.Core.Collections." + collection + ";'";
+	}
+
 	/* A literal names no symbol, so it needs no import of its own; but an
 	 * inferred binding or a for-in iterable materializes it as a Vector or a
 	 * Map, whose class some module of the program must declare. */
 	public void rejectUndeclaredCollectionLiteral(Node? expression) {
-		if (expression == null || (expression.kind != NK_LIST_LITERAL && expression.kind != NK_MAP_LITERAL)) { return; }
-		string collection = expression.kind == NK_LIST_LITERAL ? "Vector" : "Map";
-		if (self.state.analyzed.isClass(collection) || self.state.analyzed.isGenericClass(collection)) { return; }
-		string kind = expression.kind == NK_LIST_LITERAL ? "List" : "Map";
-		TypeValidator.fail(kind + " literal needs the " + collection + " class; add 'import Library.Core.Collections." + collection + ";'", expression);
+		string message = self.undeclaredCollectionLiteralMessage(expression);
+		if (expression != null && message != "") { TypeValidator.fail(message, expression); }
 	}
 
 	public void validateInitializerElements(Node expected, Vector<Node> elements, string subject, Map<string, Node> vars) {
@@ -380,11 +479,12 @@ class ExpressionValidator {
 		if (expected.base != "Map" || expected.genericArgs().length != 2) {
 			TypeValidator.fail(subject + " uses a map literal for a non-Map type", initializer);
 		}
+		string valueSubject = subject.endsWith(" value") ? subject : subject + " value";
 		int index = 0;
 		while (index < initializer.entries().length) {
 			Node entry = initializer.entries().get(index);
 			self.validateInitializerValueAs(expected.genericArgs().get(0), entry.key, subject + " key", " elements", vars);
-			self.validateInitializerValueAs(expected.genericArgs().get(1), entry.valueNode, subject + " value", " elements", vars);
+			self.validateInitializerValueAs(expected.genericArgs().get(1), entry.valueNode, valueSubject, " elements", vars);
 			index = index + 1;
 		}
 	}
@@ -401,8 +501,16 @@ class ExpressionValidator {
 		if (valueExpected == null) { return; }
 		Node representedExpected = valueExpected;
 		self.contextualizeGenericConstructor(representedExpected, value, vars);
+		self.calls.validateManagedStringSource(representedExpected, value, subject, vars);
 		Node? canonical = self.types.resolveAliases(representedExpected);
 		if (canonical == null) { return; }
+		if (value.kind == NK_TERNARY_EXPR && !canonical.isArray && canonical.pointerDepth <= 1) {
+			bool collectionTernary = (canonical.base == "Vector" && canonical.genericArgs().length == 1 && self.ternaryHasCollectionLiteral(value, "Vector")) || (canonical.base == "Map" && canonical.genericArgs().length == 2 && self.ternaryHasCollectionLiteral(value, "Map"));
+			if (collectionTernary) {
+				self.validateTypedInitializer(representedExpected, value, subject, vars);
+				return;
+			}
+		}
 		if (SemanticTypeSystem.hasDesignators(value) && self.state.typeParams.has(canonical.base)) { self.markContextualLiteral(value); return; }
 		if (SemanticTypeSystem.hasDesignators(value) && !canonical.isArray && SemanticTypeSystem.memberRecord(canonical, self.state.analyzed) == null) {
 			TypeValidator.fail("Designated initializers apply to structs, unions and arrays, not '" + self.types.formatWrittenType(canonical) + "'", value);
@@ -497,6 +605,18 @@ class ExpressionValidator {
 		self.borrows.validateOpaqueBorrowStorage(representedExpected, initializer, subject, vars);
 		self.ownership.rejectShallowInitializer(representedExpected, initializer, vars);
 		Node? canonical = self.types.resolveAliases(representedExpected);
+		if (initializer.kind == NK_TERNARY_EXPR && canonical != null && !canonical.isArray && canonical.pointerDepth <= 1) {
+			bool collectionTernary = (canonical.base == "Vector" && canonical.genericArgs().length == 1 && self.ternaryHasCollectionLiteral(initializer, "Vector")) || (canonical.base == "Map" && canonical.genericArgs().length == 2 && self.ternaryHasCollectionLiteral(initializer, "Map"));
+			if (collectionTernary) {
+				if (initializer.trueExpr != null && (self.contextualAggregateInitializer(initializer.trueExpr) || initializer.trueExpr.kind == NK_TERNARY_EXPR)) {
+					self.validateTypedInitializer(representedExpected, initializer.trueExpr, subject, vars);
+				}
+				if (initializer.falseExpr != null && (self.contextualAggregateInitializer(initializer.falseExpr) || initializer.falseExpr.kind == NK_TERNARY_EXPR)) {
+					self.validateTypedInitializer(representedExpected, initializer.falseExpr, subject, vars);
+				}
+				return;
+			}
+		}
 		bool aggregate = initializer.kind == NK_BRACE_INITIALIZER || initializer.kind == NK_LIST_LITERAL || initializer.kind == NK_MAP_LITERAL;
 		/* Ordinary scalar/reference compatibility already has context-specific
          * diagnostics at every call site.  This layer owns only contextual
@@ -799,6 +919,7 @@ class ExpressionValidator {
 				self.storage.validateIndexedMutation(expression.operand, true, vars, expression);
 				self.storage.validateMutableTarget(operand,  expression, false);
 				self.storage.validateTargetReceiverMutability(expression.operand, vars, expression);
+				self.types.rejectBorrowedOwnerMutation(expression.operand, "reassign", expression);
 			}
 		} else if (expression.op == "+" || expression.op == "-") {
 			valid = NumericSemantics.isType(operand, self.state.analyzed) && operand.base != "bool";
@@ -912,9 +1033,13 @@ class ExpressionValidator {
 			// themselves, before the call's own type and arity checks.
 			self.validateInferredFlexibleArrayArguments(expression, vars);
 			self.validateFlexibleArrayArguments(expression.args(), vars);
+			if (expression.callee != null && expression.callee.kind == NK_IDENTIFIER && expression.callee.name == "free" && expression.args().length == 1) {
+				Node freed = expression.args().get(0);
+				while (freed.kind == NK_CAST_EXPR && freed.expr != null) { freed = freed.expr; }
+				self.types.rejectBorrowedOwnerMutation(freed, "free", expression);
+			}
 			self.names.deferGeneratedSymbolCall(expression, vars);
 			self.calls.validateCall(expression,  vars);
-			self.validateInitializerArguments(vars);
 			self.rejectNonescapingMethodArguments(expression);
 		} else if (expression.kind == NK_INDEX_EXPR) {
 			self.validateExpr(expression.obj,  vars);
@@ -942,7 +1067,7 @@ class ExpressionValidator {
 				self.validatePortableNumericMix(expression, first, second, "Ternary expression");
 			}
 			if (first != null && second != null && !self.types.assignmentCompatible(first, second) && !self.types.assignmentCompatible(second, first)) {
-				TypeValidator.fail("Ternary branches have incompatible types '" + self.types.formatType(first) + "' and '" + self.types.formatType(second) + "'", expression);
+				TypeValidator.fail("Ternary branches have incompatible types '" + self.types.sourceText(first) + "' and '" + self.types.sourceText(second) + "'", expression);
 			}
 			self.validateFlexibleArrayOperand(expression, "Conditional expression", vars);
 		} else {
@@ -1161,12 +1286,20 @@ class ExpressionValidator {
 		}
 
 		plan.resultType = self.expressionTypes.lambdaReturnType(expression, vars);
-		if (expression.returnType == null && !self.state.spawnedLambdas.has(AstIdentity.key(expression))) {
-			self.types.validateNonescapingRichEnumRole(self.types.resolveAliases(plan.resultType), "Lambda return type", "return", expression);
+		bool spawnedLambda = self.state.spawnedLambdas.has(AstIdentity.key(expression));
+		if (expression.returnType == null && !spawnedLambda) {
+			Node? resolvedResult = self.types.resolveAliases(plan.resultType);
+			self.types.validateNonescapingRichEnumRole(resolvedResult, "Lambda return type", "return", expression);
+			self.types.validateNonescapingStructRole(resolvedResult, "Lambda return type", "return", expression);
 		}
 		for name in names {
-			if (vars.has(name) && self.state.localBindings.has(name) && self.types.nonescapingRichEnum(vars.get(name)) != "") {
-				TypeValidator.fail("A lambda cannot capture nonescaping rich enum '" + name + "'", expression);
+			if (vars.has(name) && self.state.localBindings.has(name)) {
+				if (self.types.nonescapingRichEnum(vars.get(name)) != "") {
+					TypeValidator.fail("A lambda cannot capture nonescaping rich enum '" + name + "'", expression);
+				}
+				if (!spawnedLambda && self.types.nonescapingStruct(vars.get(name)) != "") {
+					TypeValidator.fail("A lambda cannot capture nonescaping struct '" + name + "'", expression);
+				}
 			}
 		}
 		Node? representedResult = self.types.arrayValueType(plan.resultType);
@@ -1181,8 +1314,15 @@ class ExpressionValidator {
 		Map<string, bool> previousBorrowedBindings = self.types.cloneFlags(self.state.borrowedBindings);
 		Map<string, bool> previousParameterNames = self.types.cloneFlags(self.state.parameterNames);
 		Map<string, bool> previousLocalBindings = self.types.cloneFlags(self.state.localBindings);
+		Map<string, string> previousActiveBorrows = self.types.cloneActiveBorrows();
+		Map<string, Vector<string>> previousBorrowerTargets = self.types.cloneBorrowerTargets();
+		Map<string, int> previousBindingOrders = self.types.cloneBindingOrders();
 		self.state.borrowedBindings = self.types.cloneFlags(plan.borrowedBindings);
 		self.state.localBindings = self.types.cloneFlags(plan.localBindings);
+		self.state.activeBorrows = {};
+		self.state.borrowerTargets = {};
+		self.state.bindingOrders = {};
+		for parameter in expression.params() { self.state.bindingOrders.put(parameter.name, 1); }
 		/* Lambda parameters are not parameters of state.callable, which remains
          * the enclosing declaration for the rest of semantic analysis.  Keep the
          * transfer-contract name set isolated so identical spellings cannot borrow
@@ -1200,7 +1340,10 @@ class ExpressionValidator {
 		 * before its enclosing expression reaches this validator. */
 		Node body = expression.bodyNode;
 		if (body != null && body.kind == NK_LAMBDA_EXPR_BODY) {
+			int literals = self.inferredLiteralMark();
+			if (expression.returnType != null) { self.contextualizeGenericConstructor(plan.resultType, body.expression, plan.variables); }
 			self.validateExpr(body.expression,  plan.variables);
+			self.checkInferredLiterals(literals);
 			self.storage.validateReferenceQualifiers(plan.resultType, body.expression, "Lambda return value", plan.variables);
 			Node? actual = self.types.inferType(body.expression, plan.variables);
 			if (actual == null) {
@@ -1217,6 +1360,9 @@ class ExpressionValidator {
 		self.state.borrowedBindings = previousBorrowedBindings;
 		self.state.parameterNames = previousParameterNames;
 		self.state.localBindings = previousLocalBindings;
+		self.state.activeBorrows = previousActiveBorrows;
+		self.state.borrowerTargets = previousBorrowerTargets;
+		self.state.bindingOrders = previousBindingOrders;
 	}
 
 	/* Diagnostics name the spawn, as the reference compiler's do. */
@@ -1312,7 +1458,6 @@ class ExpressionValidator {
 		}
 		self.calls.validateConstructorAccess(className, constructor, expression);
 		self.calls.validateSignature(className, constructor.params(), expression, substitutions, vars);
-		self.validateInitializerArguments(vars);
 		if (className == "CallbackRegistration") {
 			self.calls.validateDirectRealtimeCallback(className, constructor, expression, vars, "invoke");
 		} else if (className == "RealtimeAudioProgram") {
@@ -1461,14 +1606,18 @@ class ExpressionValidator {
 					self.validateFlexibleArrayOperand(element, "List literal element", vars);
 				}
 				self.recordInferredLiteral(expression, vars);
+				self.contextualizeInferredEmptyParts(expression, vars);
 			}
 			if (expression.kind == NK_TUPLE_LITERAL) {
-				self.ownership.rejectOwnedElements(expression.elements(), "a shallow aggregate", vars);
+				if (self.state.globalDeclaration == null || self.storage.staticInitializer(self.state.globalDeclaration.initializer, null)) {
+					self.ownership.rejectOwnedElements(expression.elements(), "a shallow aggregate", vars);
+				}
 				self.types.validateFlexibleArrayValue(self.types.inferType(expression, vars), "Tuple literal", expression);
 			}
 		} else if (expression.kind == NK_MAP_LITERAL) {
 			self.validateMapEntries(expression.entries(),  vars);
 			self.recordInferredLiteral(expression, vars);
+			self.contextualizeInferredEmptyParts(expression, vars);
 		} else if (expression.kind == NK_F_STRING_LITERAL) {
 			self.validateFStringParts(expression.parts(),  vars);
 		} else if (expression.kind == NK_NEW_EXPR) {
@@ -1533,6 +1682,11 @@ class ExpressionValidator {
 			if (contained != "") {
 				TypeValidator.fail("Generic argument " + Strings.fromInt(index + 1) + " for method '" + call.callee.field + "' cannot contain nonescaping rich enum '" + contained + "'", call);
 			}
+			Map<string, bool> structVisiting = {};
+			string containedStruct = self.types.containsNonescapingStruct(methodArguments.get(index), structVisiting);
+			if (containedStruct != "") {
+				TypeValidator.fail("Generic argument " + Strings.fromInt(index + 1) + " for method '" + call.callee.field + "' cannot contain nonescaping struct '" + containedStruct + "'", call);
+			}
 		}
 	}
 
@@ -1547,6 +1701,13 @@ class ExpressionValidator {
 		string contained = self.types.containsNonescapingRichEnum(constructed, visiting);
 		if (contained != "") {
 			TypeValidator.fail("Constructed '" + constructed.base + "' cannot contain nonescaping rich enum '" + contained + "' in aggregate or managed storage", expression);
+		}
+		if (self.types.nonescapingStruct(constructed) == "") {
+			Map<string, bool> structVisiting = {};
+			string containedStruct = self.types.containsNonescapingStruct(constructed, structVisiting);
+			if (containedStruct != "") {
+				TypeValidator.fail("Constructed '" + constructed.base + "' cannot contain nonescaping struct '" + containedStruct + "' in aggregate or managed storage", expression);
+			}
 		}
 	}
 
@@ -1588,6 +1749,7 @@ class ExpressionValidator {
 		if (expression.kind == NK_TERNARY_EXPR) {
 			self.contextualizeGenericConstructor(concrete, expression.trueExpr, variables);
 			self.contextualizeGenericConstructor(concrete, expression.falseExpr, variables);
+			self.expressionTypes.forgetMemoizedType(expression);
 			return;
 		}
 		if (expression.kind == NK_MAP_LITERAL && concrete.base == "Map" && concrete.genericArgs().length == 2) {
@@ -1620,6 +1782,7 @@ class ExpressionValidator {
 				return;
 			}
 			if (concrete.genericArgs().length == 1 && (concrete.base == "Array" || concrete.base == "List" || concrete.base == "Set" || concrete.base == "Vector")) {
+				if (expression.kind == NK_LIST_LITERAL && concrete.base == "Set") { return; }
 				self.markContextualLiteral(expression);
 				if (expression.kind == NK_LIST_LITERAL || (expression.kind == NK_BRACE_INITIALIZER && expression.elements().length == 0)) {
 					self.recordContextualCollectionType(expression, concrete);
@@ -1671,7 +1834,8 @@ class ExpressionValidator {
 				if (substitutions.length > 0) {
 					parameterType = SemanticTypeSystem.resolveGenericType(parameterType, substitutions, self.state.analyzed);
 				}
-				self.contextualizeGenericConstructor(parameterType, call.args().get(argumentIndex), variables);
+				Node? decayedType = self.storage.arrayParameterValueType(parameterType);
+				self.contextualizeGenericConstructor(decayedType != null ? decayedType : parameterType, call.args().get(argumentIndex), variables);
 			}
 			argumentIndex = argumentIndex + 1;
 		}
@@ -1680,7 +1844,9 @@ class ExpressionValidator {
 	public void contextualizeCallableArguments(Node callable, Node call, Map<string, Node> variables) {
 		int index = 0;
 		while (index < call.args().length && index + 1 < callable.genericArgs().length) {
-			self.contextualizeGenericConstructor(callable.genericArgs().get(index + 1), call.args().get(index), variables);
+			Node parameterType = callable.genericArgs().get(index + 1);
+			Node? decayedType = self.storage.arrayParameterValueType(parameterType);
+			self.contextualizeGenericConstructor(decayedType != null ? decayedType : parameterType, call.args().get(index), variables);
 			index = index + 1;
 		}
 	}

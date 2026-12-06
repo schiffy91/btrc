@@ -108,6 +108,7 @@ class LambdaPlan:
     node: object
     function_name: str
     capture_abis: tuple[tuple[object, CallableReturnABI], ...]
+    captured_array_names: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1213,6 +1214,16 @@ class ExpressionLowerer:
                         right=evaluation.values[id(capture)],
                     )
                 )
+                binding_name = self._ownership.source_binding_c_name(capture.name, provenance)
+                array_length = self._storage.captured_array_length(capture.name, capture.type, binding_name)
+                if array_length is not None:
+                    evaluation.prefix.append(
+                        IRBinOp(
+                            left=IRFieldAccess(obj=environment, field=f"__btrc_cap_len_{field_name}", arrow=False),
+                            op="=",
+                            right=array_length,
+                        )
+                    )
         explicit_bindings = [(index, binding) for index, binding in enumerate(plan.bindings) if not binding.is_default]
         if any(binding.is_default for binding in plan.bindings):
             raise CodegenError("immediate lambda defaults require a declaration-owned helper")
@@ -2138,7 +2149,17 @@ class ExpressionLowerer:
             lambda_id = self._session.fresh_lambda_id()
             function_name = f"__btrc_lambda_{lambda_id}"
             capture_abis = tuple((capture, provenance.return_abi_for_name(capture.name)) for capture in node.captures)
-            self._session.pending_lambdas.append(LambdaPlan(node, function_name, capture_abis))
+            captured_array_names = frozenset(
+                capture.name
+                for capture in node.captures
+                if self._storage.captured_array_length(
+                    capture.name,
+                    capture.type,
+                    self._ownership.source_binding_c_name(capture.name, provenance),
+                )
+                is not None
+            )
+            self._session.pending_lambdas.append(LambdaPlan(node, function_name, capture_abis, captured_array_names))
             self._declare_deferred_lambda(node, function_name, provenance)
             # A capturing lambda has an environment and is no bare function
             # pointer; only one without captures can reach foreign code.
@@ -2484,6 +2505,15 @@ class ExpressionLowerer:
         target = plan.target
         if plan.kind is StorageKind.STATIC_FIELD:
             return self._storage.materialize_target(plan)
+        if plan.owner_expr is not None:
+            lowered_receiver = self.lower_expr(plan.owner_expr, provenance)
+            lowered_index = self.lower_expr(plan.index_expr, provenance) if plan.index_expr is not None else None
+            return self._storage.materialize_target(
+                plan,
+                lowered_receiver=lowered_receiver,
+                lowered_index=lowered_index,
+                ownership_operation=ownership_operation,
+            )
         if isinstance(target, IndexExpr):
             receiver, index = self._lower_index_operands(target, provenance)
             return self._storage.materialize_target(
@@ -2576,7 +2606,8 @@ class ExpressionLowerer:
         if isinstance(node.obj, SelfExpr) and self._session.current_property_backing == node.field:
             return IRFieldAccess(obj=obj, field=f"_prop_{node.field}", arrow=True)
         resolved_obj_type = self._types.resolve_active_type(obj_type) if obj_type is not None else None
-        if resolved_obj_type and self._values.is_string(resolved_obj_type) and node.field == "length":
+        canonical_obj_type = self._types.canonical_type(resolved_obj_type) if resolved_obj_type is not None else None
+        if canonical_obj_type and self._values.is_string(canonical_obj_type) and node.field == "length":
             self._session.require_helper("__btrc_string_length")
             if node.optional:
                 return self._lower_optional_access(
@@ -2587,20 +2618,20 @@ class ExpressionLowerer:
                 )
             return IRCall(callee="__btrc_string_length", args=[obj], helper_ref="__btrc_string_length")
         if (
-            resolved_obj_type
-            and resolved_obj_type.base in {"Array", "List", "Map", "Set", "Vector"}
-            and self._types.is_direct_generic_instance_reference(resolved_obj_type)
+            canonical_obj_type
+            and canonical_obj_type.base in {"Array", "List", "Map", "Set", "Vector"}
+            and self._types.is_direct_generic_instance_reference(canonical_obj_type)
             and (node.field in ("len", "length", "size"))
-            and self._analyzed.class_table[resolved_obj_type.base].fields.get("len") is not None
+            and self._analyzed.class_table[canonical_obj_type.base].fields.get("len") is not None
         ) or (
-            resolved_obj_type
-            and resolved_obj_type.base in {"Bytes", "StringBuilder"}
-            and not resolved_obj_type.is_array
-            and resolved_obj_type.pointer_depth <= 1
-            and not resolved_obj_type.generic_args
+            canonical_obj_type
+            and canonical_obj_type.base in {"Bytes", "StringBuilder"}
+            and not canonical_obj_type.is_array
+            and canonical_obj_type.pointer_depth <= 1
+            and not canonical_obj_type.generic_args
             and node.field == "length"
-            and resolved_obj_type.base in self._analyzed.class_table
-            and self._analyzed.class_table[resolved_obj_type.base].fields.get("len") is not None
+            and canonical_obj_type.base in self._analyzed.class_table
+            and self._analyzed.class_table[canonical_obj_type.base].fields.get("len") is not None
         ):
             if node.optional:
                 return self._lower_optional_access(
@@ -3311,19 +3342,18 @@ class ExpressionLowerer:
         if node.op == "&":
             self._callable_boundaries.reject_address_escape(node.operand, provenance)
         if node.op in {"++", "--"} and isinstance(node.operand, (FieldAccessExpr, IndexExpr)):
-            target_nodes = [node.operand.obj]
-            if isinstance(node.operand, IndexExpr):
-                target_nodes.append(node.operand.index)
-            result_type = self._session.type_of(node)
-            sequenced = self._sequence_operands(
-                target_nodes,
-                provenance,
-                materialization=UnaryMaterialization(node),
-                result_type=result_type,
-                promote_result=bool(self._values.is_managed(result_type)),
-            )
-            if sequenced is not None:
-                return sequenced
+            target_nodes = self._ownership.assignment_target_operands(node.operand, provenance)
+            if target_nodes:
+                result_type = self._session.type_of(node)
+                sequenced = self._sequence_operands(
+                    target_nodes,
+                    provenance,
+                    materialization=UnaryMaterialization(node),
+                    result_type=result_type,
+                    promote_result=bool(self._values.is_managed(result_type)),
+                )
+                if sequenced is not None:
+                    return sequenced
         if node.op not in {"++", "--", "&", "*"}:
             sequenced = self._sequence_operands(
                 [node.operand],

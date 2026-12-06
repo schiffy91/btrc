@@ -350,6 +350,21 @@ class InitializerAnalyzer:
         """Plan sequence or map literal contextualization."""
         element_types = None
         canonical = self.types.canonical(expected) or expected
+        if isinstance(initializer, TernaryExpr):
+            steps: list[InitializerStep] = []
+            matched = False
+            for branch in (initializer.true_expr, initializer.false_expr):
+                if isinstance(branch, (BraceInitializer, ListLiteral, MapLiteral, TernaryExpr)):
+                    branch_plan = self.plan_collection(
+                        expected, branch, subject, getattr(branch, "line", line), getattr(branch, "col", col)
+                    )
+                    if branch_plan.contextual:
+                        matched = True
+                        steps.extend(branch_plan.steps)
+            if not matched:
+                return InitializerPlan(False)
+            steps.append(InitializerTypeContext(initializer, expected))
+            return InitializerPlan(True, tuple(steps))
         if isinstance(initializer, BraceInitializer):
             if canonical.base in self._BRACE_SEQUENCE_COLLECTIONS and len(canonical.generic_args) == 1:
                 if initializer.elements and canonical.base != "Array":
@@ -404,9 +419,10 @@ class InitializerAnalyzer:
             steps: list[InitializerStep] = []
             self.context.contextual_literal_ids.add(id(initializer))
             key_type, value_type = canonical.generic_args
+            value_subject = subject if subject.endswith(" value") else f"{subject} value"
             for entry in initializer.entries:
                 steps.extend(self._plan_collection_element(key_type, entry.key, f"{subject} key", line, col))
-                steps.extend(self._plan_collection_element(value_type, entry.value, f"{subject} value", line, col))
+                steps.extend(self._plan_collection_element(value_type, entry.value, value_subject, line, col))
             steps.append(InitializerTypeContext(initializer, expected))
             return InitializerPlan(True, tuple(steps))
         if element_types is None:
@@ -440,7 +456,7 @@ class InitializerAnalyzer:
         element_line = getattr(element, "line", line)
         element_col = getattr(element, "col", col)
         steps: list[InitializerStep] = [InitializerValueCheck(expected, element, subject, element_line, element_col)]
-        if isinstance(element, (BraceInitializer, ListLiteral, MapLiteral)):
+        if isinstance(element, (BraceInitializer, ListLiteral, MapLiteral, TernaryExpr)):
             steps.extend(self.plan_typed(expected, element, subject, element_line, element_col).steps)
         else:
             steps.append(

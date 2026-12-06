@@ -53,6 +53,7 @@ class SemanticValidator {
 		self.calls = CallValidator(self.state, hostedAbi, operators, sourceMacros, sourceRuntimeSymbols, self.types, self.storage, self.ownership, self.borrows, gpuValues);
 		self.names = NameValidator(self.state, hostedAbi, cycles, sourceRuntimeSymbols, self.types, self.storage, self.calls);
 		self.expressions = ExpressionValidator(self.state, operators, sourceMacros, sourceRuntimeSymbols, expressionTypes, self.types, self.constants, self.names, self.storage, self.ownership, self.borrows, self.calls, gpuValues);
+		self.calls.setInitializerValidator(self.expressions);
 		self.controlFlow = ControlFlowValidator(self.state, operators, self.types, self.constants, self.names, self.storage, self.ownership, self.borrows, self.expressions, NullableFlow(self.state, self.types, hostedAbi));
 		self.declarations = DeclarationValidator(self.state, hostedAbi, operators, self.types, self.constants, self.names, self.storage, self.ownership, self.expressions, self.controlFlow);
 	}

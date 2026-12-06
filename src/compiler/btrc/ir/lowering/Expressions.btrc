@@ -1409,7 +1409,7 @@ class ExpressionLowerer {
 		if (valueNode.kind == NK_TUPLE_LITERAL) {
 			return self.lowerSequencedTuple(valueNode, targetType, varTypes, callableFlow);
 		}
-		if (targetType != null && self.ternaryHasEmptyLiteral(valueNode)) {
+		if (targetType != null && self.ternaryHasContextualLiteral(valueNode)) {
 			self.context.diagnosticLine = valueNode.line;
 			return self.lowerTypedTernary(valueNode, varTypes, callableFlow, targetType);
 		}
@@ -1922,11 +1922,31 @@ class ExpressionLowerer {
 		return self.ternaryEmptyMemo.get(node);
 	}
 
-	/* An empty literal branch takes the type the ternary produces: the other
-	 * branch's, or the declared type when every branch is empty. */
+	private bool contextualCollectionLiteral(Node? node) {
+		if (node == null) { return false; }
+		if (node.kind == NK_LIST_LITERAL || node.kind == NK_MAP_LITERAL) { return true; }
+		return node.kind == NK_BRACE_INITIALIZER && node.elements().length == 0;
+	}
+
+	private bool ternaryHasContextualLiteral(Node? node) {
+		if (node == null || node.kind != NK_TERNARY_EXPR) { return false; }
+		Vector<Node> stack = [node];
+		while (stack.length > 0) {
+			Node current = stack.pop();
+			if (self.contextualCollectionLiteral(current.trueExpr) || self.contextualCollectionLiteral(current.falseExpr)) {
+				return true;
+			}
+			if (current.trueExpr != null && current.trueExpr.kind == NK_TERNARY_EXPR) { stack.push(current.trueExpr); }
+			if (current.falseExpr != null && current.falseExpr.kind == NK_TERNARY_EXPR) { stack.push(current.falseExpr); }
+		}
+		return false;
+	}
+
+	/* A literal branch takes the type the ternary produces: the declared type
+	 * when contextualized, or the other branch's when empty. */
 	private IRNode lowerTernaryBranch(Node branch, Node? expected, Map<string, Node> varTypes, CallableFlowState callableFlow) {
-		if (expected != null && self.emptyContextualLiteral(branch)) { return self.lowerAssignedValueRaw(branch, expected, varTypes, callableFlow); }
-		if (expected != null && self.ternaryHasEmptyLiteral(branch)) { return self.lowerTypedTernary(branch, varTypes, callableFlow, expected); }
+		if (expected != null && self.contextualCollectionLiteral(branch)) { return self.lowerAssignedValueRaw(branch, expected, varTypes, callableFlow); }
+		if (expected != null && self.ternaryHasContextualLiteral(branch)) { return self.lowerTypedTernary(branch, varTypes, callableFlow, expected); }
 		return self.lowerExpr(branch, varTypes, callableFlow);
 	}
 
@@ -2445,21 +2465,63 @@ class ExpressionLowerer {
 
 	/* Lower [a, b, c] with a hoistable declaration and an expression-local
      * allocation/push sequence (mirrors collections.lower_list_literal). */
+	private bool nonBoolNumericScalar(Node? typeExpr) {
+		Node? canonical = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, self.analyzed.typedefTable);
+		return canonical != null && canonical.base != "bool" && NumericSemantics.isType(canonical, self.analyzed);
+	}
+
+	private Node? inferredLoweredLiteralPartType(Vector<Node> parts, Map<string, Node> varTypes) {
+		Node? inferred = null;
+		int start = 0;
+		int index = 0;
+		while (index < parts.length) {
+			Node part = parts.get(index);
+			if (!self.emptyContextualLiteral(part)) {
+				inferred = self.resolvedExpressionType(part, varTypes);
+				start = index + 1;
+				break;
+			}
+			index = index + 1;
+		}
+		if (inferred == null || !self.nonBoolNumericScalar(inferred)) { return inferred; }
+		index = start;
+		while (index < parts.length) {
+			Node part = parts.get(index);
+			index = index + 1;
+			if (self.emptyContextualLiteral(part)) { continue; }
+			Node? actual = self.resolvedExpressionType(part, varTypes);
+			if (actual == null) { continue; }
+			if (!self.nonBoolNumericScalar(actual)) { break; }
+			Node? canInferred = SemanticTypeSystem.resolveOuterTypedefType(inferred, self.analyzed.typedefTable);
+			Node? canActual = SemanticTypeSystem.resolveOuterTypedefType(actual, self.analyzed.typedefTable);
+			if (canInferred == null || canActual == null) { break; }
+			if (canInferred.base == canActual.base) { continue; }
+			Node? widened = NumericSemantics.resultType(canInferred, canActual, self.analyzed);
+			if (widened == null) { break; }
+			inferred = widened;
+		}
+		return inferred;
+	}
+
 	public IRNode lowerListLiteral(Node node, Map<string, Node> varTypes, Node? expected, CallableFlowState callableFlow) {
+		Node? effectiveExpected = expected;
+		if (effectiveExpected == null && self.analyzed.genericConstructorTypes.has(AstIdentity.key(node))) {
+			effectiveExpected = self.analyzed.genericConstructorTypes.get(AstIdentity.key(node));
+		}
 		string mangled = "btrc_Vector_int";
 		Node? elementExpected = null;
 		Node collectionType = SemanticTypeSystem.primitive("Vector");
 		Vector<Node> fallbackArguments = [SemanticTypeSystem.primitive("int")];
 		collectionType.genericArgsStorage = fallbackArguments;
 		/* A typedef naming the collection (`typedef Vector<double> Doubles`) is
-		 * resolved first, so the literal builds that collection. */
-		Node concreteExpected = self.cTypes.resolveBodyType(SemanticTypeSystem.resolveTypedefType(expected, self.analyzed.typedefTable), self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
-		if (expected != null && concreteExpected.genericArgs().length > 0) {
+		 * resolved at its outer alias only so nested alias spellings stay intact. */
+		Node concreteExpected = self.cTypes.resolveBodyType(SemanticTypeSystem.resolveOuterTypedefType(effectiveExpected, self.analyzed.typedefTable), self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+		if (effectiveExpected != null && concreteExpected.genericArgs().length > 0) {
 			collectionType = concreteExpected;
 			mangled = TypeIdentity.mangleGenericType(concreteExpected.base, concreteExpected.genericArgs());
 			elementExpected = concreteExpected.genericArgs().get(0);
 		} else if (node.elements().length > 0) {
-			Node? et = self.resolvedExpressionType(node.elements().get(0), varTypes);
+			Node? et = self.inferredLoweredLiteralPartType(node.elements(), varTypes);
 			if (et != null) {
 				Node vt = SemanticTypeSystem.primitive("Vector");
 				Vector<Node> ga = [];
@@ -2652,22 +2714,31 @@ class ExpressionLowerer {
 	/* Lower {k: v, ...} -> Map_new() + put calls (mirrors lower_map_literal).
      * Empty map literal lowers to a bare Map_new() call. */
 	public IRNode lowerMapLiteral(Node node, Map<string, Node> varTypes, Node? expected, CallableFlowState callableFlow) {
+		Node? effectiveExpected = expected;
+		if (effectiveExpected == null && self.analyzed.genericConstructorTypes.has(AstIdentity.key(node))) {
+			effectiveExpected = self.analyzed.genericConstructorTypes.get(AstIdentity.key(node));
+		}
 		string mangled = "btrc_Map_string_int";
 		Node? keyExpected = null;
 		Node? valueExpected = null;
 		Node collectionType = SemanticTypeSystem.primitive("Map");
 		Vector<Node> fallbackArguments = [SemanticTypeSystem.primitive("string"), SemanticTypeSystem.primitive("int")];
 		collectionType.genericArgsStorage = fallbackArguments;
-		Node concreteExpected = self.cTypes.resolveBodyType(SemanticTypeSystem.resolveTypedefType(expected, self.analyzed.typedefTable), self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
-		if (expected != null && concreteExpected.genericArgs().length > 1) {
+		Node concreteExpected = self.cTypes.resolveBodyType(SemanticTypeSystem.resolveOuterTypedefType(effectiveExpected, self.analyzed.typedefTable), self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+		if (effectiveExpected != null && concreteExpected.genericArgs().length > 1) {
 			collectionType = concreteExpected;
 			mangled = TypeIdentity.mangleGenericType(concreteExpected.base, concreteExpected.genericArgs());
 			keyExpected = concreteExpected.genericArgs().get(0);
 			valueExpected = concreteExpected.genericArgs().get(1);
 		} else if (node.entries().length > 0) {
-			Node ent0 = node.entries().get(0);
-			Node? kt = self.resolvedExpressionType(ent0.key, varTypes);
-			Node? vt = self.resolvedExpressionType(ent0.valueNode, varTypes);
+			Vector<Node> entryKeys = [];
+			Vector<Node> entryValues = [];
+			for entry in node.entries() {
+				entryKeys.push(entry.key);
+				entryValues.push(entry.valueNode);
+			}
+			Node? kt = self.inferredLoweredLiteralPartType(entryKeys, varTypes);
+			Node? vt = self.inferredLoweredLiteralPartType(entryValues, varTypes);
 			if (kt != null && vt != null) {
 				Node mt = SemanticTypeSystem.primitive("Map");
 				Vector<Node> ga = [];
@@ -2825,7 +2896,7 @@ class ExpressionLowerer {
 		if (node.elements().length == 0) {
 			/* A typedef spelling of a collection (`typedef Map<K, V> Weights`)
 			 * builds the collection it names. */
-			Node? collection = expected == null ? null : SemanticTypeSystem.resolveTypedefType(expected, self.analyzed.typedefTable);
+			Node? collection = expected == null ? null : SemanticTypeSystem.resolveOuterTypedefType(expected, self.analyzed.typedefTable);
 			if (collection == null) { collection = expected; }
 			if (collection != null && collection.genericArgs().length > 0 && self.analyzed.isGenericClass(collection.base)) {
 				string mangled = TypeIdentity.mangleGenericType(collection.base, collection.genericArgs());
@@ -4047,7 +4118,7 @@ class ExpressionLowerer {
 		Node? stagedType = self.context.expressionOverrideType(expression);
 		if (stagedType != null) { return stagedType; }
 		if (targetType != null && (expression.kind == NK_LIST_LITERAL || expression.kind == NK_MAP_LITERAL)) {
-			Node? collection = SemanticTypeSystem.resolveTypedefType(targetType, self.analyzed.typedefTable);
+			Node? collection = SemanticTypeSystem.resolveOuterTypedefType(targetType, self.analyzed.typedefTable);
 			if (collection != null && !collection.isArray && ((expression.kind == NK_LIST_LITERAL && collection.base == "Vector") || (expression.kind == NK_MAP_LITERAL && collection.base == "Map"))) { return targetType; }
 		}
 		return self.resolvedExpressionType(expression, varTypes);
@@ -4270,6 +4341,16 @@ class ExpressionLowerer {
 			IRNode value = self.strings.upcastClassPointer(concreteStore.fieldType, prepared.effectiveType, prepared.value);
 			return self.managedTypes.materializeInstanceFieldStore(target, value, prepared.owned);
 		}
+		ClassOwnedStoragePlan? classOwnedStore = self.managedTypes.planClassOwnedStorage(assignment, self.context.ownershipEnvironment(variableTypes), variableTypes);
+		if (classOwnedStore != null) {
+			ClassOwnedStoragePlan concreteStore = classOwnedStore;
+			IRNode loweredOwner = self.lowerExpr(concreteStore.ownerExpr, variableTypes, callableFlow);
+			IRNode? loweredIndex = concreteStore.indexExpr == null ? null : self.lowerExpr(concreteStore.indexExpr, variableTypes, callableFlow);
+			ClassOwnedStorageTarget target = self.managedTypes.prepareClassOwnedStorage(concreteStore, loweredOwner, loweredIndex);
+			PreparedValue prepared = self.prepareTargetValue(assignment.valueNode, concreteStore.targetType, variableTypes, callableFlow);
+			IRNode value = self.strings.upcastClassPointer(concreteStore.targetType, prepared.effectiveType, prepared.value);
+			return self.managedTypes.materializeClassOwnedStorage(target, value, prepared.owned);
+		}
 		IRNode? indirect = self.lowerIndirectAssignment(assignment, variableTypes, callableFlow);
 		if (indirect != null) { return indirect; }
 
@@ -4289,17 +4370,6 @@ class ExpressionLowerer {
 		if (assignment.op != "=" && assignment.op.length > 1) {
 			IRNode value = self.lowerExpr(assignment.valueNode, variableTypes, callableFlow);
 			return self.materializeStorageUpdate(storage, assignment.op, value, plan.targetType, plan.valueType);
-		}
-		if (assignment.op == "=" && assignment.target != null && assignment.target.kind == NK_INDEX_EXPR && assignment.target.obj != null && assignment.target.obj.kind == NK_FIELD_ACCESS_EXPR && plan.targetType != null) {
-			Node? indexedReceiver = self.resolvedExpressionType(assignment.target.obj, variableTypes);
-			Node physicalElem = self.cTypes.resolveBodyType(plan.targetType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
-			Node? canonicalElem = SemanticTypeSystem.resolveOuterTypedefType(physicalElem, self.analyzed.typedefTable);
-			if (indexedReceiver != null && indexedReceiver.isArray && indexedReceiver.arraySize != null && canonicalElem != null && self.managedValues.isManaged(canonicalElem)) {
-				PreparedValue prepared = self.prepareTargetValue(assignment.valueNode, canonicalElem, variableTypes, callableFlow);
-				IRNode value = self.strings.upcastClassPointer(canonicalElem, prepared.effectiveType, prepared.value);
-				IRNode stored = self.managedTypes.materializeDirectSlotStore(target, canonicalElem, self.cTypes.lower(physicalElem), value, prepared.owned);
-				return self.assignments.wrapStorage(storage, stored);
-			}
 		}
 
 		/* A typed `=` coerces its value against the target type. Lowering has

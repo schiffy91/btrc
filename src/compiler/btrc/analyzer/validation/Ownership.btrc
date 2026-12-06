@@ -586,6 +586,9 @@ class OwnershipValidator {
 		if (!self.storage.isLvalue(statement.expr, vars)) {
 			TypeValidator.fail(operation + " requires an assignable value", statement);
 		}
+		if (statement.kind == NK_DELETE_STMT || statement.kind == NK_RELEASE_STMT) {
+			self.types.rejectBorrowedOwnerMutation(statement.expr, operation, statement);
+		}
 		Node? operand = self.types.inferType(statement.expr,  vars);
 		if (operand == null) {
 			TypeValidator.fail("Cannot determine operand type for " + operation, statement);
@@ -843,11 +846,45 @@ class OwnershipValidator {
 		}
 	}
 
+	private bool isClassInstanceStorageField(Node? ownerType, string fieldName, Node ownerExpr) {
+		if (ownerType == null || ownerType.isArray) { return false; }
+		if (!self.state.analyzed.isClass(ownerType.base) && !self.state.analyzed.isGenericClass(ownerType.base)) { return false; }
+		Node? member = DeclarationRegistry.instanceMemberForType(self.state.analyzed, ownerType, fieldName);
+		if (member == null || member.access == "class") { return false; }
+		if (member.kind == NK_FIELD_DECL) { return true; }
+		return member.kind == NK_PROPERTY_DECL && DeclarationRegistry.propertyNeedsBacking(member) && ownerExpr.kind == NK_SELF_EXPR && self.state.callable != null && self.state.callable.kind == NK_PROPERTY_DECL && self.state.callable.name == fieldName;
+	}
+
+	private bool isClassOwnedStorageTarget(Node? target, Map<string, Node> vars) {
+		Node? current = target;
+		while (current != null && current.kind == NK_FIELD_ACCESS_EXPR && !current.optional && current.obj != null) {
+			Node? objType = self.types.resolveAliases(self.types.inferType(current.obj, vars));
+			if (objType != null && objType.pointerDepth == 0 && !objType.isArray && objType.base == "Tuple") {
+				current = current.obj;
+				continue;
+			}
+			break;
+		}
+		if (current == null) { return false; }
+		if (current.kind == NK_FIELD_ACCESS_EXPR && !current.optional && current.obj != null) {
+			Node? ownerType = self.types.resolveAliases(self.types.inferType(current.obj, vars));
+			return self.isClassInstanceStorageField(ownerType, current.field, current.obj);
+		}
+		if (current.kind == NK_INDEX_EXPR && current.obj != null && current.obj.kind == NK_FIELD_ACCESS_EXPR && !current.obj.optional && current.obj.obj != null) {
+			Node? arrayType = self.types.resolveAliases(self.types.inferType(current.obj, vars));
+			if (arrayType == null || !arrayType.isArray || arrayType.arraySize == null) { return false; }
+			Node? ownerType = self.types.resolveAliases(self.types.inferType(current.obj.obj, vars));
+			return self.isClassInstanceStorageField(ownerType, current.obj.field, current.obj.obj);
+		}
+		return false;
+	}
+
 	public void rejectShallowStore(Node assignment, Map<string, Node> vars) {
 		if (assignment.target == null || !self.expressionOwnsResult(assignment.valueNode, vars)) { return; }
 		if (assignment.target.kind != NK_FIELD_ACCESS_EXPR && assignment.target.kind != NK_INDEX_EXPR) { return; }
 		Node? targetType = self.types.resolveAliases(self.types.inferType(assignment.target, vars));
 		if (!self.managedOwnershipType(targetType)) { return; }
+		if (self.isClassOwnedStorageTarget(assignment.target, vars)) { return; }
 		Node? receiver = self.types.inferType(assignment.target.obj, vars);
 		receiver = self.types.resolveAliases(receiver);
 		if (receiver == null) { return; }

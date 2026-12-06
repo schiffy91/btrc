@@ -37,6 +37,7 @@ class ScopeSnapshot {
 	public bool destructorBody = false;
 	public Vector<string> borrowedLocalBindings;
 	public Vector<string> sourceLexicalBindings;
+	public Map<string, IRNode> arrayCapacities;
 	/* COPIES of the func-var-decl accumulator (the IRNode handles), so a lambda
      * body lowers in a fresh decl context and the parent's accumulator is
      * restored after. Mirrors saving/clearing gen._func_var_decls around a
@@ -52,6 +53,7 @@ class ScopeSnapshot {
 		self.trycatchDepth = 0;
 		self.borrowedLocalBindings = [];
 		self.sourceLexicalBindings = [];
+		self.arrayCapacities = {};
 		self.funcVarDecls = [];
 	}
 }
@@ -146,6 +148,7 @@ class FunctionLowerer {
 		snap.jumps = self.controlFlow.isolateJumps();
 		snap.tryJumps = self.statements.isolateTryJumps();
 		snap.funcVarDecls = self.context.snapshotFunctionLocals();
+		snap.arrayCapacities = self.context.snapshotArrayCapacities();
 		Vector<string> borrowed = self.context.snapshotBorrowedBindings();
 		int borrowedIndex = 0;
 		while (borrowedIndex < borrowed.length) {
@@ -159,6 +162,7 @@ class FunctionLowerer {
 			sourceBindingIndex = sourceBindingIndex + 1;
 		}
 		self.context.beginFunction();
+		self.statements.resetArrayCapacities();
 		Vector<string> noBorrowedBindings = [];
 		self.context.restoreBorrowedBindings(noBorrowedBindings);
 		Vector<string> noSourceBindings = [];
@@ -184,6 +188,7 @@ class FunctionLowerer {
 		self.context.restoreFunctionLocals(snap.funcVarDecls);
 		self.context.restoreBorrowedBindings(snap.borrowedLocalBindings);
 		self.context.restoreSourceBindings(snap.sourceLexicalBindings);
+		self.context.restoreArrayCapacities(snap.arrayCapacities);
 		self.context.currentReturnCType = snap.retC;
 		self.context.currentReturnType = snap.retType;
 		self.context.currentReturnOwned = snap.retOwned;
@@ -403,26 +408,33 @@ class FunctionLowerer {
 				if (rt.isArray && rt.arraySize != null && arrayBounds.has(storage)) {
 					Node elemType = TypeShape.withoutOuterArray(rt);
 					Node elemConcrete = self.cTypes.resolveBodyType(elemType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
-					if (self.managedValues.isManaged(elemConcrete)) {
+					bool elemManaged = self.managedValues.isManaged(elemConcrete);
+					bool elemTupleManaged = !elemManaged && self.managedTypes.tupleHasManagedLeaves(elemConcrete);
+					if (elemManaged || elemTupleManaged) {
 						string idxName = self.context.freshTemporary("__btrc_arr_i");
-						string oldName = self.context.freshTemporary("__btrc_destroy_elem");
-						IRNode readSlot = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("self"), storage, true), IRNode.variable(idxName));
-						IRNode writeSlot = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("self"), storage, true), IRNode.variable(idxName));
-						Vector<IRNode> loopStmts = [
-							IRNode.variableDeclaration(self.cTypes.lower(elemType), oldName, readSlot),
-							IRNode.assignment(writeSlot, IRNode.literal("NULL")),
-							IRNode.expressionStatement(self.managedLifetime.releaseValue(IRNode.variable(oldName), elemConcrete)),
-						];
+						IRNode slot = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("self"), storage, true), IRNode.variable(idxName));
+						Vector<IRNode> loopStmts = [];
+						if (elemManaged) {
+							loopStmts.push(self.managedTypes.releaseSlot(slot, elemType));
+							if (self.managedValues.isArc(elemConcrete)) { emitted = true; }
+						} else {
+							if (self.managedTypes.releaseTupleLeaves(slot, elemConcrete, loopStmts)) { emitted = true; }
+						}
 						IRNode init = IRNode.variableDeclaration("int", idxName, IRNode.literal("0"));
 						IRNode condition = IRNode.binary(IRNode.variable(idxName), "<", arrayBounds.get(storage));
 						IRNode update = IRNode.unary("++", IRNode.variable(idxName), false);
 						body.push(IRNode.forStatement(init, condition, update, IRNode.block(loopStmts)));
-						if (self.managedValues.isArc(elemConcrete)) { emitted = true; }
 						i = i + 1;
 						continue;
 					}
 				}
 				Node concrete = self.cTypes.resolveBodyType(rt, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+				if (self.managedTypes.tupleHasManagedLeaves(concrete)) {
+					IRNode baseSlot = IRNode.fieldAccess(IRNode.variable("self"), storage, true);
+					if (self.managedTypes.releaseTupleLeaves(baseSlot, concrete, body)) { emitted = true; }
+					i = i + 1;
+					continue;
+				}
 				if (self.managedValues.isManaged(concrete)) {
 					body.push(self.managedTypes.releaseField(storage, rt));
 					/* Only an ARC field can cascade into a destruction that
@@ -451,7 +463,7 @@ class FunctionLowerer {
 		return self.seededVarTypes();
 	}
 
-	private IRNode lowerLiftedCallableBody(Node source, Map<string, Node> variableTypes, Vector<string> captures, string returnCType, Node? returnType) {
+	private IRNode lowerLiftedCallableBody(Node source, Map<string, Node> variableTypes, Vector<string> captures, string returnCType, Node? returnType, Vector<string>? arrayLengthCaptures = null) {
 		ScopeSnapshot scope = self.enterIsolatedScope(returnCType, returnType);
 		int parameterIndex = 0;
 		while (parameterIndex < source.params().length) {
@@ -466,6 +478,15 @@ class FunctionLowerer {
 			self.context.borrowedLocalBindings.put(name, true);
 			self.context.activateSourceName(name, self.lexicalBindingCName(name));
 			captureIndex = captureIndex + 1;
+		}
+		if (arrayLengthCaptures != null) {
+			int lenIndex = 0;
+			while (lenIndex < arrayLengthCaptures.length) {
+				string capName = arrayLengthCaptures.get(lenIndex);
+				string fieldName = self.hostedAbi.lexicalBindingCName(capName, false);
+				self.context.arrayCapacities.put(capName, IRNode.fieldAccess(IRNode.variable("__env"), "__btrc_cap_len_" + fieldName, true));
+				lenIndex = lenIndex + 1;
+			}
 		}
 		CallableFlowState callableFlow = CallableFlowState();
 		Vector<IRNode> body = [];
@@ -564,7 +585,7 @@ class FunctionLowerer {
 			Vector<CallableLambdaPlan> lambdas = self.callableLowering.takePendingLambdas();
 			while (lambdas.length > 0) {
 				for plan in lambdas {
-					IRNode body = self.lowerLiftedCallableBody(plan.source, plan.bodyVariableTypes, plan.captures, plan.returnCType, plan.returnType);
+					IRNode body = self.lowerLiftedCallableBody(plan.source, plan.bodyVariableTypes, plan.captures, plan.returnCType, plan.returnType, plan.arrayLengthCaptures);
 					self.callableLowering.materializeLifted(plan, body, self.context.activeModule());
 				}
 				lambdas = self.callableLowering.takePendingLambdas();

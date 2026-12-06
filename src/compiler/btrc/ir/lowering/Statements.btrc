@@ -57,9 +57,6 @@ class StatementLowerer implements ITryBodyLowering {
 	private ManagedLifetimeLowerer managedLifetime;
 	private ManagedTypeLowerer managedTypes;
 	private AggregateValueLowerer aggregateValues;
-	/* The element count of each local array whose capacity lowering knows,
-	 * which a for-in over it iterates; lexically scoped like the arrays. */
-	private Map<string, IRNode> arrayCapacities = {};
 	private CTypeLowerer cTypes;
 	private ExpressionLowerer expressions;
 	private ConcurrencyLowerer concurrency;
@@ -111,16 +108,12 @@ class StatementLowerer implements ITryBodyLowering {
 	}
 
 	/* Each function starts knowing no local array capacity. */
-	public void resetArrayCapacities() { self.arrayCapacities = {}; }
+	public void resetArrayCapacities() { self.context.arrayCapacities = {}; }
 
 	/* A local array or parameter whose element count lowering cannot know. */
-	public void forgetArrayCapacity(string name) { self.arrayCapacities.remove(name); }
+	public void forgetArrayCapacity(string name) { self.context.arrayCapacities.remove(name); }
 
-	private Map<string, IRNode> snapshotArrayCapacities() {
-		Map<string, IRNode> snapshot = {};
-		for name in self.arrayCapacities.keys() { snapshot.put(name, self.arrayCapacities.get(name)); }
-		return snapshot;
-	}
+	private Map<string, IRNode> snapshotArrayCapacities() { return self.context.snapshotArrayCapacities(); }
 
 	/* Lower a lexical block with synthetic for-in bindings declared after the
      * managed-scope entry. Managed iterGet results are local
@@ -219,7 +212,7 @@ class StatementLowerer implements ITryBodyLowering {
 		callableFlow.finishScope(enclosingCallables);
 		self.context.restoreBorrowedBindings(borrowedBindings);
 		self.context.restoreSourceBindings(sourceBindings);
-		self.arrayCapacities = enclosingCapacities;
+		self.context.restoreArrayCapacities(enclosingCapacities);
 		return StatementLowerer.placeArrayPads(IRStatementSequence(stmts).lexicalBlock(), arrayPads);
 	}
 
@@ -643,12 +636,12 @@ class StatementLowerer implements ITryBodyLowering {
 				IRNode? arrayLength = null;
 				if (logicalArrayLength != null) {
 					arrayLength = logicalArrayLength;
-				} else if (node.type.arraySize != null || (node.initializer != null && (node.initializer.kind == NK_LIST_LITERAL || node.initializer.kind == NK_BRACE_INITIALIZER))) {
+				} else if (node.type.arraySize != null || (node.initializer != null && (node.initializer.kind == NK_LIST_LITERAL || node.initializer.kind == NK_BRACE_INITIALIZER || node.initializer.kind == NK_STRING_LITERAL))) {
 					IRNode array = IRNode.variable(self.context.sourceCName(node.name));
 					arrayLength = IRNode.binary(IRNode.sizeofExpression(array), "/", IRNode.sizeofExpression(IRNode.indexAccess(array, IRNode.literal("0"))));
 				}
 				if (arrayLength != null) {
-					self.arrayCapacities.put(node.name, arrayLength);
+					self.context.arrayCapacities.put(node.name, arrayLength);
 				} else {
 					self.forgetArrayCapacity(node.name);
 				}
@@ -659,6 +652,7 @@ class StatementLowerer implements ITryBodyLowering {
 			}
 			/* `var` (null type): infer from the initializer (mirrors the
              * analyzer setting stmt.type = inferred). */
+			self.forgetArrayCapacity(node.name);
 			Node? declType = node.type;
 			if (declType != null) { declType = self.cTypes.resolveBodyType(declType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0); }
 			if (declType == null && node.initializer != null) {
@@ -2009,8 +2003,8 @@ class StatementLowerer implements ITryBodyLowering {
 		string length = self.context.freshTemporary("__n");
 		string index = self.context.freshTemporary("__i");
 		IRNode iterationLength = self.fixedArrayIterationCapacity(projected);
-		if (statement.iterable.kind == NK_IDENTIFIER && self.arrayCapacities.has(statement.iterable.name)) {
-			iterationLength = self.arrayCapacities.get(statement.iterable.name);
+		if (statement.iterable.kind == NK_IDENTIFIER && self.context.arrayCapacities.has(statement.iterable.name)) {
+			iterationLength = self.context.arrayCapacities.get(statement.iterable.name);
 		}
 		output.push(IRNode.variableDeclaration("size_t", length, iterationLength));
 		output.push(IRNode.variableDeclaration(self.cTypes.lower(arrayType), iterable, projected));

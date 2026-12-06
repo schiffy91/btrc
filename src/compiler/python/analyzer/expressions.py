@@ -12,6 +12,7 @@ from src.compiler.python.analyzer.program import STRING_CONSTANT_NODES, Declarat
 from src.compiler.python.analyzer.types import (
     _RUNTIME_AGGREGATE_BASES,
     NONESCAPING_RICH_ENUM_REASON,
+    NONESCAPING_STRUCT_REASON,
     THREAD_AGGREGATE_RESULT_MESSAGE,
     OperatorTypeError,
     TypeIdentity,
@@ -158,7 +159,10 @@ class ExpressionAnalyzer:
         if isinstance(expression.fn, LambdaExpr):
             self._validate_spawn_captures(expression)
             result = self._infer_spawn_return_type(expression.fn)
-            if self.types.contains_nonescaping_rich_enum(result) is not None:
+            if (
+                self.types.contains_nonescaping_rich_enum(result) is not None
+                or self.types.contains_nonescaping_struct(result) is not None
+            ):
                 self.session.error(THREAD_AGGREGATE_RESULT_MESSAGE, expression.line, expression.col)
 
     def _validate_spawn_captures(self, expression) -> None:
@@ -441,10 +445,10 @@ class ExpressionAnalyzer:
         """Record the first part that does not fit an inferred literal's type.
 
         A collection literal whose type is inferred takes it from its first
-        element, or from its first entry's key and value, so every other one
-        must fit that type; an empty literal takes its type from the context
-        and neither sets nor breaks it. A literal in a typed position takes
-        that position's type instead and is checked against it. A call
+        non-empty element or entry, widening numeric parts across entries to
+        prevent silent narrowing; an empty literal takes its type from the
+        context and neither sets nor breaks it. A literal in a typed position
+        takes that position's type instead and is checked against it. A call
         argument's position is known only after the argument is analyzed, so
         the mismatch waits for the end of its statement, as the self-hosted
         validator's does (StatementAnalyzer.report_inferred_literals)."""
@@ -456,7 +460,7 @@ class ExpressionAnalyzer:
                 [(f"Map key {index}", entry.key) for index, entry in enumerate(expression.entries)],
                 [(f"Map value {index}", entry.value) for index, entry in enumerate(expression.entries)],
             )
-        expected = [self._first_literal_part_type(group) for group in groups]
+        expected = [self._infer_literal_part_type([value for _, value in group]) for group in groups]
         for index in range(len(groups[0])):
             for group, group_expected in zip(groups, expected, strict=True):
                 if group_expected is None:
@@ -474,12 +478,55 @@ class ExpressionAnalyzer:
                         (expression, message, getattr(value, "line", 0), getattr(value, "col", 0))
                     )
                     return
+                raw_error = self.calls.managed_string_source_error(group_expected, value, label)
+                if raw_error is not None:
+                    self.session.inferred_literal_mismatches.append(
+                        (expression, raw_error, getattr(value, "line", 0), getattr(value, "col", 0))
+                    )
+                    return
+        undeclared = self.undeclared_collection_literal(expression)
+        if undeclared is not None:
+            self.session.inferred_literal_mismatches.append(
+                (expression, undeclared, getattr(expression, "line", 0), getattr(expression, "col", 0))
+            )
 
-    def _first_literal_part_type(self, parts):
-        for _, value in parts:
+    def _is_non_bool_numeric_scalar(self, type_expr: TypeExpr | None) -> bool:
+        canonical = self.types.canonical_type(type_expr)
+        return bool(
+            canonical is not None
+            and canonical.base != "bool"
+            and self.types.is_numeric_type(canonical, frozenset(self.index.enum_table))
+        )
+
+    def _infer_literal_part_type(self, values) -> TypeExpr | None:
+        inferred = None
+        start = 0
+        for index, value in enumerate(values):
             if not self.types.is_empty_contextual_literal(value):
-                return self._infer_type(value)
-        return None
+                inferred = self._infer_type(value)
+                start = index + 1
+                break
+        if inferred is None or not self._is_non_bool_numeric_scalar(inferred):
+            return inferred
+        enum_names = frozenset(self.index.enum_table)
+        for value in values[start:]:
+            if self.types.is_empty_contextual_literal(value):
+                continue
+            actual = self._infer_type(value)
+            if actual is None:
+                continue
+            if not self._is_non_bool_numeric_scalar(actual):
+                break
+            can_inferred = self.types.canonical_type(inferred)
+            can_actual = self.types.canonical_type(actual)
+            assert can_inferred is not None and can_actual is not None
+            if can_inferred.base == can_actual.base:
+                continue
+            widened = self.types.numeric_result_type(can_inferred, can_actual, enum_names)
+            if widened is None:
+                break
+            inferred = widened
+        return inferred
 
     def has_temporary_managed_owner(self, expression) -> bool:
         result_type = self.types.canonical_type(self.infer_type(expression))
@@ -712,6 +759,199 @@ class ExpressionAnalyzer:
             node = node.obj
         return False
 
+    @classmethod
+    def _access_path(cls, expression) -> str:
+        if isinstance(expression, Identifier):
+            return expression.name
+        if isinstance(expression, SelfExpr):
+            return "self"
+        if isinstance(expression, FieldAccessExpr) and not expression.optional:
+            base = cls._access_path(expression.obj)
+            return f"{base}.{expression.field}" if base else ""
+        return ""
+
+    @staticmethod
+    def _append_borrowed_path(path: str, collected: list[str]) -> None:
+        if not path or path == "self":
+            return
+        parts = path.split(".")
+        prefix = ""
+        for part in parts:
+            prefix = part if not prefix else f"{prefix}.{part}"
+            if prefix != "self" and prefix not in collected:
+                collected.append(prefix)
+
+    def _collect_borrowed_owners(self, expression, *, is_span: bool, collected: list[str]) -> None:
+        if expression is None:
+            return
+        if isinstance(expression, Identifier):
+            for inherited in self.session.borrower_targets.get(expression.name, ()):
+                if inherited not in collected:
+                    collected.append(inherited)
+            if is_span:
+                if self.session.scope.lookup(expression.name) is not None:
+                    self._append_borrowed_path(expression.name, collected)
+                return
+            expr_type = self.infer_type(expression)
+            if self.types.type_borrows_managed_reference(expr_type):
+                self._append_borrowed_path(expression.name, collected)
+            return
+        if isinstance(expression, FieldAccessExpr) and not expression.optional:
+            path = self._access_path(expression)
+            if path:
+                root = path.partition(".")[0]
+                for inherited in self.session.borrower_targets.get(root, ()):
+                    if inherited not in collected:
+                        collected.append(inherited)
+                if is_span or self.types.type_borrows_managed_reference(self.infer_type(expression)):
+                    self._append_borrowed_path(path, collected)
+            return
+        if isinstance(expression, CastExpr):
+            self._collect_borrowed_owners(expression.expr, is_span=is_span, collected=collected)
+            return
+        if isinstance(expression, UnaryExpr) and expression.op in {"&", "*"}:
+            self._collect_borrowed_owners(expression.operand, is_span=is_span, collected=collected)
+            return
+        if isinstance(expression, BinaryExpr):
+            if expression.op == "??":
+                self._collect_borrowed_owners(expression.left, is_span=is_span, collected=collected)
+                self._collect_borrowed_owners(expression.right, is_span=is_span, collected=collected)
+            elif is_span and expression.op in {"+", "-"}:
+                self._collect_borrowed_owners(expression.left, is_span=True, collected=collected)
+                self._collect_borrowed_owners(expression.right, is_span=True, collected=collected)
+            return
+        if isinstance(expression, TernaryExpr):
+            self._collect_borrowed_owners(expression.true_expr, is_span=is_span, collected=collected)
+            self._collect_borrowed_owners(expression.false_expr, is_span=is_span, collected=collected)
+            return
+        if isinstance(expression, CallExpr):
+            if is_span and isinstance(expression.callee, Identifier) and expression.callee.name == "Span":
+                if expression.args:
+                    self._collect_borrowed_owners(expression.args[0], is_span=True, collected=collected)
+            elif (
+                isinstance(expression.callee, FieldAccessExpr)
+                and isinstance(expression.callee.obj, Identifier)
+                and expression.callee.obj.name in self.index.rich_enum_table
+            ):
+                for argument in expression.args:
+                    self._collect_borrowed_owners(argument, is_span=False, collected=collected)
+            return
+        if isinstance(expression, (BraceInitializer, TupleLiteral, ListLiteral)):
+            for element in expression.elements:
+                self._collect_borrowed_owners(element, is_span=False, collected=collected)
+            return
+        if isinstance(expression, IndexExpr):
+            if is_span or self.types.type_borrows_managed_reference(self.infer_type(expression)):
+                self._collect_borrowed_owners(expression.obj, is_span=is_span, collected=collected)
+
+    def clear_shadowed_borrow(self, name: str, *, is_param: bool = False) -> None:
+        """Stop an outer scope's borrow record from matching a shadowing inner local."""
+        prefix = f"{name}."
+        for key in list(self.session.active_borrows):
+            if key == name or key.startswith(prefix):
+                del self.session.active_borrows[key]
+        self.session.borrower_targets.pop(name, None)
+        if is_param:
+            self.session.binding_orders[name] = 1
+        else:
+            self.session.binding_orders[name] = self.session.next_binding_order
+            self.session.next_binding_order += 1
+
+    def record_local_borrow(self, name: str, type_expr, initializer) -> None:
+        """Track active owners borrowed by a local Span, rich enum, or shallow struct."""
+        canonical = self.types.canonical_type(type_expr)
+        if canonical is None or initializer is None:
+            return
+        is_span = canonical.base == "Span" and canonical.pointer_depth == 0
+        is_rich_enum = self.types.nonescaping_rich_enum(canonical) is not None
+        is_struct = self.types.nonescaping_struct(canonical) is not None
+        if not (is_span or is_rich_enum or is_struct):
+            return
+        collected: list[str] = []
+        self._collect_borrowed_owners(initializer, is_span=is_span, collected=collected)
+        recorded: list[str] = []
+        for path in collected:
+            if path == name:
+                continue
+            recorded.append(path)
+            if path not in self.session.active_borrows:
+                self.session.active_borrows[path] = name
+        if recorded:
+            self.session.borrower_targets[name] = recorded
+
+    def reject_borrowed_owner_mutation(self, expression, operation: str, line: int, col: int) -> bool:
+        """Refuse mutating or freeing an owner while a lexical borrow still references it."""
+        path = self._access_path(expression)
+        borrower = self.session.active_borrows.get(path) if path else None
+        if borrower is None:
+            return False
+        self.session.error(
+            f"Cannot {operation} borrowed owner '{path}' while '{borrower}' still borrows it",
+            line,
+            col,
+        )
+        return True
+
+    def _reject_nonescaping_span_store(self, expression, canonical_target) -> bool:
+        if (
+            canonical_target is not None
+            and canonical_target.base == "Span"
+            and canonical_target.pointer_depth == 0
+            and not canonical_target.is_array
+        ):
+            self.session.error(
+                "Nonescaping Span<T> cannot be reassigned; declare a new local",
+                expression.line,
+                expression.col,
+            )
+            return True
+        return False
+
+    def _reject_nonescaping_struct_store(self, expression, canonical_target) -> bool:
+        """Refuse a store that could make a shallow borrowing struct outlive its field owners."""
+        in_shallow_struct = self.types.nonescaping_struct(canonical_target) is not None
+        node = expression.target
+        while isinstance(node, (FieldAccessExpr, IndexExpr)):
+            receiver = self.types.canonical_type(self.infer_type(node.obj))
+            if (
+                receiver is not None
+                and not receiver.is_array
+                and (receiver.pointer_depth > 0 or self.ownership.is_managed_result_type(receiver))
+            ):
+                return False
+            if self.types.nonescaping_struct(receiver) is not None:
+                in_shallow_struct = True
+            node = node.obj
+        if not in_shallow_struct:
+            return False
+        root_name = node.name if isinstance(node, Identifier) else ""
+        slot_order = self.session.binding_orders.get(root_name, 0)
+        collected: list[str] = []
+        self._collect_borrowed_owners(expression.value, is_span=False, collected=collected)
+        for path in collected:
+            owner_root = path.partition(".")[0]
+            owner_order = self.session.binding_orders.get(owner_root, 0)
+            if owner_order > slot_order:
+                self.session.error(
+                    f"Cannot store shorter-lived owner '{owner_root}' into nonescaping struct '{root_name}'; "
+                    f"{NONESCAPING_STRUCT_REASON}",
+                    expression.line,
+                    expression.col,
+                )
+                return True
+        if root_name and collected:
+            recorded = list(self.session.borrower_targets.get(root_name, ()))
+            for path in collected:
+                if path == root_name:
+                    continue
+                if path not in recorded:
+                    recorded.append(path)
+                if path not in self.session.active_borrows:
+                    self.session.active_borrows[path] = root_name
+            if recorded:
+                self.session.borrower_targets[root_name] = recorded
+        return False
+
     def _validate_assignment(self, expression):
         if isinstance(expression.target, FieldAccessExpr) and expression.target.optional:
             self.session.error("Optional-chain expression is not assignable", expression.line, expression.col)
@@ -757,6 +997,10 @@ class ExpressionAnalyzer:
             return
         if self._reject_nonescaping_rich_enum_store(expression, canonical_target):
             return
+        if self.reject_borrowed_owner_mutation(expression.target, "reassign", expression.line, expression.col):
+            return
+        if self._reject_nonescaping_span_store(expression, canonical_target):
+            return
         if self._reject_borrowed_managed_rebind(expression, canonical_target):
             return
         virtual_target = self.storage.is_virtual_projection(expression.target)
@@ -765,7 +1009,11 @@ class ExpressionAnalyzer:
             and canonical_target is not None
             and (canonical_target.base in self.index.class_table or canonical_target.base in {"string", "Mutex"})
         ):
-            supported_physical = isinstance(expression.target, (Identifier, FieldAccessExpr)) and (not virtual_target)
+            supported_physical = isinstance(expression.target, Identifier) or (
+                isinstance(expression.target, FieldAccessExpr)
+                and not virtual_target
+                and self.types.nonescaping_struct(self.infer_type(expression.target.obj)) is None
+            )
             if not supported_physical:
                 self.session.error(
                     "Managed compound updates require a direct local/global or physical field; use an explicit local value and simple store for virtual or indirect targets",
@@ -773,6 +1021,8 @@ class ExpressionAnalyzer:
                     expression.col,
                 )
                 return
+        if self._reject_nonescaping_struct_store(expression, canonical_target):
+            return
         if self._validate_fixed_array_assignment(target, expression):
             return
         target = self.aggregates.array_target_value_type(expression.target, target)
@@ -898,6 +1148,8 @@ class ExpressionAnalyzer:
             )
             if valid:
                 if not self.validate_mutable_target(expression.operand, expression.line, expression.col):
+                    return
+                if self.reject_borrowed_owner_mutation(expression.operand, "reassign", expression.line, expression.col):
                     return
                 self._validate_property_update(
                     expression.operand, require_getter=True, line=expression.line, col=expression.col
@@ -1482,27 +1734,75 @@ class ExpressionAnalyzer:
         return None
 
     def contextualize_ternary_literals(self, expression, expected: TypeExpr | None = None) -> None:
-        """Type an empty collection-literal branch from its ternary's context.
+        """Type collection-literal branches and nested literals from their context.
 
-        An empty ``[]`` or ``{}`` carries no element type of its own, so it
-        takes the other branch's type, or the declared type both branches feed
-        when every branch is empty.
+        In a typed position, every collection-literal branch of a ternary takes
+        that position's collection type before the branches are analyzed, so
+        ``Vector<Animal> zoo = c ? [Dog(), Bird()] : [Bird()]`` sees matching
+        branch types. In an untyped ternary, an empty ``[]`` or ``{}`` branch
+        takes the other branch's type.
         """
+        if expected is not None:
+            canonical = self.types.canonical_type(expected)
+            if canonical is None:
+                return
+            if isinstance(expression, TernaryExpr):
+                self.contextualize_ternary_literals(expression.true_expr, expected)
+                self.contextualize_ternary_literals(expression.false_expr, expected)
+                self.session.node_types.pop(id(expression), None)
+                return
+            if isinstance(expression, MapLiteral):
+                if canonical.base != "Map" or len(canonical.generic_args) != 2 or canonical.is_array:
+                    return
+                self.session.contextual_literal_ids.add(id(expression))
+                literal_type = self.types.collection_literal_type("Map", list(canonical.generic_args))
+                self.session.record_node_type(expression, literal_type)
+                self.generics.collect_type_instances(literal_type)
+                for entry in expression.entries:
+                    self.contextualize_ternary_literals(entry.key, canonical.generic_args[0])
+                    self.contextualize_ternary_literals(entry.value, canonical.generic_args[1])
+                return
+            if isinstance(expression, ListLiteral):
+                if canonical.is_array:
+                    self.session.contextual_literal_ids.add(id(expression))
+                    element_type = self.types.strip_outer_storage(canonical, array=True)
+                    for element in expression.elements:
+                        self.contextualize_ternary_literals(element, element_type)
+                    return
+                if canonical.base in {"Array", "List", "Vector"} and len(canonical.generic_args) == 1:
+                    self.session.contextual_literal_ids.add(id(expression))
+                    literal_type = self.types.collection_literal_type(canonical.base, list(canonical.generic_args))
+                    self.session.record_node_type(expression, literal_type)
+                    self.generics.collect_type_instances(literal_type)
+                    for element in expression.elements:
+                        self.contextualize_ternary_literals(element, canonical.generic_args[0])
+                return
+            if isinstance(expression, BraceInitializer) and not expression.elements:
+                if (
+                    not canonical.is_array
+                    and canonical.generic_args
+                    and canonical.base in {"Array", "List", "Map", "Set", "Vector"}
+                ):
+                    literal_type = self.types.collection_literal_type(canonical.base, list(canonical.generic_args))
+                    self.session.record_node_type(expression, literal_type)
+                    self.generics.collect_type_instances(literal_type)
+                return
+            return
         if not isinstance(expression, TernaryExpr):
             return
         branches = (expression.true_expr, expression.false_expr)
         empty = [branch for branch in branches if self.types.is_empty_contextual_literal(branch)]
-        if expected is not None:
-            for branch in branches:
-                self.contextualize_ternary_literals(branch, expected)
-        elif len(empty) == 1:
-            other = branches[1] if empty[0] is branches[0] else branches[0]
-            expected = self._infer_type(other)
-        if expected is None or not empty:
+        if len(empty) != 1:
+            return
+        other = branches[1] if empty[0] is branches[0] else branches[0]
+        inferred_expected = self._infer_type(other)
+        if inferred_expected is None:
             return
         for branch in empty:
             self.apply_initializer_plan(
-                self.aggregates.plan_collection_initializer(expected, branch, "Ternary branch", branch.line, branch.col)
+                self.aggregates.plan_collection_initializer(
+                    inferred_expected, branch, "Ternary branch", branch.line, branch.col
+                )
             )
         self.session.node_types.pop(id(expression), None)
 
@@ -1683,14 +1983,14 @@ class ExpressionAnalyzer:
             return TypeExpr(base="Tuple", generic_args=elem_types)
         elif isinstance(expr, ListLiteral):
             if expr.elements:
-                elem_type = self._infer_type(expr.elements[0])
+                elem_type = self._infer_literal_part_type(expr.elements)
                 if elem_type:
                     return self.types.collection_literal_type("Vector", [elem_type])
             return self.types.collection_literal_type("Vector", [TypeExpr(base="int")])
         elif isinstance(expr, MapLiteral):
             if expr.entries:
-                key_type = self._infer_type(expr.entries[0].key)
-                val_type = self._infer_type(expr.entries[0].value)
+                key_type = self._infer_literal_part_type([entry.key for entry in expr.entries])
+                val_type = self._infer_literal_part_type([entry.value for entry in expr.entries])
                 if key_type and val_type:
                     return self.types.collection_literal_type("Map", [key_type, val_type])
             return self.types.collection_literal_type("Map", [TypeExpr(base="string"), TypeExpr(base="int")])
@@ -2191,7 +2491,7 @@ class ExpressionAnalyzer:
             and (not self.types.types_compatible(false_type, true_type))
         ):
             self.session.error(
-                f"Ternary branches have incompatible types '{self.types.format_type(true_type)}' and '{self.types.format_type(false_type)}'",
+                f"Ternary branches have incompatible types '{self.types.format_source_type(true_type)}' and '{self.types.format_source_type(false_type)}'",
                 expression.line,
                 expression.col,
             )
@@ -2307,6 +2607,7 @@ class ExpressionAnalyzer:
             else:
                 self._analyze_expr(expr.callee)
             self._infer_type(expr.callee)
+            self.calls.pre_contextualize_call_arguments(expr, self.contextualize_ternary_literals)
             for argument in expr.args:
                 self._analyze_expr(argument)
             # r13, in btrcc's order: inferred method type arguments, then the
@@ -2314,6 +2615,11 @@ class ExpressionAnalyzer:
             self.calls.reject_inferred_flexible_arguments(expr)
             self._reject_flexible_array_arguments(expr.args)
             self._validate_mutex_destroy_receiver(expr)
+            if isinstance(expr.callee, Identifier) and expr.callee.name == "free" and len(expr.args) == 1:
+                freed = expr.args[0]
+                while isinstance(freed, CastExpr):
+                    freed = freed.expr
+                self.reject_borrowed_owner_mutation(freed, "free", expr.line, expr.col)
             self.calls.analyze_call(expr)
         elif isinstance(expr, IndexExpr):
             self._analyze_expr(expr.obj)
@@ -2332,10 +2638,12 @@ class ExpressionAnalyzer:
                     )
             with self.session.assignment_target():
                 self._analyze_expr(expr.target, native_callback_write=expr.op == "=")
+            target_type = self._infer_type(expr.target)
+            if target_type is not None:
+                self.contextualize_ternary_literals(expr.value, target_type)
             self._analyze_expr(expr.value)
             self._validate_literal_divisor(expr.op, expr.value)
-            if isinstance(expr.value, (ListLiteral, MapLiteral, BraceInitializer)):
-                target_type = self._infer_type(expr.target)
+            if isinstance(expr.value, (ListLiteral, MapLiteral, BraceInitializer, TernaryExpr)):
                 if target_type:
                     self.calls.apply_initializer_plan(
                         self.aggregates.plan_aggregate_initializer(
@@ -2414,6 +2722,16 @@ class ExpressionAnalyzer:
             self._record_inferred_literal(expr)
             inferred_literal = self._infer_type(expr)
             if expr.elements:
+                if (
+                    id(expr) not in self.session.contextual_literal_ids
+                    and inferred_literal is not None
+                    and len(inferred_literal.generic_args) == 1
+                ):
+                    pending = {id(m[0]) for m in self.session.inferred_literal_mismatches}
+                    if not any(id(el) in pending for el in expr.elements):
+                        for el in expr.elements:
+                            if self.types.is_empty_contextual_literal(el):
+                                self.calls._contextualize_empty_collection(inferred_literal.generic_args[0], el)
                 self.generics.record_class_method_use(inferred_literal, "push")
         elif isinstance(expr, MapLiteral):
             for entry in expr.entries:
@@ -2424,8 +2742,24 @@ class ExpressionAnalyzer:
                 self._reject_flexible_array_operand(entry.key, "Map literal key")
                 self._reject_flexible_array_operand(entry.value, "Map literal value")
             self._record_inferred_literal(expr)
+            inferred_literal = self._infer_type(expr)
             if expr.entries:
-                self.generics.record_class_method_use(self._infer_type(expr), "put")
+                if (
+                    id(expr) not in self.session.contextual_literal_ids
+                    and inferred_literal is not None
+                    and len(inferred_literal.generic_args) == 2
+                ):
+                    pending = {id(m[0]) for m in self.session.inferred_literal_mismatches}
+                    parts = [p for e in expr.entries for p in (e.key, e.value)]
+                    if not any(id(p) in pending for p in parts):
+                        for entry in expr.entries:
+                            if self.types.is_empty_contextual_literal(entry.key):
+                                self.calls._contextualize_empty_collection(inferred_literal.generic_args[0], entry.key)
+                            if self.types.is_empty_contextual_literal(entry.value):
+                                self.calls._contextualize_empty_collection(
+                                    inferred_literal.generic_args[1], entry.value
+                                )
+                self.generics.record_class_method_use(inferred_literal, "put")
         elif isinstance(expr, FStringLiteral):
             for part in expr.parts:
                 if isinstance(part, FStringExpr):
@@ -2575,6 +2909,16 @@ class ExpressionAnalyzer:
                 expr.line,
                 expr.col,
             )
+            return
+        if self.types.nonescaping_struct(constructed) is None:
+            contained_struct = self.types.contains_nonescaping_struct(constructed)
+            if contained_struct is not None:
+                self.session.error(
+                    f"Constructed '{constructed.base}' cannot contain nonescaping struct '{contained_struct}' "
+                    "in aggregate or managed storage",
+                    expr.line,
+                    expr.col,
+                )
 
     def sizeof_value_operand(self, expression) -> Identifier | None:
         """The object a ``sizeof(name)`` operand names when ``name`` is a binding in scope."""

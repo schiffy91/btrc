@@ -161,6 +161,19 @@ class StatementLowerer:
             and (not any(expression.arg_names))
         )
 
+    def captured_array_length(self, name: str, type_expr, c_name: str):
+        """Return the captured element count for an array with provable capacity."""
+        return self._storage.captured_array_length(name, type_expr, c_name)
+
+    def push_captured_array_scope(self, captured_array_lengths) -> None:
+        self._session.c_array_scopes.append({})
+        for cap_name, length_expr in captured_array_lengths:
+            self._storage.declare_c_binding(cap_name, is_array=False, logical_length=length_expr)
+
+    def pop_captured_array_scope(self) -> None:
+        if self._session.c_array_scopes:
+            self._session.c_array_scopes.pop()
+
     def lower_block(
         self,
         block: Block | None,
@@ -170,6 +183,7 @@ class StatementLowerer:
         local_bindings=(),
         callable_bindings=(),
         callable_abis=(),
+        captured_array_lengths=(),
         body_prologue=(),
     ) -> IRBlock:
         """Lower a btrc Block to an IRBlock."""
@@ -185,6 +199,8 @@ class StatementLowerer:
         c_bindings = {name: False for name in local_bindings}
         c_bindings.update({binding.name: False for binding in iteration_bindings})
         self._session.c_array_scopes.append(c_bindings)
+        for cap_name, length_expr in captured_array_lengths:
+            self._storage.declare_c_binding(cap_name, is_array=False, logical_length=length_expr)
         stmts = []
         # The scopes runtime-sized arrays opened in this block (section 2.5).
         arrays = 0

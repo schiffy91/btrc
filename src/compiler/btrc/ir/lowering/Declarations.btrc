@@ -1486,25 +1486,32 @@ class DeclarationLowerer {
 			Node resolved = self.cTypes.resolveBodyType(ft, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
 			if (resolved.isArray && resolved.arraySize != null) {
 				Node elemType = TypeShape.withoutOuterArray(resolved);
-				if (self.managedValues.isManaged(elemType)) {
+				bool elemManaged = self.managedValues.isManaged(elemType);
+				bool elemTupleManaged = !elemManaged && self.managedTypes.tupleHasManagedLeaves(elemType);
+				if (elemManaged || elemTupleManaged) {
 					string storage = DeclarationRegistry.instanceStorageName(fd);
 					string idxName = self.context.freshTemporary("__btrc_arr_i");
-					string oldName = self.context.freshTemporary("__btrc_destroy_elem");
-					IRNode readSlot = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("self"), storage, true), IRNode.variable(idxName));
-					IRNode writeSlot = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("self"), storage, true), IRNode.variable(idxName));
-					Vector<IRNode> loopStmts = [
-						IRNode.variableDeclaration(self.cTypes.lower(elemType), oldName, readSlot),
-						IRNode.assignment(writeSlot, IRNode.literal("NULL")),
-						IRNode.expressionStatement(self.managedLifetime.releaseValue(IRNode.variable(oldName), elemType)),
-					];
+					IRNode slot = IRNode.indexAccess(IRNode.fieldAccess(IRNode.variable("self"), storage, true), IRNode.variable(idxName));
+					Vector<IRNode> loopStmts = [];
+					if (elemManaged) {
+						loopStmts.push(self.managedTypes.releaseSlot(slot, elemType));
+						if (self.managedValues.isArc(elemType)) { any = true; }
+					} else {
+						if (self.managedTypes.releaseTupleLeaves(slot, elemType, loopStmts)) { any = true; }
+					}
 					IRNode init = IRNode.variableDeclaration("int", idxName, IRNode.literal("0"));
 					IRNode condition = IRNode.binary(IRNode.variable(idxName), "<", self.lowerArrayFieldBound(resolved.arraySize));
 					IRNode update = IRNode.unary("++", IRNode.variable(idxName), false);
 					body.push(IRNode.forStatement(init, condition, update, IRNode.block(loopStmts)));
-					if (self.managedValues.isArc(elemType)) { any = true; }
 					i = i + 1;
 					continue;
 				}
+			}
+			if (self.managedTypes.tupleHasManagedLeaves(resolved)) {
+				IRNode baseSlot = IRNode.fieldAccess(IRNode.variable("self"), DeclarationRegistry.instanceStorageName(fd), true);
+				if (self.managedTypes.releaseTupleLeaves(baseSlot, resolved, body)) { any = true; }
+				i = i + 1;
+				continue;
 			}
 			if (self.managedValues.isManaged(resolved)) {
 				body.push(self.managedTypes.releaseField(DeclarationRegistry.instanceStorageName(fd), ft));
@@ -2501,6 +2508,33 @@ class DeclarationLowerer {
 				IRNode target = IRNode.fieldAccess(IRNode.variable("self"), storage, true);
 				if (self.managedValues.isArc(self.cTypes.resolveBodyType(fieldType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
 					body.push(IRNode.expressionStatement(self.managedLifetime.replaceEdge(target, prepared.value, fieldType, IRNode.variable("self"), prepared.owned)));
+				} else if (self.managedTypes.tupleHasManagedLeaves(fieldType)) {
+					Vector<TupleLeaf> scalarLeaves = [];
+					Vector<TupleLeaf> managedLeaves = [];
+					self.managedTypes.collectTupleLeaves(fieldType, scalarLeaves, managedLeaves);
+					string initName = self.context.freshTemporary("__btrc_tuple_init");
+					body.push(IRNode.variableDeclaration(self.cTypes.lower(fieldType), initName, prepared.value));
+					IRNode initVar = IRNode.variable(initName);
+					int scalarIndex = 0;
+					while (scalarIndex < scalarLeaves.length) {
+						TupleLeaf leaf = scalarLeaves.get(scalarIndex);
+						body.push(IRNode.assignment(self.managedTypes.tupleSlot(target, leaf.path), self.managedTypes.tupleSlot(initVar, leaf.path)));
+						scalarIndex = scalarIndex + 1;
+					}
+					int managedIndex = 0;
+					while (managedIndex < managedLeaves.length) {
+						TupleLeaf leaf = managedLeaves.get(managedIndex);
+						IRNode leafSlot = self.managedTypes.tupleSlot(target, leaf.path);
+						IRNode leafValue = self.managedTypes.tupleSlot(initVar, leaf.path);
+						Node resolvedLeaf = self.cTypes.resolveBodyType(leaf.typeExpr, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+						if (self.managedValues.isArc(resolvedLeaf)) {
+							body.push(IRNode.expressionStatement(self.managedLifetime.replaceEdge(leafSlot, leafValue, leaf.typeExpr, IRNode.variable("self"), false)));
+						} else {
+							body.push(IRNode.assignment(leafSlot, leafValue));
+							body.push(IRNode.expressionStatement(self.managedLifetime.retainEdge(leafSlot, leaf.typeExpr, IRNode.variable("self"))));
+						}
+						managedIndex = managedIndex + 1;
+					}
 				} else {
 					body.push(IRNode.assignment(target, prepared.value));
 					if (self.managedValues.isManaged(self.cTypes.resolveBodyType(fieldType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {

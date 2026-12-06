@@ -233,6 +233,19 @@ class CycleBoundaryLowerer {
 		if (typeExpr == null || typeExpr.pointerDepth > 1 || typeExpr.isArray) {
 			return false;
 		}
+		Node? canonical = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, self.analyzed.typedefTable);
+		if (canonical != null && canonical.pointerDepth == 0 && !canonical.isArray && canonical.base == "Tuple") {
+			bool any = false;
+			int index = 0;
+			while (index < canonical.genericArgs().length) {
+				IRNode leafSlot = IRNode.fieldAccess(slot, "_" + Strings.fromInt(index), false);
+				if (self.appendClassFieldVisit(canonical.genericArgs().get(index), leafSlot, output)) {
+					any = true;
+				}
+				index = index + 1;
+			}
+			return any;
+		}
 		if (self.cycles.isGraphManaged(typeExpr)) {
 			self.appendCycleCallback(typeExpr, slot, output);
 			return true;
@@ -240,13 +253,7 @@ class CycleBoundaryLowerer {
 		return false;
 	}
 
-	public bool appendGenericFieldVisit(Node typeExpr, IRNode slot, Vector<IRNode> output) {
-		if (typeExpr == null || typeExpr.pointerDepth > 1 || typeExpr.isArray || !self.cycles.isGraphManaged(typeExpr)) {
-			return false;
-		}
-		self.appendCycleCallback(typeExpr, slot, output);
-		return true;
-	}
+	public bool appendGenericFieldVisit(Node typeExpr, IRNode slot, Vector<IRNode> output) { return self.appendClassFieldVisit(typeExpr, slot, output); }
 
 	private void appendCollectionSlotVisit(Node typeExpr, IRNode slot, Vector<IRNode> output) {
 		if (typeExpr == null || typeExpr.pointerDepth > 1 || typeExpr.isArray) {
@@ -360,7 +367,7 @@ class CycleBoundaryLowerer {
 							body.push(IRNode.forStatement(init, condition, update, IRNode.block(elemVisits)));
 							visited = true;
 						}
-					} else if (self.cycles.isGraphManaged(resolved)) {
+					} else {
 						IRNode field = IRNode.fieldAccess(IRNode.variable("self"), storageName, true);
 						if (self.appendGenericFieldVisit(resolved, field, body)) {
 							visited = true;

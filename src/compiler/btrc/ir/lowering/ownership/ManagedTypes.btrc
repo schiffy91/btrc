@@ -14,6 +14,60 @@ import ./Operands.btrc;
 
 /* ARC representation metadata and typed managed-slot planning. */
 
+class TupleLeaf {
+	public Vector<string> path;
+	public Node typeExpr;
+
+	public TupleLeaf(Vector<string> path, Node typeExpr) {
+		self.path = path;
+		self.typeExpr = typeExpr;
+	}
+}
+
+class ClassOwnedStoragePlan {
+	public Node ownerExpr;
+	public Node ownerType;
+	public string ownerCType;
+	public string storageName;
+	public Node? indexExpr;
+	public Node? indexType;
+	public string indexCType;
+	public Vector<string> tuplePath;
+	public Node targetType;
+	public string targetCType;
+	public bool isWholeTuple;
+
+	public ClassOwnedStoragePlan(Node ownerExpr, Node ownerType, string ownerCType, string storageName, Node? indexExpr, Node? indexType, string indexCType, Vector<string> tuplePath, Node targetType, string targetCType, bool isWholeTuple) {
+		self.ownerExpr = ownerExpr;
+		self.ownerType = ownerType;
+		self.ownerCType = ownerCType;
+		self.storageName = storageName;
+		self.indexExpr = indexExpr;
+		self.indexType = indexType;
+		self.indexCType = indexCType;
+		self.tuplePath = tuplePath;
+		self.targetType = targetType;
+		self.targetCType = targetCType;
+		self.isWholeTuple = isWholeTuple;
+	}
+}
+
+class ClassOwnedStorageTarget {
+	public ClassOwnedStoragePlan plan;
+	public Vector<IRNode> declarations;
+	public Vector<IRNode> sequence;
+	public IRNode receiver;
+	public IRNode slot;
+
+	public ClassOwnedStorageTarget(ClassOwnedStoragePlan plan, IRNode receiver, IRNode slot) {
+		self.plan = plan;
+		self.declarations = [];
+		self.sequence = [];
+		self.receiver = receiver;
+		self.slot = slot;
+	}
+}
+
 class ManagedInstanceFieldStorePlan {
 	public Node receiverType;
 	public string receiverCType;
@@ -160,19 +214,30 @@ class ManagedReleaseSlotPlanner {
 		self.operandPlanner = operandPlanner;
 	}
 
-	private Node? persistentOwnerNode(Node expression) {
-		if (expression.kind == NK_FIELD_ACCESS_EXPR) {
-			return expression.obj;
+	private Node? persistentOwnerNode(Node expression, OwnershipOperandEnvironment environment) {
+		Node? current = expression;
+		while (current != null && current.kind == NK_FIELD_ACCESS_EXPR && !current.optional && current.obj != null) {
+			Node? objType = self.operandPlanner.expressionType(current.obj, environment);
+			Node? resolved = objType == null ? null : self.operandPlanner.resolveType(objType, environment);
+			if (resolved != null && resolved.pointerDepth == 0 && !resolved.isArray && resolved.base == "Tuple") {
+				current = current.obj;
+				continue;
+			}
+			break;
 		}
-		if (expression.kind == NK_INDEX_EXPR && expression.obj.kind == NK_FIELD_ACCESS_EXPR) {
-			return expression.obj.obj;
+		if (current == null) { return null; }
+		if (current.kind == NK_FIELD_ACCESS_EXPR) {
+			return current.obj;
+		}
+		if (current.kind == NK_INDEX_EXPR && current.obj != null && current.obj.kind == NK_FIELD_ACCESS_EXPR) {
+			return current.obj.obj;
 		}
 		return null;
 	}
 
 	public ManagedReleaseSlotPlan plan(Node expression, OwnershipOperandEnvironment environment) {
 		ManagedReleaseSlotPlan result = ManagedReleaseSlotPlan(expression);
-		Node? owner = self.persistentOwnerNode(expression);
+		Node? owner = self.persistentOwnerNode(expression, environment);
 		if (owner != null) {
 			Node? ownerType = self.operandPlanner.expressionType(owner, environment);
 			if (ownerType != null && self.managedValues.isClass(self.operandPlanner.resolveType(ownerType, environment))) {
@@ -243,6 +308,7 @@ class ManagedTypeLowerer {
 	private LoweringContext context;
 	private ManagedLifetimeLowerer lifetime;
 	private CTypeLowerer cTypes;
+	private OwnershipOperandPlanner operandPlanner;
 	private ManagedReleaseSlotPlanner releaseSlots;
 
 	public ManagedTypeLowerer(Analyzed analyzed, ManagedValueSemantics managedValues, CycleSemantics cycles, OwnershipOperandPlanner operandPlanner, LoweringContext context, ManagedLifetimeLowerer lifetime, CTypeLowerer cTypes) {
@@ -252,6 +318,7 @@ class ManagedTypeLowerer {
 		self.context = context;
 		self.lifetime = lifetime;
 		self.cTypes = cTypes;
+		self.operandPlanner = operandPlanner;
 		self.releaseSlots = ManagedReleaseSlotPlanner(managedValues, operandPlanner);
 	}
 
@@ -380,7 +447,7 @@ class ManagedTypeLowerer {
 
 	public IRNode materializeStaticFieldStore(ManagedStaticFieldStorePlan plan, IRNode loweredValue, bool valueOwned) { return self.materializeStrongSlotStore(plan.fieldType, plan.storageCType, plan.storageName, loweredValue, valueOwned); }
 
-	public IRNode materializeDirectSlotStore(IRNode slot, Node valueType, string storageCType, IRNode loweredValue, bool valueOwned) { return self.replaceManagedSlot(slot, valueType, storageCType, loweredValue, valueOwned); }
+	private bool isBackedInstanceProperty(Node member, Node receiverExpr, string fieldName) { return member.kind == NK_PROPERTY_DECL && DeclarationRegistry.propertyNeedsBacking(member) && DeclarationRegistry.propertyTargetUsesBacking(receiverExpr, fieldName, self.context.currentPropertyBacking); }
 
 	/* Classify the one physical storage shape whose assignment mutates ARC
      * topology. Virtual properties remain calls; only the active accessor may
@@ -398,7 +465,7 @@ class ManagedTypeLowerer {
 		}
 		Node? member = DeclarationRegistry.instanceMemberForType(self.analyzed, concreteReceiver, target.field);
 		if (member == null) { return null; }
-		bool backingProperty = member.kind == NK_PROPERTY_DECL && DeclarationRegistry.propertyNeedsBacking(member) && DeclarationRegistry.propertyTargetUsesBacking(target.obj, target.field, self.context.currentPropertyBacking);
+		bool backingProperty = self.isBackedInstanceProperty(member, target.obj, target.field);
 		if ((member.kind != NK_FIELD_DECL && !backingProperty) || member.access == "class") {
 			return null;
 		}
@@ -665,9 +732,285 @@ class ManagedTypeLowerer {
 		return IRNode.statementExpression(update.declarations, IRNode.commaExpression(update.sequence));
 	}
 
-	public IRNode releaseField(string field, Node typeExpr) {
+	public bool isValueTuple(Node? typeExpr) {
+		if (typeExpr == null) { return false; }
+		Node resolved = self.canonicalStorageType(typeExpr);
+		return resolved.pointerDepth == 0 && !resolved.isArray && resolved.base == "Tuple" && resolved.genericArgs().length > 0;
+	}
+
+	public bool tupleHasManagedLeaves(Node? typeExpr) {
+		if (typeExpr == null) { return false; }
+		Node resolved = self.canonicalStorageType(typeExpr);
+		if (resolved.pointerDepth != 0 || resolved.isArray || resolved.base != "Tuple") { return false; }
+		int index = 0;
+		while (index < resolved.genericArgs().length) {
+			Node arg = resolved.genericArgs().get(index);
+			Node canonicalArg = self.canonicalStorageType(arg);
+			if (self.managedValues.isManaged(canonicalArg) || self.tupleHasManagedLeaves(canonicalArg)) { return true; }
+			index = index + 1;
+		}
+		return false;
+	}
+
+	private void collectTupleLeavesAt(Node tupleType, Vector<string> prefix, Vector<TupleLeaf> scalarLeaves, Vector<TupleLeaf> managedLeaves) {
+		Node resolved = self.canonicalStorageType(tupleType);
+		if (resolved.pointerDepth != 0 || resolved.isArray || resolved.base != "Tuple") { return; }
+		int index = 0;
+		while (index < resolved.genericArgs().length) {
+			Node arg = resolved.genericArgs().get(index);
+			Vector<string> leafPath = [];
+			int pathIndex = 0;
+			while (pathIndex < prefix.length) {
+				leafPath.push(prefix.get(pathIndex));
+				pathIndex = pathIndex + 1;
+			}
+			leafPath.push("_" + Strings.fromInt(index));
+			Node canonicalArg = self.canonicalStorageType(arg);
+			if (self.managedValues.isManaged(canonicalArg)) {
+				managedLeaves.push(TupleLeaf(leafPath, arg));
+			} else if (self.tupleHasManagedLeaves(canonicalArg)) {
+				self.collectTupleLeavesAt(canonicalArg, leafPath, scalarLeaves, managedLeaves);
+			} else {
+				scalarLeaves.push(TupleLeaf(leafPath, arg));
+			}
+			index = index + 1;
+		}
+	}
+
+	public void collectTupleLeaves(Node? typeExpr, Vector<TupleLeaf> scalarLeaves, Vector<TupleLeaf> managedLeaves) {
+		if (typeExpr == null) { return; }
+		Vector<string> empty = [];
+		self.collectTupleLeavesAt(typeExpr, empty, scalarLeaves, managedLeaves);
+	}
+
+	public IRNode tupleSlot(IRNode base, Vector<string> path) {
+		IRNode slot = base;
+		int index = 0;
+		while (index < path.length) {
+			slot = IRNode.fieldAccess(slot, path.get(index), false);
+			index = index + 1;
+		}
+		return slot;
+	}
+
+	private bool isStaticFieldAccess(Node? target, Map<string, Node> variableTypes) {
+		if (target == null || target.kind != NK_FIELD_ACCESS_EXPR || target.obj == null || target.obj.kind != NK_IDENTIFIER || variableTypes.has(target.obj.name) || !self.analyzed.isClass(target.obj.name)) {
+			return false;
+		}
+		Node? member = self.analyzed.classMember(target.obj.name, target.field);
+		return member != null && member.kind == NK_FIELD_DECL && member.access == "class";
+	}
+
+	public ClassOwnedStoragePlan? planClassOwnedStorage(Node assignment, OwnershipOperandEnvironment environment, Map<string, Node> variableTypes) {
+		if (assignment.op != "=" || assignment.target == null) { return null; }
+		Vector<string> reversedPath = [];
+		Node current = assignment.target;
+		while (current.kind == NK_FIELD_ACCESS_EXPR && !current.optional && current.obj != null) {
+			Node? objType = self.operandPlanner.expressionType(current.obj, environment);
+			if (objType != null && self.isValueTuple(objType)) {
+				reversedPath.push(current.field);
+				current = current.obj;
+				continue;
+			}
+			break;
+		}
+		Vector<string> tuplePath = [];
+		int pathIndex = reversedPath.length;
+		while (pathIndex > 0) {
+			pathIndex = pathIndex - 1;
+			tuplePath.push(reversedPath.get(pathIndex));
+		}
+		Node? ownerExpr = null;
+		Node? ownerType = null;
+		string ownerCType = "";
+		string storageName = "";
+		Node? indexExpr = null;
+		Node? indexType = null;
+		string indexCType = "";
+		if (current.kind == NK_FIELD_ACCESS_EXPR && !current.optional && current.obj != null) {
+			if (self.isStaticFieldAccess(current, variableTypes)) { return null; }
+			Node? rawOwner = self.operandPlanner.expressionType(current.obj, environment);
+			if (rawOwner == null) { return null; }
+			Node physicalOwner = self.bodyStorageType(rawOwner);
+			Node concreteOwner = self.canonicalStorageType(physicalOwner);
+			if (!self.managedValues.isClass(concreteOwner)) { return null; }
+			Node? member = DeclarationRegistry.instanceMemberForType(self.analyzed, concreteOwner, current.field);
+			if (member == null) { return null; }
+			bool backingProperty = self.isBackedInstanceProperty(member, current.obj, current.field);
+			if ((member.kind != NK_FIELD_DECL && !backingProperty) || member.access == "class") { return null; }
+			storageName = DeclarationRegistry.instanceStorageName(member);
+			if (storageName == "") { return null; }
+			ownerExpr = current.obj;
+			ownerType = concreteOwner;
+			ownerCType = self.cTypes.lower(physicalOwner);
+		} else if (current.kind == NK_INDEX_EXPR && current.obj != null && current.obj.kind == NK_FIELD_ACCESS_EXPR && !current.obj.optional && current.obj.obj != null && current.index != null) {
+			if (self.isStaticFieldAccess(current.obj, variableTypes)) { return null; }
+			Node? rawArray = self.operandPlanner.expressionType(current.obj, environment);
+			if (rawArray == null) { return null; }
+			Node concreteArray = self.canonicalStorageType(rawArray);
+			if (!concreteArray.isArray || concreteArray.arraySize == null) { return null; }
+			Node? rawOwner = self.operandPlanner.expressionType(current.obj.obj, environment);
+			if (rawOwner == null) { return null; }
+			Node physicalOwner = self.bodyStorageType(rawOwner);
+			Node concreteOwner = self.canonicalStorageType(physicalOwner);
+			if (!self.managedValues.isClass(concreteOwner)) { return null; }
+			Node? member = DeclarationRegistry.instanceMemberForType(self.analyzed, concreteOwner, current.obj.field);
+			if (member == null || member.kind != NK_FIELD_DECL || member.access == "class") { return null; }
+			storageName = DeclarationRegistry.instanceStorageName(member);
+			if (storageName == "") { return null; }
+			ownerExpr = current.obj.obj;
+			ownerType = concreteOwner;
+			ownerCType = self.cTypes.lower(physicalOwner);
+			indexExpr = current.index;
+			Node? rawIndex = self.operandPlanner.expressionType(current.index, environment);
+			if (rawIndex != null) {
+				Node physicalIndex = self.bodyStorageType(rawIndex);
+				indexType = physicalIndex;
+				indexCType = self.cTypes.lower(physicalIndex);
+			}
+		} else {
+			return null;
+		}
+		if (ownerExpr == null || ownerType == null) { return null; }
+		Node? rawTarget = self.operandPlanner.expressionType(assignment.target, environment);
+		if (rawTarget == null) { return null; }
+		Node physicalTarget = self.bodyStorageType(rawTarget);
+		Node concreteTarget = self.canonicalStorageType(physicalTarget);
+		string targetCType = self.cTypes.lower(physicalTarget);
+		if (self.managedValues.isManaged(concreteTarget)) {
+			return ClassOwnedStoragePlan(ownerExpr, ownerType, ownerCType, storageName, indexExpr, indexType, indexCType, tuplePath, concreteTarget, targetCType, false);
+		}
+		if (self.tupleHasManagedLeaves(concreteTarget)) {
+			return ClassOwnedStoragePlan(ownerExpr, ownerType, ownerCType, storageName, indexExpr, indexType, indexCType, tuplePath, concreteTarget, targetCType, true);
+		}
+		return null;
+	}
+
+	public ClassOwnedStorageTarget prepareClassOwnedStorage(ClassOwnedStoragePlan plan, IRNode loweredOwner, IRNode? loweredIndex) {
+		string receiverName = self.context.freshTemporary("__btrc_storage_receiver");
+		IRNode receiverDeclaration = IRNode.variableDeclaration(plan.ownerCType, receiverName, null);
+		self.context.recordLocal(receiverDeclaration);
+		IRNode receiver = IRNode.variable(receiverName);
+		Vector<IRNode> declarations = [receiverDeclaration];
+		Vector<IRNode> sequence = [IRNode.binary(receiver, "=", loweredOwner)];
+		IRNode baseSlot = IRNode.fieldAccess(receiver, plan.storageName, true);
+		if (plan.indexExpr != null && loweredIndex != null) {
+			IRNode index = loweredIndex;
+			if (plan.indexType != null && plan.indexCType != "") {
+				string indexName = self.context.freshTemporary("__btrc_storage_index");
+				IRNode indexDeclaration = IRNode.variableDeclaration(plan.indexCType, indexName, null);
+				self.context.recordLocal(indexDeclaration);
+				declarations.push(indexDeclaration);
+				index = IRNode.variable(indexName);
+				sequence.push(IRNode.binary(index, "=", loweredIndex));
+			}
+			baseSlot = IRNode.indexAccess(baseSlot, index);
+		}
+		IRNode slot = self.tupleSlot(baseSlot, plan.tuplePath);
+		ClassOwnedStorageTarget target = ClassOwnedStorageTarget(plan, receiver, slot);
+		target.declarations = declarations;
+		target.sequence = sequence;
+		return target;
+	}
+
+	public IRNode materializeClassOwnedStorage(ClassOwnedStorageTarget target, IRNode loweredValue, bool valueOwned) {
+		ClassOwnedStoragePlan plan = target.plan;
+		Vector<IRNode> declarations = target.declarations;
+		Vector<IRNode> sequence = target.sequence;
+		IRNode receiver = target.receiver;
+		IRNode slot = target.slot;
+		if (!plan.isWholeTuple) {
+			if (!self.managedValues.isArc(plan.targetType)) {
+				sequence.push(self.replaceManagedSlot(slot, plan.targetType, plan.targetCType, loweredValue, valueOwned));
+				return IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
+			}
+			Vector<IRNode> store = [];
+			if (loweredValue.kind == IRK_LITERAL && loweredValue.text == "NULL") {
+				store.push(self.lifetime.replaceTypedEdge(slot, loweredValue, plan.targetType, plan.targetCType, receiver, false));
+				self.appendCyclePoll(store, plan.targetType);
+			} else {
+				string valueName = self.context.freshTemporary("__btrc_store_value");
+				IRNode valueDeclaration = IRNode.variableDeclaration(plan.targetCType, valueName, IRNode.literal("NULL"));
+				self.context.recordLocal(valueDeclaration);
+				declarations.push(valueDeclaration);
+				IRNode value = IRNode.variable(valueName);
+				store.push(IRNode.binary(value, "=", loweredValue));
+				if (!valueOwned) { store.push(self.lifetime.retainValue(value, plan.targetType)); }
+				self.lifetime.declareSlot(valueDeclaration, self.managedValues.runtimeType(plan.targetType), "");
+				self.appendProtectedArcFieldPublication(declarations, store, slot, value, plan.targetType, plan.targetCType, receiver);
+			}
+			store.push(slot);
+			sequence.push(IRNode.commaExpression(store));
+			return IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
+		}
+		Vector<TupleLeaf> scalarLeaves = [];
+		Vector<TupleLeaf> managedLeaves = [];
+		self.collectTupleLeaves(plan.targetType, scalarLeaves, managedLeaves);
+		string tupleName = self.context.freshTemporary("__btrc_tuple_value");
+		IRNode tupleDeclaration = IRNode.variableDeclaration(plan.targetCType, tupleName, null);
+		self.context.recordLocal(tupleDeclaration);
+		declarations.push(tupleDeclaration);
+		IRNode tupleVar = IRNode.variable(tupleName);
+		Vector<IRNode> store = [IRNode.binary(tupleVar, "=", loweredValue)];
+		Vector<IRNode> stagedVars = [];
+		Vector<Node> stagedTypes = [];
+		Vector<string> stagedCTypes = [];
+		int managedIndex = 0;
+		while (managedIndex < managedLeaves.length) {
+			TupleLeaf leaf = managedLeaves.get(managedIndex);
+			Node physicalLeaf = self.bodyStorageType(leaf.typeExpr);
+			Node concreteLeaf = self.canonicalStorageType(physicalLeaf);
+			string leafCType = self.cTypes.lower(physicalLeaf);
+			string valueName = self.context.freshTemporary("__btrc_store_value");
+			IRNode valueDeclaration = IRNode.variableDeclaration(leafCType, valueName, IRNode.literal("NULL"));
+			self.context.recordLocal(valueDeclaration);
+			declarations.push(valueDeclaration);
+			IRNode valueVar = IRNode.variable(valueName);
+			store.push(IRNode.binary(valueVar, "=", self.tupleSlot(tupleVar, leaf.path)));
+			store.push(self.lifetime.retainValue(valueVar, concreteLeaf));
+			if (!self.managedValues.isString(concreteLeaf)) {
+				self.lifetime.declareSlot(valueDeclaration, self.managedValues.runtimeType(concreteLeaf), "");
+			}
+			stagedVars.push(valueVar);
+			stagedTypes.push(concreteLeaf);
+			stagedCTypes.push(leafCType);
+			managedIndex = managedIndex + 1;
+		}
+		int scalarIndex = 0;
+		while (scalarIndex < scalarLeaves.length) {
+			TupleLeaf leaf = scalarLeaves.get(scalarIndex);
+			store.push(IRNode.binary(self.tupleSlot(slot, leaf.path), "=", self.tupleSlot(tupleVar, leaf.path)));
+			scalarIndex = scalarIndex + 1;
+		}
+		int commitIndex = 0;
+		while (commitIndex < managedLeaves.length) {
+			TupleLeaf leaf = managedLeaves.get(commitIndex);
+			Node concreteLeaf = stagedTypes.get(commitIndex);
+			string leafCType = stagedCTypes.get(commitIndex);
+			IRNode valueVar = stagedVars.get(commitIndex);
+			IRNode leafSlot = self.tupleSlot(slot, leaf.path);
+			if (self.managedValues.isArc(concreteLeaf)) {
+				self.appendProtectedArcFieldPublication(declarations, store, leafSlot, valueVar, concreteLeaf, leafCType, receiver);
+			} else {
+				string oldName = self.context.freshTemporary("__btrc_slot_old");
+				IRNode oldDeclaration = IRNode.variableDeclaration(leafCType, oldName, IRNode.literal("NULL"));
+				self.context.recordLocal(oldDeclaration);
+				declarations.push(oldDeclaration);
+				IRNode oldVar = IRNode.variable(oldName);
+				store.push(IRNode.binary(oldVar, "=", leafSlot));
+				store.push(IRNode.binary(leafSlot, "=", valueVar));
+				store.push(IRNode.binary(valueVar, "=", IRNode.literal("NULL")));
+				store.push(self.lifetime.releaseValue(oldVar, concreteLeaf));
+			}
+			commitIndex = commitIndex + 1;
+		}
+		store.push(slot);
+		sequence.push(IRNode.commaExpression(store));
+		return IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
+	}
+
+	public IRNode releaseSlot(IRNode storage, Node typeExpr) {
 		Node resolved = self.cTypes.resolveBodyType(typeExpr, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
-		IRNode storage = IRNode.fieldAccess(IRNode.variable("self"), field, true);
 		if (self.managedValues.isArc(resolved)) {
 			Vector<IRNode> statements = [];
 			statements.push(IRNode.expressionStatement(self.lifetime.replaceEdge(storage, IRNode.literal("NULL"), typeExpr, IRNode.variable("self"), false)));
@@ -681,6 +1024,24 @@ class ManagedTypeLowerer {
 		statements.push(IRNode.expressionStatement(self.lifetime.releaseEdge(IRNode.variable(oldName), typeExpr, IRNode.literal("NULL"))));
 		return IRNode.block(statements);
 	}
+
+	public bool releaseTupleLeaves(IRNode baseStorage, Node tupleType, Vector<IRNode> output) {
+		Vector<TupleLeaf> scalarLeaves = [];
+		Vector<TupleLeaf> managedLeaves = [];
+		self.collectTupleLeaves(tupleType, scalarLeaves, managedLeaves);
+		bool anyArc = false;
+		int index = 0;
+		while (index < managedLeaves.length) {
+			TupleLeaf leaf = managedLeaves.get(index);
+			Node resolvedLeaf = self.cTypes.resolveBodyType(leaf.typeExpr, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+			output.push(self.releaseSlot(self.tupleSlot(baseStorage, leaf.path), leaf.typeExpr));
+			if (self.managedValues.isArc(resolvedLeaf)) { anyArc = true; }
+			index = index + 1;
+		}
+		return anyArc;
+	}
+
+	public IRNode releaseField(string field, Node typeExpr) { return self.releaseSlot(IRNode.fieldAccess(IRNode.variable("self"), field, true), typeExpr); }
 
 	public string descriptorSymbol(string emittedName) { return "__btrc_" + emittedName + "_arc_type"; }
 

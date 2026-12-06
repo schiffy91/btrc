@@ -206,13 +206,19 @@ class ExpressionTypeResolver {
         * initializer now that the function/class tables are populated, so self.analyzed bare
         * reference to such self.analyzed global still resolves (mirrors the global-scope type
         * the analyzer records for an inferred top-level var). */
+		Map<string, Node> globals = {};
+		for name in self.analyzed.globalVarTypes.keys() {
+			globals.put(name, self.analyzed.globalVarTypes.get(name));
+		}
 		int gv = 0;
 		while (gv < program.declarations().length) {
 			Node d = program.declarations().get(gv);
 			if (d.kind == NK_VAR_DECL_STMT && d.type == null && d.initializer != null) {
-				Map<string, Node> empty = {};
-				Node? gt = self.inferSpecializationType(d.initializer, self.analyzed, self.operators, empty);
-				if (gt != null) { self.analyzed.globalVarTypes.put(d.name, gt); }
+				Node? gt = self.inferSpecializationType(d.initializer, self.analyzed, self.operators, globals);
+				if (gt != null) {
+					self.analyzed.globalVarTypes.put(d.name, gt);
+					globals.put(d.name, gt);
+				}
 			}
 			gv = gv + 1;
 		}
@@ -228,6 +234,50 @@ class ExpressionTypeResolver {
 		bool sourceReference = analyzed.isClass(source.base) || analyzed.isInterface(source.base);
 		bool targetReference = analyzed.isClass(target.base) || analyzed.isInterface(target.base);
 		return sourceReference && targetReference && analyzed.isSubclass(source.base, target.base);
+	}
+
+	private bool emptyContextualLiteralNode(Node? node) {
+		if (node == null) { return false; }
+		if (node.kind == NK_BRACE_INITIALIZER || node.kind == NK_LIST_LITERAL) { return node.elements().length == 0; }
+		return node.kind == NK_MAP_LITERAL && node.entries().length == 0;
+	}
+
+	private bool nonBoolNumericScalar(Node? typeExpr, Analyzed a) {
+		Node? canonical = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, a.typedefTable);
+		return canonical != null && canonical.base != "bool" && NumericSemantics.isType(canonical, a);
+	}
+
+	private Node? inferredLiteralPartType(Vector<Node> parts, Analyzed a, OperatorSemantics operators, Map<string, Node> varTypes) {
+		Node? inferred = null;
+		int start = 0;
+		int index = 0;
+		while (index < parts.length) {
+			Node part = parts.get(index);
+			if (!self.emptyContextualLiteralNode(part)) {
+				inferred = self.inferSpecializationType(part, a, operators, varTypes);
+				start = index + 1;
+				break;
+			}
+			index = index + 1;
+		}
+		if (inferred == null || !self.nonBoolNumericScalar(inferred, a)) { return inferred; }
+		index = start;
+		while (index < parts.length) {
+			Node part = parts.get(index);
+			index = index + 1;
+			if (self.emptyContextualLiteralNode(part)) { continue; }
+			Node? actual = self.inferSpecializationType(part, a, operators, varTypes);
+			if (actual == null) { continue; }
+			if (!self.nonBoolNumericScalar(actual, a)) { break; }
+			Node? canInferred = SemanticTypeSystem.resolveOuterTypedefType(inferred, a.typedefTable);
+			Node? canActual = SemanticTypeSystem.resolveOuterTypedefType(actual, a.typedefTable);
+			if (canInferred == null || canActual == null) { break; }
+			if (canInferred.base == canActual.base) { continue; }
+			Node? widened = NumericSemantics.resultType(canInferred, canActual, a);
+			if (widened == null) { break; }
+			inferred = widened;
+		}
+		return inferred;
 	}
 
 	private bool boolScalar(Node? typeExpr, Analyzed analyzed) {
@@ -793,7 +843,7 @@ class ExpressionTypeResolver {
 		}
 		if (node.kind == NK_LIST_LITERAL) {
 			if (node.elements().length > 0) {
-				Node? et = self.inferSpecializationType(node.elements().get(0), a, operators, varTypes);
+				Node? et = self.inferredLiteralPartType(node.elements(), a, operators, varTypes);
 				if (et != null) {
 					Vector<Node> ga = [];
 					ga.push(self.collectionLiteralArgument(et, a));
@@ -803,12 +853,18 @@ class ExpressionTypeResolver {
 			return null;
 		}
 		if (node.kind == NK_MAP_LITERAL) {
-			/* Mirrors the reference compiler: the first entry's key and value
-			 * types name the literal's Map specialization. */
+			/* Mirrors the reference compiler: the first non-empty entry's key
+			 * and value types (widened across numeric entries) name the
+			 * literal's Map specialization. */
 			if (node.entries().length > 0) {
-				Node first = node.entries().get(0);
-				Node? kt = self.inferSpecializationType(first.key, a, operators, varTypes);
-				Node? vt = self.inferSpecializationType(first.valueNode, a, operators, varTypes);
+				Vector<Node> keys = [];
+				Vector<Node> values = [];
+				for entry in node.entries() {
+					keys.push(entry.key);
+					values.push(entry.valueNode);
+				}
+				Node? kt = self.inferredLiteralPartType(keys, a, operators, varTypes);
+				Node? vt = self.inferredLiteralPartType(values, a, operators, varTypes);
 				if (kt != null && vt != null) {
 					Vector<Node> ga = [];
 					ga.push(self.collectionLiteralArgument(kt, a));

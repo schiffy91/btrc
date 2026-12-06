@@ -604,6 +604,12 @@ class CollectionLowerer:
 
     def slot_visit_stmts(self, type_expr: TypeExpr, slot: IRExpr) -> list:
         """Visit one typed managed slot as a first-class graph edge."""
+        canonical = self._types.canonical_type(type_expr) or type_expr
+        if canonical.pointer_depth == 0 and not canonical.is_array and canonical.base == "Tuple":
+            stmts: list = []
+            for index, argument in enumerate(canonical.generic_args or ()):
+                stmts.extend(self.slot_visit_stmts(argument, IRFieldAccess(obj=slot, field=f"_{index}", arrow=False)))
+            return stmts
         action = self._cycles.visit_action(type_expr, set())
         if action is None:
             return []

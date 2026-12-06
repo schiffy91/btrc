@@ -11,6 +11,7 @@ from src.compiler.python.ir.nodes import (
     IRBlock,
     IRCall,
     IRCast,
+    IRExpr,
     IRExprStmt,
     IRFieldAccess,
     IRFor,
@@ -265,6 +266,7 @@ class FunctionLowerer:
                 plan.node,
                 function_name=plan.function_name,
                 capture_abis=plan.capture_abis,
+                captured_array_names=plan.captured_array_names,
             )
         while self._session.pending_thread_spawns:
             plan = self._session.pending_thread_spawns.pop(0)
@@ -446,6 +448,7 @@ class FunctionLowerer:
         *,
         function_name: str | None = None,
         capture_abis: tuple[tuple[object, CallableReturnABI], ...] = (),
+        captured_array_names: frozenset[str] = frozenset(),
     ) -> IRFunctionRef:
         """Lower a lambda expression to a static function + capture struct.
 
@@ -460,18 +463,26 @@ class FunctionLowerer:
             lambda_id = int(function_name.rsplit("_", 1)[-1])
         env_name = f"__btrc_lambda_{lambda_id}_env"
         has_captures = bool(node.captures)
+        captured_array_lengths: list[tuple[str, IRExpr]] = []
         if has_captures:
             cap_fields = []
             for cap in node.captures:
                 c_type = self._types.render(cap.type) if cap.type else "int"
+                field_name = provenance.source_binding_c_name(cap.name)
                 cap_fields.append(
                     IRStructField(
                         c_type=CType(text=c_type),
-                        name=provenance.source_binding_c_name(cap.name),
+                        name=field_name,
                         is_volatile=self._types.volatile_qualifies_object(cap.type),
                         effective_is_volatile=self._types.effective_outer_volatile(cap.type),
                     )
                 )
+                if cap.name in captured_array_names:
+                    len_field = f"__btrc_cap_len_{field_name}"
+                    cap_fields.append(IRStructField(c_type=CType(text="size_t"), name=len_field))
+                    captured_array_lengths.append(
+                        (cap.name, IRFieldAccess(obj=IRVar(name="__env"), field=len_field, arrow=True))
+                    )
             self._session.module.struct_defs.append(IRStructDef(name=env_name, fields=cap_fields))
         params = []
         for p in node.params:
@@ -514,10 +525,12 @@ class FunctionLowerer:
                     local_bindings=local_bindings,
                     callable_bindings=node.params,
                     callable_abis=capture_abis,
+                    captured_array_lengths=captured_array_lengths,
                 )
                 body_stmts.extend(block.stmts)
             elif isinstance(node.body, LambdaExprBody) and node.body.expression:
                 self._ownership.push_local_ownership_scope()
+                self._statements.push_captured_array_scope(captured_array_lengths)
                 enclosing_callables = provenance.begin_scope()
                 try:
                     for name in local_bindings:
@@ -541,6 +554,7 @@ class FunctionLowerer:
                     )
                 finally:
                     provenance.finish_scope(enclosing_callables)
+                    self._statements.pop_captured_array_scope()
                     self._ownership.pop_local_ownership_scope()
         self._session.module.function_defs.append(
             IRFunctionDef(

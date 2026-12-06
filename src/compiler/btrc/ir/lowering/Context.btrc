@@ -92,6 +92,7 @@ class LoweringContext {
 	}
 	public Map<string, bool> borrowedLocalBindings;
 	public Map<string, string> sourceLexicalBindings;
+	public Map<string, IRNode> arrayCapacities;
 	public int tryDepth;
 	public int tryCatchDepth;
 	public string currentClass;
@@ -149,6 +150,7 @@ class LoweringContext {
 		self.packAlignments = {};
 		self.borrowedLocalBindings = {};
 		self.sourceLexicalBindings = {};
+		self.arrayCapacities = {};
 		self.tryDepth = 0;
 		self.tryCatchDepth = 0;
 		self.currentClass = "";
@@ -359,6 +361,17 @@ class LoweringContext {
 			index = index + 2;
 		}
 		self.ownershipEpoch = self.ownershipEpoch + 1;
+	}
+
+	public Map<string, IRNode> snapshotArrayCapacities() {
+		Map<string, IRNode> snapshot = {};
+		for name in self.arrayCapacities.keys() { snapshot.put(name, self.arrayCapacities.get(name)); }
+		return snapshot;
+	}
+
+	public void restoreArrayCapacities(Map<string, IRNode> snapshot) {
+		self.arrayCapacities = {};
+		for name in snapshot.keys() { self.arrayCapacities.put(name, snapshot.get(name)); }
 	}
 
 	public Vector<string> snapshotBorrowedBindings() {

@@ -88,6 +88,9 @@ class StoragePlan:
     storage_field: str | None = None
     getter: str | None = None
     setter: str | None = None
+    owner_expr: object | None = None
+    index_expr: object | None = None
+    tuple_path: tuple[str, ...] = ()
 
 
 class StorageKind(Enum):
@@ -97,6 +100,7 @@ class StorageKind(Enum):
     OWNED_SLOT = auto()
     STATIC_FIELD = auto()
     INSTANCE_FIELD = auto()
+    INSTANCE_TUPLE = auto()
     PROPERTY = auto()
     INDEXED = auto()
 
@@ -179,6 +183,9 @@ class StorageLowerer:
         storage_field = None
         getter = None
         setter = None
+        owner_expr = None
+        index_expr = None
+        tuple_path: tuple[str, ...] = ()
         kind = StorageKind.DIRECT
 
         if isinstance(target, FieldAccessExpr) and not target.optional:
@@ -246,16 +253,29 @@ class StorageLowerer:
             kind = StorageKind.OWNED_SLOT
         elif kind is StorageKind.STATIC_FIELD:
             managed_value_type = target_type if self._values.is_managed(target_type) else None
-        elif kind is StorageKind.INSTANCE_FIELD or (
-            isinstance(target, IndexExpr)
-            and kind is StorageKind.DIRECT
-            and isinstance(target.obj, FieldAccessExpr)
-            and receiver_type is not None
-            and receiver_type.is_array
-            and receiver_type.array_size is not None
-            and self._values.is_managed(target_type)
-        ):
+        elif kind is StorageKind.INSTANCE_FIELD:
             managed_value_type = target_type
+        elif kind is StorageKind.DIRECT and (operator == "=" or value is None):
+            class_owned = self._resolve_class_owned_storage(target)
+            if class_owned is not None:
+                c_owner, c_owner_type, c_field, c_index, c_index_type, c_tuple_path = class_owned
+                if self._values.is_managed(target_type):
+                    kind = StorageKind.INSTANCE_FIELD
+                    receiver_type = c_owner_type
+                    storage_field = c_field
+                    owner_expr = c_owner
+                    index_expr = c_index
+                    index_type = c_index_type
+                    tuple_path = c_tuple_path
+                    managed_value_type = target_type
+                elif operator == "=" and self._values.tuple_has_managed_leaves(target_type):
+                    kind = StorageKind.INSTANCE_TUPLE
+                    receiver_type = c_owner_type
+                    storage_field = c_field
+                    owner_expr = c_owner
+                    index_expr = c_index
+                    index_type = c_index_type
+                    tuple_path = c_tuple_path
         return StoragePlan(
             target=target,
             value=value,
@@ -269,7 +289,71 @@ class StorageLowerer:
             storage_field=storage_field,
             getter=getter,
             setter=setter,
+            owner_expr=owner_expr,
+            index_expr=index_expr,
+            tuple_path=tuple_path,
         )
+
+    def _resolve_class_owned_storage(
+        self, target
+    ) -> tuple[object, TypeExpr, str, object | None, TypeExpr | None, tuple[str, ...]] | None:
+        """Resolve a class-owned field, fixed-array element, or nested tuple leaf."""
+        path: list[str] = []
+        current = target
+        while isinstance(current, FieldAccessExpr) and not current.optional:
+            obj_type = self._types.resolve_active_type(self._types.canonical_type(self._session.type_of(current.obj)))
+            if self._values.is_value_tuple(obj_type):
+                path.append(current.field)
+                current = current.obj
+                continue
+            break
+        tuple_path = tuple(reversed(path))
+        if isinstance(current, FieldAccessExpr) and not current.optional:
+            if self._static_field_symbol(current) is not None:
+                return None
+            owner_type = self._types.resolve_active_type(self._types.canonical_type(self._session.type_of(current.obj)))
+            if owner_type is None or not self._values.is_class(owner_type):
+                return None
+            class_info = self._analyzed.class_table.get(owner_type.base)
+            if class_info is None:
+                return None
+            property_decl = class_info.properties.get(current.field)
+            backing_property = bool(
+                property_decl is not None
+                and isinstance(current.obj, SelfExpr)
+                and self._session.current_property_backing == current.field
+                and StorageModel.property_needs_backing(property_decl)
+            )
+            if property_decl is not None and not backing_property:
+                return None
+            field_decl = class_info.fields.get(current.field)
+            if not backing_property and (field_decl is None or field_decl.access == "class"):
+                return None
+            storage_field = f"_prop_{current.field}" if backing_property else current.field
+            return (current.obj, owner_type, storage_field, None, None, tuple_path)
+        if (
+            isinstance(current, IndexExpr)
+            and isinstance(current.obj, FieldAccessExpr)
+            and not current.obj.optional
+            and self._static_field_symbol(current.obj) is None
+        ):
+            array_type = self._types.resolve_active_type(self._types.canonical_type(self._session.type_of(current.obj)))
+            if array_type is None or not array_type.is_array or array_type.array_size is None:
+                return None
+            owner_type = self._types.resolve_active_type(
+                self._types.canonical_type(self._session.type_of(current.obj.obj))
+            )
+            if owner_type is None or not self._values.is_class(owner_type):
+                return None
+            class_info = self._analyzed.class_table.get(owner_type.base)
+            if class_info is None:
+                return None
+            field_decl = class_info.fields.get(current.obj.field)
+            if field_decl is None or field_decl.access == "class":
+                return None
+            index_type = self._types.resolve_active_type(self._session.type_of(current.index))
+            return (current.obj.obj, owner_type, current.obj.field, current.index, index_type, tuple_path)
+        return None
 
     def resolved_indexed_type(self, declared, receiver_type, class_info) -> TypeExpr | None:
         """Resolve one indexed method's declared type against its receiver."""
@@ -293,7 +377,8 @@ class StorageLowerer:
 
     def target_requires_receiver(self, plan: StoragePlan) -> bool:
         return bool(
-            plan.kind in {StorageKind.INSTANCE_FIELD, StorageKind.PROPERTY, StorageKind.INDEXED}
+            plan.kind
+            in {StorageKind.INSTANCE_FIELD, StorageKind.INSTANCE_TUPLE, StorageKind.PROPERTY, StorageKind.INDEXED}
             or isinstance(plan.target, IndexExpr)
         )
 
@@ -330,7 +415,8 @@ class StorageLowerer:
         if ownership_operation and plan.kind is StorageKind.INSTANCE_FIELD:
             if lowered_receiver is None or plan.receiver_type is None:
                 raise ValueError("owned field storage requires a typed lowered receiver")
-            if isinstance(plan.target.obj, SelfExpr):
+            owner_source = plan.owner_expr if plan.owner_expr is not None else plan.target.obj
+            if isinstance(owner_source, SelfExpr):
                 receiver = lowered_receiver
             else:
                 receiver_decl = self._temporary(plan.receiver_type, "__btrc_release_owner")
@@ -377,7 +463,7 @@ class StorageLowerer:
                 )
                 setup.append(IRBinOp(left=receiver, op="=", right=lowered_receiver))
 
-        if isinstance(plan.target, IndexExpr):
+        if plan.index_expr is not None or isinstance(plan.target, IndexExpr):
             if lowered_index is None:
                 raise ValueError("indexed storage requires a lowered index")
             if plan.index_type is None:
@@ -391,15 +477,25 @@ class StorageLowerer:
                 declarations.append(index_decl)
                 index = IRVar(name=index_decl.name)
                 setup.append(IRBinOp(left=index, op="=", right=lowered_index))
-            if plan.kind is StorageKind.DIRECT and self._types.gpu_values.value_type(plan.receiver_type):
+            if plan.kind in {StorageKind.INSTANCE_FIELD, StorageKind.INSTANCE_TUPLE}:
+                assert receiver is not None and plan.storage_field is not None
+                base_slot: IRExpr = IRIndex(
+                    obj=IRFieldAccess(obj=receiver, field=plan.storage_field, arrow=True),
+                    index=index,
+                )
+                target = self._tuple_slot(base_slot, plan.tuple_path)
+            elif plan.kind is StorageKind.DIRECT and self._types.gpu_values.value_type(plan.receiver_type):
                 assert receiver is not None
                 target = self._types.gpu_values.component_storage(receiver, index, plan.receiver_type)
             elif plan.kind is StorageKind.DIRECT:
                 assert receiver is not None
                 target = self.materialize_index_target(receiver, index, plan.receiver_type)
-        elif plan.kind is StorageKind.INSTANCE_FIELD:
+        elif plan.kind in {StorageKind.INSTANCE_FIELD, StorageKind.INSTANCE_TUPLE}:
             assert receiver is not None and plan.storage_field is not None
-            target = IRFieldAccess(obj=receiver, field=plan.storage_field, arrow=True)
+            target = self._tuple_slot(
+                IRFieldAccess(obj=receiver, field=plan.storage_field, arrow=True),
+                plan.tuple_path,
+            )
 
         if (
             plan.kind
@@ -408,6 +504,7 @@ class StorageLowerer:
                 StorageKind.OWNED_SLOT,
                 StorageKind.STATIC_FIELD,
                 StorageKind.INSTANCE_FIELD,
+                StorageKind.INSTANCE_TUPLE,
             }
             and target is None
         ):
@@ -454,12 +551,87 @@ class StorageLowerer:
                     lowered_value,
                     value_owned=value_owned,
                 )
+        elif plan.kind is StorageKind.INSTANCE_TUPLE:
+            stored = self._materialize_instance_tuple_store(target, lowered_value)
         elif plan.kind in {StorageKind.PROPERTY, StorageKind.INDEXED}:
             stored = self._materialize_virtual_store(target, lowered_value, value_owned=value_owned)
         else:
             assert target.target is not None
             stored = IRBinOp(left=target.target, op="=", right=lowered_value)
         return self._wrap_target(target, [stored])
+
+    @staticmethod
+    def _tuple_slot(base: IRExpr, path: tuple[str, ...]) -> IRExpr:
+        slot = base
+        for member in path:
+            slot = IRFieldAccess(obj=slot, field=member, arrow=False)
+        return slot
+
+    def _materialize_instance_tuple_store(
+        self,
+        target: MaterializedStorageTarget,
+        lowered_value: IRExpr,
+    ) -> IRExpr:
+        """Retain all managed tuple leaves before committing them into class storage."""
+        assert target.target is not None and target.receiver is not None and target.plan.target_type is not None
+        tuple_type = target.plan.target_type
+        scalar_leaves, managed_leaves = self._values.tuple_leaves(tuple_type)
+        tuple_decl = self._temporary(tuple_type, "__btrc_tuple_value")
+        target.declarations.append(tuple_decl)
+        tuple_var = IRVar(name=tuple_decl.name)
+        sequence: list[IRExpr] = [IRBinOp(left=tuple_var, op="=", right=lowered_value)]
+        staged_values: list[tuple[tuple[str, ...], TypeExpr, IRVar]] = []
+        for path, leaf_type in managed_leaves:
+            value_decl = self._temporary(leaf_type, "__btrc_store_value", managed=True)
+            target.declarations.append(value_decl)
+            value_var = IRVar(name=value_decl.name)
+            sequence.append(IRBinOp(left=value_var, op="=", right=self._tuple_slot(tuple_var, path)))
+            sequence.append(self._lifetime.retain_value(value_var, leaf_type))
+            if not self._values.is_string(leaf_type):
+                self._lifetime.declare_managed_slot(value_decl, leaf_type)
+            staged_values.append((path, leaf_type, value_var))
+        for path, _leaf_type in scalar_leaves:
+            sequence.append(
+                IRBinOp(
+                    left=self._tuple_slot(target.target, path),
+                    op="=",
+                    right=self._tuple_slot(tuple_var, path),
+                )
+            )
+        for path, leaf_type, value_var in staged_values:
+            leaf_slot = self._tuple_slot(target.target, path)
+            if self._values.is_arc(leaf_type):
+                sequence.append(
+                    self._lifetime.replace_edge_value(
+                        leaf_slot,
+                        value_var,
+                        leaf_type,
+                        target.receiver,
+                        adopt=False,
+                    )
+                )
+                sequence.extend(
+                    self._lifetime.release_and_clear(
+                        value_var,
+                        leaf_type,
+                        target.declarations,
+                        self._types.render(leaf_type),
+                    )
+                )
+            else:
+                old_decl = self._temporary(leaf_type, "__btrc_slot_old", managed=True)
+                target.declarations.append(old_decl)
+                old_var = IRVar(name=old_decl.name)
+                sequence.extend(
+                    [
+                        IRBinOp(left=old_var, op="=", right=leaf_slot),
+                        IRBinOp(left=leaf_slot, op="=", right=value_var),
+                        IRBinOp(left=value_var, op="=", right=IRLiteral(text="NULL")),
+                        self._lifetime.release_value(old_var, leaf_type),
+                    ]
+                )
+        sequence.append(target.target)
+        return IRCommaExpr(expressions=sequence)
 
     def _materialize_arc_field_store(
         self,
@@ -998,6 +1170,14 @@ class StorageLowerer:
                     value=IRVar(name=binding_name),
                 )
             )
+            array_length = self.captured_array_length(capture.name, capture.type, binding_name)
+            if array_length is not None:
+                result.append(
+                    IRAssign(
+                        target=IRFieldAccess(obj=environment, field=f"__btrc_cap_len_{field_name}", arrow=False),
+                        value=array_length,
+                    )
+                )
         return result
 
     def validate_declaration_initializer(self, plan: VariableDeclarationPlan) -> None:
@@ -1121,6 +1301,23 @@ class StorageLowerer:
             if name in scope:
                 binding = scope[name]
                 return binding.logical_length if isinstance(binding, CArrayBinding) else None
+        return None
+
+    def captured_array_length(self, name: str, type_expr: TypeExpr | None, c_name: str) -> IRExpr | None:
+        """Return the captured element count for an array with provable capacity."""
+        canonical = self._types.canonical_type(type_expr)
+        if canonical is None or not canonical.is_array:
+            return None
+        logical = self.local_gpu_array_length(name)
+        if logical is not None:
+            return logical
+        if self.local_c_array_status(name) is True:
+            array = IRVar(name=c_name)
+            return IRBinOp(
+                left=IRSizeof(operand=array),
+                op="/",
+                right=IRSizeof(operand=IRIndex(obj=array, index=IRLiteral(text="0"))),
+            )
         return None
 
     def consume_addressable_handle(self, obj, *, handle_c_type: str, prefix: str):

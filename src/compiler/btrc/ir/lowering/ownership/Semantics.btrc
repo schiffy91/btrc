@@ -377,18 +377,26 @@ class OwnershipSemantics {
 		if (target == null || (target.kind != NK_FIELD_ACCESS_EXPR && target.kind != NK_INDEX_EXPR)) {
 			return result;
 		}
-		Node receiver = target.obj;
-		bool receiverOwned = self.unconsumedOwnedResult(receiver, environment, callableFlow);
-		/* Unary updates have no RHS. Only a later index expression can
+		self.collectAssignmentTargetOperands(target, environment, self.context.currentPropertyBacking, result, false, callableFlow);
+		/* Unary updates have no RHS. Only a later operand with effects can
 		 * invalidate a borrowed receiver, as Python's source-order pins decide. */
-		bool receiverPinned = target.kind == NK_INDEX_EXPR && self.operandPlanner.hasEffect(target.index, environment) && !receiverOwned && self.isManaged(self.expressionType(receiver, environment), environment) && receiver.kind != NK_SELF_EXPR && receiver.kind != NK_SUPER_EXPR && !StringConstant.isNode(receiver) && receiver.kind != NK_NULL_LITERAL && !self.context.hasExpressionOverride(receiver);
-		result.expressions.push(receiver);
-		result.owned.push(receiverOwned);
-		result.retained.push(receiverPinned);
-		if (target.kind == NK_INDEX_EXPR) {
-			result.expressions.push(target.index);
-			result.owned.push(self.unconsumedOwnedResult(target.index, environment, callableFlow));
-			result.retained.push(false);
+		int index = 0;
+		while (index < result.expressions.length) {
+			if (result.retained.get(index)) {
+				bool hasLaterEffect = false;
+				int later = index + 1;
+				while (later < result.expressions.length) {
+					if (self.operandPlanner.hasEffect(result.expressions.get(later), environment)) {
+						hasLaterEffect = true;
+						break;
+					}
+					later = later + 1;
+				}
+				Node operand = result.expressions.get(index);
+				bool canPin = hasLaterEffect && !result.owned.get(index) && operand.kind != NK_SELF_EXPR && operand.kind != NK_SUPER_EXPR && !StringConstant.isNode(operand) && operand.kind != NK_NULL_LITERAL && !self.context.hasExpressionOverride(operand);
+				result.retained.set(index, canPin);
+			}
+			index = index + 1;
 		}
 		return result;
 	}
@@ -437,12 +445,15 @@ class OwnershipSemantics {
 			Node? concreteObjectType = objectType == null ? null : self.resolveType(objectType, environment);
 			bool directAggregate = object.kind == NK_IDENTIFIER && concreteObjectType != null && concreteObjectType.pointerDepth == 0 && !concreteObjectType.isArray && !self.managedValues.isManaged(concreteObjectType) && !objectOwned;
 			if (concreteObjectType != null && concreteObjectType.isArray) {
-				/* An element's array is fixed storage, as Python's _receiver_operands
-				 * keeps it: one unretained operand, never a path to its owner. */
-				result.expressions.push(object);
-				result.owned.push(false);
-				result.retained.push(false);
-				break;
+				if (object.kind == NK_IDENTIFIER) {
+					result.expressions.push(object);
+					result.owned.push(false);
+					result.retained.push(false);
+					break;
+				}
+				currentTarget = object;
+				isReceiverValue = true;
+				continue;
 			} else if (objectOwned || objectManaged) {
 				result.expressions.push(object);
 				result.owned.push(objectOwned);

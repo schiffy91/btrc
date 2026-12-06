@@ -1451,6 +1451,84 @@ class CallAnalyzer:
             cls.name,
         )
 
+    def _ternary_has_collection_literal(self, expression, collection: str) -> bool:
+        if isinstance(expression, ListLiteral):
+            return collection == "Vector"
+        if isinstance(expression, MapLiteral):
+            return collection == "Map"
+        if isinstance(expression, BraceInitializer):
+            return not expression.elements and collection in {"Vector", "Map"}
+        if isinstance(expression, TernaryExpr):
+            return self._ternary_has_collection_literal(
+                expression.true_expr, collection
+            ) or self._ternary_has_collection_literal(expression.false_expr, collection)
+        return False
+
+    def pre_contextualize_call_arguments(self, expr, contextualize) -> None:
+        """Propagate parameter collection types into ternary/literal arguments before analysis."""
+        if not any(isinstance(arg, (TernaryExpr, ListLiteral, MapLiteral)) for arg in expr.args):
+            return
+        callee = expr.callee
+        params = None
+        expected_list = None
+        substitutions: dict[str, TypeExpr] = {}
+        if isinstance(callee, Identifier):
+            symbol = self.session.scope.lookup(callee.name)
+            if symbol is not None and symbol.kind != "function":
+                signature = self.types.callable_signature(symbol.type)
+                if signature is not None:
+                    expected_list = signature[1:]
+            elif callee.name in self.index.function_table:
+                params = self.index.function_table[callee.name].params
+            else:
+                constructor = self._constructor_target(expr)
+                if constructor is not None:
+                    cls, instance = constructor
+                    if cls.constructor is not None:
+                        params = cls.constructor.params
+                        if cls.generic_params and len(instance.generic_args) == len(cls.generic_params):
+                            substitutions = dict(zip(cls.generic_params, instance.generic_args))
+        elif isinstance(callee, FieldAccessExpr):
+            obj_type = self.types.canonical_type(self.type_of(callee.obj))
+            if obj_type is not None and not obj_type.is_array and obj_type.base in self.index.class_table:
+                cls = self.index.class_table[obj_type.base]
+                method = cls.methods.get(callee.field)
+                if method is not None:
+                    params = method.params
+                    if cls.generic_params and len(obj_type.generic_args) == len(cls.generic_params):
+                        substitutions = dict(zip(cls.generic_params, obj_type.generic_args))
+            elif obj_type is not None and not obj_type.is_array and obj_type.base in self.index.interface_table:
+                iface = self.index.interface_table[obj_type.base]
+                method = iface.methods.get(callee.field)
+                if method is not None:
+                    params = method.params
+            elif (
+                isinstance(callee.obj, Identifier)
+                and self.session.scope.lookup(callee.obj.name) is None
+                and callee.obj.name in self.index.class_table
+            ):
+                method = self.index.class_table[callee.obj.name].methods.get(callee.field)
+                if method is not None:
+                    params = method.params
+        elif isinstance(callee, LambdaExpr):
+            params = callee.params
+        if expected_list is not None:
+            for expected, argument in zip(expected_list, expr.args):
+                expected = self.aggregates.array_parameter_value_type(expected)
+                contextualize(argument, expected)
+            return
+        if params is None:
+            return
+        names = self._arg_names(expr.args, expr.arg_names)
+        for param_index, arg_index in self._bound_arguments(params, names):
+            if arg_index >= len(expr.args):
+                continue
+            expected = params[param_index].type
+            if substitutions:
+                expected = self.types.substitute_type(expected, substitutions)
+            expected = self.aggregates.array_parameter_value_type(expected)
+            contextualize(expr.args[arg_index], expected)
+
     def _contextualize_collection_argument(self, expected, argument, subject, line, col) -> bool:
         """Give a list or map literal argument the collection its parameter names.
 
@@ -1458,14 +1536,20 @@ class CallAnalyzer:
         element is checked against the parameter's element types, and the
         literal lowers as the parameter's collection.
         """
+        canonical = self.types.canonical_type(expected)
+        if canonical is None or canonical.is_array or not canonical.generic_args:
+            return False
         if isinstance(argument, ListLiteral) and argument.elements:
             collection = "Vector"
         elif isinstance(argument, MapLiteral) and argument.entries:
             collection = "Map"
+        elif isinstance(argument, TernaryExpr) and canonical.base in {"Vector", "Map"}:
+            if not self._ternary_has_collection_literal(argument, canonical.base):
+                return False
+            collection = canonical.base
         else:
             return False
-        canonical = self.types.canonical_type(expected)
-        if canonical is None or canonical.is_array or canonical.base != collection or not canonical.generic_args:
+        if canonical.base != collection:
             return False
         # An unresolved element is the cause of any mismatch it makes, so it is
         # reported instead, first, as the self-hosted validator does.
@@ -1486,6 +1570,10 @@ class CallAnalyzer:
         """
         canonical = self.types.canonical_type(expected)
         if canonical is None:
+            return
+        if isinstance(expression, TernaryExpr):
+            self._mark_contextual_literals(expected, expression.true_expr)
+            self._mark_contextual_literals(expected, expression.false_expr)
             return
         if isinstance(expression, MapLiteral):
             if canonical.base != "Map" or len(canonical.generic_args) != 2:
@@ -1829,24 +1917,28 @@ class CallAnalyzer:
             HOSTED_ABI.return_deallocator(name, alias_argument_is_null=alias_is_null),
         )
 
-    def validate_managed_string_source(self, expected, value, subject, line=0, col=0) -> None:
+    def managed_string_source_error(self, expected, value, subject) -> str | None:
         target = self.types.canonical_type(expected)
         actual = self.types.canonical_type(self.type_of(value))
         if self.types.requires_string_conversion(target, actual):
             self.generics.record_class_method_use(actual, "toString")
         if not self._managed_string_target(target) or not self._raw_c_string(actual):
-            return
+            return None
         contract = self._direct_hosted_return_contract(value)
         if contract is not None and (
             contract[0] in {RETURN_ALIAS, RETURN_INDEPENDENT}
             or (contract[0] == RETURN_FRESH and contract[1] == DEALLOC_FREE)
         ):
-            return
-        self.session.error(
-            f"{subject} cannot implicitly convert raw 'char*' storage to managed 'string' because its ownership is not proven; transfer fresh storage with __btrc_string_adopt() or make an explicit copy",
-            getattr(value, "line", line),
-            getattr(value, "col", col),
+            return None
+        return (
+            f"{subject} cannot implicitly convert raw 'char*' storage to managed 'string' because its ownership "
+            "is not proven; transfer fresh storage with __btrc_string_adopt() or make an explicit copy"
         )
+
+    def validate_managed_string_source(self, expected, value, subject, line=0, col=0) -> None:
+        message = self.managed_string_source_error(expected, value, subject)
+        if message is not None:
+            self.session.error(message, getattr(value, "line", line), getattr(value, "col", col))
 
     @staticmethod
     def _managed_string_target(type_expr) -> bool:

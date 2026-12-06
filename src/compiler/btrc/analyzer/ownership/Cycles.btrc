@@ -3,6 +3,7 @@
 
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
+import ../../syntax/Types.btrc;
 import ../Declarations.btrc;
 import ../Models.btrc;
 import ../Types.btrc;
@@ -75,6 +76,43 @@ class CycleSemantics {
 		output.push(resolved);
 	}
 
+	private void appendFieldRuntimeTypes(Node? typeExpr, Vector<Node> output) {
+		Node? canonical = self.canonical(typeExpr);
+		if (canonical == null) { return; }
+		Node resolved = canonical;
+		if (resolved.isArray && resolved.arraySize != null) {
+			self.appendFieldRuntimeTypes(TypeShape.withoutOuterArray(resolved), output);
+			return;
+		}
+		if (resolved.pointerDepth == 0 && !resolved.isArray && resolved.base == "Tuple") {
+			int index = 0;
+			while (index < resolved.genericArgs().length) {
+				self.appendFieldRuntimeTypes(resolved.genericArgs().get(index), output);
+				index = index + 1;
+			}
+			return;
+		}
+		self.appendRuntimeTypes(resolved, output);
+	}
+
+	public bool fieldTypeHasVisitAction(Node? typeExpr) {
+		Node? canonical = self.canonical(typeExpr);
+		if (canonical == null) { return false; }
+		Node resolved = canonical;
+		if (resolved.isArray && resolved.arraySize != null) {
+			return self.fieldTypeHasVisitAction(TypeShape.withoutOuterArray(resolved));
+		}
+		if (resolved.pointerDepth == 0 && !resolved.isArray && resolved.base == "Tuple") {
+			int index = 0;
+			while (index < resolved.genericArgs().length) {
+				if (self.fieldTypeHasVisitAction(resolved.genericArgs().get(index))) { return true; }
+				index = index + 1;
+			}
+			return false;
+		}
+		return self.isGraphManaged(resolved);
+	}
+
 	public void collectClassFields(string className, Vector<Node> output) {
 		if (!self.analyzed.isClass(className)) { return; }
 		Node declaration = self.analyzed.classTable.get(className);
@@ -142,7 +180,7 @@ class CycleSemantics {
 				Node member = declaration.members().get(memberIndex);
 				if (DeclarationRegistry.instanceStorageName(member) != "") {
 					Node resolved = SemanticTypeSystem.resolveGenericType(member.type, substitutions, self.analyzed);
-					self.appendRuntimeTypes(resolved, output);
+					self.appendFieldRuntimeTypes(resolved, output);
 				}
 				memberIndex = memberIndex + 1;
 			}
@@ -153,7 +191,7 @@ class CycleSemantics {
 			self.collectClassFields(resolvedType.base, fields);
 			int fieldIndex = 0;
 			while (fieldIndex < fields.length) {
-				self.appendRuntimeTypes(fields.get(fieldIndex).type, output);
+				self.appendFieldRuntimeTypes(fields.get(fieldIndex).type, output);
 				fieldIndex = fieldIndex + 1;
 			}
 		}
@@ -219,7 +257,7 @@ class CycleSemantics {
 			Node field = declaration.members().get(member);
 			if (DeclarationRegistry.instanceStorageName(field) != "") {
 				Node resolved = SemanticTypeSystem.resolveGenericType(field.type, substitutions, self.analyzed);
-				if (self.isGraphManaged(resolved)) { return true; }
+				if (self.fieldTypeHasVisitAction(resolved)) { return true; }
 			}
 			member = member + 1;
 		}
@@ -232,7 +270,7 @@ class CycleSemantics {
 		self.collectClassFields(className, fields);
 		int index = 0;
 		while (index < fields.length) {
-			if (self.isGraphManaged(fields.get(index).type)) {
+			if (self.fieldTypeHasVisitAction(fields.get(index).type)) {
 				return true;
 			}
 			index = index + 1;

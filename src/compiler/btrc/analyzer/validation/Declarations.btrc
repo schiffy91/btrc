@@ -911,6 +911,9 @@ class DeclarationValidator {
 		Map<string, bool> previousParameterNames = self.types.cloneFlags(self.state.parameterNames);
 		Map<string, bool> previousBorrowedBindings = self.types.cloneFlags(self.state.borrowedBindings);
 		Map<string, bool> previousLocalBindings = self.types.cloneFlags(self.state.localBindings);
+		Map<string, string> previousActiveBorrows = self.types.cloneActiveBorrows();
+		Map<string, Vector<string>> previousBorrowerTargets = self.types.cloneBorrowerTargets();
+		Map<string, int> previousBindingOrders = self.types.cloneBindingOrders();
 		/* Each callable body starts reachable, knowing no non-null facts. */
 		NullableFlowState previousFlow = self.controlFlow.flow.snapshot();
 		Map<string, string> previousFlowBindings = self.controlFlow.flow.saveBindings();
@@ -976,6 +979,10 @@ class DeclarationValidator {
 		self.state.parameterNames = self.types.cloneFlags(parameterNames);
 		self.state.borrowedBindings = self.types.cloneFlags(parameterNames);
 		self.state.localBindings = self.types.cloneFlags(parameterNames);
+		self.state.activeBorrows = {};
+		self.state.borrowerTargets = {};
+		self.state.bindingOrders = {};
+		self.types.recordParameterOrders(parameterNames);
 		if (classDeclaration == null && callable.name == "main" && callable.params().length == 1) {
 			self.state.borrowedBindings.remove(callable.params().get(0).name);
 		}
@@ -1006,6 +1013,9 @@ class DeclarationValidator {
 		self.state.parameterNames = previousParameterNames;
 		self.state.borrowedBindings = previousBorrowedBindings;
 		self.state.localBindings = previousLocalBindings;
+		self.state.activeBorrows = previousActiveBorrows;
+		self.state.borrowerTargets = previousBorrowerTargets;
+		self.state.bindingOrders = previousBindingOrders;
 		self.controlFlow.flow.restore(previousFlow);
 		self.controlFlow.flow.restoreBindings(previousFlowBindings);
 		self.controlFlow.flow.ownerClass = previousFlowOwner;
@@ -1018,6 +1028,9 @@ class DeclarationValidator {
 		Map<string, bool> previousParameterNames = self.types.cloneFlags(self.state.parameterNames);
 		Map<string, bool> previousBorrowedBindings = self.types.cloneFlags(self.state.borrowedBindings);
 		Map<string, bool> previousLocalBindings = self.types.cloneFlags(self.state.localBindings);
+		Map<string, string> previousActiveBorrows = self.types.cloneActiveBorrows();
+		Map<string, Vector<string>> previousBorrowerTargets = self.types.cloneBorrowerTargets();
+		Map<string, int> previousBindingOrders = self.types.cloneBindingOrders();
 		int variantIndex = 0;
 		while (variantIndex < declaration.variants().length) {
 			Node variant = declaration.variants().get(variantIndex);
@@ -1027,6 +1040,10 @@ class DeclarationValidator {
 			self.state.parameterNames = self.types.cloneFlags(parameterNames);
 			self.state.borrowedBindings = self.types.cloneFlags(parameterNames);
 			self.state.localBindings = self.types.cloneFlags(parameterNames);
+			self.state.activeBorrows = {};
+			self.state.borrowerTargets = {};
+			self.state.bindingOrders = {};
+			self.types.recordParameterOrders(parameterNames);
 			Map<string, Node> vars = self.globalTypes(self.state.analyzed);
 			Map<string, string> previousFlowBindings = self.controlFlow.flow.saveBindings();
 			self.validateParameterDefaults(variant.params(), vars, variant);
@@ -1038,6 +1055,9 @@ class DeclarationValidator {
 		self.state.parameterNames = previousParameterNames;
 		self.state.borrowedBindings = previousBorrowedBindings;
 		self.state.localBindings = previousLocalBindings;
+		self.state.activeBorrows = previousActiveBorrows;
+		self.state.borrowerTargets = previousBorrowerTargets;
+		self.state.bindingOrders = previousBindingOrders;
 	}
 
 	class string structFieldTarget(Node typeExpr, Map<string, Node> declarations, Map<string, Node> registrations) {

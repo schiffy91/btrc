@@ -16,7 +16,7 @@ from src.compiler.python.analyzer.program import (
     LambdaBodyFacts,
     SymbolInfo,
 )
-from src.compiler.python.analyzer.types import NONESCAPING_RICH_ENUM_REASON
+from src.compiler.python.analyzer.types import NONESCAPING_RICH_ENUM_REASON, NONESCAPING_STRUCT_REASON
 from src.compiler.python.frontend.native.models import NativeHeaderSource
 from src.compiler.python.syntax.ast.generated import (
     AssignExpr,
@@ -387,6 +387,9 @@ class StatementAnalyzer:
             operation = "keep"
         else:
             operation = "release"
+        if isinstance(statement, (DeleteStmt, ReleaseStmt)):
+            if self.expressions.reject_borrowed_owner_mutation(expression, operation, statement.line, statement.col):
+                return
         indirect = self.storage.is_virtual_projection(expression)
         if indirect:
             self.session.error(
@@ -452,13 +455,30 @@ class StatementAnalyzer:
             declaration.type.line or declaration.line,
             declaration.type.col or declaration.col,
         )
+        self.types.validate_nonescaping_struct_role(
+            canonical,
+            subject,
+            "object",
+            declaration.type.line or declaration.line,
+            declaration.type.col or declaration.col,
+        )
         rich_enum = self.types.nonescaping_rich_enum(canonical)
-        if rich_enum is None or canonical.pointer_depth != 0 or canonical.is_array:
+        if rich_enum is not None and canonical.pointer_depth == 0 and not canonical.is_array:
+            if is_global or canonical.is_static or canonical.is_extern:
+                message = f"{subject} cannot store nonescaping rich enum '{rich_enum}'; {NONESCAPING_RICH_ENUM_REASON}"
+            elif declaration.initializer is None:
+                message = f"{subject} must initialize its nonescaping rich enum '{rich_enum}' borrow"
+            else:
+                return
+            self.types.report_type_shape_error(message, None, declaration.line, declaration.col)
+            return
+        struct_name = self.types.nonescaping_struct(canonical)
+        if struct_name is None:
             return
         if is_global or canonical.is_static or canonical.is_extern:
-            message = f"{subject} cannot store nonescaping rich enum '{rich_enum}'; {NONESCAPING_RICH_ENUM_REASON}"
+            message = f"{subject} cannot store nonescaping struct '{struct_name}'; {NONESCAPING_STRUCT_REASON}"
         elif declaration.initializer is None:
-            message = f"{subject} must initialize its nonescaping rich enum '{rich_enum}' borrow"
+            message = f"{subject} must initialize its nonescaping struct '{struct_name}' borrow"
         else:
             return
         self.types.report_type_shape_error(message, None, declaration.line, declaration.col)
@@ -1073,7 +1093,7 @@ class StatementAnalyzer:
                     outer_symbols[name] = sym
             scope = scope.parent
         captures: dict[str, TypeExpr] = {}
-        with self.session.lambda_capture_frame(outer_symbols, captures), self.session.scope_frame():
+        with self.session.lambda_capture_frame(outer_symbols, captures), self.session.scope_frame(isolate_borrows=True):
             self._analyze_lambda_body(expr)
         environment_captures = [name for name in captures if outer_symbols[name].captures_environment]
         if environment_captures:
@@ -1103,6 +1123,15 @@ class StatementAnalyzer:
             if self.types.nonescaping_rich_enum(canonical_capture) is not None:
                 self.session.error(
                     f"A lambda cannot capture nonescaping rich enum '{name}'",
+                    expr.line,
+                    expr.col,
+                )
+            if (
+                id(expr) not in self.session.spawned_lambda_ids
+                and self.types.nonescaping_struct(canonical_capture) is not None
+            ):
+                self.session.error(
+                    f"A lambda cannot capture nonescaping struct '{name}'",
                     expr.line,
                     expr.col,
                 )
@@ -1150,6 +1179,7 @@ class StatementAnalyzer:
                     param.name,
                     dataclasses.replace(self._param_symbol(param), kind="lambda_param", owned_storage=False),
                 )
+                self.expressions.clear_shadowed_borrow(param.name, is_param=True)
                 declared_params.add(param.name)
         if expr.return_type:
             expr.return_type = self.types.upgrade_class_type(expr.return_type)
@@ -1174,7 +1204,10 @@ class StatementAnalyzer:
             ):
                 self.session.error("Non-void lambda does not return a value on every path", expr.line, expr.col)
         elif isinstance(expr.body, LambdaExprBody):
-            self.analyze_expression(expr.body.expression)
+            if expr.return_type is not None:
+                self.expressions.contextualize_ternary_literals(expr.body.expression, expr.return_type)
+            with self._inferred_literal_checks():
+                self.analyze_expression(expr.body.expression)
             if expr.return_type is not None:
                 self.storage.validate_volatile_reference_conversion(
                     expr.return_type, expr.body.expression, "Lambda return value", expr.line, expr.col
@@ -1189,6 +1222,9 @@ class StatementAnalyzer:
                 )
             if id(expr) not in self.session.spawned_lambda_ids:
                 self.types.validate_nonescaping_rich_enum_role(
+                    inferred, "Lambda return type", "return", expr.line, expr.col
+                )
+                self.types.validate_nonescaping_struct_role(
                     inferred, "Lambda return type", "return", expr.line, expr.col
                 )
 
@@ -1322,9 +1358,11 @@ class StatementAnalyzer:
                 self.aggregates.reject_thread_value_escape(argument, "passed as range arguments")
             elem_type = TypeExpr(base="int")
         else:
+            iterable_mark = len(self.session.inferred_literal_mismatches)
             self.analyze_expression(stmt.iterable)
             if not self._report_inferred_literal(stmt.iterable):
                 self._report_undeclared_collection_literal(stmt.iterable)
+            self._report_inferred_literals(iterable_mark)
             iter_type = self.expressions.infer_type(stmt.iterable)
             self.generics.collect_type_instances(iter_type)
             self._type_empty_literal_parts(iter_type, stmt.iterable, "For-in iterable")
@@ -1414,9 +1452,11 @@ class StatementAnalyzer:
             self.session.loop_depth -= 1
             self.session.break_depth -= 1
             return
+        iterable_mark = len(self.session.inferred_literal_mismatches)
         self.analyze_expression(stmt.iterable)
         if not self._report_inferred_literal(stmt.iterable):
             self._report_undeclared_collection_literal(stmt.iterable)
+        self._report_inferred_literals(iterable_mark)
         self.session.loop_depth += 1
         self.session.break_depth += 1
         iter_type = self.expressions.infer_type(stmt.iterable)
@@ -1454,6 +1494,7 @@ class StatementAnalyzer:
                         stmt.var_name, elem_type, "loop", stmt.line, stmt.col, owned_storage=owned_first
                     ),
                 )
+                self.expressions.clear_shadowed_borrow(stmt.var_name)
             if (
                 stmt.var_name2
                 and value_type
@@ -1465,6 +1506,7 @@ class StatementAnalyzer:
                         stmt.var_name2, value_type, "loop", stmt.line, stmt.col, owned_storage=owned_second
                     ),
                 )
+                self.expressions.clear_shadowed_borrow(stmt.var_name2)
             self._analyze_nullable_loop_body(stmt.body)
         self.session.loop_depth -= 1
         self.session.break_depth -= 1
@@ -1669,6 +1711,7 @@ class StatementAnalyzer:
                 role="alias",
             )
             self._validate_array_bound(declaration.original, f"typedef '{declaration.alias}'", "global")
+            self.generics.collect_type_instances(declaration.original)
         elif isinstance(declaration, VarDeclStmt) and declaration.type is not None:
             self._validate_array_bound(declaration.type, f"Global '{declaration.name}'", "global")
 
@@ -1915,6 +1958,7 @@ class StatementAnalyzer:
                             member, member.initializer, f"Field '{decl.name}.{member.name}'", member.line, member.col
                         )
                     with self._inferred_literal_checks():
+                        self.expressions.contextualize_ternary_literals(member.initializer, field_value_type)
                         self.analyze_expression(member.initializer)
                         self.check_nullable_store(member.type, member.initializer, f"field '{decl.name}.{member.name}'")
                         self.expressions.validate_value(
@@ -1969,7 +2013,7 @@ class StatementAnalyzer:
                 method, self.session.current_class.name if self.session.current_class else None
             )
             self.session.current_return_type = self.aggregates.array_value_type(method.return_type)
-        with self.session.scope_frame(), self.session.nonnull_frame((), reachable=True):
+        with self.session.scope_frame(isolate_borrows=True), self.session.nonnull_frame((), reachable=True):
             self._analyze_method_body(method, is_constructor, decl_reached=decl_reached)
         self.session.current_method = prev_method
         self.session.current_class_callable = prev_class_callable
@@ -2005,6 +2049,7 @@ class StatementAnalyzer:
                     param.col or method.col,
                 )
                 literals = len(self.session.inferred_literal_mismatches)
+                self.expressions.contextualize_ternary_literals(param.default, parameter_value_type)
                 with self.session.default_analysis(constructor=is_constructor):
                     self.analyze_expression(param.default)
                 self.check_nullable_store(param.type, param.default, f"parameter '{param.name}'")
@@ -2036,6 +2081,7 @@ class StatementAnalyzer:
                 c_name_generated=True,
             ):
                 self.session.scope.define(param.name, self._param_symbol(param))
+                self.expressions.clear_shadowed_borrow(param.name, is_param=True)
         if not is_constructor and collect_generics:
             self.generics.collect_type_instances(method.return_type)
         self._prepared_callables.add(id(method))
@@ -2073,7 +2119,7 @@ class StatementAnalyzer:
                 name=f"_prop_get_{prop.name}",
             )
             self.session.current_return_type = self.aggregates.array_value_type(prop.type)
-            with self.session.scope_frame(), self.session.nonnull_frame((), reachable=True):
+            with self.session.scope_frame(isolate_borrows=True), self.session.nonnull_frame((), reachable=True):
                 self_type = self.types.current_self_type()
                 self.session.scope.define("self", SymbolInfo("self", self_type, "param"))
                 self._analyze_callable_root(prop.getter_body)
@@ -2093,7 +2139,7 @@ class StatementAnalyzer:
             self.session.current_return_type = TypeExpr(base="void")
             previous_virtual_setter = self.session.in_virtual_setter
             self.session.in_virtual_setter = True
-            with self.session.scope_frame(), self.session.nonnull_frame((), reachable=True):
+            with self.session.scope_frame(isolate_borrows=True), self.session.nonnull_frame((), reachable=True):
                 self_type = self.types.current_self_type()
                 self.session.scope.define("self", SymbolInfo("self", self_type, "param"))
                 self.session.scope.define(
@@ -2119,7 +2165,7 @@ class StatementAnalyzer:
         func.return_type = self.types.upgrade_class_type(func.return_type)
         self.declarations.validate_array_return(func)
         self.session.current_return_type = self.aggregates.array_value_type(func.return_type)
-        with self.session.scope_frame(), self.session.nonnull_frame((), reachable=True):
+        with self.session.scope_frame(isolate_borrows=True), self.session.nonnull_frame((), reachable=True):
             self._analyze_function_body(func)
         self.session.current_callable = prev_callable
         self.session.current_return_type = prev_return_type
@@ -2173,6 +2219,7 @@ class StatementAnalyzer:
                     param.col or func.col,
                 )
                 literals = len(self.session.inferred_literal_mismatches)
+                self.expressions.contextualize_ternary_literals(param.default, parameter_value_type)
                 with self.session.default_analysis():
                     self.analyze_expression(param.default)
                 self.check_nullable_store(param.type, param.default, f"parameter '{param.name}'")
@@ -2208,6 +2255,7 @@ class StatementAnalyzer:
                 if is_vector_main:
                     param_symbol = dataclasses.replace(param_symbol, owned_storage=True)
                 self.session.scope.define(param.name, param_symbol)
+                self.expressions.clear_shadowed_borrow(param.name, is_param=True)
         if collect_generics:
             self.generics.collect_type_instances(func.return_type)
         self._prepared_callables.add(id(func))
@@ -2337,6 +2385,7 @@ class StatementAnalyzer:
                         owned_storage=True,
                     ),
                 )
+                self.expressions.clear_shadowed_borrow(statement.catch_var)
             self._analyze_root_block(statement.catch_block)
 
     _MANAGED_COLLECTION_BASES = frozenset({"Array", "List", "Map", "Set", "Vector"})
@@ -2448,6 +2497,7 @@ class StatementAnalyzer:
                         self.session.current_return_type, stmt.value, "Return value", stmt.line, stmt.col
                     )
                 )
+                self.expressions.contextualize_ternary_literals(stmt.value, self.session.current_return_type)
                 self.analyze_expression(stmt.value)
                 self.check_nullable_store(self.session.current_return_type, stmt.value, "return value")
                 self.aggregates.validate_thread_transfer_source(stmt.value)
@@ -2477,13 +2527,16 @@ class StatementAnalyzer:
                     # A returned literal fills the declared result, as a
                     # declared initializer does.
                     if not self.types.is_empty_contextual_literal(stmt.value) and isinstance(
-                        stmt.value, (ListLiteral, MapLiteral)
+                        stmt.value, (ListLiteral, MapLiteral, TernaryExpr)
                     ):
-                        contextual_literal = self.expressions.apply_initializer_plan(
-                            self.aggregates.plan_collection_initializer(
-                                self.session.current_return_type, stmt.value, "Return value", stmt.line, stmt.col
+                        if not self.generated_symbols.report_unresolved_value(stmt.value):
+                            contextual_literal = self.expressions.apply_initializer_plan(
+                                self.aggregates.plan_collection_initializer(
+                                    self.session.current_return_type, stmt.value, "Return value", stmt.line, stmt.col
+                                )
                             )
-                        )
+                        else:
+                            contextual_literal = True
                 if self.types.is_nonpointer_void_object(self.session.current_return_type):
                     self.session.error("Void function or method cannot return a value", stmt.line, stmt.col)
                 elif self.session.current_return_type:
@@ -2630,8 +2683,11 @@ class StatementAnalyzer:
             self._validate_variable_storage(stmt, is_global=is_global)
             if define_binding:
                 self.session.scope.define(stmt.name, self._var_symbol(stmt))
-                if not is_global and self._is_nullable_binding(stmt.type) and self._stores_nonnull(stmt.initializer):
-                    self.flow.record_nonnull_binding(self.session.scope.lookup(stmt.name))
+                if not is_global:
+                    self.expressions.clear_shadowed_borrow(stmt.name)
+                    self.expressions.record_local_borrow(stmt.name, stmt.type, stmt.initializer)
+                    if self._is_nullable_binding(stmt.type) and self._stores_nonnull(stmt.initializer):
+                        self.flow.record_nonnull_binding(self.session.scope.lookup(stmt.name))
             return
         stmt.type = self.types.upgrade_class_type(stmt.type)
         self.validate_nonescaping_variable(stmt, is_global=is_global)
@@ -2651,7 +2707,7 @@ class StatementAnalyzer:
             # An unresolved element is the cause of any mismatch it makes, so it
             # is reported instead, first, as the self-hosted validator does.
             if isinstance(
-                stmt.initializer, (ListLiteral, MapLiteral)
+                stmt.initializer, (ListLiteral, MapLiteral, TernaryExpr)
             ) and self.generated_symbols.report_unresolved_value(stmt.initializer):
                 if define_binding:
                     self.session.scope.define(stmt.name, self._var_symbol(stmt))
@@ -2684,7 +2740,7 @@ class StatementAnalyzer:
                     callable_storage=True,
                 )
             )
-            if isinstance(stmt.initializer, (ListLiteral, MapLiteral, BraceInitializer)):
+            if isinstance(stmt.initializer, (ListLiteral, MapLiteral, BraceInitializer, TernaryExpr)):
                 self.expressions.apply_initializer_plan(
                     self.aggregates.plan_collection_initializer(
                         stmt.type, stmt.initializer, f"Initializer for '{stmt.name}'", stmt.line, stmt.col
@@ -2741,8 +2797,11 @@ class StatementAnalyzer:
         self._validate_variable_storage(stmt, is_global=is_global)
         if define_binding:
             self.session.scope.define(stmt.name, self._var_symbol(stmt))
-            if not is_global and self._is_nullable_binding(stmt.type) and self._stores_nonnull(stmt.initializer):
-                self.flow.record_nonnull_binding(self.session.scope.lookup(stmt.name))
+            if not is_global:
+                self.expressions.clear_shadowed_borrow(stmt.name)
+                self.expressions.record_local_borrow(stmt.name, stmt.type, stmt.initializer)
+                if self._is_nullable_binding(stmt.type) and self._stores_nonnull(stmt.initializer):
+                    self.flow.record_nonnull_binding(self.session.scope.lookup(stmt.name))
 
     def _var_symbol(self, stmt: VarDeclStmt) -> SymbolInfo:
         """SymbolInfo for a local var decl, pinned to its name token span."""

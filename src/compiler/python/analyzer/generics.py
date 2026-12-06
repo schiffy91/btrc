@@ -819,6 +819,16 @@ class GenericAnalyzer:
                     dependency.col,
                 )
                 return False
+            contained_struct = self.types.contains_nonescaping_struct(argument)
+            if contained_struct is not None:
+                self.types.report_type_shape_error(
+                    f"Generic argument {index} for method '{dependency.method_name}' cannot contain "
+                    f"nonescaping struct '{contained_struct}'",
+                    None,
+                    dependency.line,
+                    dependency.col,
+                )
+                return False
         substitutions = dict(zip(cls.generic_params, dependency.class_arguments))
         substitutions.update(zip(method.generic_params, dependency.method_arguments))
         signature_types = [method.return_type, *(parameter.type for parameter in method.params)]
@@ -1408,6 +1418,11 @@ class GenericAnalyzer:
             active.update(self.session.current_method.generic_params)
         base_is_parameter = type_expr.base in active
         self._validate_generic_arity(type_expr, base_is_parameter)
+        if not base_is_parameter and not type_expr.generic_args and type_expr.base in self.index.typedef_table:
+            expanded = self.types.canonical_type(type_expr)
+            if expanded is not None and expanded is not type_expr and expanded.base != type_expr.base:
+                self.collect_type_instances(expanded, unresolved_names)
+            return
         if type_expr.generic_args:
             normalized_te = self.types.normalize_value_generic_args(
                 type_expr, active, report_errors=not base_is_parameter

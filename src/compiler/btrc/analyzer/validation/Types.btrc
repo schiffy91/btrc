@@ -59,6 +59,11 @@ class SemanticValidationState {
 	public Map<string, bool> spawnedLambdas;
 	/* Typed GPU calls and shader refinements, checked after GPU analysis (gpu-native.md 2.10). */
 	public GpuTypedCalls gpuCalls;
+	/* Active lexical borrows: borrowed owner access path -> borrower local name. */
+	public Map<string, string> activeBorrows;
+	public Map<string, Vector<string>> borrowerTargets;
+	public Map<string, int> bindingOrders;
+	public int nextBindingOrder;
 
 	public SemanticValidationState(Analyzed analyzed, GpuTypedCalls gpuCalls) {
 		self.analyzed = analyzed;
@@ -85,6 +90,10 @@ class SemanticValidationState {
 		self.allowOwnedOpaqueVariable = false;
 		self.inParameterDefault = false;
 		self.spawnedLambdas = {};
+		self.activeBorrows = {};
+		self.borrowerTargets = {};
+		self.bindingOrders = {};
+		self.nextBindingOrder = 2;
 	}
 }
 
@@ -520,6 +529,8 @@ class TypeValidator implements IGpuArgumentRules {
 
 	class string nonescapingRichEnumReason() { return "its managed payloads are borrowed references that it never retains"; }
 
+	class string nonescapingStructReason() { return "its managed fields are borrowed references that it never retains"; }
+
 	/* A rich-enum value never retains its payloads, so one that carries a
 	 * string, class, interface or collection is a lexical borrow like Span<T>.
 	 * Returns that enum's name, or "" when the type is not one. */
@@ -634,6 +645,260 @@ class TypeValidator implements IGpuArgumentRules {
 		}
 		if (role == "return") {
 			TypeValidator.fail(subject + " cannot be nonescaping rich enum '" + richEnum + "'; " + TypeValidator.nonescapingRichEnumReason(), site);
+		}
+	}
+
+	/* Name the struct this by-value type is, if its fields borrow managed references. */
+	public string nonescapingStruct(Node? typeExpr) {
+		Node? canonical = self.resolveAliases(typeExpr);
+		if (canonical == null || canonical.pointerDepth > 0) { return ""; }
+		string name = SemanticTypeSystem.recordTagName(canonical.base);
+		if (!self.state.analyzed.structTable.has(name)) { return ""; }
+		Node declaration = self.state.analyzed.structTable.get(name);
+		if (declaration.isForward || declaration.isUnion) { return ""; }
+		Map<string, bool> visiting = {};
+		visiting.put("struct:" + declaration.name, true);
+		for field in SemanticTypeSystem.recordFields(declaration) {
+			if (self.payloadBorrowsManagedReference(field.type, visiting)) { return declaration.name; }
+		}
+		return "";
+	}
+
+	public bool typeBorrowsManagedReference(Node? typeExpr) {
+		Map<string, bool> visiting = {};
+		return self.payloadBorrowsManagedReference(typeExpr, visiting);
+	}
+
+	/* The nonescaping struct this storage transitively contains, or "". */
+	public string containsNonescapingStruct(Node? typeExpr, Map<string, bool> visiting) {
+		Node? canonical = self.resolveAliases(typeExpr);
+		if (canonical == null) { return ""; }
+		string direct = self.nonescapingStruct(canonical);
+		if (direct != "") { return direct; }
+		if (self.nonescapingRichEnum(canonical) != "") { return ""; }
+		if (canonical.base == "__fn_ptr" || canonical.base == "__realtime_fn_ptr" || canonical.base == "Thread" || canonical.base == "Mutex" || canonical.base == "SPSCQueue" || canonical.base == "MPSCQueue" || canonical.base == "SlabPool" || canonical.base == "ArenaSlice" || canonical.base == "OwnedBuffer" || canonical.base == "AtomicBuffer" || canonical.base == "Span") { return ""; }
+		for argument in canonical.genericArgs() {
+			string contained = self.containsNonescapingStruct(argument, visiting);
+			if (contained != "") { return contained; }
+		}
+		if (canonical.pointerDepth > 0) { return ""; }
+		Map<string, bool>? nested = self.nestedAggregateVisit(canonical, visiting);
+		if (nested == null) { return ""; }
+		Map<string, bool> fieldVisiting = nested;
+		for field in self.aggregateFieldTypes(canonical) {
+			string contained = self.containsNonescapingStruct(field, fieldVisiting);
+			if (contained != "") { return contained; }
+		}
+		return "";
+	}
+
+	/* A shallow struct holding managed fields is a lexical borrow only. */
+	public void validateNonescapingStructRole(Node? canonical, string subject, string role, Node site) {
+		if (canonical == null || self.nonescapingRichEnum(canonical) != "") { return; }
+		string structName = self.nonescapingStruct(canonical);
+		if (structName == "") {
+			Map<string, bool> visiting = {};
+			string contained = self.containsNonescapingStruct(canonical, visiting);
+			if (contained != "") {
+				TypeValidator.fail(subject + " cannot contain nonescaping struct '" + contained + "' in aggregate or managed storage", site);
+			}
+			return;
+		}
+		if (canonical.isNullable) {
+			TypeValidator.fail("Struct '" + structName + "' borrows its managed fields and cannot be nullable", site);
+		}
+		if (role == "stable_field" || (role == "field" && !subject.startsWith("Struct field ") && !subject.startsWith("Union field ") && !subject.startsWith("Rich-enum payload "))) {
+			TypeValidator.fail(subject + " cannot store nonescaping struct '" + structName + "'; " + TypeValidator.nonescapingStructReason(), site);
+		}
+		if (role == "return") {
+			TypeValidator.fail(subject + " cannot be nonescaping struct '" + structName + "'; " + TypeValidator.nonescapingStructReason(), site);
+		}
+	}
+
+	class string accessPath(Node? expression) {
+		if (expression == null) { return ""; }
+		if (expression.kind == NK_IDENTIFIER) { return expression.name; }
+		if (expression.kind == NK_SELF_EXPR) { return "self"; }
+		if (expression.kind == NK_FIELD_ACCESS_EXPR && !expression.optional) {
+			string base = TypeValidator.accessPath(expression.obj);
+			return base == "" ? "" : base + "." + expression.field;
+		}
+		return "";
+	}
+
+	class void appendBorrowedPath(string path, Vector<string> collected) {
+		if (path == "" || path == "self") { return; }
+		int start = 0;
+		while (start < path.length) {
+			int dot = start;
+			while (dot < path.length && path.charAt(dot) != '.') { dot = dot + 1; }
+			string prefix = path.substring(0, dot);
+			if (prefix != "self" && !collected.contains(prefix)) {
+				collected.push(prefix);
+			}
+			start = dot + 1;
+		}
+	}
+
+	private void collectBorrowedOwners(Node? expression, bool isSpan, Map<string, Node> vars, Vector<string> collected) {
+		if (expression == null) { return; }
+		if (expression.kind == NK_IDENTIFIER) {
+			if (self.state.borrowerTargets.has(expression.name)) {
+				for inherited in self.state.borrowerTargets.get(expression.name) {
+					if (!collected.contains(inherited)) { collected.push(inherited); }
+				}
+			}
+			if (isSpan) {
+				if (vars.has(expression.name)) {
+					TypeValidator.appendBorrowedPath(expression.name, collected);
+				}
+				return;
+			}
+			if (self.typeBorrowsManagedReference(self.inferType(expression, vars))) {
+				TypeValidator.appendBorrowedPath(expression.name, collected);
+			}
+			return;
+		}
+		if (expression.kind == NK_FIELD_ACCESS_EXPR && !expression.optional) {
+			string path = TypeValidator.accessPath(expression);
+			if (path != "") {
+				int dot = path.indexOf(".");
+				string root = dot < 0 ? path : path.substring(0, dot);
+				if (self.state.borrowerTargets.has(root)) {
+					for inherited in self.state.borrowerTargets.get(root) {
+						if (!collected.contains(inherited)) { collected.push(inherited); }
+					}
+				}
+				if (isSpan || self.typeBorrowsManagedReference(self.inferType(expression, vars))) {
+					TypeValidator.appendBorrowedPath(path, collected);
+				}
+			}
+			return;
+		}
+		if (expression.kind == NK_CAST_EXPR) {
+			self.collectBorrowedOwners(expression.expr, isSpan, vars, collected);
+			return;
+		}
+		if (expression.kind == NK_UNARY_EXPR && (expression.op == "&" || expression.op == "*")) {
+			self.collectBorrowedOwners(expression.operand, isSpan, vars, collected);
+			return;
+		}
+		if (expression.kind == NK_BINARY_EXPR) {
+			if (expression.op == "??") {
+				self.collectBorrowedOwners(expression.left, isSpan, vars, collected);
+				self.collectBorrowedOwners(expression.right, isSpan, vars, collected);
+			} else if (isSpan && (expression.op == "+" || expression.op == "-")) {
+				self.collectBorrowedOwners(expression.left, true, vars, collected);
+				self.collectBorrowedOwners(expression.right, true, vars, collected);
+			}
+			return;
+		}
+		if (expression.kind == NK_TERNARY_EXPR) {
+			self.collectBorrowedOwners(expression.trueExpr, isSpan, vars, collected);
+			self.collectBorrowedOwners(expression.falseExpr, isSpan, vars, collected);
+			return;
+		}
+		if (expression.kind == NK_CALL_EXPR) {
+			if (isSpan && expression.callee != null && expression.callee.kind == NK_IDENTIFIER && expression.callee.name == "Span") {
+				if (expression.args().length > 0) {
+					self.collectBorrowedOwners(expression.args().get(0), true, vars, collected);
+				}
+			} else if (expression.callee != null && expression.callee.kind == NK_FIELD_ACCESS_EXPR && expression.callee.obj != null && expression.callee.obj.kind == NK_IDENTIFIER && self.state.analyzed.richEnumTable.has(expression.callee.obj.name)) {
+				for argument in expression.args() {
+					self.collectBorrowedOwners(argument, false, vars, collected);
+				}
+			}
+			return;
+		}
+		if (expression.kind == NK_BRACE_INITIALIZER || expression.kind == NK_TUPLE_LITERAL || expression.kind == NK_LIST_LITERAL) {
+			for element in expression.elements() {
+				self.collectBorrowedOwners(element, false, vars, collected);
+			}
+			return;
+		}
+		if (expression.kind == NK_INDEX_EXPR) {
+			if (isSpan || self.typeBorrowsManagedReference(self.inferType(expression, vars))) {
+				self.collectBorrowedOwners(expression.obj, isSpan, vars, collected);
+			}
+		}
+	}
+
+	public Map<string, string> cloneActiveBorrows() {
+		Map<string, string> copy = {};
+		for key in self.state.activeBorrows.keys() {
+			copy.put(key, self.state.activeBorrows.get(key));
+		}
+		return copy;
+	}
+
+	public Map<string, Vector<string>> cloneBorrowerTargets() {
+		Map<string, Vector<string>> copy = {};
+		for key in self.state.borrowerTargets.keys() {
+			copy.put(key, self.state.borrowerTargets.get(key).copy());
+		}
+		return copy;
+	}
+
+	public Map<string, int> cloneBindingOrders() {
+		Map<string, int> copy = {};
+		for key in self.state.bindingOrders.keys() {
+			copy.put(key, self.state.bindingOrders.get(key));
+		}
+		return copy;
+	}
+
+	public void clearShadowedBorrow(string name) {
+		string prefix = name + ".";
+		Vector<string> keys = self.state.activeBorrows.keys();
+		for key in keys {
+			if (key == name || key.startsWith(prefix)) {
+				self.state.activeBorrows.remove(key);
+			}
+		}
+		self.state.borrowerTargets.remove(name);
+		self.state.bindingOrders.put(name, self.state.nextBindingOrder);
+		self.state.nextBindingOrder = self.state.nextBindingOrder + 1;
+	}
+
+	public void recordParameterOrders(Map<string, bool> parameterNames) {
+		for name in parameterNames.keys() {
+			self.state.bindingOrders.put(name, 1);
+		}
+	}
+
+	public Vector<string> borrowedOwnersInExpression(Node? expression, bool isSpan, Map<string, Node> vars) {
+		Vector<string> collected = [];
+		self.collectBorrowedOwners(expression, isSpan, vars, collected);
+		return collected;
+	}
+
+	public void recordLocalBorrow(string name, Node? typeExpr, Node? initializer, Map<string, Node> vars) {
+		Node? canonical = self.resolveAliases(typeExpr);
+		if (canonical == null || initializer == null) { return; }
+		bool isSpan = canonical.base == "Span" && canonical.pointerDepth == 0;
+		bool isRichEnum = self.nonescapingRichEnum(canonical) != "";
+		bool isStruct = self.nonescapingStruct(canonical) != "";
+		if (!isSpan && !isRichEnum && !isStruct) { return; }
+		Vector<string> collected = [];
+		self.collectBorrowedOwners(initializer, isSpan, vars, collected);
+		Vector<string> recorded = [];
+		for path in collected {
+			if (path == name) { continue; }
+			recorded.push(path);
+			if (!self.state.activeBorrows.has(path)) {
+				self.state.activeBorrows.put(path, name);
+			}
+		}
+		if (recorded.length > 0) {
+			self.state.borrowerTargets.put(name, recorded);
+		}
+	}
+
+	public void rejectBorrowedOwnerMutation(Node? expression, string operation, Node site) {
+		string path = TypeValidator.accessPath(expression);
+		if (path != "" && self.state.activeBorrows.has(path)) {
+			string borrower = self.state.activeBorrows.get(path);
+			TypeValidator.fail("Cannot " + operation + " borrowed owner '" + path + "' while '" + borrower + "' still borrows it", site);
 		}
 	}
 
@@ -1414,6 +1679,7 @@ class TypeValidator implements IGpuArgumentRules {
 			TypeValidator.fail(subject + " cannot contain nonescaping Span<T> in aggregate or managed " + "storage", site);
 		}
 		self.validateNonescapingRichEnumRole(canonical, subject, role, site);
+		self.validateNonescapingStructRole(canonical, subject, role, typeExpr.line != 0 ? typeExpr : site);
 		if (canonical != null && canonical.base != "Atomic" && self.containsAtomicStorage(canonical)) {
 			TypeValidator.fail(subject + " cannot embed an Atomic<T> owner in shallow copyable storage; " + "keep Atomic<T> as a direct class field or local owner", site);
 		}

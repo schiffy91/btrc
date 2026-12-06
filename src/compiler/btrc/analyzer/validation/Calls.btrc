@@ -16,18 +16,9 @@ import ./Ownership.btrc;
 import ./Storage.btrc;
 import ./Types.btrc;
 
-/* A contextual aggregate argument checked against its parameter type by
- * the expression validator that owns declared initializer validation. */
-class CallInitializerArgument {
-	public Node expected;
-	public Node argument;
-	public string subject;
-
-	public CallInitializerArgument(Node expected, Node argument, string subject) {
-		self.expected = expected;
-		self.argument = argument;
-		self.subject = subject;
-	}
+/* Validates contextual aggregate and ternary arguments in argument order. */
+interface ICallInitializerValidator {
+	void validateTypedInitializer(Node? expected, Node? initializer, string subject, Map<string, Node> vars);
 }
 
 class CallValidator {
@@ -41,7 +32,7 @@ class CallValidator {
 	private OwnershipValidator ownership;
 	private BorrowValidator borrows;
 	private GpuValueSemantics gpuValues;
-	private Vector<CallInitializerArgument> initializerArguments = [];
+	private ICallInitializerValidator? initializerValidator = null;
 
 	public CallValidator(SemanticValidationState state, HostedAbiRepository hostedAbi, OperatorSemantics operators, SourceMacroNamespace sourceMacros, SourceRuntimeSymbols sourceRuntimeSymbols, TypeValidator types, StorageValidator storage, OwnershipValidator ownership, BorrowValidator borrows, GpuValueSemantics gpuValues) {
 		self.state = state;
@@ -56,14 +47,33 @@ class CallValidator {
 		self.borrows = borrows;
 	}
 
-	public bool hasInitializerArguments() { return self.initializerArguments.length > 0; }
+	public void setInitializerValidator(ICallInitializerValidator? validator) { self.initializerValidator = validator; }
 
-	/* The aggregate arguments the last signatures bound, handed to
-	 * the caller once. */
-	public Vector<CallInitializerArgument> takeInitializerArguments() {
-		Vector<CallInitializerArgument> taken = self.initializerArguments;
-		self.initializerArguments = [];
-		return taken;
+	private bool ternaryHasCollectionLiteral(Node? expression, string collection) {
+		if (expression == null) { return false; }
+		if (expression.kind == NK_LIST_LITERAL) { return collection == "Vector"; }
+		if (expression.kind == NK_MAP_LITERAL) { return collection == "Map"; }
+		if (expression.kind == NK_BRACE_INITIALIZER) { return expression.elements().length == 0 && (collection == "Vector" || collection == "Map"); }
+		if (expression.kind == NK_TERNARY_EXPR) {
+			return self.ternaryHasCollectionLiteral(expression.trueExpr, collection) || self.ternaryHasCollectionLiteral(expression.falseExpr, collection);
+		}
+		return false;
+	}
+
+	private Node emptyCollectionFallback(Node argument) {
+		Node result = Node();
+		result.kind = NK_TYPE_EXPR;
+		Vector<Node> args = [];
+		if (argument.kind == NK_MAP_LITERAL) {
+			result.base = "Map";
+			args.push(SemanticTypeSystem.primitive("string"));
+			args.push(SemanticTypeSystem.primitive("int"));
+		} else {
+			result.base = "Vector";
+			args.push(SemanticTypeSystem.primitive("int"));
+		}
+		result.genericArgsStorage = args;
+		return result;
 	}
 
 	private void rejectThreadValueEscape(Node? expression, string destination, Map<string, Node> variables) {
@@ -623,7 +633,7 @@ class CallValidator {
 			index = index + 1;
 		}
 		Map<string, Node> noSubstitutions = {};
-		self.validateSignature(name, params, call, noSubstitutions, vars);
+		self.validateSignature(name, params, call, noSubstitutions, vars, false, -1, true);
 		self.borrows.validateOpaqueCallArguments(null, params, call, name, noSubstitutions, false, vars);
 		return true;
 	}
@@ -739,18 +749,23 @@ class CallValidator {
 		return self.hostedAbi.returnEffectForCall(expression.callee.name, expression);
 	}
 
-	public void validateManagedStringSource(Node? expected, Node? value, string subject, Map<string, Node> vars) {
-		if (expected == null || value == null) { return; }
+	public string managedStringSourceError(Node? expected, Node? value, string subject, Map<string, Node> vars) {
+		if (expected == null || value == null) { return ""; }
 		Node? target = self.types.resolveAliases(expected);
 		Node? actual = self.types.resolveAliases(self.types.inferType(value, vars));
 		if (target == null || actual == null || !TypeComposition.isSemanticScalarString(target) || !self.operators.isCStringPointer(actual)) {
-			return;
+			return "";
 		}
 		string effect = self.directHostedReturnEffect(value);
 		if (effect == "alias" || effect == "independent" || (effect == "fresh" && self.hostedAbi.returnDeallocatorForCall(value.callee.name, value) == "free")) {
-			return;
+			return "";
 		}
-		TypeValidator.fail(subject + " cannot implicitly convert raw 'char*' storage to managed " + "'string' because its ownership is not proven; transfer fresh " + "storage with __btrc_string_adopt() or make an explicit copy", value);
+		return subject + " cannot implicitly convert raw 'char*' storage to managed 'string' because its ownership is not proven; transfer fresh storage with __btrc_string_adopt() or make an explicit copy";
+	}
+
+	public void validateManagedStringSource(Node? expected, Node? value, string subject, Map<string, Node> vars) {
+		string message = self.managedStringSourceError(expected, value, subject, vars);
+		if (value != null && message != "") { TypeValidator.fail(message, value); }
 	}
 
 	public void validateSourceHelperConsumer(string name, int index, Node argument, Map<string, Node> vars) {
@@ -809,7 +824,7 @@ class CallValidator {
 	 * header, whose function-pointer parameters take null. `argumentCount`,
 	 * when not negative, checks only the call's first arguments: a typed GPU
 	 * call's declared ones. */
-	public void validateSignature(string label, Vector<Node> params, Node call, Map<string, Node> substitutions, Map<string, Node> vars, bool nativeC = false, int argumentCount = -1) {
+	public void validateSignature(string label, Vector<Node> params, Node call, Map<string, Node> substitutions, Map<string, Node> vars, bool nativeC = false, int argumentCount = -1, bool positionalNames = false) {
 		int count = argumentCount < 0 || argumentCount > call.args().length ? call.args().length : argumentCount;
 		Map<string, bool> supplied = {};
 		int positional = 0;
@@ -847,16 +862,18 @@ class CallValidator {
 			if (substitutions.length > 0) {
 				expected = SemanticTypeSystem.resolveGenericType(expected, substitutions, self.state.analyzed);
 			}
+			string argumentLabel = (positionalNames ? ("Argument " + parameter.name) : ("Argument '" + parameter.name + "'")) + " to '" + label + "()'";
 			Node argument = call.args().get(argumentIndex);
-			if (argument.kind == NK_LIST_LITERAL || argument.kind == NK_MAP_LITERAL || argument.kind == NK_BRACE_INITIALIZER) {
-				Node? aggregate = self.types.resolveAliases(expected);
-				if (aggregate != null && !aggregate.isArray && aggregate.pointerDepth == 0) {
-					bool collection = (argument.kind == NK_LIST_LITERAL && aggregate.base == "Vector") || (argument.kind == NK_MAP_LITERAL && aggregate.base == "Map");
-					bool record = argument.kind == NK_BRACE_INITIALIZER && self.state.analyzed.structTable.has(SemanticTypeSystem.recordTagName(aggregate.base));
-					if (collection || record) {
-						self.initializerArguments.push(CallInitializerArgument(expected, argument, "Argument '" + parameter.name + "' to '" + label + "()'"));
-					}
-				}
+			Node? aggregate = self.types.resolveAliases(expected);
+			bool acceptedAggregate = false;
+			if (aggregate != null && !aggregate.isArray) {
+				bool vectorParam = aggregate.pointerDepth <= 1 && aggregate.base == "Vector" && aggregate.genericArgs().length == 1;
+				bool mapParam = aggregate.pointerDepth <= 1 && aggregate.base == "Map" && aggregate.genericArgs().length == 2;
+				bool collection = (argument.kind == NK_LIST_LITERAL && vectorParam) || (argument.kind == NK_MAP_LITERAL && mapParam);
+				bool contextualTernary = argument.kind == NK_TERNARY_EXPR && ((vectorParam && self.ternaryHasCollectionLiteral(argument, "Vector")) || (mapParam && self.ternaryHasCollectionLiteral(argument, "Map")));
+				bool record = argument.kind == NK_BRACE_INITIALIZER && aggregate.pointerDepth == 0 && (self.state.analyzed.structTable.has(SemanticTypeSystem.recordTagName(aggregate.base)) || aggregate.base == "Tuple" || self.gpuValues.valueType(aggregate) != null);
+				bool genericBrace = argument.kind == NK_BRACE_INITIALIZER && aggregate.pointerDepth <= 1 && aggregate.genericArgs().length > 0 && self.state.analyzed.isGenericClass(aggregate.base);
+				acceptedAggregate = collection || contextualTernary || record || genericBrace;
 			}
 			self.types.validateRealtimeFunctionValue(expected, argument, vars);
 			if (!self.types.contextualAggregateInitializer(argument)) {
@@ -865,18 +882,27 @@ class CallValidator {
 					expected = parameterValueType;
 				}
 			}
-			self.storage.validateReferenceQualifiers(expected, argument, "Argument '" + parameter.name + "' to '" + label + "()'", vars);
-			/* Parameters receive expression values.  Apply initializer-shape
-             * validation only when the argument is an aggregate literal; an
-             * existing array expression is passed through the normal type-
-             * compatibility path (and may decay at the ABI boundary). */
-			if (self.types.contextualAggregateInitializer(argument)) {
-				self.types.validateTypedInitializer(expected, argument, "Argument '" + parameter.name + "' to '" + label + "()'", vars);
-				self.storage.validateCharArrayElements(expected, argument, vars);
+			self.storage.validateReferenceQualifiers(expected, argument, argumentLabel, vars);
+			if (acceptedAggregate) {
+				if (argument.kind == NK_BRACE_INITIALIZER) {
+					self.types.validateTypedInitializer(expected, argument, argumentLabel, vars);
+					self.storage.validateCharArrayElements(expected, argument, vars);
+				}
+				if (self.initializerValidator != null) {
+					self.initializerValidator.validateTypedInitializer(expected, argument, argumentLabel, vars);
+				}
 			}
-			Node? actual = self.types.inferType(argument,  vars);
-			if (actual != null && !self.types.contextualAggregateInitializer(argument) && !(nativeC && self.cCallbackAcceptsNull(expected, actual)) && (!self.types.assignmentCompatible(expected, actual) || !self.types.argumentConstLayersMatch(expected, argument, vars))) {
-				TypeValidator.fail("Argument '" + parameter.name + "' to '" + label + "()' expects '" + self.types.formatType(expected) + "' but got '" + self.types.formatType(actual) + "'" + self.types.functionObjectPointerHint(expected, actual), argument);
+			Node? actual = self.types.inferType(argument, vars);
+			if (actual == null && !acceptedAggregate && (argument.kind == NK_LIST_LITERAL || argument.kind == NK_MAP_LITERAL)) {
+				actual = self.emptyCollectionFallback(argument);
+			}
+			bool undeclaredCollectionToVoidPtr = false;
+			if (!acceptedAggregate && aggregate != null && aggregate.base == "void" && aggregate.pointerDepth == 1 && !aggregate.isArray && (argument.kind == NK_LIST_LITERAL || argument.kind == NK_MAP_LITERAL)) {
+				string collectionName = argument.kind == NK_LIST_LITERAL ? "Vector" : "Map";
+				undeclaredCollectionToVoidPtr = !self.state.analyzed.isClass(collectionName) && !self.state.analyzed.isGenericClass(collectionName);
+			}
+			if (actual != null && !acceptedAggregate && !undeclaredCollectionToVoidPtr && !(nativeC && self.cCallbackAcceptsNull(expected, actual)) && (!self.types.assignmentCompatible(expected, actual) || !self.types.argumentConstLayersMatch(expected, argument, vars))) {
+				TypeValidator.fail(argumentLabel + " expects '" + self.types.sourceText(expected) + "' but got '" + self.types.sourceText(actual) + "'" + self.types.functionObjectPointerHint(expected, actual), argument);
 			}
 			argumentIndex = argumentIndex + 1;
 		}
