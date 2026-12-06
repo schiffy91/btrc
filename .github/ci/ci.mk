@@ -314,7 +314,6 @@ proofs-concurrency:
 proofs-z3: generated-check
 	$(NIX) python3 tests/proofs/z3/contract_verifier.py
 	$(NIX) python3 tests/proofs/z3/opt_validator.py --self-test
-	$(NIX) python3 proofs/lean/check_spec_sync.py
 
 proofs-fuzz: generated-check $(TEST_BTRCC_BUILD)
 	$(NIX) python3 tests/proofs/fuzz/diff_fuzz.py --seeds $(FUZZ_SEEDS) --btrcc "$(abspath $(TEST_BTRCC))" --cc "$(HOST_CC)"

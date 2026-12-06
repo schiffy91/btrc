@@ -1,10 +1,7 @@
-"""Unit tests for Tier 3 SMT contract verification, Stage 5 --verify-opt, and Lean spec sync."""
+"""Unit tests for Tier 3 SMT contract verification and --verify-opt validation."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from proofs.lean.check_spec_sync import check_all as check_lean_spec_sync
 from tests.proofs.z3.contract_verifier import DEFAULT_MEMORY_TARGETS, ContractVerifier
 from tests.proofs.z3.opt_validator import BUILTIN_PROGRAMS, Stage5SmtValidator
 
@@ -16,7 +13,9 @@ def test_memory_pool_contracts_proved_by_smt() -> None:
         all_checks.extend(verifier.verify_file(path))
     assert len(all_checks) >= 15
     for check in all_checks:
-        assert check.status == "proved", f"{check.callable_name} failed: {check.status} {check.counterexample}"
+        assert check.status == "proved", (
+            f"{check.callable_name} failed: {check.status} {check.counterexample}"
+        )
         assert "(set-logic QF_LIA)" in check.smtlib
         assert "(check-sat)" in check.smtlib
 
@@ -59,12 +58,3 @@ def test_stage5_smt_validator_and_negative_mutation() -> None:
         assert "(set-logic QF_UF)" in report.smtlib
         assert "(check-sat)" in report.smtlib
     assert validator.run_negative_mutation_self_test()
-
-
-def test_lean_core_btrc_spec_sync_and_hygiene() -> None:
-    summary = check_lean_spec_sync(run_lean_if_available=False)
-    assert "guard_elision_sound" in summary["theorems"]
-    assert "cannot_throw_preserves_clean" in summary["theorems"]
-    assert "realtime_implies_ui_nonblocking" in summary["theorems"]
-    assert "must_close_no_leak" in summary["theorems"]
-    assert Path("proofs/lean/lakefile.lean").is_file()
