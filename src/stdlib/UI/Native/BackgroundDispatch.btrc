@@ -102,7 +102,6 @@ class BackgroundDispatchJob extends BackgroundJobWork {
 
 	/// Initializes shared worker-to-UI delivery plumbing for a background job.
 	public BackgroundDispatchJob(IBackgroundDispatchAction action, BackgroundDispatchHandle handle, ConcurrentQueue<BackgroundDispatchJob> readyQueue, IApplicationPublisher publisher, long long sequence) {
-		super();
 		self._action = action;
 		self.handle = handle;
 		self.readyQueue = readyQueue;
