@@ -45,6 +45,7 @@ class TupleShapeScan {
 	public Vector<Node> tupleTypes;
 	public Map<string, Node> substitutions;
 	public Vector<string> unbound;
+	public Map<string, Node> varTypes;
 
 	public TupleShapeScan() {
 		self.seen = {};
@@ -52,6 +53,7 @@ class TupleShapeScan {
 		self.tupleTypes = [];
 		self.substitutions = {};
 		self.unbound = [];
+		self.varTypes = {};
 	}
 
 	/* Mark type parameters unbound for a nested walk; returns the previous
@@ -1831,6 +1833,26 @@ class DeclarationLowerer {
      * tuple. Like Python's scan, generic classes and generic methods are
      * walked only through their concrete instances, and a shape that still
      * names an unbound type parameter is never recorded. */
+	private Map<string, Node> tupleScanGlobals() {
+		Map<string, Node> globals = {};
+		for name in self.analyzed.globalVarTypes.keys() { globals.put(name, self.analyzed.globalVarTypes.get(name)); }
+		return globals;
+	}
+
+	private Map<string, Node> cloneTupleScanVars(Map<string, Node> vars) {
+		Map<string, Node> copy = {};
+		for name in vars.keys() { copy.put(name, vars.get(name)); }
+		return copy;
+	}
+
+	private void bindCallableTupleParams(Node callable, TupleShapeScan scan) {
+		for parameter in callable.params() {
+			if (parameter.name != "" && parameter.type != null) {
+				scan.varTypes.put(parameter.name, parameter.type);
+			}
+		}
+	}
+
 	public void emitTupleStructs(Node prog, IRModule m) {
 		TupleShapeScan scan = TupleShapeScan();
 		int i = 0;
@@ -1838,7 +1860,10 @@ class DeclarationLowerer {
 			Node d = prog.declarations().get(i);
 			if (d.kind == NK_FUNCTION_DECL) {
 				self.collectSignatureTupleTypes(d, scan);
+				scan.varTypes = self.tupleScanGlobals();
+				self.bindCallableTupleParams(d, scan);
 				self.collectTupleTypesBody(d, scan);
+				scan.varTypes = {};
 			} else if (d.kind == NK_CLASS_DECL) {
 				if (d.genericParams().length == 0) { self.collectClassTupleTypes(d, scan); }
 			} else if (d.kind == NK_INTERFACE_DECL) {
@@ -1849,7 +1874,9 @@ class DeclarationLowerer {
 				/* A global (static or not), struct field, typedef target,
                  * enum value or rich-enum payload may be the only spelling of
                  * a tuple type. */
+				scan.varTypes = self.tupleScanGlobals();
 				self.collectTupleTypesBody(d, scan);
+				scan.varTypes = {};
 			}
 			i = i + 1;
 		}
@@ -1873,7 +1900,14 @@ class DeclarationLowerer {
 			for (int index = 0; index < methodPlan.method.genericParams().length; index++) { parameters.push(methodPlan.method.genericParams().get(index)); }
 			Vector<string> unbound = scan.bindUnbound(parameters);
 			string previousInstance = self.analyzed.beginInstance(GenericSpecializer.methodInstanceContext(methodPlan.instance));
+			scan.varTypes = self.tupleScanGlobals();
+			Node selfType = Node();
+			selfType.kind = NK_TYPE_EXPR;
+			selfType.base = methodPlan.owner.name;
+			scan.varTypes.put("self", selfType);
+			self.bindCallableTupleParams(methodPlan.method, scan);
 			self.collectTupleTypesBody(methodPlan.method, scan);
+			scan.varTypes = {};
 			self.analyzed.endInstance(previousInstance);
 			scan.unbound = unbound;
 		}
@@ -1933,7 +1967,14 @@ class DeclarationLowerer {
 		for (int index = 0; index < declaration.members().length; index++) {
 			Node member = declaration.members().get(index);
 			if (member.kind != NK_METHOD_DECL || member.genericParams().length == 0) {
+				scan.varTypes = self.tupleScanGlobals();
+				Node selfType = Node();
+				selfType.kind = NK_TYPE_EXPR;
+				selfType.base = declaration.name;
+				scan.varTypes.put("self", selfType);
+				if (member.kind == NK_METHOD_DECL) { self.bindCallableTupleParams(member, scan); }
 				self.collectTupleTypesBody(member, scan);
+				scan.varTypes = {};
 			}
 		}
 	}
@@ -2002,12 +2043,48 @@ class DeclarationLowerer {
 			/* `var t = (1, 2)` declares t with an inferred tuple type and a null
              * annotation, so scanning n.type alone misses the tuple. Infer the
              * type from the initializer (Python catches this via node_types). */
-			if (n.type == null && n.initializer != null) {
-				Map<string, Node> vt = {};
-				Node? it = self.expressions.resolvedExpressionType(n.initializer, vt);
-				self.collectTupleTypes(it, scan);
+			Node? declared = n.type;
+			if (declared == null && n.initializer != null) {
+				declared = self.expressions.resolvedExpressionType(n.initializer, scan.varTypes);
+				self.collectTupleTypes(declared, scan);
 			}
 			self.collectTupleTypesBody(n.initializer, scan);
+			if (n.name != "" && declared != null) { scan.varTypes.put(n.name, declared); }
+			return;
+		}
+		if (n.kind == NK_TUPLE_LITERAL) {
+			/* A discarded or nested tuple literal such as `(j = 1, i = i + 1);`
+			 * may be the only occurrence of that tuple shape in the program. */
+			Node? tupleType = self.expressions.resolvedExpressionType(n, scan.varTypes);
+			self.collectTupleTypes(tupleType, scan);
+			if (n.elementsStorage != null) { self.pushTupleList(n.elementsStorage, pending); }
+			return;
+		}
+		if (n.kind == NK_BLOCK) {
+			Map<string, Node> savedVars = scan.varTypes;
+			scan.varTypes = self.cloneTupleScanVars(savedVars);
+			if (n.statementsStorage != null) { self.collectTupleTypesList(n.statementsStorage, scan); }
+			scan.varTypes = savedVars;
+			return;
+		}
+		if (n.kind == NK_C_FOR_STMT) {
+			Map<string, Node> savedVars = scan.varTypes;
+			scan.varTypes = self.cloneTupleScanVars(savedVars);
+			self.collectTupleTypesBody(n.init, scan);
+			self.collectTupleTypesBody(n.condition, scan);
+			self.collectTupleTypesBody(n.update, scan);
+			self.collectTupleTypesBody(n.bodyNode, scan);
+			scan.varTypes = savedVars;
+			return;
+		}
+		if (n.kind == NK_LAMBDA_EXPR) {
+			Map<string, Node> savedVars = scan.varTypes;
+			scan.varTypes = self.cloneTupleScanVars(savedVars);
+			self.bindCallableTupleParams(n, scan);
+			if (n.paramsStorage != null) { self.collectTupleTypesList(n.paramsStorage, scan); }
+			self.collectTupleTypesBody(n.returnType, scan);
+			self.collectTupleTypesBody(n.bodyNode, scan);
+			scan.varTypes = savedVars;
 			return;
 		}
 		if (n.kind == NK_DO_WHILE_STMT) {
@@ -2345,8 +2422,7 @@ class DeclarationLowerer {
 	private void rejectInstanceArrayDefaultAtCodegen(Node field, Node fieldType) {
 		if (!fieldType.isArray || field.initializer == null) { return; }
 		if (field.initializer.kind != NK_BRACE_INITIALIZER && field.initializer.kind != NK_LIST_LITERAL) { return; }
-		fprintf(stderr, "error: array-valued class field default '%s' requires persistent backing storage at %d:%d\n", field.name, field.line, field.col);
-		exit(1);
+		FeDiagnosticSources.fail(f"array-valued class field default '{field.name}' requires persistent backing storage", field.line, field.col);
 	}
 
 	/* A field initializer reads class scope, but in _init a same-named

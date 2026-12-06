@@ -12,6 +12,7 @@ import ../../analyzer/SourceMacros.btrc;
 import ../../analyzer/Types.btrc;
 import ../../analyzer/validation/Declarations.btrc;
 import ../../analyzer/validation/Storage.btrc;
+import ../../frontend/Models.btrc;
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Literals.btrc;
@@ -1364,8 +1365,7 @@ class ExpressionLowerer {
 		/* Non-lambda spawn: treat the operand as a function pointer value. */
 		if (fn == null || fn.kind != NK_LAMBDA_EXPR) {
 			if (fn != null && fn.kind == NK_IDENTIFIER && callableFlow.hasEnvironment(fn.name)) {
-				print(f"A capturing lambda alias cannot be spawned; pass the " + f"lambda literal directly at {node.line}:{node.col}");
-				exit(1);
+				FeDiagnosticSources.fail("A capturing lambda alias cannot be spawned; pass the lambda literal directly", node.line, node.col);
 			}
 			IRNode fnExpr = self.lowerExpr(fn, varTypes, callableFlow);
 			Vector<IRNode> sargs = [];
@@ -2399,7 +2399,8 @@ class ExpressionLowerer {
 		/* A global hides neither a type parameter of the specialization being
 		 * lowered nor a declared type, as the reference decides. */
 		bool globalValue = valueName != "" && !lexicalValue && self.analyzed.globalVarTypes.has(valueName) && !self.context.activeTypeMap.has(valueName) && !self.analyzed.declaresTypeName(valueName);
-		if (lexicalValue || globalValue) {
+		bool enumValue = valueName != "" && !lexicalValue && !globalValue && self.analyzed.isEnumValue(valueName) && !self.context.activeTypeMap.has(valueName) && !self.analyzed.declaresTypeName(valueName);
+		if (lexicalValue || globalValue || enumValue) {
 			IRNode? throughType = self.sizeofGlobal(valueName, varTypes, callableFlow);
 			if (throughType != null) { return throughType; }
 			Node value = Node();
@@ -2760,8 +2761,7 @@ class ExpressionLowerer {
 			result = self.aggregateValues.compoundInitializer(result, resultType, self.cTypes);
 		}
 		if (plan.resultType == null || result.kind == IRK_INITIALIZER_LIST) {
-			fprintf(stderr, "error: ordered brace initializer at %d:%d " + "requires a concrete aggregate type\n", node.line, node.col);
-			exit(1);
+			FeDiagnosticSources.fail("ordered brace initializer requires a concrete aggregate type", node.line, node.col);
 		}
 		return boundary.finish(result, plan.resultType, false);
 	}
@@ -2786,8 +2786,7 @@ class ExpressionLowerer {
 		if (canonical != null && (SemanticTypeSystem.hasDesignators(node) || (record != null && !SemanticTypeSystem.recordIsFlat(record)))) {
 			Node? target = canonical.isArray ? canonical : record;
 			if (target == null) {
-				fprintf(stderr, "error: Designated initializers apply to structs, unions and arrays, not '%s' at %d:%d\n", canonical.base, node.line, node.col);
-				exit(1);
+				FeDiagnosticSources.fail(f"Designated initializers apply to structs, unions and arrays, not '{canonical.base}'", node.line, node.col);
 			}
 			Vector<SemanticInitializerSlot> slots = self.aggregateValues.initializerSlots(target, node);
 			Vector<IRNode> values = [];
@@ -3879,8 +3878,7 @@ class ExpressionLowerer {
 		if (canonical != null && (SemanticTypeSystem.hasDesignators(node) || (record != null && !SemanticTypeSystem.recordIsFlat(record)))) {
 			Node? target = canonical.isArray ? canonical : record;
 			if (target == null) {
-				fprintf(stderr, "error: Designated initializers apply to structs, unions and arrays, not '%s' at %d:%d\n", canonical.base, node.line, node.col);
-				exit(1);
+				FeDiagnosticSources.fail(f"Designated initializers apply to structs, unions and arrays, not '{canonical.base}'", node.line, node.col);
 			}
 			Vector<SemanticInitializerSlot> slots = self.aggregateValues.initializerSlots(target, node);
 			Vector<IRNode> values = [];

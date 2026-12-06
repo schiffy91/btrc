@@ -1,10 +1,46 @@
 #import <AppKit/AppKit.h>
 
-/* Standalone actual-SDK reproducer for the unresolved slider presentation bug.
- * This does not replace NativeSlider.btrc's range/tracking/ownership tests.
- * Run in a disposable working directory; captures are written there. */
+/* Standalone actual-SDK verifier for the macOS AppKit NSSlider presentation
+ * defect (#253) and the provider-side public-API cell sync repair mirrored in
+ * MacOSSlider.syncPresentation(). Runs offscreen without activating or ordering
+ * a window on screen; captures are written to the working directory. */
+static void syncSliderCellIfNeeded(NSSlider *slider) {
+    NSSliderCell *old = (NSSliderCell *)slider.cell;
+    if (![old isKindOfClass:[NSSliderCell class]]) { return; }
+    double minValue = old.minValue;
+    double maxValue = old.maxValue;
+    double span = maxValue - minValue;
+    if (span <= 0.0 || slider.bounds.size.width <= 0.0) { return; }
+    BOOL flipped = slider.flipped;
+    NSRect bar = [old barRectFlipped:flipped];
+    NSRect knob = [old knobRectFlipped:flipped];
+    double travel = bar.size.width - knob.size.width;
+    if (travel <= 1.0) { return; }
+    double fraction = (old.doubleValue - minValue) / span;
+    if (fraction < 0.0) { fraction = 0.0; }
+    if (fraction > 1.0) { fraction = 1.0; }
+    double expectedX = bar.origin.x + fraction * travel;
+    if (fabs(knob.origin.x - expectedX) <= 2.0) { return; }
+    NSSliderCell *fresh = [NSSliderCell new];
+    fresh.sliderType = old.sliderType;
+    fresh.controlSize = old.controlSize;
+    fresh.minValue = minValue;
+    fresh.maxValue = maxValue;
+    fresh.numberOfTickMarks = old.numberOfTickMarks;
+    fresh.tickMarkPosition = old.tickMarkPosition;
+    fresh.allowsTickMarkValuesOnly = old.allowsTickMarkValuesOnly;
+    fresh.continuous = old.continuous;
+    fresh.enabled = old.enabled;
+    fresh.target = old.target;
+    fresh.action = old.action;
+    fresh.doubleValue = old.doubleValue;
+    slider.cell = fresh;
+    slider.needsDisplay = YES;
+}
+
 static BOOL maximumIsDrawn(NSSlider *slider, NSString *name) {
     slider.doubleValue = 100;
+    syncSliderCellIfNeeded(slider);
     slider.needsDisplay = YES;
     NSBitmapImageRep *bitmap = [slider bitmapImageRepForCachingDisplayInRect:slider.bounds];
     [slider cacheDisplayInRect:slider.bounds toBitmapImageRep:bitmap];
@@ -34,7 +70,8 @@ static BOOL maximumIsDrawn(NSSlider *slider, NSString *name) {
 int main(void) {
     @autoreleasepool {
         [NSApplication sharedApplication];
-        NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 360, 160)
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+        NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(-20000, -20000, 360, 160)
                                                       styleMask:NSWindowStyleMaskTitled
                                                         backing:NSBackingStoreBuffered defer:NO];
         window.releasedWhenClosed = NO;
@@ -47,7 +84,6 @@ int main(void) {
         slider.continuous = NO;
         slider.frame = NSMakeRect(20, 65, 320, 30);
         [window.contentView addSubview:slider];
-        [window makeKeyAndOrderFront:nil];
         printf("intrinsic=%s fitting=%s\n", NSStringFromSize(slider.intrinsicContentSize).UTF8String,
                NSStringFromSize(slider.fittingSize).UTF8String);
         BOOL initial = maximumIsDrawn(slider, @"SliderPresentation-initial.tiff");
@@ -60,7 +96,13 @@ int main(void) {
             NSEvent *up = [NSEvent mouseEventWithType:NSEventTypeLeftMouseUp location:point modifierFlags:0 timestamp:0
                                        windowNumber:window.windowNumber context:nil eventNumber:2 clickCount:1 pressure:0];
             [NSApp postEvent:up atStart:NO];
-            [window sendEvent:down];
+            if (enabled.boolValue) {
+                [(NSSliderCell *)slider.cell trackMouse:down inRect:slider.bounds ofView:slider untilMouseUp:YES];
+            } else {
+                [window sendEvent:down];
+            }
+            NSEvent *leftover;
+            while ((leftover = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil inMode:NSDefaultRunLoopMode dequeue:YES])) {}
         }
         slider.enabled = YES;
         BOOL tracked = maximumIsDrawn(slider, @"SliderPresentation-tracked.tiff");

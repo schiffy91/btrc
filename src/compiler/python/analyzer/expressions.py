@@ -1127,6 +1127,27 @@ class ExpressionAnalyzer:
         source = self.types.canonical_type(self._infer_type(expression.expr))
         if target is None or source is None:
             return
+        source_tuple_value = (
+            (source.base == "Tuple" or source.base.startswith("("))
+            and not source.is_array
+            and source.pointer_depth == 0
+        )
+        target_tuple_value = (
+            (target.base == "Tuple" or target.base.startswith("("))
+            and not target.is_array
+            and target.pointer_depth == 0
+        )
+        if (
+            (source_tuple_value or target_tuple_value)
+            and not self.types.is_void_value(target)
+            and self.types.format_type(source) != self.types.format_type(target)
+        ):
+            self.session.error(
+                f"Cannot cast '{self.types.format_type(source)}' to '{self.types.format_type(target)}'",
+                expression.line,
+                expression.col,
+            )
+            return
         interface_query = (
             source.base in self.index.interface_table
             and target.base in self.index.interface_table
@@ -1723,7 +1744,14 @@ class ExpressionAnalyzer:
             and expr.field == "length"
         ):
             return TypeExpr(base="size_t")
-        if obj_type and (obj_type.base == "Tuple" or obj_type.base.startswith("(")):
+        if (
+            obj_type
+            and (obj_type.base == "Tuple" or obj_type.base.startswith("("))
+            and (
+                (not obj_type.is_array and obj_type.pointer_depth == 0)
+                or (expr.arrow and (obj_type.is_array or obj_type.pointer_depth == 1))
+            )
+        ):
             if expr.field.startswith("_") and expr.field[1:].isdigit():
                 index = int(expr.field[1:])
                 if expr.field == f"_{index}" and index < len(obj_type.generic_args):
@@ -2137,6 +2165,17 @@ class ExpressionAnalyzer:
             )
 
     def _validate_ternary_expr(self, expression):
+        condition_type = self._infer_type(expression.condition)
+        if (
+            condition_type is not None
+            and not self.types.type_contains_params(condition_type, self.storage.active_type_parameters())
+            and not self.types.is_scalar_condition_type(condition_type)
+        ):
+            self.session.error(
+                f"Ternary expression requires a scalar condition, got '{self.types.format_type(condition_type)}'",
+                expression.condition.line,
+                expression.condition.col,
+            )
         true_type = self._infer_type(expression.true_expr)
         false_type = self._infer_type(expression.false_expr)
         if (
@@ -2348,6 +2387,21 @@ class ExpressionAnalyzer:
                 if isinstance(expr.operand, SizeofType):
                     self.types.validate_type_name_storage(expr.operand.type)
                     self.generics.collect_type_instances(expr.operand.type)
+                    bare_name = TypeIdentity.ordinary_identifier(expr.operand.type)
+                    if (
+                        bare_name is not None
+                        and not self.types._is_known_declaration_type(
+                            expr.operand.type, self.storage.active_type_parameters()
+                        )
+                        and not self.index.source_macros.declared(bare_name)
+                        and not self.calls.generated_symbols.has_unmodeled_include()
+                        and not self.calls.generated_symbols.foreign_constant(bare_name, False)
+                    ):
+                        self.session.error(
+                            f"Unknown type or identifier '{bare_name}' in sizeof",
+                            expr.operand.type.line or expr.line,
+                            expr.operand.type.col or expr.col,
+                        )
                 elif isinstance(expr.operand, SizeofExprOp):
                     self._analyze_expr(expr.operand.expr)
                 self.aggregates.validate_sizeof_operand(expr)
@@ -2529,6 +2583,13 @@ class ExpressionAnalyzer:
         name = TypeIdentity.ordinary_identifier(operand.type)
         symbol = None if name is None else self.session.scope.lookup(name)
         if symbol is None:
+            if (
+                name is not None
+                and name in self.index.enum_member_owners
+                and name not in self.storage.active_type_parameters()
+                and not self.index.declares_type_name(name)
+            ):
+                return Identifier(name=name, line=operand.type.line, col=operand.type.col)
             return None
         # A local binding hides any type of that name, as in C; a global does
         # not hide a type parameter or a declared type (Map's sizeof(K) beside

@@ -491,6 +491,20 @@ class AggregateAnalyzer:
         canonical = self.types.canonical_type(object_type)
         if canonical is None or not (canonical.base == "Tuple" or canonical.base.startswith("(")):
             return False
+        if (canonical.is_array or canonical.pointer_depth > 0) and not expression.arrow:
+            self.session.error(
+                f"Cannot access tuple field '{expression.field}' on '{self.types.format_type(canonical)}'",
+                expression.line,
+                expression.col,
+            )
+            return True
+        if expression.arrow and not canonical.is_array and canonical.pointer_depth == 0:
+            self.session.error(
+                f"Cannot use '->' on non-pointer tuple '{self.types.format_type(canonical)}'",
+                expression.line,
+                expression.col,
+            )
+            return True
         suffix = expression.field[1:] if expression.field.startswith("_") else ""
         if not suffix.isdigit() or expression.field != f"_{int(suffix)}":
             self.session.error(

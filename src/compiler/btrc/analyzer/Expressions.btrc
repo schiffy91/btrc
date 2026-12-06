@@ -502,7 +502,7 @@ class ExpressionTypeResolver {
 			Node? ot = self.inferSpecializationType(node.obj, a, operators, varTypes);
 			Node? gpuMember = self.gpuValues.memberType(ot, node.field);
 			if (gpuMember != null) { return gpuMember; }
-			if (ot != null && ot.base == "Tuple") {
+			if (ot != null && ot.base == "Tuple" && ((!ot.isArray && ot.pointerDepth == 0) || (node.arrow && (ot.isArray || ot.pointerDepth == 1)))) {
 				int tupleIndex = SemanticTypeSystem.tupleIndex(node.field);
 				if (tupleIndex >= 0 && tupleIndex < ot.genericArgs().length) {
 					return ot.genericArgs().get(tupleIndex);

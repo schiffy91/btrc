@@ -1805,7 +1805,9 @@ class NullableFlow {
 	/* A source reference that may not hold null: a class, interface or string, not declared nullable. */
 	private bool nonnullReference(Node typeExpr) {
 		Analyzed analyzed = self.state.analyzed;
-		return !typeExpr.isNullable && !typeExpr.isArray && typeExpr.pointerDepth <= 1 && (typeExpr.base == "string" || analyzed.isClass(typeExpr.base) || analyzed.isGenericClass(typeExpr.base) || analyzed.isInterface(typeExpr.base));
+		if (typeExpr.isNullable || typeExpr.isArray) { return false; }
+		if (typeExpr.base == "string") { return typeExpr.pointerDepth == 0; }
+		return typeExpr.pointerDepth <= 1 && (analyzed.isClass(typeExpr.base) || analyzed.isGenericClass(typeExpr.base) || analyzed.isInterface(typeExpr.base));
 	}
 
 	private bool mayBeNull(Node root, Map<string, bool> initial, Map<string, Node> vars) {
