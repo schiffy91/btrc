@@ -263,6 +263,7 @@ class RealtimeAnalyzer {
 	 * declarations (by identity) whose realtime scan replays a record. */
 	private Map<string, Node> ownerOfCallable = {};
 	private Map<string, Vector<ValidationFact>> replays = {};
+	private Map<string, string> externalBlockingEffects = {};
 
 	public RealtimeAnalyzer(Node program, Analyzed analyzed, HostedAbiRepository hostedAbi, SourceRuntimeSymbols runtimeSymbols, ExpressionTypeResolver expressionTypes) {
 		self.program = program;
@@ -278,6 +279,8 @@ class RealtimeAnalyzer {
 	}
 
 	public void useRecords(IValidationRecords? records) { self.records = records; }
+
+	public void configureExternalBlockingEffects(Map<string, string> effects) { self.externalBlockingEffects = effects; }
 
 	public void validate() {
 		self.analyzed.hasRealtimeSafeCallable = false;
@@ -434,6 +437,16 @@ class RealtimeAnalyzer {
 		}
 		if (declaration.gpu != null) {
 			self.effect(callable, "runtime", "GPU dispatch", declaration);
+		}
+		if (declaration.kind != NK_PROPERTY_DECL) {
+			string declaredBlocking = declaration.uiEffect;
+			if (declaredBlocking.isEmpty() && self.externalBlockingEffects.has(callable.label)) {
+				declaredBlocking = self.externalBlockingEffects.get(callable.label);
+			}
+			if (!declaredBlocking.isEmpty()) {
+				self.effect(callable, "blocking", "@blocking(" + declaredBlocking + ") '" + callable.label + "()'", declaration);
+				return;
+			}
 		}
 		if (declaration.kind != NK_PROPERTY_DECL && callable.body == null) {
 			var contract = self.analyzed.nativeCallContract(declaration);
@@ -1518,6 +1531,7 @@ class UiEffectAnalyzer {
 	private Map<string, Vector<string>> interfaceImplementors;
 	private Map<string, Vector<string>> overrideImplementors;
 	private string currentOwner;
+	private Map<string, string> externalBlockingEffects;
 
 	public UiEffectAnalyzer(Node program, Analyzed analyzed, ExpressionTypeResolver expressionTypes) {
 		self.program = program;
@@ -1532,12 +1546,15 @@ class UiEffectAnalyzer {
 		self.interfaceImplementors = {};
 		self.overrideImplementors = {};
 		self.currentOwner = "";
+		self.externalBlockingEffects = {};
 	}
 
-	public void validate(bool reportEscapes = false) {
+	public void validate(bool reportEscapes, bool warnUnmarkedBlocking, bool errorUnmarkedBlocking, Map<string, bool> exportedPackageFiles, bool collectBlockingEffects, Map<string, string> externalEffects) {
+		self.externalBlockingEffects = externalEffects;
 		if (reportEscapes) { self.reportUiEscapes(); }
 		self.collectInterfaceUiMethods();
-		if (!self.hasUiRoot()) { return; }
+		bool checkUnmarked = warnUnmarkedBlocking || errorUnmarkedBlocking;
+		if (!self.hasUiRoot() && !checkUnmarked && !collectBlockingEffects) { return; }
 		self.indexCallables();
 		self.indexDispatchTables();
 		Map<string, Node> sharedGlobals = {};
@@ -1560,6 +1577,26 @@ class UiEffectAnalyzer {
 				}
 			}
 			index = index + 1;
+		}
+		if (checkUnmarked) {
+			self.reportUnmarkedBlocking(unsafe, exportedPackageFiles, errorUnmarkedBlocking);
+		}
+		if (collectBlockingEffects || checkUnmarked) {
+			index = 0;
+			while (index < self.order.length) {
+				string key = self.order.get(index);
+				if (unsafe.has(key)) {
+					RealtimeCallable callable = self.callables.get(key);
+					if (callable.declaration.kind != NK_PROPERTY_DECL) {
+						Map<string, bool> visiting = {};
+						RealtimeWitness? witness = self.firstWitness(key, unsafe, visiting);
+						if (witness != null) {
+							self.analyzed.inferredBlockingEffects.put(callable.label, witness.category);
+						}
+					}
+				}
+				index = index + 1;
+			}
 		}
 	}
 
@@ -1818,8 +1855,12 @@ class UiEffectAnalyzer {
 	private void scanCallable(RealtimeCallable callable, Map<string, Node> sharedGlobals) {
 		Node declaration = callable.declaration;
 		if (declaration.uiBlocking) { return; }
-		if (!declaration.uiEffect.isEmpty()) {
-			self.effect(callable, declaration.uiEffect, callable.label + "()", declaration);
+		string declaredEffect = declaration.uiEffect;
+		if (declaredEffect.isEmpty() && self.externalBlockingEffects.has(callable.label)) {
+			declaredEffect = self.externalBlockingEffects.get(callable.label);
+		}
+		if (!declaredEffect.isEmpty()) {
+			self.effect(callable, declaredEffect, callable.label + "()", declaration);
 			return;
 		}
 		if (callable.body == null) { return; }
@@ -2011,7 +2052,7 @@ class UiEffectAnalyzer {
 					string parentName = self.analyzed.classTable.get(self.currentOwner).parent ?? "";
 					if (!parentName.isEmpty()) {
 						Node? decl = self.analyzed.classMethod(parentName, callee.field);
-						if (decl != null) { self.sourceCall(decl, call, callable); }
+						if (decl != null) { self.sourceCall(decl, call, callable, parentName); }
 					}
 				}
 				return;
@@ -2019,7 +2060,7 @@ class UiEffectAnalyzer {
 			if (callee.obj.kind == NK_IDENTIFIER && (self.analyzed.isClass(callee.obj.name) || self.analyzed.isGenericClass(callee.obj.name))) {
 				string owner = callee.obj.name;
 				Node? decl = self.analyzed.isGenericClass(owner) ? self.analyzed.genericClassMethod(owner, callee.field) : self.analyzed.classMethod(owner, callee.field);
-				if (decl != null) { self.sourceCall(decl, call, callable); }
+				if (decl != null) { self.sourceCall(decl, call, callable, owner); }
 				return;
 			}
 			Node? receiver = self.expressionTypes.infer(callee.obj, callable.variables);
@@ -2045,7 +2086,7 @@ class UiEffectAnalyzer {
 			}
 			if (self.analyzed.isClass(receiver.base) || self.analyzed.isGenericClass(receiver.base)) {
 				Node? decl = self.analyzed.isGenericClass(receiver.base) ? self.analyzed.genericClassMethod(receiver.base, callee.field) : self.analyzed.classMethod(receiver.base, callee.field);
-				if (decl != null) { self.sourceCall(decl, call, callable); }
+				if (decl != null) { self.sourceCall(decl, call, callable, receiver.base); }
 				string mapKey = receiver.base + "." + callee.field;
 				if (self.overrideImplementors.has(mapKey)) {
 					Vector<string> overrides = self.overrideImplementors.get(mapKey);
@@ -2059,10 +2100,20 @@ class UiEffectAnalyzer {
 		}
 	}
 
-	private void sourceCall(Node declaration, Node call, RealtimeCallable callable) {
+	private void sourceCall(Node declaration, Node call, RealtimeCallable callable, string owner = "") {
 		string dkey = AstIdentity.key(declaration);
 		if (self.declarationKeys.has(dkey)) {
 			self.edge(callable, self.declarationKeys.get(dkey), call);
+			return;
+		}
+		if (declaration.uiBlocking) { return; }
+		string label = owner.isEmpty() ? declaration.name : owner + "." + declaration.name;
+		string seededEffect = declaration.uiEffect;
+		if (seededEffect.isEmpty() && self.externalBlockingEffects.has(label)) {
+			seededEffect = self.externalBlockingEffects.get(label);
+		}
+		if (!seededEffect.isEmpty()) {
+			self.effect(callable, seededEffect, label + "()", call);
 		}
 	}
 
@@ -2290,6 +2341,55 @@ class UiEffectAnalyzer {
 			index = index + 1;
 		}
 		FeDiagnosticSources.fail(f"@ui callable '{root.label}' reaches forbidden {witness.category} operation '{witness.operation}' via {path}", witness.line, witness.col);
+	}
+
+	private bool isExportedPackageNode(Node node, Map<string, bool> exportedPackageFiles) {
+		if (exportedPackageFiles.length == 0) { return false; }
+		FeResolvedSource? resolved = FeDiagnosticSources.resolved;
+		if (resolved == null) { return false; }
+		FeLine? line = resolved.userLineForCombined(node.line);
+		if (line == null || line.sourceFile.isEmpty()) { return false; }
+		if (exportedPackageFiles.has(line.sourceFile)) { return true; }
+		return exportedPackageFiles.has(line.sourceFile.toLower());
+	}
+
+	private void reportUnmarkedBlocking(Map<string, bool> unsafe, Map<string, bool> exportedPackageFiles, bool asError) {
+		int index = 0;
+		while (index < self.order.length) {
+			string key = self.order.get(index);
+			index = index + 1;
+			if (!unsafe.has(key)) { continue; }
+			RealtimeCallable callable = self.callables.get(key);
+			Node declaration = callable.declaration;
+			if (declaration.kind == NK_PROPERTY_DECL) { continue; }
+			if (!self.isUserSourceNode(declaration)) { continue; }
+			if (!declaration.uiEffect.isEmpty() || declaration.uiBlocking || declaration.isUi || self.uiRoots.has(key)) { continue; }
+			if (declaration.kind == NK_FUNCTION_DECL) {
+				if (declaration.name == "main" || declaration.name == "btrc_main") { continue; }
+				if (declaration.returnType != null && declaration.returnType.isStatic) { continue; }
+			} else if (declaration.kind == NK_METHOD_DECL) {
+				if (declaration.isConstructor || declaration.name == "__del__") { continue; }
+				if (declaration.access == "private" || declaration.isPrivateStatic) { continue; }
+			}
+			Map<string, bool> visiting = {};
+			RealtimeWitness? witness = self.firstWitness(key, unsafe, visiting);
+			if (witness == null) { continue; }
+			bool isDirectSyscall = witness.path.length == 0;
+			bool isExportedPkg = self.isExportedPackageNode(declaration, exportedPackageFiles);
+			if (!isDirectSyscall && !isExportedPkg) { continue; }
+			string path = callable.label;
+			int p = 0;
+			while (p < witness.path.length) {
+				path = path + " -> " + witness.path.get(p);
+				p = p + 1;
+			}
+			string message = f"unmarked blocking callable '{callable.label}' reaches {witness.category} operation '{witness.operation}' via {path}; add @blocking({witness.category}) or @ui(blocking)";
+			if (asError) {
+				FeDiagnosticSources.fail(message, declaration.line, declaration.col);
+			} else {
+				self.analyzed.warnings.push(SemanticWarning(message, declaration));
+			}
+		}
 	}
 }
 

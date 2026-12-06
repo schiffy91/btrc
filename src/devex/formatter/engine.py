@@ -197,7 +197,7 @@ class SourceView:
     _GPU_STAGE_WORDS = frozenset({"compute", "vertex", "pixel", "stage"})
     _GPU_CLAUSE_STAGE = "compute"
     _GPU_CLAUSE_WORD = "workgroup"
-    _CLAUSE_ANNOTATIONS = frozenset({"vertex_input", "blocking", "alloc", "must_close"})
+    _CLAUSE_ANNOTATIONS = frozenset({"vertex_input", "blocking", "alloc", "must_close", "requires", "ensures"})
     _UI_BLOCKING_WORD = "blocking"
 
     def __init__(self, source: str) -> None:

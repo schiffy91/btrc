@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import dataclasses
+import os
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from src.compiler.python.abi.hosted import HOSTED_ABI
@@ -118,10 +120,17 @@ class RealtimeAnalyzer:
         self._loop_guards: list[RealtimeLoopGuard] = []
         self._jump_root: ast.Block | None = None
         self._jump_indexes: dict[int, JumpScopeIndex] = {}
+        self._external_blocking_effects: Mapping[str, str] = {}
 
-    def analyze(self, program: ast.Program) -> frozenset[str]:
+    def analyze(
+        self,
+        program: ast.Program,
+        *,
+        external_blocking_effects: Mapping[str, str] | None = None,
+    ) -> frozenset[str]:
         """Return the callable keys proven free of every forbidden effect."""
 
+        self._external_blocking_effects = external_blocking_effects or {}
         if not self._has_realtime_root(program):
             return frozenset()
         self._index_callables(program)
@@ -220,6 +229,18 @@ class RealtimeAnalyzer:
             self._effect(callable_, "allocation", "constructor entry", declaration)
         if getattr(declaration, "gpu", None) is not None:
             self._effect(callable_, "runtime", "GPU dispatch", declaration)
+        if not isinstance(declaration, ast.PropertyDecl):
+            declared_blocking = getattr(declaration, "ui_effect", "") or self._external_blocking_effects.get(
+                callable_.label, ""
+            )
+            if declared_blocking:
+                self._effect(
+                    callable_,
+                    "blocking",
+                    f"@blocking({declared_blocking}) '{callable_.label}()'",
+                    declaration,
+                )
+                return
         if not isinstance(declaration, ast.PropertyDecl) and callable_.body is None:
             source = getattr(declaration, "source_file", None)
             contract = source.call_contract if isinstance(source, NativeHeaderSource) else None
@@ -1079,24 +1100,54 @@ class UiEffectAnalyzer:
         self._interface_implementors: dict[tuple[str, str], list[str]] = {}
         self._override_implementors: dict[tuple[str, str], list[str]] = {}
         self._current_owner: str = ""
+        self._external_blocking_effects: Mapping[str, str] = {}
 
-    def analyze(self, program: ast.Program, *, report_escapes: bool = False) -> None:
+    def analyze(
+        self,
+        program: ast.Program,
+        *,
+        report_escapes: bool = False,
+        warn_unmarked_blocking: bool = False,
+        error_unmarked_blocking: bool = False,
+        exported_package_files: frozenset[str] = frozenset(),
+        collect_blocking_effects: bool = False,
+        external_blocking_effects: Mapping[str, str] | None = None,
+    ) -> dict[str, str]:
+        self._external_blocking_effects = external_blocking_effects or {}
         if report_escapes:
             self._report_ui_escapes(program)
         self._collect_interface_ui_methods()
-        if not self._has_ui_root(program):
-            return
+        check_unmarked = warn_unmarked_blocking or error_unmarked_blocking
+        if not self._has_ui_root(program) and not check_unmarked and not collect_blocking_effects:
+            return {}
         self._index_callables(program)
         self._index_dispatch_tables(program)
         for callable_ in self.callables.values():
             self._scan_callable(callable_)
-        summaries = self._fixed_point()
+        unsafe, summaries = self._fixed_point()
         for key, callable_ in self.callables.items():
             if key not in self._ui_roots:
                 continue
             witness = summaries.get(key)
             if witness is not None:
                 self._report(callable_, witness)
+        if check_unmarked:
+            self._report_unmarked_blocking(
+                unsafe,
+                exported_package_files=exported_package_files,
+                as_error=error_unmarked_blocking,
+            )
+        inferred: dict[str, str] = {}
+        if collect_blocking_effects or check_unmarked:
+            for key, callable_ in self.callables.items():
+                if key not in unsafe:
+                    continue
+                if isinstance(callable_.declaration, ast.PropertyDecl):
+                    continue
+                witness = self._first_witness(key, unsafe, frozenset())
+                if witness is not None:
+                    inferred[callable_.label] = witness.effect.category
+        return inferred
 
     def _report_ui_escapes(self, program: ast.Program) -> None:
         for declaration in program.declarations:
@@ -1312,7 +1363,9 @@ class UiEffectAnalyzer:
         declaration = callable_.declaration
         if getattr(declaration, "ui_blocking", False):
             return
-        declared_effect = getattr(declaration, "ui_effect", "")
+        declared_effect = getattr(declaration, "ui_effect", "") or self._external_blocking_effects.get(
+            callable_.label, ""
+        )
         if declared_effect:
             self._effect(callable_, declared_effect, f"{callable_.label}()", declaration)
             return
@@ -1391,6 +1444,10 @@ class UiEffectAnalyzer:
                 if id(declaration) in self._declaration_keys:
                     self._edge(callable_, self._declaration_keys[id(declaration)], call)
                     return
+                seeded_effect = getattr(declaration, "ui_effect", "") or self._external_blocking_effects.get(name, "")
+                if seeded_effect:
+                    self._effect(callable_, seeded_effect, f"{name}()", call)
+                    return
                 self._external_call(callable_, name, call)
                 return
             if name in self.index.class_table:
@@ -1416,7 +1473,7 @@ class UiEffectAnalyzer:
                 info = self.index.class_table[owner]
                 decl = info.methods.get(callee.field)
                 if decl is not None:
-                    self._source_call(callable_, decl, call)
+                    self._source_call(callable_, decl, call, owner=owner)
                 return
             receiver = self.session.node_types.get(id(callee.obj))
             if receiver is None:
@@ -1435,14 +1492,21 @@ class UiEffectAnalyzer:
                 info = self.index.class_table[receiver.base]
                 decl = info.methods.get(callee.field)
                 if decl is not None:
-                    self._source_call(callable_, decl, call)
+                    self._source_call(callable_, decl, call, owner=receiver.base)
                 for target in self._override_implementors.get((receiver.base, callee.field), ()):
                     self._edge(callable_, target, call)
 
-    def _source_call(self, callable_: RealtimeCallable, declaration, call) -> None:
+    def _source_call(self, callable_: RealtimeCallable, declaration, call, *, owner: str = "") -> None:
         target = self._declaration_keys.get(id(declaration))
         if target is not None:
             self._edge(callable_, target, call)
+            return
+        if getattr(declaration, "ui_blocking", False):
+            return
+        label = f"{owner}.{declaration.name}" if owner else declaration.name
+        seeded_effect = getattr(declaration, "ui_effect", "") or self._external_blocking_effects.get(label, "")
+        if seeded_effect:
+            self._effect(callable_, seeded_effect, f"{label}()", call)
 
     def _property_event(self, callable_: RealtimeCallable, access: ast.FieldAccessExpr, kind: str) -> None:
         owner = None
@@ -1497,7 +1561,7 @@ class UiEffectAnalyzer:
             )
         )
 
-    def _fixed_point(self) -> dict[str, RealtimeWitness]:
+    def _fixed_point(self) -> tuple[set[str], dict[str, RealtimeWitness]]:
         unsafe = {
             key
             for key, callable_ in self.callables.items()
@@ -1518,7 +1582,62 @@ class UiEffectAnalyzer:
                 witness = self._first_witness(key, unsafe, frozenset())
                 if witness is not None:
                     summaries[key] = witness
-        return summaries
+        return unsafe, summaries
+
+    def _report_unmarked_blocking(
+        self,
+        unsafe: set[str],
+        *,
+        exported_package_files: frozenset[str],
+        as_error: bool,
+    ) -> None:
+        for key, callable_ in self.callables.items():
+            if key not in unsafe:
+                continue
+            source_file = callable_.source_file
+            if CompilerStdlibSource.authenticated(source_file) or isinstance(source_file, NativeHeaderSource):
+                continue
+            declaration = callable_.declaration
+            if isinstance(declaration, ast.PropertyDecl):
+                continue
+            if getattr(declaration, "ui_effect", "") or getattr(declaration, "ui_blocking", False):
+                continue
+            if getattr(declaration, "is_ui", False) or key in self._ui_roots:
+                continue
+            if isinstance(declaration, ast.FunctionDecl):
+                if declaration.name in {"main", "btrc_main"}:
+                    continue
+                if getattr(declaration.return_type, "is_static", False):
+                    continue
+            elif isinstance(declaration, ast.MethodDecl):
+                if declaration.is_constructor or declaration.name == "__del__":
+                    continue
+                if declaration.access == "private" or getattr(declaration, "is_private_static", False):
+                    continue
+            witness = self._first_witness(key, unsafe, frozenset())
+            if witness is None:
+                continue
+            is_direct_syscall = len(witness.path) == 0
+            is_exported_pkg = False
+            if isinstance(source_file, str) and source_file and exported_package_files:
+                is_exported_pkg = os.path.normcase(os.path.realpath(source_file)) in exported_package_files
+            if not is_direct_syscall and not is_exported_pkg:
+                continue
+            labels = [callable_.label]
+            for edge in witness.path:
+                target = self.callables.get(edge.target)
+                labels.append(target.label if target is not None else edge.target)
+            effect = witness.effect
+            message = (
+                f"unmarked blocking callable '{callable_.label}' reaches {effect.category} "
+                f"operation '{effect.operation}' via {' -> '.join(labels)}; "
+                f"add @blocking({effect.category}) or @ui(blocking)"
+            )
+            with self.session.source(source_file):
+                if as_error:
+                    self.session.error(message, declaration.line, declaration.col)
+                else:
+                    self.session.warning(message, declaration.line, declaration.col)
 
     def _first_witness(self, key: str, unsafe: set[str], visiting: frozenset[str]) -> RealtimeWitness | None:
         if key in visiting:

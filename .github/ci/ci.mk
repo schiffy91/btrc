@@ -18,7 +18,8 @@
         test-shard-unit test-native-gui test-shard-gui test-shard-gui-macos \
         test-shard-btrc test-shard-corpus-python test-shard-corpus-btrc test-shard-bootstrap \
         skip-gate test-generate-goldens stdlib-dependencies format-btrc format-btrc-check \
-        bench-check bench-baseline perf-budget perf-self cache cache-serve
+        bench-check bench-baseline bench-regression perf-budget perf-self \
+        proofs-cbmc proofs-concurrency proofs-z3 proofs-fuzz cache cache-serve
 
 # ─── Release builds ─────────────────────────────────────────────────────────
 
@@ -292,6 +293,31 @@ skip-gate:
 
 bench-check: generated-check btrcc
 	$(NIX) $(BENCH) check $(BENCH_OPTIONS)
+	$(NIX) python3 -m tests.benchmarks.regression --self-test
+
+BENCH_BASELINE ?=
+BENCH_CURRENT ?=
+bench-regression:
+	@if [ -n "$(BENCH_BASELINE)" ] && [ -n "$(BENCH_CURRENT)" ]; then \
+		$(NIX) python3 -m tests.benchmarks.regression --baseline "$(BENCH_BASELINE)" --current "$(BENCH_CURRENT)"; \
+	else \
+		$(NIX) python3 -m tests.benchmarks.regression --self-test; \
+	fi
+
+FUZZ_SEEDS ?= 25
+proofs-cbmc: generated-check
+	$(NIX) python3 tests/proofs/cbmc/run_cbmc.py --c11-smoke --cc "$(HOST_CC)"
+
+proofs-concurrency:
+	$(NIX) python3 tests/proofs/genmc/run_genmc.py --cc "$(HOST_CC)"
+
+proofs-z3: generated-check
+	$(NIX) python3 tests/proofs/z3/contract_verifier.py
+	$(NIX) python3 tests/proofs/z3/opt_validator.py --self-test
+	$(NIX) python3 proofs/lean/check_spec_sync.py
+
+proofs-fuzz: generated-check $(TEST_BTRCC_BUILD)
+	$(NIX) python3 tests/proofs/fuzz/diff_fuzz.py --seeds $(FUZZ_SEEDS) --btrcc "$(abspath $(TEST_BTRCC))" --cc "$(HOST_CC)"
 
 bench-baseline: generated-check btrcc
 	$(NIX) $(BENCH) baseline $(BENCH_OPTIONS)

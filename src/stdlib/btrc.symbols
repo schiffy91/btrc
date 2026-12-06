@@ -1,4 +1,4 @@
-btrc-symbols 1 221e69fe-3739495-266
+btrc-symbols 1 04099162-3757785-267
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -250,6 +250,8 @@ BTRC_REALTIME_AUDIO_ROUTER_FADE_OUT	Media/Audio/RealtimeAudioRouter.btrc
 BTRC_REALTIME_AUDIO_ROUTER_LIFETIME_GATE	Media/Audio/RealtimeAudioRouter.btrc
 BTRC_REALTIME_AUDIO_ROUTER_SLOT_GATE_START	Media/Audio/RealtimeAudioRouter.btrc
 BTRC_REALTIME_AUDIO_ROUTER_STEADY	Media/Audio/RealtimeAudioRouter.btrc
+BackgroundDispatchHandle	UI/Native/BackgroundDispatch.btrc
+BackgroundDispatchJob	UI/Native/BackgroundDispatch.btrc
 BackgroundJobAction	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundJobCancel	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundJobCancelKind	System/Concurrency/BackgroundJobExecutor.btrc
@@ -278,6 +280,7 @@ BackgroundJobsOpen	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundJobsOpenKind	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundProcess	System/Process/ChildProcess.btrc
 BackgroundQueueInitState	System/Concurrency/BackgroundJobExecutor.btrc
+BackgroundTaskBox	UI/Native/BackgroundDispatch.btrc
 Base64	Core/Bytes/Base64.btrc
 BayerPattern	Media/Image/RawMosaic.btrc
 BitOrder	Core/Bytes/BitReader.btrc
@@ -765,6 +768,10 @@ GPU_TOPOLOGY_POINT_LIST	GPU/GPURenderPipeline.btrc
 GPU_TOPOLOGY_TRIANGLE_LIST	GPU/GPURenderPipeline.btrc
 GPU_TOPOLOGY_TRIANGLE_STRIP	GPU/GPURenderPipeline.btrc
 GUI	UI/Native/Native.btrc
+GUIBackgroundDispatcher	UI/Native/BackgroundDispatch.btrc
+GUIBackgroundSlot	UI/Native/BackgroundDispatch.btrc
+GUIBackgroundValueAction	UI/Native/BackgroundDispatch.btrc
+GUIBackgroundWorkAction	UI/Native/BackgroundDispatch.btrc
 GUICaptureLayer	UI/Native/GUICaptureLayer.btrc
 GUIHostAttachment	UI/Native/Native.btrc
 GUIInt	UI/Fonts/GUIInt.btrc
@@ -833,6 +840,10 @@ IApplicationWork	UI/Native/IApplication.btrc
 IAudioDevicePlatform	Media/Audio/AudioDevice.btrc
 IAudioDeviceProvider	Media/Audio/AudioDevice.btrc
 IAudioSessionBackend	Media/Audio/AudioDevice.btrc
+IBackgroundCompletion	UI/Native/BackgroundDispatch.btrc
+IBackgroundDispatchAction	UI/Native/BackgroundDispatch.btrc
+IBackgroundErrorHandler	UI/Native/BackgroundDispatch.btrc
+IBackgroundWork	UI/Native/BackgroundDispatch.btrc
 IBinaryDigest	Crypto/Hash/SHA256.btrc
 IBluetoothPairing	Hardware/Bluetooth/BluetoothPairing.btrc
 IButton	UI/Native/IButton.btrc
@@ -850,6 +861,7 @@ IFileWatchSession	System/FileSystem/FileWatcher.btrc
 IFontFace	UI/Fonts/IFontFace.btrc
 IGPUBuffer	GPU/GPUBuffer.btrc
 IGPUView	UI/Native/IGPUView.btrc
+IGUIBackgroundShutdown	UI/Native/BackgroundDispatch.btrc
 IGrid	UI/Native/IGrid.btrc
 IHIDDevice	Hardware/HID/HIDDevice.btrc
 IHTTPByteStream	Net/HTTP/HTTPExchange.btrc
@@ -1222,6 +1234,7 @@ OwnedClosure	Interop/Callback/Callback.btrc
 PAGER_AXIS_HORIZONTAL	UI/Native/MediaPagerInteraction.btrc
 PAGER_AXIS_NONE	UI/Native/MediaPagerInteraction.btrc
 PAGER_AXIS_VERTICAL	UI/Native/MediaPagerInteraction.btrc
+PBKDF2	Crypto/Primitives/HKDF.btrc
 PLURAL_CARDINAL	Core/Text/Plurals.btrc
 PLURAL_FEW	Core/Text/Plurals.btrc
 PLURAL_MANY	Core/Text/Plurals.btrc
@@ -2097,6 +2110,7 @@ geluBackward	ML/Kernels.btrc
 geluForward	ML/Kernels.btrc
 gemmTiled	GPU/Blas.btrc
 gradientSquareSum	ML/Kernels.btrc
+guiBackgroundWorkerAction	UI/Native/BackgroundDispatch.btrc
 imageAtlasCoordinate	UI/Native/ImageGrid.btrc
 imageGridPixel	UI/Native/ImageGrid.btrc
 imageGridVertex	UI/Native/ImageGrid.btrc

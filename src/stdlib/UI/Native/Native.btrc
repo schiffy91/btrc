@@ -3,6 +3,7 @@
 import Library.Interop.Callback;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.ApplicationSlot;
+import Library.UI.Native.BackgroundDispatch;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.IDirectoryPicker;
 import Library.UI.Native.IFilePicker;
@@ -162,6 +163,38 @@ class GUI {
 		return GUIApplicationSlot.require().schedule(work, delaySeconds, policy, replacementKey);
 	}
 
+	/// Runs an `IBackgroundWork` off the UI thread and delivers completion or failure to `@ui` `completion` on the UI executor.
+	class BackgroundDispatchHandle dispatchBackground(IBackgroundWork work, IBackgroundCompletion completion, CallbackScope? owner = null) {
+		GUIProvider.requireUIThread();
+		var application = GUIApplicationSlot.require();
+		var dispatcher = GUIBackgroundDispatcher.require(application);
+		var handle = BackgroundDispatchHandle();
+		if (owner != null) {
+			owner.requireExecutor();
+			owner.track(handle);
+		}
+		var action = GUIBackgroundWorkAction(work, completion, handle);
+		var job = BackgroundDispatchJob(action, handle, dispatcher.readyQueue(), dispatcher.publisher(), dispatcher.nextSequence());
+		dispatcher.submit(job);
+		return handle;
+	}
+
+	/// Runs a zero-argument `CFunction<T>` work action off the UI thread and delivers its result to `onComplete` (or error to `onError`) on the UI executor.
+	class BackgroundDispatchHandle dispatchBackgroundValue<T>(CFunction<T> work, CFunction<void, T> onComplete, IBackgroundErrorHandler? onError = null, CallbackScope? owner = null) {
+		GUIProvider.requireUIThread();
+		var application = GUIApplicationSlot.require();
+		var dispatcher = GUIBackgroundDispatcher.require(application);
+		var handle = BackgroundDispatchHandle();
+		if (owner != null) {
+			owner.requireExecutor();
+			owner.track(handle);
+		}
+		var action = new GUIBackgroundValueAction<T>(work, onComplete, onError, handle);
+		var job = BackgroundDispatchJob(action, handle, dispatcher.readyQueue(), dispatcher.publisher(), dispatcher.nextSequence());
+		dispatcher.submit(job);
+		return handle;
+	}
+
 	/// The facade owns slot cleanup even when the host, not run(), drives turns.
 	class IApplicationHostAttachment attachHost(IApplicationHost host, CallbackScope owner) {
 		GUIProvider.requireUIThread();
@@ -201,6 +234,7 @@ class GUI {
 	/// Closes the initialized application on the UI thread.
 	class CallbackCancellation close() {
 		GUIProvider.requireUIThread();
+		GUIBackgroundSlot.shutdown();
 		var application = GUIApplicationSlot.active;
 		if (application == null) { return CALLBACK_CANCELLATION_COMPLETE; }
 		var result = application.close();

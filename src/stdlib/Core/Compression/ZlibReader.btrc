@@ -63,7 +63,7 @@ class ZlibReader {
 	/// The stream must produce exactly outputSize bytes. Padding after its trailer is allowed.
 	///
 	/// @param pool optional owner-thread `BufferPool` for reusing the 32 KiB DEFLATE window
-	class Bytes inflate(Bytes input, int start, int end, int outputSize, BufferPool? pool = null) {
+	class @blocking(heavy_compute) Bytes inflate(Bytes input, int start, int end, int outputSize, BufferPool? pool = null) {
 		if (input == null || start < 0 || start >= end || end > input.length || outputSize < 0) { throw "Invalid zlib input range or output size"; }
 		Vector<int> ranges = [start, end];
 		var reader = ZlibReader(input, ranges, pool);

@@ -470,7 +470,9 @@ class Workspace:
         target = self._target.analysis
         base = self._stdlib_base(comp.stdlib)
         if base is None:
-            return SemanticAnalyzer(record_occurrences=True, target=target).analyze(comp.program)
+            return SemanticAnalyzer(record_occurrences=True, target=target).analyze(
+                comp.program, collect_blocking_effects=True
+            )
 
         # Record identifier resolutions for the user program only — the stdlib
         # base is analyzed separately (and cheaply) without recording.
@@ -487,7 +489,15 @@ class Workspace:
         for u in comp.imported:
             user_decls.extend(u.decls)
         user_decls.extend(comp.active.decls)
-        return analyzer.analyze(Program(declarations=user_decls))
+        analyzed = analyzer.analyze(
+            Program(declarations=user_decls),
+            collect_blocking_effects=True,
+            external_blocking_effects=base.inferred_blocking_effects,
+        )
+        merged_blocking = dict(base.inferred_blocking_effects)
+        merged_blocking.update(analyzed.inferred_blocking_effects)
+        analyzed.inferred_blocking_effects = merged_blocking
+        return analyzed
 
     def _stdlib_base(self, stdlib: list[FileUnit]):
         """Analyze the (possibly user-filtered) stdlib once and cache the result.
@@ -510,7 +520,9 @@ class Workspace:
             for u in stdlib:
                 decls.extend(u.decls)
             try:
-                base = SemanticAnalyzer(target=self._target.analysis).analyze(Program(declarations=decls))
+                base = SemanticAnalyzer(target=self._target.analysis).analyze(
+                    Program(declarations=decls), collect_blocking_effects=True
+                )
             except Exception:
                 return None
             self._stdlib_base_cache[key] = base

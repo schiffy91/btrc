@@ -186,7 +186,7 @@
           }
         },
         {
-          "match": "@(?:vertex_input|must_close|specialize|blocking|position|realtime|noalloc|nothrow|alloc|flat|gpu|ui)\\b",
+          "match": "@(?:vertex_input|must_close|specialize|blocking|position|realtime|requires|ensures|noalloc|nothrow|alloc|flat|gpu|ui)\\b",
           "name": "storage.modifier.annotation.btrc"
         }
       ]

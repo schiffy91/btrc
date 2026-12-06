@@ -416,6 +416,22 @@ class Parser {
 		}
 	}
 
+	private void parseContractAnnotations(Vector<Node> outRequires, Vector<Node> outEnsures) {
+		while (true) {
+			if (self.matchTok("AT_REQUIRES")) {
+				self.expect("LPAREN");
+				outRequires.push(self.parseExpression());
+				self.expect("RPAREN");
+			} else if (self.matchTok("AT_ENSURES")) {
+				self.expect("LPAREN");
+				outEnsures.push(self.parseExpression());
+				self.expect("RPAREN");
+			} else {
+				break;
+			}
+		}
+	}
+
 	private string parseMustCloseAnnotation(bool* outMustClose) {
 		*outMustClose = false;
 		if (!self.matchTok("AT_MUST_CLOSE")) { return ""; }
@@ -490,12 +506,18 @@ class Parser {
 		bool isNoalloc = false;
 		bool isAllocArena = false;
 		self.parseEffectAnnotations(&isNothrow, &isNoalloc, &isAllocArena);
+		Vector<Node> requiresClauses = [];
+		Vector<Node> ensuresClauses = [];
+		self.parseContractAnnotations(requiresClauses, ensuresClauses);
 		tok = self.peek();
 		if (isGpu && (isUi || !uiEffect.isEmpty())) {
 			self.failAt("@gpu cannot be combined with @ui or @blocking", tok);
 		}
 		if (isGpu && (isNothrow || isNoalloc || isAllocArena)) {
 			self.failAt("@gpu cannot be combined with @nothrow, @noalloc or @alloc", tok);
+		}
+		if (isGpu && (requiresClauses.length > 0 || ensuresClauses.length > 0)) {
+			self.failAt("@gpu cannot be combined with @requires or @ensures", tok);
 		}
 		if (isRealtime && (uiBlocking || !uiEffect.isEmpty())) {
 			self.failAt("@realtime cannot be combined with @ui(blocking) or @blocking", tok);
@@ -506,7 +528,7 @@ class Parser {
 			tok = self.peek();
 		}
 
-		bool noFnAnn = !isGpu && !isRealtime && !isUi && uiEffect.isEmpty() && !isNothrow && !isNoalloc && !isAllocArena && !keepReturn;
+		bool noFnAnn = !isGpu && !isRealtime && !isUi && uiEffect.isEmpty() && !isNothrow && !isNoalloc && !isAllocArena && requiresClauses.length == 0 && ensuresClauses.length == 0 && !keepReturn;
 		if (tok.type == "INTERFACE" && noFnAnn) {
 			declarations.push(self.parseInterfaceDecl());
 			return;
@@ -560,7 +582,7 @@ class Parser {
 		}
 
 		if (self.isTypeStartTok(tok)) {
-			self.parseFunctionOrVarDeclInto(declarations, gpu, isRealtime, isUi, uiBlocking, uiEffect, isNothrow, isNoalloc, isAllocArena, keepReturn);
+			self.parseFunctionOrVarDeclInto(declarations, gpu, isRealtime, isUi, uiBlocking, uiEffect, isNothrow, isNoalloc, isAllocArena, requiresClauses, ensuresClauses, keepReturn);
 			return;
 		}
 
@@ -767,11 +789,17 @@ class Parser {
 		bool isNoalloc = false;
 		bool isAllocArena = false;
 		self.parseEffectAnnotations(&isNothrow, &isNoalloc, &isAllocArena);
+		Vector<Node> requiresClauses = [];
+		Vector<Node> ensuresClauses = [];
+		self.parseContractAnnotations(requiresClauses, ensuresClauses);
 		if (isGpu && (isUi || !uiEffect.isEmpty())) {
 			self.failAt("@gpu cannot be combined with @ui or @blocking", self.peek());
 		}
 		if (isGpu && (isNothrow || isNoalloc || isAllocArena)) {
 			self.failAt("@gpu cannot be combined with @nothrow, @noalloc or @alloc", self.peek());
+		}
+		if (isGpu && (requiresClauses.length > 0 || ensuresClauses.length > 0)) {
+			self.failAt("@gpu cannot be combined with @requires or @ensures", self.peek());
 		}
 		if (isRealtime && (uiBlocking || !uiEffect.isEmpty())) {
 			self.failAt("@realtime cannot be combined with @ui(blocking) or @blocking", self.peek());
@@ -797,6 +825,10 @@ class Parser {
 				string ann = isNothrow ? "@nothrow" : (isNoalloc ? "@noalloc" : "@alloc");
 				self.failAt(ann + " cannot be applied to fields or properties", self.peek());
 			}
+			if (requiresClauses.length > 0 || ensuresClauses.length > 0) {
+				string ann = requiresClauses.length > 0 ? "@requires" : "@ensures";
+				self.failAt(ann + " cannot be applied to fields or properties", self.peek());
+			}
 			Node fieldSpecifier = Parser.declaratorSpecifier(typeExpr);
 			Node declarator = self.parseFunctionPointerDeclarator(typeExpr, 1);
 			self.parseFieldDeclsInto(members, access, declarator.type, Parser.declaratorNameToken(declarator), tok, fieldSpecifier);
@@ -805,7 +837,7 @@ class Parser {
 		// Constructor: next is '(' -> the "type" is the name.
 		if (self.check("LPAREN")) {
 			if (isOverride) { self.failAt("override can only be applied to non-constructor methods", self.peek()); }
-			Node constructor = self.parseMethodRest(access, typeExpr, typeExpr.base, gpu, isRealtime, isUi, uiBlocking, uiEffect, isNothrow, isNoalloc, isAllocArena, tok.line, tok.col, typeExpr.line, typeExpr.col, isAbstractMethod, isOverride, keepReturn);
+			Node constructor = self.parseMethodRest(access, typeExpr, typeExpr.base, gpu, isRealtime, isUi, uiBlocking, uiEffect, isNothrow, isNoalloc, isAllocArena, requiresClauses, ensuresClauses, tok.line, tok.col, typeExpr.line, typeExpr.col, isAbstractMethod, isOverride, keepReturn);
 			constructor.isConstructor = true;
 			members.push(constructor);
 			return;
@@ -815,7 +847,7 @@ class Parser {
 		string name = nameTok.value;
 
 		if (self.check("LT") || self.check("LPAREN")) {
-			members.push(self.parseMethodRest(access, typeExpr, name, gpu, isRealtime, isUi, uiBlocking, uiEffect, isNothrow, isNoalloc, isAllocArena, tok.line, tok.col, nameTok.line, nameTok.col, isAbstractMethod, isOverride, keepReturn));
+			members.push(self.parseMethodRest(access, typeExpr, name, gpu, isRealtime, isUi, uiBlocking, uiEffect, isNothrow, isNoalloc, isAllocArena, requiresClauses, ensuresClauses, tok.line, tok.col, nameTok.line, nameTok.col, isAbstractMethod, isOverride, keepReturn));
 			return;
 		}
 		if (isOverride) { self.failAt("override can only be applied to non-constructor methods", nameTok); }
@@ -827,6 +859,10 @@ class Parser {
 		}
 		if (isNothrow || isNoalloc || isAllocArena) {
 			string ann = isNothrow ? "@nothrow" : (isNoalloc ? "@noalloc" : "@alloc");
+			self.failAt(ann + " cannot be applied to fields or properties", nameTok);
+		}
+		if (requiresClauses.length > 0 || ensuresClauses.length > 0) {
+			string ann = requiresClauses.length > 0 ? "@requires" : "@ensures";
 			self.failAt(ann + " cannot be applied to fields or properties", nameTok);
 		}
 		Node specifier = Parser.declaratorSpecifier(typeExpr);
@@ -855,7 +891,7 @@ class Parser {
 	}
 
 	/// Parses the parameter list and body of a class method after its name.
-	public Node parseMethodRest(string access, Node returnType, string name, Node? gpu, bool isRealtime, bool isUi, bool uiBlocking, string uiEffect, bool isNothrow, bool isNoalloc, bool isAllocArena, int line, int col, int nameLine, int nameCol, bool isAbstract, bool isOverride, bool keepReturn) {
+	public Node parseMethodRest(string access, Node returnType, string name, Node? gpu, bool isRealtime, bool isUi, bool uiBlocking, string uiEffect, bool isNothrow, bool isNoalloc, bool isAllocArena, Vector<Node> requiresClauses, Vector<Node> ensuresClauses, int line, int col, int nameLine, int nameCol, bool isAbstract, bool isOverride, bool keepReturn) {
 		Node n = Node();
 		n.kind = NK_METHOD_DECL;
 		n.access = access;
@@ -870,6 +906,8 @@ class Parser {
 		n.isNothrow = isNothrow;
 		n.isNoalloc = isNoalloc;
 		n.isAllocArena = isAllocArena;
+		if (requiresClauses.length > 0) { n.requiresClausesStorage = requiresClauses; }
+		if (ensuresClauses.length > 0) { n.ensuresClausesStorage = ensuresClauses; }
 		n.isAbstract = isAbstract;
 		n.isOverride = isOverride;
 		n.keepReturn = keepReturn;
@@ -1442,14 +1480,15 @@ class Parser {
 	}
 
 	/// Parses a top-level function declaration/definition or global variable declaration(s).
-	public void parseFunctionOrVarDeclInto(Vector<Node> declarations, Node? gpu, bool isRealtime, bool isUi, bool uiBlocking, string uiEffect, bool isNothrow, bool isNoalloc, bool isAllocArena, bool keepReturn) {
+	public void parseFunctionOrVarDeclInto(Vector<Node> declarations, Node? gpu, bool isRealtime, bool isUi, bool uiBlocking, string uiEffect, bool isNothrow, bool isNoalloc, bool isAllocArena, Vector<Node> requiresClauses, Vector<Node> ensuresClauses, bool keepReturn) {
 		Token start = self.peek();
 		bool isGpu = gpu != null;
 		bool hasEffect = isNothrow || isNoalloc || isAllocArena;
+		bool hasContract = requiresClauses.length > 0 || ensuresClauses.length > 0;
 
 		if (self.check("VAR")) {
-			if (isGpu || isRealtime || isUi || !uiEffect.isEmpty() || hasEffect) {
-				string ann = isGpu ? "@gpu" : (isRealtime ? "@realtime" : (isUi ? "@ui" : (!uiEffect.isEmpty() ? "@blocking" : (isNothrow ? "@nothrow" : (isNoalloc ? "@noalloc" : "@alloc")))));
+			if (isGpu || isRealtime || isUi || !uiEffect.isEmpty() || hasEffect || hasContract) {
+				string ann = isGpu ? "@gpu" : (isRealtime ? "@realtime" : (isUi ? "@ui" : (!uiEffect.isEmpty() ? "@blocking" : (isNothrow ? "@nothrow" : (isNoalloc ? "@noalloc" : (isAllocArena ? "@alloc" : (requiresClauses.length > 0 ? "@requires" : "@ensures")))))));
 				self.failAt(ann + " cannot be applied to variables", start);
 			}
 			self.advance();
@@ -1499,6 +1538,8 @@ class Parser {
 			fn.isNothrow = isNothrow;
 			fn.isNoalloc = isNoalloc;
 			fn.isAllocArena = isAllocArena;
+			if (requiresClauses.length > 0) { fn.requiresClausesStorage = requiresClauses; }
+			if (ensuresClauses.length > 0) { fn.ensuresClausesStorage = ensuresClauses; }
 			fn.keepReturn = keepReturn;
 			fn.line = start.line;
 			fn.col = start.col;
@@ -1514,9 +1555,9 @@ class Parser {
 			fn.bodyNode = body;
 			return;
 		}
-		if (isGpu || isRealtime || isUi || !uiEffect.isEmpty() || hasEffect) {
+		if (isGpu || isRealtime || isUi || !uiEffect.isEmpty() || hasEffect || hasContract) {
 			// As in the reference, reported where the declarator's name ends.
-			string ann = isGpu ? "@gpu" : (isRealtime ? "@realtime" : (isUi ? "@ui" : (!uiEffect.isEmpty() ? "@blocking" : (isNothrow ? "@nothrow" : (isNoalloc ? "@noalloc" : "@alloc")))));
+			string ann = isGpu ? "@gpu" : (isRealtime ? "@realtime" : (isUi ? "@ui" : (!uiEffect.isEmpty() ? "@blocking" : (isNothrow ? "@nothrow" : (isNoalloc ? "@noalloc" : (isAllocArena ? "@alloc" : (requiresClauses.length > 0 ? "@requires" : "@ensures")))))));
 			self.failAt(ann + " cannot be applied to variables", self.peek());
 		}
 		self.parseDeclarators(declarations, typeExpr, nameTok, start, specifier, true, true);

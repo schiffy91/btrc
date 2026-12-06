@@ -1385,6 +1385,22 @@ class Parser:
             raise self._error("@noalloc and @alloc(arena) cannot be combined")
         return is_nothrow, is_noalloc, is_alloc_arena
 
+    def _parse_contract_annotations(self) -> tuple[list, list]:
+        requires_clauses = []
+        ensures_clauses = []
+        while True:
+            if self._match(TokenKind.AT_REQUIRES):
+                self._expect(TokenKind.LPAREN, "'(' after @requires")
+                requires_clauses.append(self._parse_expr())
+                self._expect(TokenKind.RPAREN, "')' after @requires condition")
+            elif self._match(TokenKind.AT_ENSURES):
+                self._expect(TokenKind.LPAREN, "'(' after @ensures")
+                ensures_clauses.append(self._parse_expr())
+                self._expect(TokenKind.RPAREN, "')' after @ensures condition")
+            else:
+                break
+        return requires_clauses, ensures_clauses
+
     def _parse_must_close_annotation(self) -> tuple[bool, str]:
         if not self._match(TokenKind.AT_MUST_CLOSE):
             return False, ""
@@ -1431,11 +1447,14 @@ class Parser:
             raise self._error("@gpu and @realtime cannot be combined")
         is_ui, ui_blocking, ui_effect = self._parse_ui_annotation()
         is_nothrow, is_noalloc, is_alloc_arena = self._parse_effect_annotations()
+        requires_clauses, ensures_clauses = self._parse_contract_annotations()
         tok = self._peek()
         if is_gpu and (is_ui or ui_effect):
             raise self._error("@gpu cannot be combined with @ui or @blocking")
         if is_gpu and (is_nothrow or is_noalloc or is_alloc_arena):
             raise self._error("@gpu cannot be combined with @nothrow, @noalloc or @alloc")
+        if is_gpu and (requires_clauses or ensures_clauses):
+            raise self._error("@gpu cannot be combined with @requires or @ensures")
         if is_realtime and (ui_blocking or ui_effect):
             raise self._error("@realtime cannot be combined with @ui(blocking) or @blocking")
         if tok.type == TokenKind.KEEP:
@@ -1451,6 +1470,8 @@ class Parser:
             and not is_nothrow
             and not is_noalloc
             and not is_alloc_arena
+            and not requires_clauses
+            and not ensures_clauses
             and not keep_return
         )
         if tok.type == TokenKind.INTERFACE and no_fn_ann:
@@ -1495,6 +1516,8 @@ class Parser:
                 is_nothrow=is_nothrow,
                 is_noalloc=is_noalloc,
                 is_alloc_arena=is_alloc_arena,
+                requires_clauses=requires_clauses,
+                ensures_clauses=ensures_clauses,
                 keep_return=keep_return,
             )
         raise self._error(f"Unexpected token '{tok.value}' at top level")
@@ -1955,10 +1978,13 @@ class Parser:
             raise self._error("@gpu and @realtime cannot be combined")
         is_ui, ui_blocking, ui_effect = self._parse_ui_annotation()
         is_nothrow, is_noalloc, is_alloc_arena = self._parse_effect_annotations()
+        requires_clauses, ensures_clauses = self._parse_contract_annotations()
         if is_gpu and (is_ui or ui_effect):
             raise self._error("@gpu cannot be combined with @ui or @blocking")
         if is_gpu and (is_nothrow or is_noalloc or is_alloc_arena):
             raise self._error("@gpu cannot be combined with @nothrow, @noalloc or @alloc")
+        if is_gpu and (requires_clauses or ensures_clauses):
+            raise self._error("@gpu cannot be combined with @requires or @ensures")
         if is_realtime and (ui_blocking or ui_effect):
             raise self._error("@realtime cannot be combined with @ui(blocking) or @blocking")
         keep_return = bool(self._match(TokenKind.KEEP))
@@ -1973,6 +1999,9 @@ class Parser:
                 raise self._error(f"{'@ui' if is_ui else '@blocking'} cannot be applied to fields or properties")
             if is_nothrow or is_noalloc or is_alloc_arena:
                 ann = "@nothrow" if is_nothrow else ("@noalloc" if is_noalloc else "@alloc")
+                raise self._error(f"{ann} cannot be applied to fields or properties")
+            if requires_clauses or ensures_clauses:
+                ann = "@requires" if requires_clauses else "@ensures"
                 raise self._error(f"{ann} cannot be applied to fields or properties")
             specifier = self._declarator_specifier(type_expr)
             name_tok, type_expr = self._parse_function_pointer_declarator(type_expr, name=True)
@@ -2001,6 +2030,8 @@ class Parser:
                     is_nothrow=is_nothrow,
                     is_noalloc=is_noalloc,
                     is_alloc_arena=is_alloc_arena,
+                    requires_clauses=requires_clauses,
+                    ensures_clauses=ensures_clauses,
                 )
             ]
 
@@ -2027,6 +2058,8 @@ class Parser:
                     is_nothrow=is_nothrow,
                     is_noalloc=is_noalloc,
                     is_alloc_arena=is_alloc_arena,
+                    requires_clauses=requires_clauses,
+                    ensures_clauses=ensures_clauses,
                 )
             ]
         if is_override:
@@ -2037,6 +2070,9 @@ class Parser:
             raise self._error(f"{'@ui' if is_ui else '@blocking'} cannot be applied to fields or properties")
         if is_nothrow or is_noalloc or is_alloc_arena:
             ann = "@nothrow" if is_nothrow else ("@noalloc" if is_noalloc else "@alloc")
+            raise self._error(f"{ann} cannot be applied to fields or properties")
+        if requires_clauses or ensures_clauses:
+            ann = "@requires" if requires_clauses else "@ensures"
             raise self._error(f"{ann} cannot be applied to fields or properties")
         specifier = self._declarator_specifier(type_expr)
         self._parse_declarator_array_suffix(type_expr)
@@ -2095,6 +2131,8 @@ class Parser:
         is_nothrow: bool = False,
         is_noalloc: bool = False,
         is_alloc_arena: bool = False,
+        requires_clauses: list | None = None,
+        ensures_clauses: list | None = None,
     ) -> MethodDecl:
         generic_params, generic_value_params = self._parse_generic_param_list()
         self._expect(TokenKind.LPAREN)
@@ -2123,6 +2161,8 @@ class Parser:
             is_nothrow=is_nothrow,
             is_noalloc=is_noalloc,
             is_alloc_arena=is_alloc_arena,
+            requires_clauses=list(requires_clauses or ()),
+            ensures_clauses=list(ensures_clauses or ()),
             is_abstract=is_abstract,
             is_override=is_override,
             keep_return=keep_return,
@@ -2303,15 +2343,18 @@ class Parser:
         is_nothrow: bool = False,
         is_noalloc: bool = False,
         is_alloc_arena: bool = False,
+        requires_clauses: list | None = None,
+        ensures_clauses: list | None = None,
         keep_return: bool = False,
     ) -> list:
         """Disambiguate function vs variables at top level."""
         start = self._peek()
         is_gpu = gpu is not None
         has_effect = is_nothrow or is_noalloc or is_alloc_arena
+        has_contract = bool(requires_clauses) or bool(ensures_clauses)
 
         if self._check(TokenKind.VAR):
-            if is_gpu or is_realtime or is_ui or ui_effect or has_effect:
+            if is_gpu or is_realtime or is_ui or ui_effect or has_effect or has_contract:
                 annotation = (
                     "@gpu"
                     if is_gpu
@@ -2324,7 +2367,19 @@ class Parser:
                             else (
                                 "@blocking"
                                 if ui_effect
-                                else ("@nothrow" if is_nothrow else ("@noalloc" if is_noalloc else "@alloc"))
+                                else (
+                                    "@nothrow"
+                                    if is_nothrow
+                                    else (
+                                        "@noalloc"
+                                        if is_noalloc
+                                        else (
+                                            "@alloc"
+                                            if is_alloc_arena
+                                            else ("@requires" if requires_clauses else "@ensures")
+                                        )
+                                    )
+                                )
                             )
                         )
                     )
@@ -2377,6 +2432,8 @@ class Parser:
                         is_nothrow=is_nothrow,
                         is_noalloc=is_noalloc,
                         is_alloc_arena=is_alloc_arena,
+                        requires_clauses=list(requires_clauses or ()),
+                        ensures_clauses=list(ensures_clauses or ()),
                         keep_return=keep_return,
                         line=start.line,
                         col=start.col,
@@ -2401,6 +2458,8 @@ class Parser:
                     is_nothrow=is_nothrow,
                     is_noalloc=is_noalloc,
                     is_alloc_arena=is_alloc_arena,
+                    requires_clauses=list(requires_clauses or ()),
+                    ensures_clauses=list(ensures_clauses or ()),
                     keep_return=keep_return,
                     line=start.line,
                     col=start.col,
@@ -2408,7 +2467,7 @@ class Parser:
                     name_col=name_tok.col,
                 )
             ]
-        if is_gpu or is_realtime or is_ui or ui_effect or has_effect:
+        if is_gpu or is_realtime or is_ui or ui_effect or has_effect or has_contract:
             annotation = (
                 "@gpu"
                 if is_gpu
@@ -2421,7 +2480,19 @@ class Parser:
                         else (
                             "@blocking"
                             if ui_effect
-                            else ("@nothrow" if is_nothrow else ("@noalloc" if is_noalloc else "@alloc"))
+                            else (
+                                "@nothrow"
+                                if is_nothrow
+                                else (
+                                    "@noalloc"
+                                    if is_noalloc
+                                    else (
+                                        "@alloc"
+                                        if is_alloc_arena
+                                        else ("@requires" if requires_clauses else "@ensures")
+                                    )
+                                )
+                            )
                         )
                     )
                 )

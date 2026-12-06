@@ -105,7 +105,7 @@ class BrotliDecoder {
 	/// @throws "Excess Brotli data" when bytes follow the end of the stream
 	/// @throws a message naming the problem when the stream would produce
 	/// more than `expected`, is malformed or is truncated
-	public Bytes decode(int expected) {
+	public @blocking(heavy_compute) Bytes decode(int expected) {
 		if (expected < 0) { throw "Invalid Brotli output size"; }
 		if (expected > 0) {
 			var pool = self.pool;

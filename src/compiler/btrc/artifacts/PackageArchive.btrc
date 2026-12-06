@@ -85,7 +85,7 @@ class PackageArchiveManifest {
 	class long long maxArtifactBytes() { return 536870912LL; }
 
 	/// Returns the manifest fields whose values must be arrays of strings.
-	class Vector<string> listFields() { return ["effect_clauses", "exports", "function_declarations", "functions", "generated_units", "global_decl_names", "gpu_kernels", "helpers", "native_units", "shared_helpers", "source_files", "types"]; }
+	class Vector<string> listFields() { return ["blocking_effects", "effect_clauses", "exports", "function_declarations", "functions", "generated_units", "global_decl_names", "gpu_kernels", "helpers", "native_units", "shared_helpers", "source_files", "types"]; }
 
 	/// Returns every required top-level manifest key.
 	class Vector<string> allFields() {

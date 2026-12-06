@@ -304,3 +304,56 @@ class HKDF {
 		return result;
 	}
 }
+
+/// Password-Based Key Derivation Function 2 (RFC 2898) over HMAC-SHA256 or HMAC-SHA384.
+///
+/// Key stretching intentionally performs many iterated PRF rounds and is tagged
+/// `@blocking(heavy_compute)` so UI and realtime paths run it off the main thread.
+///
+/// @see HMAC
+class PBKDF2 {
+	/// Derives `keyLength` bytes from `password` and `salt` over `iterations` rounds.
+	///
+	/// @param password secret password bytes
+	/// @param salt salt bytes (may be empty)
+	/// @param iterations positive round count (at least 1)
+	/// @param keyLength derived key size in bytes (1 to 1024)
+	/// @param useSHA384 true for HMAC-SHA384, false for HMAC-SHA256
+	/// @returns a new `Bytes` of `keyLength` bytes
+	/// @throws when parameters are null or out of range
+	class @blocking(heavy_compute) Bytes deriveBytes(Bytes password, Bytes salt, int iterations, int keyLength, bool useSHA384 = false) {
+		if (password == null || salt == null || iterations < 1 || keyLength < 1 || keyLength > 1024) {
+			throw "Invalid PBKDF2 parameters";
+		}
+		int hlen = useSHA384 ? 48 : 32;
+		int blocks = (keyLength + hlen - 1) / hlen;
+		Bytes derived = Bytes();
+		derived.reserve(keyLength);
+		unsigned char u[48];
+		unsigned char acc[48];
+		unsigned char counter[4];
+		for (int block = 1; block <= blocks; block++) {
+			counter[0] = (unsigned char)((block >> 24) & 255);
+			counter[1] = (unsigned char)((block >> 16) & 255);
+			counter[2] = (unsigned char)((block >> 8) & 255);
+			counter[3] = (unsigned char)(block & 255);
+			HMAC first = HMAC.fromBytes(useSHA384, password);
+			first.updateBytes(salt);
+			first.update(counter, 4);
+			first.finish(u);
+			for (int i = 0; i < hlen; i++) { acc[i] = u[i]; }
+			for (int iter = 1; iter < iterations; iter++) {
+				HMAC round = HMAC.fromBytes(useSHA384, password);
+				round.update(u, hlen);
+				round.finish(u);
+				for (int i = 0; i < hlen; i++) { acc[i] ^= u[i]; }
+			}
+			int remaining = keyLength - derived.length;
+			int take = remaining < hlen ? remaining : hlen;
+			for (int i = 0; i < take; i++) { derived.append((int)acc[i]); }
+		}
+		ConstantTime.wipe(u, 48);
+		ConstantTime.wipe(acc, 48);
+		return derived;
+	}
+}

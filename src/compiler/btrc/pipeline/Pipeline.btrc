@@ -566,7 +566,7 @@ class PackageArchiveAdapter {
 
 	/* Transform, emit, and publish one precompiled user-package archive. */
 	/// Transforms, emits, and publishes a precompiled user-package archive into `outDir`.
-	public JSONValue publish(string outDir, string packageName, string packageRoot, Vector<string> exports, Map<string, string> sourceEntries, IRModule module, FeNativeLinkPlan nativePlan, string target) {
+	public JSONValue publish(string outDir, string packageName, string packageRoot, Vector<string> exports, Map<string, string> sourceEntries, IRModule module, FeNativeLinkPlan nativePlan, string target, Map<string, string> blockingEffects) {
 		Vector<string> declarations = [];
 		Vector<string> shared = self.transformModule(module, declarations);
 		string headerName = packageName + ".h";
@@ -586,12 +586,38 @@ class PackageArchiveAdapter {
 		if (gpuModule != null) { for entry in gpuModule.entries { kernels.push(entry.cName); } }
 		Vector<string> generatedUnits = [];
 		for unit in nativePlan.generatedUnits { generatedUnits.push(unit.name); }
+		Vector<string> blockingRows = [];
+		for label in blockingEffects.keys() { blockingRows.push(label + "\t" + blockingEffects.get(label)); }
 		JSONValue metadata = self.stdlibAdapter.metadata(module, shared);
+		metadata.set("blocking_effects", StdlibArchiveAdapter.sortedNames(blockingRows));
 		metadata.set("exports", StdlibArchiveAdapter.sortedNames(exports));
 		metadata.set("gpu_kernels", StdlibArchiveAdapter.sortedNames(kernels));
 		metadata.set("native_units", StdlibArchiveAdapter.sortedNames(nativeUnits.keys()));
 		metadata.set("generated_units", StdlibArchiveAdapter.sortedNames(generatedUnits));
 		return self.configured().publish(outDir, packageName, packageRoot, sourceEntries, header, implementation, linkPlanJson, metadata, target);
+	}
+
+	/// Loads inferred blocking effects from precompiled package archives before semantic analysis.
+	public Map<string, string> loadBlockingEffects(Vector<string> archiveDirs, string target) {
+		Map<string, string> effects = {};
+		IBtrccPackageArchive? repository = self.repository;
+		if (repository == null) { return effects; }
+		for archiveDir in archiveDirs {
+			try {
+				JSONValue manifest = repository.load(archiveDir, target);
+				JSONValue rows = manifest.get("blocking_effects");
+				if (rows.isArray()) {
+					for (int index = 0; index < rows.length; index++) {
+						string entry = rows.at(index).asString();
+						int tab = entry.indexOf("\t");
+						if (tab > 0 && tab + 1 < entry.length) {
+							effects.put(entry.substring(0, tab), entry.substring(tab + 1, entry.length - tab - 1));
+						}
+					}
+				}
+			} catch (string ignored) {}
+		}
+		return effects;
 	}
 
 	/* A program declaration may share a name with an archive's only when it
@@ -932,7 +958,7 @@ class CompilerPipeline {
 
 	/* The package's archive in place of emitted C: the sources that reached
 	 * the compile are digested and the adapter publishes the module. */
-	private BtrccCompilationResult publishPackageArchive(BtrccPackageBuild build, IRModule module, FeResolvedSource resolved, FeResolvedPackages packages, RuntimeHelperCatalog runtimeHelpers) {
+	private BtrccCompilationResult publishPackageArchive(BtrccPackageBuild build, IRModule module, FeResolvedSource resolved, FeResolvedPackages packages, RuntimeHelperCatalog runtimeHelpers, Map<string, string> blockingEffects) {
 		Map<string, bool> paths = {};
 		paths.put(build.manifestPath, true);
 		string previous = "";
@@ -948,7 +974,7 @@ class CompilerPipeline {
 			if (!sourceEntries.has(canonical)) { sourceEntries.put(canonical, self.sourceFiles.digestRequired(canonical)); }
 		}
 		try {
-			PackageArchiveAdapter(self.packageArchive, runtimeHelpers).publish(build.outDir, build.packageName, build.packageRoot, build.exports, sourceEntries, module, packages.linkPlan, packages.linkPlan.target.label());
+			PackageArchiveAdapter(self.packageArchive, runtimeHelpers).publish(build.outDir, build.packageName, build.packageRoot, build.exports, sourceEntries, module, packages.linkPlan, packages.linkPlan.target.label(), blockingEffects);
 		} catch (string error) {
 			return self.failure("error: " + error);
 		}
@@ -1127,6 +1153,11 @@ class CompilerPipeline {
 		}
 		if (options.runDce && !options.stdlibStrict && !usesArchive) { analyzer.configureStdlibBodies(StdlibReachability.classify(program.declarations(), self.hostedAbi)); }
 		analyzer.configureReportUiEscapes(options.reportUiEscapes);
+		Map<string, string> archiveBlockingEffects = {};
+		if (options.packageArchives.length > 0) {
+			archiveBlockingEffects = PackageArchiveAdapter(self.packageArchive, runtimeHelpers).loadBlockingEffects(options.packageArchives, packages.linkPlan.target.label());
+		}
+		analyzer.configureBlockingAnalysis(options.warnUnmarkedBlocking, options.errorUnmarkedBlocking, packages.exportedModuleFiles(), packageBuild != null, archiveBlockingEffects);
 		analyzer.configureWarnNullable(options.warnNullable);
 		Analyzed analyzed = analyzer.analyze(program, self.hostedAbi);
 		BtrccPhaseTimer.mark("analyze");
@@ -1250,10 +1281,25 @@ class CompilerPipeline {
 			}
 		}
 		IROptimizer optimizer = IROptimizer(runtimeHelpers, ErrorEffectAnalysis(self.hostedAbi, runtimeHelpers));
-		optimizer.forArchive = packageBuild != null || stdlibBuild != null;
+		bool optForArchive = packageBuild != null || stdlibBuild != null;
+		optimizer.forArchive = optForArchive;
+		Stage5TranslationValidator? optValidator = options.verifyOpt ? Stage5TranslationValidator() : null;
+		if (optValidator != null) { optValidator.captureBefore(module); }
 		if (usesArchive) { Map<IRNode, string> refs = {}; module.archiveEntryRefs = refs; }
 		if (usesArchive) { optimizer.optimize(module, false); }
 		else { optimizer.optimize(module, options.runDce); }
+		if (optValidator != null) {
+			string optFailure = optValidator.verifyAfter(module, ErrorEffectAnalysis(self.hostedAbi, runtimeHelpers), optForArchive);
+			if (!optFailure.isEmpty()) {
+				keep program;
+				keep resolved;
+				keep analyzer;
+				keep analyzed;
+				keep lowerer;
+				keep module;
+				return self.failure("error: " + optFailure);
+			}
+		}
 		/* The surviving code may name only hosted names its row declares. An
 		 * archive consumer is checked after the partition instead, and a stdlib
 		 * archive build carries the unpruned stdlib (matching pipeline.py). */
@@ -1324,7 +1370,7 @@ class CompilerPipeline {
 			return published;
 		}
 		if (packageBuild != null) {
-			BtrccCompilationResult published = self.publishPackageArchive(packageBuild, module, resolved, packages, runtimeHelpers);
+			BtrccCompilationResult published = self.publishPackageArchive(packageBuild, module, resolved, packages, runtimeHelpers, analyzed.inferredBlockingEffects);
 			/* As below: the graphs stay alive until the process exits. */
 			keep program;
 			keep resolved;

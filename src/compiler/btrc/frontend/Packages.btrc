@@ -464,6 +464,7 @@ class FePackageNode {
 	public string manifestHash;
 	public Vector<FeNativeDeclaration> nativeDeclarations;
 	public Vector<FeNativeBinding> bindings;
+	public Vector<string> exportedModules;
 
 	public FePackageNode(string name, string root, Map<string, string> dependencies, string sourcePath, string manifestHash, Vector<FeNativeDeclaration> nativeDeclarations) {
 		self.name = name;
@@ -473,6 +474,7 @@ class FePackageNode {
 		self.manifestHash = manifestHash;
 		self.nativeDeclarations = nativeDeclarations;
 		self.bindings = [];
+		self.exportedModules = [];
 	}
 }
 
@@ -3943,6 +3945,19 @@ class FeResolvedPackages {
 		return best;
 	}
 
+	public Map<string, bool> exportedModuleFiles() {
+		Map<string, bool> files = {};
+		for name in self.nodes.keys() {
+			FePackageNode pkg = self.nodes.get(name);
+			for path in pkg.exportedModules {
+				string canonical = FeCanonicalPath.absolute(path);
+				files.put(canonical, true);
+				if (Platform.isWindows()) { files.put(canonical.toLower(), true); }
+			}
+		}
+		return files;
+	}
+
 	public Vector<string> pathsForImport(string spec, string sourcePath) {
 		Vector<string> result = [];
 		if (!self.versioned) { return result; }
@@ -4090,6 +4105,7 @@ class FePackageGraphResolver {
 		self.visitingOrder.pop();
 		FePackageNode node = FePackageNode(manifest.name, canonical, dependencies, route, SHA256.digest(source), manifest.nativeDeclarations);
 		node.bindings = manifest.bindings;
+		node.exportedModules = manifest.exportedModules;
 		self.nodesByRoot.put(canonical, node);
 		return manifest.name;
 	}

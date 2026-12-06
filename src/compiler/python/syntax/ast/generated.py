@@ -79,6 +79,8 @@ class FunctionDecl:
     is_nothrow: bool = False
     is_noalloc: bool = False
     is_alloc_arena: bool = False
+    requires_clauses: list[expr] = _dc_field(default_factory=list)
+    ensures_clauses: list[expr] = _dc_field(default_factory=list)
     keep_return: bool = False
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
@@ -242,6 +244,8 @@ class MethodDecl:
     is_nothrow: bool = False
     is_noalloc: bool = False
     is_alloc_arena: bool = False
+    requires_clauses: list[expr] = _dc_field(default_factory=list)
+    ensures_clauses: list[expr] = _dc_field(default_factory=list)
     is_abstract: bool = False
     is_override: bool = False
     keep_return: bool = False

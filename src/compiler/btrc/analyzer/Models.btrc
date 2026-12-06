@@ -534,6 +534,8 @@ class Analyzed {
 	public Vector<SemanticWarning> warnings = [];
 	/* Downgrade strict nullable access/store errors back to legacy warnings. */
 	public bool warnNullable = false;
+	/* Inferred transitive blocking effect categories keyed by callable label. */
+	public Map<string, string> inferredBlockingEffects = {};
 
 	public Analyzed() {
 		self.nativeDeclarations = [];

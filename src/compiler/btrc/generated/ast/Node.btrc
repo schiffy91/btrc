@@ -149,6 +149,14 @@ class Node {
 	public Node gpu;
 	public string uiEffect;
 	/* Null until written: a node pays neither a list allocation nor a
+     * managed edge for a `requiresClauses` it never fills. Read it
+     * through requiresClauses(), write it through requiresClausesMut(). */
+	public Vector<Node>? requiresClausesStorage;
+	/* Null until written: a node pays neither a list allocation nor a
+     * managed edge for a `ensuresClauses` it never fills. Read it
+     * through ensuresClauses(), write it through ensuresClausesMut(). */
+	public Vector<Node>? ensuresClausesStorage;
+	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `fields` it never fills. Read it
      * through fields(), write it through fieldsMut(). */
 	public Vector<Node>? fieldsStorage;
@@ -493,6 +501,22 @@ class Node {
 		Vector<Node> fresh = [];
 		self.paramsStorage = fresh;
 		return fresh;
+	}
+
+	/* `requiresClauses` for reading: the shared empty while unwritten. */
+	public Vector<Node> requiresClauses() {
+		if (self.requiresClausesStorage != null) { return self.requiresClausesStorage; }
+		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		return Node.sharedEmptyNodes;
+	}
+
+	/* `ensuresClauses` for reading: the shared empty while unwritten. */
+	public Vector<Node> ensuresClauses() {
+		if (self.ensuresClausesStorage != null) { return self.ensuresClausesStorage; }
+		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		return Node.sharedEmptyNodes;
 	}
 
 	/* `fields` for reading: the shared empty while unwritten. */

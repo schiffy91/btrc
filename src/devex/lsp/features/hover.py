@@ -92,6 +92,31 @@ class HoverProvider:
                 lines.insert(1, f"\n{documentation}\n")
         return "\n".join(lines)
 
+    @staticmethod
+    def _effect_summary(declaration: object, label: str, result: DocumentAnalysis | None) -> str:
+        """Render declared and inferred blocking/effect metadata for hover."""
+        badges: list[str] = []
+        if getattr(declaration, "is_realtime", False):
+            badges.append("`@realtime`")
+        if getattr(declaration, "ui_blocking", False):
+            badges.append("`@ui(blocking)`")
+        elif getattr(declaration, "is_ui", False):
+            badges.append("`@ui`")
+        declared_blocking = getattr(declaration, "ui_effect", "")
+        if declared_blocking:
+            badges.append(f"`@blocking({declared_blocking})`")
+        elif result is not None and result.analyzed is not None and not getattr(declaration, "ui_blocking", False):
+            inferred = result.analyzed.inferred_blocking_effects.get(label, "")
+            if inferred:
+                badges.append(f"`@blocking({inferred})` (inferred)")
+        if getattr(declaration, "is_nothrow", False):
+            badges.append("`@nothrow`")
+        if getattr(declaration, "is_noalloc", False):
+            badges.append("`@noalloc`")
+        if getattr(declaration, "is_alloc_arena", False):
+            badges.append("`@alloc(arena)`")
+        return f"\n\nEffects: {', '.join(badges)}" if badges else ""
+
     def _format_method_info(
         self,
         class_name: str,
@@ -105,7 +130,8 @@ class HoverProvider:
         ret = self.resolver.type_repr(mdecl.return_type, class_table)
         access = mdecl.access
         static = " (static)" if access == "class" else ""
-        text = f"```btrc\n{access} {ret} {method_name}({params})\n```\nMethod of `{class_name}`{static}"
+        effects = self._effect_summary(mdecl, f"{class_name}.{method_name}", result)
+        text = f"```btrc\n{access} {ret} {method_name}({params})\n```\nMethod of `{class_name}`{static}{effects}"
         return self._documented(result, text, mdecl) if result is not None else text
 
     def _format_field_info(
@@ -126,7 +152,8 @@ class HoverProvider:
     ) -> str:
         params = ", ".join(f"{self.resolver.type_repr(p.type, class_table)} {p.name}" for p in function.params)
         ret = self.resolver.type_repr(function.return_type, class_table)
-        return self._documented(result, f"```btrc\n{ret} {function.name}({params})\n```\nFunction", function)
+        effects = self._effect_summary(function, function.name, result)
+        return self._documented(result, f"```btrc\n{ret} {function.name}({params})\n```\nFunction{effects}", function)
 
     def get_hover_info(self, result: DocumentAnalysis, position: lsp.Position) -> lsp.Hover | None:
         """Return hover information for the token at the given position."""

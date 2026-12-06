@@ -677,7 +677,7 @@ class GGUFQuantization {
 	/// Block b is 18 bytes at 18 * b: a little-endian half scale, then 16
 	/// bytes. Weight j of 0..15 is the low nibble of byte j minus 8, weight
 	/// j + 16 its high nibble minus 8, each times the scale.
-	class Array<float> decodeQ4(Bytes blocks, int elementCount) {
+	class @blocking(heavy_compute) Array<float> decodeQ4(Bytes blocks, int elementCount) {
 		GGUFQuantization.requireBlocks(blocks, elementCount, GGUF_Q4_0_BLOCK_BYTES, "Q4_0");
 		Array<float> weights = Array(elementCount);
 		for (int index = 0; index < elementCount; index++) {
@@ -693,7 +693,7 @@ class GGUFQuantization {
 
 	/// Block b is 34 bytes at 34 * b: a little-endian half scale, then 32
 	/// signed bytes. Weight j is byte j times the scale.
-	class Array<float> decodeQ8(Bytes blocks, int elementCount) {
+	class @blocking(heavy_compute) Array<float> decodeQ8(Bytes blocks, int elementCount) {
 		GGUFQuantization.requireBlocks(blocks, elementCount, GGUF_Q8_0_BLOCK_BYTES, "Q8_0");
 		Array<float> weights = Array(elementCount);
 		for (int index = 0; index < elementCount; index++) {

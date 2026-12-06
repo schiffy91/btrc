@@ -563,6 +563,12 @@ CONCURRENTQUEUE_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("close", "void", "method", (), "Marks the queue closed, wakes every blocked caller, and clears queued entries."),
 )
 
+# Generated from src/stdlib/guibackgroundvalueaction.btrc
+GUIBACKGROUNDVALUEACTION_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("runOnWorker", "void", "method", (), "runOnWorker"),
+    BuiltinMemberSpec("deliverOnUI", "void", "method", (), "deliverOnUI"),
+)
+
 MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("string", STRING_MEMBERS),
     ("Atomic", ATOMIC_MEMBERS),
@@ -590,6 +596,7 @@ MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("SPSCQueue", SPSCQUEUE_MEMBERS),
     ("ConcurrentQueuePoll", CONCURRENTQUEUEPOLL_MEMBERS),
     ("ConcurrentQueue", CONCURRENTQUEUE_MEMBERS),
+    ("GUIBackgroundValueAction", GUIBACKGROUNDVALUEACTION_MEMBERS),
 )
 
 
@@ -905,6 +912,9 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("expand", "bool", "method", (("bool", "useSHA384"), ("unsigned char*", "out"), ("int", "length"), ("unsigned char*", "key"), ("int", "keyLength"), ("unsigned char*", "info"), ("int", "infoLength"),), "Writes `length` bytes of output keying material (RFC 5869 section 2.3)."),
         BuiltinMemberSpec("extractBytes", "Bytes", "method", (("bool", "useSHA384"), ("Bytes?", "salt"), ("Bytes?", "input"),), "The pseudorandom key of `input` under `salt`."),
         BuiltinMemberSpec("expandBytes", "Bytes?", "method", (("bool", "useSHA384"), ("int", "length"), ("Bytes", "key"), ("Bytes?", "info"),), "Output keying material of `length` bytes from a pseudorandom key."),
+    )),
+    ("PBKDF2", (
+        BuiltinMemberSpec("deriveBytes", "Bytes", "method", (("Bytes", "password"), ("Bytes", "salt"), ("int", "iterations"), ("int", "keyLength"), ("bool", "useSHA384"),), "deriveBytes"),
     )),
     ("SecretStream", (
         BuiltinMemberSpec("begin", "void", "method", (("unsigned char*", "state"), ("unsigned char*", "header"), ("unsigned char*", "key"),), "Keys one direction of a stream from its 24-byte header and a 32-byte key."),
@@ -1605,6 +1615,9 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("fontWidth", "int", "method", (("Font", "font"), ("string", "text"),), "Measures the widest line using the supplied font's advances."),
         BuiltinMemberSpec("fontText", "void", "method", (("struct GUIRasterPixels*", "pixels"), ("Font", "font"), ("int", "x"), ("int", "y"), ("string", "text"), ("unsigned int", "rgba"),), "Paints text using the supplied face's glyph coverage."),
     )),
+    ("GUIBackgroundSlot", (
+        BuiltinMemberSpec("shutdown", "void", "method", (), "shutdown"),
+    )),
     ("ButtonTypography", (
         BuiltinMemberSpec("borderedMaximumSize", "double", "method", (), "The largest font a bordered button's bezel holds."),
         BuiltinMemberSpec("maximumSize", "double", "method", (), "The largest font any button accepts."),
@@ -1652,6 +1665,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("postAfter", "ICallbackRegistration", "method", (("double", "delaySeconds"), ("IApplicationWork", "work"),), "Queues work after the requested delay in seconds and returns its cancellation registration."),
         BuiltinMemberSpec("createPublisher", "IApplicationPublisher", "method", (("int", "capacity"), ("IApplicationPublicationHandler", "handler"), ("CallbackScope", "owner"),), "Creates a bounded publisher that delivers snapshots through the handler and callback scope."),
         BuiltinMemberSpec("schedule", "ICallbackRegistration?", "method", (("IApplicationWork", "work"), ("double", "delaySeconds"), ("WorkSuspensionPolicy", "policy"), ("long long", "replacementKey"),), "Queues work with a delay in seconds, suspension policy and replacement key."),
+        BuiltinMemberSpec("dispatchBackground", "BackgroundDispatchHandle", "method", (("IBackgroundWork", "work"), ("IBackgroundCompletion", "completion"), ("CallbackScope?", "owner"),), "dispatchBackground"),
+        BuiltinMemberSpec("dispatchBackgroundValue", "BackgroundDispatchHandle", "method", (("__fn_ptr<T>", "work"), ("__fn_ptr<void, T>", "onComplete"), ("IBackgroundErrorHandler?", "onError"), ("CallbackScope?", "owner"),), "dispatchBackgroundValue"),
         BuiltinMemberSpec("attachHost", "IApplicationHostAttachment", "method", (("IApplicationHost", "host"), ("CallbackScope", "owner"),), "The facade owns slot cleanup even when the host, not run(), drives turns."),
         BuiltinMemberSpec("touchCapability", "AppTouchCapability", "method", (), "Which raw touch streams IView.onTouch delivers on this target, and why the others are missing. Needs no initialized application."),
         BuiltinMemberSpec("requestQuit", "void", "method", (), "Asks the application's event loop to exit."),

@@ -660,6 +660,7 @@ class PackageNode:
     manifest_hash: str
     native: tuple[NativeDeclaration, ...] = ()
     bindings: tuple[NativeBinding, ...] = ()
+    exported_modules: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "dependencies", MappingProxyType(dict(self.dependencies)))
@@ -1258,6 +1259,14 @@ class ResolvedPackages:
     @classmethod
     def empty(cls, target: PackageTarget | None = None) -> ResolvedPackages:
         return cls(manifest_path=None, entries={}, native_plan=NativeLinkPlan.empty(target))
+
+    def exported_module_files(self) -> frozenset[str]:
+        """Return canonical realpaths of every module exported by any resolved package manifest."""
+        files: set[str] = set()
+        for package in (self.nodes or {}).values():
+            for path in package.exported_modules:
+                files.add(os.path.normcase(os.path.realpath(path)))
+        return frozenset(files)
 
     def _owner_for(self, source_path: str | None) -> PackageNode | None:
         if not source_path or not self.nodes:
@@ -3997,6 +4006,7 @@ class PackageUniverse:
             manifest_hash=manifest_hash,
             native=self.manifest_validator.native(manifest, root, name, manifest_path),
             bindings=self.manifest_validator.bindings(manifest, root, name, manifest_path),
+            exported_modules=self.manifest_validator.exported_modules(manifest, manifest_path) or (),
         )
         nodes_by_root[root] = node
         return name

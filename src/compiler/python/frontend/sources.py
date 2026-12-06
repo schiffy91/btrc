@@ -400,6 +400,7 @@ class ResolvedSource:
     native_cache_identity: str | None = None
     input_identities: tuple[SourceReadIdentity, ...] = ()
     conditional_tests: tuple[ConditionalTest, ...] = ()
+    exported_package_files: frozenset[str] = frozenset()
 
     def source_map(self, *, split_spaces: bool) -> SourceMap:
         """Return the immutable source map used by IR lowering."""
@@ -2901,6 +2902,7 @@ class SourceResolver:
             native_cache_identity=native_cache_identity,
             input_identities=graph.read_identities() + stdlib_identities,
             conditional_tests=graph.conditional_tests(),
+            exported_package_files=packages.exported_module_files(),
         )
 
     def resolve_includes(
