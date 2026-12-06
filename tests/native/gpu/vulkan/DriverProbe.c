@@ -321,6 +321,15 @@ static void dispatch(BtrcGpuBatch* batch, BtrcGpuPipeline* pipeline, Call* call,
     succeeded(vk->batch_dispatch(batch, pipeline, &arguments, groups[0], groups[1], groups[2], &error), &error, "batch_dispatch");
 }
 
+static void dispatch_indirect(BtrcGpuBatch* batch, BtrcGpuPipeline* pipeline, Call* call, BtrcGpuBuffer* indirect, uint64_t offset) {
+    uint32_t header[4] = {0, 0, 0, 0};
+    set_bytes(call, 0, header, sizeof header);
+    write_lengths(call);
+    BtrcGpuArguments arguments = arguments_of(call);
+    BtrcGpuError error = {0};
+    succeeded(vk->batch_dispatch_indirect(batch, pipeline, &arguments, indirect, offset, &error), &error, "batch_dispatch_indirect");
+}
+
 /* ------------------------------------------------------------------ */
 /* Number formats                                                      */
 /* ------------------------------------------------------------------ */
@@ -749,6 +758,7 @@ static void case_control_flow(void) {
     BtrcGpuBuffer* input = make_buffer(sizeof values, ALL_BUFFER, BTRC_GPU_STORAGE_SHARED);
     BtrcGpuBuffer* output = make_buffer(sizeof values, ALL_BUFFER, BTRC_GPU_STORAGE_SHARED);
     memcpy(vk->buffer_contents(input), values, sizeof values);
+    vk->buffer_did_modify(input, 0, sizeof values);
     BtrcGpuPipeline* pipeline = compute_pipeline(&classify__gpu);
     BtrcGpuBatch* batch = begin();
     Call call;
@@ -785,6 +795,7 @@ static void case_shared_memory(void) {
     for (int index = 0; index < LENGTH; index++) { values[index] = (float)(index * 3 + 1); }
     BtrcGpuBuffer* buffer = make_buffer(sizeof values, ALL_BUFFER, BTRC_GPU_STORAGE_SHARED);
     memcpy(vk->buffer_contents(buffer), values, sizeof values);
+    vk->buffer_did_modify(buffer, 0, sizeof values);
     BtrcGpuPipeline* pipeline = compute_pipeline(&rotate__gpu);
     BtrcGpuBatch* batch = begin();
     Call call;
@@ -816,8 +827,11 @@ static void case_atomics(void) {
     BtrcGpuBuffer* bins = make_buffer(BINS * sizeof(uint32_t), ALL_BUFFER, BTRC_GPU_STORAGE_SHARED);
     BtrcGpuBuffer* extremes = make_buffer(2 * sizeof(int32_t), ALL_BUFFER, BTRC_GPU_STORAGE_SHARED);
     memcpy(vk->buffer_contents(input), samples, sizeof samples);
+    vk->buffer_did_modify(input, 0, sizeof samples);
     memset(vk->buffer_contents(bins), 0, BINS * sizeof(uint32_t));
+    vk->buffer_did_modify(bins, 0, BINS * sizeof(uint32_t));
     memset(vk->buffer_contents(extremes), 0, 2 * sizeof(int32_t));
+    vk->buffer_did_modify(extremes, 0, 2 * sizeof(int32_t));
     BtrcGpuPipeline* pipeline = compute_pipeline(&histogram__gpu);
     BtrcGpuBatch* batch = begin();
     Call call;
@@ -880,6 +894,7 @@ static void case_storage_types(void) {
     for (uint32_t slot = 1; slot <= 7; slot++) {
         buffers[slot - 1].buffer = make_buffer(buffers[slot - 1].size, ALL_BUFFER, BTRC_GPU_STORAGE_SHARED);
         memcpy(vk->buffer_contents(buffers[slot - 1].buffer), buffers[slot - 1].bytes, buffers[slot - 1].size);
+        vk->buffer_did_modify(buffers[slot - 1].buffer, 0, buffers[slot - 1].size);
         bind_buffer(&call, slot, buffers[slot - 1].buffer, 0, 0);
     }
     BtrcGpuBatch* batch = begin();
@@ -1288,6 +1303,7 @@ static void case_lifetime(void) {
     BtrcGpuBuffer* readback = make_buffer(COUNT * sizeof(float), BTRC_GPU_BUFFER_COPY_DESTINATION, BTRC_GPU_STORAGE_READBACK);
     float* values = vk->buffer_contents(input);
     for (int index = 0; index < COUNT; index++) { values[index] = (float)index; }
+    vk->buffer_did_modify(input, 0, COUNT * sizeof(float));
     BtrcGpuPipeline* pipeline = compute_pipeline(&scaleValues__gpu);
     BtrcGpuBatch* batch = begin();
     Call call;
@@ -1317,6 +1333,171 @@ static void case_lifetime(void) {
     vk->buffer_destroy(dropped);
     vk->batch_discard(batch);
     vk->buffer_destroy(readback);
+}
+
+/* Aliased indirect-dispatch and multi-consumer barrier regression cases:
+ * 1) One SHARED buffer holds both host-written indirect dispatch args and a
+ *    ReadWriteBuffer payload in one dispatchIndirect call (and across rounds
+ *    changing the host-written group count).
+ * 2) One SHARED buffer holds both host-written indirect dispatch args and a
+ *    ReadBuffer (read-only) binding in one dispatchIndirect call.
+ * 3) One batch writes indirect args on GPU, reads the buffer in COMPUTE_SHADER
+ *    as a ReadBuffer, and then consumes the same buffer in DRAW_INDIRECT.
+ * 4) One SHARED buffer holds both a pixel shader's ReadBuffer bias and the
+ *    drawIndirect arguments in a render pass. */
+static void case_indirect_barriers(void) {
+    enum { WORDS = 20, GROUP = 4 };
+    const uint32_t usage = ALL_BUFFER | BTRC_GPU_BUFFER_INDIRECT;
+    BtrcGpuPipeline* stamp = compute_pipeline(&indirectStamp__gpu);
+    BtrcGpuPipeline* readOnly = compute_pipeline(&indirectRead__gpu);
+    BtrcGpuPipeline* seed = compute_pipeline(&indirectSeed__gpu);
+
+    /* Case 1: host-written SHARED buffer aliased as ReadWriteBuffer + indirect. */
+    BtrcGpuBuffer* aliased = make_buffer(WORDS * sizeof(uint32_t), usage, BTRC_GPU_STORAGE_SHARED);
+    uint32_t* host = vk->buffer_contents(aliased);
+    const uint32_t rounds[3][2] = {{3u, 100u}, {4u, 200u}, {2u, 300u}};
+    for (int round = 0; round < 3; round++) {
+        uint32_t groups = rounds[round][0];
+        uint32_t tag = rounds[round][1];
+        memset(host, 0, WORDS * sizeof(uint32_t));
+        host[0] = groups;
+        host[1] = 1u;
+        host[2] = 1u;
+        host[3] = tag;
+        vk->buffer_did_modify(aliased, 0, WORDS * sizeof(uint32_t));
+        BtrcGpuBatch* batch = begin();
+        Call call;
+        call_init(&call, &indirectStamp__gpu);
+        bind_buffer(&call, 1, aliased, 0, 0);
+        dispatch_indirect(batch, stamp, &call, aliased, 0);
+        submit_and_wait(batch);
+        uint32_t active = groups * GROUP;
+        for (uint32_t i = 0; i < WORDS - 4; i++) {
+            uint32_t expected = i < active ? tag + i : 0u;
+            if (host[4 + i] != expected) { fail("aliased RW round %d element %u is %u, not %u", round, i, host[4 + i], expected); }
+        }
+    }
+
+    /* Case 2: host-written SHARED buffer aliased as ReadBuffer + indirect. */
+    BtrcGpuBuffer* roArgs = make_buffer(4 * sizeof(uint32_t), usage, BTRC_GPU_STORAGE_SHARED);
+    BtrcGpuBuffer* roOut = make_buffer(16 * sizeof(uint32_t), ALL_BUFFER, BTRC_GPU_STORAGE_SHARED);
+    uint32_t* roHost = vk->buffer_contents(roArgs);
+    uint32_t* outHost = vk->buffer_contents(roOut);
+    const uint32_t roRounds[2][2] = {{2u, 400u}, {4u, 500u}};
+    for (int round = 0; round < 2; round++) {
+        uint32_t groups = roRounds[round][0];
+        uint32_t tag = roRounds[round][1];
+        roHost[0] = groups;
+        roHost[1] = 1u;
+        roHost[2] = 1u;
+        roHost[3] = tag;
+        vk->buffer_did_modify(roArgs, 0, 4 * sizeof(uint32_t));
+        memset(outHost, 0, 16 * sizeof(uint32_t));
+        vk->buffer_did_modify(roOut, 0, 16 * sizeof(uint32_t));
+        BtrcGpuBatch* batch = begin();
+        Call call;
+        call_init(&call, &indirectRead__gpu);
+        bind_buffer(&call, 1, roArgs, 0, 0);
+        bind_buffer(&call, 2, roOut, 0, 0);
+        dispatch_indirect(batch, readOnly, &call, roArgs, 0);
+        submit_and_wait(batch);
+        uint32_t active = groups * GROUP;
+        for (uint32_t i = 0; i < 16; i++) {
+            uint32_t expected = i < active ? tag + i * 2u : 0u;
+            if (outHost[i] != expected) { fail("aliased RO round %d element %u is %u, not %u", round, i, outHost[i], expected); }
+        }
+    }
+
+    /* Case 3: GPU write -> COMPUTE_SHADER ReadBuffer -> DRAW_INDIRECT in one batch. */
+    memset(host, 0, WORDS * sizeof(uint32_t));
+    vk->buffer_did_modify(aliased, 0, WORDS * sizeof(uint32_t));
+    memset(outHost, 0, 16 * sizeof(uint32_t));
+    vk->buffer_did_modify(roOut, 0, 16 * sizeof(uint32_t));
+    BtrcGpuBatch* batch = begin();
+    Call seedCall;
+    call_init(&seedCall, &indirectSeed__gpu);
+    set_uint(&seedCall, STRUCT_indirectSeed_GpuUniforms_groups, 4u);
+    set_uint(&seedCall, STRUCT_indirectSeed_GpuUniforms_tag, 600u);
+    bind_buffer(&seedCall, 1, aliased, 0, 0);
+    dispatch(batch, seed, &seedCall, 1, 1, 1);
+
+    Call midRead;
+    call_init(&midRead, &indirectRead__gpu);
+    bind_buffer(&midRead, 1, aliased, 0, 0);
+    bind_buffer(&midRead, 2, roOut, 0, 0);
+    dispatch(batch, readOnly, &midRead, 1, 1, 1);
+
+    Call finalStamp;
+    call_init(&finalStamp, &indirectStamp__gpu);
+    bind_buffer(&finalStamp, 1, aliased, 0, 0);
+    dispatch_indirect(batch, stamp, &finalStamp, aliased, 0);
+    submit_and_wait(batch);
+    for (uint32_t i = 0; i < 4; i++) {
+        uint32_t expected = 600u + i * 2u;
+        if (outHost[i] != expected) { fail("cross-stage midRead element %u is %u, not %u", i, outHost[i], expected); }
+    }
+    for (uint32_t i = 0; i < 16; i++) {
+        uint32_t expected = 600u + i;
+        if (host[4 + i] != expected) { fail("cross-stage indirect element %u is %u, not %u", i, host[4 + i], expected); }
+    }
+
+    /* Case 4: Render pass where one SHARED buffer holds both fragment shader
+     * ReadBuffer data (bytes 0..15) and drawIndirect arguments (bytes 16..31). */
+    enum { SIDE = 4 };
+    BtrcGpuTexture* target = make_texture(BTRC_GPU_TEXTURE_2D, BTRC_GPU_FORMAT_RGBA8_UNORM, SIDE, SIDE, 1, 1, 1, TARGET);
+    BtrcGpuRenderPipelineDescriptor rpDesc = render_descriptor(&tintQuad__gpu);
+    rpDesc.colorFormats[0] = BTRC_GPU_FORMAT_RGBA8_UNORM;
+    BtrcGpuPipeline* rp = render_pipeline(&rpDesc);
+    const float zeroColor[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    Corner quad[6];
+    square(quad, -1.0f, -1.0f, 1.0f, 1.0f, zeroColor);
+    const Placement still[1] = {{{0.0f, 0.0f}, 0, 0}};
+    BtrcGpuBuffer* verts = vertex_buffer(quad, sizeof quad, BTRC_GPU_BUFFER_VERTEX);
+    BtrcGpuBuffer* place = vertex_buffer(still, sizeof still, BTRC_GPU_BUFFER_VERTEX);
+    struct {
+        float bias[4];
+        uint32_t drawArgs[4];
+    } renderAlias = {{0.25f, 0.5f, 0.75f, 1.0f}, {6u, 1u, 0u, 0u}};
+    BtrcGpuBuffer* combined = make_buffer(sizeof renderAlias, ALL_BUFFER | BTRC_GPU_BUFFER_INDIRECT, BTRC_GPU_STORAGE_SHARED);
+    memcpy(vk->buffer_contents(combined), &renderAlias, sizeof renderAlias);
+    vk->buffer_did_modify(combined, 0, sizeof renderAlias);
+
+    BtrcGpuRenderPassDescriptor pass;
+    memset(&pass, 0, sizeof pass);
+    pass.colorCount = 1;
+    pass.colors[0] = (BtrcGpuColorAttachment){.texture = target, .load = BTRC_GPU_LOAD_CLEAR, .store = BTRC_GPU_STORE_KEEP, .clear = {0.0f, 0.0f, 0.0f, 0.0f}};
+    batch = begin();
+    BtrcGpuError error = {0};
+    succeeded(vk->batch_render_begin(batch, &pass, &error), &error, "batch_render_begin");
+    Draw draw;
+    draw_init(&draw, &tintQuad__gpu, combined, 0.0f);
+    vk->batch_set_vertex_buffer(batch, 0, verts, 0);
+    vk->batch_set_vertex_buffer(batch, 1, place, 0);
+    succeeded(vk->batch_draw_indirect(batch, rp, &draw.arguments, combined, 16, 1, 16, false, &error), &error, "aliased drawIndirect");
+    vk->batch_render_end(batch);
+    BtrcGpuBuffer* pixels = record_texel_readback(batch, target, SIDE, SIDE, 4);
+    submit_and_wait(batch);
+    const uint8_t* rgba = vk->buffer_contents(pixels);
+    for (int p = 0; p < SIDE * SIDE; p++) {
+        for (int c = 0; c < 4; c++) {
+            if (!near(unorm(rgba[p * 4 + c]), renderAlias.bias[c], 1.0f / 255.0f)) {
+                fail("aliased render pixel %d channel %d is %u", p, c, rgba[p * 4 + c]);
+            }
+        }
+    }
+
+    vk->buffer_destroy(pixels);
+    vk->buffer_destroy(combined);
+    vk->buffer_destroy(place);
+    vk->buffer_destroy(verts);
+    vk->pipeline_destroy(rp);
+    vk->texture_destroy(target);
+    vk->buffer_destroy(roOut);
+    vk->buffer_destroy(roArgs);
+    vk->buffer_destroy(aliased);
+    vk->pipeline_destroy(seed);
+    vk->pipeline_destroy(readOnly);
+    vk->pipeline_destroy(stamp);
 }
 
 /* Failures the backend reports itself. */
@@ -1396,6 +1577,8 @@ int main(int argc, char** argv) {
         case_msaa();
     } else if (strcmp(current, "lifetime") == 0) {
         case_lifetime();
+    } else if (strcmp(current, "indirect_barriers") == 0) {
+        case_indirect_barriers();
     } else if (strcmp(current, "errors") == 0) {
         case_errors();
     } else if (strcmp(current, "validation_control") == 0) {

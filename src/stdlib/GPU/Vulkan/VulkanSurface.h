@@ -251,8 +251,11 @@ static bool bvk_surface_acquire(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame* fr
         /* The submission waits for the image at every stage, so the first
          * transition out of the presented layout chains with that wait. */
         BvkImageUse* use = &surface->images[surface->current]->uses[0];
-        use->stages = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
-        use->access = 0;
+        use->syncStages = 0;
+        use->writeAccess = 0;
+        use->waitStages = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+        use->visibleStages = 0;
+        use->visibleAccess = 0;
     }
     frame->texture = surface->images[surface->current];
     frame->width = surface->width;

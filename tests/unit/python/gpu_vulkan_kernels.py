@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from src.compiler.python.ir.nodes import (
     IRGpuAccess,
+    IRGpuDispatchShape,
     IRGpuEntry,
     IRGpuInterfaceField,
     IRGpuInterfaceRole,
@@ -336,5 +337,100 @@ def render_module() -> GpuFixture:
     return GpuFixture("render_targets", module)
 
 
+def indirect_alias_module() -> GpuFixture:
+    """WorkgroupPosition kernels for testing aliased indirect-dispatch barriers:
+    - ``indirectStamp``: ``data[4 + global_id.x] = data[3] + global_id.x`` (ReadWriteBuffer).
+    - ``indirectRead``: ``out[global_id.x] = args[3] + global_id.x * 2`` (ReadBuffer + ReadWriteBuffer).
+    - ``indirectSeed``: thread 0 writes ``(groups, 1, 1, tag)`` into ``args[0..3]``.
+    """
+    structs = GpuStructs()
+    stamp_block = structs.declare(
+        "indirectStamp_GpuUniforms",
+        [("btrc_dispatch", array(U32, 4))],
+        c_name="indirectStamp__gpu__GpuUniforms",
+        block=True,
+    )
+    read_block = structs.declare(
+        "indirectRead_GpuUniforms",
+        [("btrc_dispatch", array(U32, 4))],
+        c_name="indirectRead__gpu__GpuUniforms",
+        block=True,
+    )
+    seed_block = structs.declare(
+        "indirectSeed_GpuUniforms",
+        [("btrc_dispatch", array(U32, 4)), ("groups", U32), ("tag", U32)],
+        c_name="indirectSeed__gpu__GpuUniforms",
+        block=True,
+    )
+
+    stamp = GpuFunctionBuilder("indirectStamp")
+    gid = stamp.extract(U32, stamp.input("global_id"), 0)
+    tag = stamp.load(U32, stamp.ref_buffer(U32, 1, stamp.u32(3)))
+    dst = stamp.op(IRGpuOp.ADD, U32, gid, stamp.u32(4))
+    stamp.store(stamp.ref_buffer(U32, 1, dst), stamp.op(IRGpuOp.ADD, U32, tag, gid))
+    stamp.ret()
+
+    read = GpuFunctionBuilder("indirectRead")
+    rgid = read.extract(U32, read.input("global_id"), 0)
+    rtag = read.load(U32, read.ref_buffer(U32, 1, read.u32(3)))
+    scaled = read.op(IRGpuOp.MUL, U32, rgid, read.u32(2))
+    read.store(read.ref_buffer(U32, 2, rgid), read.op(IRGpuOp.ADD, U32, rtag, scaled))
+    read.ret()
+
+    seed = GpuFunctionBuilder("indirectSeed")
+    sgid = seed.extract(U32, seed.input("global_id"), 0)
+    seed.begin_if(seed.op(IRGpuOp.EQ, BOOL, sgid, seed.u32(0)))
+    seed.store(seed.ref_buffer(U32, 1, seed.u32(0)), seed.load(U32, seed.ref_uniform(U32, 1)))
+    seed.store(seed.ref_buffer(U32, 1, seed.u32(1)), seed.u32(1))
+    seed.store(seed.ref_buffer(U32, 1, seed.u32(2)), seed.u32(1))
+    seed.store(seed.ref_buffer(U32, 1, seed.u32(3)), seed.load(U32, seed.ref_uniform(U32, 2)))
+    seed.end_if()
+    seed.ret()
+
+    entries = [
+        compute_entry(
+            "indirectStamp",
+            0,
+            structs,
+            block=stamp_block.struct_name,
+            resources=[
+                uniform_resource(stamp_block),
+                buffer_resource("data", 1, U32, IRGpuAccess.READ_WRITE),
+            ],
+            shape=IRGpuDispatchShape.GROUPS,
+            workgroup=(4, 1, 1),
+        ),
+        compute_entry(
+            "indirectRead",
+            1,
+            structs,
+            block=read_block.struct_name,
+            resources=[
+                uniform_resource(read_block),
+                buffer_resource("args", 1, U32, IRGpuAccess.READ),
+                buffer_resource("out", 2, U32, IRGpuAccess.READ_WRITE),
+            ],
+            shape=IRGpuDispatchShape.GROUPS,
+            workgroup=(4, 1, 1),
+        ),
+        compute_entry(
+            "indirectSeed",
+            2,
+            structs,
+            block=seed_block.struct_name,
+            resources=[
+                uniform_resource(seed_block),
+                buffer_resource("args", 1, U32, IRGpuAccess.READ_WRITE),
+            ],
+            shape=IRGpuDispatchShape.GROUPS,
+            workgroup=(1, 1, 1),
+        ),
+    ]
+    return GpuFixture(
+        "indirect_alias",
+        IRGpuModule(structs=structs.structs, functions=[stamp.function, read.function, seed.function], entries=entries),
+    )
+
+
 def kernels() -> list[GpuFixture]:
-    return [spin_module(), sampling_module(), render_module()]
+    return [spin_module(), sampling_module(), render_module(), indirect_alias_module()]

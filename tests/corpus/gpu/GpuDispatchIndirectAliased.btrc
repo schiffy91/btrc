@@ -1,0 +1,117 @@
+// BTRC_TEST_REQUIRES: gpu
+import Library.Core.Collections.Array;
+import Library.GPU.GPUBuffer;
+import Library.GPU.GPUCommandBatch;
+import Library.GPU.GPUDevice;
+import Library.Testing.Expect;
+
+@gpu(compute, workgroup = [4]) void stampAliased(WorkgroupPosition position, ReadWriteBuffer<int> data) {
+	int idx = position.globalIndex.x;
+	data[4 + idx] = data[3] + idx;
+}
+
+@gpu(compute, workgroup = [4]) void readAliased(WorkgroupPosition position, ReadBuffer<int> args, ReadWriteBuffer<int> out) {
+	int idx = position.globalIndex.x;
+	out[idx] = args[3] + idx * 2;
+}
+
+@gpu(compute, workgroup = [1]) void seedIndirectArgs(WorkgroupPosition position, ReadWriteBuffer<int> args, int groups, int tag) {
+	if (position.globalIndex.x == 0) {
+		args[0] = groups;
+		args[1] = 1;
+		args[2] = 1;
+		args[3] = tag;
+	}
+}
+
+int main() {
+	if (!GPUDevice.isAvailable()) {
+		print("SKIP: requires a GPU device");
+		return 77;
+	}
+	var device = GPUDevice.open();
+	if (!device.supports(GPU_FEATURE_INDIRECT)) {
+		device.close();
+		print("SKIP: requires indirect GPU dispatch");
+		return 77;
+	}
+	const int words = 20;
+	const int groupSize = 4;
+
+	// Case 1: One SHARED buffer written on host, bound as ReadWriteBuffer AND used as dispatchIndirect args.
+	var aliased = new GPUBuffer<int>(device, words, GPU_BUFFER_SHARED, GPU_BUFFER_USE_STORAGE | GPU_BUFFER_USE_INDIRECT);
+	var staging = new Array<int>(words);
+	for (int round = 0; round < 3; round++) {
+		int groups = round == 0 ? 3 : round == 1 ? 4 : 2;
+		int tag = 100 * (round + 1);
+		staging.fill(0);
+		staging.set(0, groups);
+		staging.set(1, 1);
+		staging.set(2, 1);
+		staging.set(3, tag);
+		aliased.write(staging);
+
+		var batch = GPUCommandBatch.begin(device);
+		batch.dispatchIndirect(stampAliased, aliased, 0L, aliased);
+		batch.submitAndWait();
+
+		var actual = aliased.toArray();
+		int active = groups * groupSize;
+		for (int i = 0; i < words - 4; i++) {
+			int expected = i < active ? tag + i : 0;
+			Expect.isTrue(actual.get(4 + i) == expected);
+		}
+	}
+
+	// Case 2: One SHARED buffer written on host, bound as ReadBuffer AND used as dispatchIndirect args.
+	var roArgs = new GPUBuffer<int>(device, 4, GPU_BUFFER_SHARED, GPU_BUFFER_USE_STORAGE | GPU_BUFFER_USE_INDIRECT);
+	var roOut = new GPUBuffer<int>(device, 16, GPU_BUFFER_SHARED, GPU_BUFFER_USE_STORAGE);
+	var argInit = new Array<int>(4);
+	var zeroOut = new Array<int>(16);
+	for (int round = 0; round < 2; round++) {
+		int groups = round == 0 ? 2 : 4;
+		int tag = round == 0 ? 400 : 500;
+		argInit.set(0, groups);
+		argInit.set(1, 1);
+		argInit.set(2, 1);
+		argInit.set(3, tag);
+		roArgs.write(argInit);
+		zeroOut.fill(0);
+		roOut.write(zeroOut);
+
+		var batch = GPUCommandBatch.begin(device);
+		batch.dispatchIndirect(readAliased, roArgs, 0L, roArgs, roOut);
+		batch.submitAndWait();
+
+		var actual = roOut.toArray();
+		int active = groups * groupSize;
+		for (int i = 0; i < 16; i++) {
+			int expected = i < active ? tag + i * 2 : 0;
+			Expect.isTrue(actual.get(i) == expected);
+		}
+	}
+
+	// Case 3: GPU write -> COMPUTE_SHADER ReadBuffer -> DRAW_INDIRECT in one batch.
+	staging.fill(0);
+	aliased.write(staging);
+	zeroOut.fill(0);
+	roOut.write(zeroOut);
+
+	var chained = GPUCommandBatch.begin(device);
+	chained.dispatchGroups(seedIndirectArgs, 1, 1, 1, aliased, 4, 600);
+	chained.dispatchGroups(readAliased, 1, 1, 1, aliased, roOut);
+	chained.dispatchIndirect(stampAliased, aliased, 0L, aliased);
+	chained.submitAndWait();
+
+	var mid = roOut.toArray();
+	for (int i = 0; i < 4; i++) { Expect.isTrue(mid.get(i) == 600 + i * 2); }
+	var finalData = aliased.toArray();
+	for (int i = 0; i < 16; i++) { Expect.isTrue(finalData.get(4 + i) == 600 + i); }
+
+	roOut.close();
+	roArgs.close();
+	aliased.close();
+	device.close();
+	print("PASS: GpuDispatchIndirectAliased");
+	return 0;
+}

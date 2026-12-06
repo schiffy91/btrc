@@ -90,16 +90,35 @@ typedef struct BvkObject {
     bool destroyed;
 } BvkObject;
 
-/* The last access of a buffer, and of one texture subresource. */
+/* Committed synchronization state of a buffer, and of one texture subresource.
+ *
+ * A prior write stays in `writeStages` / `writeAccess` across read-only
+ * commands until a later write supersedes it, so every distinct consumer stage
+ * and access (for example COMPUTE_SHADER and DRAW_INDIRECT, or VERTEX_INPUT
+ * attribute and index reads) gets a RAW dependency and visibility. `waitStages`
+ * accumulates every stage since the previous barrier that a future write (or
+ * layout transition) must wait for. `visibleStages` / `visibleAccess` record
+ * read (stage, access) pairs already synchronized with the current write; every
+ * read access bit used by this driver either belongs to one stage or is the
+ * sole read access bit of its stages, so the pair of bitmasks is exact. */
 typedef struct BvkUse {
-    VkPipelineStageFlags stages;
-    VkAccessFlags access;
+    VkPipelineStageFlags writeStages;
+    VkAccessFlags writeAccess;
+    VkPipelineStageFlags waitStages;
+    VkPipelineStageFlags visibleStages;
+    VkAccessFlags visibleAccess;
 } BvkUse;
 
 typedef struct BvkImageUse {
     VkImageLayout layout;
-    VkPipelineStageFlags stages;
-    VkAccessFlags access;
+    /* Stage(s) and write access of the last write or read-only layout
+     * transition; writeAccess is 0 after a read-only layout transition whose
+     * writes are already available once syncStages begins. */
+    VkPipelineStageFlags syncStages;
+    VkAccessFlags writeAccess;
+    VkPipelineStageFlags waitStages;
+    VkPipelineStageFlags visibleStages;
+    VkAccessFlags visibleAccess;
 } BvkImageUse;
 
 typedef struct BvkChunk {

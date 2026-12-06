@@ -36,12 +36,16 @@ SHADERS = (
     "placeQuad",
     "tintQuad",
     "markQuad",
+    "indirectStamp",
+    "indirectRead",
+    "indirectSeed",
 )
 CASES = (
     "limits",
     "storage",
     "wrap_host",
     "barriers",
+    "indirect_barriers",
     "ring",
     "layouts",
     "fence",
@@ -133,6 +137,7 @@ def test_shared_buffers_through_a_host_mirror(probe: VulkanProbe, validated: dic
     buffers come back after it."""
     mirrored = {**validated, "BTRC_GPU_VULKAN_MIRROR_SHARED": "1"}
     assert "unified=0" in _passes(probe, mirrored, "storage")
+    _passes(probe, mirrored, "indirect_barriers")
 
 
 def test_vulkan_1_1_fence_fallback(probe: VulkanProbe, validated: dict[str, str]) -> None:

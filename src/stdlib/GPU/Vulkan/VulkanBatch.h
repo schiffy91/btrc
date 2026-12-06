@@ -518,11 +518,42 @@ static bool bvk_batch_present(BtrcGpuBatch* batch, BtrcGpuSurface* surface, Btrc
 
 #define BVK_MAX_SURFACES 4u
 
+/* One buffer's combined accesses gathered for the next command before
+ * `bvk_flush`. Keeping writes and reads separate lets a command that uses one
+ * buffer in multiple roles (such as a storage binding and an indirect argument
+ * buffer) emit one barrier from the buffer's prior committed state without a
+ * read role hiding the command's writes from later commands. */
+typedef struct BvkPendingBuffer {
+    BtrcGpuBuffer* buffer;
+    VkPipelineStageFlags writeStages;
+    VkAccessFlags writeAccess;
+    VkPipelineStageFlags readStages;
+    VkAccessFlags readAccess;
+} BvkPendingBuffer;
+
+typedef struct BvkPendingImage {
+    BtrcGpuTexture* texture;
+    uint32_t level;
+    uint32_t slice;
+    VkImageLayout layout;
+    VkPipelineStageFlags writeStages;
+    VkAccessFlags writeAccess;
+    VkPipelineStageFlags readStages;
+    VkAccessFlags readAccess;
+} BvkPendingImage;
+
 typedef struct BvkEncoder {
     BtrcGpuBatch* batch;
     BtrcGpuDevice* device;
     VkCommandBuffer commands;
-    /* Barriers gathered for the next command. */
+    /* Resource uses gathered for the next command, resolved in `bvk_flush`. */
+    BvkPendingBuffer* pendingBuffers;
+    uint32_t pendingBufferCount;
+    uint32_t pendingBufferCapacity;
+    BvkPendingImage* pendingImages;
+    uint32_t pendingImageCount;
+    uint32_t pendingImageCapacity;
+    /* Barriers emitted by `bvk_flush` for the next command. */
     VkBufferMemoryBarrier* bufferBarriers;
     uint32_t bufferBarrierCount;
     uint32_t bufferBarrierCapacity;
@@ -547,11 +578,13 @@ typedef struct BvkEncoder {
     bool exhausted;
 } BvkEncoder;
 
-/* Declares the next use of a buffer. A barrier is needed when this use or
- * the last one writes; reads accumulate. */
+/* Declares a use of `buffer` by the command about to be encoded. Uses of the
+ * same buffer before `bvk_flush` coalesce so every role sees the buffer's prior
+ * writes and a read role never overwrites a write role. */
 static void bvk_use_buffer(BvkEncoder* encoder, BtrcGpuBuffer* buffer, VkPipelineStageFlags stages, VkAccessFlags access) {
-    bool writes = (access & BVK_WRITE_ACCESS) != 0;
-    if (writes && buffer->mirror != VK_NULL_HANDLE && !buffer->written) {
+    VkAccessFlags writeAccess = access & BVK_WRITE_ACCESS;
+    VkAccessFlags readAccess = access & (VkAccessFlags)~BVK_WRITE_ACCESS;
+    if (writeAccess != 0 && buffer->mirror != VK_NULL_HANDLE && !buffer->written) {
         BtrcGpuBuffer** grown = bvk_grow(encoder->written, &encoder->writtenCapacity, encoder->writtenCount + 1, sizeof *encoder->written);
         if (grown == NULL) {
             encoder->exhausted = true;
@@ -561,37 +594,32 @@ static void bvk_use_buffer(BvkEncoder* encoder, BtrcGpuBuffer* buffer, VkPipelin
         encoder->written[encoder->writtenCount++] = buffer;
         buffer->written = true;
     }
-    BvkUse* use = &buffer->use;
-    if (use->access == 0 && use->stages == 0) {
-        use->stages = stages;
-        use->access = access;
-        return;
+    BvkPendingBuffer* entry = NULL;
+    for (uint32_t index = 0; index < encoder->pendingBufferCount; index++) {
+        if (encoder->pendingBuffers[index].buffer == buffer) {
+            entry = &encoder->pendingBuffers[index];
+            break;
+        }
     }
-    if (!writes && (use->access & BVK_WRITE_ACCESS) == 0) {
-        use->stages |= stages;
-        use->access |= access;
-        return;
+    if (entry == NULL) {
+        BvkPendingBuffer* grown = bvk_grow(encoder->pendingBuffers, &encoder->pendingBufferCapacity, encoder->pendingBufferCount + 1, sizeof *encoder->pendingBuffers);
+        if (grown == NULL) {
+            encoder->exhausted = true;
+            return;
+        }
+        encoder->pendingBuffers = grown;
+        entry = &encoder->pendingBuffers[encoder->pendingBufferCount++];
+        memset(entry, 0, sizeof *entry);
+        entry->buffer = buffer;
     }
-    VkBufferMemoryBarrier* grown = bvk_grow(encoder->bufferBarriers, &encoder->bufferBarrierCapacity, encoder->bufferBarrierCount + 1, sizeof *encoder->bufferBarriers);
-    if (grown == NULL) {
-        encoder->exhausted = true;
-        return;
+    if (writeAccess != 0) {
+        entry->writeStages |= stages;
+        entry->writeAccess |= writeAccess;
     }
-    encoder->bufferBarriers = grown;
-    encoder->bufferBarriers[encoder->bufferBarrierCount++] = (VkBufferMemoryBarrier){
-        .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,
-        .srcAccessMask = use->access,
-        .dstAccessMask = access,
-        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-        .buffer = buffer->buffer,
-        .offset = 0,
-        .size = VK_WHOLE_SIZE,
-    };
-    encoder->sourceStages |= use->stages;
-    encoder->destinationStages |= stages;
-    use->stages = stages;
-    use->access = access;
+    if (readAccess != 0) {
+        entry->readStages |= stages;
+        entry->readAccess |= readAccess;
+    }
 }
 
 /* The first submission to touch an acquired swapchain image waits for it. */
@@ -603,48 +631,227 @@ static void bvk_note_surface(BvkEncoder* encoder, BtrcGpuSurface* surface) {
     if (encoder->waitCount < BVK_MAX_SURFACES) { encoder->waits[encoder->waitCount++] = surface; }
 }
 
-/* Declares the next use of a range of texture subresources. A barrier is
- * needed when the layout changes or when this use or the last one writes. */
+/* Declares a use of a range of texture subresources by the command about to be
+ * encoded. Uses of the same subresource and layout coalesce before `bvk_flush`. */
 static void bvk_use_image(BvkEncoder* encoder, BtrcGpuTexture* texture, uint32_t mip, uint32_t mipCount, uint32_t layer, uint32_t layerCount, VkImageLayout layout, VkPipelineStageFlags stages, VkAccessFlags access) {
     if (texture->surface != NULL) { bvk_note_surface(encoder, texture->surface); }
-    bool writes = (access & BVK_WRITE_ACCESS) != 0;
+    VkAccessFlags writeAccess = access & BVK_WRITE_ACCESS;
+    VkAccessFlags readAccess = access & (VkAccessFlags)~BVK_WRITE_ACCESS;
     for (uint32_t level = mip; level < mip + mipCount && level < texture->mips; level++) {
         for (uint32_t slice = layer; slice < layer + layerCount && slice < texture->layers; slice++) {
-            BvkImageUse* use = &texture->uses[level * texture->layers + slice];
-            if (use->layout == layout && !writes && (use->access & BVK_WRITE_ACCESS) == 0 && use->stages != 0) {
-                use->stages |= stages;
-                use->access |= access;
-                continue;
+            BvkPendingImage* entry = NULL;
+            for (uint32_t index = 0; index < encoder->pendingImageCount; index++) {
+                BvkPendingImage* candidate = &encoder->pendingImages[index];
+                if (candidate->texture == texture && candidate->level == level && candidate->slice == slice && candidate->layout == layout) {
+                    entry = candidate;
+                    break;
+                }
             }
-            VkImageMemoryBarrier* grown = bvk_grow(encoder->imageBarriers, &encoder->imageBarrierCapacity, encoder->imageBarrierCount + 1, sizeof *encoder->imageBarriers);
-            if (grown == NULL) {
-                encoder->exhausted = true;
-                return;
+            if (entry == NULL) {
+                BvkPendingImage* grown = bvk_grow(encoder->pendingImages, &encoder->pendingImageCapacity, encoder->pendingImageCount + 1, sizeof *encoder->pendingImages);
+                if (grown == NULL) {
+                    encoder->exhausted = true;
+                    return;
+                }
+                encoder->pendingImages = grown;
+                entry = &encoder->pendingImages[encoder->pendingImageCount++];
+                memset(entry, 0, sizeof *entry);
+                entry->texture = texture;
+                entry->level = level;
+                entry->slice = slice;
+                entry->layout = layout;
             }
-            encoder->imageBarriers = grown;
-            encoder->imageBarriers[encoder->imageBarrierCount++] = (VkImageMemoryBarrier){
-                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-                .srcAccessMask = use->access,
-                .dstAccessMask = access,
-                .oldLayout = use->layout,
-                .newLayout = layout,
-                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                .image = texture->image,
-                .subresourceRange = {texture->aspect, level, 1, slice, 1},
-            };
-            encoder->sourceStages |= use->stages != 0 ? use->stages : (VkPipelineStageFlags)VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
-            encoder->destinationStages |= stages;
-            use->layout = layout;
-            use->stages = stages;
-            use->access = access;
+            if (writeAccess != 0) {
+                entry->writeStages |= stages;
+                entry->writeAccess |= writeAccess;
+            }
+            if (readAccess != 0 || access == 0) {
+                entry->readStages |= stages;
+                entry->readAccess |= readAccess;
+            }
         }
     }
 }
 
-/* Puts the gathered barriers before the command about to be encoded. */
+static void bvk_flush_buffer(BvkEncoder* encoder, const BvkPendingBuffer* pending) {
+    BtrcGpuBuffer* buffer = pending->buffer;
+    BvkUse* use = &buffer->use;
+    VkPipelineStageFlags nextStages = pending->writeStages | pending->readStages;
+    VkAccessFlags nextAccess = pending->writeAccess | pending->readAccess;
+    bool writes = pending->writeAccess != 0;
+
+    if (use->waitStages == 0 && use->writeStages == 0) {
+        if (writes) {
+            use->writeStages = pending->writeStages;
+            use->writeAccess = pending->writeAccess;
+            use->waitStages = nextStages;
+            use->visibleStages = 0;
+            use->visibleAccess = 0;
+        } else {
+            use->waitStages = pending->readStages;
+            use->visibleStages = pending->readStages;
+            use->visibleAccess = pending->readAccess;
+        }
+        return;
+    }
+
+    if (!writes) {
+        if (use->writeStages == 0) {
+            use->waitStages |= pending->readStages;
+            use->visibleStages |= pending->readStages;
+            use->visibleAccess |= pending->readAccess;
+            return;
+        }
+        bool covered = (use->visibleStages & pending->readStages) == pending->readStages
+            && (use->visibleAccess & pending->readAccess) == pending->readAccess;
+        if (covered) { return; }
+        VkBufferMemoryBarrier* grown = bvk_grow(encoder->bufferBarriers, &encoder->bufferBarrierCapacity, encoder->bufferBarrierCount + 1, sizeof *encoder->bufferBarriers);
+        if (grown == NULL) {
+            encoder->exhausted = true;
+            return;
+        }
+        encoder->bufferBarriers = grown;
+        encoder->bufferBarriers[encoder->bufferBarrierCount++] = (VkBufferMemoryBarrier){
+            .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,
+            .srcAccessMask = use->writeAccess,
+            .dstAccessMask = pending->readAccess,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .buffer = buffer->buffer,
+            .offset = 0,
+            .size = VK_WHOLE_SIZE,
+        };
+        encoder->sourceStages |= use->writeStages;
+        encoder->destinationStages |= pending->readStages;
+        use->waitStages |= pending->readStages;
+        use->visibleStages |= pending->readStages;
+        use->visibleAccess |= pending->readAccess;
+        return;
+    }
+
+    if (use->writeAccess != 0) {
+        VkBufferMemoryBarrier* grown = bvk_grow(encoder->bufferBarriers, &encoder->bufferBarrierCapacity, encoder->bufferBarrierCount + 1, sizeof *encoder->bufferBarriers);
+        if (grown == NULL) {
+            encoder->exhausted = true;
+            return;
+        }
+        encoder->bufferBarriers = grown;
+        encoder->bufferBarriers[encoder->bufferBarrierCount++] = (VkBufferMemoryBarrier){
+            .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,
+            .srcAccessMask = use->writeAccess,
+            .dstAccessMask = nextAccess,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .buffer = buffer->buffer,
+            .offset = 0,
+            .size = VK_WHOLE_SIZE,
+        };
+        encoder->sourceStages |= use->waitStages | use->writeStages;
+        encoder->destinationStages |= nextStages;
+    } else {
+        /* Pure write-after-read: an execution dependency is sufficient. */
+        encoder->sourceStages |= use->waitStages;
+        encoder->destinationStages |= pending->writeStages;
+    }
+    use->writeStages = pending->writeStages;
+    use->writeAccess = pending->writeAccess;
+    use->waitStages = nextStages;
+    use->visibleStages = 0;
+    use->visibleAccess = 0;
+}
+
+static void bvk_flush_image(BvkEncoder* encoder, const BvkPendingImage* pending) {
+    BtrcGpuTexture* texture = pending->texture;
+    BvkImageUse* use = &texture->uses[pending->level * texture->layers + pending->slice];
+    VkPipelineStageFlags nextStages = pending->writeStages | pending->readStages;
+    VkAccessFlags nextAccess = pending->writeAccess | pending->readAccess;
+    bool writes = pending->writeAccess != 0;
+    bool layoutChanged = use->layout != pending->layout;
+
+    if (!layoutChanged && !writes) {
+        if (use->syncStages == 0) {
+            use->waitStages |= pending->readStages;
+            use->visibleStages |= pending->readStages;
+            use->visibleAccess |= pending->readAccess;
+            return;
+        }
+        bool covered = pending->readAccess != 0
+            && (use->visibleStages & pending->readStages) == pending->readStages
+            && (use->visibleAccess & pending->readAccess) == pending->readAccess;
+        if (covered) { return; }
+        VkImageMemoryBarrier* grown = bvk_grow(encoder->imageBarriers, &encoder->imageBarrierCapacity, encoder->imageBarrierCount + 1, sizeof *encoder->imageBarriers);
+        if (grown == NULL) {
+            encoder->exhausted = true;
+            return;
+        }
+        encoder->imageBarriers = grown;
+        encoder->imageBarriers[encoder->imageBarrierCount++] = (VkImageMemoryBarrier){
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .srcAccessMask = use->writeAccess,
+            .dstAccessMask = pending->readAccess,
+            .oldLayout = use->layout,
+            .newLayout = pending->layout,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = texture->image,
+            .subresourceRange = {texture->aspect, pending->level, 1, pending->slice, 1},
+        };
+        encoder->sourceStages |= use->syncStages;
+        encoder->destinationStages |= pending->readStages;
+        use->waitStages |= pending->readStages;
+        use->visibleStages |= pending->readStages;
+        use->visibleAccess |= pending->readAccess;
+        return;
+    }
+
+    VkImageMemoryBarrier* grown = bvk_grow(encoder->imageBarriers, &encoder->imageBarrierCapacity, encoder->imageBarrierCount + 1, sizeof *encoder->imageBarriers);
+    if (grown == NULL) {
+        encoder->exhausted = true;
+        return;
+    }
+    encoder->imageBarriers = grown;
+    VkPipelineStageFlags srcStages = use->waitStages | use->syncStages;
+    if (srcStages == 0) { srcStages = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT; }
+    encoder->imageBarriers[encoder->imageBarrierCount++] = (VkImageMemoryBarrier){
+        .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+        .srcAccessMask = use->writeAccess,
+        .dstAccessMask = nextAccess,
+        .oldLayout = use->layout,
+        .newLayout = pending->layout,
+        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .image = texture->image,
+        .subresourceRange = {texture->aspect, pending->level, 1, pending->slice, 1},
+    };
+    encoder->sourceStages |= srcStages;
+    encoder->destinationStages |= nextStages;
+    use->layout = pending->layout;
+    if (writes) {
+        use->syncStages = pending->writeStages;
+        use->writeAccess = pending->writeAccess;
+        use->waitStages = nextStages;
+        use->visibleStages = 0;
+        use->visibleAccess = 0;
+    } else {
+        /* Read-only layout transition (or present): later reads in other stages
+         * chain after `nextStages` to wait for the layout transition and gain
+         * visibility of its writes. */
+        use->syncStages = nextStages;
+        use->writeAccess = 0;
+        use->waitStages = nextStages;
+        use->visibleStages = pending->readAccess != 0 ? pending->readStages : 0;
+        use->visibleAccess = pending->readAccess;
+    }
+}
+
+/* Resolves the command's gathered uses against prior committed state and puts
+ * the resulting pipeline barrier before the command about to be encoded. */
 static void bvk_flush(BvkEncoder* encoder) {
-    if (encoder->bufferBarrierCount == 0 && encoder->imageBarrierCount == 0) { return; }
+    for (uint32_t index = 0; index < encoder->pendingBufferCount; index++) { bvk_flush_buffer(encoder, &encoder->pendingBuffers[index]); }
+    for (uint32_t index = 0; index < encoder->pendingImageCount; index++) { bvk_flush_image(encoder, &encoder->pendingImages[index]); }
+    encoder->pendingBufferCount = 0;
+    encoder->pendingImageCount = 0;
+    if (encoder->sourceStages == 0 && encoder->bufferBarrierCount == 0 && encoder->imageBarrierCount == 0) { return; }
     VkPipelineStageFlags source = encoder->sourceStages != 0 ? encoder->sourceStages : (VkPipelineStageFlags)VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
     encoder->device->vk.CmdPipelineBarrier(encoder->commands, source, encoder->destinationStages, 0, 0, NULL, encoder->bufferBarrierCount, encoder->bufferBarriers, encoder->imageBarrierCount, encoder->imageBarriers);
     encoder->bufferBarrierCount = 0;
@@ -1241,6 +1448,8 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
     encoder.batch = batch;
     encoder.device = device;
     bool encoded = bvk_encode(&encoder, error);
+    free(encoder.pendingBuffers);
+    free(encoder.pendingImages);
     free(encoder.bufferBarriers);
     free(encoder.imageBarriers);
     free(encoder.written);
