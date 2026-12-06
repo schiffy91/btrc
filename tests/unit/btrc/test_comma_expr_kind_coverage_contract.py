@@ -43,7 +43,6 @@ PYTHON_EXEMPT = {
     "analyzer/storage.py": VALUE_ONLY,
     "ir/lowering/calls.py": VALUE_ONLY,
     "ir/lowering/ownership.py": "classifies values and operands; a header comma is neither",
-    "ir/lowering/statements.py": VALUE_ONLY,
 }
 
 _BTRC_TERNARY = re.compile(r"\bNK_TERNARY_EXPR\b")

@@ -1257,6 +1257,61 @@ name = "updateBytes"
 doc = "Adds the bytes of `data` to the message, copying them through a stack buffer that is wiped afterwards."
 
 [[members]]
+type = "BackgroundDispatchHandle"
+name = "cancel"
+doc = "Requests cancellation so the UI completion callback will not run."
+
+[[members]]
+type = "BackgroundDispatchHandle"
+name = "isCancelled"
+doc = "Reports whether cancellation has been requested."
+
+[[members]]
+type = "BackgroundDispatchHandle"
+name = "isOpen"
+doc = "Reports whether the job is still pending delivery and not cancelled."
+
+[[members]]
+type = "BackgroundDispatchHandle"
+name = "markCompleted"
+doc = "Marks the dispatch as finished on the UI thread."
+
+[[members]]
+type = "BackgroundDispatchHandle"
+name = "pollCompletion"
+doc = "Reports cancellation completion status."
+
+[[members]]
+type = "BackgroundDispatchJob"
+name = "deliverOnUI"
+doc = "Delivers the result or error on the UI executor."
+
+[[members]]
+type = "BackgroundDispatchJob"
+name = "handle"
+doc = "Handle controlling cooperative cancellation of this job."
+
+[[members]]
+type = "BackgroundDispatchJob"
+name = "publisher"
+doc = "Publisher used to wake the UI executor from the worker thread."
+
+[[members]]
+type = "BackgroundDispatchJob"
+name = "readyQueue"
+doc = "Queue into which the worker pushes this job once completed."
+
+[[members]]
+type = "BackgroundDispatchJob"
+name = "runOnWorker"
+doc = "Executes the action on a worker thread."
+
+[[members]]
+type = "BackgroundDispatchJob"
+name = "sequence"
+doc = "Monotonic sequence number assigned when the job was submitted."
+
+[[members]]
 type = "BackgroundJobCancel"
 name = "AlreadyTerminal"
 doc = "A result for a job that has already finished."
@@ -1820,6 +1875,11 @@ doc = "Blocks until the child exits, and reaps it."
 type = "BackgroundProcess"
 name = "waitUntil"
 doc = "Waits for the child to exit, checking every 10 milliseconds until a deadline."
+
+[[members]]
+type = "BackgroundTaskBox"
+name = "value"
+doc = "The stored return value."
 
 [[members]]
 type = "Base64"
@@ -9683,6 +9743,16 @@ doc = "Creates an application-owned native window at the requested logical conte
 
 [[members]]
 type = "GUI"
+name = "dispatchBackground"
+doc = "Runs an `IBackgroundWork` off the UI thread and delivers completion or failure to `@ui` `completion` on the UI executor."
+
+[[members]]
+type = "GUI"
+name = "dispatchBackgroundValue"
+doc = "Runs a zero-argument `CFunction<T>` work action off the UI thread and delivers its result to `onComplete` (or error to `onError`) on the UI executor."
+
+[[members]]
+type = "GUI"
 name = "hasNativeContextMenus"
 doc = "Reports whether the installed provider can present native context menus."
 
@@ -9745,6 +9815,71 @@ doc = "Pop a native context menu up over `view` at view-local (x, y), never insi
 type = "GUI"
 name = "touchCapability"
 doc = "Which raw touch streams IView.onTouch delivers on this target, and why the others are missing. Needs no initialized application."
+
+[[members]]
+type = "GUIBackgroundDispatcher"
+name = "deliver"
+doc = "Drains completed background jobs on the UI executor and invokes their `@ui` completion callbacks."
+
+[[members]]
+type = "GUIBackgroundDispatcher"
+name = "nextSequence"
+doc = "Allocates the next strictly increasing publication sequence number."
+
+[[members]]
+type = "GUIBackgroundDispatcher"
+name = "publisher"
+doc = "Returns the UI wake publisher used by worker threads."
+
+[[members]]
+type = "GUIBackgroundDispatcher"
+name = "readyQueue"
+doc = "Returns the ready completion queue used by worker threads."
+
+[[members]]
+type = "GUIBackgroundDispatcher"
+name = "require"
+doc = "Returns the active dispatcher for `application`, creating it lazily on the UI thread."
+
+[[members]]
+type = "GUIBackgroundDispatcher"
+name = "shutdown"
+doc = "Cancels pending jobs, closes the worker pool, and cancels the UI publication scope."
+
+[[members]]
+type = "GUIBackgroundDispatcher"
+name = "submit"
+doc = "Submits `job` to the worker pool without blocking the UI thread."
+
+[[members]]
+type = "GUIBackgroundSlot"
+name = "active"
+doc = "Active shutdown hook for the initialized application, or null when unused."
+
+[[members]]
+type = "GUIBackgroundSlot"
+name = "shutdown"
+doc = "Tears down the active background dispatcher when `GUI.close()` runs."
+
+[[members]]
+type = "GUIBackgroundValueAction"
+name = "deliverOnUI"
+doc = "Delivers the computed value or error on the UI executor."
+
+[[members]]
+type = "GUIBackgroundValueAction"
+name = "runOnWorker"
+doc = "Invokes `work()` on the worker thread and captures its return value or thrown error."
+
+[[members]]
+type = "GUIBackgroundWorkAction"
+name = "deliverOnUI"
+doc = "Invokes `completion.onComplete` or `completion.onError` on the UI executor."
+
+[[members]]
+type = "GUIBackgroundWorkAction"
+name = "runOnWorker"
+doc = "Runs `work.run()` on the worker thread and captures any thrown error."
 
 [[members]]
 type = "GUICaptureLayer"
@@ -15040,6 +15175,11 @@ doc = "Whether `close` has not started."
 type = "OwnedClosure"
 name = "unregister"
 doc = "Runs the native unregister function given to the constructor."
+
+[[members]]
+type = "PBKDF2"
+name = "deriveBytes"
+doc = "Derives `keyLength` bytes from `password` and `salt` over `iterations` rounds."
 
 [[members]]
 type = "PNG"

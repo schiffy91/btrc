@@ -2022,7 +2022,7 @@ class TypeSystem:
             or (base in self.index.declared_type_names)
         ):
             return True
-        if self.session.current_class and base in self.session.current_class.generic_params:
+        if base in self._jump_type_parameters():
             return True
         if base.endswith("_t"):
             return True
@@ -2548,7 +2548,7 @@ class TypeSystem:
                 )
         if role not in {"alias", "return"} and self.is_nonpointer_void_object(canonical):
             self.session.error(f"{subject} cannot have scalar/non-pointer void type", type_line, type_col)
-        if not self._is_known_declaration_type(type_expr, active_type_params):
+        if not self.is_known_declaration_type(type_expr, active_type_params):
             self.session.error(
                 f"{subject} uses unknown by-value type '{self.format_type(type_expr)}'", type_line, type_col
             )
@@ -2738,7 +2738,7 @@ class TypeSystem:
             or canonical.base in ("Thread", "Mutex", "__fn_ptr", "__realtime_fn_ptr")
         )
 
-    def _is_known_declaration_type(self, type_expr, active_type_params=()) -> bool:
+    def is_known_declaration_type(self, type_expr, active_type_params=()) -> bool:
         base = type_expr.base
         if (
             ValueGenericEvaluator.is_const_generic_encoded(base)
@@ -2960,7 +2960,9 @@ class TypeSystem:
         )
 
     def _jump_type_parameters(self) -> set[str]:
-        active = set(self.session.current_class.generic_params if self.session.current_class else ())
+        active = set(self.session.declaration_type_parameters)
+        if self.session.current_class:
+            active.update(self.session.current_class.generic_params)
         if self.session.current_method:
             active.update(self.session.current_method.generic_params)
         return active
@@ -3139,11 +3141,7 @@ class TypeSystem:
         if type_expr is None:
             return type_expr
         if shadowed_names is None:
-            shadowed_names = set()
-            if self.session.current_class is not None:
-                shadowed_names.update(self.session.current_class.generic_params)
-            if self.session.current_method is not None:
-                shadowed_names.update(self.session.current_method.generic_params)
+            shadowed_names = self._jump_type_parameters()
         else:
             shadowed_names = set(shadowed_names)
         auto_upgraded = getattr(type_expr, "auto_upgraded", False)
@@ -3629,11 +3627,7 @@ class TypeSystem:
     def is_active_type_parameter(self, type_expr) -> bool:
         if type_expr is None or type_expr.generic_args:
             return False
-        parameters = set(
-            (self.session.current_class.generic_params if self.session.current_class else [])
-            + (self.session.current_method.generic_params if self.session.current_method else [])
-        )
-        return type_expr.base in parameters
+        return type_expr.base in self._jump_type_parameters()
 
     def generic_args_equal(self, left, right) -> bool:
         left_args = left.generic_args or []

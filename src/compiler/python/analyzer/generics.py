@@ -453,7 +453,7 @@ class GenericAnalyzer:
         self._select_class_callable(receiver, callable_identity)
 
     def _active_template_parameter_names(self) -> frozenset[str]:
-        names: set[str] = set()
+        names = set(self.session.declaration_type_parameters)
         if self.session.current_class is not None:
             names.update(self.session.current_class.generic_params)
         if self.session.current_method is not None:

@@ -31,6 +31,8 @@ class AstStructure {
 		if (node.paramsStorage != null) { for child in node.paramsStorage { out.push(child); } }
 		if (node.bodyNode != null) { out.push(node.bodyNode); }
 		if (node.gpu != null) { out.push(node.gpu); }
+		if (node.requiresClausesStorage != null) { for child in node.requiresClausesStorage { out.push(child); } }
+		if (node.ensuresClausesStorage != null) { for child in node.ensuresClausesStorage { out.push(child); } }
 		if (node.fieldsStorage != null) { for child in node.fieldsStorage { out.push(child); } }
 		if (node.valuesStorage != null) { for child in node.valuesStorage { out.push(child); } }
 		if (node.variantsStorage != null) { for child in node.variantsStorage { out.push(child); } }

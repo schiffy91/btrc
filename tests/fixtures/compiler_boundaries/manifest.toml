@@ -1162,9 +1162,9 @@ channel = "artifact"
 baseline_path = "baseline/surface.python.ast.artifact.bin"
 baseline_sha256 = "d4391bc21cf3b1fe58345444199e2401d9c6414f2fdff088473a4f2259427a89"
 accepted_path = "accepted/surface.python.ast.artifact.bin"
-accepted_sha256 = "64db97131fc8c823a77193200d8028c2f21e8b787f2c93f48349e8ceeeb9fd80"
-reason = "Add Stage 5 verifiability AST fields (must_close, must_close_methods on ClassDecl and is_nothrow, is_noalloc, is_alloc_arena on FunctionDecl/MethodDecl) with byte-identical Python and self-hosted AST dumps."
-regressions = ["tests/unit/btrc/test_verifiability_parity.py", "tests/unit/btrc/test_ui_effects_parity.py", "tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
+accepted_sha256 = "462d198e1d6f7a479540b84884cd95d622377aceeedf0e71cac3b21ffd0153d7"
+reason = "Add @requires/@ensures contract AST fields (requires_clauses, ensures_clauses on FunctionDecl/MethodDecl) alongside Stage 5 verifiability fields with byte-identical Python and self-hosted AST dumps."
+regressions = ["tests/unit/python/test_smt_verification.py", "tests/unit/btrc/test_verifiability_parity.py", "tests/unit/btrc/test_ui_effects_parity.py", "tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "surface.python.ast.status"
@@ -1298,9 +1298,9 @@ channel = "artifact"
 baseline_path = "baseline/surface.btrc.ast.artifact.bin"
 baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 accepted_path = "accepted/surface.btrc.ast.artifact.bin"
-accepted_sha256 = "64db97131fc8c823a77193200d8028c2f21e8b787f2c93f48349e8ceeeb9fd80"
-reason = "Add Stage 5 verifiability AST fields (must_close, must_close_methods on ClassDecl and is_nothrow, is_noalloc, is_alloc_arena on FunctionDecl/MethodDecl) with byte-identical Python and self-hosted AST dumps."
-regressions = ["tests/unit/btrc/test_verifiability_parity.py", "tests/unit/btrc/test_ui_effects_parity.py", "tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
+accepted_sha256 = "462d198e1d6f7a479540b84884cd95d622377aceeedf0e71cac3b21ffd0153d7"
+reason = "Add @requires/@ensures contract AST fields (requires_clauses, ensures_clauses on FunctionDecl/MethodDecl) alongside Stage 5 verifiability fields with byte-identical Python and self-hosted AST dumps."
+regressions = ["tests/unit/python/test_smt_verification.py", "tests/unit/btrc/test_verifiability_parity.py", "tests/unit/btrc/test_ui_effects_parity.py", "tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
 [[records]]
 id = "surface.btrc.ast.status"

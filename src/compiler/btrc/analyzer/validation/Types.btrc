@@ -52,6 +52,8 @@ class SemanticValidationState {
 	 * initializer (a lambda local) or inside a field default has no owner
 	 * either, but it is not a global. */
 	public Node? globalDeclaration = null;
+	/* Explicitly typed variable whose initializer is being validated (C11 6.2.1p7). */
+	public string initializingVar = "";
 	/* Lambda literals spawned directly, keyed by AstIdentity.key: their
 	 * results are Thread<T> results. */
 	public Map<string, bool> spawnedLambdas;

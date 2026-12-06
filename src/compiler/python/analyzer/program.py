@@ -557,6 +557,8 @@ class AnalysisSession(AnalysisContext):
         self.global_scope: Scope = self.scope
         self.current_class: ClassInfo | None = None
         self.current_method: MethodDecl | None = None
+        self._declaration_type_parameters: frozenset[str] = frozenset()
+        self._initializing_variable: str | None = None
         self.current_class_callable: ClassCallableIdentity | None = None
         self.current_callable = None
         self._analyzing_parameter_default = False
@@ -633,6 +635,8 @@ class AnalysisSession(AnalysisContext):
         self.reported_type_shape_errors = set()
         self.inferred_literal_mismatches = []
         self.contextual_literal_ids = set()
+        self._declaration_type_parameters = frozenset()
+        self._initializing_variable = None
 
     @contextmanager
     def scope_frame(self) -> Iterator[Scope]:
@@ -643,6 +647,34 @@ class AnalysisSession(AnalysisContext):
             yield self.scope
         finally:
             self.scope = previous
+
+    @property
+    def declaration_type_parameters(self) -> frozenset[str]:
+        return self._declaration_type_parameters
+
+    @contextmanager
+    def type_parameter_frame(self, names: Iterable[str]) -> Iterator[None]:
+        """Expose generic type parameters during declaration-level validation."""
+        previous = self._declaration_type_parameters
+        self._declaration_type_parameters = previous | frozenset(names)
+        try:
+            yield
+        finally:
+            self._declaration_type_parameters = previous
+
+    @property
+    def initializing_variable(self) -> str | None:
+        return self._initializing_variable
+
+    @contextmanager
+    def initializing_variable_frame(self, name: str | None) -> Iterator[None]:
+        """Track the explicitly typed variable whose initializer is being analyzed (C11 6.2.1p7)."""
+        previous = self._initializing_variable
+        self._initializing_variable = name
+        try:
+            yield
+        finally:
+            self._initializing_variable = previous
 
     def local_symbol(
         self, name: str, type_: TypeExpr, kind: str, line: int = 0, col: int = 0, *, owned_storage: bool = False

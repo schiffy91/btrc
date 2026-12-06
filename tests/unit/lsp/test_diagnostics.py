@@ -197,8 +197,8 @@ def test_unlocated_analyzer_error_becomes_diagnostic(monkeypatch):
 
     real = SemanticAnalyzer.analyze
 
-    def fake(self, program, *, prune_stdlib=False):
-        res = real(self, program, prune_stdlib=prune_stdlib)
+    def fake(self, program, **kwargs):
+        res = real(self, program, **kwargs)
         res.diags.append(Diag("a problem with no position", 0, 0))
         return res
 

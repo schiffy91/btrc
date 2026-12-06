@@ -112,10 +112,40 @@ int main() {
 
     size_t sz = sizeof(LARGE);
     if (sz != sizeof(int)) { return 5; }
+
+    int selfSized = (int)sizeof(selfSized);
+    if (selfSized != (int)sizeof(int)) { return 6; }
     return 0;
 }
 """
     selfhost, reference = compile_snippet_pair(semantic_btrcc, tmp_path, source, "issue258_accepted")
+    assert selfhost[1].read_text() == reference[1].read_text()
+    strict_c11_matrix(selfhost, tmp_path)
+    strict_c11_matrix(reference, tmp_path)
+
+
+def test_generic_field_sizeof_type_parameter_and_global_shadowing(tmp_path: Path, semantic_btrcc: Path) -> None:
+    """Generic class field array bounds resolve sizeof(T) even beside a same-named global."""
+    source = """
+int T = 99;
+
+class TypeSizedBuffer<T> {
+    public int values[sizeof(T)];
+
+    public TypeSizedBuffer(int value) {
+        self.values[0] = value;
+    }
+}
+
+int main() {
+    TypeSizedBuffer<int> sized = new TypeSizedBuffer<int>(23);
+    int first = sized.values[0];
+    delete sized;
+    if (first != 23 || T != 99) { return 1; }
+    return 0;
+}
+"""
+    selfhost, reference = compile_snippet_pair(semantic_btrcc, tmp_path, source, "generic_field_sizeof_t")
     assert selfhost[1].read_text() == reference[1].read_text()
     strict_c11_matrix(selfhost, tmp_path)
     strict_c11_matrix(reference, tmp_path)
@@ -154,6 +184,16 @@ def test_stdlib_import_reports_source_line_numbers(tmp_path: Path, semantic_btrc
             "int main() {\n    { int gone = 1; (void)gone; }\n    size_t s = sizeof(gone);\n    return (int)s;\n}\n",
             ("Unknown type or identifier 'gone' in sizeof", 3, 23),
             id="issue258-sizeof-out-of-scope",
+        ),
+        pytest.param(
+            "class BadSized<T> {\n    public int values[sizeof(UnknownType)];\n}\nint main() { return 0; }\n",
+            ("Unknown type or identifier 'UnknownType' in sizeof", 2, 30),
+            id="issue258-sizeof-unknown-in-generic-field",
+        ),
+        pytest.param(
+            "int main() {\n    var n = sizeof(n);\n    return (int)n;\n}\n",
+            ("Unknown type or identifier 'n' in sizeof", 2, 20),
+            id="issue258-sizeof-inferred-var-self",
         ),
         pytest.param(
             "@realtime int f(int n) {\n    int* q = &n;\n    for (int i = 0; i < n; i++) { (*q)++; }\n    return n;\n}\nint main() { return f(1); }\n",

@@ -2390,7 +2390,8 @@ class ExpressionAnalyzer:
                     bare_name = TypeIdentity.ordinary_identifier(expr.operand.type)
                     if (
                         bare_name is not None
-                        and not self.types._is_known_declaration_type(
+                        and bare_name != self.session.initializing_variable
+                        and not self.types.is_known_declaration_type(
                             expr.operand.type, self.storage.active_type_parameters()
                         )
                         and not self.index.source_macros.declared(bare_name)

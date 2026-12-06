@@ -1052,7 +1052,7 @@ class StatementAnalyzer:
     def _analyze_lambda(self, expr):
         """Analyze a lambda expression."""
         prev_return_type = self.session.current_return_type
-        with self.session.nonnull_frame((), reachable=True):
+        with self.session.nonnull_frame((), reachable=True), self.session.initializing_variable_frame(None):
             self._analyze_lambda_in_flow(expr)
         self.session.current_return_type = prev_return_type
 
@@ -1702,59 +1702,61 @@ class StatementAnalyzer:
 
     def _validate_class_declaration_types(self, declaration) -> None:
         class_parameters = set(declaration.generic_params)
-        for member in declaration.members:
-            if isinstance(member, FieldDecl):
-                self.types.validate_declared_type(
-                    member.type,
-                    f"Field '{declaration.name}.{member.name}'",
-                    member.line,
-                    member.col,
-                    role="stable_field",
-                    active_type_params=class_parameters,
-                )
-                self._validate_class_field_contract(declaration, member)
-            elif isinstance(member, PropertyDecl):
-                self.types.validate_declared_type(
-                    member.type,
-                    f"Property '{declaration.name}.{member.name}'",
-                    member.line,
-                    member.col,
-                    role="field",
-                    active_type_params=class_parameters,
-                )
-                self._validate_property_storage(declaration, member)
-            elif isinstance(member, MethodDecl) and member.gpu is not None:
-                # GpuAnalyzer validates an entry point's signature (section 2.8).
-                self.declarations.validate_class_shape(declaration, member)
-            elif isinstance(member, MethodDecl):
-                self._reject_bodyless_realtime_function_signature(
-                    member,
-                    f"Bodyless method '{declaration.name}.{member.name}'",
-                )
-                active = class_parameters | set(member.generic_params)
-                declared_return_type = self._declared_callable_return_type(declaration, member)
-                self.types.validate_declared_type(
-                    declared_return_type,
-                    f"Return type of method '{declaration.name}.{member.name}'",
-                    member.line,
-                    member.col,
-                    role="return",
-                    active_type_params=active,
-                )
-                for parameter in member.params:
+        with self.session.type_parameter_frame(class_parameters):
+            for member in declaration.members:
+                if isinstance(member, FieldDecl):
                     self.types.validate_declared_type(
-                        parameter.type,
-                        f"Parameter '{declaration.name}.{member.name}.{parameter.name}'",
-                        parameter.line,
-                        parameter.col,
-                        role="parameter",
-                        active_type_params=active,
+                        member.type,
+                        f"Field '{declaration.name}.{member.name}'",
+                        member.line,
+                        member.col,
+                        role="stable_field",
+                        active_type_params=class_parameters,
                     )
-                self._validate_array_bound(
-                    member.return_type, f"return type of method '{declaration.name}.{member.name}'", "local"
-                )
-                self._validate_parameter_bounds(member.params, f"{declaration.name}.{member.name}")
-                self.declarations.validate_class_shape(declaration, member)
+                    self._validate_class_field_contract(declaration, member)
+                elif isinstance(member, PropertyDecl):
+                    self.types.validate_declared_type(
+                        member.type,
+                        f"Property '{declaration.name}.{member.name}'",
+                        member.line,
+                        member.col,
+                        role="field",
+                        active_type_params=class_parameters,
+                    )
+                    self._validate_property_storage(declaration, member)
+                elif isinstance(member, MethodDecl) and member.gpu is not None:
+                    # GpuAnalyzer validates an entry point's signature (section 2.8).
+                    self.declarations.validate_class_shape(declaration, member)
+                elif isinstance(member, MethodDecl):
+                    self._reject_bodyless_realtime_function_signature(
+                        member,
+                        f"Bodyless method '{declaration.name}.{member.name}'",
+                    )
+                    active = class_parameters | set(member.generic_params)
+                    with self.session.type_parameter_frame(member.generic_params):
+                        declared_return_type = self._declared_callable_return_type(declaration, member)
+                        self.types.validate_declared_type(
+                            declared_return_type,
+                            f"Return type of method '{declaration.name}.{member.name}'",
+                            member.line,
+                            member.col,
+                            role="return",
+                            active_type_params=active,
+                        )
+                        for parameter in member.params:
+                            self.types.validate_declared_type(
+                                parameter.type,
+                                f"Parameter '{declaration.name}.{member.name}.{parameter.name}'",
+                                parameter.line,
+                                parameter.col,
+                                role="parameter",
+                                active_type_params=active,
+                            )
+                        self._validate_array_bound(
+                            member.return_type, f"return type of method '{declaration.name}.{member.name}'", "local"
+                        )
+                        self._validate_parameter_bounds(member.params, f"{declaration.name}.{member.name}")
+                        self.declarations.validate_class_shape(declaration, member)
 
     @staticmethod
     def _declared_callable_return_type(declaration: ClassDecl, member: MethodDecl) -> TypeExpr:
@@ -1765,32 +1767,33 @@ class StatementAnalyzer:
 
     def _validate_interface_declaration_types(self, declaration) -> None:
         active = set(declaration.generic_params)
-        for method in declaration.methods:
-            self._reject_bodyless_realtime_function_signature(
-                method,
-                f"Interface method '{declaration.name}.{method.name}'",
-            )
-            self.types.validate_declared_type(
-                method.return_type,
-                f"Return type of interface method '{declaration.name}.{method.name}'",
-                method.line,
-                method.col,
-                role="return",
-                active_type_params=active,
-            )
-            for parameter in method.params:
+        with self.session.type_parameter_frame(active):
+            for method in declaration.methods:
+                self._reject_bodyless_realtime_function_signature(
+                    method,
+                    f"Interface method '{declaration.name}.{method.name}'",
+                )
                 self.types.validate_declared_type(
-                    parameter.type,
-                    f"Parameter '{declaration.name}.{method.name}.{parameter.name}'",
-                    parameter.line,
-                    parameter.col,
-                    role="parameter",
+                    method.return_type,
+                    f"Return type of interface method '{declaration.name}.{method.name}'",
+                    method.line,
+                    method.col,
+                    role="return",
                     active_type_params=active,
                 )
-            self._validate_array_bound(
-                method.return_type, f"return type of interface method '{declaration.name}.{method.name}'", "local"
-            )
-            self._validate_parameter_bounds(method.params, f"{declaration.name}.{method.name}")
+                for parameter in method.params:
+                    self.types.validate_declared_type(
+                        parameter.type,
+                        f"Parameter '{declaration.name}.{method.name}.{parameter.name}'",
+                        parameter.line,
+                        parameter.col,
+                        role="parameter",
+                        active_type_params=active,
+                    )
+                self._validate_array_bound(
+                    method.return_type, f"return type of interface method '{declaration.name}.{method.name}'", "local"
+                )
+                self._validate_parameter_bounds(method.params, f"{declaration.name}.{method.name}")
 
     def _reject_bodyless_realtime_function_signature(self, callable_, label: str) -> None:
         if getattr(callable_, "body", None) is not None:
@@ -2643,7 +2646,8 @@ class StatementAnalyzer:
                 context = "global" if is_global else "static" if stmt.type.is_static else "local"
                 self._validate_array_bound(stmt.type, subject, context)
             self.expressions.contextualize_ternary_literals(stmt.initializer, stmt.type)
-            self.analyze_expression(stmt.initializer)
+            with self.session.initializing_variable_frame(stmt.name):
+                self.analyze_expression(stmt.initializer)
             # An unresolved element is the cause of any mismatch it makes, so it
             # is reported instead, first, as the self-hosted validator does.
             if isinstance(

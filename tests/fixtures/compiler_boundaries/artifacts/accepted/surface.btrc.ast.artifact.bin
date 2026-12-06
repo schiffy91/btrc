@@ -43,6 +43,8 @@
       is_nothrow=false
       is_noalloc=false
       is_alloc_arena=false
+      requires_clauses=[]
+      ensures_clauses=[]
       keep_return=false
       name_line=1
       name_col=5
@@ -111,6 +113,8 @@
       is_nothrow=false
       is_noalloc=false
       is_alloc_arena=false
+      requires_clauses=[]
+      ensures_clauses=[]
       keep_return=false
       name_line=5
       name_col=5

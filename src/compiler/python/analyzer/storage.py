@@ -235,7 +235,9 @@ class StorageModel:
         return depth
 
     def active_type_parameters(self):
-        active = set(self.session.current_class.generic_params if self.session.current_class else ())
+        active = set(self.session.declaration_type_parameters)
+        if self.session.current_class:
+            active.update(self.session.current_class.generic_params)
         if self.session.current_method:
             active.update(self.session.current_method.generic_params)
         return active

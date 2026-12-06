@@ -462,6 +462,8 @@ class ControlFlowValidator {
 		Map<string, bool> previousParameterNames = self.types.cloneFlags(self.state.parameterNames);
 		Map<string, bool> previousBorrowedBindings = self.types.cloneFlags(self.state.borrowedBindings);
 		Map<string, bool> previousLocalBindings = self.types.cloneFlags(self.state.localBindings);
+		string previousInitializingVar = self.state.initializingVar;
+		self.state.initializingVar = "";
 		self.state.returnType = plan.resultType;
 		self.state.loopDepth = 0;
 		self.state.breakDepth = 0;
@@ -494,6 +496,7 @@ class ControlFlowValidator {
 		self.state.parameterNames = previousParameterNames;
 		self.state.borrowedBindings = previousBorrowedBindings;
 		self.state.localBindings = previousLocalBindings;
+		self.state.initializingVar = previousInitializingVar;
 	}
 
 	/* A bound is validated as an expression, so its lambdas are prepared
@@ -1072,7 +1075,10 @@ class ControlFlowValidator {
 		self.types.rejectRuntimeInterfaceType(declaration.type, declaration);
 		self.expressions.contextualizeGenericConstructor(declaration.type, declaration.initializer, vars);
 		self.prepareExpression(declaration.initializer, vars);
+		string previousInitializingVar = self.state.initializingVar;
+		if (declaration.type != null) { self.state.initializingVar = declaration.name; }
 		self.expressions.validateExpr(declaration.initializer, vars);
+		self.state.initializingVar = previousInitializingVar;
 		bool previousOwnedOpaqueVariable = self.state.allowOwnedOpaqueVariable;
 		self.state.allowOwnedOpaqueVariable = self.ownership.expressionOwnsResult(declaration.initializer, vars);
 		Node? declared = self.types.arrayValueType(declaration.type);

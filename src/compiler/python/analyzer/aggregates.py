@@ -674,7 +674,7 @@ class AggregateAnalyzer:
             self._signature_type_parameters = previous
 
     def _active_type_parameters(self) -> frozenset[str]:
-        active = set(self._signature_type_parameters)
+        active = set(self._signature_type_parameters) | set(self.session.declaration_type_parameters)
         if self.session.current_class is not None:
             active.update(self.session.current_class.generic_params)
         if self.session.current_method is not None:

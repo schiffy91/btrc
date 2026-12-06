@@ -1447,7 +1447,7 @@ class ExpressionValidator {
 					value.line = expression.operand.type.line;
 					value.col = expression.operand.type.col;
 					self.validateExpr(value, vars);
-				} else if (name != "" && !self.types.knownDeclarationType(expression.operand.type) && !self.sourceMacros.declared(name) && !self.state.analyzed.unmodeledIncludeLines.has(expression.line) && !self.names.foreignConstant(name, expression)) {
+				} else if (name != "" && name != self.state.initializingVar && !self.types.knownDeclarationType(expression.operand.type) && !self.sourceMacros.declared(name) && !self.state.analyzed.unmodeledIncludeLines.has(expression.line) && !self.names.foreignConstant(name, expression)) {
 					Node site = expression.operand.type.line != 0 ? expression.operand.type : expression;
 					TypeValidator.fail("Unknown type or identifier '" + name + "' in sizeof", site);
 				}
@@ -1489,7 +1489,10 @@ class ExpressionValidator {
 			if (self.state.typeParams.length > 0) {
 				TypeValidator.fail("Lambda expressions are not supported inside generic declarations", expression);
 			}
+			string previousInitializingVar = self.state.initializingVar;
+			self.state.initializingVar = "";
 			self.validateLambda(expression,  vars);
+			self.state.initializingVar = previousInitializingVar;
 			self.validateFlexibleArrayLambda(expression, vars);
 		} else if (expression.kind == NK_SPAWN_EXPR) {
 			if (self.state.typeParams.length > 0 && (expression.fn == null || expression.fn.kind != NK_LAMBDA_EXPR)) {
