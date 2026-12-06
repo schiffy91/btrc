@@ -272,7 +272,7 @@ class DeclExtractor {
 	private int skipAnnotation(int cursor) {
 		string ann = self.text(cursor);
 		cursor = cursor + 1;
-		if ((ann == "@gpu" || ann == "@blocking" || ann == "@alloc" || ann == "@must_close") && self.symbolAt(cursor, "(")) { return self.afterGroup(cursor); }
+		if ((ann == "@gpu" || ann == "@blocking" || ann == "@alloc" || ann == "@must_close" || ann == "@requires" || ann == "@ensures") && self.symbolAt(cursor, "(")) { return self.afterGroup(cursor); }
 		if (ann == "@ui" && self.symbolAt(cursor, "(") && self.text(cursor + 1) == "blocking" && self.symbolAt(cursor + 2, ")")) { return cursor + 3; }
 		return cursor;
 	}

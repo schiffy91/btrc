@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 import time
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
@@ -41,7 +42,7 @@ from ..frontend.sources import (
 )
 from ..frontend.stage import FrontendParseResult, FrontendStage
 from ..ir.nodes import IRHelperDecl, IRInclude, IRMacroDef
-from ..ir.optimization.optimizer import HostedAvailabilityError, IROptimizer
+from ..ir.optimization.optimizer import HostedAvailabilityError, IROptimizer, Stage5TranslationValidator
 from ..ir.verifier import IRVerifier
 from ..lexer.lexer import Lexer, LexerError
 from ..parser.parser import ParseError, Parser
@@ -569,6 +570,8 @@ class PackageArchiveAdapter:
         module,
         native_plan: NativeLinkPlan,
         target: str,
+        *,
+        blocking_effects: Mapping[str, str] | None = None,
     ) -> dict:
         """Transform, emit, and publish one precompiled user-package archive."""
         shared, declarations = self.transform_module(module)
@@ -590,6 +593,7 @@ class PackageArchiveAdapter:
         plan_dict = native_plan.as_dict()
         metadata = {
             **self.stdlib_adapter.metadata(module, shared),
+            "blocking_effects": sorted(f"{label}\t{category}" for label, category in (blocking_effects or {}).items()),
             "exports": sorted(exports),
             "gpu_kernels": sorted(entry.c_name for entry in module.gpu_module.entries) if module.gpu_module else [],
             "native_units": sorted({os.path.realpath(unit["path"]) for unit in plan_dict["units"]}),
@@ -639,6 +643,20 @@ class PackageArchiveAdapter:
         # unit declares them.
         module.external_gpu_entries.update(manifest["gpu_kernels"])
         return next_index
+
+    def load_blocking_effects(self, archive_dirs: tuple[str, ...], target: str) -> dict[str, str]:
+        """Collect inferred blocking effect summaries exported by precompiled package archives."""
+        effects: dict[str, str] = {}
+        for archive_dir in archive_dirs:
+            try:
+                manifest = self.repository.load(archive_dir, target)
+            except StdlibArchiveError, OSError, ValueError:
+                continue
+            for entry in manifest.get("blocking_effects", ()):
+                label, sep, category = entry.partition("\t")
+                if sep and label and category:
+                    effects[label] = category
+        return effects
 
     def reject_user_overrides(self, program, manifest: dict) -> None:
         provided = set(manifest["types"]) | set(manifest["functions"]) | set(manifest["global_decl_names"])
@@ -873,6 +891,11 @@ class CompilationPipeline:
         *,
         prune_stdlib: bool = False,
         report_ui_escapes: bool = False,
+        warn_unmarked_blocking: bool = False,
+        error_unmarked_blocking: bool = False,
+        exported_package_files: frozenset[str] = frozenset(),
+        collect_blocking_effects: bool = False,
+        external_blocking_effects: dict[str, str] | None = None,
         warn_nullable: bool = False,
     ):
         """Analyze for ``target``'s data model, the host's when unset."""
@@ -881,6 +904,11 @@ class CompilationPipeline:
             program,
             prune_stdlib=prune_stdlib,
             report_ui_escapes=report_ui_escapes,
+            warn_unmarked_blocking=warn_unmarked_blocking,
+            error_unmarked_blocking=error_unmarked_blocking,
+            exported_package_files=exported_package_files,
+            collect_blocking_effects=collect_blocking_effects,
+            external_blocking_effects=external_blocking_effects,
             warn_nullable=warn_nullable,
         )
         self._timed(profile, "analyze", start)
@@ -984,6 +1012,9 @@ class CompilationPipeline:
         if options.stdlib_archive is not None or options.package_archives:
             module.archive_entry_refs = []
         IRVerifier(module).validate_schema()
+        validator = Stage5TranslationValidator() if options.verify_opt else None
+        if validator is not None:
+            validator.capture_before(module)
         optimizer = IROptimizer(
             module,
             dce=run_dce,
@@ -992,6 +1023,8 @@ class CompilationPipeline:
             for_archive=for_archive,
         )
         optimized = optimizer.optimize()
+        if validator is not None:
+            validator.verify_after(optimized, self.runtime_catalog, for_archive=for_archive)
         self._finalize_optimized_ir(optimized)
         if target is not None:
             optimizer.refuse_unavailable_hosted(target)
@@ -1130,12 +1163,21 @@ class CompilationPipeline:
                     store=module_store,
                     input_path=input_path,
                 )
+            archive_blocking_effects = (
+                self.package_archive.load_blocking_effects(options.package_archives, source.native_plan.target.label)
+                if options.package_archives
+                else {}
+            )
             analyzed = self.analyze(
                 program,
                 profile,
                 source.native_plan.target,
                 prune_stdlib=options.dce and not options.stdlib_strict and not uses_archive,
                 report_ui_escapes=options.report_ui_escapes,
+                warn_unmarked_blocking=options.warn_unmarked_blocking,
+                error_unmarked_blocking=options.error_unmarked_blocking,
+                exported_package_files=source.exported_package_files,
+                external_blocking_effects=archive_blocking_effects,
                 warn_nullable=options.warn_nullable,
             )
         except RecursionError as error:
@@ -1298,7 +1340,13 @@ class CompilationPipeline:
         parsed = self.parse(resolved, filename or os.path.basename(source_path), options, profile)
         if parsed.program is None:
             raise AssertionError("front-end parse result unexpectedly omitted program")
-        analyzed = self.analyze(parsed.program, profile, resolved.native_plan.target)
+        analyzed = self.analyze(
+            parsed.program,
+            profile,
+            resolved.native_plan.target,
+            exported_package_files=resolved.exported_package_files,
+            collect_blocking_effects=True,
+        )
         return FrontendResult(
             source=resolved.source,
             user_source=resolved.user_source,
@@ -1471,7 +1519,12 @@ class CompilationPipeline:
         if program is None:
             raise AssertionError("front-end parse result unexpectedly omitted program")
         try:
-            analyzed = self.analyze(program, target=resolved.native_plan.target)
+            analyzed = self.analyze(
+                program,
+                target=resolved.native_plan.target,
+                exported_package_files=resolved.exported_package_files,
+                collect_blocking_effects=True,
+            )
         except RecursionError as error:
             return CompilerActionResult(failure=self.failure_for(error))
         diagnostics = self._analyzer_diagnostics(analyzed)
@@ -1510,6 +1563,7 @@ class CompilationPipeline:
                 module,
                 native_plan,
                 target_obj.label,
+                blocking_effects=analyzed.inferred_blocking_effects,
             )
         except (CodegenError, IncludeResolutionError, StdlibArchiveError, HostedAvailabilityError, OSError) as error:
             return CompilerActionResult(failure=self.failure_for(error))

@@ -52,6 +52,20 @@ CYCLES_HELPER_ROOTS: frozenset[str] = frozenset(
     }
 )
 
+CYCLES_FULL_HELPER_ROOTS: frozenset[str] = frozenset(
+    {
+        "__btrc_arc_retain",
+        "__btrc_arc_release",
+        "__btrc_arc_replace_edge",
+        "__btrc_arc_release_edge",
+        "__btrc_arc_adopt_edge",
+        "__btrc_flush_cycles",
+        "__btrc_cycle_state_cleanup",
+        "__btrc_error_guard",
+        "__btrc_error_raise",
+    }
+)
+
 CASES: tuple[ProofCase, ...] = (
     ProofCase(
         name="errors",
@@ -60,10 +74,23 @@ CASES: tuple[ProofCase, ...] = (
         unwind=36,
     ),
     ProofCase(
+        name="errors_proof",
+        source="errors_proof.c",
+        target="src/runtime/core/errors.c (exhaustive bounds + nested guard)",
+        unwind=36,
+    ),
+    ProofCase(
         name="utf8",
         source="utf8_harness.c",
         target="src/runtime/windows-win32/windows_utf.h",
         unwind=8,
+    ),
+    ProofCase(
+        name="utf8_proof",
+        source="utf8_proof.c",
+        target="src/runtime/core/os.c + windows_utf.h (strict UTF-8 soundness/completeness)",
+        unwind=8,
+        bundle="os_utf8",
     ),
     ProofCase(
         name="strings",
@@ -83,6 +110,15 @@ CASES: tuple[ProofCase, ...] = (
         prefer_bitwuzla=True,
     ),
     ProofCase(
+        name="strings_proof",
+        source="strings_proof.c",
+        target="src/runtime/core/strings.c (multi-string probe, resize, retirement)",
+        unwind=5,
+        extra_flags=("--slice-formula", "--object-bits", "10"),
+        bundle="strings",
+        prefer_bitwuzla=True,
+    ),
+    ProofCase(
         name="cycles_arc",
         source="cycles_arc_harness.c",
         target="src/runtime/core/cycles.c (ARC fast paths + stack release)",
@@ -97,6 +133,15 @@ CASES: tuple[ProofCase, ...] = (
         unwind=4,
         extra_flags=("--slice-formula", "--object-bits", "10"),
         bundle="cycles",
+        prefer_bitwuzla=True,
+    ),
+    ProofCase(
+        name="cycles_proof",
+        source="cycles_proof.c",
+        target="src/runtime/core/cycles.c (N<=6 cyclic graphs + reentrant drain)",
+        unwind=12,
+        extra_flags=("--slice-formula", "--object-bits", "10"),
+        bundle="cycles_full",
         prefer_bitwuzla=True,
     ),
 )
@@ -166,6 +211,49 @@ def write_cycles_bundle(include_dir: Path) -> Path:
         parts.append(f"/* helper: {row.name} */\n{src}\n")
     bundle = include_dir / "cycles_runtime_bundle.h"
     bundle.write_text("".join(parts), encoding="utf-8")
+    return bundle
+
+
+def write_cycles_full_bundle(include_dir: Path) -> Path:
+    """Materialize full cycle-collector runtime helpers with bounded table dimensions."""
+    catalog = RuntimeHelperCatalog()
+    rows = catalog.definitions_for(CYCLES_FULL_HELPER_ROOTS)
+    parts = ["/* Auto-materialized from src/runtime/core/cycles.c + errors.c for cycle proofs. */\n"]
+    for row in rows:
+        src = row.c_source
+        src = src.replace("#define __BTRC_ARC_STRIPE_COUNT 64", "#define __BTRC_ARC_STRIPE_COUNT 2")
+        src = src.replace(
+            "#define __BTRC_ARC_SLOT_LOCK_STRIPES 512",
+            "#define __BTRC_ARC_SLOT_LOCK_STRIPES 4",
+        )
+        src = src.replace(
+            "return capacity ? capacity * 2 : 256;",
+            "return capacity ? capacity * 2 : 4;",
+        )
+        src = src.replace(
+            "return capacity ? capacity * 2 : 64;",
+            "return capacity ? capacity * 2 : 4;",
+        )
+        src = src.replace("int cap = 256;", "int cap = 4;")
+        parts.append(f"/* helper: {row.name} */\n{src}\n")
+    bundle = include_dir / "cycles_full_runtime_bundle.h"
+    bundle.write_text("".join(parts), encoding="utf-8")
+    return bundle
+
+
+def write_os_utf8_bundle(include_dir: Path) -> Path:
+    """Extract __btrc_utf8_to_wide_strict verbatim from src/runtime/core/os.c for portable proof."""
+    os_c = (REPO / "src/runtime/core/os.c").read_text(encoding="utf-8")
+    start_marker = "static wchar_t* __btrc_utf8_to_wide_strict(const char* text) {"
+    end_marker = "#endif\nstatic FILE* __btrc_fopen_utf8"
+    start = os_c.index(start_marker)
+    end = os_c.index(end_marker, start)
+    fn_source = os_c[start:end].rstrip() + "\n"
+    bundle = include_dir / "os_utf8_runtime_bundle.h"
+    bundle.write_text(
+        "/* Auto-extracted verbatim from src/runtime/core/os.c for UTF-8 proof. */\n" + fn_source,
+        encoding="utf-8",
+    )
     return bundle
 
 
@@ -249,6 +337,10 @@ def main() -> int:
             write_strings_bundle(include_dir)
         if "cycles" in bundles:
             write_cycles_bundle(include_dir)
+        if "cycles_full" in bundles:
+            write_cycles_full_bundle(include_dir)
+        if "os_utf8" in bundles:
+            write_os_utf8_bundle(include_dir)
 
         if args.c11_smoke:
             return smoke_c11(args.cc, selected, include_dir)

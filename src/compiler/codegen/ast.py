@@ -361,6 +361,8 @@ class BtrcAstRenderer:
             "members",
             "docComments",
             "workgroup",
+            "requiresClauses",
+            "ensuresClauses",
         }
     )
 
@@ -369,7 +371,9 @@ class BtrcAstRenderer:
     # on the node, so emitting a mutator for it would be dead code. Move a name
     # out of here the moment a site needs to write it. `Node.docComments` is
     # another: the parser builds the whole side table and stores it once.
-    _LAZY_READ_ONLY_FIELDS: ClassVar[frozenset[str]] = frozenset({"captures", "docComments"})
+    _LAZY_READ_ONLY_FIELDS: ClassVar[frozenset[str]] = frozenset(
+        {"captures", "docComments", "requiresClauses", "ensuresClauses"}
+    )
 
     def _lazy_list_names(self) -> frozenset[str]:
         """Lazy list fields, which only the source AST node carries."""

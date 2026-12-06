@@ -121,8 +121,13 @@ class BtrccOptions {
 	public bool stdlibStrict = false;
 	/* Report every reached @ui(blocking) escape hatch in non-stdlib code. */
 	public bool reportUiEscapes = false;
+	/* Warn or error on unmarked blocking public package APIs and direct blocking-syscall wrappers. */
+	public bool warnUnmarkedBlocking = false;
+	public bool errorUnmarkedBlocking = false;
 	/* Downgrade strict nullable access/store errors back to legacy warnings. */
 	public bool warnNullable = false;
+	/* Validate Stage 5 optimization soundness (reachability, may-throw clauses, and ARC balance). */
+	public bool verifyOpt = false;
 	public bool runDce;
 	public bool showHelp;
 	public bool showStdlibDirectory;

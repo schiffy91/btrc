@@ -192,7 +192,7 @@ class SourceView:
     _BODY_CONDITION_WORDS = frozenset({"if", "for", "while"})
     _BODY_KEYWORDS = frozenset({"else", "do"})
     # Annotations whose "(" opens their own clause rather than a tuple type.
-    _CLAUSE_ANNOTATIONS = frozenset({"gpu", "vertex_input", "blocking", "alloc", "must_close"})
+    _CLAUSE_ANNOTATIONS = frozenset({"gpu", "vertex_input", "blocking", "alloc", "must_close", "requires", "ensures"})
     _UI_BLOCKING_WORD = "blocking"
 
     def __init__(self, source: str) -> None:

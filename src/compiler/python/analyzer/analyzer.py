@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from src.compiler.python.abi.generated import GeneratedTargetRow
 from src.compiler.python.frontend.native.models import NativeHeaderSource
 from src.compiler.python.runtime.catalog import RuntimeHelperCatalog
@@ -139,6 +141,11 @@ class SemanticAnalyzer:
         *,
         prune_stdlib: bool = False,
         report_ui_escapes: bool = False,
+        warn_unmarked_blocking: bool = False,
+        error_unmarked_blocking: bool = False,
+        exported_package_files: frozenset[str] = frozenset(),
+        collect_blocking_effects: bool = False,
+        external_blocking_effects: Mapping[str, str] | None = None,
         warn_nullable: bool = False,
     ) -> AnalyzedProgram:
         """Register declarations, analyze bodies, and freeze the result."""
@@ -173,8 +180,19 @@ class SemanticAnalyzer:
         else:
             self.generics.close_generic_instance_graph()
         self.ownership.validate_native_invocations(program)
-        realtime_safe_callables = self.realtime.analyze(program)
-        self.ui_effects.analyze(program, report_escapes=report_ui_escapes)
+        realtime_safe_callables = self.realtime.analyze(
+            program,
+            external_blocking_effects=external_blocking_effects,
+        )
+        inferred_blocking_effects = self.ui_effects.analyze(
+            program,
+            report_escapes=report_ui_escapes,
+            warn_unmarked_blocking=warn_unmarked_blocking,
+            error_unmarked_blocking=error_unmarked_blocking,
+            exported_package_files=exported_package_files,
+            collect_blocking_effects=collect_blocking_effects,
+            external_blocking_effects=external_blocking_effects,
+        )
         self.verifiability.analyze(program)
         self.ownership.validate_generic_type_facts()
         self.generated_symbols.validate_program_symbols(program)
@@ -229,6 +247,7 @@ class SemanticAnalyzer:
             gpu_value_call_ids=set(state.gpu_value_call_ids),
             realtime_safe_callables=realtime_safe_callables,
             realtime_bounded_loop_ids=set(state.realtime_bounded_loop_ids),
+            inferred_blocking_effects=inferred_blocking_effects,
             typedef_table=self.index.typedef_table,
             struct_table=self.index.struct_table,
             node_types=state.node_types,

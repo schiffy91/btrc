@@ -888,6 +888,52 @@
           grep -F 'The answer.' site/Probe/Probe.html
           mkdir -p "$out"
         '';
+        # Tier 2 C11 proof harnesses (errors + UTF-8 runtime proofs and SPSC/MPSC/ConcurrentQueue concurrency proofs).
+        proofs-cbmc-c11 = pkgs.runCommand "btrc-proofs-cbmc-c11-check" {
+          src = lib.fileset.toSource {
+            root = ./.;
+            fileset = lib.fileset.unions [
+              ./src/runtime/core/errors.c
+              ./src/runtime/windows-win32/windows_utf.h
+              ./tests/proofs/cbmc/errors_proof.c
+              ./tests/proofs/cbmc/utf8_harness.c
+            ];
+          };
+          nativeBuildInputs = [ pkgs.stdenv.cc ];
+        } ''
+          cp -r "$src" source
+          chmod -R u+w source
+          (
+            cd source
+            cc -std=c11 -O2 -Wall -Wextra -Wno-unused-function -Werror tests/proofs/cbmc/errors_proof.c -o errors_proof
+            ./errors_proof
+            cc -std=c11 -O2 -Wall -Wextra -Wno-unused-function -Werror tests/proofs/cbmc/utf8_harness.c -o utf8_harness
+            ./utf8_harness
+          )
+          mkdir -p "$out"
+        '';
+        proofs-concurrency-c11 = pkgs.runCommand "btrc-proofs-concurrency-c11-check" {
+          src = lib.fileset.toSource {
+            root = ./.;
+            fileset = lib.fileset.unions [
+              ./tests/proofs/genmc/spsc_proof.c
+              ./tests/proofs/genmc/mpsc_proof.c
+              ./tests/proofs/genmc/concurrent_queue_proof.c
+            ];
+          };
+          nativeBuildInputs = [ pkgs.stdenv.cc ];
+        } ''
+          cp -r "$src" source
+          chmod -R u+w source
+          (
+            cd source
+            for f in spsc_proof mpsc_proof concurrent_queue_proof; do
+              cc -std=c11 -O2 -Wall -Wextra -Werror -pthread "tests/proofs/genmc/$f.c" -o "$f"
+              "./$f"
+            done
+          )
+          mkdir -p "$out"
+        '';
       } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         # lib.vmTest and the testkit package: a machine boots, runs a command,
         # reboots and still has the file it wrote. It boots a VM and needs KVM.

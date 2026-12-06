@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -535,3 +536,291 @@ def test_watchdog_dynamic_blocking_guard_and_codec_pools_run(
             )
             assert run.returncode == 0, f"{frontend} exit {run.returncode}: {run.stderr}"
             assert run.stdout == "PASS WatchdogAndCodecPools\n"
+
+
+def _run_both_with_flags(
+    semantic_btrcc: Path,
+    source: Path,
+    tmp_path: Path,
+    extra_flags: tuple[str, ...],
+) -> tuple[subprocess.CompletedProcess[str], subprocess.CompletedProcess[str], Path, Path]:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    ref_out = tmp_path / "Ref.c"
+    sh_out = tmp_path / "Self.c"
+    ref = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "src.compiler.python.main",
+            *extra_flags,
+            str(source),
+            "--no-cache",
+            "-o",
+            str(ref_out),
+        ],
+        cwd=REPOSITORY,
+        env={**os.environ, "BTRC_CACHE_DIR": str(tmp_path / "ref-cache")},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    sh = subprocess.run(
+        [str(semantic_btrcc), "--no-cache", *extra_flags, str(source), "-o", str(sh_out)],
+        cwd=REPOSITORY,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    return ref, sh, ref_out, sh_out
+
+
+def test_realtime_rejects_blocking_callees_parity(semantic_btrcc: Path, tmp_path: Path) -> None:
+    source = tmp_path / "RealtimeBlocking.btrc"
+    source.write_text(
+        "@blocking(heavy_compute) int heavyDecode(int n) {\n"
+        "\tint s = 0;\n"
+        "\tfor (int i = 0; i < n; i++) { s += i; }\n"
+        "\treturn s;\n"
+        "}\n"
+        "@realtime int audioCallback(int n) { return heavyDecode(n); }\n"
+        "int main() { return audioCallback(4); }\n"
+    )
+    ref, sh, _, _ = _run_both_with_flags(semantic_btrcc, source, tmp_path, ())
+    assert ref.returncode != 0
+    assert sh.returncode != 0
+    assert "@blocking(heavy_compute)" in ref.stderr
+    assert "@blocking(heavy_compute)" in sh.stderr
+    assert "audioCallback" in ref.stderr and "audioCallback" in sh.stderr
+
+
+def test_stdlib_heavy_compute_blocking_tags_parity(semantic_btrcc: Path, tmp_path: Path) -> None:
+    source = tmp_path / "HeavyCodecUi.btrc"
+    source.write_text(
+        "import Library.Core.Bytes;\n"
+        "import Library.Core.Compression.Gzip;\n"
+        "@ui int badDecode() {\n"
+        '\tBytes? gz = Bytes.fromHex("1f8b0800000000000003010500faff68656c6c6f86a6103605000000");\n'
+        "\tif (gz == null) { return 0; }\n"
+        "\treturn Gzip.decode(gz, 1024).length;\n"
+        "}\n"
+        "int main() { return badDecode(); }\n"
+    )
+    ref, sh, _, _ = _run_both_with_flags(semantic_btrcc, source, tmp_path, ())
+    assert ref.returncode != 0
+    assert sh.returncode != 0
+    assert "heavy_compute" in ref.stderr and "Gzip.decode" in ref.stderr
+    assert "heavy_compute" in sh.stderr and "Gzip.decode" in sh.stderr
+
+
+def test_warn_and_error_unmarked_blocking_flags_parity(semantic_btrcc: Path, tmp_path: Path) -> None:
+    # 1. Direct blocking-syscall wrapper is flagged; internal transitive app helper is not.
+    source = tmp_path / "UnmarkedBlocking.btrc"
+    source.write_text(
+        "void rawOpenWrapper() {\n"
+        '\tFILE* f = fopen("/nonexistent-btrc-probe", "r");\n'
+        "\tif (f != null) { fclose(f); }\n"
+        "}\n"
+        "void internalHelper() { rawOpenWrapper(); }\n"
+        "int main() { internalHelper(); return 0; }\n"
+    )
+    warn_ref, warn_sh, _, _ = _run_both_with_flags(
+        semantic_btrcc, source, tmp_path / "warn", ("--warn-unmarked-blocking",)
+    )
+    assert warn_ref.returncode == 0, warn_ref.stderr
+    assert warn_sh.returncode == 0, warn_sh.stderr
+    assert "rawOpenWrapper" in warn_ref.stderr
+    assert "rawOpenWrapper" in warn_sh.stderr
+    assert "internalHelper" not in warn_ref.stderr
+    assert "internalHelper" not in warn_sh.stderr
+
+    err_ref, err_sh, _, _ = _run_both_with_flags(
+        semantic_btrcc, source, tmp_path / "err", ("--error-unmarked-blocking",)
+    )
+    assert err_ref.returncode != 0
+    assert err_sh.returncode != 0
+    assert "rawOpenWrapper" in err_ref.stderr
+    assert "rawOpenWrapper" in err_sh.stderr
+    assert "internalHelper" not in err_ref.stderr
+    assert "internalHelper" not in err_sh.stderr
+
+    # 2. Exported public package API calling blocking stdlib is flagged; private method & app helper are not.
+    pkg_root = tmp_path / "pkg_scope"
+    pkg_dir = pkg_root / "libpkg"
+    pkg_dir.mkdir(parents=True)
+    (pkg_dir / "btrc.toml").write_text(
+        'manifest-version = 1\n\n[package]\nname = "libpkg"\nexports = ["Api"]\n',
+        encoding="utf-8",
+    )
+    (pkg_dir / "Api.btrc").write_text(
+        "import Library.Core.Time.Timer;\n"
+        "class Api {\n"
+        "\tprivate class void secretWait() { Timer.sleepMillis(1); }\n"
+        "\tpublic class void exportedFetch() { Api.secretWait(); }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (pkg_root / "btrc.toml").write_text(
+        'manifest-version = 1\n\n[package]\nname = "consumer"\n\n[dependencies]\nlibpkg = { path = "libpkg" }\n',
+        encoding="utf-8",
+    )
+    app = pkg_root / "App.btrc"
+    app.write_text(
+        "import libpkg.Api;\n"
+        "void appInternalHelper() { Api.exportedFetch(); }\n"
+        "int main() { appInternalHelper(); return 0; }\n",
+        encoding="utf-8",
+    )
+    pkg_warn_ref, pkg_warn_sh, _, _ = _run_both_with_flags(
+        semantic_btrcc, app, tmp_path / "pkg_warn", ("--warn-unmarked-blocking",)
+    )
+    assert pkg_warn_ref.returncode == 0, pkg_warn_ref.stderr
+    assert pkg_warn_sh.returncode == 0, pkg_warn_sh.stderr
+    assert "unmarked blocking callable 'Api.exportedFetch'" in pkg_warn_ref.stderr
+    assert "unmarked blocking callable 'Api.exportedFetch'" in pkg_warn_sh.stderr
+    assert "unmarked blocking callable 'Api.secretWait'" not in pkg_warn_ref.stderr
+    assert "unmarked blocking callable 'Api.secretWait'" not in pkg_warn_sh.stderr
+    assert "unmarked blocking callable 'appInternalHelper'" not in pkg_warn_ref.stderr
+    assert "unmarked blocking callable 'appInternalHelper'" not in pkg_warn_sh.stderr
+
+
+def test_package_archive_propagates_blocking_effects_parity(semantic_btrcc: Path, tmp_path: Path) -> None:
+    pkg_dir = tmp_path / "blocking_pkg"
+    pkg_dir.mkdir()
+    (pkg_dir / "btrc.toml").write_text(
+        'manifest-version = 1\n\n[package]\nname = "blocking_pkg"\nexports = ["Worker"]\n',
+        encoding="utf-8",
+    )
+    (pkg_dir / "Worker.btrc").write_text(
+        "import Library.Core.Time.Timer;\n\n"
+        "class Worker {\n"
+        "\tpublic class void pauseBriefly() { Timer.sleepMillis(1); }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    archive_dir = tmp_path / "archive"
+    built_pkg = subprocess.run(
+        [
+            str(semantic_btrcc),
+            "--build-package",
+            str(pkg_dir),
+            "-o",
+            str(archive_dir),
+        ],
+        cwd=REPOSITORY,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert built_pkg.returncode == 0, built_pkg.stderr
+    manifests = list(archive_dir.glob("*.manifest"))
+    assert len(manifests) == 1
+    manifest_data = json.loads(manifests[0].read_text(encoding="utf-8"))
+    assert "Worker.pauseBriefly\tthread_wait" in manifest_data["blocking_effects"]
+
+    consumer = tmp_path / "App.btrc"
+    consumer.write_text(
+        "import blocking_pkg.Worker;\n"
+        "@ui void onTick() { Worker.pauseBriefly(); }\n"
+        "int main() { onTick(); return 0; }\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "btrc.toml").write_text(
+        'manifest-version = 1\n\n[package]\nname = "app"\n\n[dependencies]\nblocking_pkg = { path = "blocking_pkg" }\n',
+        encoding="utf-8",
+    )
+    ref, sh, _, _ = _run_both_with_flags(
+        semantic_btrcc, consumer, tmp_path / "consume", ("--package-archive", str(archive_dir))
+    )
+    assert ref.returncode != 0
+    assert sh.returncode != 0
+    assert "thread_wait" in ref.stderr and "Worker.pauseBriefly" in ref.stderr
+    assert "thread_wait" in sh.stderr and "Worker.pauseBriefly" in sh.stderr
+
+
+def test_gui_dispatch_background_and_pbkdf2_and_contracts_parity(semantic_btrcc: Path, tmp_path: Path) -> None:
+    # 1. Verify @requires/@ensures + --verify-opt + PBKDF2 produce byte-identical C11 and pass RFC 6070 vector.
+    source = tmp_path / "ContractsAndPbkdf2.btrc"
+    source.write_text(
+        "import Library.Core.Bytes;\n"
+        "import Library.Crypto.Primitives.HKDF;\n"
+        "@requires(x >= 0) @ensures(result == x + 1)\n"
+        "int bump(int x) { return x + 1; }\n"
+        "int main() {\n"
+        '\tBytes dk = PBKDF2.deriveBytes(Bytes.fromString("password"), Bytes.fromString("salt"), 1, 32);\n'
+        '\tif (dk.toHex() != "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b") { return 1; }\n'
+        "\tif (bump(41) != 42) { return 2; }\n"
+        '\tprint("PASS ContractsAndPbkdf2");\n'
+        "\treturn 0;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    ref, sh, ref_c, sh_c = _run_both_with_flags(semantic_btrcc, source, tmp_path / "pbkdf2", ("--verify-opt",))
+    assert ref.returncode == 0, ref.stderr
+    assert sh.returncode == 0, sh.stderr
+    assert ref_c.read_text(encoding="utf-8") == sh_c.read_text(encoding="utf-8")
+
+    cc = HOST_C_COMPILERS[0]
+    exe = tmp_path / "pbkdf2_exe"
+    built = subprocess.run(
+        [cc, "-std=c11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-O2", str(ref_c), "-o", str(exe)],
+        cwd=REPOSITORY,
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert built.returncode == 0, built.stderr
+    ran = subprocess.run([str(exe)], cwd=REPOSITORY, capture_output=True, text=True, timeout=30)
+    assert ran.returncode == 0 and ran.stdout == "PASS ContractsAndPbkdf2\n"
+
+    # 2. Verify GUI.dispatchBackground completion enforces @ui (blocking completion is rejected in both compilers)
+    # and clean non-blocking completion compiles with byte-identical C11 in both compilers.
+    bad_bg = tmp_path / "BadBgCompletion.btrc"
+    bad_bg.write_text(
+        "import Library.Core.Time.Timer;\n"
+        "import Library.UI.Native.BackgroundDispatch;\n"
+        "class BadDone implements IBackgroundCompletion {\n"
+        "\tpublic void onComplete() { Timer.sleepMillis(1); }\n"
+        "\tpublic void onError(string error) {}\n"
+        "}\n"
+        "int main() { BadDone d = BadDone(); d.onComplete(); return 0; }\n",
+        encoding="utf-8",
+    )
+    bg_ref, bg_sh, _, _ = _run_both_with_flags(semantic_btrcc, bad_bg, tmp_path / "bad_bg", ())
+    assert bg_ref.returncode != 0
+    assert bg_sh.returncode != 0
+    assert "thread_wait" in bg_ref.stderr and "BadDone.onComplete" in bg_ref.stderr
+    assert "thread_wait" in bg_sh.stderr and "BadDone.onComplete" in bg_sh.stderr
+
+    good_bg = tmp_path / "GoodBgAction.btrc"
+    good_bg.write_text(
+        "import Library.Core.Time.Timer;\n"
+        "import Library.UI.Native.BackgroundDispatch;\n"
+        "int computeOnWorker() { Timer.sleepMillis(1); return 42; }\n"
+        "int gResult = 0;\n"
+        "@ui void applyOnUi(int value) { gResult = value; }\n"
+        "class Job implements IBackgroundWork, IBackgroundCompletion {\n"
+        "\tpublic int answer = 0;\n"
+        "\tpublic void run() { Timer.sleepMillis(1); self.answer = 7; }\n"
+        "\tpublic void onComplete() { gResult += self.answer; }\n"
+        "\tpublic void onError(string error) { gResult = -1; }\n"
+        "}\n"
+        "int main() {\n"
+        "\tBackgroundDispatchHandle h = BackgroundDispatchHandle();\n"
+        "\tJob j = Job();\n"
+        "\tGUIBackgroundWorkAction a = GUIBackgroundWorkAction(j, j, h);\n"
+        "\ta.runOnWorker();\n"
+        "\ta.deliverOnUI();\n"
+        "\tBackgroundDispatchHandle h2 = BackgroundDispatchHandle();\n"
+        "\tvar v = new GUIBackgroundValueAction<int>(computeOnWorker, applyOnUi, null, h2);\n"
+        "\tv.runOnWorker();\n"
+        "\tv.deliverOnUI();\n"
+        "\treturn gResult == 42 ? 0 : 1;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    good_ref, good_sh, good_ref_c, good_sh_c = _run_both_with_flags(
+        semantic_btrcc, good_bg, tmp_path / "good_bg", ("--verify-opt",)
+    )
+    assert good_ref.returncode == 0, good_ref.stderr
+    assert good_sh.returncode == 0, good_sh.stderr
+    assert good_ref_c.read_text(encoding="utf-8") == good_sh_c.read_text(encoding="utf-8")

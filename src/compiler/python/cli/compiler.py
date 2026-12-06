@@ -170,9 +170,24 @@ class CompilerCommand:
             help="Report every reached @ui(blocking) escape hatch in non-stdlib code",
         )
         parser.add_argument(
+            "--warn-unmarked-blocking",
+            action="store_true",
+            help="Warn on unmarked blocking public package APIs and direct blocking-syscall wrappers",
+        )
+        parser.add_argument(
+            "--error-unmarked-blocking",
+            action="store_true",
+            help="Error on unmarked blocking public package APIs and direct blocking-syscall wrappers",
+        )
+        parser.add_argument(
             "--warn-nullable",
             action="store_true",
             help="Emit legacy warnings instead of errors for unguarded nullable accesses and stores",
+        )
+        parser.add_argument(
+            "--verify-opt",
+            action="store_true",
+            help="Validate Stage 5 optimization soundness (reachability, may-throw clauses, and ARC balance)",
         )
         parser.add_argument("--debug", action="store_true", help="Emit #line directives for source debugging")
         parser.add_argument("--no-cache", action="store_true", help="Disable on-disk compilation caches")
@@ -338,7 +353,10 @@ class CompilerCommand:
             strict_imports=args.strict_imports,
             stdlib_strict=args.stdlib_strict,
             report_ui_escapes=args.report_ui_escapes,
+            warn_unmarked_blocking=args.warn_unmarked_blocking,
+            error_unmarked_blocking=args.error_unmarked_blocking,
             warn_nullable=args.warn_nullable,
+            verify_opt=args.verify_opt,
             use_ast_cache=not args.no_cache and not args.debug,
             use_cache=not args.no_cache,
             map_stdlib_positions=True,

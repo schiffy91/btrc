@@ -120,3 +120,29 @@ def test_unnamed_prototype_parameters_list_by_type_in_symbols():
     assert details["external"] == "int(int, char*)"
     assert details["main"] == "int()"
     assert hover_text(get_hover_info(result, pos_of(source, "external(1", offset=1))) is not None
+
+
+def test_hover_displays_declared_and_inferred_blocking_effects():
+    source = (
+        "import Library.Core.Time.Timer;\n"
+        "@blocking(heavy_compute) int heavyWork(int n) { return n * 2; }\n"
+        "void indirectWait() { Timer.sleepMillis(1); }\n"
+        "@realtime int fastTick(int x) { return x + 1; }\n"
+        "int main() {\n"
+        "\tint a = heavyWork(3);\n"
+        "\tindirectWait();\n"
+        "\treturn fastTick(a);\n"
+        "}\n"
+    )
+    result = analyze(source)
+    heavy_hover = hover_text(get_hover_info(result, pos_of(source, "heavyWork(3", offset=2)))
+    assert heavy_hover is not None
+    assert "@blocking(heavy_compute)" in heavy_hover
+
+    inferred_hover = hover_text(get_hover_info(result, pos_of(source, "indirectWait();", offset=2)))
+    assert inferred_hover is not None
+    assert "`@blocking(thread_wait)` (inferred)" in inferred_hover
+
+    rt_hover = hover_text(get_hover_info(result, pos_of(source, "fastTick(a", offset=2)))
+    assert rt_hover is not None
+    assert "@realtime" in rt_hover

@@ -79,6 +79,7 @@ def _metadata(variant: str) -> dict:
         for field in metadata:
             metadata[field] = []
     metadata["error_return"] = True
+    metadata["blocking_effects"] = ["Point.save\tblocking_io"] if variant != "empty" else []
     metadata["effect_clauses"] = ["E\t1\t1", "T:Point_new\tR\t1"] if variant != "empty" else []
     return metadata
 

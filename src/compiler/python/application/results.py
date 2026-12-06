@@ -93,8 +93,13 @@ class CompilerOptions:
     stdlib_strict: bool = False
     # Report every reached @ui(blocking) escape hatch in non-stdlib code.
     report_ui_escapes: bool = False
+    # Warn or error on unmarked blocking public package APIs and direct blocking-syscall wrappers.
+    warn_unmarked_blocking: bool = False
+    error_unmarked_blocking: bool = False
     # Downgrade strict nullable access/store errors back to legacy warnings.
     warn_nullable: bool = False
+    # Validate Stage 5 optimization soundness (reachability, error-effect Horn clauses, ARC monotonicity).
+    verify_opt: bool = False
     use_ast_cache: bool = True
     use_cache: bool = True
     map_stdlib_positions: bool = False
@@ -134,7 +139,10 @@ class CompilerOptions:
             and not self.package_archives
             and not self.freestanding
             and not self.report_ui_escapes
+            and not self.warn_unmarked_blocking
+            and not self.error_unmarked_blocking
             and not self.warn_nullable
+            and not self.verify_opt
         )
 
 

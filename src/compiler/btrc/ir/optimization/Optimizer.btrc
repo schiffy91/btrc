@@ -2101,3 +2101,118 @@ class IRTypeDeclarationPlanner {
 		return ordered;
 	}
 }
+
+/// Opt-in Stage 5 translation validator enabled by `--verify-opt`.
+///
+/// Mirrors `Stage5TranslationValidator` in `src/compiler/python/ir/optimization/optimizer.py`.
+class Stage5TranslationValidator {
+	private Map<string, bool> definedBefore = {};
+	private Map<string, bool> entriesBefore = {};
+	private Map<string, int> retainsBefore = {};
+
+	public Stage5TranslationValidator() {}
+
+	private class bool isRetainHelper(string name) { return name == "__btrc_arc_retain" || name == "__btrc_arc_retain_nonnull" || name == "__btrc_arc_retain_local" || name == "__btrc_arc_try_retain" || name == "__btrc_string_retain"; }
+
+	private class int countRetains(IRNode? root) {
+		if (root == null) { return 0; }
+		int count = 0;
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_CALL) {
+				string callee = ((IRCallPayload)node.payload).callee;
+				if (Stage5TranslationValidator.isRetainHelper(callee)) { count = count + 1; }
+			}
+		}
+		return count;
+	}
+
+	private class string firstDeletedReference(IRNode? root, Map<string, bool> deleted) {
+		if (root == null) { return ""; }
+		Vector<IRNode> pending = [root];
+		while (pending.length > 0) {
+			IRNode node = IRNode.nextInPreorder(pending);
+			if (node.kind == IRK_CALL) {
+				string callee = ((IRCallPayload)node.payload).callee;
+				if (deleted.has(callee)) { return callee; }
+			} else if (node.kind == IRK_FUNCTION_REF && deleted.has(node.name)) {
+				return node.name;
+			}
+		}
+		return "";
+	}
+
+	/// Snapshots pre-optimization definitions, entry points, and retain counts.
+	public void captureBefore(IRModule module) {
+		self.definedBefore = {};
+		self.entriesBefore = {};
+		self.retainsBefore = {};
+		for fn in module.functions {
+			if (fn.body == null) { continue; }
+			self.definedBefore.put(fn.name, true);
+			if (fn.name == "main" || fn.name == "btrc_main") { self.entriesBefore.put(fn.name, true); }
+			self.retainsBefore.put(fn.name, Stage5TranslationValidator.countRetains(fn.body));
+		}
+	}
+
+	/// Verifies post-optimization invariants and returns `""` on success or a diagnostic message.
+	public string verifyAfter(IRModule module, ErrorEffectAnalysis postAnalysis, bool forArchive) {
+		Map<string, bool> surviving = {};
+		for fn in module.functions {
+			if (fn.body != null) { surviving.put(fn.name, true); }
+		}
+		Vector<string> entryNames = self.entriesBefore.keys();
+		entryNames.sort();
+		for entry in entryNames {
+			if (!surviving.has(entry)) {
+				return f"Stage 5 optimization validation failed: entry point '{entry}' was deleted";
+			}
+		}
+		Map<string, bool> deleted = {};
+		for name in self.definedBefore.keys() {
+			if (!surviving.has(name)) { deleted.put(name, true); }
+		}
+		if (deleted.length > 0) {
+			for fn in module.functions {
+				if (fn.body == null) { continue; }
+				string dangling = Stage5TranslationValidator.firstDeletedReference(fn.body, deleted);
+				if (!dangling.isEmpty()) {
+					return f"Stage 5 optimization validation failed: surviving function '{fn.name}' references deleted definition '{dangling}'";
+				}
+			}
+			for globalDecl in module.globalDecls {
+				string dangling = Stage5TranslationValidator.firstDeletedReference(globalDecl.init, deleted);
+				if (!dangling.isEmpty()) {
+					return f"Stage 5 optimization validation failed: surviving global '{globalDecl.name}' references deleted definition '{dangling}'";
+				}
+			}
+		}
+		for fn in module.functions {
+			if (fn.body == null) { continue; }
+			int afterRetains = Stage5TranslationValidator.countRetains(fn.body);
+			if (self.retainsBefore.has(fn.name)) {
+				int beforeRetains = self.retainsBefore.get(fn.name);
+				if (afterRetains > beforeRetains) {
+					return f"Stage 5 optimization validation failed: function '{fn.name}' increased ARC retains from {beforeRetains} to {afterRetains}";
+				}
+			}
+			if (fn.isRealtime && afterRetains > 0) {
+				return f"Stage 5 optimization validation failed: @realtime function '{fn.name}' retains {afterRetains} ARC call(s) after optimization";
+			}
+		}
+		Map<string, bool> solved = {};
+		Vector<string>? solvedEffects = module.errorEffects;
+		if (solvedEffects != null) {
+			for atom in solvedEffects { solved.put(atom, true); }
+		}
+		Vector<ErrorFunctionFlow> postFlows = postAnalysis.flows(module);
+		ErrorEffectSolution postSolution = forArchive ? postAnalysis.solveArchive(module, postFlows) : postAnalysis.solve(postFlows);
+		for atom in postSolution.lines() {
+			if (!solved.has(atom)) {
+				return f"Stage 5 optimization validation failed: post-optimization error effect '{atom}' missing from solved error_effects";
+			}
+		}
+		return "";
+	}
+}

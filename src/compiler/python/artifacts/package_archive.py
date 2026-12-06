@@ -93,6 +93,7 @@ class PackageArchiveManifest:
     MAX_BYTES = 16 * 1024 * 1024
     MAX_ARTIFACT_BYTES = 512 * 1024 * 1024
     LIST_FIELDS = (
+        "blocking_effects",
         "effect_clauses",
         "exports",
         "function_declarations",

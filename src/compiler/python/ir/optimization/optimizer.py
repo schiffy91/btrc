@@ -1509,4 +1509,121 @@ class IROptimizer:
         ]
 
 
-__all__ = ("PUBLIC_COLLECTION_BASES", "HostedAvailabilityError", "IROptimizer")
+class Stage5TranslationValidator:
+    """Opt-in Stage 5 translation validator enabled by ``--verify-opt``.
+
+    Snapshots pre-optimization definitions, entry points, and per-function ARC
+    retain counts, then checks post-optimization invariants:
+    1. Entry points (``main``/``btrc_main``) are preserved.
+    2. No surviving function or global references a DCE-deleted definition.
+    3. Post-optimization error-effect Horn clauses and solved atoms are sound
+       relative to ``module.error_effects`` (no unsound guard elision).
+    4. ARC elision never synthesizes net-new retains and keeps ``@realtime``
+       functions retain-free.
+    """
+
+    _RETAIN_HELPERS = frozenset(
+        {
+            "__btrc_arc_retain",
+            "__btrc_arc_retain_nonnull",
+            "__btrc_arc_retain_local",
+            "__btrc_arc_try_retain",
+            "__btrc_string_retain",
+        }
+    )
+
+    def __init__(self) -> None:
+        self._defined_before: set[str] = set()
+        self._entries_before: set[str] = set()
+        self._retains_before: dict[str, int] = {}
+
+    def capture_before(self, module: IRModule) -> None:
+        self._defined_before = {fn.name for fn in module.function_defs if fn.body is not None}
+        self._entries_before = {name for name in self._defined_before if name in _ENTRY_POINTS}
+        self._retains_before = {
+            fn.name: self._count_retains(fn.body) for fn in module.function_defs if fn.body is not None
+        }
+
+    def verify_after(
+        self,
+        module: IRModule,
+        runtime_catalog: RuntimeHelperCatalog,
+        *,
+        for_archive: bool = False,
+    ) -> None:
+        surviving_defs = {fn.name for fn in module.function_defs if fn.body is not None}
+        for entry in sorted(self._entries_before):
+            if entry not in surviving_defs:
+                raise CodegenError(f"Stage 5 optimization validation failed: entry point '{entry}' was deleted")
+
+        deleted_defs = self._defined_before - surviving_defs
+        if deleted_defs:
+            for fn in module.function_defs:
+                if fn.body is None:
+                    continue
+                dangling = self._first_deleted_reference(fn.body, deleted_defs)
+                if dangling is not None:
+                    raise CodegenError(
+                        f"Stage 5 optimization validation failed: surviving function '{fn.name}' "
+                        f"references deleted definition '{dangling}'"
+                    )
+            for global_decl in module.global_decls:
+                dangling = self._first_deleted_reference(global_decl.init, deleted_defs)
+                if dangling is not None:
+                    raise CodegenError(
+                        f"Stage 5 optimization validation failed: surviving global '{global_decl.name}' "
+                        f"references deleted definition '{dangling}'"
+                    )
+
+        # Verify ARC elision monotonicity and @realtime zero-retain invariant.
+        for fn in module.function_defs:
+            if fn.body is None:
+                continue
+            after_retains = self._count_retains(fn.body)
+            before_retains = self._retains_before.get(fn.name)
+            if before_retains is not None and after_retains > before_retains:
+                raise CodegenError(
+                    f"Stage 5 optimization validation failed: function '{fn.name}' "
+                    f"increased ARC retains from {before_retains} to {after_retains}"
+                )
+            if fn.is_realtime and after_retains > 0:
+                raise CodegenError(
+                    f"Stage 5 optimization validation failed: @realtime function '{fn.name}' "
+                    f"retains {after_retains} ARC call(s) after optimization"
+                )
+
+        # Verify may-throw Horn-clause soundness on the post-optimization module.
+        solved = set(module.error_effects or ())
+        analysis = ErrorEffectAnalysis(module, runtime_catalog, HOSTED_ABI)
+        post_flows = analysis.flows()
+        post_solution = analysis.solve_archive(post_flows) if for_archive else analysis.solve(post_flows)
+        for atom in post_solution.lines():
+            if atom not in solved:
+                raise CodegenError(
+                    f"Stage 5 optimization validation failed: post-optimization error effect '{atom}' "
+                    "missing from solved error_effects"
+                )
+
+    @classmethod
+    def _count_retains(cls, root: IRNode | None) -> int:
+        if root is None:
+            return 0
+        count = 0
+        for node in root.walk():
+            if isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee in cls._RETAIN_HELPERS:
+                count += 1
+        return count
+
+    @staticmethod
+    def _first_deleted_reference(root: IRNode | None, deleted: set[str]) -> str | None:
+        if root is None:
+            return None
+        for node in root.walk():
+            if isinstance(node, IRCall) and isinstance(node.callee, str) and node.callee in deleted:
+                return node.callee
+            if isinstance(node, IRFunctionRef) and node.name in deleted:
+                return node.name
+        return None
+
+
+__all__ = ("PUBLIC_COLLECTION_BASES", "HostedAvailabilityError", "IROptimizer", "Stage5TranslationValidator")

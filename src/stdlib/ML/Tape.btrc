@@ -583,7 +583,7 @@ class Tape {
 
 	/// Gradients of `loss` (seeded with ones) for every tracked value, added
 	/// into each Parameter's gradient. Recorded into the current batch.
-	public void backward(Tensor loss) {
+	public @blocking(heavy_compute) void backward(Tensor loss) {
 		if (loss.tapeId() == 0) { throw "Tape.backward: the loss was not produced by this tape"; }
 		Map<int, Tensor> gradients = {};
 		Tensor seed = TapeKernels.zeros(self._device, loss.shape());
@@ -773,7 +773,7 @@ class Tape {
 	/// Scales every parameter's gradient so their joint L2 norm is at most
 	/// `maximumNorm`, and returns the norm before scaling. Waits for the
 	/// tape's batch, then reads 512 words per parameter.
-	public float clipGradients(Vector<Parameter> parameters, float maximumNorm) {
+	public @blocking(heavy_compute) float clipGradients(Vector<Parameter> parameters, float maximumNorm) {
 		self.flush();
 		double squares = 0.0;
 		GPUCommandBatch batch = GPUCommandBatch.begin(self._device);
@@ -803,7 +803,7 @@ class Tape {
 	}
 
 	/// Submits the current batch and waits for it.
-	public void flush(long timeoutMilliseconds = 30000) {
+	public @blocking(gpu_wait) void flush(long timeoutMilliseconds = 30000) {
 		GPUCommandBatch? batch = self._batch;
 		self._batch = null;
 		if (batch != null) { batch.submitAndWait(timeoutMilliseconds); }
