@@ -8679,12 +8679,12 @@ doc = "Records fused dispatches for a 1D element buffer chain into batch."
 [[members]]
 type = "GPUStageChain"
 name = "executeCpuFloat"
-doc = "Executes a pure @gpu stage 2D RGBA float image chain directly on CPU without opening a GPU driver."
+doc = "Executes a pure @gpu(stage) 2D RGBA float image chain directly on CPU without opening a GPU driver."
 
 [[members]]
 type = "GPUStageChain"
 name = "executeCpuFloats"
-doc = "Executes a pure @gpu stage 1D float element chain directly on CPU without opening a GPU driver."
+doc = "Executes a pure @gpu(stage) 1D float element chain directly on CPU without opening a GPU driver."
 
 [[members]]
 type = "GPUStageChain"
@@ -8719,7 +8719,7 @@ doc = "Appends a 2D compute pass that acts as a fusion boundary."
 [[members]]
 type = "GPUStageChain"
 name = "thenStage"
-doc = "Appends a composable @gpu stage step with compile-time checked arguments."
+doc = "Appends a composable @gpu(stage) step with compile-time checked arguments."
 
 [[members]]
 type = "GPUStageStep"

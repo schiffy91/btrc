@@ -240,6 +240,26 @@ class SyntaxRules:
         self._first[name], self._nullable[name] = first, nullable
         return first, nullable
 
+    def after_open_paren(self, terminal: str) -> frozenset:
+        """What may directly follow ``terminal "("`` (including an optional ``[ "(" ... ]``)."""
+
+        result: set = set()
+        for node in self.productions.values():
+            for target, after in self._tails(node, ()):
+                if target != Terminal(terminal) or not after:
+                    continue
+                head = after[0]
+                tail = after[1:]
+                if isinstance(head, Optional):
+                    inner = head.body.items if isinstance(head.body, Sequence) else (head.body,)
+                    if inner and inner[0] == Terminal("("):
+                        first, _ = self._sequence_first(inner[1:])
+                        result |= first
+                elif head == Terminal("("):
+                    first, _ = self._sequence_first(tail)
+                    result |= first
+        return frozenset(result)
+
     def follow(self, terminal: str, *, shallow: bool = False) -> frozenset:
         """What may come directly after any occurrence of ``terminal``: terminals, tokens, or END."""
 
@@ -328,10 +348,11 @@ class Symbol:
 
 @dataclass(frozen=True, slots=True)
 class Annotation:
-    """An annotation and the contextual words that may directly follow it."""
+    """An annotation and the contextual words that may follow it directly or open its clause."""
 
     name: str
     words: tuple[str, ...]
+    parenthesized_words: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -485,7 +506,11 @@ class LanguageVocabulary:
         for name in sorted(self.grammar.annotations):
             follow = self.rules.follow("@" + name)
             words = sorted(item.text for item in follow if isinstance(item, Terminal) and self._is_word(item.text))
-            annotations.append(Annotation(name, tuple(words)))
+            paren_follow = self.rules.after_open_paren("@" + name)
+            parenthesized = sorted(
+                item.text for item in paren_follow if isinstance(item, Terminal) and self._is_word(item.text)
+            )
+            annotations.append(Annotation(name, tuple(words), tuple(parenthesized)))
         return tuple(annotations)
 
     def _contextual_words(self) -> tuple[ContextualWord, ...]:
@@ -497,7 +522,9 @@ class LanguageVocabulary:
         """
 
         operators = set(self.grammar.operators)
-        annotation_words = {word for annotation in self.annotations for word in annotation.words}
+        annotation_words = {
+            word for annotation in self.annotations for word in (*annotation.words, *annotation.parenthesized_words)
+        }
         words = sorted(
             {
                 item.text

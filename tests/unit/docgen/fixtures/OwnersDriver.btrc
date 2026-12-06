@@ -70,7 +70,7 @@ void testDocTagReader() {
 }
 
 void testDeclExtractor() {
-	string source = "import ./Other.btrc;\n/// A box.\nabstract class Box<T> extends Base implements IA, IB {\n\t/// Count.\n\tpublic int count = 0, spare;\n\tprivate Map<string, Vector<int>> index;\n\tpublic int[] values;\n\tpublic int (*hook)(int);\n\t/// Size.\n\tpublic int size { get { return 1; } }\n\t/// Makes.\n\tpublic Box(T first, int extra = 1 << 2) { if (extra < 0) { return; } }\n\tpublic abstract @gpu keep Vector<Map<string, T>> all(Map<string, int> filter, int (*compare)(const void*, const void*), string label = \"a, b\");\n\tclass Box<T> make() { return null; }\n\tpublic void __del__() {}\n}\ninterface IA {\n\t/// Name.\n\tkeep string name(int width);\n}\nenum Colour { RED, GREEN = 1 << 2, BLUE };\nenum class Shape {\n\t/// Round.\n\tCircle(int radius),\n\tDot\n}\nstruct Pair { int left; int right, extra; unsigned flags : 3; int tail[]; struct { int inner; }; };\ntypedef int (*Compare)(const void*, const void*);\ntypedef struct { int x; } Point, *PointRef;\n@gpu void kernel(float[] values) {}\nstatic const int LIMIT = 3, OTHER = 4;\nkeep string describe(Vector<Map<string, int>> rows, int depth = 2) { return \"{\"; }\nextern int puts(const char* text);\nint (*callback)(int) = null;\n";
+	string source = "import ./Other.btrc;\n/// A box.\nabstract class Box<T> extends Base implements IA, IB {\n\t/// Count.\n\tpublic int count = 0, spare;\n\tprivate Map<string, Vector<int>> index;\n\tpublic int[] values;\n\tpublic int (*hook)(int);\n\t/// Size.\n\tpublic int size { get { return 1; } }\n\t/// Makes.\n\tpublic Box(T first, int extra = 1 << 2) { if (extra < 0) { return; } }\n\tpublic abstract @gpu(compute) keep Vector<Map<string, T>> all(Map<string, int> filter, int (*compare)(const void*, const void*), string label = \"a, b\");\n\tclass Box<T> make() { return null; }\n\tpublic void __del__() {}\n}\ninterface IA {\n\t/// Name.\n\tkeep string name(int width);\n}\nenum Colour { RED, GREEN = 1 << 2, BLUE };\nenum class Shape {\n\t/// Round.\n\tCircle(int radius),\n\tDot\n}\nstruct Pair { int left; int right, extra; unsigned flags : 3; int tail[]; struct { int inner; }; };\ntypedef int (*Compare)(const void*, const void*);\ntypedef struct { int x; } Point, *PointRef;\n@gpu(compute, workgroup = [8, 8, 1]) void kernel(float[] values) {}\nstatic const int LIMIT = 3, OTHER = 4;\nkeep string describe(Vector<Map<string, int>> rows, int depth = 2) { return \"{\"; }\nextern int puts(const char* text);\nint (*callback)(int) = null;\n";
 	ScannedSource scanned = CommentScanner(source, "Sample.btrc").scan();
 	Vector<Declaration> declarations = DeclExtractor(scanned).extract();
 	Vector<string> names = [];
@@ -105,7 +105,8 @@ void testDeclExtractor() {
 	for field in declarations.get(4).members { fields.push(field.name); }
 	Expect.strEq(fields.join(","), "left,right,flags,tail");
 	Expect.strEq(declarations.get(6).signature, "typedef struct Point");
-	Expect.strEq(declarations.get(7).signature, "@gpu void kernel(float[] values)");
+	Expect.strEq(declarations.get(7).signature, "@gpu(compute, workgroup = [8, 8, 1]) void kernel(float[] values)");
+	Expect.strEq(declarations.get(7).returnType, "void");
 	Expect.strEq(declarations.get(8).signature, "static const int LIMIT");
 	Declaration describe = declarations.get(9);
 	Expect.strEq(describe.returnType, "string");

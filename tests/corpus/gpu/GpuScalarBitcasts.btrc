@@ -1,6 +1,6 @@
 uint roundTrip(uint word) { return floatBitsToUint(uintBitsToFloat(word)); }
 
-@gpu compute void copyBits(ElementIndex element, ReadWriteBuffer<uint> words) { words[element.index] = roundTrip(words[element.index]); }
+@gpu(compute) void copyBits(ElementIndex element, ReadWriteBuffer<uint> words) { words[element.index] = roundTrip(words[element.index]); }
 
 int main() {
 	GPUComputeShader shader = copyBits;

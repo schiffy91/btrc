@@ -1,4 +1,4 @@
-"""Strict C11 CPU evaluator emitter for '@gpu stage' entries (stage-fusion.md)."""
+"""Strict C11 CPU evaluator emitter for '@gpu(stage)' entries (stage-fusion.md)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from src.compiler.python.ir.nodes import (
 
 
 class GpuCpuStageCEmitter:
-    """Emit a strict-C11 BtrcGpuCpuStageFn evaluator for one '@gpu stage' entry."""
+    """Emit a strict-C11 BtrcGpuCpuStageFn evaluator for one '@gpu(stage)' entry."""
 
     _SCALAR_C: ClassVar[dict[IRGpuScalar, str]] = {
         IRGpuScalar.BOOL: "bool",

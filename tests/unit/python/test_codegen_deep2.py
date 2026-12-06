@@ -34,7 +34,7 @@ def test_generic_method_calls_through_field():
 
 def test_gpu_kernel_unary_and_function_call():
     module = lower_gpu_dispatch(
-        "@gpu compute\n"
+        "@gpu(compute)\n"
         "void f(ElementIndex e, ReadWriteBuffer<float> xs) { int i = e.index; float v = -xs[i]; xs[i] = abs(v); }\n"
         "int main() { return 0; }"
     ).gpu_module
@@ -44,7 +44,7 @@ def test_gpu_kernel_unary_and_function_call():
 
 def test_gpu_kernel_integer_local_and_expr_init_loop():
     module = lower_gpu_dispatch(
-        "@gpu compute\nvoid g(ElementIndex e, ReadWriteBuffer<int> xs, int n) {\n"
+        "@gpu(compute)\nvoid g(ElementIndex e, ReadWriteBuffer<int> xs, int n) {\n"
         "    int i = e.index; int acc = 0; int j;\n"
         "    for (j = 0; j < n; j = j + 1) { acc = acc + j; }\n"
         "    xs[i] = acc;\n"

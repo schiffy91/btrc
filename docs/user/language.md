@@ -344,5 +344,5 @@ code. [The import contract](../specs/imports.md) is normative.
 
 `@realtime` marks a function that must not allocate, lock or block
 ([Memory and concurrency](memory-and-concurrency.md#realtime-functions)).
-`@gpu compute`, `@gpu vertex` and `@gpu pixel` mark functions that run on the
+`@gpu(compute)`, `@gpu(vertex)`, `@gpu(pixel)` and `@gpu(stage)` mark functions that run on the
 GPU ([GPU and ML](gpu-and-ml.md)).

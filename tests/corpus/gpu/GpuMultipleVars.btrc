@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void polynomial(ElementIndex element, ReadBuffer<float> x, ReadWriteBuffer<float> result) {
+@gpu(compute) void polynomial(ElementIndex element, ReadBuffer<float> x, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	float val = x[i];
 	float x2 = val * val;

@@ -121,7 +121,7 @@ def test_ir_renderer_is_stable_for_unordered_state_and_type_plan_references() ->
 
 def test_ir_renderer_embeds_the_canonical_shader_instructions() -> None:
     options = CompilerOptions(output=CompilerOutput.IR, include_stdlib=False, use_cache=False)
-    source = "@gpu compute void kernel(ElementIndex e, ReadWriteBuffer<int> values) { values[e.index] = 7; } int main() { return 0; }"
+    source = "@gpu(compute) void kernel(ElementIndex e, ReadWriteBuffer<int> values) { values[e.index] = 7; } int main() { return 0; }"
     results = [Compiler().compile(source, "boundary.btrc", options) for _ in range(2)]
     for result in results:
         assert result.successful, result.diagnostics

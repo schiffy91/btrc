@@ -4,7 +4,7 @@ import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUBuffer;
 import Library.Testing.Expect;
 
-@gpu compute void run(ElementIndex element, Matrix4x4 transform, ReadWriteBuffer<float> out) {
+@gpu(compute) void run(ElementIndex element, Matrix4x4 transform, ReadWriteBuffer<float> out) {
 	Float4 value = transform * Float4((float)element.index, 2.0f, 3.0f, 1.0f);
 	out[element.index] = value.x + value.z;
 }

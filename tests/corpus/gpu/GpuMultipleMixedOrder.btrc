@@ -2,7 +2,7 @@ import Library.Testing.Expect;
 
 int square(int x) { return x * x; }
 
-@gpu compute void gpuScale(ElementIndex element, ReadBuffer<float> a, float factor, ReadWriteBuffer<float> result) {
+@gpu(compute) void gpuScale(ElementIndex element, ReadBuffer<float> a, float factor, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] * factor;
 	return;
@@ -10,7 +10,7 @@ int square(int x) { return x * x; }
 
 int cube(int x) { return x * x * x; }
 
-@gpu compute void gpuOffset(ElementIndex element, ReadBuffer<float> a, float offset, ReadWriteBuffer<float> result) {
+@gpu(compute) void gpuOffset(ElementIndex element, ReadBuffer<float> a, float offset, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] + offset;
 	return;

@@ -13,7 +13,7 @@ def test_emitter_vtables_globals_structs_trycatch_blocks():
     struct Pt { int x; int y; };
     class Base { public int v; public Base() { self.v = 0; } public int f() { return 1; } }
     class Derived extends Base { public Derived() { self.v = 0; } public int f() { return 2; } }
-    @gpu compute void clear(ElementIndex e, ReadWriteBuffer<float> xs) { int i = e.index; xs[i] = 0.0f; }
+    @gpu(compute) void clear(ElementIndex e, ReadWriteBuffer<float> xs) { int i = e.index; xs[i] = 0.0f; }
     int compute() {
         Base b = new Derived();
         int s = 0;
@@ -71,7 +71,7 @@ def test_generic_class_every_construct():
 
 def test_gpu_kernel_all_wgsl_expression_forms():
     src = """
-    @gpu compute
+    @gpu(compute)
     void transform(ElementIndex e, ReadWriteBuffer<float> xs, ReadBuffer<int> ks, float scale) {
         int i = e.index;
         float v = xs[i];

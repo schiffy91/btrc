@@ -1,4 +1,4 @@
-"""Unit tests for runtime GPU stage-chain fusion (@gpu stage + SPIR-V/MSL/PTX/WGSL + CPU)."""
+"""Unit tests for runtime GPU stage-chain fusion (@gpu(stage) + SPIR-V/MSL/PTX/WGSL + CPU)."""
 
 from __future__ import annotations
 
@@ -25,12 +25,12 @@ def _compile_c(source: str, gpu_target: str = "msl,spirv,ptx,wgsl") -> tuple[str
 
 def test_stage_compiles_all_four_targets_and_cpu_eval() -> None:
     src = """
-    @gpu stage Float4 exposureStage(PixelCoordinate p, Float4 color, float exposure) {
+    @gpu(stage) Float4 exposureStage(PixelCoordinate p, Float4 color, float exposure) {
         float scale = exp2(exposure);
         return Float4(color.x * scale, color.y * scale, color.z * scale, color.w);
     }
 
-    @gpu stage float scaleElem(ElementIndex idx, float x, float factor) {
+    @gpu(stage) float scaleElem(ElementIndex idx, float x, float factor) {
         return x * factor + (float)idx.index;
     }
 
@@ -62,41 +62,41 @@ def test_stage_compiles_all_four_targets_and_cpu_eval() -> None:
 
 def test_stage_rejects_forbidden_writes_and_barriers() -> None:
     bad_rw = """
-    @gpu stage Float4 badStage(PixelCoordinate p, Float4 color, ReadWriteBuffer<float> buf) {
+    @gpu(stage) Float4 badStage(PixelCoordinate p, Float4 color, ReadWriteBuffer<float> buf) {
         return color;
     }
     int main() { return 0; }
     """
     _, errs = _compile_c(bad_rw, gpu_target="msl")
-    assert errs, "ReadWriteBuffer must be rejected in @gpu stage"
+    assert errs, "ReadWriteBuffer must be rejected in @gpu(stage)"
 
     bad_barrier = """
-    @gpu stage Float4 badBarrier(PixelCoordinate p, Float4 color) {
+    @gpu(stage) Float4 badBarrier(PixelCoordinate p, Float4 color) {
         workgroupBarrier();
         return color;
     }
     int main() { return 0; }
     """
     _, errs = _compile_c(bad_barrier, gpu_target="msl")
-    assert errs, "workgroupBarrier must be rejected in @gpu stage"
+    assert errs, "workgroupBarrier must be rejected in @gpu(stage)"
 
     bad_ret = """
-    @gpu stage Float3 badReturn(PixelCoordinate p, Float4 color) {
+    @gpu(stage) Float3 badReturn(PixelCoordinate p, Float4 color) {
         return Float3(color.x, color.y, color.z);
     }
     int main() { return 0; }
     """
     _, errs = _compile_c(bad_ret, gpu_target="msl")
-    assert errs, "PixelCoordinate @gpu stage returning non-Float4 must be rejected"
+    assert errs, "PixelCoordinate @gpu(stage) returning non-Float4 must be rejected"
 
 
 def test_spirv_stitcher_passes_spirv_val() -> None:
     src = """
-    @gpu stage Float4 gainStage(PixelCoordinate p, Float4 color, float gain) {
+    @gpu(stage) Float4 gainStage(PixelCoordinate p, Float4 color, float gain) {
         return Float4(color.x * gain, color.y * gain, color.z * gain, color.w);
     }
 
-    @gpu stage Float4 biasStage(PixelCoordinate p, Float4 color, float bias) {
+    @gpu(stage) Float4 biasStage(PixelCoordinate p, Float4 color, float bias) {
         return Float4(color.x + bias, color.y + bias, color.z + bias, color.w);
     }
 

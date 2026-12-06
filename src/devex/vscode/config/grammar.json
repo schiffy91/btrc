@@ -174,13 +174,61 @@
     "annotations": {
       "patterns": [
         {
-          "comment": "@gpu and the words the grammar lets follow it",
-          "match": "(@gpu)\\s+(compute|vertex|pixel|stage)\\b",
+          "comment": "@alloc(...) and the words the grammar lets open its clause",
+          "match": "(@alloc)\\s*(\\()\\s*(arena)\\b",
           "captures": {
             "1": {
               "name": "storage.modifier.annotation.btrc"
             },
             "2": {
+              "name": "punctuation.section.paren.begin.btrc"
+            },
+            "3": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
+          "comment": "@gpu(...) and the words the grammar lets open its clause",
+          "match": "(@gpu)\\s*(\\()\\s*(compute|vertex|pixel|stage)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "punctuation.section.paren.begin.btrc"
+            },
+            "3": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
+          "comment": "@ui(...) and the words the grammar lets open its clause",
+          "match": "(@ui)\\s*(\\()\\s*(blocking)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "punctuation.section.paren.begin.btrc"
+            },
+            "3": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
+          "comment": "@vertex_input(...) and the words the grammar lets open its clause",
+          "match": "(@vertex_input)\\s*(\\()\\s*(instance)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "punctuation.section.paren.begin.btrc"
+            },
+            "3": {
               "name": "storage.modifier.annotation.stage.btrc"
             }
           }
@@ -342,17 +390,6 @@
           }
         },
         {
-          "match": "(\\()\\s*\\b(blocking|instance|arena)\\b(?=\\s*(?:\\)))",
-          "captures": {
-            "1": {
-              "name": "punctuation.section.paren.begin.btrc"
-            },
-            "2": {
-              "name": "keyword.other.contextual.btrc"
-            }
-          }
-        },
-        {
           "match": "\\b(get|set)\\b(?=\\s*(?:;|\\{))",
           "captures": {
             "1": {
@@ -361,10 +398,10 @@
           }
         },
         {
-          "match": "(\\()\\s*\\b(workgroup)\\b(?=\\s*(?:=))",
+          "match": "(,)\\s*\\b(workgroup)\\b(?=\\s*(?:=))",
           "captures": {
             "1": {
-              "name": "punctuation.section.paren.begin.btrc"
+              "name": "punctuation.separator.comma.btrc"
             },
             "2": {
               "name": "keyword.other.contextual.btrc"

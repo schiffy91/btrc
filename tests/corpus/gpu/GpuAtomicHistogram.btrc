@@ -4,7 +4,7 @@ import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUBuffer;
 import Library.Testing.Expect;
 
-@gpu compute void histogram(ElementIndex element, ReadWriteBuffer<Atomic<uint>> bins) { bins[element.index % 5].fetchAdd(1u); }
+@gpu(compute) void histogram(ElementIndex element, ReadWriteBuffer<Atomic<uint>> bins) { bins[element.index % 5].fetchAdd(1u); }
 
 int main() {
 	if (!GPUDevice.isAvailable()) {

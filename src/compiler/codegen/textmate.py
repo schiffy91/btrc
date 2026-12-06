@@ -241,18 +241,34 @@ class TextMateGrammarRenderer:
         }
 
     def _annotations(self) -> dict:
-        patterns = [
-            {
-                "comment": f"@{annotation.name} and the words the grammar lets follow it",
-                "match": rf"(@{self.literal(annotation.name)})\s+({self._alternation(annotation.words)})\b",
-                "captures": {
-                    "1": {"name": "storage.modifier.annotation.btrc"},
-                    "2": {"name": "storage.modifier.annotation.stage.btrc"},
-                },
-            }
-            for annotation in self.vocabulary.annotations
-            if annotation.words
-        ]
+        patterns = []
+        for annotation in self.vocabulary.annotations:
+            if annotation.words:
+                patterns.append(
+                    {
+                        "comment": f"@{annotation.name} and the words the grammar lets follow it",
+                        "match": rf"(@{self.literal(annotation.name)})\s+({self._alternation(annotation.words)})\b",
+                        "captures": {
+                            "1": {"name": "storage.modifier.annotation.btrc"},
+                            "2": {"name": "storage.modifier.annotation.stage.btrc"},
+                        },
+                    }
+                )
+            if annotation.parenthesized_words:
+                patterns.append(
+                    {
+                        "comment": f"@{annotation.name}(...) and the words the grammar lets open its clause",
+                        "match": (
+                            rf"(@{self.literal(annotation.name)})\s*(\()\s*"
+                            rf"({self._alternation(annotation.parenthesized_words)})\b"
+                        ),
+                        "captures": {
+                            "1": {"name": "storage.modifier.annotation.btrc"},
+                            "2": {"name": self._operator_scope(self._symbol("("))},
+                            "3": {"name": "storage.modifier.annotation.stage.btrc"},
+                        },
+                    }
+                )
         names = [annotation.name for annotation in self.vocabulary.annotations]
         patterns.append(
             {

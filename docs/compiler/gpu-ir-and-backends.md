@@ -7,15 +7,15 @@ connect the shader to its CPU call sites.
 
 ## Frontend
 
-`grammar.ebnf` and `ast.asdl` carry the three entry annotations (`@gpu
-compute`, with an optional `workgroup = [...]`, `@gpu vertex` and `@gpu
-pixel`), the field annotations `@position`, `@flat` and `@vertex_input`, and
+`grammar.ebnf` and `ast.asdl` carry the four entry annotations (`@gpu(compute)`,
+with an optional `workgroup = [...]`, `@gpu(vertex)`, `@gpu(pixel)` and
+`@gpu(stage)`), the field annotations `@position`, `@flat` and `@vertex_input`, and
 the built-in value, resource and context types. A struct may be named without
 the `struct` keyword, and C's `struct Foo` spelling still parses.
 
 A scalar or plain enum parameter of an entry point can carry `@specialize`.
 The caller passes it in its declared position. For example, in
-`@gpu compute void scale(ElementIndex e, @specialize float gain, ReadWriteBuffer<float> data)`,
+`@gpu(compute) void scale(ElementIndex e, @specialize float gain, ReadWriteBuffer<float> data)`,
 each distinct bit pattern of `gain` selects a pipeline. The shader reads it
 as a constant. It occupies no uniform space. Each stage numbers its marked
 parameters from zero in declaration order. A draw supplies both stage tuples.

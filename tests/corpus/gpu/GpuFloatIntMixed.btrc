@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void weightedIndex(ElementIndex element, ReadBuffer<float> values, ReadBuffer<int> weights, ReadWriteBuffer<float> result) {
+@gpu(compute) void weightedIndex(ElementIndex element, ReadBuffer<float> values, ReadBuffer<int> weights, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = values[i] * weights[i];
 	return;

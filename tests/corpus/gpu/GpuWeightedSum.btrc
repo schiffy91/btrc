@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void weightedSum(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, float wA, float wB, ReadWriteBuffer<float> result) {
+@gpu(compute) void weightedSum(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, float wA, float wB, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = wA * a[i] + wB * b[i];
 	return;

@@ -1,4 +1,4 @@
-//! Runtime GPU stage-chain builder and fused dispatcher for composable @gpu stage pipelines.
+//! Runtime GPU stage-chain builder and fused dispatcher for composable @gpu(stage) pipelines.
 
 import Library.Core.Collections.Array;
 import Library.GPU.Driver;
@@ -9,11 +9,11 @@ import Library.GPU.GPUTexture;
 
 /// Classifies a recorded step inside a `GPUStageChain`.
 enum GPUStageStepKind {
-	/// Composable `@gpu stage` step eligible for kernel fusion.
+	/// Composable `@gpu(stage)` step eligible for kernel fusion.
 	GPU_STEP_STAGE = 0,
-	/// 2D `@gpu compute` pass acting as a fusion boundary.
+	/// 2D `@gpu(compute)` pass acting as a fusion boundary.
 	GPU_STEP_COMPUTE_2D = 1,
-	/// 1D `@gpu compute` pass acting as a fusion boundary.
+	/// 1D `@gpu(compute)` pass acting as a fusion boundary.
 	GPU_STEP_COMPUTE_1D = 2,
 };
 
@@ -97,7 +97,7 @@ class GPUStageStep {
 	public void __del__() { self.dispose(); }
 }
 
-/// Runtime builder that fuses consecutive @gpu stage steps into single kernel
+/// Runtime builder that fuses consecutive @gpu(stage) steps into single kernel
 /// dispatches across Metal, Vulkan (SPIR-V), CUDA (PTX), WGSL, and CPU fallback.
 ///
 /// Consecutive thenStage steps are merged into one fused dispatch up to
@@ -137,14 +137,14 @@ class GPUStageChain {
 		return GPUStageChain(device, false, GPU_FORMAT_RGBA16_FLOAT, elementBytes);
 	}
 
-	/// Appends a composable @gpu stage step with compile-time checked arguments.
+	/// Appends a composable @gpu(stage) step with compile-time checked arguments.
 	public GPUStageChain thenStage(GPUStageShader stage, GPUArguments arguments) {
-		if (stage == null) { throw "GPUStageChain.thenStage requires a non-null @gpu stage shader"; }
+		if (stage == null) { throw "GPUStageChain.thenStage requires a non-null @gpu(stage) shader"; }
 		if (self._isImage && stage->stage != BTRC_GPU_STAGE_POINTWISE) {
-			throw "GPUStageChain.image expects a PixelCoordinate '@gpu stage'";
+			throw "GPUStageChain.image expects a PixelCoordinate '@gpu(stage)'";
 		}
 		if (!self._isImage && stage->stage != BTRC_GPU_STAGE_ELEMENT) {
-			throw "GPUStageChain.elements expects an ElementIndex '@gpu stage'";
+			throw "GPUStageChain.elements expects an ElementIndex '@gpu(stage)'";
 		}
 		self._steps.push(GPUStageStep(GPU_STEP_STAGE, stage, &arguments));
 		return self;
@@ -152,14 +152,14 @@ class GPUStageChain {
 
 	/// Appends a 2D compute pass that acts as a fusion boundary.
 	public GPUStageChain thenCompute2D(GPUComputeShader kernel, GPUArguments arguments) {
-		if (kernel == null) { throw "GPUStageChain.thenCompute2D requires a non-null @gpu compute shader"; }
+		if (kernel == null) { throw "GPUStageChain.thenCompute2D requires a non-null @gpu(compute) shader"; }
 		self._steps.push(GPUStageStep(GPU_STEP_COMPUTE_2D, kernel, &arguments));
 		return self;
 	}
 
 	/// Appends a 1D compute pass that acts as a fusion boundary.
 	public GPUStageChain thenCompute(GPUComputeShader kernel, GPUArguments arguments) {
-		if (kernel == null) { throw "GPUStageChain.thenCompute requires a non-null @gpu compute shader"; }
+		if (kernel == null) { throw "GPUStageChain.thenCompute requires a non-null @gpu(compute) shader"; }
 		self._steps.push(GPUStageStep(GPU_STEP_COMPUTE_1D, kernel, &arguments));
 		return self;
 	}
@@ -322,7 +322,7 @@ class GPUStageChain {
 		}
 	}
 
-	/// Executes a pure @gpu stage 2D RGBA float image chain directly on CPU without opening a GPU driver.
+	/// Executes a pure @gpu(stage) 2D RGBA float image chain directly on CPU without opening a GPU driver.
 	public void executeCpuFloat(Array<float> srcPixels, int width, int height, Array<float> dstPixels) {
 		if (!self._isImage) { throw "GPUStageChain.executeCpuFloat requires an image chain"; }
 		int needed = width * height * 4;
@@ -341,7 +341,7 @@ class GPUStageChain {
 		for (int i = 0; i < self._steps.length; i++) {
 			GPUStageStep st = self._steps.get(i);
 			if (st.kind != GPU_STEP_STAGE) {
-				throw "GPUStageChain.executeCpuFloat only supports pure @gpu stage chains";
+				throw "GPUStageChain.executeCpuFloat only supports pure @gpu(stage) chains";
 			}
 			stages[i] = (BtrcGpuShaderDescriptor*)st.shader;
 			args[i] = st.toArguments();
@@ -364,7 +364,7 @@ class GPUStageChain {
 		if (!ok) { throw GPUDriver.describe(err); }
 	}
 
-	/// Executes a pure @gpu stage 1D float element chain directly on CPU without opening a GPU driver.
+	/// Executes a pure @gpu(stage) 1D float element chain directly on CPU without opening a GPU driver.
 	public void executeCpuFloats(Array<float> srcElements, Array<float> dstElements) {
 		if (self._isImage) { throw "GPUStageChain.executeCpuFloats requires an elements chain"; }
 		int count = srcElements.length;
@@ -383,7 +383,7 @@ class GPUStageChain {
 		for (int i = 0; i < self._steps.length; i++) {
 			GPUStageStep st = self._steps.get(i);
 			if (st.kind != GPU_STEP_STAGE) {
-				throw "GPUStageChain.executeCpuFloats only supports pure @gpu stage chains";
+				throw "GPUStageChain.executeCpuFloats only supports pure @gpu(stage) chains";
 			}
 			stages[i] = (BtrcGpuShaderDescriptor*)st.shader;
 			args[i] = st.toArguments();

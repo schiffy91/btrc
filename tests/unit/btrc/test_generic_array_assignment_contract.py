@@ -189,18 +189,18 @@ def test_array_typedefs_are_pointer_values_across_storage_boundaries(
             "parameter",
         ),
         (
-            "@gpu compute int[] copy(ElementIndex e, ReadBuffer<int> values) { return values; } "
+            "@gpu(compute) int[] copy(ElementIndex e, ReadBuffer<int> values) { return values; } "
             "int main() { return 0; }",
             "a compute entry must return void",
         ),
         (
-            "@gpu compute void copy(ElementIndex e, ReadBuffer<int> src, ReadWriteBuffer<int> dst) { "
+            "@gpu(compute) void copy(ElementIndex e, ReadBuffer<int> src, ReadWriteBuffer<int> dst) { "
             "dst[e.index] = src[e.index]; } "
             "int main() { int values[1] = {1}; copy(values); return 0; }",
             "cannot be called; dispatch it through gpucommandbatch",
         ),
         (
-            "@gpu compute void inspect(ElementIndex e, int[] values) { int x = values[e.index]; } "
+            "@gpu(compute) void inspect(ElementIndex e, int[] values) { int x = values[e.index]; } "
             "int main() { return 0; }",
             "has the non-gpu type 'int[]'",
         ),

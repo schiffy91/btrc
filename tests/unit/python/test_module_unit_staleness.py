@@ -144,7 +144,7 @@ def _lowered(build: _Build, groups: int) -> None:
 
 
 _GPU_PROGRAM = {
-    "Kernel.btrc": """@gpu compute void twice(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> out) {
+    "Kernel.btrc": """@gpu(compute) void twice(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> out) {
 	int i = element.index;
 	out[i] = a[i] * 2.0f;
 }

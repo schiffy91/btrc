@@ -1,14 +1,14 @@
 import Library.Core.Collections.Array;
 import Library.GPU.GPUStageChain;
 
-@gpu stage Float4 exposureStage(PixelCoordinate p, Float4 color, float exposure) {
+@gpu(stage) Float4 exposureStage(PixelCoordinate p, Float4 color, float exposure) {
 	float scale = exp2(exposure);
 	return Float4(color.x * scale, color.y * scale, color.z * scale, color.w);
 }
 
-@gpu stage Float4 biasStage(PixelCoordinate p, Float4 color, float bias) { return Float4(color.x + bias, color.y + bias, color.z + bias, color.w); }
+@gpu(stage) Float4 biasStage(PixelCoordinate p, Float4 color, float bias) { return Float4(color.x + bias, color.y + bias, color.z + bias, color.w); }
 
-@gpu stage Float4 clampStage(PixelCoordinate p, Float4 color, float hi) { return Float4(min(color.x, hi), min(color.y, hi), min(color.z, hi), color.w); }
+@gpu(stage) Float4 clampStage(PixelCoordinate p, Float4 color, float hi) { return Float4(min(color.x, hi), min(color.y, hi), min(color.z, hi), color.w); }
 
 int main() {
 	var chain = GPUStageChain.image(null);

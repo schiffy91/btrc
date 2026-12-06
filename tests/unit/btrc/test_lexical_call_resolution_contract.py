@@ -433,7 +433,7 @@ def test_source_gpu_builtin_shadow_resolves_to_source_symbol(
 ) -> None:
     source = """
         int workgroupBarrier() { print("sync"); return 1; }
-        @gpu compute void update(ElementIndex e, ReadWriteBuffer<int> values) {
+        @gpu(compute) void update(ElementIndex e, ReadWriteBuffer<int> values) {
             values[e.index] = workgroupBarrier();
         }
         int main() { return 0; }
@@ -452,7 +452,7 @@ def test_source_gpu_builtin_shadow_resolves_to_source_symbol(
         pytest.param(
             """
                 int helper(int value) { print("x"); return value; }
-                @gpu compute void update(ElementIndex e, ReadWriteBuffer<int> values) {
+                @gpu(compute) void update(ElementIndex e, ReadWriteBuffer<int> values) {
                     values[e.index] = helper(values[e.index]);
                 }
                 int main() { return 0; }
@@ -463,7 +463,7 @@ def test_source_gpu_builtin_shadow_resolves_to_source_symbol(
         pytest.param(
             """
                 float sqrt(float value) { print("x"); return value; }
-                @gpu compute void update(ElementIndex e, ReadWriteBuffer<float> values) {
+                @gpu(compute) void update(ElementIndex e, ReadWriteBuffer<float> values) {
                     values[e.index] = sqrt(values[e.index]);
                 }
                 int main() { return 0; }
@@ -493,7 +493,7 @@ def test_gpu_entry_default_parameter_is_rejected_with_frontend_parity(
 ) -> None:
     source = """
         int defaultScale() { return 2; }
-        @gpu compute void update(ElementIndex e, ReadWriteBuffer<int> values, int scale = defaultScale()) {
+        @gpu(compute) void update(ElementIndex e, ReadWriteBuffer<int> values, int scale = defaultScale()) {
             values[e.index] *= scale;
         }
         int main() { return 0; }
@@ -521,7 +521,7 @@ def test_gpu_builtin_call_shape_is_checked_in_dormant_gpu_bodies(
     diagnostic: str,
 ) -> None:
     source = f"""
-        @gpu compute void update(ElementIndex e, ReadWriteBuffer<int> values) {{
+        @gpu(compute) void update(ElementIndex e, ReadWriteBuffer<int> values) {{
             {call};
             values[e.index] = 1;
         }}

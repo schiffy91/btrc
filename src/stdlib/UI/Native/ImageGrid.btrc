@@ -235,7 +235,7 @@ ImageAtlasCoordinate imageAtlasCoordinate(int slot, float pageSize, float cellSi
 }
 
 /// Six vertices per tile instance.
-@gpu vertex ImageGridVaryings imageGridVertex(VertexContext context, ImageGridParams params, ReadBuffer<ImageGridTile> tiles) {
+@gpu(vertex) ImageGridVaryings imageGridVertex(VertexContext context, ImageGridParams params, ReadBuffer<ImageGridTile> tiles) {
 	Float2 corner = imageQuadCorner(context.vertexIndex);
 	ImageGridTile tile = tiles[context.instanceIndex];
 	Float2 pixel = tile.rect.xy + corner * tile.rect.zw;
@@ -247,7 +247,7 @@ ImageAtlasCoordinate imageAtlasCoordinate(int slot, float pageSize, float cellSi
 }
 
 /// Samples the tile atlas and applies the tile mask, image fit and selection decorations.
-@gpu pixel Float4 imageGridPixel(ImageGridVaryings varyings, ImageGridParams params, ReadBuffer<ImageGridTile> tiles, Texture2DArray microAtlas, Texture2DArray thumbnailAtlas) {
+@gpu(pixel) Float4 imageGridPixel(ImageGridVaryings varyings, ImageGridParams params, ReadBuffer<ImageGridTile> tiles, Texture2DArray microAtlas, Texture2DArray thumbnailAtlas) {
 	ImageGridTile tile = tiles[varyings.tile];
 	Float2 local = varyings.local;
 	float sdf = imageTileShapeDistance(local, tile.rect.zw, params.shape, params.cornerRadius);
@@ -353,7 +353,7 @@ struct ImagePreviewVaryings {
 };
 
 /// Projects a preview quad into surface coordinates for the single-image viewer.
-@gpu vertex ImagePreviewVaryings imagePreviewVertex(VertexContext context, ImagePreviewParams params) {
+@gpu(vertex) ImagePreviewVaryings imagePreviewVertex(VertexContext context, ImagePreviewParams params) {
 	Float2 corner = imageQuadCorner(context.vertexIndex);
 	ImagePreviewVaryings varyings;
 	varyings.position = Float4(mix(params.destination.x, params.destination.z, corner.x), mix(params.destination.y, params.destination.w, corner.y), 0.0f, 1.0f);
@@ -363,7 +363,7 @@ struct ImagePreviewVaryings {
 }
 
 /// Shades a preview quad using its texture and selected rendering mode.
-@gpu pixel Float4 imagePreviewPixel(ImagePreviewVaryings varyings, ImagePreviewParams params, SampledTexture2D photo) {
+@gpu(pixel) Float4 imagePreviewPixel(ImagePreviewVaryings varyings, ImagePreviewParams params, SampledTexture2D photo) {
 	if (params.mode == IMAGE_PREVIEW_GLASS) {
 		Float2 size = max(params.size, Float2(2.0f, 2.0f));
 		Float2 halfSize = size * 0.5f;

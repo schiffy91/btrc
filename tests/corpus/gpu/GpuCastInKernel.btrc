@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void normalizeToFloat(ElementIndex element, ReadBuffer<int> a, int maxVal, ReadWriteBuffer<float> result) {
+@gpu(compute) void normalizeToFloat(ElementIndex element, ReadBuffer<int> a, int maxVal, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	float fVal = (float)a[i];
 	float fMax = (float)maxVal;

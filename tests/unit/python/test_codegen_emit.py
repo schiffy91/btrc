@@ -53,7 +53,7 @@ def test_gpu_result_assigned_to_existing_variable():
     c = emit_c(
         "class GPUBuffer<T> { public BtrcGpuBuffer* driverBuffer() { return null; } }\n"
         "class GPUCommandBatch { public void dispatch(GPUComputeShader kernel, int count, GPUArguments arguments) {} }\n"
-        "@gpu compute\n"
+        "@gpu(compute)\n"
         "void dbl(ElementIndex e, ReadBuffer<int> a, ReadWriteBuffer<int> out) { int i = e.index; out[i] = a[i] * 2; }\n"
         "int main() {\n"
         "    GPUBuffer<int> xs = new GPUBuffer<int>();\n"

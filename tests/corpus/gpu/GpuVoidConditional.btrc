@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void clampInPlace(ElementIndex element, ReadWriteBuffer<float> a, float lo, float hi) {
+@gpu(compute) void clampInPlace(ElementIndex element, ReadWriteBuffer<float> a, float lo, float hi) {
 	int i = element.index;
 	if (a[i] < lo) {
 		a[i] = lo;

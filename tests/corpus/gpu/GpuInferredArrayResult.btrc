@@ -4,7 +4,7 @@ import Library.GPU.GPUBuffer;
 import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUDevice;
 
-@gpu compute void copy(ElementIndex element, ReadBuffer<int> values, ReadWriteBuffer<int> result) {
+@gpu(compute) void copy(ElementIndex element, ReadBuffer<int> values, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	result[element.index] = values[i];
 	return;

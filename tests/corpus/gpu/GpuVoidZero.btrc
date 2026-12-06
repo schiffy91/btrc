@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void zeroArray(ElementIndex element, ReadWriteBuffer<int> a) {
+@gpu(compute) void zeroArray(ElementIndex element, ReadWriteBuffer<int> a) {
 	int i = element.index;
 	a[i] = 0;
 }

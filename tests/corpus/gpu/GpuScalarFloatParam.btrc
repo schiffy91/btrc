@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void scaleArray(ElementIndex element, ReadBuffer<float> a, float factor, ReadWriteBuffer<float> result) {
+@gpu(compute) void scaleArray(ElementIndex element, ReadBuffer<float> a, float factor, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] * factor;
 	return;

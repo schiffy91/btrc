@@ -7,7 +7,7 @@ enum Direction {
 	Right
 };
 
-@gpu compute void addOne(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
+@gpu(compute) void addOne(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	result[element.index] = a[i] + 1;
 	return;

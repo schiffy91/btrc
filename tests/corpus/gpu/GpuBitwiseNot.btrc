@@ -1,5 +1,5 @@
 import Library.Testing.Expect;
-@gpu compute void bitwiseNot(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
+@gpu(compute) void bitwiseNot(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	result[element.index] = ~a[i];
 	return;

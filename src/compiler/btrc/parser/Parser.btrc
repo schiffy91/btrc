@@ -74,7 +74,7 @@ class Parser {
 	private int docCursor = 0;
 	private Map<Token, bool> groupArrows = {};
 	private Map<Token, bool> groupsWithComma = {};
-	/* Parameters annotated '@vertex_input' that no '@gpu vertex' declaration
+	/* Parameters annotated '@vertex_input' that no '@gpu(vertex)' declaration
 	 * has claimed yet. */
 	private Vector<Node> annotatedGpuParams;
 
@@ -2344,14 +2344,26 @@ class Parser {
 		return params;
 	}
 
-	/* `@gpu compute`, `@gpu vertex` or `@gpu pixel`, when one starts here. The
-	 * stage words and `workgroup` are contextual: identifiers everywhere else.
-	 * After `compute`, `(` opens the workgroup clause only before
-	 * `workgroup =`; any other `(` starts the return type. */
-	/// Parses a `@gpu compute/vertex/pixel` annotation and optional compute workgroup clause.
+	/* `@gpu(compute)`, `@gpu(vertex)`, `@gpu(pixel)` or `@gpu(stage)`, when one
+	 * starts here. The stage words and `workgroup` are contextual: identifiers
+	 * everywhere else. */
+	/// Parses a `@gpu(compute/vertex/pixel/stage)` annotation and optional compute workgroup clause.
 	public Node? parseGpuStage() {
 		if (!self.check("AT_GPU")) { return null; }
 		Token at = self.advance();
+		if (!self.matchTok("LPAREN")) {
+			Token word = self.peek();
+			if (word.type == "IDENT" && (word.value == "compute" || word.value == "vertex" || word.value == "pixel" || word.value == "stage")) {
+				if (word.value == "compute" && self.peekAt(1).type == "LPAREN" && self.peekAt(2).type == "IDENT" && self.peekAt(2).value == "workgroup") {
+					self.failAt("'@gpu' requires parentheses around its stage: write '@gpu(compute, workgroup = [...])'", at);
+					return null;
+				}
+				self.failAt(f"'@gpu' requires parentheses around its stage: write '@gpu({word.value})'", at);
+				return null;
+			}
+			self.failAt(Parser.gpuStageRequiredMessage(), at);
+			return null;
+		}
 		Token word = self.peek();
 		if (word.type != "IDENT" || (word.value != "compute" && word.value != "vertex" && word.value != "pixel" && word.value != "stage")) {
 			self.failAt(Parser.gpuStageRequiredMessage(), at);
@@ -2363,10 +2375,18 @@ class Parser {
 		stage.kind_ = word.value;
 		stage.line = at.line;
 		stage.col = at.col;
-		if (word.value == "compute" && self.check("LPAREN") && self.peekAt(1).type == "IDENT" && self.peekAt(1).value == "workgroup" && self.peekAt(2).type == "EQ") {
+		if (self.matchTok("COMMA")) {
+			if (word.value != "compute") {
+				self.failAt(Parser.gpuWorkgroupComputeOnlyMessage(), at);
+				return null;
+			}
+			Token clause = self.peek();
+			if (clause.type != "IDENT" || clause.value != "workgroup") {
+				self.failAt(Parser.gpuWorkgroupClauseMessage(), clause);
+				return null;
+			}
 			self.advance();
-			self.advance();
-			self.advance();
+			self.expect("EQ");
 			self.expect("LBRACKET");
 			if (!self.check("RBRACKET")) {
 				Node first = self.parseExpression();
@@ -2378,18 +2398,27 @@ class Parser {
 			}
 			self.expect("RBRACKET");
 			self.expect("RPAREN");
+			if (self.failed) { return null; }
 			if (stage.workgroup().length < 1 || stage.workgroup().length > 3) {
 				self.failAt(Parser.gpuWorkgroupExtentsMessage(), at);
 			}
+			return stage;
 		}
+		self.expect("RPAREN");
 		return stage;
 	}
 
-	/// Returns the diagnostic requiring a stage keyword after `@gpu`.
-	class string gpuStageRequiredMessage() { return "'@gpu' requires a stage: write '@gpu compute', '@gpu vertex' or '@gpu pixel'"; }
+	/// Returns the diagnostic requiring a stage keyword inside `@gpu(...)`.
+	class string gpuStageRequiredMessage() { return "'@gpu' requires a stage: write '@gpu(compute)', '@gpu(vertex)', '@gpu(pixel)' or '@gpu(stage)'"; }
+
+	/// Returns the diagnostic restricting the `workgroup` clause to `@gpu(compute)`.
+	class string gpuWorkgroupComputeOnlyMessage() { return "only '@gpu(compute)' accepts a 'workgroup' clause"; }
+
+	/// Returns the diagnostic requiring `workgroup = [...]` after the comma in `@gpu(compute, ...)`.
+	class string gpuWorkgroupClauseMessage() { return "Expected 'workgroup = [...]' in '@gpu(compute, ...)'"; }
 
 	/// Returns the diagnostic requiring one to three positive integer workgroup extents.
-	class string gpuWorkgroupExtentsMessage() { return "'@gpu compute' workgroup must have one to three positive integer constants"; }
+	class string gpuWorkgroupExtentsMessage() { return "'@gpu(compute)' workgroup must have one to three positive integer constants"; }
 
 	/// Returns the diagnostic restricting `@position` and `@flat` to struct fields.
 	class string fieldAnnotationPlacementMessage(string annotation) { return f"'{annotation}' is only allowed on a struct field"; }
@@ -2397,8 +2426,8 @@ class Parser {
 	/// Returns the diagnostic restricting `@specialize` to GPU entry-point parameters.
 	class string specializePlacementMessage() { return "'@specialize' is only allowed on a scalar or enum parameter of a GPU entry point"; }
 
-	/// Returns the diagnostic restricting `@vertex_input` to `@gpu vertex` parameters.
-	class string vertexInputPlacementMessage() { return "'@vertex_input' is only allowed on a parameter of a '@gpu vertex' function"; }
+	/// Returns the diagnostic restricting `@vertex_input` to `@gpu(vertex)` parameters.
+	class string vertexInputPlacementMessage() { return "'@vertex_input' is only allowed on a parameter of a '@gpu(vertex)' function"; }
 
 	/* `@position` and `@flat` outside a struct field. */
 	/// Records an error if `@position` or `@flat` appears outside a struct field.
@@ -2409,7 +2438,7 @@ class Parser {
 		}
 	}
 
-	/* `@vertex_input` belongs to a parameter of a `@gpu vertex` function or
+	/* `@vertex_input` belongs to a parameter of a `@gpu(vertex)` function or
 	 * method: its own list claims the parameters it annotates. */
 	/// Validates `@vertex_input` and `@specialize` parameters against the enclosing `gpu` stage.
 	public void claimGpuParameters(Vector<Node> params, Node? gpu) {

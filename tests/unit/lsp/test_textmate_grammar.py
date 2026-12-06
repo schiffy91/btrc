@@ -25,26 +25,13 @@ def gpu_stage_grammar() -> str:
     text = text.replace(
         annotations.group(0),
         "  @annotations {\n"
-        "    gpu           -- followed by a stage word: a GPU entry point\n"
+        "    gpu           -- followed by a parenthesized stage: a GPU entry point\n"
         "    realtime      -- requires a transitively realtime-safe function body\n"
         "    position      -- struct field: clip-space position\n"
         "    flat          -- struct field: not interpolated\n"
         "    vertex_input  -- vertex entry parameter: read from a vertex buffer\n"
         "  }",
     )
-    text = text.replace(
-        '  member_body = [ "abstract" ] [ "override" ] [ "@gpu" ]',
-        '  gpu_annotation = "@gpu" gpu_stage ;\n\n'
-        '  gpu_stage   = "compute" [ "(" "workgroup" "=" "[" expr { "," expr } "]" ")" ]\n'
-        '              | "vertex"\n'
-        '              | "pixel"\n'
-        "                (* contextual words: IDENT tokens read as stage words only here *) ;\n\n"
-        '  param_annotation = "@vertex_input" [ "(" "instance" ")" ] ;\n\n'
-        '  field_annotation = "@position" | "@flat" ;\n\n'
-        '  member_body = [ "abstract" ] [ "override" ] [ gpu_annotation ]',
-    )
-    text = text.replace('  function_decl = [ "@gpu" ]', "  function_decl = [ gpu_annotation ]")
-    text = text.replace('  param = [ "keep" ]', '  param = [ param_annotation ] [ "keep" ]')
     assert text.count("gpu_annotation") == 3 and "param_annotation ]" in text
     return text
 
@@ -126,20 +113,23 @@ def test_contextual_words_take_the_punctuation_the_syntax_puts_around_them():
 
 def test_gpu_stage_words_appear_when_the_grammar_declares_them():
     vocabulary = LanguageVocabulary(gpu_stage_grammar())
-    annotations = {annotation.name: annotation.words for annotation in vocabulary.annotations}
+    annotations = {annotation.name: annotation for annotation in vocabulary.annotations}
     words = {word.text: (word.before, word.after) for word in vocabulary.contextual_words}
 
-    assert annotations["gpu"] == ("compute", "pixel", "stage", "vertex")
-    assert annotations["vertex_input"] == annotations["position"] == annotations["flat"] == ()
-    assert words["workgroup"] == (("(",), ("=",))
-    assert words["instance"] == (("(",), (")",))
+    assert annotations["gpu"].words == ()
+    assert annotations["gpu"].parenthesized_words == ("compute", "pixel", "stage", "vertex")
+    assert annotations["vertex_input"].words == ()
+    assert annotations["vertex_input"].parenthesized_words == ("instance",)
+    assert annotations["position"].words == annotations["flat"].words == ()
+    assert words["workgroup"] == ((",",), ("=",))
     # Stage words are contextual: they never become keywords.
     assert {"compute", "vertex", "pixel", "stage"}.isdisjoint(word.text for word in vocabulary.keywords)
 
     grammar = json.loads(TextMateGrammarRenderer(vocabulary).render())
-    stage = grammar["repository"]["annotations"]["patterns"][0]
-    assert stage["match"] == r"(@gpu)\s+(compute|vertex|pixel|stage)\b"
-    assert re.search(r"@\(\?:.*vertex_input", grammar["repository"]["annotations"]["patterns"][-1]["match"])
+    patterns = grammar["repository"]["annotations"]["patterns"]
+    gpu_pattern = next(pattern for pattern in patterns if "@gpu" in pattern["match"])
+    assert gpu_pattern["match"] == r"(@gpu)\s*(\()\s*(compute|vertex|pixel|stage)\b"
+    assert re.search(r"@\(\?:.*vertex_input", patterns[-1]["match"])
 
 
 def test_doc_comment_patterns_come_from_the_grammar():

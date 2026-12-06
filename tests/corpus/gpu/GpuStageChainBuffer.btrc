@@ -1,9 +1,9 @@
 import Library.Core.Collections.Array;
 import Library.GPU.GPUStageChain;
 
-@gpu stage float scaleElem(ElementIndex idx, float x, float factor) { return x * factor; }
+@gpu(stage) float scaleElem(ElementIndex idx, float x, float factor) { return x * factor; }
 
-@gpu stage float addIndexElem(ElementIndex idx, float x, float offset) { return x + (float)idx.index + offset; }
+@gpu(stage) float addIndexElem(ElementIndex idx, float x, float offset) { return x + (float)idx.index + offset; }
 
 int main() {
 	var chain = GPUStageChain.elements(null, 4);

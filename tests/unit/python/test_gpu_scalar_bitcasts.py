@@ -84,7 +84,7 @@ def test_pack4x8unorm_and_unpack4x8unorm_all_backends(tmp_path):
     source = (
         "uint packColor(Float4 color) { return pack4x8unorm(color); }\n"
         "Float4 unpackColor(uint packed) { return unpack4x8unorm(packed); }\n"
-        "@gpu compute void roundTripPack(ElementIndex element, ReadWriteBuffer<uint> dst, ReadBuffer<Float4> src) {\n"
+        "@gpu(compute) void roundTripPack(ElementIndex element, ReadWriteBuffer<uint> dst, ReadBuffer<Float4> src) {\n"
         "    uint p = packColor(src[element.index]);\n"
         "    Float4 u = unpackColor(p);\n"
         "    dst[element.index] = packColor(u);\n"

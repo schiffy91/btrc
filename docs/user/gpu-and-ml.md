@@ -10,9 +10,10 @@ Both compilers select Metal on Apple targets and Vulkan on Linux, Windows and An
 
 | Annotation | Runs | Typical use |
 | --- | --- | --- |
-| `@gpu compute` | Once per element, pixel or workgroup position | Image processing, simulation, ML kernels |
-| `@gpu vertex` | Once per vertex | Placing geometry on screen |
-| `@gpu pixel` | Once per covered pixel | Coloring that geometry |
+| `@gpu(compute)` | Once per element, pixel or workgroup position | Image processing, simulation, ML kernels |
+| `@gpu(vertex)` | Once per vertex | Placing geometry on screen |
+| `@gpu(pixel)` | Once per covered pixel | Coloring that geometry |
+| `@gpu(stage)` | Composable per-pixel or per-element pipeline step | Fused image/buffer stage chains |
 
 There is no other GPU annotation. An ordinary function that a GPU function
 calls needs no mark: the compiler follows the call graph, checks that each
@@ -33,7 +34,7 @@ struct AdamSettings {
     float biasCorrection2;
 }
 
-@gpu compute
+@gpu(compute)
 void adamStep(
     ElementIndex elem,
     AdamSettings settings,
@@ -78,7 +79,7 @@ runtime order passes and insert the barriers a write needs. Textures work the
 same way: the CPU owns a `GPUTexture2D`, and a shader takes it as
 `ReadTexture2D`, `WriteTexture2D` or `SampledTexture2D`.
 
-`@gpu compute(workgroup = [...])` sets the workgroup size. Inside a workgroup,
+`@gpu(compute, workgroup = [...])` sets the workgroup size. Inside a workgroup,
 `SharedMemory<T, N>` is memory the group's invocations share,
 `workgroupBarrier()` synchronizes them, and `Atomic<uint>` counts safely
 across invocations.
@@ -101,7 +102,7 @@ struct CornerData {
     Float2 imageCoord;
 }
 
-@gpu vertex
+@gpu(vertex)
 CornerData placePlaneCorner(VertexContext context, PlaneSettings settings) {
     Float2 corners[6] = {
         Float2(0.0f, 0.0f), Float2(1.0f, 0.0f), Float2(0.0f, 1.0f),
@@ -118,7 +119,7 @@ CornerData placePlaneCorner(VertexContext context, PlaneSettings settings) {
     return out;
 }
 
-@gpu pixel
+@gpu(pixel)
 Float4 colorPlanePixel(CornerData point, PlaneSettings settings, SampledTexture2D image) {
     Float4 sample = image.sample(point.imageCoord);
     return Float4(sample.r * settings.tint.r, sample.g * settings.tint.g, sample.b * settings.tint.b, sample.a * settings.tint.a);
@@ -181,7 +182,7 @@ on top of `Library.GPU`:
   `backward()` computes gradients. It supports gradient accumulation and
   clipping, and mixed precision with `BFloat16` activations and `float` master
   weights.
-- The kernels are `@gpu compute` functions that run unchanged on Metal, Vulkan
+- The kernels are `@gpu(compute)` functions that run unchanged on Metal, Vulkan
   and CUDA: elementwise and broadcast operations, RMSNorm and LayerNorm, RoPE,
   softmax, SiLU and GELU, cross-entropy, tiled attention, the AdamW step, and
   4-bit and 8-bit dequantization.

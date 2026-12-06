@@ -59,8 +59,8 @@ module Btrc {
                        int name_line, int name_col)
          attributes(int line, int col, string? source_file)
 
-    -- kind is "compute", "vertex" or "pixel". workgroup holds the one to
-    -- three extents of `@gpu compute(workgroup = [...])`, empty otherwise.
+    -- kind is "compute", "vertex", "pixel" or "stage". workgroup holds the one
+    -- to three extents of `@gpu(compute, workgroup = [...])`, empty otherwise.
     gpu_stage = GpuStage(string kind, expr* workgroup)
                 attributes(int line, int col)
 

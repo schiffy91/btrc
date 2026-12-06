@@ -11,16 +11,16 @@ from src.compiler.python.parser.parser import Parser
 # The vertical bar marks the token named by the diagnostic.
 CASES = {
     "D05": (
-        """@gpu compute
+        """@gpu(compute)
 ¦void k(WorkgroupPosition p, ReadWriteBuffer<float> a) {
 	a[0] = 1.0;
 }
 int main() { return 0; }
 """,
-        "@gpu function 'k': a WorkgroupPosition kernel must state its size: '@gpu compute(workgroup = [x, y, z])'",
+        "@gpu function 'k': a WorkgroupPosition kernel must state its size: '@gpu(compute, workgroup = [x, y, z])'",
     ),
     "D06b": (
-        """@gpu compute
+        """@gpu(compute)
 ¦void k(ElementIndex e, ReadWriteBuffer<float> a, float s = 2.0) {
 	a[e.index] = s;
 }
@@ -29,11 +29,11 @@ int main() { return 0; }
         "@gpu function 'k': an entry point must be a free function or a static method with a body",
     ),
     "D07": (
-        """@gpu compute
+        """@gpu(compute)
 void other(ElementIndex e, ReadWriteBuffer<float> a) {
 	a[e.index] = 1.0;
 }
-@gpu compute
+@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	¦other(e, a);
 }
@@ -45,7 +45,7 @@ int main() { return 0; }
         """float down(float x) {
 	return x > 0.0 ? ¦down(x - 1.0) : x;
 }
-@gpu compute
+@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	a[e.index] = down(a[e.index]);
 }
@@ -54,7 +54,7 @@ int main() { return 0; }
         "@gpu function 'k': 'down' is recursive, and GPU code cannot recurse",
     ),
     "D09a": (
-        """@gpu compute
+        """@gpu(compute)
 ¦void k(ReadWriteBuffer<float> a, ElementIndex e) {
 	a[e.index] = 1.0;
 }
@@ -63,7 +63,7 @@ int main() { return 0; }
         "@gpu function 'k': the first parameter of a compute entry must be ElementIndex, PixelCoordinate or WorkgroupPosition",
     ),
     "D09b": (
-        """@gpu compute
+        """@gpu(compute)
 ¦int k(ElementIndex e, ReadWriteBuffer<float> a) {
 	return 1;
 }
@@ -73,7 +73,7 @@ int main() { return 0; }
     ),
     "D09c": (
         """struct V { Float4 p; }
-@gpu vertex
+@gpu(vertex)
 ¦V k(VertexContext c) {
 	V v;
 	return v;
@@ -84,7 +84,7 @@ int main() { return 0; }
     ),
     "D09d": (
         """struct V { @position Float4 p; }
-@gpu pixel
+@gpu(pixel)
 ¦Float4 k(Float4 p) {
 	return p;
 }
@@ -94,7 +94,7 @@ int main() { return 0; }
     ),
     "D09e": (
         """struct V { @position Float4 p; }
-@gpu pixel
+@gpu(pixel)
 ¦Float3 k(V v) {
 	return v.p.xyz;
 }
@@ -104,7 +104,7 @@ int main() { return 0; }
     ),
     "D10": (
         """struct S { float a; string ¦name; }
-@gpu compute
+@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<S> a) {
 	a[e.index].a = 1.0;
 }
@@ -114,7 +114,7 @@ int main() { return 0; }
     ),
     "D11": (
         """¦union U { float a; int b; };
-@gpu compute
+@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<U> a) {
 	a[e.index].a = 1.0;
 }
@@ -124,7 +124,7 @@ int main() { return 0; }
     ),
     "D12": (
         """struct S { float ¦values[sizeof(int)]; float b; }
-@gpu compute
+@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<S> a) {
 	a[e.index].b = 1.0;
 }
@@ -133,7 +133,7 @@ int main() { return 0; }
         "struct 'S' crosses the GPU boundary but its array field 'S.values' has no constant extent",
     ),
     "D13a": (
-        """@gpu compute
+        """@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	¦double d = 1.0;
 	a[e.index] = (float)d;
@@ -146,7 +146,7 @@ int main() { return 0; }
         """float h(¦double d) {
 	return (float)d;
 }
-@gpu compute
+@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	a[e.index] = h(1.0);
 }
@@ -159,7 +159,7 @@ int main() { return 0; }
 	¦double x = 2.0;
 	return d;
 }
-@gpu compute
+@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	a[e.index] = h(1.0);
 }
@@ -168,7 +168,7 @@ int main() { return 0; }
         "function 'h', called from @gpu function 'k': 'double' is not a GPU type; use 'float'",
     ),
     "D14a": (
-        """@gpu compute
+        """@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	¦string s = "x";
 	a[e.index] = 1.0;
@@ -178,7 +178,7 @@ int main() { return 0; }
         "@gpu function 'k': a string is not allowed in GPU code",
     ),
     "D14b": (
-        """@gpu compute
+        """@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	¦for x in [1, 2] {
 		a[e.index] = 1.0;
@@ -190,7 +190,7 @@ int main() { return 0; }
     ),
     "D14c": (
         """float g = 1.0;
-@gpu compute
+@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	a[e.index] = ¦g;
 }
@@ -199,7 +199,7 @@ int main() { return 0; }
         "@gpu function 'k': a global variable is not allowed in GPU code",
     ),
     "D14d": (
-        """@gpu compute
+        """@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	switch (e.index) {
 		¦case 0:
@@ -214,7 +214,7 @@ int main() { return 0; }
         "@gpu function 'k': a switch case that falls through is not allowed in GPU code",
     ),
     "D14e": (
-        """@gpu compute
+        """@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	¦int* p = null;
 	a[e.index] = 1.0;
@@ -227,7 +227,7 @@ int main() { return 0; }
         """float h(float b) {
 	return 1.0;
 }
-@gpu compute
+@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	a[e.index] = h(¦a);
 }
@@ -237,7 +237,7 @@ int main() { return 0; }
     ),
     "D16": (
         """struct V { @position Float4 p; }
-@gpu vertex
+@gpu(vertex)
 V k(VertexContext c, ¦ReadWriteBuffer<float> a) {
 	V v;
 	v.p = Float4(a[0]);
@@ -248,7 +248,7 @@ int main() { return 0; }
         "@gpu function 'k': parameter 'a' is a ReadWriteBuffer, which only a compute entry may take",
     ),
     "D17": (
-        """@gpu compute
+        """@gpu(compute)
 void k(ElementIndex e, SampledTexture2D t, ReadWriteBuffer<Float4> a) {
 	a[e.index] = ¦t.sample(Float2(0.5));
 }
@@ -257,7 +257,7 @@ int main() { return 0; }
         "@gpu function 'k': 'sample' needs screen-space derivatives and is only available in a pixel stage; use 'sampleLevel'",
     ),
     "D18a": (
-        """@gpu compute
+        """@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a, float s) {
 	¦s = 2.0;
 	a[e.index] = s;
@@ -267,7 +267,7 @@ int main() { return 0; }
         "@gpu function 'k': parameter 's' is a uniform and cannot be assigned",
     ),
     "D18b": (
-        """@gpu compute
+        """@gpu(compute)
 void k(ElementIndex e, ReadBuffer<float> a) {
 	¦a[e.index] = 1.0;
 }
@@ -276,7 +276,7 @@ int main() { return 0; }
         "@gpu function 'k': parameter 'a' is a ReadBuffer and cannot be written",
     ),
     "D19": (
-        """@gpu compute
+        """@gpu(compute)
 ¦void k(ElementIndex e, ReadWriteBuffer<float> a0, ReadBuffer<float> a1, ReadBuffer<float> a2, ReadBuffer<float> a3, ReadBuffer<float> a4, ReadBuffer<float> a5, ReadBuffer<float> a6, ReadBuffer<float> a7, ReadBuffer<float> a8, ReadBuffer<float> a9, ReadBuffer<float> a10, ReadBuffer<float> a11, ReadBuffer<float> a12, ReadBuffer<float> a13, ReadBuffer<float> a14, ReadBuffer<float> a15) {
 	a0[e.index] = a15[e.index];
 }
@@ -286,7 +286,7 @@ int main() { return 0; }
     ),
     "D20a": (
         """float h(float x);
-@gpu compute
+@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	a[e.index] = ¦h(1.0);
 }
@@ -299,7 +299,7 @@ int main() { return 0; }
 	public float v;
 	public float get() { return self.v; }
 }
-@gpu compute
+@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	a[e.index] = ¦Box.get();
 }
@@ -311,7 +311,7 @@ int main() { return 0; }
         """float h(string s) {
 	return 1.0;
 }
-@gpu compute
+@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	a[e.index] = ¦h(1.0);
 }
@@ -320,7 +320,7 @@ int main() { return 0; }
         "@gpu function 'k': call to 'h' cannot be compiled for the GPU because its signature uses the non-GPU type 'string'",
     ),
     "D21": (
-        """@gpu compute
+        """@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<Float3> a) {
 	a[e.index] = ¦a[e.index] * 2;
 }
@@ -330,7 +330,7 @@ int main() { return 0; }
     ),
     "D22": (
         """struct V { @position Float4 p; int ¦id; }
-@gpu vertex
+@gpu(vertex)
 V k(VertexContext c) {
 	V v;
 	v.p = Float4(0.0);
@@ -344,7 +344,7 @@ int main() { return 0; }
     "D24": (
         """struct In { Matrix4x4 m; }
 struct V { @position Float4 p; }
-@gpu vertex
+@gpu(vertex)
 V k(¦@vertex_input In i) {
 	V v;
 	v.p = i.m[0];
@@ -356,7 +356,7 @@ int main() { return 0; }
     ),
     "D30": (
         """struct V { @position Float4 p; }
-@gpu pixel
+@gpu(pixel)
 Float4 k(V v) {
 	¦workgroupBarrier();
 	return v.p;
@@ -366,7 +366,7 @@ int main() { return 0; }
         "@gpu function 'k': workgroupBarrier and SharedMemory are only available in a compute entry",
     ),
     "D31": (
-        """@gpu compute
+        """@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	¦discardPixel();
 	a[e.index] = 1.0;
@@ -379,7 +379,7 @@ int main() { return 0; }
         """void stop() {
 	discardPixel();
 }
-@gpu compute
+@gpu(compute)
 ¦void k(ElementIndex e, ReadWriteBuffer<float> a) {
 	stop();
 	a[e.index] = 1.0;
@@ -389,7 +389,7 @@ int main() { return 0; }
         "@gpu function 'k': discardPixel is only available in a pixel stage",
     ),
     "D32": (
-        """@gpu compute
+        """@gpu(compute)
 void k(ElementIndex e, ReadWriteBuffer<Atomic<int>> a) {
 	¦a[e.index].compareExchangeStrong(1, 2);
 }
@@ -403,11 +403,11 @@ BINDINGS = (Path(__file__).resolve().parents[2] / "fixtures/gpu/typed_calls/Bind
 SHADERS = """
 struct V { @position Float4 clip; Float4 color; }
 struct W { @position Float4 clip; Float2 uv; }
-@gpu compute void k(ElementIndex e, float s, ReadBuffer<float> a, ReadWriteBuffer<float> b) { b[e.index] = a[e.index] * s; }
-@gpu vertex V vs(VertexContext c, float s) { V v; v.clip = Float4(s); v.color = Float4(1.0f); return v; }
-@gpu vertex W ws(VertexContext c) { W w; w.clip = Float4(0.0f); w.uv = Float2(0.0f); return w; }
-@gpu pixel Float4 ps(V v, int s) { return v.color; }
-@gpu pixel Float4 qs(V v, Float4 tint) { return v.color * tint; }
+@gpu(compute) void k(ElementIndex e, float s, ReadBuffer<float> a, ReadWriteBuffer<float> b) { b[e.index] = a[e.index] * s; }
+@gpu(vertex) V vs(VertexContext c, float s) { V v; v.clip = Float4(s); v.color = Float4(1.0f); return v; }
+@gpu(vertex) W ws(VertexContext c) { W w; w.clip = Float4(0.0f); w.uv = Float2(0.0f); return w; }
+@gpu(pixel) Float4 ps(V v, int s) { return v.color; }
+@gpu(pixel) Float4 qs(V v, Float4 tint) { return v.color * tint; }
 """
 CASES["D23-CREATE"] = (
     BINDINGS + SHADERS + "int main() { var q = ¦GPURenderPipeline.create(ws, qs); return 0; }",
@@ -417,7 +417,7 @@ CASES["D25"] = (
     BINDINGS
     + SHADERS
     + "int main() { var b = GPUCommandBatch(); var x = new GPUBuffer<float>(1); b.dispatch(¦vs, 1, 1.0f, x, x); return 0; }",
-    "the kernel of a typed GPU call must be the name of a '@gpu compute' function",
+    "the kernel of a typed GPU call must be the name of a '@gpu(compute)' function",
 )
 CASES["D26"] = (
     BINDINGS

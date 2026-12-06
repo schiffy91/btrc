@@ -11,7 +11,7 @@ struct Varyings {
 	@flat int tag;
 }
 
-@gpu vertex Varyings place(VertexContext vertex, float depth) {
+@gpu(vertex) Varyings place(VertexContext vertex, float depth) {
 	Varyings out;
 	Float2 xy = vertex.vertexIndex == 0 ? Float2(-1.0f, -1.0f) : vertex.vertexIndex == 1 ? Float2(3.0f, -1.0f) : Float2(-1.0f, 3.0f);
 	out.clip = Float4(xy, depth, 1.0f);
@@ -24,7 +24,7 @@ struct Colors {
 	Float4 second;
 }
 
-@gpu pixel Colors shade(Varyings input, float intensity) {
+@gpu(pixel) Colors shade(Varyings input, float intensity) {
 	Colors colors;
 	colors.first = Float4(intensity, 0.0f, 0.0f, 1.0f);
 	colors.second = Float4(0.0f, 0.0f, intensity, 1.0f);

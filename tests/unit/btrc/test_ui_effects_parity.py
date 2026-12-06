@@ -63,7 +63,7 @@ def _selfhost(compiler: Path, source: Path, output: Path) -> subprocess.Complete
             "'@ui(blocking)' is not allowed on interface method signatures; write '@ui'",
         ),
         (
-            "@gpu compute @ui void f() {}\nint main() { return 0; }\n",
+            "@gpu(compute) @ui void f() {}\nint main() { return 0; }\n",
             "@gpu cannot be combined with @ui or @blocking",
         ),
         (

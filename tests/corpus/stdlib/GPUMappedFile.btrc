@@ -13,7 +13,7 @@ import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUDevice;
 import Library.System.FileSystem;
 
-@gpu compute void doubleMapped(ElementIndex element, ReadBuffer<float> source, ReadWriteBuffer<float> result) { result[element.index] = source[element.index] * 2.0f; }
+@gpu(compute) void doubleMapped(ElementIndex element, ReadBuffer<float> source, ReadWriteBuffer<float> result) { result[element.index] = source[element.index] * 2.0f; }
 
 const int COUNT = 20480;
 

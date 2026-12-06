@@ -1063,7 +1063,7 @@ class GpuAnalyzer:
         if stage.workgroup:
             extents = [self.constant_integer(extent) for extent in stage.workgroup]
             if any(extent is None or extent <= 0 for extent in extents):
-                self.error("'@gpu compute' workgroup must have one to three positive integer constants", stage)
+                self.error("'@gpu(compute)' workgroup must have one to three positive integer constants", stage)
                 entry.valid = False
                 return
             extents += [1] * (3 - len(extents))
@@ -1071,7 +1071,7 @@ class GpuAnalyzer:
         elif not row.workgroup:
             self.entry_error(
                 entry.name,
-                "a WorkgroupPosition kernel must state its size: '@gpu compute(workgroup = [x, y, z])'",
+                "a WorkgroupPosition kernel must state its size: '@gpu(compute, workgroup = [x, y, z])'",
                 declaration,
             )
             entry.valid = False
@@ -1176,7 +1176,7 @@ class GpuAnalyzer:
         if len(entry.params) < 2:
             self.entry_error(
                 entry.name,
-                "a '@gpu stage' entry requires a PixelCoordinate or ElementIndex first parameter and a value second parameter",
+                "a '@gpu(stage)' entry requires a PixelCoordinate or ElementIndex first parameter and a value second parameter",
                 declaration,
             )
             entry.valid = False
@@ -1186,7 +1186,7 @@ class GpuAnalyzer:
         if first.role != "context" or first.resource not in ("PixelCoordinate", "ElementIndex") or len(contexts) != 1:
             self.entry_error(
                 entry.name,
-                "the first parameter of a '@gpu stage' entry must be PixelCoordinate or ElementIndex",
+                "the first parameter of a '@gpu(stage)' entry must be PixelCoordinate or ElementIndex",
                 declaration,
             )
             entry.valid = False
@@ -1194,7 +1194,7 @@ class GpuAnalyzer:
         if any(parameter.role in ("input", "shared") for parameter in entry.params):
             self.entry_error(
                 entry.name,
-                "'@vertex_input' and 'SharedMemory' are not allowed in a '@gpu stage' entry",
+                "'@vertex_input' and 'SharedMemory' are not allowed in a '@gpu(stage)' entry",
                 declaration,
             )
             entry.valid = False
@@ -1203,7 +1203,7 @@ class GpuAnalyzer:
         if second.role != "uniform" or second.type is None:
             self.entry_error(
                 entry.name,
-                "the second parameter of a '@gpu stage' entry must be its input value (Float4 for PixelCoordinate, or a GPU value type for ElementIndex)",
+                "the second parameter of a '@gpu(stage)' entry must be its input value (Float4 for PixelCoordinate, or a GPU value type for ElementIndex)",
                 declaration,
             )
             entry.valid = False
@@ -1215,7 +1215,7 @@ class GpuAnalyzer:
         if first.resource == "PixelCoordinate" and second.type != float4:
             self.entry_error(
                 entry.name,
-                f"a PixelCoordinate '@gpu stage' second parameter must be 'Float4', got '{second.type_text}'",
+                f"a PixelCoordinate '@gpu(stage)' second parameter must be 'Float4', got '{second.type_text}'",
                 declaration,
             )
             entry.valid = False
@@ -1230,7 +1230,7 @@ class GpuAnalyzer:
         if output is None or output != second.type:
             self.entry_error(
                 entry.name,
-                f"a '@gpu stage' entry must return the same type as its second parameter ('{second.type_text}')",
+                f"a '@gpu(stage)' entry must return the same type as its second parameter ('{second.type_text}')",
                 declaration,
             )
             entry.valid = False
@@ -3057,7 +3057,7 @@ class GpuTypedCalls:
         names = GpuCallTypes.refinement_names(type_expr)
         if names is None or self._declared_stage(names[0]) != "vertex" or self._declared_stage(names[1]) != "pixel":
             self.gpu.error(
-                f"'{self.types.format_source_type(type_expr)}' must name a '@gpu vertex' function and a '@gpu pixel' "
+                f"'{self.types.format_source_type(type_expr)}' must name a '@gpu(vertex)' function and a '@gpu(pixel)' "
                 "function",
                 type_expr,
             )
@@ -3086,7 +3086,7 @@ class GpuTypedCalls:
             if entry is None or entry.stage != pending.form:
                 noun = "kernel" if pending.form == "compute" else "stage"
                 self.gpu.error(
-                    f"the {noun} of a typed GPU call must be the name of a '@gpu {pending.form}' function",
+                    f"the {noun} of a typed GPU call must be the name of a '@gpu({pending.form})' function",
                     pending.shader if pending.shader is not None else pending.call,
                 )
                 return None

@@ -4,7 +4,7 @@ import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUBuffer;
 import Library.Testing.Expect;
 
-@gpu compute void run(ElementIndex element, ReadWriteBuffer<int> out) {
+@gpu(compute) void run(ElementIndex element, ReadWriteBuffer<int> out) {
 	int total = 0;
 	for (int j = 0; j < element.index; j++) {
 		switch (j % 3) {

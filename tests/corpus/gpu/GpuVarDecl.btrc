@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void scaleAndOffset(ElementIndex element, ReadBuffer<float> a, float scale, float offset, ReadWriteBuffer<float> result) {
+@gpu(compute) void scaleAndOffset(ElementIndex element, ReadBuffer<float> a, float scale, float offset, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	float val = a[i];
 	float scaled = val * scale;

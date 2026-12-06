@@ -1,30 +1,30 @@
 import Library.Testing.Expect;
 
-@gpu compute void kernel1(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+@gpu(compute) void kernel1(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] + 1.0;
 	return;
 }
 
-@gpu compute void kernel2(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+@gpu(compute) void kernel2(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] - 1.0;
 	return;
 }
 
-@gpu compute void kernel3(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+@gpu(compute) void kernel3(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] * 2.0;
 	return;
 }
 
-@gpu compute void kernel4(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+@gpu(compute) void kernel4(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] / 2.0;
 	return;
 }
 
-@gpu compute void kernel5(ElementIndex element, ReadWriteBuffer<float> a) {
+@gpu(compute) void kernel5(ElementIndex element, ReadWriteBuffer<float> a) {
 	int i = element.index;
 	a[i] = a[i] * a[i];
 }

@@ -25,48 +25,51 @@ from src.compiler.python.syntax.ast.generated import (
     VarDeclStmt,
 )
 
-GPU_STAGE_REQUIRED = "'@gpu' requires a stage: write '@gpu compute', '@gpu vertex' or '@gpu pixel'"
-GPU_WORKGROUP_EXTENTS = "'@gpu compute' workgroup must have one to three positive integer constants"
+GPU_STAGE_REQUIRED = "'@gpu' requires a stage: write '@gpu(compute)', '@gpu(vertex)', '@gpu(pixel)' or '@gpu(stage)'"
+GPU_WORKGROUP_COMPUTE_ONLY = "only '@gpu(compute)' accepts a 'workgroup' clause"
+GPU_WORKGROUP_CLAUSE = "Expected 'workgroup = [...]' in '@gpu(compute, ...)'"
+GPU_WORKGROUP_EXTENTS = "'@gpu(compute)' workgroup must have one to three positive integer constants"
 POSITION_PLACEMENT = "'@position' is only allowed on a struct field"
 FLAT_PLACEMENT = "'@flat' is only allowed on a struct field"
-VERTEX_INPUT_PLACEMENT = "'@vertex_input' is only allowed on a parameter of a '@gpu vertex' function"
+VERTEX_INPUT_PLACEMENT = "'@vertex_input' is only allowed on a parameter of a '@gpu(vertex)' function"
 
 # One program per production of section 2.1; every one parses.
 PROGRAMS = {
-    "specialization": "@gpu compute void selectMode(ElementIndex e, @specialize int mode) {}",
+    "specialization": "@gpu(compute) void selectMode(ElementIndex e, @specialize int mode) {}",
     "stages": (
-        "@gpu compute\n"
+        "@gpu(compute)\n"
         "void fill(ElementIndex element, ReadWriteBuffer<float> values) {}\n"
-        "@gpu vertex\n"
+        "@gpu(vertex)\n"
         "Corner place(VertexContext context) { Corner corner; return corner; }\n"
-        "@gpu pixel Float4 shade(Corner corner) { return corner.position; }\n"
-        "@gpu compute keep Corner kept(ElementIndex element) { return null; }\n"
-        "@gpu compute void declared(ElementIndex element);\n"
+        "@gpu(pixel) Float4 shade(Corner corner) { return corner.position; }\n"
+        "@gpu(stage) Float4 tint(PixelCoordinate pixel, Float4 color) { return color; }\n"
+        "@gpu(compute) keep Corner kept(ElementIndex element) { return null; }\n"
+        "@gpu(compute) void declared(ElementIndex element);\n"
     ),
     "workgroup": (
-        "@gpu compute(workgroup = [8])\n"
+        "@gpu(compute, workgroup = [8])\n"
         "void one(WorkgroupPosition at) {}\n"
-        "@gpu compute(workgroup = [8, 4]) void two(WorkgroupPosition at) {}\n"
-        "@gpu compute(workgroup = [2 * 4, SIZE, 0x10]) void three(WorkgroupPosition at) {}\n"
+        "@gpu(compute, workgroup = [8, 4]) void two(WorkgroupPosition at) {}\n"
+        "@gpu(compute, workgroup = [2 * 4, SIZE, 0x10]) void three(WorkgroupPosition at) {}\n"
     ),
     "compute-before-tuple-type": (
-        "@gpu compute (int, int) pair() { return (1, 2); }\n"
-        "@gpu compute(workgroup = [4]) (int, int) sized() { return (1, 2); }\n"
+        "@gpu(compute) (int, int) pair() { return (1, 2); }\n"
+        "@gpu(compute, workgroup = [4]) (int, int) sized() { return (1, 2); }\n"
     ),
     "methods": (
         "abstract class Kernels {\n"
-        "\tstatic @gpu compute void fill(ElementIndex element) {}\n"
-        "\tstatic @gpu compute(workgroup = [4, 4]) keep Kernels tile(WorkgroupPosition at) { return null; }\n"
-        "\tpublic abstract override @gpu vertex keep Corner place(@vertex_input Corner corner);\n"
-        "\tpublic @gpu pixel Float4 shade(Corner corner) { return corner.position; }\n"
+        "\tstatic @gpu(compute) void fill(ElementIndex element) {}\n"
+        "\tstatic @gpu(compute, workgroup = [4, 4]) keep Kernels tile(WorkgroupPosition at) { return null; }\n"
+        "\tpublic abstract override @gpu(vertex) keep Corner place(@vertex_input Corner corner);\n"
+        "\tpublic @gpu(pixel) Float4 shade(Corner corner) { return corner.position; }\n"
         "\tpublic int plain() { return 0; }\n"
         "}\n"
     ),
     "vertex-inputs": (
-        "@gpu vertex\n"
+        "@gpu(vertex)\n"
         "Corner place(VertexContext context, @vertex_input Corner vertex,\n"
         "\t@vertex_input(instance) keep Corner each, Float4 tint = origin) { return vertex; }\n"
-        "@gpu vertex Corner declared(@vertex_input Corner vertex);\n"
+        "@gpu(vertex) Corner declared(@vertex_input Corner vertex);\n"
     ),
     "field-annotations": (
         "struct Corner {\n"
@@ -107,9 +110,9 @@ PROGRAMS = {
         "\treturn compute(workgroup, instance);\n"
         "}\n"
         "struct pixel { int compute; int vertex; int workgroup; int instance; };\n"
-        "@gpu compute compute compute(compute compute) {}\n"
-        "@gpu vertex vertex instance(@vertex_input(instance) vertex workgroup) { return workgroup; }\n"
-        "@gpu pixel pixel pixel(pixel vertex) { return vertex; }\n"
+        "@gpu(compute) compute compute(compute compute) {}\n"
+        "@gpu(vertex) vertex instance(@vertex_input(instance) vertex workgroup) { return workgroup; }\n"
+        "@gpu(pixel) pixel pixel(pixel vertex) { return vertex; }\n"
     ),
 }
 
@@ -123,15 +126,51 @@ REFUSALS = (
         8,
     ),
     ("D01-bare", "@gpu void kernel(float[] a) {}", GPU_STAGE_REQUIRED, 1, 1),
-    ("D01-unknown-word", "int before;\n  @gpu fragment Float4 shade() {}", GPU_STAGE_REQUIRED, 2, 3),
-    ("D01-capitalized", "@gpu Compute void kernel() {}", GPU_STAGE_REQUIRED, 1, 1),
+    ("D01-empty-parens", "@gpu() void kernel() {}", GPU_STAGE_REQUIRED, 1, 1),
+    ("D01-unknown-word", "int before;\n  @gpu(fragment) Float4 shade() {}", GPU_STAGE_REQUIRED, 2, 3),
+    ("D01-capitalized", "@gpu(Compute) void kernel() {}", GPU_STAGE_REQUIRED, 1, 1),
     ("D01-end-of-file", "@gpu", GPU_STAGE_REQUIRED, 1, 1),
     ("D01-method", "class Kernels {\n\tstatic @gpu void fill() {}\n}", GPU_STAGE_REQUIRED, 2, 9),
-    ("D02-no-extent", "@gpu compute(workgroup = []) void kernel() {}", GPU_WORKGROUP_EXTENTS, 1, 1),
-    ("D02-four-extents", "\n @gpu compute(workgroup = [1, 2, 3, 4])\nvoid kernel() {}", GPU_WORKGROUP_EXTENTS, 2, 2),
+    (
+        "D01-legacy-pixel",
+        "@gpu pixel Float4 shade() {}",
+        "'@gpu' requires parentheses around its stage: write '@gpu(pixel)'",
+        1,
+        1,
+    ),
+    (
+        "D01-legacy-vertex",
+        "@gpu vertex Corner place() {}",
+        "'@gpu' requires parentheses around its stage: write '@gpu(vertex)'",
+        1,
+        1,
+    ),
+    (
+        "D01-legacy-stage",
+        "@gpu stage Float4 filter() {}",
+        "'@gpu' requires parentheses around its stage: write '@gpu(stage)'",
+        1,
+        1,
+    ),
+    (
+        "D01-legacy-compute",
+        "@gpu compute void kernel() {}",
+        "'@gpu' requires parentheses around its stage: write '@gpu(compute)'",
+        1,
+        1,
+    ),
+    (
+        "D01-legacy-workgroup",
+        "@gpu compute(workgroup = [8, 8, 1]) void kernel() {}",
+        "'@gpu' requires parentheses around its stage: write '@gpu(compute, workgroup = [...])'",
+        1,
+        1,
+    ),
+    ("D02-no-extent", "@gpu(compute, workgroup = []) void kernel() {}", GPU_WORKGROUP_EXTENTS, 1, 1),
+    ("D02-four-extents", "\n @gpu(compute, workgroup = [1, 2, 3, 4])\nvoid kernel() {}", GPU_WORKGROUP_EXTENTS, 2, 2),
     (
         "D02-method",
-        "class Kernels { static @gpu compute(workgroup = [1, 2, 3, 4]) void fill() {} }",
+        "class Kernels { static @gpu(compute, workgroup = [1, 2, 3, 4]) void fill() {} }",
         GPU_WORKGROUP_EXTENTS,
         1,
         24,
@@ -152,21 +191,21 @@ REFUSALS = (
     ("D04-plain-function", "void place(@vertex_input Corner vertex) {}", VERTEX_INPUT_PLACEMENT, 1, 12),
     (
         "D04-pixel-stage",
-        "@gpu pixel\nFloat4 shade(Corner corner, @vertex_input Corner vertex) { return corner.position; }",
+        "@gpu(pixel)\nFloat4 shade(Corner corner, @vertex_input Corner vertex) { return corner.position; }",
         VERTEX_INPUT_PLACEMENT,
         2,
         29,
     ),
     (
         "D04-compute-stage",
-        "@gpu compute void fill(ElementIndex element, @vertex_input(instance) Corner each) {}",
+        "@gpu(compute) void fill(ElementIndex element, @vertex_input(instance) Corner each) {}",
         VERTEX_INPUT_PLACEMENT,
         1,
-        46,
+        47,
     ),
     ("D04-method", "class Box { public void place(@vertex_input Corner vertex) {} }", VERTEX_INPUT_PLACEMENT, 1, 31),
     ("D04-constructor", "class Box { public Box(@vertex_input Corner vertex) {} }", VERTEX_INPUT_PLACEMENT, 1, 24),
-    ("D04-unnamed-parameter", "@gpu vertex Corner place(@vertex_input Corner);", VERTEX_INPUT_PLACEMENT, 1, 26),
+    ("D04-unnamed-parameter", "@gpu(vertex) Corner place(@vertex_input Corner);", VERTEX_INPUT_PLACEMENT, 1, 27),
     (
         "D04-interface-method",
         "interface Placer { void place(@vertex_input Corner vertex); }",
@@ -198,49 +237,54 @@ REFUSALS = (
     ),
     (
         "D04-lambda-in-vertex-default",
-        "@gpu vertex Corner place(Corner corner = ((@vertex_input Corner vertex) => 1)) { return corner; }",
+        "@gpu(vertex) Corner place(Corner corner = ((@vertex_input Corner vertex) => 1)) { return corner; }",
         VERTEX_INPUT_PLACEMENT,
         1,
-        44,
+        45,
     ),
 )
 
 # (id, source, message, line, col): neighbouring refusals the new syntax reaches.
 RELATED_REFUSALS = (
-    ("stage-then-position", "@gpu compute @position void f() {}", "Unexpected token '@position' at top level", 1, 14),
+    ("stage-then-position", "@gpu(compute) @position void f() {}", "Unexpected token '@position' at top level", 1, 15),
     ("vertex-input-top-level", "@vertex_input int x;", "Unexpected token '@vertex_input' at top level", 1, 1),
-    ("workgroup-without-equals", "@gpu compute(workgroup [8]) void f() {}", "Unexpected token '(' at top level", 1, 13),
-    ("workgroup-unclosed", "@gpu compute(workgroup = [8) void f() {}", "Expected RBRACKET, got RPAREN ')'", 1, 28),
-    ("stage-and-realtime", "@gpu compute @realtime void f() {}", "@gpu and @realtime cannot be combined", 1, 24),
-    ("stage-on-var", "@gpu compute var x = 1;", "@gpu cannot be applied to variables", 1, 14),
-    ("stage-on-variable", "@gpu compute int x;", "@gpu cannot be applied to variables", 1, 19),
+    ("workgroup-on-vertex", "@gpu(vertex, workgroup = [8]) void entry() {}", GPU_WORKGROUP_COMPUTE_ONLY, 1, 1),
+    ("workgroup-on-pixel", "@gpu(pixel, workgroup = [8]) void entry() {}", GPU_WORKGROUP_COMPUTE_ONLY, 1, 1),
+    ("workgroup-on-stage", "@gpu(stage, workgroup = [8]) void entry() {}", GPU_WORKGROUP_COMPUTE_ONLY, 1, 1),
+    ("workgroup-unknown-option", "@gpu(compute, threads = [8]) void f() {}", GPU_WORKGROUP_CLAUSE, 1, 15),
+    ("workgroup-without-equals", "@gpu(compute, workgroup [8]) void f() {}", "Expected EQ, got LBRACKET '['", 1, 25),
+    ("workgroup-unclosed", "@gpu(compute, workgroup = [8) void f() {}", "Expected RBRACKET, got RPAREN ')'", 1, 29),
+    ("stage-unclosed", "@gpu(compute void f() {}", "Expected RPAREN, got VOID 'void'", 1, 14),
+    ("stage-and-realtime", "@gpu(compute) @realtime void f() {}", "@gpu and @realtime cannot be combined", 1, 25),
+    ("stage-on-var", "@gpu(compute) var x = 1;", "@gpu cannot be applied to variables", 1, 15),
+    ("stage-on-variable", "@gpu(compute) int x;", "@gpu cannot be applied to variables", 1, 20),
     (
         "instance-misspelled",
-        "@gpu vertex V f(@vertex_input(vertex) V v) { return v; }",
+        "@gpu(vertex) V f(@vertex_input(vertex) V v) { return v; }",
         "Expected 'instance', got 'vertex'",
         1,
-        31,
+        32,
     ),
     (
         "instance-not-a-word",
-        "@gpu vertex V f(@vertex_input(3) V v) { return v; }",
+        "@gpu(vertex) V f(@vertex_input(3) V v) { return v; }",
         "Expected 'instance', got INT_LIT '3'",
         1,
-        31,
+        32,
     ),
     (
         "instance-keyword",
-        "@gpu vertex V f(@vertex_input(int) V v) { return v; }",
+        "@gpu(vertex) V f(@vertex_input(int) V v) { return v; }",
         "'int' is a reserved word and cannot be used as a name",
         1,
-        31,
+        32,
     ),
     (
         "instance-unclosed",
-        "@gpu vertex V f(@vertex_input(instance V v) { return v; }",
+        "@gpu(vertex) V f(@vertex_input(instance V v) { return v; }",
         "Expected RPAREN, got IDENT 'V'",
         1,
-        40,
+        41,
     ),
     (
         "access-before-field-annotation",
@@ -279,8 +323,8 @@ RELATED_REFUSALS = (
 # the item's own error would say.
 DIRECTIVE_REFUSALS = (
     ("stage-word-missing", "@gpu\n#define X 1\n", "define", 2, 1),
-    ("after-stage", "@gpu compute\n#define X 1\n", "define", 2, 1),
-    ("after-workgroup", "@gpu compute(workgroup = [1, 2, 3, 4])\n#define X\nvoid f() {}", "define", 2, 1),
+    ("after-stage", "@gpu(compute)\n#define X 1\n", "define", 2, 1),
+    ("after-workgroup", "@gpu(compute, workgroup = [1, 2, 3, 4])\n#define X\nvoid f() {}", "define", 2, 1),
     ("after-unclaimed-parameter", "void f(@vertex_input V v)\n#undef X\n", "undef", 2, 1),
 )
 
@@ -307,9 +351,9 @@ def test_every_production_parses(source):
 
 
 class TestGpuStage:
-    @pytest.mark.parametrize("kind", ["compute", "vertex", "pixel"])
+    @pytest.mark.parametrize("kind", ["compute", "vertex", "pixel", "stage"])
     def test_stage_word_names_the_kind(self, kind):
-        f = function(f"  @gpu {kind}\nvoid entry() {{}}")
+        f = function(f"  @gpu({kind})\nvoid entry() {{}}")
         assert f.gpu == GpuStage(kind=kind, workgroup=[])
         # The stage is positioned at '@gpu', the function at its return type.
         assert (f.gpu.line, f.gpu.col) == (1, 3)
@@ -320,43 +364,42 @@ class TestGpuStage:
         assert function("@realtime void steady() {}").gpu is None
 
     def test_prototype_keeps_its_stage(self):
-        f = function("@gpu compute void declared(ElementIndex element);")
+        f = function("@gpu(compute) void declared(ElementIndex element);")
         assert f.body is None
         assert f.gpu == GpuStage(kind="compute")
 
     def test_keep_follows_the_stage(self):
-        f = function("@gpu compute keep Corner kept() { return null; }")
+        f = function("@gpu(compute) keep Corner kept() { return null; }")
         assert f.gpu.kind == "compute" and f.keep_return is True
 
     @pytest.mark.parametrize("extents", [[8], [8, 4], [8, 4, 2]])
     def test_workgroup_holds_one_to_three_extents(self, extents):
         clause = ", ".join(str(extent) for extent in extents)
-        f = function(f"@gpu compute(workgroup = [{clause}]) void entry() {{}}")
+        f = function(f"@gpu(compute, workgroup = [{clause}]) void entry() {{}}")
         assert f.gpu.kind == "compute"
         assert all(isinstance(extent, IntLiteral) for extent in f.gpu.workgroup)
         assert [extent.value for extent in f.gpu.workgroup] == extents
 
     def test_workgroup_extents_are_expressions(self):
-        f = function("@gpu compute(workgroup = [2 * 4, SIZE, 0x10]) void entry() {}")
+        f = function("@gpu(compute, workgroup = [2 * 4, SIZE, 0x10]) void entry() {}")
         product, name, literal = f.gpu.workgroup
         assert isinstance(product, BinaryExpr) and product.op == "*"
         assert isinstance(name, Identifier) and name.name == "SIZE"
         assert isinstance(literal, IntLiteral) and (literal.value, literal.raw) == (16, "0x10")
-        assert (product.line, product.col) == (1, 27)
+        assert (product.line, product.col) == (1, 28)
 
     def test_workgroup_belongs_to_compute_only(self):
-        # After 'vertex' and 'pixel' a parenthesis starts the return type.
-        with pytest.raises(ParseError, match=r"Unexpected token '\(' at top level at 1:12"):
-            parse("@gpu vertex(workgroup = [8]) void entry() {}")
+        with pytest.raises(ParseError, match=r"only '@gpu\(compute\)' accepts a 'workgroup' clause at 1:1"):
+            parse("@gpu(vertex, workgroup = [8]) void entry() {}")
 
     def test_parenthesis_after_compute_may_start_a_tuple_type(self):
-        f = function("@gpu compute (int, int) pair() { return (1, 2); }")
+        f = function("@gpu(compute) (int, int) pair() { return (1, 2); }")
         assert f.gpu == GpuStage(kind="compute", workgroup=[])
         assert f.return_type.base == "Tuple"
         assert [argument.base for argument in f.return_type.generic_args] == ["int", "int"]
 
     def test_workgroup_clause_before_a_tuple_type(self):
-        f = function("@gpu compute(workgroup = [4]) (int, int) sized() { return (1, 2); }")
+        f = function("@gpu(compute, workgroup = [4]) (int, int) sized() { return (1, 2); }")
         assert [extent.value for extent in f.gpu.workgroup] == [4]
         assert f.return_type.base == "Tuple"
 
@@ -396,14 +439,18 @@ class TestVertexInput:
         assert f.params[0].vertex_input == "vertex"
 
     def test_static_vertex_method_claims_its_inputs(self):
-        program = parse("class Shaders { static @gpu vertex V place(@vertex_input(instance) V each) { return each; } }")
+        program = parse(
+            "class Shaders { static @gpu(vertex) V place(@vertex_input(instance) V each) { return each; } }"
+        )
         method = program.declarations[0].members[0]
         assert method.gpu.kind == "vertex"
         assert method.params[0].vertex_input == "instance"
 
     def test_lambda_in_a_vertex_body_does_not_borrow_the_claim(self):
-        with pytest.raises(ParseError, match=VERTEX_INPUT_PLACEMENT):
-            parse("@gpu vertex V place(V v) { var pick = (@vertex_input V w) => 1; return v; }")
+        with pytest.raises(
+            ParseError, match=r"'@vertex_input' is only allowed on a parameter of a '@gpu\(vertex\)' function"
+        ):
+            parse("@gpu(vertex) V place(V v) { var pick = (@vertex_input V w) => 1; return v; }")
 
     def test_plain_lambda_parameters_are_unannotated(self):
         f = function("void place() { var pick = (V v) => 1; }")
@@ -575,7 +622,7 @@ class TestContextualWords:
         assert (pixel.gpu.kind, pixel.return_type.base, pixel.name) == ("pixel", "pixel", "pixel")
 
     def test_call_named_compute_is_not_a_workgroup_clause(self):
-        f = function("@gpu compute(workgroup = [workgroup(8)]) void entry() {}")
+        f = function("@gpu(compute, workgroup = [workgroup(8)]) void entry() {}")
         assert f.gpu.workgroup[0].callee.name == "workgroup"
 
     def test_class_may_be_named_for_a_stage(self):

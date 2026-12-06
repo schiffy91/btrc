@@ -483,7 +483,7 @@ def test_realtime_rejects_backward_goto_but_allows_forward_goto():
     ],
 )
 def test_gpu_rejects_goto_and_labels(body, statement):
-    messages = _messages("@gpu compute void f(ElementIndex e, ReadWriteBuffer<float> a) { " + body + " }")
+    messages = _messages("@gpu(compute) void f(ElementIndex e, ReadWriteBuffer<float> a) { " + body + " }")
     assert len(messages) == (2 if statement == "goto" else 1), messages
     assert messages[0] == f"@gpu function 'f': {statement} is not allowed in GPU code"
 

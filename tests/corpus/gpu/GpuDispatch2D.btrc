@@ -4,7 +4,7 @@ import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUBuffer;
 import Library.Testing.Expect;
 
-@gpu compute void run(PixelCoordinate pixel, ReadWriteBuffer<int> out) { out[pixel.row * pixel.width + pixel.column] = pixel.column * 3 - pixel.row * 7 + pixel.height; }
+@gpu(compute) void run(PixelCoordinate pixel, ReadWriteBuffer<int> out) { out[pixel.row * pixel.width + pixel.column] = pixel.column * 3 - pixel.row * 7 + pixel.height; }
 
 int main() {
 	if (!GPUDevice.isAvailable()) {

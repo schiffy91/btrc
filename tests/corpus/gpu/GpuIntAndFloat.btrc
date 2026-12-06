@@ -1,12 +1,12 @@
 import Library.Testing.Expect;
 
-@gpu compute void floatOp(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+@gpu(compute) void floatOp(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] * 2.0;
 	return;
 }
 
-@gpu compute void intOp(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
+@gpu(compute) void intOp(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	result[element.index] = a[i] + 10;
 	return;

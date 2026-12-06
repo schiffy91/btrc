@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void mathOps(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+@gpu(compute) void mathOps(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	float sum = a[i] + b[i];
 	float diff = a[i] - b[i];

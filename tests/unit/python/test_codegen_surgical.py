@@ -18,7 +18,7 @@ def test_gpu_dispatch_over_runtime_sized_vector():
         "class GPUBuffer<T> { public int len; public GPUBuffer(int len) { self.len = len; }\n"
         "  public BtrcGpuBuffer* driverBuffer() { return null; } }\n"
         "class GPUCommandBatch { public void dispatch(GPUComputeShader kernel, int count, GPUArguments arguments) {} }\n"
-        "@gpu compute\n"
+        "@gpu(compute)\n"
         "void scale(ElementIndex e, ReadWriteBuffer<float> xs, float k) { int i = e.index; xs[i] = xs[i] * k; }\n"
         "int main() {\n"
         "  GPUBuffer<float> v = new GPUBuffer<float>(3);\n"

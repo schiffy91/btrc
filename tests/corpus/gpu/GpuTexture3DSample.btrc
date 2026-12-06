@@ -5,7 +5,7 @@ import Library.GPU.GPUBuffer;
 import Library.GPU.GPUTexture;
 import Library.Testing.Expect;
 
-@gpu compute void run(ElementIndex element, Texture3D volume, ReadWriteBuffer<float> out) {
+@gpu(compute) void run(ElementIndex element, Texture3D volume, ReadWriteBuffer<float> out) {
 	int i = element.index;
 	Float3 uvw = Float3(((float)(i % 2) + 0.5f) / 2.0f, ((float)(i / 2 % 2) + 0.5f) / 2.0f, ((float)(i / 4) + 0.5f) / 3.0f);
 	out[i] = volume.sampleLevel(uvw, 0.0f).x;

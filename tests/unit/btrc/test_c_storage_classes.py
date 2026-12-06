@@ -52,7 +52,7 @@ def test_auto_gpu_buffers_emit_the_same_dispatch(tmp_path, request, frontend):
     source = (
         "class GPUBuffer<T> { public BtrcGpuBuffer* driverBuffer() { return null; } } "
         "class GPUCommandBatch { public void dispatch(GPUComputeShader kernel, int count, GPUArguments arguments) {} } "
-        "@gpu compute void doubled(ElementIndex element, ReadBuffer<int> values, ReadWriteBuffer<int> result) { "
+        "@gpu(compute) void doubled(ElementIndex element, ReadBuffer<int> values, ReadWriteBuffer<int> result) { "
         "int index = element.index; result[index] = values[index] * 2; } "
         "int main() { auto GPUBuffer<int> values = new GPUBuffer<int>(); "
         "auto GPUBuffer<int> result = new GPUBuffer<int>(); "

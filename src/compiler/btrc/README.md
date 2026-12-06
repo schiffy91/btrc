@@ -69,7 +69,7 @@ in `generated/runtime/Catalog.btrc`; handwritten lookup, selection, dependency,
 and reference behavior lives in `ir/runtime/Catalog.btrc` and
 `ir/runtime/References.btrc`. Lowerers and emitters never assemble runtime C.
 
-`@gpu compute`, `@gpu vertex` and `@gpu pixel` entry points follow
+`@gpu(compute)`, `@gpu(vertex)`, `@gpu(pixel)` and `@gpu(stage)` entry points follow
 docs/design/gpu-native.md, as in the Python compiler: `analyzer/GPU.btrc` types
 each entry and the functions it reaches, `ir/gpu/Pipeline.btrc` builds the
 unit's `IRGpuModule`, and `ir/gpu/Catalog.btrc` reads the generated GPU tables.

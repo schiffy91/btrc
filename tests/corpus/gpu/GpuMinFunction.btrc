@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void elementMin(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+@gpu(compute) void elementMin(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	if (a[i] < b[i]) {
 		result[element.index] = a[i];

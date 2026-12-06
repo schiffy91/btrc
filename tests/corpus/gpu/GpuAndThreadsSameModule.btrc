@@ -1,5 +1,5 @@
 import Library.Testing.Expect;
-@gpu compute void doubleInPlace(ElementIndex element, ReadWriteBuffer<float> a) {
+@gpu(compute) void doubleInPlace(ElementIndex element, ReadWriteBuffer<float> a) {
 	int i = element.index;
 	a[i] = a[i] * 2.0;
 }

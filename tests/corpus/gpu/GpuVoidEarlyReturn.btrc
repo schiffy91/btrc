@@ -3,7 +3,7 @@ import Library.Testing.Expect;
 import Library.GPU.GPUBuffer;
 import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUDevice;
-@gpu compute void clampNonNegative(ElementIndex element, ReadWriteBuffer<int> a) {
+@gpu(compute) void clampNonNegative(ElementIndex element, ReadWriteBuffer<int> a) {
 	int i = element.index;
 	if (a[i] < 0) {
 		return;

@@ -1025,7 +1025,7 @@ RECORD_REFUSALS = [
         id="r09-union-two-positional-elements",
     ),
     pytest.param(
-        "union U { int i; float f; };\n@gpu compute void k(ElementIndex e, ReadWriteBuffer<U> u) { }" + MAIN_LINE,
+        "union U { int i; float f; };\n@gpu(compute) void k(ElementIndex e, ReadWriteBuffer<U> u) { }" + MAIN_LINE,
         (
             "struct 'U' crosses the GPU boundary but is a union, is packed, or has an anonymous member, "
             "a bit-field or a flexible array member",

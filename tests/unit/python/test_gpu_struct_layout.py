@@ -27,7 +27,7 @@ SOURCE = (
     "struct ScalarsAndVectors {\n"
     + "".join(f"    {type_name} {name};\n" for type_name, name in FIELDS)
     + "}\nstruct GPURecord { ScalarsAndVectors nested[2]; int tail; }\n"
-    + "@gpu compute void inspect(ElementIndex e, ReadBuffer<GPURecord> records, ReadWriteBuffer<int> output) {"
+    + "@gpu(compute) void inspect(ElementIndex e, ReadBuffer<GPURecord> records, ReadWriteBuffer<int> output) {"
     + " output[e.index] = records[e.index].tail; }\nint main() { return 0; }\n"
 )
 

@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void firstGreater(ElementIndex element, ReadBuffer<float> a, float threshold, ReadWriteBuffer<int> result) {
+@gpu(compute) void firstGreater(ElementIndex element, ReadBuffer<float> a, float threshold, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	int count = 0;
 	int j = 0;

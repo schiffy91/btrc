@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void classify(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<int> result) {
+@gpu(compute) void classify(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	if (a[i] > 0.0) {
 		result[element.index] = 1;

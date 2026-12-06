@@ -108,11 +108,13 @@ from ..syntax.tokens import TYPE_KEYWORDS, Token, TokenKind, TokenVocabulary
 
 # C parameter-list refusals (docs/design/c-compatibility.md, item (a)).
 VOID_PARAMETER_LIST = "A 'void' parameter must be the only one, unnamed and unqualified: write '(void)'"
-GPU_STAGE_REQUIRED = "'@gpu' requires a stage: write '@gpu compute', '@gpu vertex' or '@gpu pixel'"
-GPU_WORKGROUP_EXTENTS = "'@gpu compute' workgroup must have one to three positive integer constants"
+GPU_STAGE_REQUIRED = "'@gpu' requires a stage: write '@gpu(compute)', '@gpu(vertex)', '@gpu(pixel)' or '@gpu(stage)'"
+GPU_WORKGROUP_COMPUTE_ONLY = "only '@gpu(compute)' accepts a 'workgroup' clause"
+GPU_WORKGROUP_CLAUSE = "Expected 'workgroup = [...]' in '@gpu(compute, ...)'"
+GPU_WORKGROUP_EXTENTS = "'@gpu(compute)' workgroup must have one to three positive integer constants"
 FIELD_ANNOTATION_PLACEMENT = "'{}' is only allowed on a struct field"
 SPECIALIZE_PLACEMENT = "'@specialize' is only allowed on a scalar or enum parameter of a GPU entry point"
-VERTEX_INPUT_PLACEMENT = "'@vertex_input' is only allowed on a parameter of a '@gpu vertex' function"
+VERTEX_INPUT_PLACEMENT = "'@vertex_input' is only allowed on a parameter of a '@gpu(vertex)' function"
 UI_CLAUSE_ERROR = "'@ui' only accepts '(blocking)'"
 UI_INTERFACE_BLOCKING = "'@ui(blocking)' is not allowed on interface method signatures; write '@ui'"
 BLOCKING_CATEGORIES = frozenset({"blocking_io", "gpu_wait", "thread_wait", "heavy_compute", "process_spawn"})
@@ -195,7 +197,7 @@ class Parser:
         self._groups_with_comma: set[int] = set()
         self._stop_at_gt: bool = False
         self._doc_targets: dict[int, tuple[int, int]] = {}
-        # Parameters annotated '@vertex_input' that no '@gpu vertex'
+        # Parameters annotated '@vertex_input' that no '@gpu(vertex)'
         # declaration has claimed yet.
         self._annotated_gpu_params: list[Param] = []
 
@@ -1203,26 +1205,43 @@ class Parser:
         return names, value_params
 
     def _parse_gpu_stage(self) -> GpuStage | None:
-        """``@gpu compute``, ``@gpu vertex`` or ``@gpu pixel``, when one starts here."""
+        """``@gpu(compute)``, ``@gpu(vertex)``, ``@gpu(pixel)`` or ``@gpu(stage)``, when one starts here."""
         at = self._match(TokenKind.AT_GPU)
         if not at:
             return None
+        if not self._match(TokenKind.LPAREN):
+            word = self._peek()
+            if word.type == TokenKind.IDENT and word.value in ("compute", "vertex", "pixel", "stage"):
+                if (
+                    word.value == "compute"
+                    and self._peek(1).type == TokenKind.LPAREN
+                    and self._peek(2).type == TokenKind.IDENT
+                    and self._peek(2).value == "workgroup"
+                ):
+                    raise ParseError(
+                        "'@gpu' requires parentheses around its stage: write '@gpu(compute, workgroup = [...])'",
+                        at.line,
+                        at.col,
+                    )
+                raise ParseError(
+                    f"'@gpu' requires parentheses around its stage: write '@gpu({word.value})'",
+                    at.line,
+                    at.col,
+                )
+            raise ParseError(GPU_STAGE_REQUIRED, at.line, at.col)
         word = self._peek()
         if word.type != TokenKind.IDENT or word.value not in ("compute", "vertex", "pixel", "stage"):
             raise ParseError(GPU_STAGE_REQUIRED, at.line, at.col)
         self._advance()
         workgroup = []
-        opens_workgroup = (
-            word.value == "compute"
-            and self._check(TokenKind.LPAREN)
-            and self._peek(1).type == TokenKind.IDENT
-            and self._peek(1).value == "workgroup"
-            and self._peek(2).type == TokenKind.EQ
-        )
-        if opens_workgroup:
+        if self._match(TokenKind.COMMA):
+            if word.value != "compute":
+                raise ParseError(GPU_WORKGROUP_COMPUTE_ONLY, at.line, at.col)
+            clause = self._peek()
+            if clause.type != TokenKind.IDENT or clause.value != "workgroup":
+                raise ParseError(GPU_WORKGROUP_CLAUSE, clause.line, clause.col)
             self._advance()
-            self._advance()
-            self._advance()
+            self._expect(TokenKind.EQ)
             self._expect(TokenKind.LBRACKET)
             if not self._check(TokenKind.RBRACKET):
                 workgroup.append(self._parse_expr())
@@ -1232,6 +1251,8 @@ class Parser:
             self._expect(TokenKind.RPAREN)
             if not 1 <= len(workgroup) <= 3:
                 raise ParseError(GPU_WORKGROUP_EXTENTS, at.line, at.col)
+            return GpuStage(kind=word.value, workgroup=workgroup, line=at.line, col=at.col)
+        self._expect(TokenKind.RPAREN)
         return GpuStage(kind=word.value, workgroup=workgroup, line=at.line, col=at.col)
 
     def _refuse_field_annotation(self) -> None:

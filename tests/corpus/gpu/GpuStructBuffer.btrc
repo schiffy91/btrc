@@ -10,7 +10,7 @@ struct Particle {
 	int tag;
 }
 
-@gpu compute void move(ElementIndex element, ReadWriteBuffer<Particle> particles) {
+@gpu(compute) void move(ElementIndex element, ReadWriteBuffer<Particle> particles) {
 	Particle particle = particles[element.index];
 	particle.location += Float2((float)particle.weight, 2.0f);
 	particle.tag += 1;

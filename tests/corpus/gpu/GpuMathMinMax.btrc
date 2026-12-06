@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void clampMinMax(ElementIndex element, ReadBuffer<float> a, float lo, float hi, ReadWriteBuffer<float> result) {
+@gpu(compute) void clampMinMax(ElementIndex element, ReadBuffer<float> a, float lo, float hi, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	float val = max(a[i], lo);
 	result[element.index] = min(val, hi);

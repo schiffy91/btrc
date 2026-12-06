@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void copyArray(ElementIndex element, ReadWriteBuffer<float> dst, ReadBuffer<float> src) {
+@gpu(compute) void copyArray(ElementIndex element, ReadWriteBuffer<float> dst, ReadBuffer<float> src) {
 	int i = element.index;
 	dst[i] = src[i];
 }

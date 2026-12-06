@@ -66,10 +66,11 @@ def test_canonical_ast_carries_every_new_field(selfhost_drivers: dict[str, Path]
     program = tmp_path / "GpuGrammar.btrc"
     program.write_text(
         "struct Corner { @position Float4 position; @flat int index; }\n"
-        "@gpu compute(workgroup = [8, 4])\n"
+        "@gpu(compute, workgroup = [8, 4])\n"
         "void fill(WorkgroupPosition at, SharedMemory<float, 0x40> scratch) {}\n"
-        "@gpu vertex Corner place(@vertex_input Corner vertex, @vertex_input(instance) Corner each) { return vertex; }\n"
-        "@gpu pixel Float4 shade(Corner corner) { return corner.position; }\n"
+        "@gpu(vertex) Corner place(@vertex_input Corner vertex, @vertex_input(instance) Corner each) { return vertex; }\n"
+        "@gpu(pixel) Float4 shade(Corner corner) { return corner.position; }\n"
+        "@gpu(stage) Float4 tint(PixelCoordinate pixel, Float4 color) { return color; }\n"
         "void plain() {}\n"
     )
 
@@ -77,12 +78,12 @@ def test_canonical_ast_carries_every_new_field(selfhost_drivers: dict[str, Path]
 
     assert parsed.returncode == 0, parsed.stderr
     dump = parsed.stdout
-    for kind in ("compute", "vertex", "pixel"):
+    for kind in ("compute", "vertex", "pixel", "stage"):
         assert dump.count(f'(GpuStage\n        kind="{kind}"') == 1
     assert dump.count("gpu=nil") == 1
     assert dump.count("is_position=true") == 1 and dump.count("is_flat=true") == 1
     assert dump.count('vertex_input="vertex"') == 1 and dump.count('vertex_input="instance"') == 1
-    assert dump.count('vertex_input=""') == 3
+    assert dump.count('vertex_input=""') == 5
     assert 'base="64"' in dump and "0x40" not in dump
 
 

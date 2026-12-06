@@ -15,7 +15,7 @@ because they are the declarations the slices compile against:
 ## 1. Shape of the system
 
 ```text
-@gpu compute / @gpu vertex / @gpu pixel functions, value structs, pure helpers
+@gpu(compute) / @gpu(vertex) / @gpu(pixel) functions, value structs, pure helpers
         |  Stage 3: GpuAnalyzer (legality over the call graph, GpuStructLayout)
         |  Stage 4: GpuLowerer -> IRGpuModule (one per translation unit)
         |  Stage 5: IROptimizer drops entries no typed call or pipeline names
@@ -61,18 +61,17 @@ plan's locked contract.
 New and changed productions:
 
 ```ebnf
-  gpu_annotation = "@gpu" gpu_stage ;
+  gpu_annotation = "@gpu" "(" gpu_stage ")" ;
 
-  gpu_stage   = "compute" [ "(" "workgroup" "=" "[" expr { "," expr } "]" ")" ]
+  gpu_stage   = "compute" [ "," "workgroup" "=" "[" expr { "," expr } "]" ]
               | "vertex"
               | "pixel"
-                (* compute, vertex, pixel, workgroup and instance are
+              | "stage"
+                (* compute, vertex, pixel, stage, workgroup and instance are
                    contextual words: IDENT tokens with these spellings, read
-                   as stage words only here. They are not keywords. After
-                   "compute", "(" opens the workgroup clause only when the
-                   next two tokens are IDENT "workgroup" and "="; otherwise
-                   it starts the return type. One to three extents, each an
-                   integer constant expression. *) ;
+                   as stage words only here. They are not keywords.
+                   "workgroup" is only allowed for the "compute" stage, with
+                   one to three extents, each an integer constant expression. *) ;
 
   member_body = [ "abstract" ] [ "override" ] [ gpu_annotation ] [ "@realtime" ]
                 [ "keep" ] method_or_field_or_property ;
@@ -113,7 +112,7 @@ parsing exactly as today.
 
 ```asdl
     -- kind is "compute", "vertex" or "pixel". workgroup holds the one to
-    -- three extents of `@gpu compute(workgroup = [...])`, empty otherwise.
+    -- three extents of `@gpu(compute, workgroup = [...])`, empty otherwise.
     gpu_stage = GpuStage(string kind, expr* workgroup)
                 attributes(int line, int col)
 
@@ -415,9 +414,9 @@ GPU call (2.10).
 
 | Stage | Parameters, in order | Return type |
 | --- | --- | --- |
-| `@gpu compute` | one compute context type; then any mix of uniform, buffer, texture, sampler and `SharedMemory` parameters | `void` |
-| `@gpu vertex` | optional `VertexContext`; then zero or more `@vertex_input` struct parameters; then uniform, `ReadBuffer`, texture and sampler parameters | a struct with exactly one `@position Float4` field: the **interface struct** |
-| `@gpu pixel` | the interface struct; then uniform, `ReadBuffer`, texture and sampler parameters | `Float4`, or a struct of one to eight `Float4`, `Int4` or `UInt4` fields (one color target each, in order) |
+| `@gpu(compute)` | one compute context type; then any mix of uniform, buffer, texture, sampler and `SharedMemory` parameters | `void` |
+| `@gpu(vertex)` | optional `VertexContext`; then zero or more `@vertex_input` struct parameters; then uniform, `ReadBuffer`, texture and sampler parameters | a struct with exactly one `@position Float4` field: the **interface struct** |
+| `@gpu(pixel)` | the interface struct; then uniform, `ReadBuffer`, texture and sampler parameters | `Float4`, or a struct of one to eight `Float4`, `Int4` or `UInt4` fields (one color target each, in order) |
 
 **Uniforms.** Every parameter whose type is a GPU scalar, a built-in vector or
 matrix, or a GPU-legal struct is a uniform. It is read-only in the body
@@ -527,9 +526,9 @@ Three built-in types name entry points in expressions:
 
 | Type | A value of it is | C lowering |
 | --- | --- | --- |
-| `GPUComputeShader` | the name of a `@gpu compute` entry | `const BtrcGpuShaderDescriptor*` |
-| `GPUVertexShader` | the name of a `@gpu vertex` entry | `const BtrcGpuShaderDescriptor*` |
-| `GPUPixelShader` | the name of a `@gpu pixel` entry | `const BtrcGpuShaderDescriptor*` |
+| `GPUComputeShader` | the name of a `@gpu(compute)` entry | `const BtrcGpuShaderDescriptor*` |
+| `GPUVertexShader` | the name of a `@gpu(vertex)` entry | `const BtrcGpuShaderDescriptor*` |
+| `GPUPixelShader` | the name of a `@gpu(pixel)` entry | `const BtrcGpuShaderDescriptor*` |
 
 An entry's name is an expression of the matching type and nothing else; it
 converts to no other type. A value of these types can be passed, stored and
@@ -595,8 +594,8 @@ needs judgment about buffer reuse and stays a hand port):
 
 | Old | New |
 | --- | --- |
-| `@gpu void f(float[] a, float s)` | `@gpu compute void f(ElementIndex element, ReadWriteBuffer<float> a, float s)`; an array the body never writes becomes `ReadBuffer<float>` |
-| `@gpu float[] f(float[] a)` with `return expr;` | `@gpu compute void f(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result)`; each `return expr;` becomes `result[element.index] = expr; return;` |
+| `@gpu void f(float[] a, float s)` | `@gpu(compute) void f(ElementIndex element, ReadWriteBuffer<float> a, float s)`; an array the body never writes becomes `ReadBuffer<float>` |
+| `@gpu float[] f(float[] a)` with `return expr;` | `@gpu(compute) void f(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result)`; each `return expr;` becomes `result[element.index] = expr; return;` |
 | `gpu_id()` | `element.index` |
 | `float[] r = f(a);` | create `new GPUBuffer<float>(device, count)` objects, `write` the inputs, `batch.dispatch(f, count, a, result)`, `batch.submitAndWait()`, `result.toArray()` |
 
@@ -611,11 +610,11 @@ compilers print them identically; the parity test of section 9 pins that.
 
 | Id | Text |
 | --- | --- |
-| D01 | `'@gpu' requires a stage: write '@gpu compute', '@gpu vertex' or '@gpu pixel'` |
-| D02 | `'@gpu compute' workgroup must have one to three positive integer constants` |
+| D01 | `'@gpu' requires a stage: write '@gpu(compute)', '@gpu(vertex)', '@gpu(pixel)' or '@gpu(stage)'` |
+| D02 | `'@gpu(compute)' workgroup must have one to three positive integer constants` |
 | D03 | `'@position' is only allowed on a struct field` (and the same sentence for `'@flat'`) |
-| D04 | `'@vertex_input' is only allowed on a parameter of a '@gpu vertex' function` |
-| D05 | `@gpu function 'F': a WorkgroupPosition kernel must state its size: '@gpu compute(workgroup = [x, y, z])'` |
+| D04 | `'@vertex_input' is only allowed on a parameter of a '@gpu(vertex)' function` |
+| D05 | `@gpu function 'F': a WorkgroupPosition kernel must state its size: '@gpu(compute, workgroup = [x, y, z])'` |
 | D06 | `@gpu function 'F': an entry point must be a free function or a static method with a body` |
 | D07 | `@gpu function 'F' cannot be called; dispatch it through GPUCommandBatch or draw it through GPURenderPass` |
 | D08 | `@gpu function 'F': 'H' is recursive, and GPU code cannot recurse` |
@@ -635,7 +634,7 @@ compilers print them identically; the parity test of section 9 pins that.
 | D22 | `struct 'S': varying 'S.f' has an integer type and must be '@flat'` |
 | D23 | `vertex shader 'V' returns 'S1' but pixel shader 'P' takes 'S2'; a pipeline's stages must share one interface struct` |
 | D24 | `@gpu function 'F': '@vertex_input' parameter 'P' must be a struct of float, int, uint and vector fields` |
-| D25 | `the kernel of a typed GPU call must be the name of a '@gpu compute' function` |
+| D25 | `the kernel of a typed GPU call must be the name of a '@gpu(compute)' function` |
 | D26 | `the shaders of this pipeline are not known here; declare it as 'GPURenderPipeline<vertexFunction, pixelFunction>'` |
 | D27 | `parameter 'P' has type 'T1' in vertex shader 'V' and 'T2' in pixel shader 'P2'; a parameter shared by both stages must have one type` |
 | D28 | `'F' expects N GPU arguments (LIST), got M` and `GPU argument K of 'F' ('P') must be 'T1', got 'T2'`, where `LIST` is the parameter names separated by `, ` |
@@ -1662,7 +1661,7 @@ class BlasMatrix {
 
 class Blas {
 	/* c = alpha * op(a) * op(b) + beta * c. Vendor GEMM where the device has
-	 * GPU_FEATURE_BLAS (cuBLAS, MPS), else the tiled @gpu compute kernel. */
+	 * GPU_FEATURE_BLAS (cuBLAS, MPS), else the tiled @gpu(compute) kernel. */
 	class void gemm(GPUCommandBatch batch, BlasType type, BlasMatrix a, BlasMatrix b, BlasMatrix c, float alpha = 1.0f, float beta = 0.0f)
 	/* batchCount multiplications; each operand advances by its batch stride in elements. */
 	class void gemmBatched(GPUCommandBatch batch, BlasType type, int batchCount, BlasMatrix a, long aBatchStride, BlasMatrix b, long bBatchStride, BlasMatrix c, long cBatchStride, float alpha = 1.0f, float beta = 0.0f)
@@ -1752,7 +1751,7 @@ Two behaviour changes apply to every row:
 | `GPUUniformBuffer(device, floatCount)`, `set(index, value)`, `setAll(array)`, `uploadNow()`, `uploadFor(surface)` | removed. Declare a `struct` with named fields, take it as a parameter of the shader, and pass a value at the dispatch or draw | hand |
 | `GPUBindLayout()` and every `add*` method; `GPU_STAGE_*` constants; `GPUBindingKind` | removed. The shader's parameter list is the layout | hand |
 | `GPUBindResources()` and `bindUniform`, `bindStorage`, `bindTexture`, `bindTextureLayer`, `bindSampler` | removed. Pass the objects as the trailing arguments of `dispatch`, `dispatch2D` or `draw`, in the shader's parameter order | hand |
-| `GPUComputeProgram.create(...)`, `createSync(device, wgsl, layout, entry)` and its `state`, `poll`, `error`, `cancel`, `close` | removed. Write the kernel as a `@gpu compute` function. `device.prepare(kernel)` compiles it early; otherwise the first dispatch does | hand: the WGSL becomes btrc |
+| `GPUComputeProgram.create(...)`, `createSync(device, wgsl, layout, entry)` and its `state`, `poll`, `error`, `cancel`, `close` | removed. Write the kernel as a `@gpu(compute)` function. `device.prepare(kernel)` compiles it early; otherwise the first dispatch does | hand: the WGSL becomes btrc |
 | `batch.dispatchCompute(program, resources, groupsX, groupsY, groupsZ)` | `batch.dispatch(kernel, count, args...)`, `batch.dispatch2D(kernel, width, height, args...)` or `batch.dispatchGroups(kernel, x, y, z, args...)`. Extents are elements or pixels, not workgroup counts | hand |
 | `batch.computeBarrier()`, `batch.endComputePass()` | unchanged calls that do nothing; delete at leisure | codemod (delete) |
 | `batch.submit()` | unchanged; now returns a `GPUFence` | none |
@@ -1774,7 +1773,7 @@ Two behaviour changes apply to every row:
 | `imageTexture.update(image)`, `updateRegion(image, x, y, w, h)` | `texture.uploadImage(image)`, `texture.uploadImageRegion(regionImage, x, y)` | codemod for `update`; hand for `updateRegion` |
 | `imageTexture.viewFor(surface)`, `nativeView()`, `nativeSampler()` | removed; pass the texture to the draw | hand |
 | `GPUOffscreenTarget(device, format)` and `resize` | a `GPUTexture2D` with `GPU_TEXTURE_USE_RENDER_TARGET`; recreate it to resize | hand |
-| `GPUProgram.create(...)`, `createWithLayout(...)`, `createWithLayoutSync(...)`, `state`, `poll`, `error`, `cancel` | `GPURenderPipeline.create(device, vertexFunction, pixelFunction, state)` with `@gpu vertex` and `@gpu pixel` functions; creation is synchronous | hand: the WGSL becomes btrc |
+| `GPUProgram.create(...)`, `createWithLayout(...)`, `createWithLayoutSync(...)`, `state`, `poll`, `error`, `cancel` | `GPURenderPipeline.create(device, vertexFunction, pixelFunction, state)` with `@gpu(vertex)` and `@gpu(pixel)` functions; creation is synchronous | hand: the WGSL becomes btrc |
 | `program.draw(surface, uniform, vertexCount, texture)`, `program.drawInstanced(surface, resources, vertexCount, instanceCount)` | `surface.pass().draw(pipeline, vertexCount, instanceCount, args...)` | hand |
 | `GPUSurfaceRenderer(device, surface, capture, target, preferHDR)` | `GPUSurfaceRenderer.forSurface(device, source, capture, preferHDR)` | hand (platform providers only) |
 | `GPUSurfaceRenderer.offscreen(device, offscreenTarget, capture)` | `GPUSurfaceRenderer.offscreen(device, texture2D, capture)` | hand |
@@ -1790,7 +1789,7 @@ Two behaviour changes apply to every row:
 | bare `@gpu` kernels, `gpu_id()`, array-returning kernels, kernel calls | section 2.11 | codemod for the declaration, hand for call sites |
 
 Order of work for a compute-heavy application: port each WGSL string to a
-`@gpu compute` function with a settings `struct`; replace its layout, resource
+`@gpu(compute)` function with a settings `struct`; replace its layout, resource
 and uniform objects with the trailing arguments of a dispatch; then run the
 codemod for the renames. The compiler reports every mismatch between a kernel
 and a dispatch (D28), so the port is checked as it is written.
@@ -1955,7 +1954,7 @@ class GGUFFile {
 }
 ```
 
-**Fused kernels** (`Library.ML.Kernels`). Each is a `@gpu compute` function
+**Fused kernels** (`Library.ML.Kernels`). Each is a `@gpu(compute)` function
 that runs unchanged on Metal, Vulkan and CUDA. Strided or broadcast operands
 are described by a settings struct, never by extra buffers. `Tape` and the
 optimizers are their only intended callers, but they are public and usable
@@ -1965,57 +1964,57 @@ directly. Every settings struct is declared beside its kernel.
 /* Elementwise and broadcast. BroadcastSettings holds rank, the three shapes
  * and strides (up to 6 axes) and the element offsets. operation selects
  * add, subtract, multiply, divide, maximum, minimum. */
-@gpu compute void broadcastBinary(ElementIndex element, BroadcastSettings settings, ReadBuffer<float> left, ReadBuffer<float> right, ReadWriteBuffer<float> result)
-@gpu compute void scaleAdd(ElementIndex element, float scale, float offset, ReadBuffer<float> input, ReadWriteBuffer<float> result)
-@gpu compute void accumulate(ElementIndex element, float scale, ReadBuffer<float> source, ReadWriteBuffer<float> target)      /* target += scale * source */
-@gpu compute void reduceSum(ElementIndex element, ReduceSettings settings, ReadBuffer<float> input, ReadWriteBuffer<float> result)
+@gpu(compute) void broadcastBinary(ElementIndex element, BroadcastSettings settings, ReadBuffer<float> left, ReadBuffer<float> right, ReadWriteBuffer<float> result)
+@gpu(compute) void scaleAdd(ElementIndex element, float scale, float offset, ReadBuffer<float> input, ReadWriteBuffer<float> result)
+@gpu(compute) void accumulate(ElementIndex element, float scale, ReadBuffer<float> source, ReadWriteBuffer<float> target)      /* target += scale * source */
+@gpu(compute) void reduceSum(ElementIndex element, ReduceSettings settings, ReadBuffer<float> input, ReadWriteBuffer<float> result)
 
 /* Activations, forward and backward. */
-@gpu compute void siluForward(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<float> result)
-@gpu compute void siluBackward(ElementIndex element, ReadBuffer<float> input, ReadBuffer<float> upstream, ReadWriteBuffer<float> gradient)
-@gpu compute void geluForward(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<float> result)
-@gpu compute void geluBackward(ElementIndex element, ReadBuffer<float> input, ReadBuffer<float> upstream, ReadWriteBuffer<float> gradient)
+@gpu(compute) void siluForward(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<float> result)
+@gpu(compute) void siluBackward(ElementIndex element, ReadBuffer<float> input, ReadBuffer<float> upstream, ReadWriteBuffer<float> gradient)
+@gpu(compute) void geluForward(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<float> result)
+@gpu(compute) void geluBackward(ElementIndex element, ReadBuffer<float> input, ReadBuffer<float> upstream, ReadWriteBuffer<float> gradient)
 
 /* Normalization. One element per row; NormSettings holds rowLength, rowCount, epsilon. */
-@gpu compute void rmsNormForward(ElementIndex row, NormSettings settings, ReadBuffer<float> input, ReadBuffer<float> weight, ReadWriteBuffer<float> result, ReadWriteBuffer<float> inverseRms)
-@gpu compute void rmsNormBackward(ElementIndex row, NormSettings settings, ReadBuffer<float> input, ReadBuffer<float> weight, ReadBuffer<float> inverseRms, ReadBuffer<float> upstream, ReadWriteBuffer<float> inputGradient, ReadWriteBuffer<Atomic<uint>> weightGradientBits)
-@gpu compute void layerNormForward(ElementIndex row, NormSettings settings, ReadBuffer<float> input, ReadBuffer<float> weight, ReadBuffer<float> bias, ReadWriteBuffer<float> result, ReadWriteBuffer<float> statistics)
-@gpu compute void layerNormBackward(ElementIndex row, NormSettings settings, ReadBuffer<float> input, ReadBuffer<float> weight, ReadBuffer<float> statistics, ReadBuffer<float> upstream, ReadWriteBuffer<float> inputGradient, ReadWriteBuffer<float> rowWeightGradient, ReadWriteBuffer<float> rowBiasGradient)
+@gpu(compute) void rmsNormForward(ElementIndex row, NormSettings settings, ReadBuffer<float> input, ReadBuffer<float> weight, ReadWriteBuffer<float> result, ReadWriteBuffer<float> inverseRms)
+@gpu(compute) void rmsNormBackward(ElementIndex row, NormSettings settings, ReadBuffer<float> input, ReadBuffer<float> weight, ReadBuffer<float> inverseRms, ReadBuffer<float> upstream, ReadWriteBuffer<float> inputGradient, ReadWriteBuffer<Atomic<uint>> weightGradientBits)
+@gpu(compute) void layerNormForward(ElementIndex row, NormSettings settings, ReadBuffer<float> input, ReadBuffer<float> weight, ReadBuffer<float> bias, ReadWriteBuffer<float> result, ReadWriteBuffer<float> statistics)
+@gpu(compute) void layerNormBackward(ElementIndex row, NormSettings settings, ReadBuffer<float> input, ReadBuffer<float> weight, ReadBuffer<float> statistics, ReadBuffer<float> upstream, ReadWriteBuffer<float> inputGradient, ReadWriteBuffer<float> rowWeightGradient, ReadWriteBuffer<float> rowBiasGradient)
 
 /* Rotary position embedding, in place over pairs. */
-@gpu compute void ropeApply(ElementIndex pair, RopeSettings settings, ReadWriteBuffer<float> values)
+@gpu(compute) void ropeApply(ElementIndex pair, RopeSettings settings, ReadWriteBuffer<float> values)
 
 /* Softmax and cross-entropy over rows. */
-@gpu compute void softmaxForward(ElementIndex row, NormSettings settings, ReadBuffer<float> logits, ReadWriteBuffer<float> probabilities)
-@gpu compute void softmaxBackward(ElementIndex row, NormSettings settings, ReadBuffer<float> probabilities, ReadBuffer<float> upstream, ReadWriteBuffer<float> gradient)
-@gpu compute void crossEntropyForward(ElementIndex row, NormSettings settings, ReadBuffer<float> logits, ReadBuffer<int> targets, ReadWriteBuffer<float> rowLoss, ReadWriteBuffer<float> probabilities)
-@gpu compute void crossEntropyBackward(ElementIndex row, NormSettings settings, ReadBuffer<float> probabilities, ReadBuffer<int> targets, float scale, ReadWriteBuffer<float> gradient)
+@gpu(compute) void softmaxForward(ElementIndex row, NormSettings settings, ReadBuffer<float> logits, ReadWriteBuffer<float> probabilities)
+@gpu(compute) void softmaxBackward(ElementIndex row, NormSettings settings, ReadBuffer<float> probabilities, ReadBuffer<float> upstream, ReadWriteBuffer<float> gradient)
+@gpu(compute) void crossEntropyForward(ElementIndex row, NormSettings settings, ReadBuffer<float> logits, ReadBuffer<int> targets, ReadWriteBuffer<float> rowLoss, ReadWriteBuffer<float> probabilities)
+@gpu(compute) void crossEntropyBackward(ElementIndex row, NormSettings settings, ReadBuffer<float> probabilities, ReadBuffer<int> targets, float scale, ReadWriteBuffer<float> gradient)
 
 /* Embedding lookup and its scatter-add gradient. */
-@gpu compute void embeddingForward(ElementIndex element, EmbeddingSettings settings, ReadBuffer<float> table, ReadBuffer<int> tokens, ReadWriteBuffer<float> result)
-@gpu compute void embeddingBackward(ElementIndex element, EmbeddingSettings settings, ReadBuffer<int> tokens, ReadBuffer<float> upstream, ReadWriteBuffer<Atomic<uint>> tableGradientBits)
+@gpu(compute) void embeddingForward(ElementIndex element, EmbeddingSettings settings, ReadBuffer<float> table, ReadBuffer<int> tokens, ReadWriteBuffer<float> result)
+@gpu(compute) void embeddingBackward(ElementIndex element, EmbeddingSettings settings, ReadBuffer<int> tokens, ReadBuffer<float> upstream, ReadWriteBuffer<Atomic<uint>> tableGradientBits)
 
 /* Tiled attention: one workgroup per (query tile, head). Streams key tiles
  * through SharedMemory with a running maximum and sum, so no score matrix is
  * stored. The backward kernel recomputes the scores. */
-@gpu compute(workgroup = [16, 16, 1]) void attentionForward(WorkgroupPosition position, AttentionSettings settings, ReadBuffer<float> query, ReadBuffer<float> key, ReadBuffer<float> value, ReadWriteBuffer<float> result, ReadWriteBuffer<float> rowStatistics, SharedMemory<float, 256> tile)
-@gpu compute(workgroup = [16, 16, 1]) void attentionBackward(WorkgroupPosition position, AttentionSettings settings, ReadBuffer<float> query, ReadBuffer<float> key, ReadBuffer<float> value, ReadBuffer<float> rowStatistics, ReadBuffer<float> upstream, ReadWriteBuffer<float> queryGradient, ReadWriteBuffer<Atomic<uint>> keyGradientBits, ReadWriteBuffer<Atomic<uint>> valueGradientBits, SharedMemory<float, 256> tile)
+@gpu(compute, workgroup = [16, 16, 1]) void attentionForward(WorkgroupPosition position, AttentionSettings settings, ReadBuffer<float> query, ReadBuffer<float> key, ReadBuffer<float> value, ReadWriteBuffer<float> result, ReadWriteBuffer<float> rowStatistics, SharedMemory<float, 256> tile)
+@gpu(compute, workgroup = [16, 16, 1]) void attentionBackward(WorkgroupPosition position, AttentionSettings settings, ReadBuffer<float> query, ReadBuffer<float> key, ReadBuffer<float> value, ReadBuffer<float> rowStatistics, ReadBuffer<float> upstream, ReadWriteBuffer<float> queryGradient, ReadWriteBuffer<Atomic<uint>> keyGradientBits, ReadWriteBuffer<Atomic<uint>> valueGradientBits, SharedMemory<float, 256> tile)
 
 /* Portable GEMM for Library.GPU.Blas when the device has no vendor kernel. */
-@gpu compute(workgroup = [8, 8, 1]) void gemmTiled(WorkgroupPosition position, GemmSettings settings, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> c, SharedMemory<float, 128> tile)
+@gpu(compute, workgroup = [8, 8, 1]) void gemmTiled(WorkgroupPosition position, GemmSettings settings, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> c, SharedMemory<float, 128> tile)
 
 /* Optimizers. */
-@gpu compute void adamStep(ElementIndex element, AdamSettings settings, ReadBuffer<float> gradients, ReadWriteBuffer<float> weights, ReadWriteBuffer<float> firstMoment, ReadWriteBuffer<float> secondMoment)
-@gpu compute void sgdStep(ElementIndex element, float learningRate, float momentum, ReadBuffer<float> gradients, ReadWriteBuffer<float> weights, ReadWriteBuffer<float> velocity)
-@gpu compute void gradientSquareSum(ElementIndex element, ReadBuffer<float> gradients, ReadWriteBuffer<Atomic<uint>> partialSumBits)
+@gpu(compute) void adamStep(ElementIndex element, AdamSettings settings, ReadBuffer<float> gradients, ReadWriteBuffer<float> weights, ReadWriteBuffer<float> firstMoment, ReadWriteBuffer<float> secondMoment)
+@gpu(compute) void sgdStep(ElementIndex element, float learningRate, float momentum, ReadBuffer<float> gradients, ReadWriteBuffer<float> weights, ReadWriteBuffer<float> velocity)
+@gpu(compute) void gradientSquareSum(ElementIndex element, ReadBuffer<float> gradients, ReadWriteBuffer<Atomic<uint>> partialSumBits)
 
 /* Mixed precision and quantization. */
-@gpu compute void floatToBFloat16(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<BFloat16> result)
-@gpu compute void bfloat16ToFloat(ElementIndex element, ReadBuffer<BFloat16> input, ReadWriteBuffer<float> result)
-@gpu compute void floatToFloat16(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<Float16> result)
-@gpu compute void float16ToFloat(ElementIndex element, ReadBuffer<Float16> input, ReadWriteBuffer<float> result)
-@gpu compute void dequantizeQ4(ElementIndex block, ReadBuffer<uint> blocks, ReadWriteBuffer<float> result)     /* GGUF Q4_0: 32 weights per 18-byte block, read as words */
-@gpu compute void dequantizeQ8(ElementIndex block, ReadBuffer<uint> blocks, ReadWriteBuffer<float> result)     /* GGUF Q8_0: 32 weights per 34-byte block */
+@gpu(compute) void floatToBFloat16(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<BFloat16> result)
+@gpu(compute) void bfloat16ToFloat(ElementIndex element, ReadBuffer<BFloat16> input, ReadWriteBuffer<float> result)
+@gpu(compute) void floatToFloat16(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<Float16> result)
+@gpu(compute) void float16ToFloat(ElementIndex element, ReadBuffer<Float16> input, ReadWriteBuffer<float> result)
+@gpu(compute) void dequantizeQ4(ElementIndex block, ReadBuffer<uint> blocks, ReadWriteBuffer<float> result)     /* GGUF Q4_0: 32 weights per 18-byte block, read as words */
+@gpu(compute) void dequantizeQ8(ElementIndex block, ReadBuffer<uint> blocks, ReadWriteBuffer<float> result)     /* GGUF Q8_0: 32 weights per 34-byte block */
 ```
 
 A `ReadWriteBuffer<Atomic<uint>>` named `...Bits` accumulates floats from many
@@ -2140,7 +2139,7 @@ editing the file. Merge order: 3A and 3B first (either order), then 3C, 3D and
 Amendments A1 through A5 sequenced the transition so `main` stayed buildable while UI consumers migrated: during intermediate integration before 3F-b, `wgpu-native` stayed temporarily behind a `GPU/Wgpu/` driver backend consuming WGSL payloads from `IRGpuModule` (A1), and the legacy WGSL-string classes stayed compiling until their last in-tree UI users were ported (A3). Before 3F-b deleted `wgpu-native`, `btrsmith` golden frames were captured on M1 Max (A5).
 
 - **3F-a (done):** ported `src/stdlib/UI/Native/ImageGrid.btrc` and
-  `Shim/ShimPainter.btrc` from inline WGSL to `@gpu vertex` and `@gpu pixel`
+  `Shim/ShimPainter.btrc` from inline WGSL to `@gpu(vertex)` and `@gpu(pixel)`
   functions with settings structs; updated `IGPUView.btrc` (`createProgram` to
   `createPipeline`), `ImageGallery.btrc`, `ImageTileCache.btrc`,
   `MacOS/MacOSGPUSurface.btrc`, `MacOS/MacOSGPUView.btrc`,
@@ -2282,7 +2281,7 @@ they need the migrated shaders.
 | `tests/unit/python/test_shim_painter_shaders.py` | `ShimPainter`'s `@gpu` shaders render its primitive set equal to committed references within 1/255 |
 | `tests/unit/python/test_wgsl_target_retained.py` | `--gpu-target wgsl` compiles the GPU corpus and the UI shaders (the subset 4.2 allows) to WGSL that `naga` accepts, with no `wgpu-native` on the machine |
 | `tests/unit/python/test_no_wgpu_native.py` | no tracked file names `wgpu`, `webgpu.h` or `WGPU` outside this document and the retained-WGSL test; `tests/stdlib-dependencies.toml` lists no third-party native exception; `otool -L` (macOS) and `readelf -d` (Linux) of the built examples list no `wgpu_native` |
-| `tests/fixtures/gpu/Triangle.btrc` (rewritten) | the fixture used by the GUI tests draws through `@gpu vertex` and `@gpu pixel` |
+| `tests/fixtures/gpu/Triangle.btrc` (rewritten) | the fixture used by the GUI tests draws through `@gpu(vertex)` and `@gpu(pixel)` |
 
 ### 9.7 Hardware and tool requirements
 

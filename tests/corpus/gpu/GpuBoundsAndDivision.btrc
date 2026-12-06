@@ -4,7 +4,7 @@ import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUBuffer;
 import Library.Testing.Expect;
 
-@gpu compute void run(ElementIndex element, ReadBuffer<int> input, int divisor, ReadWriteBuffer<int> out) {
+@gpu(compute) void run(ElementIndex element, ReadBuffer<int> input, int divisor, ReadWriteBuffer<int> out) {
 	int i = element.index;
 	out[i] = input[i - 1] + input[i + 1] + i / divisor;
 	out[out.length + i] = -99;

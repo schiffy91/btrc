@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void inRange(ElementIndex element, ReadBuffer<float> a, float lo, float hi, ReadWriteBuffer<int> result) {
+@gpu(compute) void inRange(ElementIndex element, ReadBuffer<float> a, float lo, float hi, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	if (a[i] >= lo && a[i] <= hi) {
 		result[element.index] = 1;

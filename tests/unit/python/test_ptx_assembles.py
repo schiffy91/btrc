@@ -78,7 +78,7 @@ def test_every_ptx_payload_loads(loader, tmp_path):
     files = []
     for name, text in texts.items():
         if ".visible .entry " not in text and ".func " in text:
-            # @gpu stage functions emit device .func helpers fused at runtime
+            # @gpu(stage) functions emit device .func helpers fused at runtime
             # by btrc_gpu_ptx_fuse.c rather than standalone .visible .entry kernels.
             assert ".version " in text and ".target " in text, name
             continue

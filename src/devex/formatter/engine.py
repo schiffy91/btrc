@@ -63,11 +63,11 @@ class StatementSpan:
 
 @dataclass(frozen=True, slots=True)
 class AnnotationSpan:
-    """One ``@name`` annotation, with the stage word and clause that belong to it.
+    """One ``@name`` annotation, with the parenthesized clause that belongs to it.
 
-    ``@realtime`` and ``@position`` are two tokens. ``@gpu compute`` adds its
-    stage word, ``@gpu compute(workgroup = [8, 8, 1])`` and
-    ``@vertex_input(instance)`` their parenthesized clause.
+    ``@realtime`` and ``@position`` are two tokens. ``@gpu(compute)``,
+    ``@gpu(compute, workgroup = [8, 8, 1])`` and ``@vertex_input(instance)``
+    include their parenthesized clause.
     """
 
     start_index: int
@@ -191,13 +191,8 @@ class SourceView:
     # the parenthesized condition of these words, or the bare keyword itself.
     _BODY_CONDITION_WORDS = frozenset({"if", "for", "while"})
     _BODY_KEYWORDS = frozenset({"else", "do"})
-    # The contextual words of grammar.ebnf's gpu_stage and param_annotation.
-    # They are IDENT tokens read as annotation words only after "@gpu" and
-    # "@vertex_input", so the lexical tables do not list them.
-    _GPU_STAGE_WORDS = frozenset({"compute", "vertex", "pixel", "stage"})
-    _GPU_CLAUSE_STAGE = "compute"
-    _GPU_CLAUSE_WORD = "workgroup"
-    _CLAUSE_ANNOTATIONS = frozenset({"vertex_input", "blocking", "alloc", "must_close"})
+    # Annotations whose "(" opens their own clause rather than a tuple type.
+    _CLAUSE_ANNOTATIONS = frozenset({"gpu", "vertex_input", "blocking", "alloc", "must_close"})
     _UI_BLOCKING_WORD = "blocking"
 
     def __init__(self, source: str) -> None:
@@ -258,9 +253,9 @@ class SourceView:
     def _annotation_spans(self) -> tuple[AnnotationSpan, ...]:
         """Every annotation the grammar lists, as the parser reads its extent.
 
-        After ``@gpu compute`` a ``(`` opens the workgroup clause only when
-        ``workgroup`` and ``=`` follow it; otherwise it starts the return
-        type. After ``@vertex_input`` a ``(`` always opens its clause.
+        After ``@gpu``, ``@vertex_input``, ``@blocking``, ``@alloc`` and
+        ``@must_close`` a ``(`` opens the annotation's clause. After ``@ui``
+        only ``(blocking)`` does; any other ``(`` starts the return type.
         """
         if "@" not in self.source:
             return ()
@@ -274,16 +269,7 @@ class SourceView:
             if name.text not in names:
                 continue
             end_index = index + 1
-            if name.text == "gpu" and self._word_at(index + 2) in self._GPU_STAGE_WORDS:
-                end_index = index + 2
-                if (
-                    tokens[end_index].text == self._GPU_CLAUSE_STAGE
-                    and self._text_at(index + 3) == "("
-                    and self._word_at(index + 4) == self._GPU_CLAUSE_WORD
-                    and self._text_at(index + 5) == "="
-                ):
-                    end_index = self.pairs.get(index + 3, end_index)
-            elif name.text in self._CLAUSE_ANNOTATIONS and self._text_at(index + 2) == "(":
+            if name.text in self._CLAUSE_ANNOTATIONS and self._text_at(index + 2) == "(":
                 end_index = self.pairs.get(index + 2, end_index)
             elif (
                 name.text == "ui"
@@ -758,12 +744,12 @@ class BtrcFormatter:
     def _format_annotations(self, source: str) -> str:
         """Write each annotation canonically, with one space after it.
 
-        ``@gpu compute(workgroup = [8, 8, 1])`` and ``@vertex_input(instance)``
-        take one space before the stage word, none around the clause's
-        parentheses and one on each side of its ``=``. An annotation prefixes
-        what follows it on its line, so that gap is one space. A line break
-        after an annotation belongs to the signature and statement passes,
-        and a ``(`` after one opens a tuple type those passes attach.
+        ``@gpu(compute, workgroup = [8, 8, 1])`` and ``@vertex_input(instance)``
+        take no space before or inside the clause's parentheses and one on each
+        side of its ``=``. An annotation prefixes what follows it on its line,
+        so that gap is one space. A line break after an annotation belongs to
+        the signature and statement passes, and a ``(`` after one opens a tuple
+        type those passes attach.
         """
         if "@" not in source:
             return source

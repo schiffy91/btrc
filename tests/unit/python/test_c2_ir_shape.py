@@ -298,7 +298,7 @@ def test_const_bit_fields_and_union_forwards_are_valid_shapes() -> None:
 
 def test_lowered_gpu_uniform_records_are_recognized() -> None:
     module = lower_gpu_dispatch(
-        "@gpu compute void scale(ElementIndex element, int factor, ReadWriteBuffer<int> values) {"
+        "@gpu(compute) void scale(ElementIndex element, int factor, ReadWriteBuffer<int> values) {"
         " values[element.index] = values[element.index] * factor; }"
         "int main() { return 0; }"
     )

@@ -13,7 +13,7 @@ struct TriangleCorner {
 };
 
 /* The triangle (0, 0.5), (-0.5, -0.5), (0.5, -0.5) in clip space. */
-@gpu vertex TriangleCorner triangleCorner(VertexContext context) {
+@gpu(vertex) TriangleCorner triangleCorner(VertexContext context) {
 	Float2 corner = Float2(0.0f, 0.5f);
 	if (context.vertexIndex == 1) { corner = Float2(-0.5f, -0.5f); }
 	if (context.vertexIndex == 2) { corner = Float2(0.5f, -0.5f); }
@@ -22,7 +22,7 @@ struct TriangleCorner {
 	return placed;
 }
 
-@gpu pixel Float4 triangleColor(TriangleCorner corner, Float4 color) { return color; }
+@gpu(pixel) Float4 triangleColor(TriangleCorner corner, Float4 color) { return color; }
 
 /* Native application work schedules frames while the view owns its pipeline
  * and readback and closes them during ordinary window shutdown. */

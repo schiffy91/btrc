@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void matMul(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, int n, ReadWriteBuffer<float> result) {
+@gpu(compute) void matMul(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, int n, ReadWriteBuffer<float> result) {
 	int row = element.index;
 	float sum = 0.0;
 	for (int k = 0; k < n; k++) {

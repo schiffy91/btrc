@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void sumEvens(ElementIndex element, ReadBuffer<float> a, int count, ReadWriteBuffer<float> result) {
+@gpu(compute) void sumEvens(ElementIndex element, ReadBuffer<float> a, int count, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	float sum = 0.0;
 	for (int j = 0; j < count; j++) {

@@ -6,7 +6,7 @@ import Library.Testing.Expect;
 
 int polynomial(int x) { return (x * 3 - 2) * x + 11; }
 
-@gpu compute void run(ElementIndex element, ReadWriteBuffer<int> out) { out[element.index] = polynomial(element.index); }
+@gpu(compute) void run(ElementIndex element, ReadWriteBuffer<int> out) { out[element.index] = polynomial(element.index); }
 
 int main() {
 	if (!GPUDevice.isAvailable()) {

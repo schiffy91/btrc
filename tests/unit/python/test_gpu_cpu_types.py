@@ -23,7 +23,7 @@ from tests.harness.toolchains import C_COMPILE_TIMEOUT, HOST_C_COMPILERS, RUN_TI
 
 MAIN = "int main() { return 0; }\n"
 ENTRY = (
-    "@gpu compute void fill(ElementIndex element, ReadWriteBuffer<float> values) { values[element.index] = 1.0f; }\n"
+    "@gpu(compute) void fill(ElementIndex element, ReadWriteBuffer<float> values) { values[element.index] = 1.0f; }\n"
 )
 D07 = "@gpu function '{}' cannot be called; dispatch it through GPUCommandBatch or draw it through GPURenderPass"
 
@@ -36,29 +36,29 @@ def errors(source: str) -> list[str]:
 INVALID = (
     (
         "specialization-resource",
-        "@gpu compute void f(ElementIndex e, @specialize ReadBuffer<int> values) {}\n" + MAIN,
-        "@gpu function 'f': '@specialize' parameter 'values' must have scalar or enum type at 1:37",
+        "@gpu(compute) void f(ElementIndex e, @specialize ReadBuffer<int> values) {}\n" + MAIN,
+        "@gpu function 'f': '@specialize' parameter 'values' must have scalar or enum type at 1:38",
     ),
     (
         "specialization-vector",
-        "@gpu compute void f(ElementIndex e, @specialize Float2 scale) {}\n" + MAIN,
-        "@gpu function 'f': '@specialize' parameter 'scale' must have scalar or enum type at 1:37",
+        "@gpu(compute) void f(ElementIndex e, @specialize Float2 scale) {}\n" + MAIN,
+        "@gpu function 'f': '@specialize' parameter 'scale' must have scalar or enum type at 1:38",
     ),
     (
         "specialization-context",
-        "@gpu compute void f(@specialize ElementIndex e) {}\n" + MAIN,
-        "@gpu function 'f': '@specialize' parameter 'e' must have scalar or enum type at 1:21",
+        "@gpu(compute) void f(@specialize ElementIndex e) {}\n" + MAIN,
+        "@gpu function 'f': '@specialize' parameter 'e' must have scalar or enum type at 1:22",
     ),
     (
         "specialization-assigned",
-        "@gpu compute void f(ElementIndex e, @specialize int mode) { mode += 2; }\n" + MAIN,
-        "@gpu function 'f': parameter 'mode' is a specialization constant and cannot be assigned at 1:61",
+        "@gpu(compute) void f(ElementIndex e, @specialize int mode) { mode += 2; }\n" + MAIN,
+        "@gpu function 'f': parameter 'mode' is a specialization constant and cannot be assigned at 1:62",
     ),
     (
         "specialization-rich-enum",
-        "enum class Choice { One(int value), Two }\n@gpu compute void f(ElementIndex e, @specialize Choice mode) {}\n"
+        "enum class Choice { One(int value), Two }\n@gpu(compute) void f(ElementIndex e, @specialize Choice mode) {}\n"
         + MAIN,
-        "@gpu function 'f': '@specialize' parameter 'mode' must have scalar or enum type at 2:37",
+        "@gpu function 'f': '@specialize' parameter 'mode' must have scalar or enum type at 2:38",
     ),
     (
         "d35-struct",
@@ -97,7 +97,7 @@ INVALID = (
     ),
     (
         "d07-static",
-        "class Kernels { class @gpu compute void fill(ElementIndex element, ReadWriteBuffer<float> values) { values[element.index] = 1.0f; } }\n"
+        "class Kernels { class @gpu(compute) void fill(ElementIndex element, ReadWriteBuffer<float> values) { values[element.index] = 1.0f; } }\n"
         "int main() {\n\tKernels.fill();\n\treturn 0;\n}\n",
         D07.format("fill") + " at 3:2",
     ),

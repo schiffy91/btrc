@@ -95,7 +95,7 @@ def test_gpu_kernel_rich_body_wgsl():
     # Drives the WGSL expression/statement emitter: a local var, an early void
     # return, a c-for loop, float/bool literals, and a comparison.
     module = lower_gpu_dispatch(
-        "@gpu compute\nvoid process(ElementIndex e, ReadWriteBuffer<float> xs, ReadBuffer<int> flags, float k) {\n"
+        "@gpu(compute)\nvoid process(ElementIndex e, ReadWriteBuffer<float> xs, ReadBuffer<int> flags, float k) {\n"
         "    int i = e.index;\n"
         "    float v = xs[i];\n"
         "    if (flags[i] == 0) { return; }\n"

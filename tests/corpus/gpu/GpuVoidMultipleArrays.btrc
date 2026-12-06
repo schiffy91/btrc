@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void addAndStore(ElementIndex element, ReadWriteBuffer<float> a, ReadWriteBuffer<float> b, ReadWriteBuffer<float> result) {
+@gpu(compute) void addAndStore(ElementIndex element, ReadWriteBuffer<float> a, ReadWriteBuffer<float> b, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[i] = a[i] + b[i];
 	a[i] = 0.0;

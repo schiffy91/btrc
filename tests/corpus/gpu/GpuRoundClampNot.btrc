@@ -1,12 +1,12 @@
 import Library.Testing.Expect;
-@gpu compute void f(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+@gpu(compute) void f(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	float v = round(a[i]);
 	result[element.index] = clamp(v, 0.0, 10.0);
 	return;
 }
 
-@gpu compute void g(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
+@gpu(compute) void g(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	bool b = a[i] > 0;
 	if (!b) {

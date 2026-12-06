@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void filterPositive(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+@gpu(compute) void filterPositive(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	bool isPositive = a[i] > 0.0;
 	if (isPositive) {

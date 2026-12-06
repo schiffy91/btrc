@@ -1,10 +1,10 @@
 import Library.GPU.GPUStageChain;
 
-@gpu stage Float4 gainStage(PixelCoordinate p, Float4 color, float gain) { return Float4(color.x * gain, color.y * gain, color.z * gain, color.w); }
+@gpu(stage) Float4 gainStage(PixelCoordinate p, Float4 color, float gain) { return Float4(color.x * gain, color.y * gain, color.z * gain, color.w); }
 
-@gpu stage Float4 liftStage(PixelCoordinate p, Float4 color, float lift) { return Float4(color.x + lift, color.y + lift, color.z + lift, color.w); }
+@gpu(stage) Float4 liftStage(PixelCoordinate p, Float4 color, float lift) { return Float4(color.x + lift, color.y + lift, color.z + lift, color.w); }
 
-@gpu compute void noopKernel(PixelCoordinate p, float dummy) {
+@gpu(compute) void noopKernel(PixelCoordinate p, float dummy) {
 	float x = dummy + (float)p.column;
 	if (x < -1000000.0f) { return; }
 }

@@ -1,6 +1,6 @@
 import ./Bindings.btrc;
 
-@gpu compute void halve(ElementIndex element, float factor, ReadWriteBuffer<float> output) { output[element.index] = output[element.index] * factor; }
+@gpu(compute) void halve(ElementIndex element, float factor, ReadWriteBuffer<float> output) { output[element.index] = output[element.index] * factor; }
 
 int main() {
 	var batch = GPUCommandBatch();

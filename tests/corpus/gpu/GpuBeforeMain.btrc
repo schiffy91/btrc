@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void lerp(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, float t, ReadWriteBuffer<float> result) {
+@gpu(compute) void lerp(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, float t, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] + (b[i] - a[i]) * t;
 	return;

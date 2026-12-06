@@ -1585,7 +1585,7 @@ int smaller(int a, int b) {
 	return a < b ? a : b;
 }
 
-@gpu compute
+@gpu(compute)
 void integrate(ElementIndex element, ReadWriteBuffer<Particle> particles, ReadBuffer<float> weights, float dt, int steps) {
 	Particle p = particles[element.index];
 	for (int i = 0; i < steps; i++) {
@@ -1617,7 +1617,7 @@ float falloff(float distance, float radius) {
 	return t * t;
 }
 
-@gpu compute
+@gpu(compute)
 void paintStroke(PixelCoordinate pixel, StrokeSettings settings, ReadTexture2D previousMask, WriteTexture2D<R32Float> nextMask) {
 	Float2 here = Float2(pixel.column, pixel.row);
 	float d = length(here - settings.startPoint);
@@ -1632,7 +1632,7 @@ int main() {
 }
 """,
         "tiles": """
-@gpu compute(workgroup = [64])
+@gpu(compute, workgroup = [64])
 void reverseTiles(WorkgroupPosition position, ReadWriteBuffer<float> values, SharedMemory<float, 64> tile, ReadWriteBuffer<Atomic<uint>> bins) {
 	int local = position.localIndex.x;
 	int global = position.globalIndex.x;
@@ -1683,7 +1683,7 @@ struct Targets {
 	UInt4 ids;
 }
 
-@gpu vertex
+@gpu(vertex)
 Corner placeCorner(VertexContext context, @vertex_input Vertex vertex, Matrix4x4 transform) {
 	Corner corner;
 	corner.position = transform * Float4(vertex.position, 1.0);
@@ -1692,7 +1692,7 @@ Corner placeCorner(VertexContext context, @vertex_input Vertex vertex, Matrix4x4
 	return corner;
 }
 
-@gpu pixel
+@gpu(pixel)
 Targets shadeCorner(Corner corner, SampledTexture2D image, Texture2DArray layers, float fade) {
 	if (corner.uv.x < 0.0) {
 		discardPixel();

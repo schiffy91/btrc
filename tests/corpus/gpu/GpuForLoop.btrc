@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void prefixSum(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+@gpu(compute) void prefixSum(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	float sum = 0.0;
 	for (int j = 0; j <= i; j++) {

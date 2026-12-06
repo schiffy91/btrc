@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void linearTransform(ElementIndex element, ReadBuffer<float> x, float a, float b, ReadWriteBuffer<float> result) {
+@gpu(compute) void linearTransform(ElementIndex element, ReadBuffer<float> x, float a, float b, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a * x[i] + b;
 	return;

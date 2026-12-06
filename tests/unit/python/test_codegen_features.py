@@ -28,7 +28,7 @@ def _emit_wgsl(source: str) -> str:
 
 def test_gpu_array_kernel_emits_wgsl():
     wgsl = _emit_wgsl(
-        "@gpu compute\n"
+        "@gpu(compute)\n"
         "void addv(ElementIndex e, ReadBuffer<int> a, ReadBuffer<int> b, ReadWriteBuffer<int> out) {\n"
         "    int i = e.index; out[i] = a[i] + b[i];\n"
         "}\n"
@@ -40,7 +40,7 @@ def test_gpu_array_kernel_emits_wgsl():
 
 def test_gpu_void_kernel_in_place_buffer():
     wgsl = _emit_wgsl(
-        "@gpu compute\n"
+        "@gpu(compute)\n"
         "void scale(ElementIndex e, ReadWriteBuffer<float> xs, float k) {\n"
         "    int i = e.index; xs[i] = xs[i] * k;\n"
         "}\n"
@@ -53,7 +53,7 @@ def test_gpu_void_kernel_in_place_buffer():
 
 def test_gpu_dispatch_emits_runtime_calls():
     c = emit_c(
-        _GPU_BINDINGS + "@gpu compute\n"
+        _GPU_BINDINGS + "@gpu(compute)\n"
         "void dbl(ElementIndex e, ReadBuffer<int> a, ReadWriteBuffer<int> out) { int i = e.index; out[i] = a[i] * 2; }\n"
         "int main() {\n"
         "    GPUBuffer<int> xs = new GPUBuffer<int>(); GPUBuffer<int> ys = new GPUBuffer<int>();\n"
@@ -67,7 +67,7 @@ def test_gpu_dispatch_emits_runtime_calls():
 
 def test_gpu_kernel_with_control_flow():
     wgsl = _emit_wgsl(
-        "@gpu compute\nvoid clampKernel(ElementIndex e, ReadWriteBuffer<int> xs) {\n"
+        "@gpu(compute)\nvoid clampKernel(ElementIndex e, ReadWriteBuffer<int> xs) {\n"
         "    int i = e.index;\n"
         "    if (xs[i] < 0) { xs[i] = 0; }\n"
         "    for (int k = 0; k < 2; k = k + 1) { xs[i] = xs[i] + 1; }\n"
@@ -80,7 +80,7 @@ def test_gpu_kernel_with_control_flow():
 
 def test_gpu_multiple_scalar_uniforms():
     wgsl = _emit_wgsl(
-        "@gpu compute\nvoid affine(ElementIndex e, ReadWriteBuffer<float> xs, float a, float b) {\n"
+        "@gpu(compute)\nvoid affine(ElementIndex e, ReadWriteBuffer<float> xs, float a, float b) {\n"
         "    int i = e.index; xs[i] = xs[i] * a + b;\n"
         "}\n"
         "int main() { return 0; }"
@@ -92,7 +92,7 @@ def test_gpu_void_kernel_dispatch_with_uniform_and_fallback():
     # Dispatching a compute kernel with a scalar uniform packs the uniform struct
     # and references the entry's shader descriptor.
     c = emit_c(
-        _GPU_BINDINGS + "@gpu compute\n"
+        _GPU_BINDINGS + "@gpu(compute)\n"
         "void scale(ElementIndex e, ReadWriteBuffer<float> xs, float k) { int i = e.index; xs[i] = xs[i] * k; }\n"
         "int main() {\n"
         "    GPUBuffer<float> xs = new GPUBuffer<float>();\n"
@@ -106,7 +106,7 @@ def test_gpu_void_kernel_dispatch_with_uniform_and_fallback():
 
 def test_gpu_array_kernel_dispatch_with_assignment():
     c = emit_c(
-        _GPU_BINDINGS + "@gpu compute\n"
+        _GPU_BINDINGS + "@gpu(compute)\n"
         "void dbl(ElementIndex e, ReadBuffer<int> a, ReadWriteBuffer<int> out) { int i = e.index; out[i] = a[i] * 2; }\n"
         "int main() {\n"
         "    GPUBuffer<int> xs = new GPUBuffer<int>(); GPUBuffer<int> ys = new GPUBuffer<int>();\n"

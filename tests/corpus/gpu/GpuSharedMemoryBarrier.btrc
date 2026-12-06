@@ -4,7 +4,7 @@ import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUBuffer;
 import Library.Testing.Expect;
 
-@gpu compute(workgroup = [8]) void run(WorkgroupPosition position, ReadWriteBuffer<int> out, SharedMemory<int, 8> tile) {
+@gpu(compute, workgroup = [8]) void run(WorkgroupPosition position, ReadWriteBuffer<int> out, SharedMemory<int, 8> tile) {
 	int lane = position.localIndex.x;
 	tile[lane] = position.globalIndex.x * 5;
 	workgroupBarrier();

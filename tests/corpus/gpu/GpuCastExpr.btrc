@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void intToFloat(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<float> result) {
+@gpu(compute) void intToFloat(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = (float)a[i];
 	return;

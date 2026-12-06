@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void intAdd(ElementIndex element, ReadBuffer<int> a, ReadBuffer<int> b, ReadWriteBuffer<int> result) {
+@gpu(compute) void intAdd(ElementIndex element, ReadBuffer<int> a, ReadBuffer<int> b, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	result[element.index] = a[i] + b[i];
 	return;

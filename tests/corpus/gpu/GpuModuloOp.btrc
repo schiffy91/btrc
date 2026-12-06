@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void moduloFilter(ElementIndex element, ReadBuffer<int> a, int divisor, ReadWriteBuffer<int> result) {
+@gpu(compute) void moduloFilter(ElementIndex element, ReadBuffer<int> a, int divisor, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	result[element.index] = a[i] % divisor;
 	return;

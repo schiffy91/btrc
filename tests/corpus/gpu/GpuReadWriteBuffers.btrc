@@ -4,7 +4,7 @@ import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUBuffer;
 import Library.Testing.Expect;
 
-@gpu compute void run(ElementIndex element, ReadBuffer<int> input, ReadWriteBuffer<int> out) { out[element.index] += input[element.index] * 3; }
+@gpu(compute) void run(ElementIndex element, ReadBuffer<int> input, ReadWriteBuffer<int> out) { out[element.index] += input[element.index] * 3; }
 
 int main() {
 	if (!GPUDevice.isAvailable()) {

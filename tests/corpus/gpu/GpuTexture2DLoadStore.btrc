@@ -4,7 +4,7 @@ import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUTexture;
 import Library.Testing.Expect;
 
-@gpu compute void transpose(PixelCoordinate pixel, ReadTexture2D source, WriteTexture2D<R32Float> destination) {
+@gpu(compute) void transpose(PixelCoordinate pixel, ReadTexture2D source, WriteTexture2D<R32Float> destination) {
 	float value = source.load(pixel.row, pixel.column).x;
 	destination.store(pixel.column, pixel.row, Float4(value + 2.0f, 0.0f, 0.0f, 1.0f));
 }

@@ -498,8 +498,9 @@ MANIFEST_STDLIB_PATH_REWRITES: tuple[tuple[str, str], ...] = (
     ("src/stdlib/Java", "src/stdlib/Interop/Java"),
 )
 
-# docs/design/gpu-native.md section 2.11: bare `@gpu` kernels become `@gpu compute` entry points.
-GPU_STAGE_WORDS: frozenset[str] = frozenset({"compute", "vertex", "pixel"})
+# docs/design/gpu-native.md section 2.11: bare `@gpu` kernels and legacy space-separated
+# `@gpu <stage>` annotations become `@gpu(<stage>)` call syntax.
+GPU_STAGE_WORDS: frozenset[str] = frozenset({"compute", "vertex", "pixel", "stage"})
 GPU_ELEMENT_PARAMETER = "element"
 GPU_RESULT_PARAMETER = "result"
 GPU_INDEX_INTRINSIC = "gpu_id"
@@ -3440,14 +3441,18 @@ class GpuKernel:
 
 
 class GpuKernelMigrator:
-    """Port bare `@gpu` kernels to `@gpu compute` entry points.
+    """Port bare `@gpu` kernels and legacy `@gpu <stage>` annotations to `@gpu(<stage>)`.
 
-    The three mechanical rows of docs/design/gpu-native.md section 2.11 are
-    rewritten: the kernel takes `ElementIndex element` first, an array
-    parameter becomes a `ReadBuffer` or, when the body writes it, a
-    `ReadWriteBuffer`, an array return becomes a trailing `result` buffer
-    that each `return expr;` stores into, and `gpu_id()` becomes
-    `element.index`. The fourth row, a call that dispatched the kernel
+    Legacy space-separated `@gpu pixel`, `@gpu vertex`, `@gpu stage`,
+    `@gpu compute`, and `@gpu compute(workgroup = [...])` annotations are
+    rewritten to call syntax (`@gpu(pixel)`, `@gpu(compute, workgroup = [...])`).
+
+    For bare `@gpu` kernels, the three mechanical rows of
+    docs/design/gpu-native.md section 2.11 are rewritten: the kernel takes
+    `ElementIndex element` first, an array parameter becomes a `ReadBuffer` or,
+    when the body writes it, a `ReadWriteBuffer`, an array return becomes a
+    trailing `result` buffer that each `return expr;` stores into, and `gpu_id()`
+    becomes `element.index`. The fourth row, a call that dispatched the kernel
     implicitly, needs a decision about buffer reuse and is reported.
     """
 
@@ -3467,7 +3472,38 @@ class GpuKernelMigrator:
             if span.token.type is not TokenKind.AT_GPU:
                 continue
             stage = spans[index + 1].token
+            if (
+                stage.type is TokenKind.LPAREN
+                and index + 2 < len(spans)
+                and spans[index + 2].token.type is TokenKind.IDENT
+                and spans[index + 2].token.value in GPU_STAGE_WORDS
+            ):
+                close = ExpressionMigrator._find_matching_close(spans, index + 1, TokenKind.LPAREN, TokenKind.RPAREN)
+                if close is not None and spans[index + 2].token.value == "compute":
+                    name_index = cls._entry_name_index(spans, close + 1)
+                    if name_index is not None:
+                        declared.setdefault(spans[name_index].token.value, name_index)
+                continue
             if stage.type is TokenKind.IDENT and stage.value in GPU_STAGE_WORDS:
+                if (
+                    stage.value == "compute"
+                    and index + 4 < len(spans)
+                    and spans[index + 2].token.type is TokenKind.LPAREN
+                    and spans[index + 3].token.type is TokenKind.IDENT
+                    and spans[index + 3].token.value == "workgroup"
+                    and spans[index + 4].token.type is TokenKind.EQ
+                ):
+                    close = ExpressionMigrator._find_matching_close(
+                        spans, index + 2, TokenKind.LPAREN, TokenKind.RPAREN
+                    )
+                    if close is not None:
+                        clause = source[spans[index + 3].start : spans[close].start].strip()
+                        edits.append(TextEdit(span.start, spans[close].end, f"@gpu(compute, {clause})"))
+                        name_index = cls._entry_name_index(spans, close + 1)
+                        if name_index is not None:
+                            declared.setdefault(spans[name_index].token.value, name_index)
+                        continue
+                edits.append(TextEdit(span.start, spans[index + 1].end, f"@gpu({stage.value})"))
                 name_index = cls._entry_name_index(spans, index + 2) if stage.value == "compute" else None
                 if name_index is not None:
                     declared.setdefault(spans[name_index].token.value, name_index)
@@ -3669,7 +3705,7 @@ class GpuKernelMigrator:
     @classmethod
     def _kernel_edits(cls, spans: list[TokenSpan], source: str, kernel: GpuKernel) -> list[TextEdit]:
         at = spans[kernel.at_index]
-        edits = [TextEdit(at.end, at.end, " compute")]
+        edits = [TextEdit(at.end, at.end, "(compute)")]
         if kernel.return_element is not None:
             edits.append(TextEdit(spans[kernel.return_start].start, spans[kernel.return_end].end, "void"))
 

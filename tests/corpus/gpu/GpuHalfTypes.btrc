@@ -4,7 +4,7 @@ import Library.GPU.GPUCommandBatch;
 import Library.GPU.GPUBuffer;
 import Library.Testing.Expect;
 
-@gpu compute void run(ElementIndex element, ReadWriteBuffer<float> out) {
+@gpu(compute) void run(ElementIndex element, ReadWriteBuffer<float> out) {
 	Float16 halfValue = Float16((float)element.index * 0.25f);
 	BFloat16 shortValue = BFloat16((float)element.index * 0.5f);
 	out[element.index] = (float)halfValue + (float)shortValue;

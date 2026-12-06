@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void countDown(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
+@gpu(compute) void countDown(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	int val = a[i];
 	int count = 0;

@@ -1,5 +1,5 @@
 import Library.Testing.Expect;
-@gpu compute void shiftAndBits(ElementIndex element, ReadBuffer<int> a, int n, ReadWriteBuffer<int> result) {
+@gpu(compute) void shiftAndBits(ElementIndex element, ReadBuffer<int> a, int n, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	int x = a[i] << n;
 	int y = x >> 1;

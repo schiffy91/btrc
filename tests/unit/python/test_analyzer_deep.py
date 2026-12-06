@@ -59,7 +59,7 @@ def test_gpu_body_with_loop_call_and_member_validates():
     # A valid kernel body with a c-for, a member access, and nested control flow
     # drives the @gpu body-validation recursion over each statement/expression.
     src = """
-    @gpu compute
+    @gpu(compute)
     void process(ElementIndex e, ReadWriteBuffer<float> xs, int n) {
         int i = e.index;
         for (int j = 0; j < n; j = j + 1) {

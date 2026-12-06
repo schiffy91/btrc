@@ -193,7 +193,7 @@ def test_gpu_compute_auto_selects_wgsl_for_wasm32_web_and_validates_with_naga(tm
     assert Compiler.select_gpu_target("wgsl", "wasm32-web") == "wgsl"
 
     source = """
-@gpu compute void scaleValues(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<float> output) {
+@gpu(compute) void scaleValues(ElementIndex element, ReadBuffer<float> input, ReadWriteBuffer<float> output) {
 	int i = element.index;
 	output[i] = input[i] * 2.0f;
 }

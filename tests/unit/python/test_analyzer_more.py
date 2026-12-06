@@ -24,7 +24,7 @@ def test_gpu_builtin_outside_gpu_function_is_error():
 
 
 def test_gpu_builtin_with_arguments_is_error():
-    src = "@gpu compute\nvoid f(ElementIndex e, ReadWriteBuffer<int> a) { workgroupBarrier(5); }\nint main() { return 0; }"
+    src = "@gpu(compute)\nvoid f(ElementIndex e, ReadWriteBuffer<int> a) { workgroupBarrier(5); }\nint main() { return 0; }"
     assert _has(errors(src), "workgroupBarrier")
 
 

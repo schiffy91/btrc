@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void matRowSum(ElementIndex element, ReadBuffer<float> matrix, int cols, ReadWriteBuffer<float> result) {
+@gpu(compute) void matRowSum(ElementIndex element, ReadBuffer<float> matrix, int cols, ReadWriteBuffer<float> result) {
 	int row = element.index;
 	float sum = 0.0;
 	for (int col = 0; col < cols; col++) {

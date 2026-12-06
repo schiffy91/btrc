@@ -11,7 +11,7 @@ struct ChildQuadCorner {
 };
 
 /* Six vertices: (-1, -1) (1, -1) (-1, 1), then (-1, 1) (1, -1) (1, 1). */
-@gpu vertex ChildQuadCorner childQuadVertex(VertexContext context, ChildQuad quad) {
+@gpu(vertex) ChildQuadCorner childQuadVertex(VertexContext context, ChildQuad quad) {
 	int index = context.vertexIndex;
 	Float2 corner = Float2(index == 1 || index == 4 || index == 5 ? 1.0f : -1.0f, index == 2 || index == 3 || index == 5 ? 1.0f : -1.0f);
 	ChildQuadCorner placed;
@@ -20,7 +20,7 @@ struct ChildQuadCorner {
 	return placed;
 }
 
-@gpu pixel Float4 childQuadPixel(ChildQuadCorner corner, ChildQuad quad, SampledTexture2D image) { return image.sample(corner.uv) * quad.tint; }
+@gpu(pixel) Float4 childQuadPixel(ChildQuadCorner corner, ChildQuad quad, SampledTexture2D image) { return image.sample(corner.uv) * quad.tint; }
 
 /* The quad of `tint` over the left (offset -0.5) or right (0.5) half. */
 ChildQuad childQuad(float red, float green, float blue, float alpha, float offset) {

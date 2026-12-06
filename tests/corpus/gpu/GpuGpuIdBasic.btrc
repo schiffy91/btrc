@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void identity(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+@gpu(compute) void identity(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i];
 	return;

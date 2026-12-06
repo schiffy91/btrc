@@ -2,7 +2,7 @@ import ./Bindings.btrc;
 
 enum BlendMode { Add, Subtract };
 
-@gpu compute void blend(ElementIndex element, @specialize BlendMode mode, @specialize bool enabled, @specialize float scale, float offset, ReadWriteBuffer<float> values) {
+@gpu(compute) void blend(ElementIndex element, @specialize BlendMode mode, @specialize bool enabled, @specialize float scale, float offset, ReadWriteBuffer<float> values) {
 	float sign = mode == Add ? 1.0f : -1.0f;
 	if (enabled) { values[element.index] = values[element.index] * scale + offset * sign; }
 }
@@ -12,14 +12,14 @@ struct Vertex {
 	Float4 color;
 }
 
-@gpu vertex Vertex place(VertexContext c, @specialize float scale) {
+@gpu(vertex) Vertex place(VertexContext c, @specialize float scale) {
 	Vertex v;
 	v.clip = Float4(scale);
 	v.color = Float4(1.0f);
 	return v;
 }
 
-@gpu pixel Float4 color(Vertex v, @specialize bool enabled, @specialize float scale) { return enabled ? v.color * scale : Float4(0.0f); }
+@gpu(pixel) Float4 color(Vertex v, @specialize bool enabled, @specialize float scale) { return enabled ? v.color * scale : Float4(0.0f); }
 
 int evaluations = 0;
 

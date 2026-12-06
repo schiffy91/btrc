@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void conditionalNegate(ElementIndex element, ReadBuffer<float> a, bool negate, ReadWriteBuffer<float> result) {
+@gpu(compute) void conditionalNegate(ElementIndex element, ReadBuffer<float> a, bool negate, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	if (negate) {
 		result[element.index] = -a[i];

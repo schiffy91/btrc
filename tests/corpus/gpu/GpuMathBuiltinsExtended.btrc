@@ -1,5 +1,5 @@
 import Library.Testing.Expect;
-@gpu compute void mathBuiltins(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+@gpu(compute) void mathBuiltins(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	float v = sqrt(a[i]);
 	v = floor(v);

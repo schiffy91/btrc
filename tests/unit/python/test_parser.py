@@ -186,7 +186,7 @@ class TestFunctions:
         assert isinstance(ret.value, BinaryExpr)
 
     def test_parse_gpu_function(self):
-        prog = parse("@gpu compute void kern(float[] a) { }")
+        prog = parse("@gpu(compute) void kern(float[] a) { }")
         f = prog.declarations[0]
         assert isinstance(f, FunctionDecl)
         assert f.gpu is not None and f.gpu.kind == "compute"

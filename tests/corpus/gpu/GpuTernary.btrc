@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void selectMax(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+@gpu(compute) void selectMax(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	float value = a[i] > b[i] ? a[i] : b[i];
 	result[element.index] = value;

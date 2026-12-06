@@ -1,6 +1,6 @@
 const int TILE = 8;
 
-@gpu compute(workgroup = [TILE, 1, 1]) void smemConstExprKernel(ElementIndex i, ReadWriteBuffer<float> dst, SharedMemory<float, TILE * 2> scratch) {
+@gpu(compute, workgroup = [TILE, 1, 1]) void smemConstExprKernel(ElementIndex i, ReadWriteBuffer<float> dst, SharedMemory<float, TILE * 2> scratch) {
 	uint idx = i.index;
 	scratch[idx] = (float)idx;
 	workgroupBarrier();

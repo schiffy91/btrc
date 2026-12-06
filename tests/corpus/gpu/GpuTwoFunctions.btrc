@@ -1,12 +1,12 @@
 import Library.Testing.Expect;
 
-@gpu compute void vectorAdd(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+@gpu(compute) void vectorAdd(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] + b[i];
 	return;
 }
 
-@gpu compute void vectorMul(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+@gpu(compute) void vectorMul(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] * b[i];
 	return;

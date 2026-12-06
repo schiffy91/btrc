@@ -38,7 +38,7 @@ def test_parser_retains_realtime_on_functions_and_methods() -> None:
     "source",
     (
         "@realtime int value = 1;",
-        "@gpu @realtime void render() {}",
+        "@gpu(compute) @realtime void render() {}",
         "class Engine { public @realtime int value; }",
     ),
 )

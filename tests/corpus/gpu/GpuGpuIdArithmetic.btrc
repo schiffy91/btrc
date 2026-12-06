@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void indexSquared(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
+@gpu(compute) void indexSquared(ElementIndex element, ReadBuffer<int> a, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	result[element.index] = i * i;
 	return;

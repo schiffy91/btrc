@@ -151,7 +151,7 @@ def test_fixed_array_assignment_is_rejected():
 
 def test_gpu_compute_uses_read_write_buffer_instead_of_fixed_array_assignment():
     result = _analyze("""
-        @gpu compute void dbl(ElementIndex element, ReadBuffer<int> values, ReadWriteBuffer<int> output) {
+        @gpu(compute) void dbl(ElementIndex element, ReadBuffer<int> values, ReadWriteBuffer<int> output) {
             int index = element.index;
             output[index] = values[index] * 2;
         }
@@ -185,7 +185,7 @@ def test_host_array_return_declarations_are_rejected(source: str, message: str):
 
 def test_gpu_compute_array_return_declaration_is_rejected():
     errors = _errors("""
-        @gpu compute float[] identity(ElementIndex element, ReadBuffer<float> values) {
+        @gpu(compute) float[] identity(ElementIndex element, ReadBuffer<float> values) {
             float out[1];
             return out;
         }

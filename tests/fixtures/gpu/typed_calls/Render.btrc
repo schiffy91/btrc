@@ -10,7 +10,7 @@ struct Varyings {
 	@flat int layer;
 }
 
-@gpu vertex Varyings placeCorner(VertexContext context, @vertex_input Corner corner, float scale, ReadBuffer<float> offsets) {
+@gpu(vertex) Varyings placeCorner(VertexContext context, @vertex_input Corner corner, float scale, ReadBuffer<float> offsets) {
 	Varyings out;
 	out.clip = Float4(corner.position * scale, 0.0f, 1.0f);
 	out.color = corner.color;
@@ -18,7 +18,7 @@ struct Varyings {
 	return out;
 }
 
-@gpu pixel Float4 colorPixel(Varyings input, float scale, Float4 tint, SampledTexture2D image) { return input.color * tint * scale + image.sample(Float2(0.5f, 0.5f)); }
+@gpu(pixel) Float4 colorPixel(Varyings input, float scale, Float4 tint, SampledTexture2D image) { return input.color * tint * scale + image.sample(Float2(0.5f, 0.5f)); }
 
 class Renderer {
 	public GPURenderPipeline<placeCorner, colorPixel> pipeline;

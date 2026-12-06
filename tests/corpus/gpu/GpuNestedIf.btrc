@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void categorize(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<int> result) {
+@gpu(compute) void categorize(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<int> result) {
 	int i = element.index;
 	float val = a[i];
 	if (val >= 0.0) {

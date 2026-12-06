@@ -315,7 +315,7 @@ def test_shared_memory_const_expr_dual_compiler_parity(immutable_btrcc: Path, tm
     src = """
 const int TILE = 8;
 
-@gpu compute(workgroup = [TILE, 1, 1])
+@gpu(compute, workgroup = [TILE, 1, 1])
 void smemConstExprKernel(
     ElementIndex i,
     ReadWriteBuffer<float> dst,

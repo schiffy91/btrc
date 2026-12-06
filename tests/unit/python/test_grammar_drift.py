@@ -171,7 +171,7 @@ class TestMemberModifiers:
         assert isinstance(prog.declarations[0], ClassDecl)
 
     def test_gpu_keep_method(self):
-        prog = parse("class C { public @gpu compute keep int f() { return 1; } }")
+        prog = parse("class C { public @gpu(compute) keep int f() { return 1; } }")
         m = prog.declarations[0].members[0]
         assert m.gpu is not None
         assert m.keep_return is True
@@ -181,7 +181,7 @@ class TestMemberModifiers:
         assert prog.declarations[0].members[0].is_abstract is True
 
     def test_full_modifier_order_abstract_gpu_keep(self):
-        prog = parse("abstract class C { public abstract @gpu compute keep int f(); }")
+        prog = parse("abstract class C { public abstract @gpu(compute) keep int f(); }")
         m = prog.declarations[0].members[0]
         assert m.is_abstract and m.gpu is not None and m.keep_return
 

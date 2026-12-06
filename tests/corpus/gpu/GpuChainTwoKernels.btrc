@@ -1,12 +1,12 @@
 import Library.Testing.Expect;
 
-@gpu compute void scaleArray(ElementIndex element, ReadBuffer<float> a, float factor, ReadWriteBuffer<float> result) {
+@gpu(compute) void scaleArray(ElementIndex element, ReadBuffer<float> a, float factor, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] * factor;
 	return;
 }
 
-@gpu compute void addArrays(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
+@gpu(compute) void addArrays(ElementIndex element, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] + b[i];
 	return;

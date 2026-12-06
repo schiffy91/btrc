@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void addInPlace(ElementIndex element, ReadWriteBuffer<float> a, ReadBuffer<float> b) {
+@gpu(compute) void addInPlace(ElementIndex element, ReadWriteBuffer<float> a, ReadBuffer<float> b) {
 	int i = element.index;
 	a[i] = a[i] + b[i];
 }

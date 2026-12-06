@@ -203,7 +203,7 @@ class GPUDevice {
 	/// import Library.GPU.GPUBuffer;
 	/// import Library.GPU.GPUCommandBatch;
 	///
-	/// @gpu compute void fill(ElementIndex e, @specialize uint value, ReadWriteBuffer<uint> outBuffer) {
+	/// @gpu(compute) void fill(ElementIndex e, @specialize uint value, ReadWriteBuffer<uint> outBuffer) {
 	///     outBuffer[e.index] = value;
 	/// }
 	/// int main() {

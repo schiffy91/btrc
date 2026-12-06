@@ -17,7 +17,7 @@ class GpuCpuRef {
 	}
 }
 
-/* Strict C11 CPU evaluator emitter for '@gpu stage' entries (mirrors gpu_cpu_c_emitter.py). */
+/* Strict C11 CPU evaluator emitter for '@gpu(stage)' entries (mirrors gpu_cpu_c_emitter.py). */
 class GpuCpuStageCEmitter {
 	private IRGpuModule module;
 	private IRGpuEntry entry;

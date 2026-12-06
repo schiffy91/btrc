@@ -11,7 +11,7 @@ struct Varyings {
 	@flat int tag;
 }
 
-@gpu vertex Varyings place(VertexContext vertex) {
+@gpu(vertex) Varyings place(VertexContext vertex) {
 	Varyings out;
 	Float2 xy = vertex.vertexIndex == 0 ? Float2(-1.0f, -1.0f) : vertex.vertexIndex == 1 ? Float2(3.0f, -1.0f) : Float2(-1.0f, 3.0f);
 	out.clip = Float4(xy, 0.5f, 1.0f);
@@ -19,7 +19,7 @@ struct Varyings {
 	return out;
 }
 
-@gpu pixel Float4 shade(Varyings input) { return input.tag == 7 ? Float4(0.0f, 1.0f, 0.0f, 1.0f) : Float4(1.0f, 0.0f, 0.0f, 1.0f); }
+@gpu(pixel) Float4 shade(Varyings input) { return input.tag == 7 ? Float4(0.0f, 1.0f, 0.0f, 1.0f) : Float4(1.0f, 0.0f, 0.0f, 1.0f); }
 
 int main() {
 	if (!GPUDevice.isAvailable()) {

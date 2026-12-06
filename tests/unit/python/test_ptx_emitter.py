@@ -598,13 +598,13 @@ struct Corner {
 \t@position Float4 position;
 }
 
-@gpu vertex Corner placeCorner(VertexContext context) {
+@gpu(vertex) Corner placeCorner(VertexContext context) {
 \tCorner corner;
 \tcorner.position = Float4(0.0f, 0.0f, 0.0f, 1.0f);
 \treturn corner;
 }
 
-@gpu pixel Float4 colorCorner(Corner corner) { return Float4(1.0f, 0.0f, 0.0f, 1.0f); }
+@gpu(pixel) Float4 colorCorner(Corner corner) { return Float4(1.0f, 0.0f, 0.0f, 1.0f); }
 
 int main(Vector<string> args) {
 \tif (args.length > 99) {

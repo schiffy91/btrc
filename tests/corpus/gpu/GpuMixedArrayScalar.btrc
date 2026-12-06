@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void clampValues(ElementIndex element, ReadBuffer<float> a, float minVal, float maxVal, ReadWriteBuffer<float> result) {
+@gpu(compute) void clampValues(ElementIndex element, ReadBuffer<float> a, float minVal, float maxVal, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	float val = a[i];
 	if (val < minVal) {

@@ -5,12 +5,12 @@ struct StrokeSettings {
 	int erase;
 }
 
-@gpu compute void paintStroke(PixelCoordinate pixel, StrokeSettings settings, ReadTexture2D prevMask, WriteTexture2D<R8Unorm> nextMask) {
+@gpu(compute) void paintStroke(PixelCoordinate pixel, StrokeSettings settings, ReadTexture2D prevMask, WriteTexture2D<R8Unorm> nextMask) {
 	Float4 value = prevMask.load(pixel.column, pixel.row);
 	nextMask.store(pixel.column, pixel.row, value * settings.radius);
 }
 
-@gpu compute void scale(ElementIndex element, float factor, bool flip, ReadBuffer<float> input, ReadWriteBuffer<float> output) { output[element.index] = input[element.index] * factor; }
+@gpu(compute) void scale(ElementIndex element, float factor, bool flip, ReadBuffer<float> input, ReadWriteBuffer<float> output) { output[element.index] = input[element.index] * factor; }
 
 int main() {
 	var batch = GPUCommandBatch();

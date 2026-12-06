@@ -49,7 +49,7 @@ interface IGPUView extends IView {
 	GPUSurfaceRenderer frameRenderer();
 	/// Acquires a drawable frame and supplies its clear color. Inspect the returned availability before drawing.
 	GPUFrameAvailability beginFrame(double red, double green, double blue, double alpha = 1.0);
-	/// A pipeline of a `@gpu vertex` and a `@gpu pixel` function on the view's
+	/// A pipeline of a `@gpu(vertex)` and a `@gpu(pixel)` function on the view's
 	/// device. `state` names the color target: the frame renderer's format()
 	/// once a frame has begun, for a surface may settle on another format than
 	/// it asked for. Passing the two functions by name gives the result the

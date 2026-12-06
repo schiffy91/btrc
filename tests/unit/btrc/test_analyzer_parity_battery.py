@@ -252,12 +252,12 @@ INVALID_PROBES = (
     ),
     ParityProbe(
         "gpu-member-without-body",
-        "class C { public @gpu compute void k() }\nint main() { return 0; }\n",
-        GpuDiagnostic("Expected LBRACE, got RBRACE '}'", 1, 40),
+        "class C { public @gpu(compute) void k() }\nint main() { return 0; }\n",
+        GpuDiagnostic("Expected LBRACE, got RBRACE '}'", 1, 41),
     ),
     ParityProbe(
         "gpu-member",
-        "class C { public @gpu compute void k(ElementIndex e, ReadWriteBuffer<int> xs) { xs[e.index] = 1; } }\n"
+        "class C { public @gpu(compute) void k(ElementIndex e, ReadWriteBuffer<int> xs) { xs[e.index] = 1; } }\n"
         "int main() { return 0; }\n",
         GpuDiagnostic(
             "@gpu function 'k': an entry point must be a free function or a static method with a body", 1, 11
@@ -922,10 +922,10 @@ def test_source_include_of_a_standard_header_is_emitted_once(harness: ParityHarn
 
 
 def test_gpu_compute_entry_shader_descriptor_matches_between_compilers(harness: ParityHarness) -> None:
-    """Both compilers emit the same shader descriptor and no legacy CPU fallback for @gpu compute."""
+    """Both compilers emit the same shader descriptor and no legacy CPU fallback for @gpu(compute)."""
     probe = ParityProbe(
         "gpu-compute-float-division",
-        "@gpu compute void k(ElementIndex e, ReadWriteBuffer<float> fs, float d) {\n"
+        "@gpu(compute) void k(ElementIndex e, ReadWriteBuffer<float> fs, float d) {\n"
         "    var half = 0.5;\n"
         "    fs[e.index] = fs[e.index] / d * half;\n}\n"
         "int main() { return 0; }\n",

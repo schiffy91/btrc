@@ -50,7 +50,7 @@ btrc is a self-hosted six-stage compiler (Lexer, Parser, Analyzer, IR Generator,
 - **Strict C11 and WebAssembly output.** For CPU code, btrc emits clean, warning-free C11 across parallel module units compiled by Clang, GCC, MSVC, or Emscripten (`wasm32-web`). You get decades of native codegen optimization, standard debuggers, and sanitizers (ASan, UBSan, TSan) with zero runtime VM overhead.
 - **Memory management without a GC.** Classes use automatic reference counting with a cycle collector, avoiding stop-the-world pauses. The optimizer eliminates most refcount traffic statically through borrowed parameter inference, retain/release elision, escape-analysis stack promotion, and non-atomic thread-local counts. Value `struct`s carry zero header overhead, `Library.Core.Memory` (`Arena`, `SlabPool<T>`, `ObjectPool<T>`, `BufferPool`) and `GPUStagingPool` eliminate hot-loop heap churn, and raw pointers remain available when you opt in.
 - **Verification built into the language and stdlib.** Instead of asking every app team to maintain a separate theorem-prover model, btrc eats the verification burden once in the compiler and standard library so your batteries-included foundation is rock solid. Fast decidable proofs run on every build today: strict `T?` nullability, `@must_close` linear handles (`GPUFence`, `GPUCommandBatch`, file leases, snapshots), `@nothrow` cleanup paths, `@noalloc` / `@alloc(arena)` allocation bounds, `@ui` + `@blocking(category)` non-blocking call graphs (with `--report-ui-escapes` and `UIWatchdog`), and `@realtime` bounded execution (forbidding allocation, throws, unbounded loops, and recursion). Deeper formal proofs are planned on the same btrc source and stdlib primitives: SMT `@requires`/`@ensures` contracts across codecs, parsers, and memory pools, lock-free concurrency model checking on emitted C11 (`SPSCQueue`, `MPSCQueue`, executors, ARC gates), and compiler translation validation, so apps inherit verified primitives without writing proof scripts.
-- **First-class GPU shaders.** Mark functions `@gpu compute`, `@gpu vertex`, or `@gpu pixel` using plain value `struct`s and regular pure btrc helpers. The compiler verifies GPU legality and CPU/GPU struct byte layouts at compile time, then emits native **Metal (MSL)** on Apple, **Vulkan (SPIR-V)** on Linux, Windows, and Android, **CUDA (PTX + cuBLAS)** on NVIDIA, and **WebGPU (WGSL)** on Web.
+- **First-class GPU shaders.** Mark functions `@gpu(compute)`, `@gpu(vertex)`, `@gpu(pixel)`, or `@gpu(stage)` using plain value `struct`s and regular pure btrc helpers. The compiler verifies GPU legality and CPU/GPU struct byte layouts at compile time, then emits native **Metal (MSL)** on Apple, **Vulkan (SPIR-V)** on Linux, Windows, and Android, **CUDA (PTX + cuBLAS)** on NVIDIA, and **WebGPU (WGSL)** on Web.
 - **Native OS integration and zero-copy interop.** The 11-domain standard library is written in btrc and binds directly to each OS (`UI.Native` maps to AppKit, UIKit, Wayland, Win32, Android Views, and real browser DOM; `UI.Canvas` renders directly to native GPU surfaces). Existing C, C++, Objective-C, Java, COM, and DBus libraries link through `btrc.toml`, and `Library.Scripting` embeds a virtualized bytecode VM with JSON-configured permissions for safe user plugins in the same language.
 
 ## There is no free lunch
@@ -201,11 +201,11 @@ blocking calls during testing.
 
 ### GPU compute
 
-Mark a compute entry with `@gpu compute`. The compiler checks resource types,
+Mark a compute entry with `@gpu(compute)`. The compiler checks resource types,
 lays out the scalar arguments and emits the shader for the platform.
 
 ~~~btrc
-@gpu compute void sgdUpdate(ElementIndex e, float lr, ReadWriteBuffer<float> weights, ReadBuffer<float> gradients) {
+@gpu(compute) void sgdUpdate(ElementIndex e, float lr, ReadWriteBuffer<float> weights, ReadBuffer<float> gradients) {
     int i = e.index;
     float w = weights[i];
     weights[i] = w - lr * (gradients[i] + 0.001f * w);
@@ -258,7 +258,7 @@ pipeline after the surface reports its pixel format. Each draw passes a color
 value to the pixel shader.
 
 ```
-@gpu pixel Float4 triangleColor(TriangleCorner corner, Float4 color) { return color; }
+@gpu(pixel) Float4 triangleColor(TriangleCorner corner, Float4 color) { return color; }
 
 var pipeline = view.createPipeline(triangleCorner, triangleColor,
     GPURenderState().colorTarget(renderer.format(), GPU_BLEND_NONE));

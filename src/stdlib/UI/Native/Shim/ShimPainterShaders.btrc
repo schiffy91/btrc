@@ -39,7 +39,7 @@ struct ShimPainterVaryings {
 	@flat int mode;
 };
 
-@gpu vertex ShimPainterVaryings shimPainterVertex(@vertex_input ShimPainterVertex point, Float2 viewport) {
+@gpu(vertex) ShimPainterVaryings shimPainterVertex(@vertex_input ShimPainterVertex point, Float2 viewport) {
 	ShimPainterVaryings varyings;
 	varyings.position = Float4(point.position.x / viewport.x * 2.0f - 1.0f, 1.0f - point.position.y / viewport.y * 2.0f, 0.0f, 1.0f);
 	varyings.uv = point.uv;
@@ -63,7 +63,7 @@ float shimPainterCoverage(Float2 pixel, Float4 rect, float radius) {
 	return clamp(0.5f - edge, 0.0f, 1.0f);
 }
 
-@gpu pixel Float4 shimPainterPixel(ShimPainterVaryings varyings, ReadTexture2D atlas, Sampler atlasSampler) {
+@gpu(pixel) Float4 shimPainterPixel(ShimPainterVaryings varyings, ReadTexture2D atlas, Sampler atlasSampler) {
 	Float4 sampled = atlas.sample(atlasSampler, varyings.uv);
 	Float4 color = varyings.color;
 	Float2 pixel = varyings.position.xy;

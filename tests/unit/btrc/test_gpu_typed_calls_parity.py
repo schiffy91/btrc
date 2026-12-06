@@ -38,7 +38,7 @@ def test_specialization_payload_parity(semantic_btrcc: Path, tmp_path: Path) -> 
 
     program = tmp_path / "SpecializedCompute.btrc"
     program.write_text(
-        "@gpu compute void choose(ElementIndex e, @specialize bool enabled, @specialize float factor, "
+        "@gpu(compute) void choose(ElementIndex e, @specialize bool enabled, @specialize float factor, "
         "ReadWriteBuffer<float> output) { if (enabled) { output[e.index] = factor; } }\n"
         "int main() { return 0; }\n"
     )

@@ -1358,7 +1358,7 @@ class GpuAnalyzer {
 				extents.push(value.known ? (int)value.value : 0);
 			}
 			if (!positive) {
-				self.error("'@gpu compute' workgroup must have one to three positive integer constants", stage);
+				self.error("'@gpu(compute)' workgroup must have one to three positive integer constants", stage);
 				entry.valid = false;
 				return;
 			}
@@ -1367,7 +1367,7 @@ class GpuAnalyzer {
 			entry.workgroupY = extents.get(1);
 			entry.workgroupZ = extents.get(2);
 		} else if (row.workgroup.length == 0) {
-			self.entryError(entry.name, "a WorkgroupPosition kernel must state its size: '@gpu compute(workgroup = [x, y, z])'", declaration);
+			self.entryError(entry.name, "a WorkgroupPosition kernel must state its size: '@gpu(compute, workgroup = [x, y, z])'", declaration);
 			entry.valid = false;
 		} else {
 			entry.workgroupX = row.workgroup.get(0);
@@ -1478,7 +1478,7 @@ class GpuAnalyzer {
 
 	private void checkStage(GpuEntryInfo entry, Node declaration) {
 		if (entry.params.length < 2) {
-			self.entryError(entry.name, "a '@gpu stage' entry requires a PixelCoordinate or ElementIndex first parameter and a value second parameter", declaration);
+			self.entryError(entry.name, "a '@gpu(stage)' entry requires a PixelCoordinate or ElementIndex first parameter and a value second parameter", declaration);
 			entry.valid = false;
 			return;
 		}
@@ -1490,18 +1490,18 @@ class GpuAnalyzer {
 			if (parameter.role == "input" || parameter.role == "shared") { badRole = true; }
 		}
 		if (first.role != "context" || (first.resource != "PixelCoordinate" && first.resource != "ElementIndex") || contexts != 1) {
-			self.entryError(entry.name, "the first parameter of a '@gpu stage' entry must be PixelCoordinate or ElementIndex", declaration);
+			self.entryError(entry.name, "the first parameter of a '@gpu(stage)' entry must be PixelCoordinate or ElementIndex", declaration);
 			entry.valid = false;
 			return;
 		}
 		if (badRole) {
-			self.entryError(entry.name, "'@vertex_input' and 'SharedMemory' are not allowed in a '@gpu stage' entry", declaration);
+			self.entryError(entry.name, "'@vertex_input' and 'SharedMemory' are not allowed in a '@gpu(stage)' entry", declaration);
 			entry.valid = false;
 			return;
 		}
 		GpuParameter second = entry.params.get(1);
 		if (second.role != "uniform") {
-			self.entryError(entry.name, "the second parameter of a '@gpu stage' entry must be its input value", declaration);
+			self.entryError(entry.name, "the second parameter of a '@gpu(stage)' entry must be its input value (Float4 for PixelCoordinate, or a GPU value type for ElementIndex)", declaration);
 			entry.valid = false;
 			return;
 		}
@@ -1513,13 +1513,13 @@ class GpuAnalyzer {
 			entry.workgroupX = 64; entry.workgroupY = 1; entry.workgroupZ = 1;
 		}
 		if (first.resource == "PixelCoordinate" && second.type != GpuType.vectorOf("f32", 4)) {
-			self.entryError(entry.name, f"a PixelCoordinate '@gpu stage' second parameter must be 'Float4', got '{second.typeText}'", declaration);
+			self.entryError(entry.name, f"a PixelCoordinate '@gpu(stage)' second parameter must be 'Float4', got '{second.typeText}'", declaration);
 			entry.valid = false;
 			return;
 		}
 		GpuType? output = self.plainValueType(declaration.returnType);
 		if (output == null || output != second.type) {
-			self.entryError(entry.name, f"a '@gpu stage' entry must return the same type as its second parameter ('{second.typeText}')", declaration);
+			self.entryError(entry.name, f"a '@gpu(stage)' entry must return the same type as its second parameter ('{second.typeText}')", declaration);
 			entry.valid = false;
 			return;
 		}
@@ -3623,7 +3623,7 @@ class GpuTypedCalls {
 	private void checkRefinement(GpuAnalyzer analyzer, IGpuArgumentRules rules, Node typeExpr) {
 		Vector<string>? names = GpuCallTypes.refinementNames(typeExpr);
 		if (names == null || self.declaredStage(names.get(0)) != "vertex" || self.declaredStage(names.get(1)) != "pixel") {
-			analyzer.error(f"'{rules.sourceText(typeExpr)}' must name a '@gpu vertex' function and a '@gpu pixel' function", typeExpr);
+			analyzer.error(f"'{rules.sourceText(typeExpr)}' must name a '@gpu(vertex)' function and a '@gpu(pixel)' function", typeExpr);
 			return;
 		}
 		self.checkPairing(analyzer, typeExpr, names.get(0), names.get(1));
@@ -3652,7 +3652,7 @@ class GpuTypedCalls {
 			GpuEntryInfo? entry = key.isEmpty() ? null : analyzer.program.entry(key);
 			if (entry == null || entry.stage != pending.form) {
 				string noun = pending.form == "compute" ? "kernel" : "stage";
-				analyzer.error(f"the {noun} of a typed GPU call must be the name of a '@gpu {pending.form}' function", site);
+				analyzer.error(f"the {noun} of a typed GPU call must be the name of a '@gpu({pending.form})' function", site);
 				return null;
 			}
 			if (!entry.valid) { return null; }

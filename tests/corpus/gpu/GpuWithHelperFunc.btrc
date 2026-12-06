@@ -7,7 +7,7 @@ int factorial(int n) {
 	return n * factorial(n - 1);
 }
 
-@gpu compute void scale(ElementIndex element, ReadBuffer<float> a, float factor, ReadWriteBuffer<float> result) {
+@gpu(compute) void scale(ElementIndex element, ReadBuffer<float> a, float factor, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] * factor;
 	return;

@@ -125,7 +125,7 @@
   -- AT_<NAME> token. Only annotations listed here are recognized.
 
   @annotations {
-    gpu           -- followed by a stage word: a GPU entry point
+    gpu           -- followed by a parenthesized stage (compute, vertex, pixel, stage): a GPU entry point
     realtime      -- requires a transitively realtime-safe function body
     ui            -- enforces non-blocking UI-thread execution; @ui(blocking) waives enforcement
     blocking      -- declares a blocking UI effect category on a function or method
@@ -256,19 +256,17 @@
                      "private static" members are usable only inside their
                      class (is_private_static), as "private" ones are. *) ;
 
-  gpu_annotation = "@gpu" gpu_stage ;
+  gpu_annotation = "@gpu" "(" gpu_stage ")" ;
 
-  gpu_stage   = "compute" [ "(" "workgroup" "=" "[" expr { "," expr } "]" ")" ]
+  gpu_stage   = "compute" [ "," "workgroup" "=" "[" expr { "," expr } "]" ]
               | "vertex"
               | "pixel"
               | "stage"
-                (* compute, vertex, pixel, workgroup and instance are
+                (* compute, vertex, pixel, stage, workgroup and instance are
                    contextual words: IDENT tokens with these spellings, read
-                   as stage words only here. They are not keywords. After
-                   "compute", "(" opens the workgroup clause only when the
-                   next two tokens are IDENT "workgroup" and "="; otherwise
-                   it starts the return type. One to three extents, each an
-                   integer constant expression. *) ;
+                   as stage words only here. They are not keywords.
+                   "workgroup" is only allowed for the "compute" stage, with
+                   one to three extents, each an integer constant expression. *) ;
 
   ui_annotation = "@ui" [ "(" "blocking" ")" ]
                 | "@blocking" "(" IDENT ")"

@@ -1,6 +1,6 @@
 import Library.Testing.Expect;
 
-@gpu compute void doubleValues(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
+@gpu(compute) void doubleValues(ElementIndex element, ReadBuffer<float> a, ReadWriteBuffer<float> result) {
 	int i = element.index;
 	result[element.index] = a[i] * 2.0;
 	return;
