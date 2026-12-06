@@ -628,6 +628,12 @@ class ExpressionValidator {
 			TypeValidator.fail("Type 'string' has no field '" + expression.field + "'; use a string method call", expression);
 		}
 		if (receiver.base == "Tuple") {
+			if ((receiver.isArray || receiver.pointerDepth > 0) && !expression.arrow) {
+				TypeValidator.fail("Cannot access tuple field '" + expression.field + "' on '" + self.types.formatType(receiver) + "'", expression);
+			}
+			if (expression.arrow && !receiver.isArray && receiver.pointerDepth == 0) {
+				TypeValidator.fail("Cannot use '->' on non-pointer tuple '" + self.types.formatType(receiver) + "'", expression);
+			}
 			int tupleIndex = SemanticTypeSystem.tupleIndex(expression.field);
 			if (tupleIndex < 0 || expression.field != "_" + Strings.fromInt(tupleIndex)) {
 				TypeValidator.fail("Tuple has no field '" + expression.field + "'; use '_N' for a zero-based element index", expression);
@@ -1399,6 +1405,13 @@ class ExpressionValidator {
 			self.validatePointerIntegerCast(expression,  vars);
 			Node? source = self.types.resolveAliases(self.types.inferType(expression.expr, vars));
 			Node? target = self.types.resolveAliases(expression.targetType);
+			if (source != null && target != null) {
+				bool sourceTupleValue = source.base == "Tuple" && !source.isArray && source.pointerDepth == 0;
+				bool targetTupleValue = target.base == "Tuple" && !target.isArray && target.pointerDepth == 0;
+				if ((sourceTupleValue || targetTupleValue) && !(target.base == "void" && target.pointerDepth == 0 && !target.isArray) && self.types.formatType(source) != self.types.formatType(target)) {
+					TypeValidator.fail("Cannot cast '" + self.types.formatType(source) + "' to '" + self.types.formatType(target) + "'", expression);
+				}
+			}
 			bool interfaceQuery = source != null && target != null && self.state.analyzed.isInterface(source.base) && self.state.analyzed.isInterface(target.base) && target.isNullable && source.pointerDepth <= 1 && target.pointerDepth == 1 && !source.isArray && !target.isArray;
 			if (source != null && target != null && self.state.analyzed.isInterface(target.base) && !interfaceQuery && !self.operators.isNullType(source) && !self.operators.specializationIsSubtype(source, target)) { TypeValidator.fail("Interface casts require a proven implementation upcast or a nullable interface query", expression); }
 			if (source != null && target != null && self.state.analyzed.isInterface(source.base) && (self.state.analyzed.isClass(target.base) || self.state.analyzed.isGenericClass(target.base))) { TypeValidator.fail("Interface downcasts require a runtime type proof", expression); }
@@ -1426,13 +1439,17 @@ class ExpressionValidator {
 				string name = TypeIdentity.ordinaryIdentifier(expression.operand.type);
 				/* A global hides neither a type parameter nor a declared type. */
 				bool hiddenGlobal = self.state.analyzed.globalVarTypes.has(name) && (self.state.typeParams.has(name) || self.state.analyzed.declaresTypeName(name));
-				if (name != "" && vars.has(name) && !hiddenGlobal) {
+				bool enumValue = name != "" && !vars.has(name) && self.state.analyzed.isEnumValue(name) && !self.state.typeParams.has(name) && !self.state.analyzed.declaresTypeName(name);
+				if ((name != "" && vars.has(name) && !hiddenGlobal) || enumValue) {
 					Node value = Node();
 					value.kind = NK_IDENTIFIER;
 					value.name = name;
 					value.line = expression.operand.type.line;
 					value.col = expression.operand.type.col;
 					self.validateExpr(value, vars);
+				} else if (name != "" && !self.types.knownDeclarationType(expression.operand.type) && !self.sourceMacros.declared(name) && !self.state.analyzed.unmodeledIncludeLines.has(expression.line) && !self.names.foreignConstant(name, expression)) {
+					Node site = expression.operand.type.line != 0 ? expression.operand.type : expression;
+					TypeValidator.fail("Unknown type or identifier '" + name + "' in sizeof", site);
 				}
 			}
 			self.validateFlexibleArraySizeof(expression, vars);

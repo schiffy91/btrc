@@ -4,6 +4,7 @@ import ../../analyzer/Models.btrc;
 import ../../analyzer/ownership/Values.btrc;
 import ../../analyzer/Types.btrc;
 import ../../analyzer/validation/Storage.btrc;
+import ../../frontend/Models.btrc;
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Types.btrc;
@@ -152,8 +153,7 @@ class AggregateValueLowerer {
 		if (!self.analyzed.isGenericClass(resolved.base) || self.collectionClass(resolved.base)) {
 			return;
 		}
-		fprintf(stderr, "error: cannot use a non-empty brace initializer for " + "heap class '%s'; use an explicit constructor call at %d:%d\n", resolved.base, expression.line, expression.col);
-		exit(1);
+		FeDiagnosticSources.fail(f"cannot use a non-empty brace initializer for heap class '{resolved.base}'; use an explicit constructor call", expression.line, expression.col);
 	}
 
 	private bool collectionClass(string name) { return name == "Array" || name == "List" || name == "Map" || name == "Set" || name == "Vector"; }
@@ -166,16 +166,14 @@ class AggregateValueLowerer {
 		if (!arrayType.isArray || arrayType.arraySize == null || self.analyzed.constantArrayBoundKeys.has(AstIdentity.key(arrayType.arraySize))) {
 			return;
 		}
-		fprintf(stderr, "error: %s is a variable-length array and cannot have " + "an initializer at %d:%d\n", subject, initializer.line, initializer.col);
-		exit(1);
+		FeDiagnosticSources.fail(f"{subject} is a variable-length array and cannot have an initializer", initializer.line, initializer.col);
 	}
 
 	public Vector<SemanticInitializerSlot> initializerSlots(Node target, Node initializer) {
 		Vector<SemanticInitializerProblem> problems = [];
 		Vector<SemanticInitializerSlot> slots = SemanticTypeSystem.initializerLeafSlots(target, initializer, self.analyzed, problems);
 		for problem in problems {
-			fprintf(stderr, "error: %s at %d:%d\n", problem.message, problem.site.line, problem.site.col);
-			exit(1);
+			FeDiagnosticSources.fail(problem.message, problem.site.line, problem.site.col);
 		}
 		return slots;
 	}

@@ -138,7 +138,11 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 
 	public double fittingHeight() { return self._view.fittingHeight(); }
 
-	public void arrange(double x, double y, double width, double height) { self._view.arrange(x, y, width, height); }
+	public void arrange(double x, double y, double width, double height) {
+		self._view.arrange(x, y, width, height);
+		var slider = self._slider;
+		if (slider != null) { self.syncPresentation(slider); }
+	}
 
 	public bool isVisible() { return self._view.isVisible(); }
 
@@ -152,7 +156,11 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 
 	public void cancelPointerCapture() { self._view.cancelPointerCapture(); }
 
-	public void setVisible(bool visible) { self._view.setVisible(visible); }
+	public void setVisible(bool visible) {
+		self._view.setVisible(visible);
+		var slider = self._slider;
+		if (visible && slider != null) { self.syncPresentation(slider); }
+	}
 
 	public void setCursor(ViewCursorKind kind) { self._view.setCursor(kind); }
 
@@ -175,6 +183,46 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 		double ticks = range.step > 0.0 ? (range.maximum - range.minimum) / range.step : 0.0;
 		slider.setNumberOfTickMarks(ticks >= 1.0 && ticks <= 64.0 ? (int)Math.floorDouble(ticks) + 1 : 0);
 		slider.setDoubleValue(self._interaction.value());
+		self.syncPresentation(slider);
+	}
+
+	/* AppKit's NSSliderCell can retain an unstarted internal value animation
+	 * after tracking or disable/re-enable, leaving knobRectFlipped: and the
+	 * rendered knob at the stale start value even after setDoubleValue:. When
+	 * the cell's knob position disagrees with the projected value, replace it
+	 * with a fresh NSSliderCell carrying the same public properties so native
+	 * rendering and value stay synchronized. */
+	private void syncPresentation(NSSlider slider) {
+		var old = (NSSliderCell?)slider.cell();
+		if (old == null) { return; }
+		double minValue = old.minValue();
+		double maxValue = old.maxValue();
+		double span = maxValue - minValue;
+		NSView view = slider;
+		var bounds = view.bounds();
+		if (span <= 0.0 || bounds.size.width <= 0.0) { return; }
+		bool flipped = view.isFlipped();
+		var bar = old.barRectFlipped(flipped);
+		var knob = old.knobRectFlipped(flipped);
+		double travel = bar.size.width - knob.size.width;
+		if (travel <= 1.0) { return; }
+		double fraction = Math.maxDouble(0.0, Math.minDouble(1.0, (old.doubleValue() - minValue) / span));
+		double expectedX = bar.origin.x + fraction * travel;
+		if (Math.absDouble(knob.origin.x - expectedX) <= 2.0) { return; }
+		var fresh = NSSliderCell.new();
+		if (fresh == null) { return; }
+		fresh.setSliderType(old.sliderType());
+		fresh.setControlSize(old.controlSize());
+		fresh.setMinValue(minValue);
+		fresh.setMaxValue(maxValue);
+		fresh.setNumberOfTickMarks(old.numberOfTickMarks());
+		fresh.setTickMarkPosition(old.tickMarkPosition());
+		fresh.setAllowsTickMarkValuesOnly(old.allowsTickMarkValuesOnly());
+		fresh.setContinuous(old.isContinuous());
+		fresh.setEnabled(old.isEnabled());
+		fresh.setDoubleValue(old.doubleValue());
+		slider.setCell(fresh);
+		view.setNeedsDisplay(true);
 	}
 
 	public void setRange(double minimum, double maximum, double step) {
@@ -368,6 +416,7 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 	public void setEnabled(bool enabled) {
 		var state = self._view.stateNode(); state.requireMutation(); var control = self.control(); bool previous = control.isEnabled();
 		state.setEnabled(enabled); try { control.setEnabled(enabled); } catch (string error) { state.setEnabled(previous); throw error; }
+		self.syncPresentation(control);
 	}
 
 	public bool isEnabled() { return self.control().isEnabled(); }

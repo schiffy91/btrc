@@ -878,11 +878,12 @@ class StatementAnalyzer:
             type_expr is not None
             and not type_expr.is_nullable
             and not type_expr.is_array
-            and type_expr.pointer_depth <= 1
             and (
-                type_expr.base == "string"
-                or type_expr.base in self.index.class_table
-                or type_expr.base in self.index.interface_table
+                (type_expr.base == "string" and type_expr.pointer_depth == 0)
+                or (
+                    type_expr.pointer_depth <= 1
+                    and (type_expr.base in self.index.class_table or type_expr.base in self.index.interface_table)
+                )
             )
         )
 
@@ -1376,6 +1377,7 @@ class StatementAnalyzer:
         if stmt.condition:
             self.analyze_expression(stmt.condition)
             self.aggregates.reject_thread_observation(stmt.condition)
+            self._validate_condition(stmt.condition, "C-style for loop")
         self.session.loop_depth += 1
         self.session.break_depth += 1
         body_facts = self.flow.nonnull_facts_for_outcome(stmt.condition, True) if stmt.condition is not None else set()
@@ -1467,9 +1469,25 @@ class StatementAnalyzer:
         self.session.loop_depth -= 1
         self.session.break_depth -= 1
 
+    def _validate_condition(self, expression, subject: str) -> None:
+        if expression is None:
+            return
+        condition_type = self.expressions.infer_type(expression)
+        if condition_type is None or self.types.type_contains_params(
+            condition_type, self.storage.active_type_parameters()
+        ):
+            return
+        if not self.types.is_scalar_condition_type(condition_type):
+            self.session.error(
+                f"{subject} requires a scalar condition, got '{self.types.format_type(condition_type)}'",
+                expression.line,
+                expression.col,
+            )
+
     def _analyze_nullable_if(self, statement) -> None:
         self.analyze_expression(statement.condition)
         self.aggregates.reject_thread_observation(statement.condition)
+        self._validate_condition(statement.condition, "If statement")
         # A branch that never completes (it returns, throws, exits, breaks or
         # continues) contributes no facts to the code after the statement.
         continuing_flows = []
@@ -1502,6 +1520,7 @@ class StatementAnalyzer:
         self.session.replace_nonnull_paths(self.flow.facts_surviving_loop(entry, statement.body, statement.condition))
         self.analyze_expression(statement.condition)
         self.aggregates.reject_thread_observation(statement.condition)
+        self._validate_condition(statement.condition, "Loop")
         self.session.loop_depth += 1
         self.session.break_depth += 1
         self._analyze_nullable_loop_body(
@@ -2508,6 +2527,7 @@ class StatementAnalyzer:
             self.session.break_depth -= 1
             self.analyze_expression(stmt.condition)
             self.aggregates.reject_thread_observation(stmt.condition)
+            self._validate_condition(stmt.condition, "Loop")
         elif isinstance(stmt, ForInStmt):
             self._analyze_for_in(stmt)
         elif isinstance(stmt, ParallelForStmt):

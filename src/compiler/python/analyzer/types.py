@@ -2713,6 +2713,31 @@ class TypeSystem:
             TypeSystem.nullable_collapses_reference_layer(type_expr, base_is_reference=reference_shape)
         )
 
+    def type_contains_params(self, type_expr, active_type_params) -> bool:
+        """Whether ``type_expr`` references any active generic type parameter."""
+        if type_expr is None or not active_type_params:
+            return False
+        if type_expr.base in active_type_params:
+            return True
+        return any(self.type_contains_params(arg, active_type_params) for arg in type_expr.generic_args)
+
+    def is_scalar_condition_type(self, type_expr) -> bool:
+        """Whether ``type_expr`` is a scalar value allowed in boolean conditions."""
+        canonical = self.canonical_type(type_expr)
+        if canonical is None:
+            return False
+        if self.is_numeric_type(canonical, self.index.enum_table):
+            return True
+        if canonical.base == "null" or self.is_scalar_string_value(canonical):
+            return True
+        return bool(
+            canonical.pointer_depth > 0
+            or canonical.is_array
+            or canonical.base in self.index.class_table
+            or canonical.base in self.index.interface_table
+            or canonical.base in ("Thread", "Mutex", "__fn_ptr", "__realtime_fn_ptr")
+        )
+
     def _is_known_declaration_type(self, type_expr, active_type_params=()) -> bool:
         base = type_expr.base
         if (

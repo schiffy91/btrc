@@ -2234,11 +2234,19 @@ class ExpressionLowerer:
         if name is None:
             return None
         if not self._session.local_is_declared(name):
-            # A global hides neither a type parameter of the specialization
-            # being lowered nor a declared type, as the analyzer decides.
+            # A global or enum constant hides neither a type parameter of the
+            # specialization being lowered nor a declared type, as the analyzer decides.
             active = self._types.resolve_active_type(node.operand.type)
             parameter = active is not None and (active.base != name or active.pointer_depth or active.generic_args)
-            if name not in self._analyzed.global_var_types or parameter or self._analyzed.declares_type_name(name):
+            is_enum_member = (
+                name in self._session.enum_lowering_members
+                or sum(1 for values in self._analyzed.enum_table.values() if name in values) == 1
+            )
+            if (
+                (name not in self._analyzed.global_var_types and not is_enum_member)
+                or parameter
+                or self._analyzed.declares_type_name(name)
+            ):
                 return None
         return Identifier(name=name, line=node.operand.type.line, col=node.operand.type.col)
 

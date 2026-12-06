@@ -13,6 +13,7 @@ from src.compiler.python.ir.nodes import (
     IRBreak,
     IRCall,
     IRCast,
+    IRCommaExpr,
     IRContinue,
     IRDoWhile,
     IRExprStmt,
@@ -21,6 +22,7 @@ from src.compiler.python.ir.nodes import (
     IRLiteral,
     IRStatementSequence,
     IRStmt,
+    IRStmtExpr,
     IRVar,
     IRVarDecl,
     IRWhile,
@@ -30,6 +32,7 @@ from src.compiler.python.syntax.ast.generated import (
     BreakStmt,
     CallExpr,
     CForStmt,
+    CommaExpr,
     ContinueStmt,
     DeleteStmt,
     DoWhileStmt,
@@ -468,6 +471,71 @@ class StatementLowerer:
             )
         return False
 
+    def _lower_discarded_header_expr(
+        self,
+        node,
+        provenance: CallableProvenance,
+    ):
+        """Lower a C-for initializer or update expression, releasing discarded owned results."""
+        if isinstance(node, CommaExpr):
+            return IRCommaExpr(
+                expressions=[
+                    IRCast(
+                        target_type=CType(text="void"),
+                        expr=self._lower_discarded_header_expr(element, provenance),
+                    )
+                    for element in node.elements
+                ]
+            )
+        result_type = self._expressions.resolved_expression_type(node)
+        lowered = self._expressions.lower_expr(node, provenance)
+        if self._is_fresh_thread_result(node, result_type):
+            temporary = IRVarDecl(
+                c_type=CType(text=self._types.render(result_type)),
+                name=self._session.fresh_temp("__btrc_discarded_thread"),
+            )
+            self._session.record_declaration(temporary)
+            self._session.require_helper("__btrc_thread_free")
+            target = IRVar(name=temporary.name)
+            return IRStmtExpr(
+                stmts=[temporary],
+                result=IRCommaExpr(
+                    expressions=[
+                        IRBinOp(left=target, op="=", right=lowered),
+                        IRCall(
+                            callee="__btrc_thread_free",
+                            args=[target],
+                            helper_ref="__btrc_thread_free",
+                        ),
+                    ]
+                ),
+            )
+        if self._values.is_managed(result_type) and self._ownership.lowered_result_is_owned(
+            node,
+            provenance=provenance,
+            result_type=result_type,
+        ):
+            temporary = IRVarDecl(
+                c_type=CType(text=self._types.render(result_type)),
+                name=self._session.fresh_temp("__btrc_discarded"),
+            )
+            self._session.record_declaration(temporary)
+            target = IRVar(name=temporary.name)
+            expressions = [
+                IRBinOp(left=target, op="=", right=lowered),
+                self._lifetime.release_value(target, result_type),
+            ]
+            flush = self._lifetime.poll_release_batch(
+                type_exprs=[result_type] if self._values.is_arc(result_type) else []
+            )
+            if flush is not None:
+                expressions.append(flush)
+            return IRStmtExpr(
+                stmts=[temporary],
+                result=IRCommaExpr(expressions=expressions),
+            )
+        return lowered
+
     def lower_item(self, node, provenance: CallableProvenance) -> list[IRStmt]:
         with self._control_flow.jump_statement(node):
             return self.lower_stmt(node, provenance)
@@ -558,7 +626,7 @@ class StatementLowerer:
                         )
                 elif isinstance(node.init, ForInitExpr):
                     plan.init = IRExprStmt(
-                        expr=self._expressions.lower_expr(
+                        expr=self._lower_discarded_header_expr(
                             node.init.expression,
                             provenance,
                         )
@@ -578,7 +646,7 @@ class StatementLowerer:
                 )
                 if node.update is not None:
                     with self._iteration.c_for_update_scope(plan, loop_flow, provenance):
-                        plan.update = self._expressions.lower_expr(
+                        plan.update = self._lower_discarded_header_expr(
                             node.update,
                             provenance,
                         )

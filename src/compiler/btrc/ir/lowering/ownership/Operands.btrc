@@ -5,6 +5,7 @@ import ../../../analyzer/Models.btrc;
 import ../../../analyzer/Operators.btrc;
 import ../../../analyzer/Types.btrc;
 import ../../../analyzer/validation/Storage.btrc;
+import ../../../frontend/Models.btrc;
 import ../../../generated/ast/Node.btrc;
 import ../../../syntax/Types.btrc;
 import ../Types.btrc;
@@ -214,8 +215,7 @@ class OwnershipOperandPlanner {
 	/* The concrete type of a managed operand; a boundary without one cannot be lowered. */
 	public Node requireType(Node? typeExpr, Node expression) {
 		if (typeExpr == null) {
-			fprintf(stderr, "error: managed ownership boundary at %d:%d " + "requires a concrete type\n", expression.line, expression.col);
-			exit(1);
+			FeDiagnosticSources.fail("managed ownership boundary requires a concrete type", expression.line, expression.col);
 		}
 		return typeExpr;
 	}

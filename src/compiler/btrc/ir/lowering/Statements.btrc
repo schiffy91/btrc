@@ -1467,7 +1467,7 @@ class StatementLowerer implements ITryBodyLowering {
                  * Reuse the complete declaration lowering in a lexical block. */
 				for declaration in node.init.declarations() { self.lowerStmtInto(declaration, loopTypes, prefix, callableFlow); }
 			} else if (node.init.kind == NK_FOR_INIT_EXPR) {
-				init = IRNode.expressionStatement(self.expressions.lowerExpr(node.init.expression, loopTypes, callableFlow));
+				init = IRNode.expressionStatement(self.lowerDiscardedHeaderExpr(node.init.expression, loopTypes, callableFlow));
 			}
 		}
 		/* Condition defaults to literal 1 when absent (matches iterations.py). */
@@ -1489,7 +1489,7 @@ class StatementLowerer implements ITryBodyLowering {
 			}
 			callableFlow.restore(beforeUpdate);
 			/* The update's value is discarded, as Python's materialize_c_for spells it. */
-			update = IRNode.cast("void", self.expressions.lowerExpr(node.update, loopTypes, callableFlow));
+			update = IRNode.cast("void", self.lowerDiscardedHeaderExpr(node.update, loopTypes, callableFlow));
 			CallableFlowSnapshot updateFlow = callableFlow.snapshot();
 			if (repeated.length > 0 && conditionCanRepeat) {
 				callableFlow.requireInvariant(loweredBody.head, updateFlow, "back-edge");
@@ -1528,6 +1528,46 @@ class StatementLowerer implements ITryBodyLowering {
 		self.context.restoreSourceBindings(sourceBindings);
 		callableFlow.finishScope(enclosingCallables);
 		return lowered;
+	}
+
+	/* Lower a C-for initializer or update expression, releasing discarded fresh
+	 * managed or thread values (mirrors Python's _lower_discarded_header_expr). */
+	private IRNode lowerDiscardedHeaderExpr(Node e, Map<string, Node> varTypes, CallableFlowState callableFlow) {
+		if (e.kind == NK_COMMA_EXPR) {
+			Vector<IRNode> operands = [];
+			for element in e.elements() {
+				operands.push(IRNode.cast("void", self.lowerDiscardedHeaderExpr(element, varTypes, callableFlow)));
+			}
+			return IRNode.commaExpression(operands);
+		}
+		IRNode loweredExpression = self.expressions.lowerExpr(e, varTypes, callableFlow);
+		Node? discardedType = self.expressions.resolvedExpressionType(e, varTypes);
+		if (self.concurrency.isFreshThreadResult(e, discardedType)) {
+			string discardedName = self.context.freshTemporary("__btrc_discarded_thread");
+			IRNode discardedDeclaration = IRNode.variableDeclaration(self.cTypes.lower(discardedType), discardedName, null);
+			self.context.recordLocal(discardedDeclaration);
+			self.context.referenceHelper("__btrc_thread_free");
+			IRNode target = IRNode.variable(discardedName);
+			Vector<IRNode> declarations = [discardedDeclaration];
+			Vector<IRNode> freeArgs = [target];
+			Vector<IRNode> sequence = [IRNode.binary(target, "=", loweredExpression), IRNode.call("__btrc_thread_free", freeArgs)];
+			return IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
+		}
+		Node? resolvedDiscarded = self.cTypes.resolveBodyType(discardedType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+		if (resolvedDiscarded != null && self.managedValues.isManaged(resolvedDiscarded) && self.ownershipSemantics.expressionOwnsResult(e, self.context.ownershipEnvironment(varTypes), callableFlow)) {
+			string discardedName = self.context.freshTemporary("__btrc_discarded");
+			Node? storageType = self.operandPlanner.expressionStorageType(e, self.context.ownershipEnvironment(varTypes));
+			IRNode discardedDeclaration = IRNode.variableDeclaration(self.cTypes.lower(storageType == null ? discardedType : storageType), discardedName, null);
+			self.context.recordLocal(discardedDeclaration);
+			IRNode target = IRNode.variable(discardedName);
+			Vector<IRNode> declarations = [discardedDeclaration];
+			Vector<IRNode> sequence = [IRNode.binary(target, "=", loweredExpression), self.managedLifetime.releaseValue(target, resolvedDiscarded)];
+			if (self.managedValues.isArc(resolvedDiscarded) && self.cycles.runtimeTypeMayCycle(self.managedValues.runtimeType(resolvedDiscarded))) {
+				sequence.push(self.managedLifetime.pollCycles());
+			}
+			return IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
+		}
+		return loweredExpression;
 	}
 
 	/* Build a loop body block with `prefix` statements prepended to the lowered

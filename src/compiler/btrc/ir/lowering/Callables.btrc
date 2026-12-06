@@ -6,6 +6,7 @@ import ../../analyzer/Models.btrc;
 import ../../analyzer/ownership/Values.btrc;
 import ../../analyzer/Types.btrc;
 import ../../analyzer/validation/Storage.btrc;
+import ../../frontend/Models.btrc;
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
 import ../../syntax/Types.btrc;
@@ -520,8 +521,7 @@ class CallableBoundaryPolicy {
 		while (index < captures.length) {
 			string capture = captures.get(index);
 			if (context.hasEnvironment(capture)) {
-				print(f"A lambda cannot capture an environment-bearing " + f"callable ({capture}); a closure value is required at " + f"{site.line}:{site.col}");
-				exit(1);
+				FeDiagnosticSources.fail(f"A lambda cannot capture an environment-bearing callable ({capture}); a closure value is required", site.line, site.col);
 			}
 			index = index + 1;
 		}

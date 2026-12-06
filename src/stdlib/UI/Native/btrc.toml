@@ -1183,8 +1183,14 @@ symbols = [
 	"-[NSSlider initWithFrame:]", "-[NSSlider accessibilityPerformIncrement]", "-[NSSlider accessibilityPerformDecrement]", "-[NSSlider setAccessibilityValue:]", "-[NSNumber doubleValue]",
 	"+[NSSlider new]", "-[NSSlider setMinValue:]", "-[NSSlider setMaxValue:]", "-[NSSlider setNumberOfTickMarks:]",
 	"-[NSSlider setAllowsTickMarkValuesOnly:]", "-[NSSlider closestTickMarkValueToValue:]", "-[NSSlider setContinuous:]",
-	"-[NSSlider doubleValue]", "-[NSSlider setDoubleValue:]", "-[NSSlider setEnabled:]", "-[NSSlider isEnabled]", "-[NSView setToolTip:]", "-[NSView toolTip]",
-	"-[NSWindow firstResponder]", "-[NSWindow makeFirstResponder:]", "-[NSSlider cell]", "-[NSSliderCell knobThickness]", "-[NSSliderCell barRectFlipped:]"
+	"-[NSSlider doubleValue]", "-[NSSlider setDoubleValue:]", "-[NSSlider setEnabled:]", "-[NSSlider isEnabled]", "-[NSView setToolTip:]", "-[NSView toolTip]", "-[NSView setNeedsDisplay:]",
+	"-[NSWindow firstResponder]", "-[NSWindow makeFirstResponder:]", "-[NSSlider cell]", "-[NSSlider setCell:]",
+	"+[NSSliderCell new]", "-[NSSliderCell knobThickness]", "-[NSSliderCell barRectFlipped:]", "-[NSSliderCell knobRectFlipped:]",
+	"-[NSSliderCell sliderType]", "-[NSSliderCell setSliderType:]", "-[NSSliderCell controlSize]", "-[NSSliderCell setControlSize:]",
+	"-[NSSliderCell minValue]", "-[NSSliderCell setMinValue:]", "-[NSSliderCell maxValue]", "-[NSSliderCell setMaxValue:]",
+	"-[NSSliderCell numberOfTickMarks]", "-[NSSliderCell setNumberOfTickMarks:]", "-[NSSliderCell tickMarkPosition]", "-[NSSliderCell setTickMarkPosition:]",
+	"-[NSSliderCell allowsTickMarkValuesOnly]", "-[NSSliderCell setAllowsTickMarkValuesOnly:]", "-[NSSliderCell isContinuous]", "-[NSSliderCell setContinuous:]",
+	"-[NSSliderCell isEnabled]", "-[NSSliderCell setEnabled:]", "-[NSSliderCell doubleValue]", "-[NSSliderCell setDoubleValue:]"
 ]
 os = ["macos"]
 

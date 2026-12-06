@@ -5,6 +5,7 @@ import ../frontend/Timing.btrc;
 import ../frontend/Models.btrc;
 import ../generated/ast/Node.btrc;
 import ../syntax/Identity.btrc;
+import ../syntax/Literals.btrc;
 import ../syntax/Types.btrc;
 import ./Expressions.btrc;
 import ./HostedAbi.btrc;
@@ -38,6 +39,7 @@ class RealtimeCallable {
 	public Node? body;
 	public Map<string, Node> variables;
 	public Map<string, bool> localNames;
+	public Map<string, bool> addressTakenNames;
 	public Vector<RealtimeEvent> events;
 	/* After its first effect a callable's verdict and witness are fixed; see
 	 * RealtimeAnalyzer.effect. */
@@ -57,6 +59,7 @@ class RealtimeCallable {
 		self.body = null;
 		self.variables = {};
 		self.localNames = {};
+		self.addressTakenNames = {};
 		self.events = [];
 		self.settled = false;
 		self.displacedNames = [];
@@ -139,6 +142,39 @@ class RealtimeWitness {
 		self.col = 0;
 		self.path = [];
 	}
+}
+
+class RealtimeIntegralRange {
+	public bool valid;
+	public bool isSigned;
+	public long long minSigned;
+	public unsigned long long maxUnsigned;
+
+	public RealtimeIntegralRange(bool valid = false, bool isSigned = false, long long minSigned = 0LL, unsigned long long maxUnsigned = 0ULL) {
+		self.valid = valid;
+		self.isSigned = isSigned;
+		self.minSigned = minSigned;
+		self.maxUnsigned = maxUnsigned;
+	}
+
+	class RealtimeIntegralRange forBase(string base) {
+		if (base == "char") { return RealtimeIntegralRange(true, false, 0LL, 127ULL); }
+		if (base == "signed char" || base == "int8_t") { return RealtimeIntegralRange(true, true, -128LL, 127ULL); }
+		if (base == "unsigned char" || base == "uint8_t" || base == "byte") { return RealtimeIntegralRange(true, false, 0LL, 255ULL); }
+		if (base == "short" || base == "short int" || base == "signed short" || base == "signed short int" || base == "int16_t") { return RealtimeIntegralRange(true, true, -32768LL, 32767ULL); }
+		if (base == "unsigned short" || base == "unsigned short int" || base == "uint16_t") { return RealtimeIntegralRange(true, false, 0LL, 65535ULL); }
+		if (base == "int" || base == "signed" || base == "signed int" || base == "int32_t" || base == "long" || base == "long int" || base == "signed long" || base == "signed long int") { return RealtimeIntegralRange(true, true, -2147483648LL, 2147483647ULL); }
+		if (base == "unsigned" || base == "unsigned int" || base == "uint" || base == "uint32_t" || base == "unsigned long" || base == "unsigned long int") { return RealtimeIntegralRange(true, false, 0LL, 4294967295ULL); }
+		if (base == "long long" || base == "long long int" || base == "signed long long" || base == "signed long long int" || base == "int64_t" || base == "ssize_t" || base == "ptrdiff_t" || base == "intptr_t" || base == "intmax_t") { return RealtimeIntegralRange(true, true, -9223372036854775807LL - 1LL, 9223372036854775807ULL); }
+		if (base == "unsigned long long" || base == "unsigned long long int" || base == "uint64_t" || base == "size_t" || base == "uintptr_t" || base == "uintmax_t") { return RealtimeIntegralRange(true, false, 0LL, 18446744073709551615ULL); }
+		return RealtimeIntegralRange();
+	}
+
+	class bool containsUnsigned(RealtimeIntegralRange range, unsigned long long value) { return range.valid && value <= range.maxUnsigned; }
+
+	class bool exceedsMax(RealtimeIntegralRange bound, RealtimeIntegralRange ind) { return bound.maxUnsigned > ind.maxUnsigned; }
+
+	class bool belowMin(RealtimeIntegralRange bound, RealtimeIntegralRange ind) { return bound.minSigned < ind.minSigned; }
 }
 
 class RealtimeLoopProof {
@@ -419,6 +455,8 @@ class RealtimeAnalyzer {
 		if (node == null || node.kind == NK_TYPE_EXPR) { return; }
 		if (node.kind == NK_VAR_DECL_STMT) {
 			callable.localNames.put(node.name, true);
+		} else if (node.kind == NK_UNARY_EXPR && node.op == "&" && node.operand != null && node.operand.kind == NK_IDENTIFIER) {
+			callable.addressTakenNames.put(node.operand.name, true);
 		}
 		self.collectChildren(node, callable, true);
 	}
@@ -1115,14 +1153,28 @@ class RealtimeAnalyzer {
 			inductionType = self.expressionTypes.infer(declaration.initializer, callable.variables);
 		}
 		if (!self.integralScalar(inductionType, {})) { return proof; }
+		RealtimeIntegralRange indRange = self.integralRange(inductionType, {});
+		if (!indRange.valid) { return proof; }
+		IntegerLiteralInfo startInfo = IntegerLiteral(declaration.initializer.raw).details();
+		if (!startInfo.valid || !RealtimeIntegralRange.containsUnsigned(indRange, startInfo.magnitude)) { return proof; }
 
 		string boundName = "";
 		if (bound.kind == NK_IDENTIFIER) {
-			if (bound.name == declaration.name || !callable.localNames.has(bound.name) || !self.integralScalar(self.expressionTypes.infer(bound, callable.variables), {})) {
+			Node? boundType = self.expressionTypes.infer(bound, callable.variables);
+			RealtimeIntegralRange boundRange = self.integralRange(boundType, {});
+			if (bound.name == declaration.name || !callable.localNames.has(bound.name) || callable.addressTakenNames.has(bound.name) || !boundRange.valid) {
 				return proof;
 			}
+			if (direction == "++" && RealtimeIntegralRange.exceedsMax(boundRange, indRange)) { return proof; }
+			if (direction == "--" && RealtimeIntegralRange.belowMin(boundRange, indRange)) { return proof; }
 			boundName = bound.name;
-		} else if (bound.kind != NK_INT_LITERAL) {
+		} else if (bound.kind == NK_INT_LITERAL) {
+			IntegerLiteralInfo boundInfo = IntegerLiteral(bound.raw).details();
+			if (!boundInfo.valid) { return proof; }
+			if (direction == "++" && startInfo.magnitude < boundInfo.magnitude && !RealtimeIntegralRange.containsUnsigned(indRange, boundInfo.magnitude)) {
+				return proof;
+			}
+		} else {
 			return proof;
 		}
 
@@ -1145,6 +1197,14 @@ class RealtimeAnalyzer {
 		proof.inductionIndex = inductionIndex;
 		proof.stepIndex = stepIndex;
 		return proof;
+	}
+
+	private RealtimeIntegralRange integralRange(Node? typeExpr, Map<string, bool> seen) {
+		if (typeExpr == null || !self.integralScalar(typeExpr, seen)) { return RealtimeIntegralRange(); }
+		if (self.analyzed.typedefTable.has(typeExpr.base)) {
+			return self.integralRange(self.analyzed.typedefTable.get(typeExpr.base), self.nextSeen(seen, typeExpr.base));
+		}
+		return RealtimeIntegralRange.forBase(typeExpr.base);
 	}
 
 	private bool integralScalar(Node? typeExpr, Map<string, bool> seen) {

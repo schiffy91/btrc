@@ -89,6 +89,10 @@ class GeneratedSymbolRegistry:
         # Unresolved references already reported where analysis needed them.
         self._reported_ids: set[int] = set()
 
+    def has_unmodeled_include(self) -> bool:
+        """Whether the current source file includes an unmodeled C header."""
+        return self.session.current_source_file in self._compatibility_files
+
     def configure_unmodeled_includes(self, program) -> None:
         """Record the source files that take the unmodeled-include path."""
         self._reported_ids = set()

@@ -47,6 +47,7 @@ class RealtimeCallable:
     body: ast.Block | None
     source_file: str | None
     local_names: frozenset[str]
+    address_taken_names: frozenset[str] = frozenset()
     events: list[RealtimeEvent] = field(default_factory=list)
     # After its first effect a callable's verdict and witness are fixed; see
     # _effect.
@@ -194,12 +195,15 @@ class RealtimeAnalyzer:
         property_accessor=False,
     ) -> None:
         local_names = {parameter.name for parameter in getattr(declaration, "params", ())}
+        address_taken_names: set[str] = set()
         if property_accessor and key.endswith(":set"):
             local_names.add("value")
         if body is not None:
             for node in self._walk(body):
                 if isinstance(node, ast.VarDeclStmt):
                     local_names.add(node.name)
+                elif isinstance(node, ast.UnaryExpr) and node.op == "&" and isinstance(node.operand, ast.Identifier):
+                    address_taken_names.add(node.operand.name)
         callable_ = RealtimeCallable(
             key=key,
             label=label,
@@ -207,6 +211,7 @@ class RealtimeAnalyzer:
             body=body,
             source_file=source_file,
             local_names=frozenset(local_names),
+            address_taken_names=frozenset(address_taken_names),
         )
         self.callables[key] = callable_
         self._declaration_keys[id(declaration)] = key
@@ -663,16 +668,38 @@ class RealtimeAnalyzer:
         if not self._integral_scalar(induction_type):
             return None
 
+        induction_range = self._integral_range(induction_type)
+        if induction_range is None:
+            return None
+        ind_min, ind_max = induction_range
+        start_val = declaration.initializer.value
+        if start_val < ind_min or start_val > ind_max:
+            return None
+
         protected = {declaration.name}
         if isinstance(bound, ast.Identifier):
+            bound_type = self.session.node_types.get(id(bound))
+            bound_range = self._integral_range(bound_type)
             if (
                 bound.name == declaration.name
                 or bound.name not in callable_.local_names
-                or not self._integral_scalar(self.session.node_types.get(id(bound)))
+                or bound.name in callable_.address_taken_names
+                or bound_range is None
             ):
                 return None
+            bound_min, bound_max = bound_range
+            if direction == "++" and bound_max > ind_max:
+                return None
+            if direction == "--" and bound_min < ind_min:
+                return None
             protected.add(bound.name)
-        elif not isinstance(bound, ast.IntLiteral):
+        elif isinstance(bound, ast.IntLiteral):
+            bound_val = bound.value
+            if direction == "++" and start_val < bound_val and bound_val > ind_max:
+                return None
+            if direction == "--" and start_val > bound_val and bound_val < ind_min:
+                return None
+        else:
             return None
 
         steps = [
@@ -686,6 +713,59 @@ class RealtimeAnalyzer:
         if len(steps) != 1:
             return None
         return frozenset(protected), declaration, steps[0]
+
+    def _integral_range(self, type_expr, seen=()) -> tuple[int, int] | None:
+        """Conservative guaranteed [min, max] range for a scalar integral type."""
+        if not self._integral_scalar(type_expr, seen):
+            return None
+        if type_expr.base in self.index.typedef_table:
+            return self._integral_range(self.index.typedef_table[type_expr.base], (*seen, type_expr.base))
+        ranges = {
+            "char": (0, 127),
+            "signed char": (-128, 127),
+            "int8_t": (-128, 127),
+            "unsigned char": (0, 255),
+            "uint8_t": (0, 255),
+            "byte": (0, 255),
+            "short": (-32768, 32767),
+            "short int": (-32768, 32767),
+            "signed short": (-32768, 32767),
+            "signed short int": (-32768, 32767),
+            "int16_t": (-32768, 32767),
+            "unsigned short": (0, 65535),
+            "unsigned short int": (0, 65535),
+            "uint16_t": (0, 65535),
+            "int": (-2147483648, 2147483647),
+            "signed": (-2147483648, 2147483647),
+            "signed int": (-2147483648, 2147483647),
+            "int32_t": (-2147483648, 2147483647),
+            "unsigned": (0, 4294967295),
+            "unsigned int": (0, 4294967295),
+            "uint": (0, 4294967295),
+            "uint32_t": (0, 4294967295),
+            "long": (-2147483648, 2147483647),
+            "long int": (-2147483648, 2147483647),
+            "signed long": (-2147483648, 2147483647),
+            "signed long int": (-2147483648, 2147483647),
+            "unsigned long": (0, 4294967295),
+            "unsigned long int": (0, 4294967295),
+            "long long": (-9223372036854775808, 9223372036854775807),
+            "long long int": (-9223372036854775808, 9223372036854775807),
+            "signed long long": (-9223372036854775808, 9223372036854775807),
+            "signed long long int": (-9223372036854775808, 9223372036854775807),
+            "int64_t": (-9223372036854775808, 9223372036854775807),
+            "ssize_t": (-9223372036854775808, 9223372036854775807),
+            "ptrdiff_t": (-9223372036854775808, 9223372036854775807),
+            "intptr_t": (-9223372036854775808, 9223372036854775807),
+            "intmax_t": (-9223372036854775808, 9223372036854775807),
+            "unsigned long long": (0, 18446744073709551615),
+            "unsigned long long int": (0, 18446744073709551615),
+            "uint64_t": (0, 18446744073709551615),
+            "size_t": (0, 18446744073709551615),
+            "uintptr_t": (0, 18446744073709551615),
+            "uintmax_t": (0, 18446744073709551615),
+        }
+        return ranges.get(type_expr.base)
 
     def _integral_scalar(self, type_expr, seen=()) -> bool:
         if type_expr is None or type_expr.base in seen:
