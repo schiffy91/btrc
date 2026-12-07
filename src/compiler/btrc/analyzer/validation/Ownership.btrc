@@ -7,6 +7,7 @@ import ../../syntax/Identity.btrc;
 import ../../syntax/Literals.btrc;
 import ../../syntax/Types.btrc;
 import ../Declarations.btrc;
+import ../Expressions.btrc;
 import ../HostedAbi.btrc;
 import ../Models.btrc;
 import ../Operators.btrc;
@@ -683,6 +684,12 @@ class OwnershipValidator {
 			return self.state.analyzed.funcTable.has(callee.name) || self.state.analyzed.isClass(callee.name) || self.state.analyzed.isGenericClass(callee.name);
 		}
 		if (callee.kind != NK_FIELD_ACCESS_EXPR) { return false; }
+		if (callee.obj != null && callee.obj.kind == NK_GENERIC_TYPE_REF && callee.obj.type != null && self.state.analyzed.isGenericClass(callee.obj.type.base)) {
+			Node? method = self.state.analyzed.genericClassMethod(callee.obj.type.base, callee.field);
+			if (method != null && method.kind == NK_METHOD_DECL) {
+				return true;
+			}
+		}
 		if (callee.obj != null && callee.obj.kind == NK_IDENTIFIER) {
 			string owner = callee.obj.name;
 			if (self.state.analyzed.isClass(owner)) {
@@ -1200,6 +1207,381 @@ class OwnershipValidator {
 		string family = self.hostedAbi.consumeDeallocator(name);
 		if (self.hostedDeallocatorCompatibility(argument, family, vars) < 0) {
 			TypeValidator.fail(name + "() cannot consume storage because it is not compatible with " + "the '" + family + "' deallocator family", argument);
+		}
+	}
+
+	/* Post-closure specialization checks for generic static members, lambdas,
+	 * and spawns (mirrors reference OwnershipAnalyzer.validate_generic_type_facts). */
+	public void validateGenericSpecializations() {
+		Map<string, bool> previousParams = self.types.cloneFlags(self.state.typeParams);
+		self.state.typeParams = {};
+		self.validateConcreteMutexInstances();
+		self.validateGenericStaticMembers();
+		self.validateGenericLambdasAndSpawns();
+		self.state.typeParams = previousParams;
+	}
+
+	private void validateGenericStaticMembers() {
+		Analyzed analyzed = self.state.analyzed;
+		int instanceIndex = 0;
+		while (instanceIndex < analyzed.genericInstances.length) {
+			GenInstance inst = analyzed.genericInstances.get(instanceIndex);
+			if (analyzed.genericClassTable.has(inst.base)) {
+				Node declaration = analyzed.genericClassTable.get(inst.base);
+				if (declaration.genericParams().length == inst.args.length) {
+					Map<string, Node> subs = {};
+					Map<string, bool> paramSet = {};
+					int p = 0;
+					while (p < declaration.genericParams().length) {
+						string pname = declaration.genericParams().get(p);
+						subs.put(pname, inst.args.get(p));
+						paramSet.put(pname, true);
+						p = p + 1;
+					}
+					for member in declaration.members() {
+						if (member.kind == NK_FIELD_DECL && member.access == "class") {
+							if (!self.types.typeContainsParams(member.type, paramSet)) { continue; }
+							Node resolved = SemanticTypeSystem.resolveGenericType(member.type, subs, analyzed);
+							Node? canonical = self.types.resolveAliases(resolved);
+							if (canonical != null && canonical.base == "Mutex") {
+								TypeValidator.fail("Static field '" + declaration.name + "." + member.name + "' cannot own a Mutex handle until managed global teardown is supported", member);
+							}
+							self.types.validateDeclaredType(resolved, "Field '" + declaration.name + "." + member.name + "'", "stable_field", member);
+						} else if (member.kind == NK_PROPERTY_DECL && member.access == "class") {
+							if (!self.types.typeContainsParams(member.type, paramSet)) { continue; }
+							Node resolved = SemanticTypeSystem.resolveGenericType(member.type, subs, analyzed);
+							Node? canonical = self.types.resolveAliases(resolved);
+							if (canonical != null && canonical.base == "Mutex") {
+								TypeValidator.fail("Static property '" + declaration.name + "." + member.name + "' cannot own a Mutex handle until managed global teardown is supported", member);
+							}
+							if (member.hasSetter && canonical != null && canonical.isConst && canonical.pointerDepth == 0) {
+								TypeValidator.fail("Property '" + declaration.name + "." + member.name + "' cannot have a setter for scalar const storage", member);
+							}
+							self.types.validateDeclaredType(resolved, "Property '" + declaration.name + "." + member.name + "'", "field", member);
+						}
+					}
+				}
+			}
+			instanceIndex = instanceIndex + 1;
+		}
+	}
+
+	private bool callableSelected(string base, Vector<Node> args, string kind, string name) {
+		Node receiver = SemanticTypeSystem.namedClass(base);
+		receiver.genericArgsStorage = args;
+		return self.state.analyzed.classCallableSeen.has(TypeIdentity.classCallableKey(receiver, kind, name));
+	}
+
+	private void validateGenericLambdasAndSpawns() {
+		Analyzed analyzed = self.state.analyzed;
+		int instanceIndex = 0;
+		while (instanceIndex < analyzed.genericInstances.length) {
+			GenInstance inst = analyzed.genericInstances.get(instanceIndex);
+			if (analyzed.genericClassTable.has(inst.base)) {
+				Node declaration = analyzed.genericClassTable.get(inst.base);
+				if (declaration.genericParams().length == inst.args.length) {
+					Map<string, Node> subs = {};
+					int p = 0;
+					while (p < declaration.genericParams().length) {
+						subs.put(declaration.genericParams().get(p), inst.args.get(p));
+						p = p + 1;
+					}
+					Node selfType = SemanticTypeSystem.namedClass(inst.base);
+					selfType.genericArgsStorage = inst.args;
+					selfType.pointerDepth = 1;
+					for member in declaration.members() {
+						if (member.kind == NK_METHOD_DECL && member.bodyNode != null && member.genericParams().length == 0) {
+							if (member.isConstructor || member.name == "__del__" || self.callableSelected(inst.base, inst.args, "method", member.name)) {
+								self.validateSpecializedCallableBody(member.bodyNode, member.params(), member.access != "class" ? selfType : null, subs);
+							}
+						} else if (member.kind == NK_PROPERTY_DECL) {
+							Node? ownerSelf = member.access != "class" ? selfType : null;
+							Vector<Node> emptyParams = [];
+							if (member.getterBody != null && self.callableSelected(inst.base, inst.args, "get", member.name)) {
+								self.validateSpecializedCallableBody(member.getterBody, emptyParams, ownerSelf, subs);
+							}
+							if (member.setterBody != null && self.callableSelected(inst.base, inst.args, "set", member.name)) {
+								Node valParam = Node();
+								valParam.kind = NK_PARAM;
+								valParam.name = "value";
+								valParam.type = member.type;
+								Vector<Node> setterParams = [valParam];
+								self.validateSpecializedCallableBody(member.setterBody, setterParams, ownerSelf, subs);
+							}
+						}
+					}
+				}
+			}
+			instanceIndex = instanceIndex + 1;
+		}
+		int methodIndex = 0;
+		while (methodIndex < analyzed.methodGenInstances.length) {
+			MethodGenInstance minst = analyzed.methodGenInstances.get(methodIndex);
+			Node? method = analyzed.isGenericClass(minst.classBase) ? analyzed.genericClassMethod(minst.classBase, minst.methodName) : analyzed.classMethod(minst.classBase, minst.methodName);
+			if (method != null && method.bodyNode != null) {
+				string definingOwner = analyzed.methodOwner(minst.classBase, minst.methodName);
+				Map<string, Node> subs = definingOwner != "" ? SemanticTypeSystem.ancestorTypeMap(analyzed, minst.classBase, minst.classArgs, definingOwner) : {};
+				int mp = 0;
+				while (mp < method.genericParams().length && mp < minst.methodArgs.length) {
+					subs.put(method.genericParams().get(mp), minst.methodArgs.get(mp));
+					mp = mp + 1;
+				}
+				Node? ownerSelf = null;
+				if (method.access != "class") {
+					Node st = SemanticTypeSystem.namedClass(minst.classBase);
+					st.genericArgsStorage = minst.classArgs;
+					st.pointerDepth = 1;
+					ownerSelf = st;
+				}
+				self.validateSpecializedCallableBody(method.bodyNode, method.params(), ownerSelf, subs);
+			}
+			methodIndex = methodIndex + 1;
+		}
+	}
+
+	private void validateSpecializedCallableBody(Node body, Vector<Node> params, Node? selfType, Map<string, Node> subs) {
+		if (subs.length == 0) { return; }
+		Analyzed analyzed = self.state.analyzed;
+		Map<string, Node> vars = TypeValidator.cloneTypes(analyzed.globalVarTypes);
+		Map<string, bool> localNames = {};
+		if (selfType != null) {
+			vars.put("self", selfType);
+			localNames.put("self", true);
+		}
+		for param in params {
+			if (!param.name.isEmpty() && param.type != null) {
+				Node resolved = SemanticTypeSystem.resolveGenericType(param.type, subs, analyzed);
+				Node? binding = self.storage.parameterBindingType(resolved);
+				vars.put(param.name, binding != null ? binding : resolved);
+				localNames.put(param.name, true);
+			}
+		}
+		self.validateSpecializedStmt(body, vars, localNames, subs);
+	}
+
+	private Node? specializedExprType(Node? expr, Map<string, Node> vars, Map<string, Node> subs) {
+		if (expr == null) { return null; }
+		Node? inferred = self.types.inferType(expr, vars);
+		if (inferred == null) { return null; }
+		return SemanticTypeSystem.resolveGenericType(inferred, subs, self.state.analyzed);
+	}
+
+	private void validateSpecializedBlock(Node? block, Map<string, Node> vars, Map<string, bool> localNames, Map<string, Node> subs) {
+		if (block == null) { return; }
+		Map<string, Node> innerVars = TypeValidator.cloneTypes(vars);
+		Map<string, bool> innerLocals = self.types.cloneFlags(localNames);
+		for stmt in block.statements() {
+			self.validateSpecializedStmt(stmt, innerVars, innerLocals, subs);
+		}
+	}
+
+	private void validateSpecializedStmt(Node? stmt, Map<string, Node> vars, Map<string, bool> localNames, Map<string, Node> subs) {
+		if (stmt == null) { return; }
+		if (stmt.kind == NK_BLOCK) {
+			self.validateSpecializedBlock(stmt, vars, localNames, subs);
+		} else if (stmt.kind == NK_VAR_DECL_STMT) {
+			self.validateSpecializedExpr(stmt.initializer, vars, localNames, subs);
+			Node? declared = null;
+			if (stmt.type != null) {
+				declared = SemanticTypeSystem.resolveGenericType(stmt.type, subs, self.state.analyzed);
+			} else if (stmt.initializer != null) {
+				declared = self.specializedExprType(stmt.initializer, vars, subs);
+			}
+			if (declared != null && !stmt.name.isEmpty()) {
+				vars.put(stmt.name, declared);
+				localNames.put(stmt.name, true);
+			}
+		} else if (stmt.kind == NK_EXPR_STMT) {
+			self.validateSpecializedExpr(stmt.expr, vars, localNames, subs);
+		} else if (stmt.kind == NK_RETURN_STMT || stmt.kind == NK_THROW_STMT) {
+			self.validateSpecializedExpr(stmt.valueNode, vars, localNames, subs);
+		} else if (stmt.kind == NK_IF_STMT) {
+			self.validateSpecializedExpr(stmt.condition, vars, localNames, subs);
+			self.validateSpecializedBlock(stmt.thenBlock, vars, localNames, subs);
+			self.validateSpecializedStmt(stmt.elseBlock, vars, localNames, subs);
+		} else if (stmt.kind == NK_ELSE_BLOCK) {
+			self.validateSpecializedBlock(stmt.bodyNode, vars, localNames, subs);
+		} else if (stmt.kind == NK_ELSE_IF) {
+			self.validateSpecializedStmt(stmt.ifStmt, vars, localNames, subs);
+		} else if (stmt.kind == NK_WHILE_STMT || stmt.kind == NK_DO_WHILE_STMT) {
+			self.validateSpecializedExpr(stmt.condition, vars, localNames, subs);
+			self.validateSpecializedBlock(stmt.bodyNode, vars, localNames, subs);
+		} else if (stmt.kind == NK_C_FOR_STMT) {
+			Map<string, Node> forVars = TypeValidator.cloneTypes(vars);
+			Map<string, bool> forLocals = self.types.cloneFlags(localNames);
+			if (stmt.init != null) {
+				if (stmt.init.kind == NK_FOR_INIT_VAR) {
+					for decl in stmt.init.declarations() { self.validateSpecializedStmt(decl, forVars, forLocals, subs); }
+				} else if (stmt.init.kind == NK_FOR_INIT_EXPR) {
+					self.validateSpecializedExpr(stmt.init.expression, forVars, forLocals, subs);
+				}
+			}
+			self.validateSpecializedExpr(stmt.condition, forVars, forLocals, subs);
+			self.validateSpecializedExpr(stmt.update, forVars, forLocals, subs);
+			self.validateSpecializedBlock(stmt.bodyNode, forVars, forLocals, subs);
+		} else if (stmt.kind == NK_FOR_IN_STMT || stmt.kind == NK_PARALLEL_FOR_STMT) {
+			self.validateSpecializedExpr(stmt.iterable, vars, localNames, subs);
+			Map<string, Node> loopVars = TypeValidator.cloneTypes(vars);
+			Map<string, bool> loopLocals = self.types.cloneFlags(localNames);
+			Node? iterType = self.specializedExprType(stmt.iterable, vars, subs);
+			if (iterType != null && !stmt.varName.isEmpty()) {
+				Node? elemType = null;
+				if (SemanticTypeSystem.isString(iterType)) { elemType = SemanticTypeSystem.primitive("char"); }
+				else if (iterType.isArray) { elemType = TypeShape.withoutOuterArray(iterType); }
+				else if (iterType.genericArgs().length > 0) { elemType = iterType.genericArgs().get(0); }
+				else { elemType = SemanticTypeSystem.primitive("int"); }
+				loopVars.put(stmt.varName, elemType);
+				loopLocals.put(stmt.varName, true);
+			}
+			self.validateSpecializedBlock(stmt.bodyNode, loopVars, loopLocals, subs);
+		} else if (stmt.kind == NK_TRY_CATCH_STMT) {
+			self.validateSpecializedBlock(stmt.tryBlock, vars, localNames, subs);
+			if (stmt.catchBlock != null) {
+				Map<string, Node> catchVars = TypeValidator.cloneTypes(vars);
+				Map<string, bool> catchLocals = self.types.cloneFlags(localNames);
+				if (!stmt.catchVar.isEmpty()) {
+					Node catchT = stmt.catchType != null ? SemanticTypeSystem.resolveGenericType(stmt.catchType, subs, self.state.analyzed) : SemanticTypeSystem.primitive("string");
+					catchVars.put(stmt.catchVar, catchT);
+					catchLocals.put(stmt.catchVar, true);
+				}
+				self.validateSpecializedBlock(stmt.catchBlock, catchVars, catchLocals, subs);
+			}
+			self.validateSpecializedBlock(stmt.finallyBlock, vars, localNames, subs);
+		} else if (stmt.kind == NK_SWITCH_STMT) {
+			self.validateSpecializedExpr(stmt.valueNode, vars, localNames, subs);
+			for clause in stmt.cases() {
+				self.validateSpecializedExpr(clause.valueNode, vars, localNames, subs);
+				Map<string, Node> caseVars = TypeValidator.cloneTypes(vars);
+				Map<string, bool> caseLocals = self.types.cloneFlags(localNames);
+				for s in clause.bodyNodeList() { self.validateSpecializedStmt(s, caseVars, caseLocals, subs); }
+			}
+		} else if (stmt.kind == NK_DELETE_STMT || stmt.kind == NK_KEEP_STMT || stmt.kind == NK_RELEASE_STMT) {
+			self.validateSpecializedExpr(stmt.expr, vars, localNames, subs);
+		}
+	}
+
+	private void validateSpecializedExpr(Node? expr, Map<string, Node> vars, Map<string, bool> localNames, Map<string, Node> subs) {
+		if (expr == null) { return; }
+		if (expr.kind == NK_SPAWN_EXPR) {
+			self.validateSpecializedSpawn(expr, vars, localNames, subs);
+			if (expr.fn != null && expr.fn.kind == NK_LAMBDA_EXPR) {
+				self.validateSpecializedLambda(expr.fn, vars, localNames, subs, true);
+			} else {
+				self.validateSpecializedExpr(expr.fn, vars, localNames, subs);
+			}
+			return;
+		}
+		if (expr.kind == NK_LAMBDA_EXPR) {
+			self.validateSpecializedLambda(expr, vars, localNames, subs, false);
+			return;
+		}
+		if (expr.left != null) { self.validateSpecializedExpr(expr.left, vars, localNames, subs); }
+		if (expr.right != null) { self.validateSpecializedExpr(expr.right, vars, localNames, subs); }
+		if (expr.operand != null) { self.validateSpecializedExpr(expr.operand, vars, localNames, subs); }
+		if (expr.callee != null) { self.validateSpecializedExpr(expr.callee, vars, localNames, subs); }
+		if (expr.obj != null) { self.validateSpecializedExpr(expr.obj, vars, localNames, subs); }
+		if (expr.index != null) { self.validateSpecializedExpr(expr.index, vars, localNames, subs); }
+		if (expr.expr != null) { self.validateSpecializedExpr(expr.expr, vars, localNames, subs); }
+		if (expr.expression != null) { self.validateSpecializedExpr(expr.expression, vars, localNames, subs); }
+		if (expr.condition != null) { self.validateSpecializedExpr(expr.condition, vars, localNames, subs); }
+		if (expr.trueExpr != null) { self.validateSpecializedExpr(expr.trueExpr, vars, localNames, subs); }
+		if (expr.falseExpr != null) { self.validateSpecializedExpr(expr.falseExpr, vars, localNames, subs); }
+		if (expr.target != null) { self.validateSpecializedExpr(expr.target, vars, localNames, subs); }
+		if (expr.valueNode != null) { self.validateSpecializedExpr(expr.valueNode, vars, localNames, subs); }
+		if (expr.key != null) { self.validateSpecializedExpr(expr.key, vars, localNames, subs); }
+		if (expr.argsStorage != null) { for item in expr.argsStorage { self.validateSpecializedExpr(item, vars, localNames, subs); } }
+		if (expr.elementsStorage != null) { for item in expr.elementsStorage { self.validateSpecializedExpr(item, vars, localNames, subs); } }
+		if (expr.entriesStorage != null) { for item in expr.entriesStorage { self.validateSpecializedExpr(item, vars, localNames, subs); } }
+		if (expr.partsStorage != null) { for item in expr.partsStorage { self.validateSpecializedExpr(item, vars, localNames, subs); } }
+	}
+
+	private void validateSpecializedLambda(Node expr, Map<string, Node> vars, Map<string, bool> localNames, Map<string, Node> subs, bool spawned) {
+		Vector<string> freeNames = LambdaFreeNames.of(expr).keys();
+		for name in freeNames {
+			if (!localNames.has(name) || !vars.has(name)) { continue; }
+			Node resolved = SemanticTypeSystem.resolveGenericType(vars.get(name), subs, self.state.analyzed);
+			Node? canonical = self.types.resolveAliases(resolved);
+			if (self.containsThreadStorage(resolved)) {
+				TypeValidator.fail("A lambda cannot capture Thread handle '" + name + "'; join it before capture or create a fresh owner inside the lambda", expr);
+			}
+			if (canonical != null && canonical.base == "Span") {
+				TypeValidator.fail("A lambda cannot capture nonescaping Span '" + name + "'", expr);
+			}
+			if (self.types.nonescapingRichEnum(canonical) != "") {
+				TypeValidator.fail("A lambda cannot capture nonescaping rich enum '" + name + "'", expr);
+			}
+			if (!spawned && self.types.nonescapingStruct(canonical) != "") {
+				TypeValidator.fail("A lambda cannot capture nonescaping struct '" + name + "'", expr);
+			}
+			if (canonical != null && canonical.base == "Atomic" && canonical.pointerDepth == 0) {
+				TypeValidator.fail("A lambda cannot copy Atomic owner '" + name + "'; capture an Atomic<T>*", expr);
+			}
+		}
+		Map<string, Node> lambdaVars = TypeValidator.cloneTypes(vars);
+		Map<string, bool> lambdaLocals = self.types.cloneFlags(localNames);
+		for param in expr.params() {
+			if (!param.name.isEmpty() && param.type != null) {
+				Node resolved = SemanticTypeSystem.resolveGenericType(param.type, subs, self.state.analyzed);
+				Node? binding = self.storage.parameterBindingType(resolved);
+				lambdaVars.put(param.name, binding != null ? binding : resolved);
+				lambdaLocals.put(param.name, true);
+			}
+		}
+		if (!spawned) {
+			Node? rawRet = expr.returnType;
+			if (rawRet == null) {
+				Node? fnType = self.types.inferType(expr, vars);
+				if (fnType != null && fnType.genericArgs().length > 0) { rawRet = fnType.genericArgs().get(0); }
+			}
+			if (rawRet != null) {
+				Node resolvedRet = SemanticTypeSystem.resolveGenericType(rawRet, subs, self.state.analyzed);
+				Node? canonicalRet = self.types.resolveAliases(resolvedRet);
+				self.types.validateNonescapingRichEnumRole(canonicalRet, "Lambda return type", "return", expr);
+				self.types.validateNonescapingStructRole(canonicalRet, "Lambda return type", "return", expr);
+			}
+		}
+		if (expr.bodyNode != null && expr.bodyNode.kind == NK_LAMBDA_BLOCK) {
+			self.validateSpecializedBlock(expr.bodyNode.bodyNode, lambdaVars, lambdaLocals, subs);
+		} else if (expr.bodyNode != null && expr.bodyNode.kind == NK_LAMBDA_EXPR_BODY) {
+			self.validateSpecializedExpr(expr.bodyNode.expression, lambdaVars, lambdaLocals, subs);
+		}
+	}
+
+	private void validateSpecializedSpawn(Node expr, Map<string, Node> vars, Map<string, bool> localNames, Map<string, Node> subs) {
+		if (expr.fn != null && expr.fn.kind == NK_LAMBDA_EXPR) {
+			Vector<string> freeNames = LambdaFreeNames.of(expr.fn).keys();
+			for name in freeNames {
+				if (!localNames.has(name) || !vars.has(name)) { continue; }
+				Node resolved = SemanticTypeSystem.resolveGenericType(vars.get(name), subs, self.state.analyzed);
+				Node? canonical = self.types.resolveAliases(resolved);
+				Map<string, bool> arrVisiting = {};
+				if ((canonical != null && canonical.isArray) || self.threadResultHasUnsizedArray(resolved, arrVisiting)) {
+					TypeValidator.fail("spawn cannot capture array storage through '" + name + "'; copy it into a scalar-only struct or managed collection", expr);
+				}
+				Map<string, bool> mgVisiting = {};
+				if (!self.directManagedThreadResult(resolved) && self.threadAggregateHasManagedReference(resolved, mgVisiting)) {
+					TypeValidator.fail("spawn cannot capture shallow aggregate '" + name + "' containing string or class references; capture managed values directly", expr);
+				}
+			}
+			Node? threadType = self.specializedExprType(expr, vars, subs);
+			if (threadType != null && threadType.genericArgs().length == 1) {
+				Node resultType = threadType.genericArgs().get(0);
+				Map<string, bool> reVisiting = {};
+				Map<string, bool> stVisiting = {};
+				if (self.types.containsNonescapingRichEnum(resultType, reVisiting) != "" || self.types.containsNonescapingStruct(resultType, stVisiting) != "") {
+					TypeValidator.fail(TypeValidator.threadAggregateResultMessage(), expr);
+				}
+			}
+			return;
+		}
+		Node? rawFn = self.specializedExprType(expr.fn, vars, subs);
+		if (rawFn == null) { return; }
+		Node? resolvedFn = self.types.resolveAliases(rawFn);
+		if (resolvedFn == null || (resolvedFn.base != "__fn_ptr" && resolvedFn.base != "__realtime_fn_ptr")) {
+			TypeValidator.fail("spawn expects a lambda or function pointer", expr);
+		}
+		if (resolvedFn.genericArgs().length != 2 || !self.operators.isVoidPointer(resolvedFn.genericArgs().get(0)) || !self.operators.isVoidPointer(resolvedFn.genericArgs().get(1))) {
+			TypeValidator.fail("Non-lambda spawn requires __fn_ptr<void*, void*>; use a lambda adapter for other signatures", expr);
 		}
 	}
 }

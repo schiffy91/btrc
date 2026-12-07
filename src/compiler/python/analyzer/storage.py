@@ -16,6 +16,7 @@ from src.compiler.python.syntax.ast.generated import (
     CastExpr,
     FieldAccessExpr,
     FieldDecl,
+    GenericTypeRef,
     Identifier,
     IndexExpr,
     PropertyDecl,
@@ -67,6 +68,14 @@ class StorageModel:
         return self.volatile_qualifier_depths(type_expr, self.index.typedef_table, self.reference_classes())
 
     def is_property_projection(self, expression: FieldAccessExpr) -> bool:
+        if isinstance(expression.obj, Identifier) and self.session.scope.lookup(expression.obj.name) is None:
+            class_info = self.index.class_table.get(expression.obj.name)
+            if class_info is not None and expression.field in class_info.static_properties:
+                return True
+        if isinstance(expression.obj, GenericTypeRef):
+            class_info = self.index.class_table.get(expression.obj.type.base)
+            if class_info is not None and expression.field in class_info.static_properties:
+                return True
         receiver_type = self.types.canonical_type(self.type_of(expression.obj))
         class_info = self.index.class_table.get(receiver_type.base) if receiver_type else None
         return bool(class_info is not None and expression.field in class_info.properties)
@@ -267,6 +276,19 @@ class StorageModel:
             return False
         class_info = class_table.get(receiver_type.base)
         property_decl = class_info.properties.get(field) if class_info else None
+        if property_decl is None and class_info is not None:
+            property_decl = class_info.static_properties.get(field)
+        return bool(property_decl is not None and property_decl.getter_body is not None)
+
+    @staticmethod
+    def static_custom_property_getter(class_table, expression: FieldAccessExpr, *, shadowed: bool = False) -> bool:
+        """Whether a class-qualified property read dispatches a custom static getter."""
+        class_info = None
+        if isinstance(expression.obj, GenericTypeRef):
+            class_info = class_table.get(expression.obj.type.base)
+        elif isinstance(expression.obj, Identifier) and not shadowed:
+            class_info = class_table.get(expression.obj.name)
+        property_decl = class_info.static_properties.get(expression.field) if class_info is not None else None
         return bool(property_decl is not None and property_decl.getter_body is not None)
 
     def is_managed_value_type(self, type_expr) -> bool:

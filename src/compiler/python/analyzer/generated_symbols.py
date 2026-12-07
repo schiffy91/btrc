@@ -387,12 +387,34 @@ class GeneratedSymbolRegistry:
                         prop.col,
                         claims,
                     )
+        for property_name, prop in info.static_properties.items():
+            for enabled, prefix, role in ((prop.has_getter, "get", "getter"), (prop.has_setter, "set", "setter")):
+                if enabled:
+                    self._claim_generated_symbol(
+                        f"{name}_{prefix}_{property_name}",
+                        f"static {role} '{name}.{property_name}'",
+                        prop.line,
+                        prop.col,
+                        claims,
+                    )
+            if self.storage.property_needs_backing(prop):
+                self._claim_generated_symbol(
+                    f"{name}__prop_{property_name}",
+                    f"static property backing '{name}.{property_name}'",
+                    prop.line,
+                    prop.col,
+                    claims,
+                )
         for member in declaration.members:
             if isinstance(member, FieldDecl) and member.access == "class":
                 self._claim_generated_symbol(
                     f"{name}_{member.name}", f"static field '{name}.{member.name}'", member.line, member.col, claims
                 )
-            elif isinstance(member, PropertyDecl) and self.storage.property_needs_backing(member):
+            elif (
+                isinstance(member, PropertyDecl)
+                and member.access != "class"
+                and self.storage.property_needs_backing(member)
+            ):
                 self._reject_generated_member_macro(
                     f"_prop_{member.name}", f"property backing field '{name}.{member.name}'", member.line, member.col
                 )
@@ -498,6 +520,32 @@ class GeneratedSymbolRegistry:
                         prop.col,
                         claims,
                     )
+        for property_name, prop in info.static_properties.items():
+            for enabled, prefix, role in ((prop.has_getter, "get", "getter"), (prop.has_setter, "set", "setter")):
+                if enabled:
+                    self._claim_generated_symbol(
+                        f"{emitted_name}_{prefix}_{property_name}",
+                        f"static {role} '{property_name}' for {owner}",
+                        prop.line,
+                        prop.col,
+                        claims,
+                    )
+            if self.storage.property_needs_backing(prop):
+                self._claim_generated_symbol(
+                    f"{emitted_name}__prop_{property_name}",
+                    f"static property backing '{property_name}' for {owner}",
+                    prop.line,
+                    prop.col,
+                    claims,
+                )
+        for field_name, field in info.static_fields.items():
+            self._claim_generated_symbol(
+                f"{emitted_name}_{field_name}",
+                f"static field '{field_name}' for {owner}",
+                field.line,
+                field.col,
+                claims,
+            )
 
     def validate_program_symbols(self, program) -> None:
         claims: dict[str, str] = {}

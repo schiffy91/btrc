@@ -305,19 +305,8 @@ class CallTargetResolver {
 	}
 
 	private string methodOwner(string receiverClass, Node method) {
-		string current = receiverClass;
-		string key = AstIdentity.key(method);
-		while (current != "" && self.analyzed.classTable.has(current)) {
-			Node declaration = self.analyzed.classTable.get(current);
-			int index = 0;
-			while (index < declaration.members().length) {
-				if (AstIdentity.key(declaration.members().get(index)) == key) {
-					return current;
-				}
-				index = index + 1;
-			}
-			current = DeclarationRegistry.parentName(declaration);
-		}
+		string owner = self.analyzed.methodOwner(receiverClass, method.name);
+		if (owner != "") { return owner; }
 		return receiverClass;
 	}
 
@@ -331,14 +320,35 @@ class CallTargetResolver {
 			return substitutions;
 		}
 		Node? callee = call.callee;
+		if (callee != null && callee.kind == NK_SUPER_EXPR) {
+			Node? parentType = self.expressionType(callee, variableTypes);
+			if (parentType != null && self.analyzed.isGenericClass(parentType.base)) {
+				return SemanticTypeSystem.genericTypeMap(self.analyzed, parentType);
+			}
+			return substitutions;
+		}
 		if (callee != null && callee.kind == NK_IDENTIFIER && !variableTypes.has(callee.name) && self.analyzed.isGenericClass(callee.name)) {
 			Node? instance = self.expressionType(call, variableTypes);
 			if (instance != null && instance.base == callee.name) {
 				return SemanticTypeSystem.genericTypeMap(self.analyzed, instance);
 			}
 		}
-		if (receiverType != null && self.analyzed.isGenericClass(receiverType.base)) {
-			substitutions = SemanticTypeSystem.genericTypeMap(self.analyzed, receiverType);
+		if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null && callee.obj.kind == NK_GENERIC_TYPE_REF && callee.obj.type != null) {
+			Node ownerType = self.bodyType(callee.obj.type);
+			if (self.analyzed.isGenericClass(ownerType.base)) {
+				substitutions = SemanticTypeSystem.genericTypeMap(self.analyzed, ownerType);
+			}
+			if (method != null && method.kind == NK_METHOD_DECL) {
+				substitutions = SemanticTypeSystem.methodCallTypeMap(self.analyzed, call, method, substitutions);
+			}
+			return substitutions;
+		}
+		if (receiverType != null && self.analyzed.isAnyClass(receiverType.base)) {
+			if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR) {
+				substitutions = SemanticTypeSystem.methodTypeMap(self.analyzed, receiverType, callee.field);
+			} else if (self.analyzed.isGenericClass(receiverType.base)) {
+				substitutions = SemanticTypeSystem.genericTypeMap(self.analyzed, receiverType);
+			}
 		}
 		if (method != null && method.kind == NK_METHOD_DECL) {
 			substitutions = SemanticTypeSystem.methodCallTypeMap(self.analyzed, call, method, substitutions);
@@ -348,19 +358,33 @@ class CallTargetResolver {
 
 	private void configureDefaultMethodTarget(CallTarget target, string receiverClass, Node receiverType, Node method) {
 		string owner = self.methodOwner(receiverClass, method);
-		string prefix = receiverType.genericArgs().length > 0 ? TypeIdentity.mangleGenericType(owner, receiverType.genericArgs()) : owner;
+		Vector<Node> ownerArgs = receiverType.genericArgs();
+		if (owner != receiverClass) {
+			Map<string, Node> ownerSubs = SemanticTypeSystem.ancestorTypeMap(self.analyzed, receiverClass, receiverType.genericArgs(), owner);
+			Vector<Node> mappedArgs = [];
+			Node? ownerDecl = self.analyzed.classDecl(owner);
+			if (ownerDecl != null) {
+				for gp in ownerDecl.genericParams() {
+					if (ownerSubs.has(gp)) { mappedArgs.push(ownerSubs.get(gp)); }
+				}
+			}
+			ownerArgs = mappedArgs;
+		}
+		string prefix = ownerArgs.length > 0 && self.analyzed.isGenericClass(owner) ? TypeIdentity.mangleGenericType(owner, ownerArgs) : owner;
 		target.ownerName = owner;
 		target.classPrefix = prefix;
 		target.defaultCName = self.methodSymbol(owner, method.name, prefix);
 		Vector<Node>? methodArguments = method.genericParams().length > 0 ? self.analyzed.methodCallArguments(target.call) : null;
 		if (methodArguments != null) {
-			target.defaultCName = GenericSpecializer.genericMethodInstanceName(owner, receiverType.genericArgs(), method.name, methodArguments);
+			Vector<Node> resolvedMethodArgs = [];
+			for arg in methodArguments { resolvedMethodArgs.push(self.bodyType(arg)); }
+			target.defaultCName = GenericSpecializer.genericMethodInstanceName(owner, ownerArgs, method.name, resolvedMethodArgs);
 		}
 		if (method.access != "class") {
 			Node selfType = SemanticTypeSystem.namedClass(owner);
 			int argumentIndex = 0;
-			while (argumentIndex < receiverType.genericArgs().length) {
-				selfType.genericArgsMut().push(receiverType.genericArgs().get(argumentIndex));
+			while (argumentIndex < ownerArgs.length) {
+				selfType.genericArgsMut().push(ownerArgs.get(argumentIndex));
 				argumentIndex = argumentIndex + 1;
 			}
 			target.selfType = selfType;
@@ -517,7 +541,9 @@ class CallTargetResolver {
 		target.symbol = self.methodSymbol(receiverType.base, method.name, prefix);
 		Vector<Node>? methodArguments = method.genericParams().length > 0 ? self.analyzed.methodCallArguments(call) : null;
 		if (methodArguments != null) {
-			target.symbol = GenericSpecializer.genericMethodInstanceName(receiverType.base, receiverType.genericArgs(), method.name, methodArguments);
+			Vector<Node> resolvedMethodArgs = [];
+			for arg in methodArguments { resolvedMethodArgs.push(self.bodyType(arg)); }
+			target.symbol = GenericSpecializer.genericMethodInstanceName(receiverType.base, receiverType.genericArgs(), method.name, resolvedMethodArgs);
 		}
 		self.configureDefaultMethodTarget(target, receiverType.base, receiverType, method);
 		return target;
@@ -619,12 +645,49 @@ class CallTargetResolver {
 		return self.builtinTarget(call, name, null, null, variableTypes);
 	}
 
-	private CallTarget resolveField(Node call, Node callee, Map<string, Node> variableTypes, CallableBoundaryContext boundary) {
-		Node? callableType = SemanticTypeSystem.callableSpecialization(self.expressionType(callee, variableTypes), self.analyzed);
-		if (callableType != null) {
-			return self.callableTarget(call, callee, callableType, variableTypes, boundary);
+	private CallTarget resolveSuper(Node call, Node callee, Map<string, Node> variableTypes) {
+		Node? parentType = self.expressionType(callee, variableTypes);
+		if (parentType == null || !self.analyzed.isAnyClass(parentType.base)) {
+			self.fail("super(...) constructor call has no resolved parent class");
 		}
+		Node concreteParent = parentType;
+		Node? constructor = self.analyzed.isGenericClass(concreteParent.base) ? self.analyzed.genericClassConstructor(concreteParent.base) : self.analyzed.classConstructor(concreteParent.base);
+		string parentSymbol = concreteParent.genericArgs().length > 0 && self.analyzed.isGenericClass(concreteParent.base) ? TypeIdentity.mangleGenericType(concreteParent.base, concreteParent.genericArgs()) : concreteParent.base;
+		CallTarget target = CallTarget(call);
+		target.kind = CALL_TARGET_METHOD;
+		target.symbol = parentSymbol + "_init";
+		target.receiver = callee;
+		target.receiverType = concreteParent;
+		target.receiverRequired = true;
+		target.languageCall = true;
+		Map<string, Node> substitutions = self.targetTypeMap(call, concreteParent, constructor, variableTypes);
+		if (constructor != null) {
+			target.declaration = constructor;
+			target.signature = self.declarationSignature(constructor, substitutions);
+		} else {
+			target.signature.substitutions = substitutions;
+		}
+		target.signature.returnType = SemanticTypeSystem.primitive("void");
+		target.defaultCName = parentSymbol + "_new";
+		target.ownerName = concreteParent.base;
+		target.classPrefix = parentSymbol;
+		return target;
+	}
+
+	private CallTarget resolveField(Node call, Node callee, Map<string, Node> variableTypes, CallableBoundaryContext boundary) {
 		Node receiver = callee.obj;
+		if (receiver != null && receiver.kind == NK_GENERIC_TYPE_REF && receiver.type != null) {
+			Node ownerType = self.bodyType(receiver.type);
+			if (self.analyzed.isAnyClass(ownerType.base)) {
+				Node? member = self.analyzed.isGenericClass(ownerType.base) ? SemanticTypeSystem.genericMember(self.analyzed, ownerType.base, callee.field) : self.analyzed.classMember(ownerType.base, callee.field);
+				if (member == null || (member.kind != NK_FIELD_DECL && member.kind != NK_PROPERTY_DECL)) {
+					Node? method = self.analyzed.isGenericClass(ownerType.base) ? self.analyzed.genericClassMethod(ownerType.base, callee.field) : self.analyzed.classMethod(ownerType.base, callee.field);
+					if (method != null && method.kind == NK_METHOD_DECL) {
+						return self.methodTarget(call, receiver, ownerType, method, variableTypes, false);
+					}
+				}
+			}
+		}
 		if (receiver != null && receiver.kind == NK_IDENTIFIER && !variableTypes.has(receiver.name)) {
 			Node? variant = self.richEnumVariant(receiver.name, callee.field);
 			if (variant != null) {
@@ -642,19 +705,29 @@ class CallTargetResolver {
 				return richEnum;
 			}
 			if (self.analyzed.isClass(receiver.name)) {
-				Node? method = self.analyzed.classMethod(receiver.name, callee.field);
-				if (method != null && method.kind == NK_METHOD_DECL) {
-					Node receiverType = SemanticTypeSystem.namedClass(receiver.name);
-					return self.methodTarget(call, receiver, receiverType, method, variableTypes, false);
+				Node? member = self.analyzed.classMember(receiver.name, callee.field);
+				if (member == null || (member.kind != NK_FIELD_DECL && member.kind != NK_PROPERTY_DECL)) {
+					Node? method = self.analyzed.classMethod(receiver.name, callee.field);
+					if (method != null && method.kind == NK_METHOD_DECL) {
+						Node receiverType = SemanticTypeSystem.namedClass(receiver.name);
+						return self.methodTarget(call, receiver, receiverType, method, variableTypes, false);
+					}
 				}
 			}
 			if (self.analyzed.isGenericClass(receiver.name)) {
-				Node? method = self.analyzed.genericClassMethod(receiver.name, callee.field);
-				if (method != null && method.kind == NK_METHOD_DECL) {
-					Node receiverType = SemanticTypeSystem.namedClass(receiver.name);
-					return self.methodTarget(call, receiver, receiverType, method, variableTypes, false);
+				Node? member = SemanticTypeSystem.genericMember(self.analyzed, receiver.name, callee.field);
+				if (member == null || (member.kind != NK_FIELD_DECL && member.kind != NK_PROPERTY_DECL)) {
+					Node? method = self.analyzed.genericClassMethod(receiver.name, callee.field);
+					if (method != null && method.kind == NK_METHOD_DECL) {
+						Node receiverType = SemanticTypeSystem.namedClass(receiver.name);
+						return self.methodTarget(call, receiver, receiverType, method, variableTypes, false);
+					}
 				}
 			}
+		}
+		Node? callableType = SemanticTypeSystem.callableSpecialization(self.expressionType(callee, variableTypes), self.analyzed);
+		if (callableType != null) {
+			return self.callableTarget(call, callee, callableType, variableTypes, boundary);
 		}
 		Node? receiverType = self.resolvedReceiverType(receiver, variableTypes, boundary);
 		/* A shader refinement's methods are its class's: the refinement is erased in C. */
@@ -666,7 +739,12 @@ class CallTargetResolver {
 			}
 			Node? method = self.analyzed.isGenericClass(receiverType.base) ? self.analyzed.genericClassMethod(receiverType.base, callee.field) : self.analyzed.classMethod(receiverType.base, callee.field);
 			if (method != null && method.kind == NK_METHOD_DECL) {
-				return self.methodTarget(call, receiver, receiverType, method, variableTypes, true);
+				string defOwner = self.analyzed.methodOwner(receiverType.base, callee.field);
+				if (defOwner != "" && defOwner != receiverType.base) {
+					Node? defMethod = self.analyzed.isGenericClass(defOwner) ? self.analyzed.genericClassMethod(defOwner, callee.field) : self.analyzed.classMethod(defOwner, callee.field);
+					if (defMethod != null && defMethod.kind == NK_METHOD_DECL) { method = defMethod; }
+				}
+				return self.methodTarget(call, receiver, receiverType, method, variableTypes, method.access != "class");
 			}
 		}
 		return self.builtinTarget(call, callee.field, receiver, receiverType, variableTypes);
@@ -741,6 +819,9 @@ class CallTargetResolver {
 		if (callee == null) { return CallTarget(call); }
 		if (callee.kind == NK_IDENTIFIER) {
 			return self.resolveIdentifier(call, callee, variableTypes, boundary);
+		}
+		if (callee.kind == NK_SUPER_EXPR) {
+			return self.resolveSuper(call, callee, variableTypes);
 		}
 		if (callee.kind == NK_FIELD_ACCESS_EXPR) {
 			return self.resolveField(call, callee, variableTypes, boundary);

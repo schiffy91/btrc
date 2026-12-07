@@ -47,6 +47,7 @@ from src.compiler.python.syntax.ast.generated import (
     FStringExpr,
     FStringLiteral,
     FStringText,
+    GenericTypeRef,
     Identifier,
     IndexExpr,
     IntLiteral,
@@ -110,6 +111,9 @@ class LambdaPlan:
     function_name: str
     capture_abis: tuple[tuple[object, CallableReturnABI], ...]
     captured_array_names: frozenset[str] = frozenset()
+    specialization: object | None = None
+    current_class: object | None = None
+    current_class_name: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -1625,6 +1629,16 @@ class ExpressionLowerer:
         node: FieldAccessExpr,
         provenance: CallableProvenance,
     ) -> IRExpr:
+        if isinstance(node.obj, GenericTypeRef):
+            owner_type = self._types.resolve_active_type(node.obj.type)
+            class_info = self._analyzed.class_table.get(owner_type.base) if owner_type is not None else None
+            if class_info is not None and node.field in class_info.static_fields:
+                prefix = (
+                    self._type_identity.specialization_symbol(owner_type.base, owner_type.generic_args)
+                    if owner_type.generic_args and class_info.generic_params
+                    else owner_type.base
+                )
+                return IRVar(name=f"{prefix}_{node.field}")
         if isinstance(node.obj, Identifier) and not self._session.local_is_declared(node.obj.name):
             if node.obj.name in self._analyzed.enum_table and node.field in self._analyzed.enum_table[node.obj.name]:
                 return IRVar(name=f"{node.obj.name}_{node.field}")
@@ -2162,7 +2176,17 @@ class ExpressionLowerer:
                 )
                 is not None
             )
-            self._session.pending_lambdas.append(LambdaPlan(node, function_name, capture_abis, captured_array_names))
+            self._session.pending_lambdas.append(
+                LambdaPlan(
+                    node,
+                    function_name,
+                    capture_abis,
+                    captured_array_names,
+                    self._session.active_specialization,
+                    self._session.current_class,
+                    self._session.current_class_name,
+                )
+            )
             self._declare_deferred_lambda(node, function_name, provenance)
             # A capturing lambda has an environment and is no bare function
             # pointer; only one without captures can reach foreign code.
@@ -2454,6 +2478,14 @@ class ExpressionLowerer:
         shader = self._gpu.entry_value(node)
         if shader is not None:
             return shader
+        if isinstance(node.obj, GenericTypeRef):
+            return self._lower_field_access_plain(node, provenance)
+        if (
+            isinstance(node.obj, Identifier)
+            and not self._session.local_is_declared(node.obj.name)
+            and node.obj.name in self._analyzed.class_table
+        ):
+            return self._lower_field_access_plain(node, provenance)
         result_type = self._session.type_of(node)
         from src.compiler.python.analyzer.storage import StorageModel
 
@@ -2489,7 +2521,7 @@ class ExpressionLowerer:
         )
         target_nodes = (
             []
-            if storage_plan.kind is StorageKind.STATIC_FIELD
+            if storage_plan.kind in {StorageKind.STATIC_FIELD, StorageKind.STATIC_PROPERTY}
             else self._ownership.assignment_target_operands(node.target, provenance)
         )
         if target_nodes:
@@ -2692,6 +2724,32 @@ class ExpressionLowerer:
 
     def _lower_field_access_plain(self, node: FieldAccessExpr, provenance: CallableProvenance) -> IRExpr:
         """Lower one field access after any owning receiver is stabilized."""
+        if isinstance(node.obj, GenericTypeRef):
+            owner_type = self._types.resolve_active_type(node.obj.type)
+            if owner_type is None:
+                raise CodegenError("unresolved generic type reference")
+            class_info = self._analyzed.class_table.get(owner_type.base)
+            if class_info is None:
+                raise CodegenError(f"unknown class '{owner_type.base}' in generic type reference")
+            prefix = (
+                self._type_identity.specialization_symbol(owner_type.base, owner_type.generic_args)
+                if owner_type.generic_args and class_info.generic_params
+                else owner_type.base
+            )
+            if node.field in class_info.static_properties:
+                if (
+                    self._session.current_property_backing == node.field
+                    and self._session.current_class_name == class_info.name
+                ):
+                    return IRVar(name=f"{prefix}__prop_{node.field}")
+                getter = IRCall(callee=f"{prefix}_get_{node.field}", args=[])
+                self._record_value_type(getter, self.resolved_expression_type(node))
+                return getter
+            method = class_info.methods.get(node.field)
+            symbol = f"{prefix}_{node.field}"
+            if method is not None and method.access == "class":
+                return IRFunctionRef(name=self._cleanup_scope.foreign_entry(symbol))
+            return IRVar(name=symbol)
         if isinstance(node.obj, Identifier) and node.obj.name == "MemoryOrder":
             names = {
                 "RELAXED": "memory_order_relaxed",
@@ -2771,6 +2829,15 @@ class ExpressionLowerer:
             and (not self._session.local_is_declared(node.obj.name))
         ):
             class_info = self._analyzed.class_table[node.obj.name]
+            if node.field in class_info.static_properties:
+                if (
+                    self._session.current_property_backing == node.field
+                    and self._session.current_class_name == class_info.name
+                ):
+                    return IRVar(name=f"{node.obj.name}__prop_{node.field}")
+                getter = IRCall(callee=f"{node.obj.name}_get_{node.field}", args=[])
+                self._record_value_type(getter, self.resolved_expression_type(node))
+                return getter
             method = class_info.methods.get(node.field)
             symbol = f"{node.obj.name}_{node.field}"
             if method is not None and method.access == "class":

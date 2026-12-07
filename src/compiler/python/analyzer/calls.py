@@ -34,10 +34,12 @@ from src.compiler.python.syntax.ast.generated import (
     CallExpr,
     CastExpr,
     FieldAccessExpr,
+    GenericTypeRef,
     Identifier,
     LambdaExpr,
     ListLiteral,
     MapLiteral,
+    SuperExpr,
     TernaryExpr,
     TypeExpr,
 )
@@ -238,8 +240,27 @@ class CallAnalyzer:
             bindings=tuple(self._bound_arguments(parameters, names)),
         )
 
+    def _static_method_target(self, callee: FieldAccessExpr):
+        if isinstance(callee.obj, GenericTypeRef):
+            cls = self.index.class_table.get(callee.obj.type.base)
+            if cls is not None and cls.generic_params and len(callee.obj.type.generic_args) == len(cls.generic_params):
+                return cls, callee.obj.type
+            return None, None
+        if (
+            isinstance(callee.obj, Identifier)
+            and self.session.scope.lookup(callee.obj.name) is None
+            and callee.obj.name in self.index.class_table
+        ):
+            cls = self.index.class_table[callee.obj.name]
+            if cls.generic_params:
+                return None, None
+            return cls, TypeExpr(base=cls.name)
+        return None, None
+
     def _validate_builtin_method_call(self, expression, receiver_type) -> bool:
         callee = expression.callee
+        if isinstance(callee.obj, GenericTypeRef):
+            return False
         if isinstance(callee.obj, Identifier) and self.session.scope.lookup(callee.obj.name) is None:
             if callee.obj.name in self.index.rich_enum_table:
                 self._validate_rich_enum_constructor(expression)
@@ -632,7 +653,7 @@ class CallAnalyzer:
 
     def _validate_callable_target(self, call) -> None:
         callee = call.callee
-        if isinstance(callee, LambdaExpr):
+        if isinstance(callee, (LambdaExpr, SuperExpr)):
             return
         if isinstance(callee, Identifier):
             self._validate_identifier_callable(callee)
@@ -682,6 +703,18 @@ class CallAnalyzer:
             self.session.error(f"Enum member '{name}' is not callable", identifier.line, identifier.col)
 
     def _known_field_callable(self, callee) -> bool:
+        if isinstance(callee.obj, GenericTypeRef):
+            cls = self.index.class_table.get(callee.obj.type.base)
+            if cls and cls.generic_params and len(callee.obj.type.generic_args) == len(cls.generic_params):
+                method = cls.methods.get(callee.field)
+                if method is not None:
+                    return True
+                subs = dict(zip(cls.generic_params, callee.obj.type.generic_args))
+                field = cls.static_fields.get(callee.field) or cls.static_properties.get(callee.field)
+                return bool(
+                    field and self.types.callable_signature(self.types.substitute_type(field.type, subs)) is not None
+                )
+            return False
         if isinstance(callee.obj, Identifier) and self.session.scope.lookup(callee.obj.name) is None:
             owner = callee.obj.name
             rich = self.index.rich_enum_table.get(owner)
@@ -692,7 +725,7 @@ class CallAnalyzer:
                 method = cls.methods.get(callee.field)
                 if method is not None:
                     return True
-                field = cls.static_fields.get(callee.field)
+                field = cls.static_fields.get(callee.field) or cls.static_properties.get(callee.field)
                 return bool(field and self.types.callable_signature(field.type) is not None)
         receiver = self.type_of(callee.obj)
         canonical_receiver = self.types.canonical_type(receiver)
@@ -723,6 +756,8 @@ class CallAnalyzer:
         receiver = self.type_of(callee.obj)
         if receiver is not None and receiver.base in self.index.class_table:
             cls = self.index.class_table[receiver.base]
+        elif isinstance(callee.obj, GenericTypeRef) and callee.obj.type.base in self.index.class_table:
+            cls = self.index.class_table[callee.obj.type.base]
         elif (
             isinstance(callee.obj, Identifier)
             and self.session.scope.lookup(callee.obj.name) is None
@@ -742,6 +777,8 @@ class CallAnalyzer:
         return result
 
     def _infer_unrefined_call_type(self, expr):
+        if isinstance(expr.callee, SuperExpr):
+            return TypeExpr(base="void")
         if isinstance(expr.callee, LambdaExpr):
             callable_type = self.type_of(expr.callee)
             if callable_type and callable_type.generic_args:
@@ -820,6 +857,27 @@ class CallAnalyzer:
             enum_decl = self.index.rich_enum_table[callee.obj.name]
             if any(variant.name == callee.field for variant in enum_decl.variants):
                 return TypeExpr(base=enum_decl.name)
+        static_cls, static_owner_type = self._static_method_target(callee)
+        if static_cls is not None and callee.field in static_cls.methods:
+            method = static_cls.methods[callee.field]
+            class_args = (
+                tuple(static_owner_type.generic_args)
+                if static_cls.generic_params and static_owner_type is not None and static_owner_type.generic_args
+                else ()
+            )
+            definition_owner = static_cls.method_owners.get(callee.field, static_cls.name)
+            definition_cls = self.index.class_table.get(definition_owner) or static_cls
+            def_method = definition_cls.methods.get(callee.field) or method
+            substitutions = self.types.ancestor_substitution(static_cls.name, class_args, definition_owner)
+            if def_method.generic_params:
+                inferred = self.generics.infer_method_type_args(
+                    self._generic_method_plan(expr, def_method.params), def_method, substitutions
+                )
+                if inferred:
+                    substitutions.update(inferred)
+            if substitutions:
+                return self.types.substitute_type(def_method.return_type, substitutions)
+            return def_method.return_type
         signature = self.types.callable_signature(self.type_of(callee))
         if signature is not None:
             return signature[0]
@@ -874,18 +932,20 @@ class CallAnalyzer:
             cls = self.index.class_table[object_type.base]
             method = cls.methods.get(callee.field)
             if method is not None:
-                substitutions = {}
-                if cls.generic_params and object_type.generic_args:
-                    substitutions.update(zip(cls.generic_params, object_type.generic_args))
-                if method.generic_params:
+                class_args = tuple(object_type.generic_args) if cls.generic_params and object_type.generic_args else ()
+                definition_owner = cls.method_owners.get(callee.field, cls.name)
+                definition_cls = self.index.class_table.get(definition_owner) or cls
+                def_method = definition_cls.methods.get(callee.field) or method
+                substitutions = self.types.ancestor_substitution(cls.name, class_args, definition_owner)
+                if def_method.generic_params:
                     inferred = self.generics.infer_method_type_args(
-                        self._generic_method_plan(expr, method.params), method, substitutions
+                        self._generic_method_plan(expr, def_method.params), def_method, substitutions
                     )
                     if inferred:
                         substitutions.update(inferred)
                 if substitutions:
-                    return self.types.substitute_type(method.return_type, substitutions)
-                return method.return_type
+                    return self.types.substitute_type(def_method.return_type, substitutions)
+                return def_method.return_type
         if (
             isinstance(callee.obj, Identifier)
             and self.session.scope.lookup(callee.obj.name) is None
@@ -953,6 +1013,8 @@ class CallAnalyzer:
         if isinstance(expr.callee, Identifier):
             self._validate_source_macro_call(expr)
             self._validate_identifier_call(expr)
+        elif isinstance(expr.callee, SuperExpr):
+            self._validate_super_constructor_call(expr)
         elif isinstance(expr.callee, FieldAccessExpr):
             self._validate_method_call(expr)
         elif isinstance(expr.callee, LambdaExpr):
@@ -960,6 +1022,25 @@ class CallAnalyzer:
                 "lambda", expr.callee.params, expr.args, expr.arg_names, expr.line, expr.col, declaration=expr.callee
             )
         self._validate_callable_target(expr)
+
+    def _validate_super_constructor_call(self, expr) -> None:
+        current_class = self.session.current_class
+        if current_class is None or not current_class.parent:
+            return
+        if self.session.current_method is None or not self.session.current_method.is_constructor:
+            self.session.error(
+                "'super(...)' constructor call can only be used inside a constructor", expr.line, expr.col
+            )
+            return
+        parent = self.index.class_table.get(current_class.parent)
+        if parent is None:
+            return
+        substitutions = (
+            dict(zip(parent.generic_params, current_class.parent_generic_args))
+            if parent.generic_params and len(parent.generic_params) == len(current_class.parent_generic_args)
+            else None
+        )
+        self.validate_constructor_args(parent, expr.args, expr.arg_names, expr.line, expr.col, substitutions)
 
     def _validate_unmanaged_release_call(self, expr):
         """A reserved lifetime operation releases only a declared unmanaged handle passed directly.
@@ -1245,56 +1326,63 @@ class CallAnalyzer:
 
     def _validate_method_call(self, expr):
         callee = expr.callee
+        static_cls, static_owner_type = self._static_method_target(callee)
+        if (
+            static_cls is not None
+            and callee.field not in static_cls.static_fields
+            and callee.field not in static_cls.static_properties
+        ):
+            method = static_cls.methods.get(callee.field)
+            if method is None:
+                self.session.error(
+                    f"Class '{static_cls.name}' has no class method '{callee.field}'", expr.line, expr.col
+                )
+                return
+            if method.access != "class":
+                return
+            if self._validate_gpu_entry_call(expr, callee.field, method):
+                return
+            def_owner = static_cls.method_owners.get(callee.field, static_cls.name)
+            def_cls = self.index.class_table.get(def_owner) or static_cls
+            def_method = def_cls.methods.get(callee.field) or method
+            substitutions = self._method_substitutions(expr, static_cls, def_method, receiver_type=static_owner_type)
+            active_method_params = (*def_cls.generic_params, *def_method.generic_params)
+            if self._validate_typed_gpu_call(
+                expr,
+                f"{static_cls.name}.{callee.field}",
+                def_method.params,
+                substitutions,
+                active_method_params,
+                declaration=def_method,
+            ):
+                owner = static_owner_type if (static_cls.generic_params or def_method.generic_params) else None
+                self._collect_method_instance(expr, static_cls, def_method, owner, substitutions)
+                return
+            self._validate_call_signature(
+                f"{static_cls.name}.{callee.field}",
+                def_method.params,
+                expr.args,
+                expr.arg_names,
+                expr.line,
+                expr.col,
+                substitutions,
+                active_method_params,
+                declaration=def_method,
+            )
+            self.ownership.validate_consuming_arguments(
+                def_method,
+                self._consumption_argument_plan(def_method.params, expr.args, expr.arg_names),
+                f"{static_cls.name}.{callee.field}",
+            )
+            owner = static_owner_type if (static_cls.generic_params or def_method.generic_params) else None
+            self._collect_method_instance(expr, static_cls, def_method, owner, substitutions)
+            return
         signature = self.types.callable_signature(self.type_of(callee))
         if signature is not None:
             self._validate_fn_ptr_call(callee.field, signature[1:], expr.args, expr.line, expr.col, expr.arg_names)
             return
         receiver_type = self.type_of(callee.obj)
         if self._validate_builtin_method_call(expr, receiver_type):
-            return
-        if (
-            isinstance(callee.obj, Identifier)
-            and self.session.scope.lookup(callee.obj.name) is None
-            and (callee.obj.name in self.index.class_table)
-        ):
-            cls = self.index.class_table[callee.obj.name]
-            method = cls.methods.get(callee.field)
-            if method is None:
-                self.session.error(f"Class '{cls.name}' has no class method '{callee.field}'", expr.line, expr.col)
-                return
-            if self._validate_gpu_entry_call(expr, callee.field, method):
-                return
-            substitutions = self._method_substitutions(expr, cls, method, receiver_type=None)
-            if self._validate_typed_gpu_call(
-                expr,
-                f"{cls.name}.{callee.field}",
-                method.params,
-                substitutions,
-                (*cls.generic_params, *method.generic_params),
-                declaration=method,
-            ):
-                self._collect_method_instance(expr, cls, method, None, substitutions)
-                return
-            self._validate_call_signature(
-                f"{cls.name}.{callee.field}",
-                method.params,
-                expr.args,
-                expr.arg_names,
-                expr.line,
-                expr.col,
-                substitutions,
-                (*cls.generic_params, *method.generic_params),
-                declaration=method,
-            )
-            self.ownership.validate_consuming_arguments(
-                method,
-                self._consumption_argument_plan(method.params, expr.args, expr.arg_names),
-                f"{cls.name}.{callee.field}",
-            )
-            # A generic static method is monomorphized per call like an instance method, on its
-            # non-generic owner (static methods of generic classes are refused at declaration).
-            owner = TypeExpr(base=cls.name) if method.generic_params else None
-            self._collect_method_instance(expr, cls, method, owner, substitutions)
             return
         if not receiver_type:
             return
@@ -1331,34 +1419,38 @@ class CallAnalyzer:
                 f"Class method '{callee.field}' must be called on '{cls.name}', not on an instance", expr.line, expr.col
             )
             return
-        substitutions = self._method_substitutions(expr, cls, method, receiver_type)
+        def_owner = cls.method_owners.get(callee.field, cls.name)
+        def_cls = self.index.class_table.get(def_owner) or cls
+        def_method = def_cls.methods.get(callee.field) or method
+        substitutions = self._method_substitutions(expr, cls, def_method, receiver_type)
+        active_method_params = (*def_cls.generic_params, *def_method.generic_params)
         if self._validate_typed_gpu_call(
             expr,
             f"{cls.name}.{callee.field}",
-            method.params,
+            def_method.params,
             substitutions,
-            (*cls.generic_params, *method.generic_params),
-            declaration=method,
+            active_method_params,
+            declaration=def_method,
         ):
-            self._collect_method_instance(expr, cls, method, receiver_type, substitutions)
+            self._collect_method_instance(expr, cls, def_method, receiver_type, substitutions)
             return
         self._validate_call_signature(
             f"{cls.name}.{callee.field}",
-            method.params,
+            def_method.params,
             expr.args,
             expr.arg_names,
             expr.line,
             expr.col,
             substitutions,
-            (*cls.generic_params, *method.generic_params),
-            declaration=method,
+            active_method_params,
+            declaration=def_method,
         )
         self.ownership.validate_consuming_arguments(
-            method,
-            self._consumption_argument_plan(method.params, expr.args, expr.arg_names),
+            def_method,
+            self._consumption_argument_plan(def_method.params, expr.args, expr.arg_names),
             f"{cls.name}.{callee.field}",
         )
-        self._collect_method_instance(expr, cls, method, receiver_type, substitutions)
+        self._collect_method_instance(expr, cls, def_method, receiver_type, substitutions)
 
     def reject_inferred_flexible_arguments(self, expr) -> None:
         """r13: before any argument or signature check, as btrcc's call
@@ -1367,51 +1459,60 @@ class CallAnalyzer:
         callee = expr.callee
         if not isinstance(callee, FieldAccessExpr):
             return
-        if self.types.callable_signature(self.type_of(callee)) is not None:
-            return
-        if (
-            isinstance(callee.obj, Identifier)
-            and self.session.scope.lookup(callee.obj.name) is None
-            and callee.obj.name in self.index.class_table
-        ):
-            cls = self.index.class_table[callee.obj.name]
-            method = cls.methods.get(callee.field)
+        static_cls, static_owner_type = self._static_method_target(callee)
+        if static_cls is not None:
+            method = static_cls.methods.get(callee.field)
             if method is None or method.access != "class" or not method.generic_params:
                 return
-            inferred = self.generics.infer_method_type_args(self._generic_method_plan(expr, method.params), method, {})
+            class_substitutions = (
+                dict(zip(static_cls.generic_params, static_owner_type.generic_args))
+                if static_cls.generic_params and static_owner_type is not None and static_owner_type.generic_args
+                else {}
+            )
+            inferred = self.generics.infer_method_type_args(
+                self._generic_method_plan(expr, method.params), method, class_substitutions
+            )
             if not inferred:
                 return
             self.generics.reject_flexible_array_method_arguments(
-                f"{cls.name}.{method.name}",
+                f"{static_cls.name}.{method.name}",
                 [inferred.get(parameter) for parameter in method.generic_params],
                 expr.line,
                 expr.col,
             )
+            return
+        if self.types.callable_signature(self.type_of(callee)) is not None:
             return
         receiver_type = self.type_of(callee.obj)
         cls = self.index.class_table.get(receiver_type.base) if receiver_type is not None else None
         method = cls.methods.get(callee.field) if cls is not None else None
         if method is None or not method.generic_params:
             return
-        class_substitutions = {}
-        if cls.generic_params and receiver_type.generic_args:
-            class_substitutions = dict(zip(cls.generic_params, receiver_type.generic_args))
+        class_args = tuple(receiver_type.generic_args) if cls.generic_params and receiver_type.generic_args else ()
+        definition_owner = cls.method_owners.get(method.name, cls.name)
+        definition_cls = self.index.class_table.get(definition_owner) or cls
+        def_method = definition_cls.methods.get(method.name) or method
+        class_substitutions = self.types.ancestor_substitution(cls.name, class_args, definition_owner)
         inferred = self.generics.infer_method_type_args(
-            self._generic_method_plan(expr, method.params), method, class_substitutions
+            self._generic_method_plan(expr, def_method.params), def_method, class_substitutions
         )
         if not inferred:
             return
         self.generics.reject_flexible_array_method_arguments(
-            f"{receiver_type.base}.{method.name}",
-            [inferred.get(parameter) for parameter in method.generic_params],
+            f"{receiver_type.base}.{def_method.name}",
+            [inferred.get(parameter) for parameter in def_method.generic_params],
             expr.line,
             expr.col,
         )
 
     def _method_substitutions(self, expr, cls, method, receiver_type):
-        substitutions = {}
-        if receiver_type and cls.generic_params and receiver_type.generic_args:
-            substitutions.update(zip(cls.generic_params, receiver_type.generic_args))
+        class_args = (
+            tuple(receiver_type.generic_args)
+            if receiver_type and cls.generic_params and receiver_type.generic_args
+            else ()
+        )
+        definition_owner = cls.method_owners.get(method.name, cls.name)
+        substitutions = self.types.ancestor_substitution(cls.name, class_args, definition_owner)
         if method.generic_params:
             inferred = self.generics.infer_method_type_args(
                 self._generic_method_plan(expr, method.params), method, substitutions
@@ -1504,9 +1605,28 @@ class CallAnalyzer:
                         params = cls.constructor.params
                         if cls.generic_params and len(instance.generic_args) == len(cls.generic_params):
                             substitutions = dict(zip(cls.generic_params, instance.generic_args))
+        elif isinstance(callee, SuperExpr):
+            current_class = self.session.current_class
+            parent = (
+                self.index.class_table.get(current_class.parent) if current_class and current_class.parent else None
+            )
+            if parent is not None and parent.constructor is not None:
+                params = parent.constructor.params
+                if parent.generic_params and len(current_class.parent_generic_args) == len(parent.generic_params):
+                    substitutions = dict(zip(parent.generic_params, current_class.parent_generic_args))
         elif isinstance(callee, FieldAccessExpr):
+            static_cls, static_owner_type = self._static_method_target(callee)
             obj_type = self.types.canonical_type(self.type_of(callee.obj))
-            if obj_type is not None and not obj_type.is_array and obj_type.base in self.index.class_table:
+            if static_cls is not None and callee.field in static_cls.methods:
+                method = static_cls.methods[callee.field]
+                params = method.params
+                if (
+                    static_cls.generic_params
+                    and static_owner_type is not None
+                    and len(static_owner_type.generic_args) == len(static_cls.generic_params)
+                ):
+                    substitutions = dict(zip(static_cls.generic_params, static_owner_type.generic_args))
+            elif obj_type is not None and not obj_type.is_array and obj_type.base in self.index.class_table:
                 cls = self.index.class_table[obj_type.base]
                 method = cls.methods.get(callee.field)
                 if method is not None:
@@ -1516,14 +1636,6 @@ class CallAnalyzer:
             elif obj_type is not None and not obj_type.is_array and obj_type.base in self.index.interface_table:
                 iface = self.index.interface_table[obj_type.base]
                 method = iface.methods.get(callee.field)
-                if method is not None:
-                    params = method.params
-            elif (
-                isinstance(callee.obj, Identifier)
-                and self.session.scope.lookup(callee.obj.name) is None
-                and callee.obj.name in self.index.class_table
-            ):
-                method = self.index.class_table[callee.obj.name].methods.get(callee.field)
                 if method is not None:
                     params = method.params
         elif isinstance(callee, LambdaExpr):

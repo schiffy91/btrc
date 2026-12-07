@@ -46,6 +46,7 @@ from src.compiler.python.syntax.ast.generated import (
     FStringText,
     FunctionDecl,
     GenericParam,
+    GenericTypeRef,
     GotoStmt,
     GpuStage,
     Identifier,
@@ -442,6 +443,8 @@ class Parser:
             TokenKind.LBRACE,
             TokenKind.EQ,
             TokenKind.QUESTION,
+            TokenKind.DOT,
+            TokenKind.IMPLEMENTS,
             TokenKind.FUNCTION,
             TokenKind.EOF,
         }
@@ -491,6 +494,12 @@ class Parser:
 
         end = self._scan_angle_group(position)
         return end is not None and self._token_kind_at(end) in self._GENERIC_FOLLOWS
+
+    def _is_generic_type_ref_start(self, position: int) -> bool:
+        """Whether the ``<`` at *position* opens a specialized class qualifier before ``.``."""
+
+        end = self._scan_angle_group(position)
+        return end is not None and self._token_kind_at(end) == TokenKind.DOT
 
     def _scan_integer_base(self, position: int) -> int | None:
         token_kind = self._token_kind_at(position)
@@ -1993,8 +2002,14 @@ class Parser:
         generic_params, generic_value_params = self._parse_generic_param_list()
 
         parent = None
+        parent_generic_args = []
         if self._match(TokenKind.EXTENDS):
             parent = self._expect(TokenKind.IDENT, "parent class name").value
+            if self._match(TokenKind.LT):
+                parent_generic_args.append(self._parse_generic_arg())
+                while self._match(TokenKind.COMMA):
+                    parent_generic_args.append(self._parse_generic_arg())
+                self._expect_gt()
 
         interfaces = []
         if self._match(TokenKind.IMPLEMENTS):
@@ -2016,6 +2031,7 @@ class Parser:
             generic_value_params=generic_value_params,
             members=members,
             parent=parent,
+            parent_generic_args=parent_generic_args,
             interfaces=interfaces,
             is_abstract=is_abstract,
             must_close=must_close,
@@ -3339,6 +3355,18 @@ class Parser:
 
         if tok.type == TokenKind.IDENT:
             self._refuse_deferred_c_specifier(tok)
+            if self._peek(1).type == TokenKind.LT and self._is_generic_type_ref_start(self.pos + 1):
+                self._advance()
+                self._advance()
+                generic_args = [self._parse_generic_arg()]
+                while self._match(TokenKind.COMMA):
+                    generic_args.append(self._parse_generic_arg())
+                self._expect_gt()
+                return GenericTypeRef(
+                    type=TypeExpr(base=tok.value, generic_args=generic_args, line=tok.line, col=tok.col),
+                    line=tok.line,
+                    col=tok.col,
+                )
             self._advance()
             identifier = Identifier(name=tok.value, line=tok.line, col=tok.col)
             if self._begins_adjacent_strings(tok):

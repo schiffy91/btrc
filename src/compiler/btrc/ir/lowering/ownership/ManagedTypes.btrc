@@ -2,9 +2,11 @@
 import ../../../analyzer/Declarations.btrc;
 import ../../../analyzer/Generics.btrc;
 import ../../../analyzer/Models.btrc;
+import ../../../analyzer/Types.btrc;
 import ../../../analyzer/ownership/Cycles.btrc;
 import ../../../analyzer/ownership/Values.btrc;
 import ../../../generated/ast/Node.btrc;
+import ../../../syntax/Identity.btrc;
 import ../../Model.btrc;
 import ../Context.btrc;
 import ../Types.btrc;
@@ -347,11 +349,42 @@ class ManagedTypeLowerer {
      * object-owned ARC edges. Classify them separately so a store can replace
      * the root's exact +1 without inventing an edge owner. */
 	private ManagedStaticFieldStorePlan? staticFieldStorePlan(Node? target, Map<string, Node> variableTypes) {
-		if (target == null || target.kind != NK_FIELD_ACCESS_EXPR || target.obj == null || target.obj.kind != NK_IDENTIFIER || variableTypes.has(target.obj.name) || !self.analyzed.isClass(target.obj.name)) {
+		if (target == null || target.kind != NK_FIELD_ACCESS_EXPR || target.obj == null) {
+			return null;
+		}
+		if (target.obj.kind == NK_GENERIC_TYPE_REF && target.obj.type != null) {
+			Node ownerType = self.bodyStorageType(target.obj.type);
+			if (!self.analyzed.isAnyClass(ownerType.base)) { return null; }
+			Node? member = self.analyzed.isGenericClass(ownerType.base) ? SemanticTypeSystem.genericMember(self.analyzed, ownerType.base, target.field) : self.analyzed.classMember(ownerType.base, target.field);
+			if (member == null || member.access != "class") { return null; }
+			string prefix = ownerType.genericArgs().length > 0 && self.analyzed.isGenericClass(ownerType.base) ? TypeIdentity.mangleGenericType(ownerType.base, ownerType.genericArgs()) : ownerType.base;
+			string storageName = "";
+			if (member.kind == NK_FIELD_DECL) {
+				storageName = prefix + "_" + member.name;
+			} else if (member.kind == NK_PROPERTY_DECL && DeclarationRegistry.staticPropertyTargetUsesBacking(member, target.field, self.activePropertyBacking(), self.context.currentClass, prefix)) {
+				storageName = prefix + "__prop_" + member.name;
+			} else {
+				return null;
+			}
+			Map<string, Node> ownerSubs = self.analyzed.isGenericClass(ownerType.base) ? SemanticTypeSystem.genericTypeMap(self.analyzed, ownerType) : {};
+			Node physicalField = ownerSubs.length > 0 ? SemanticTypeSystem.resolveGenericType(member.type, ownerSubs, self.analyzed) : self.bodyStorageType(member.type);
+			Node concreteField = self.canonicalStorageType(physicalField);
+			if (!self.managedValues.isManaged(concreteField)) { return null; }
+			return ManagedStaticFieldStorePlan(concreteField, self.cTypes.lower(physicalField), storageName);
+		}
+		if (target.obj.kind != NK_IDENTIFIER || variableTypes.has(target.obj.name) || !self.analyzed.isClass(target.obj.name)) {
 			return null;
 		}
 		Node? member = self.analyzed.classMember(target.obj.name, target.field);
-		if (member == null || member.kind != NK_FIELD_DECL || member.access != "class") {
+		if (member == null || member.access != "class") {
+			return null;
+		}
+		string storageName = "";
+		if (member.kind == NK_FIELD_DECL) {
+			storageName = target.obj.name + "_" + member.name;
+		} else if (member.kind == NK_PROPERTY_DECL && DeclarationRegistry.staticPropertyTargetUsesBacking(member, target.field, self.activePropertyBacking(), self.context.currentClass, target.obj.name)) {
+			storageName = target.obj.name + "__prop_" + member.name;
+		} else {
 			return null;
 		}
 		Node physicalField = self.bodyStorageType(member.type);
@@ -359,7 +392,7 @@ class ManagedTypeLowerer {
 		if (!self.managedValues.isManaged(concreteField)) {
 			return null;
 		}
-		return ManagedStaticFieldStorePlan(concreteField, self.cTypes.lower(physicalField), target.obj.name + "_" + member.name);
+		return ManagedStaticFieldStorePlan(concreteField, self.cTypes.lower(physicalField), storageName);
 	}
 
 	public ManagedStaticFieldStorePlan? planStaticFieldStore(Node assignment, Map<string, Node> variableTypes) {
@@ -447,7 +480,9 @@ class ManagedTypeLowerer {
 
 	public IRNode materializeStaticFieldStore(ManagedStaticFieldStorePlan plan, IRNode loweredValue, bool valueOwned) { return self.materializeStrongSlotStore(plan.fieldType, plan.storageCType, plan.storageName, loweredValue, valueOwned); }
 
-	private bool isBackedInstanceProperty(Node member, Node receiverExpr, string fieldName) { return member.kind == NK_PROPERTY_DECL && DeclarationRegistry.propertyNeedsBacking(member) && DeclarationRegistry.propertyTargetUsesBacking(receiverExpr, fieldName, self.context.currentPropertyBacking); }
+	private string activePropertyBacking() { return self.context.currentPropertyBacking; }
+
+	private bool isBackedInstanceProperty(Node member, Node receiverExpr, string fieldName) { return member.kind == NK_PROPERTY_DECL && DeclarationRegistry.propertyNeedsBacking(member) && DeclarationRegistry.propertyTargetUsesBacking(receiverExpr, fieldName, self.activePropertyBacking()); }
 
 	/* Classify the one physical storage shape whose assignment mutates ARC
      * topology. Virtual properties remain calls; only the active accessor may
@@ -1062,6 +1097,8 @@ class ManagedTypeLowerer {
 		output.push(IRNode.assignment(self.headerMember(IRNode.variable("self"), "suppress_hook"), IRNode.literal("0")));
 		output.push(IRNode.assignment(self.headerMember(IRNode.variable("self"), "state"), IRNode.variable("__BTRC_ARC_LIVE")));
 	}
+
+	public void appendDescriptorReset(string emittedName, Vector<IRNode> output) { output.push(IRNode.assignment(self.headerMember(IRNode.variable("self"), "type"), IRNode.addressOf(IRNode.variable(self.descriptorSymbol(emittedName))))); }
 
 	public void emitDescriptor(IRModule module, string emittedName, bool hasVisitor, bool hasHook, int interfaceCount = 0) {
 		self.context.referenceHelper("__btrc_arc_callback_types");

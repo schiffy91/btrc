@@ -23,6 +23,7 @@ from src.compiler.python.syntax.ast.generated import (
     FieldDef,
     FStringLiteral,
     FunctionDecl,
+    GenericTypeRef,
     Identifier,
     InterfaceDecl,
     IntLiteral,
@@ -1273,14 +1274,24 @@ class AggregateAnalyzer:
     def _array_target_member(self, target):
         if not isinstance(target, FieldAccessExpr) or target.optional:
             return (None, None)
+        if isinstance(target.obj, GenericTypeRef):
+            class_info = self.index.class_table.get(target.obj.type.base)
+            if class_info is not None:
+                member = class_info.static_fields.get(target.field)
+                if member is not None:
+                    return (member, "static-field")
+                prop = class_info.static_properties.get(target.field)
+                if prop is not None:
+                    return (prop, "property")
+            return (None, None)
         if isinstance(target.obj, Identifier) and self.session.scope.lookup(target.obj.name) is None:
             class_info = self.index.class_table.get(target.obj.name)
             if class_info is not None:
                 member = class_info.static_fields.get(target.field)
                 if member is not None:
                     return (member, "static-field")
-                prop = class_info.properties.get(target.field)
-                if prop is not None and prop.access == "class":
+                prop = class_info.static_properties.get(target.field)
+                if prop is not None:
                     return (prop, "property")
         receiver = self.types.canonical_type(self.type_of(target.obj))
         if receiver is None:

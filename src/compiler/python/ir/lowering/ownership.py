@@ -61,6 +61,7 @@ from src.compiler.python.syntax.ast.generated import (
     FloatLiteral,
     FStringExpr,
     FStringLiteral,
+    GenericTypeRef,
     Identifier,
     IndexExpr,
     IntLiteral,
@@ -577,11 +578,38 @@ class CycleMetadata:
                     )
             return candidates
         candidates = [static_type]
-        if static_type.generic_args or static_type.base not in self._analyzed.class_table:
+        if static_type.base not in self._analyzed.class_table:
             return candidates
-        candidates.extend(
-            TypeExpr(base=name) for name in self._subclasses_of(static_type.base) if name != static_type.base
-        )
+        if not static_type.generic_args:
+            for name in self._subclasses_of(static_type.base):
+                if name == static_type.base:
+                    continue
+                candidates.append(TypeExpr(base=name))
+                if self._analyzed.class_table[name].generic_params:
+                    candidates.extend(
+                        TypeExpr(base=name, generic_args=list(arguments))
+                        for arguments in self._analyzed.generic_instances.get(name, ())
+                    )
+            return candidates
+        for name in self._subclasses_of(static_type.base):
+            if name == static_type.base:
+                continue
+            sub_info = self._analyzed.class_table.get(name)
+            if sub_info is None:
+                continue
+            if not sub_info.generic_params:
+                sub_type = TypeExpr(base=name, pointer_depth=1)
+                if self._type_identity.specialization_is_subtype(
+                    sub_type, static_type, self._analyzed.class_table, self._analyzed.interface_table
+                ):
+                    candidates.append(TypeExpr(base=name))
+            else:
+                for arguments in self._analyzed.generic_instances.get(name, ()):
+                    sub_type = TypeExpr(base=name, generic_args=list(arguments), pointer_depth=1)
+                    if self._type_identity.specialization_is_subtype(
+                        sub_type, static_type, self._analyzed.class_table, self._analyzed.interface_table
+                    ):
+                        candidates.append(TypeExpr(base=name, generic_args=list(arguments)))
         return candidates
 
     def _is_subclass(self, child: str, parent: str) -> bool:
@@ -2207,6 +2235,26 @@ class OwnershipLowerer:
             return self._index_protocols.class_info(self._session.type_of(target.obj), method="set") is not None
         if not isinstance(target, FieldAccessExpr):
             return False
+        if isinstance(target.obj, GenericTypeRef):
+            owner_type = self._types.resolve_active_type(target.obj.type)
+            class_info = self._analyzed.class_table.get(owner_type.base) if owner_type is not None else None
+            prop = class_info.static_properties.get(target.field) if class_info else None
+            if prop is not None:
+                return not (
+                    self._session.current_property_backing == target.field
+                    and self._session.current_class_name == class_info.name
+                    and StorageModel.property_needs_backing(prop)
+                )
+            return False
+        if isinstance(target.obj, Identifier) and not self._session.local_is_declared(target.obj.name):
+            class_info = self._analyzed.class_table.get(target.obj.name)
+            prop = class_info.static_properties.get(target.field) if class_info else None
+            if prop is not None:
+                return not (
+                    self._session.current_property_backing == target.field
+                    and self._session.current_class_name == class_info.name
+                    and StorageModel.property_needs_backing(prop)
+                )
         receiver_type = self._session.type_of(target.obj)
         class_info = self._analyzed.class_table.get(receiver_type.base) if receiver_type else None
         prop = class_info.properties.get(target.field) if class_info else None
@@ -2285,6 +2333,24 @@ class OwnershipLowerer:
             return None
         from src.compiler.python.analyzer.storage import StorageModel
 
+        if StorageModel.static_custom_property_getter(
+            self._analyzed.class_table,
+            expression,
+            shadowed=isinstance(expression.obj, Identifier) and self._session.local_is_declared(expression.obj.name),
+        ):
+            owner_name = (
+                expression.obj.type.base
+                if isinstance(expression.obj, GenericTypeRef)
+                else (expression.obj.name if isinstance(expression.obj, Identifier) else "")
+            )
+            class_info = self._analyzed.class_table.get(owner_name)
+            prop = class_info.static_properties.get(expression.field) if class_info else None
+            return not (
+                prop is not None
+                and self._session.current_property_backing == expression.field
+                and self._session.current_class_name == owner_name
+                and StorageModel.property_needs_backing(prop)
+            )
         return StorageModel.custom_property_getter(
             self._analyzed.class_table, self._session.type_of(expression.obj), expression.field
         )
@@ -3287,6 +3353,21 @@ class OwnershipLowerer:
                     and node.obj.name == "MemoryOrder"
                     and not self._session.local_is_declared("MemoryOrder")
                 ):
+                    continue
+                if not node.optional and isinstance(node.obj, GenericTypeRef):
+                    class_info = self._analyzed.class_table.get(node.obj.type.base)
+                    if class_info is not None and node.field in class_info.static_properties:
+                        return True
+                    continue
+                if (
+                    not node.optional
+                    and isinstance(node.obj, Identifier)
+                    and not self._session.local_is_declared(node.obj.name)
+                    and node.obj.name in self._analyzed.class_table
+                ):
+                    class_info = self._analyzed.class_table[node.obj.name]
+                    if node.field in class_info.static_properties:
+                        return True
                     continue
                 if node.optional:
                     return True

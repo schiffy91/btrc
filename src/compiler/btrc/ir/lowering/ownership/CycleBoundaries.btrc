@@ -349,12 +349,15 @@ class CycleBoundaryLowerer {
 		body.push(IRNode.variableDeclaration(instance.mangled + "*", "self", IRNode.cast(instance.mangled + "*", IRNode.variable("object"))));
 		bool visited = self.appendBuiltinCollectionBody(instance, body);
 		if (!visited) {
+			Vector<Node> members = [];
+			Vector<Node> resolvedTypes = [];
+			self.cycles.collectResolvedClassFields(instance.base, instance.args, members, resolvedTypes);
 			int memberIndex = 0;
-			while (memberIndex < declaration.members().length) {
-				Node member = declaration.members().get(memberIndex);
+			while (memberIndex < members.length) {
+				Node member = members.get(memberIndex);
 				string storageName = DeclarationRegistry.instanceStorageName(member);
 				if (storageName != "") {
-					Node resolved = SemanticTypeSystem.resolveGenericType(member.type, substitutions, self.analyzed);
+					Node resolved = resolvedTypes.get(memberIndex);
 					if (resolved.isArray && resolved.arraySize != null) {
 						Node elemType = TypeShape.withoutOuterArray(resolved);
 						string idxName = self.context.freshTemporary("__btrc_visit_i");

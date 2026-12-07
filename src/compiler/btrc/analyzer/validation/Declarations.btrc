@@ -481,8 +481,19 @@ class DeclarationValidator {
 		if (parent != "" && !self.state.analyzed.isClass(parent) && !self.state.analyzed.isGenericClass(parent)) {
 			TypeValidator.fail("Class '" + declaration.name + "' extends unknown class '" + parent + "'", declaration);
 		}
-		if (parent != "" && (declaration.genericParams().length > 0 || self.state.analyzed.isGenericClass(parent))) {
-			TypeValidator.fail("Generic class inheritance is not supported: " + "class '" + declaration.name + "' extends '" + parent + "'", declaration);
+		if (parent != "") {
+			Node? parentDecl = self.state.analyzed.classDecl(parent);
+			if (parentDecl != null) {
+				int expectedArgs = parentDecl.genericParams().length;
+				int actualArgs = declaration.parentGenericArgs().length;
+				if (expectedArgs > 0) {
+					if (actualArgs != expectedArgs) {
+						TypeValidator.fail("Parent class '" + parent + "' expects " + Strings.fromInt(expectedArgs) + " generic argument(s), got " + Strings.fromInt(actualArgs), declaration);
+					}
+				} else if (actualArgs > 0) {
+					TypeValidator.fail("Parent class '" + parent + "' is not generic and takes no generic arguments", declaration);
+				}
+			}
 		}
 		self.validateClassInheritanceCycle(declaration);
 	}
@@ -664,6 +675,13 @@ class DeclarationValidator {
 				self.validateFlexibleArraySignature(declaration, declaration.name);
 			} else if (declaration.kind == NK_CLASS_DECL) {
 				self.validateTypeParameterNames(declaration, declaration.genericParams(), declaration.name, declaration);
+				self.state.typeParams = self.types.typeParamSet(declaration.genericParams());
+				int parentArgIdx = 0;
+				while (parentArgIdx < declaration.parentGenericArgs().length) {
+					Node parentArg = declaration.parentGenericArgs().get(parentArgIdx);
+					self.types.validateFlexibleArrayValue(parentArg, "Parent generic argument " + Strings.fromInt(parentArgIdx + 1) + " of class '" + declaration.name + "'", parentArg.line > 0 ? parentArg : declaration);
+					parentArgIdx = parentArgIdx + 1;
+				}
 				for member in declaration.members() {
 					if (member.kind == NK_METHOD_DECL) {
 						self.validateTypeParameterNames(declaration, member.genericParams(), declaration.name + "." + member.name, member);
@@ -782,13 +800,24 @@ class DeclarationValidator {
 		self.controlFlow.flow.ownerClass = declaration.name;
 		Map<string, bool> previousParams = self.types.cloneFlags(self.state.typeParams);
 		self.state.typeParams = self.types.typeParamSet(declaration.genericParams());
+		string declParent = DeclarationRegistry.parentName(declaration);
+		if (declParent != "" && declaration.parentGenericArgs().length > 0) {
+			Node parentType = SemanticTypeSystem.namedClass(declParent);
+			parentType.genericArgsStorage = declaration.parentGenericArgs();
+			parentType.line = declaration.line;
+			parentType.col = declaration.col;
+			self.types.validateDeclaredType(parentType, "Parent class of '" + declaration.name + "'", "local", declaration);
+		}
+		Map<string, Node> staticFieldVars = TypeValidator.cloneTypes(fieldVars);
+		if (staticFieldVars.has("self")) { staticFieldVars.remove("self"); }
 		int index = 0;
 		while (index < declaration.members().length) {
 			Node member = declaration.members().get(index);
 			if (member.kind == NK_FIELD_DECL) {
+				Map<string, Node> activeFieldVars = member.access == "class" ? staticFieldVars : fieldVars;
 				self.types.validateDeclaredType(member.type, "Field '" + declaration.name + "." + member.name + "'", "stable_field", member);
 				self.types.rejectRuntimeInterfaceType(member.type, member);
-				self.controlFlow.validateArrayBound(member.type, "Field '" + declaration.name + "." + member.name + "'", "field", member, fieldVars);
+				self.controlFlow.validateArrayBound(member.type, "Field '" + declaration.name + "." + member.name + "'", member.access == "class" ? "static" : "field", member, activeFieldVars);
 				Node? canonicalField = self.types.resolveAliases(member.type);
 				if (canonicalField != null && canonicalField.isArray && canonicalField.arraySize != null) {
 					Node elementType = TypeShape.withoutOuterArray(canonicalField);
@@ -814,7 +843,7 @@ class DeclarationValidator {
 					}
 					/* An instance field is initialized by assignment after
 					 * allocation, which a C array cannot take. */
-					if (member.access != "class" && (StringConstant.isNode(member.initializer) || member.initializer.kind == NK_F_STRING_LITERAL) && self.storage.charArrayStringInitializer(member.type, member.initializer, fieldVars)) {
+					if (member.access != "class" && (StringConstant.isNode(member.initializer) || member.initializer.kind == NK_F_STRING_LITERAL) && self.storage.charArrayStringInitializer(member.type, member.initializer, activeFieldVars)) {
 						TypeValidator.fail("A class field char array cannot take a string literal default; copy the text into it in the constructor", member.initializer);
 					}
 					if (member.access == "class") { self.storage.validateStaticFloatConversion(member.initializer); }
@@ -822,14 +851,14 @@ class DeclarationValidator {
 						TypeValidator.fail("Static field '" + declaration.name + "." + member.name + "' requires a C constant/address initializer for " + "static storage", member);
 					}
 					int literals = self.expressions.inferredLiteralMark();
-					self.expressions.contextualizeGenericConstructor(member.type, member.initializer, fieldVars);
-					self.controlFlow.prepareExpression(member.initializer, fieldVars);
-					self.expressions.validateExpr(member.initializer,  fieldVars);
-					self.controlFlow.flow.expression(member.initializer, fieldVars);
-					self.controlFlow.flow.checkStore(member.type, member.initializer, "field '" + declaration.name + "." + member.name + "'", fieldVars);
-					self.expressions.validateTypedInitializer(fieldValueType, member.initializer, "Field '" + declaration.name + "." + member.name + "'", fieldVars);
-					Node? actual = self.types.inferType(member.initializer, fieldVars);
-					if (actual != null && !self.expressions.contextualAggregateInitializer(member.initializer) && !self.types.assignmentCompatible(fieldValueType, actual) && !self.storage.charArrayStringInitializer(fieldValueType, member.initializer, fieldVars)) {
+					self.expressions.contextualizeGenericConstructor(member.type, member.initializer, activeFieldVars);
+					self.controlFlow.prepareExpression(member.initializer, activeFieldVars);
+					self.expressions.validateExpr(member.initializer, activeFieldVars);
+					self.controlFlow.flow.expression(member.initializer, activeFieldVars);
+					self.controlFlow.flow.checkStore(member.type, member.initializer, "field '" + declaration.name + "." + member.name + "'", activeFieldVars);
+					self.expressions.validateTypedInitializer(fieldValueType, member.initializer, "Field '" + declaration.name + "." + member.name + "'", activeFieldVars);
+					Node? actual = self.types.inferType(member.initializer, activeFieldVars);
+					if (actual != null && !self.expressions.contextualAggregateInitializer(member.initializer) && !self.types.assignmentCompatible(fieldValueType, actual) && !self.storage.charArrayStringInitializer(fieldValueType, member.initializer, activeFieldVars)) {
 						TypeValidator.fail("Field '" + declaration.name + "." + member.name + "' expects '" + self.types.formatType(member.type) + "' but got '" + self.types.formatType(actual) + "'", member);
 					}
 					self.expressions.checkInferredLiterals(literals);
@@ -843,9 +872,13 @@ class DeclarationValidator {
 				if (canonicalProperty != null && canonicalProperty.isArray && canonicalProperty.arraySize != null) {
 					TypeValidator.fail("Property '" + declaration.name + "." + member.name + "' cannot use fixed-size array storage; " + "use an instance field plus accessors", member);
 				}
+				if (member.access == "class" && canonicalProperty != null && canonicalProperty.base == "Mutex") {
+					TypeValidator.fail("Static property '" + declaration.name + "." + member.name + "' cannot own a Mutex handle until managed global teardown is supported", member);
+				}
 				if (member.hasSetter && canonicalProperty != null && canonicalProperty.isConst && canonicalProperty.pointerDepth == 0) {
 					TypeValidator.fail("Property '" + declaration.name + "." + member.name + "' cannot have a setter for scalar const storage", member);
 				}
+				self.controlFlow.validateArrayBound(member.type, "Property '" + declaration.name + "." + member.name + "'", member.access == "class" ? "static" : "field", member, member.access == "class" ? staticFieldVars : fieldVars);
 				self.validateProperty(member, declaration);
 			}
 			index = index + 1;

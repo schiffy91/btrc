@@ -27,6 +27,7 @@ from src.compiler.python.syntax.ast.generated import (
     FieldAccessExpr,
     ForInStmt,
     FunctionDecl,
+    GenericTypeRef,
     GotoStmt,
     Identifier,
     IfStmt,
@@ -463,6 +464,10 @@ class ControlFlowAnalyzer:
         if isinstance(callee.obj, FieldAccessExpr) and isinstance(callee.obj.obj, SelfExpr):
             field_class = self._self_field_class(owner, callee.obj) if owner is not None else None
             return field_class is not None and self._dispatch_never_returns(field_class, callee.field)
+        if isinstance(callee.obj, GenericTypeRef):
+            info = self.index.class_table.get(callee.obj.type.base)
+            method = info.methods.get(callee.field) if info is not None else None
+            return method is not None and method.access == "class" and id(method) in self._nonreturning_callables
         if isinstance(callee.obj, Identifier) and (not self._shadowed(callee.obj.name, local_names)):
             info = self.index.class_table.get(callee.obj.name)
             method = info.methods.get(callee.field) if info is not None else None

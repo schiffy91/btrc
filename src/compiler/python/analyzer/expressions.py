@@ -32,6 +32,7 @@ from src.compiler.python.syntax.ast.generated import (
     FloatLiteral,
     FStringExpr,
     FStringLiteral,
+    GenericTypeRef,
     Identifier,
     IndexDesignator,
     IndexExpr,
@@ -138,19 +139,30 @@ class ExpressionAnalyzer:
 
     def _validate_spawn_expr(self, expression):
         callable_type = self.types.canonical_type(self.aggregates.type_of(expression.fn))
-        if not isinstance(expression.fn, LambdaExpr) and (
-            not (callable_type and callable_type.base in {"__fn_ptr", "__realtime_fn_ptr"})
+        deferred_callable = not isinstance(expression.fn, LambdaExpr) and self.types.is_active_type_parameter(
+            callable_type
+        )
+        if (
+            not isinstance(expression.fn, LambdaExpr)
+            and not deferred_callable
+            and (not (callable_type and callable_type.base in {"__fn_ptr", "__realtime_fn_ptr"}))
         ):
             self.session.error("spawn expects a lambda or function pointer", expression.line, expression.col)
-        elif not isinstance(expression.fn, LambdaExpr) and self.ownership.callable_value_requires_environment(
-            expression.fn
+        elif (
+            not isinstance(expression.fn, LambdaExpr)
+            and not deferred_callable
+            and self.ownership.callable_value_requires_environment(expression.fn)
         ):
             self.session.error(
                 "A capturing lambda alias cannot be spawned; pass the lambda literal directly",
                 expression.line,
                 expression.col,
             )
-        elif not isinstance(expression.fn, LambdaExpr) and (not self._is_pthread_entry_type(callable_type)):
+        elif (
+            not isinstance(expression.fn, LambdaExpr)
+            and not deferred_callable
+            and (not self._is_pthread_entry_type(callable_type))
+        ):
             self.session.error(
                 "Non-lambda spawn requires __fn_ptr<void*, void*>; use a lambda adapter for other signatures",
                 expression.line,
@@ -329,10 +341,9 @@ class ExpressionAnalyzer:
             return False
         if self.gpu.values.is_swizzle(self.infer_type(expression.obj), expression.field):
             return False
-        if isinstance(expression.obj, Identifier):
-            class_info = self.index.class_table.get(expression.obj.name)
-            if class_info is not None and expression.field in class_info.static_fields:
-                return True
+        static_class, _ = self._static_access_owner(expression.obj)
+        if static_class is not None and expression.field in static_class.static_fields:
+            return True
         receiver_type = self.types.canonical_type(self.infer_type(expression.obj))
         if self._is_reference_receiver(receiver_type):
             return True
@@ -1172,8 +1183,30 @@ class ExpressionAnalyzer:
                 expression.col,
             )
 
+    def _static_access_owner(self, obj):
+        if isinstance(obj, GenericTypeRef):
+            cls = self.index.class_table.get(obj.type.base)
+            return (cls, obj.type) if cls is not None else (None, None)
+        if isinstance(obj, Identifier) and self.session.scope.lookup(obj.name) is None:
+            cls = self.index.class_table.get(obj.name)
+            return (cls, None) if cls is not None else (None, None)
+        return (None, None)
+
     def _validate_property_update(self, target, *, require_getter, line, col, allow_getter_storage=False):
         if not isinstance(target, FieldAccessExpr):
+            return
+        static_class, static_owner_type = self._static_access_owner(target.obj)
+        if static_class is not None and target.field in static_class.static_properties:
+            prop = static_class.static_properties[target.field]
+            demand_type = static_owner_type or TypeExpr(base=static_class.name)
+            if prop.has_setter:
+                self.generics.record_class_callable_use(demand_type, "set", target.field)
+            if require_getter and prop.has_getter:
+                self.generics.record_class_callable_use(demand_type, "get", target.field)
+            if not prop.has_setter and (not (allow_getter_storage and prop.has_getter)):
+                self.session.error(f"Property '{target.field}' has no setter", line, col)
+            if require_getter and (not prop.has_getter):
+                self.session.error(f"Property '{target.field}' has no getter", line, col)
             return
         receiver_type = self.infer_type(target.obj)
         class_info = self.index.class_table.get(receiver_type.base) if receiver_type else None
@@ -1924,7 +1957,11 @@ class ExpressionAnalyzer:
             return None
         elif isinstance(expr, SuperExpr):
             if self.session.current_class and self.session.current_class.parent:
-                return TypeExpr(base=self.session.current_class.parent, pointer_depth=1)
+                return TypeExpr(
+                    base=self.session.current_class.parent,
+                    generic_args=list(self.session.current_class.parent_generic_args),
+                    pointer_depth=1,
+                )
             return None
         elif isinstance(expr, FieldAccessExpr):
             return self._infer_field_access_type(expr)
@@ -2010,6 +2047,28 @@ class ExpressionAnalyzer:
         return None
 
     def _infer_field_access_type(self, expr):
+        if isinstance(expr.obj, GenericTypeRef):
+            class_info = self.index.class_table.get(expr.obj.type.base)
+            if (
+                class_info is None
+                or not class_info.generic_params
+                or len(expr.obj.type.generic_args) != len(class_info.generic_params)
+            ):
+                return None
+            subs = dict(zip(class_info.generic_params, expr.obj.type.generic_args))
+            if expr.field in class_info.static_fields:
+                return self.types.substitute_type(class_info.static_fields[expr.field].type, subs)
+            if expr.field in class_info.static_properties:
+                return self.types.substitute_type(class_info.static_properties[expr.field].type, subs)
+            method = class_info.methods.get(expr.field)
+            if (
+                method is not None
+                and method.access == "class"
+                and not method.is_constructor
+                and not method.generic_params
+            ):
+                return self.types.substitute_type(self.types.function_value_type(method), subs)
+            return None
         if isinstance(expr.obj, Identifier):
             if expr.obj.name == "MemoryOrder" and expr.field in {
                 "RELAXED",
@@ -2028,11 +2087,24 @@ class ExpressionAnalyzer:
             class_info = (
                 self.index.class_table.get(expr.obj.name) if self.session.scope.lookup(expr.obj.name) is None else None
             )
+            if class_info is not None and class_info.generic_params:
+                return None
             if class_info and expr.field in class_info.static_fields:
                 return class_info.static_fields[expr.field].type
+            if class_info and expr.field in class_info.static_properties:
+                return class_info.static_properties[expr.field].type
             shader = self.gpu.typed_calls.entry_value_type(expr) if class_info else None
             if shader is not None:
                 return shader
+            if class_info:
+                method = class_info.methods.get(expr.field)
+                if (
+                    method is not None
+                    and method.access == "class"
+                    and not method.is_constructor
+                    and not method.generic_params
+                ):
+                    return self.types.function_value_type(method)
         obj_type = self._infer_type(expr.obj)
         member = self.gpu.values.member(obj_type, expr.field)
         if member is not None:
@@ -2101,6 +2173,13 @@ class ExpressionAnalyzer:
             cls = self.index.class_table[obj_type.base]
             field_type = None
             is_property = False
+            if expr.field in cls.static_properties:
+                self.session.error(
+                    f"Class property '{expr.field}' must be accessed on '{cls.name}', not on an instance",
+                    expr.line,
+                    expr.col,
+                )
+                return
             if expr.field in cls.properties:
                 field_type = cls.properties[expr.field].type
                 is_property = True
@@ -2577,12 +2656,16 @@ class ExpressionAnalyzer:
                 )
             elif not self.session.current_class:
                 self.session.error("'super' can only be used inside a class", expr.line, expr.col)
+            elif self.session.current_method is not None and self.session.current_method.access == "class":
+                self.session.error("'super' cannot be used in a class (static) method", expr.line, expr.col)
             elif not self.session.current_class.parent:
                 self.session.error(
                     f"'super' cannot be used in class '{self.session.current_class.name}' which does not extend another class",
                     expr.line,
                     expr.col,
                 )
+        elif isinstance(expr, GenericTypeRef):
+            self._analyze_generic_type_ref(expr)
         elif isinstance(expr, BinaryExpr):
             self._analyze_binary_tree(expr)
         elif isinstance(expr, UnaryExpr):
@@ -2786,10 +2869,6 @@ class ExpressionAnalyzer:
             self.aggregates.reject_flexible_array_value(tuple_type, "Tuple literal", expr.line, expr.col)
             self.generics.collect_type_instances(tuple_type)
         elif isinstance(expr, LambdaExpr):
-            if self._inside_generic_declaration():
-                self.session.error(
-                    "Lambda expressions are not supported inside generic declarations", expr.line, expr.col
-                )
             if id(expr) not in self.session.lambda_body_facts:
                 self.session.error("Lambda body was not prepared by statement analysis", expr.line, expr.col)
             self._reject_flexible_array_lambda(expr)
@@ -2853,10 +2932,6 @@ class ExpressionAnalyzer:
                 elif cls.name == "RealtimeAudioProgram":
                     self.calls.validate_direct_realtime_callback(cls, expr, "process")
         elif isinstance(expr, SpawnExpr):
-            if self._inside_generic_declaration() and (not isinstance(expr.fn, LambdaExpr)):
-                self.session.error(
-                    "spawn expressions are not supported inside generic declarations", expr.line, expr.col
-                )
             if isinstance(expr.fn, LambdaExpr):
                 self.session.spawned_lambda_ids.add(id(expr.fn))
             self._analyze_expr(expr.fn)
@@ -3156,12 +3231,26 @@ class ExpressionAnalyzer:
             if not call_target and (not any(variant.name == expr.field for variant in declaration.variants)):
                 self.session.error(f"Rich enum '{declaration.name}' has no variant '{expr.field}'", expr.line, expr.col)
             return
+        if isinstance(expr.obj, GenericTypeRef):
+            self._analyze_expr(expr.obj)
+            cls = self.index.class_table.get(expr.obj.type.base)
+            if cls is not None and cls.generic_params and len(expr.obj.type.generic_args) == len(cls.generic_params):
+                self._validate_static_member_access(expr, cls, call_target=call_target, owner_type=expr.obj.type)
+            return
         if (
             isinstance(expr.obj, Identifier)
             and self.session.scope.lookup(expr.obj.name) is None
             and (expr.obj.name in self.index.class_table)
         ):
-            self._validate_static_member_access(expr, self.index.class_table[expr.obj.name])
+            cls = self.index.class_table[expr.obj.name]
+            if cls.generic_params:
+                self.session.error(
+                    f"Generic class '{cls.name}' requires type arguments to access static member '{expr.field}'",
+                    expr.line,
+                    expr.col,
+                )
+                return
+            self._validate_static_member_access(expr, cls, call_target=call_target, owner_type=TypeExpr(base=cls.name))
             return
         if (
             obj_type
@@ -3256,6 +3345,13 @@ class ExpressionAnalyzer:
             return
         if obj_type and obj_type.base in self.index.class_table:
             cls = self.index.class_table[obj_type.base]
+            if expr.field in cls.static_properties:
+                self.session.error(
+                    f"Class property '{expr.field}' must be accessed on '{cls.name}', not on an instance",
+                    expr.line,
+                    expr.col,
+                )
+                return
             if expr.field in cls.properties:
                 prop = cls.properties[expr.field]
                 accessor = "set" if self.session.analyzing_assignment_target else "get"
@@ -3324,13 +3420,46 @@ class ExpressionAnalyzer:
             else:
                 self.session.error(f"Class '{cls.name}' has no field or method '{expr.field}'", expr.line, expr.col)
 
-    def _validate_static_member_access(self, expression, class_info) -> None:
+    def _analyze_generic_type_ref(self, expr: GenericTypeRef) -> None:
+        expr.type = self.types.upgrade_class_type(expr.type)
+        self.types.validate_type_name_storage(expr.type)
+        cls = self.index.class_table.get(expr.type.base)
+        if cls is None:
+            self.session.error(f"Unknown generic class '{expr.type.base}'", expr.line, expr.col)
+            return
+        if not cls.generic_params:
+            self.session.error(f"Class '{cls.name}' is not generic and takes no generic arguments", expr.line, expr.col)
+            return
+        self.types.validate_declared_type(
+            expr.type,
+            f"Generic class reference '{cls.name}'",
+            expr.line,
+            expr.col,
+            active_type_params=self.storage.active_type_parameters(),
+        )
+        for index, argument in enumerate(expr.type.generic_args):
+            self.aggregates.reject_flexible_array_value(
+                argument, f"Generic argument {index + 1} of '{cls.name}'", expr.line, expr.col
+            )
+        self.generics.collect_type_instances(expr.type)
+
+    def _validate_static_member_access(self, expression, class_info, *, call_target=False, owner_type=None) -> None:
         name = expression.field
         member = class_info.static_fields.get(name)
         if member is not None:
             self._validate_private_member_access(
                 member, class_info.field_owners.get(name, class_info.name), "field", name, expression
             )
+            return
+        prop = class_info.static_properties.get(name)
+        if prop is not None:
+            self._validate_private_member_access(
+                prop, class_info.property_owners.get(name, class_info.name), "property", name, expression
+            )
+            accessor = "set" if self.session.analyzing_assignment_target else "get"
+            self.generics.record_class_callable_use(owner_type, accessor, name)
+            if not self.session.analyzing_assignment_target and (not prop.has_getter):
+                self.session.error(f"Property '{name}' has no getter", expression.line, expression.col)
             return
         method = class_info.methods.get(name)
         if method is not None and not method.is_constructor:
@@ -3344,6 +3473,15 @@ class ExpressionAnalyzer:
             self._validate_private_member_access(
                 method, class_info.method_owners.get(name, class_info.name), "method", name, expression
             )
+            if not call_target:
+                if method.generic_params:
+                    self.session.error(
+                        f"Generic static method '{class_info.name}.{name}' cannot be used as a value without a call",
+                        expression.line,
+                        expression.col,
+                    )
+                else:
+                    self.generics.record_class_method_use(owner_type, name)
             return
         if name in class_info.fields or name in class_info.properties:
             self.session.error(

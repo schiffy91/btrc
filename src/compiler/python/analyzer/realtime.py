@@ -843,7 +843,9 @@ class RealtimeAnalyzer:
 
     def _method_target(self, callee: ast.FieldAccessExpr):
         owner = None
-        if isinstance(callee.obj, ast.Identifier) and callee.obj.name in self.index.class_table:
+        if isinstance(callee.obj, ast.GenericTypeRef) and callee.obj.type.base in self.index.class_table:
+            owner = callee.obj.type.base
+        elif isinstance(callee.obj, ast.Identifier) and callee.obj.name in self.index.class_table:
             owner = callee.obj.name
         else:
             receiver = self.session.node_types.get(id(callee.obj))
@@ -860,7 +862,9 @@ class RealtimeAnalyzer:
 
     def _property_event(self, callable_: RealtimeCallable, access: ast.FieldAccessExpr, kind: str) -> None:
         owner = None
-        if isinstance(access.obj, ast.Identifier) and access.obj.name in self.index.class_table:
+        if isinstance(access.obj, ast.GenericTypeRef) and access.obj.type.base in self.index.class_table:
+            owner = access.obj.type.base
+        elif isinstance(access.obj, ast.Identifier) and access.obj.name in self.index.class_table:
             owner = access.obj.name
         else:
             receiver = self.session.node_types.get(id(access.obj))
@@ -869,7 +873,7 @@ class RealtimeAnalyzer:
         if owner is None:
             return
         info = self.index.class_table[owner]
-        if access.field not in info.properties:
+        if access.field not in info.properties and access.field not in info.static_properties:
             return
         declared_owner = info.property_owners.get(access.field, owner)
         target = self._property_keys.get((declared_owner, access.field, kind))
@@ -1548,6 +1552,13 @@ class UiEffectAnalyzer:
                             if decl is not None:
                                 self._source_call(callable_, decl, call)
                 return
+            if isinstance(callee.obj, ast.GenericTypeRef) and callee.obj.type.base in self.index.class_table:
+                owner = callee.obj.type.base
+                info = self.index.class_table[owner]
+                decl = info.methods.get(callee.field)
+                if decl is not None:
+                    self._source_call(callable_, decl, call, owner=owner)
+                return
             if isinstance(callee.obj, ast.Identifier) and callee.obj.name in self.index.class_table:
                 owner = callee.obj.name
                 info = self.index.class_table[owner]
@@ -1590,7 +1601,9 @@ class UiEffectAnalyzer:
 
     def _property_event(self, callable_: RealtimeCallable, access: ast.FieldAccessExpr, kind: str) -> None:
         owner = None
-        if isinstance(access.obj, ast.Identifier) and access.obj.name in self.index.class_table:
+        if isinstance(access.obj, ast.GenericTypeRef) and access.obj.type.base in self.index.class_table:
+            owner = access.obj.type.base
+        elif isinstance(access.obj, ast.Identifier) and access.obj.name in self.index.class_table:
             owner = access.obj.name
         else:
             receiver = self.session.node_types.get(id(access.obj))
@@ -1599,7 +1612,7 @@ class UiEffectAnalyzer:
         if owner is None:
             return
         info = self.index.class_table[owner]
-        if access.field not in info.properties:
+        if access.field not in info.properties and access.field not in info.static_properties:
             return
         declared_owner = info.property_owners.get(access.field, owner)
         target = self._property_keys.get((declared_owner, access.field, kind))
@@ -2012,6 +2025,14 @@ class VerifiabilityAnalyzer:
                             if decl is not None and id(decl) in self._declaration_keys:
                                 self._add_edge(callable_, self._declaration_keys[id(decl)], call)
                 return
+            if isinstance(callee.obj, ast.GenericTypeRef) and callee.obj.type.base in self.index.class_table:
+                owner = callee.obj.type.base
+                if arena_allowed and owner in self._ARENA_EXEMPT_TYPES:
+                    return
+                decl = self.index.class_table[owner].methods.get(callee.field)
+                if decl is not None and id(decl) in self._declaration_keys:
+                    self._add_edge(callable_, self._declaration_keys[id(decl)], call)
+                return
             if isinstance(callee.obj, ast.Identifier) and callee.obj.name in self.index.class_table:
                 owner = callee.obj.name
                 if arena_allowed and owner in self._ARENA_EXEMPT_TYPES:
@@ -2038,7 +2059,9 @@ class VerifiabilityAnalyzer:
 
     def _resolve_property_edge(self, callable_: RealtimeCallable, access: ast.FieldAccessExpr, kind: str) -> None:
         owner = None
-        if isinstance(access.obj, ast.Identifier) and access.obj.name in self.index.class_table:
+        if isinstance(access.obj, ast.GenericTypeRef) and access.obj.type.base in self.index.class_table:
+            owner = access.obj.type.base
+        elif isinstance(access.obj, ast.Identifier) and access.obj.name in self.index.class_table:
             owner = access.obj.name
         else:
             receiver = self.session.node_types.get(id(access.obj))
@@ -2047,7 +2070,7 @@ class VerifiabilityAnalyzer:
         if owner is None:
             return
         info = self.index.class_table[owner]
-        if access.field not in info.properties:
+        if access.field not in info.properties and access.field not in info.static_properties:
             return
         declared_owner = info.property_owners.get(access.field, owner)
         target = self._property_keys.get((declared_owner, access.field, kind))

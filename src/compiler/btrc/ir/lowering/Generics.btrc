@@ -94,17 +94,17 @@ class GenericLowerer {
 			}
 			if (owner != null) {
 				Node concreteOwner = owner;
-				Node? method = self.analyzed.genericClassMethod(instance.classBase, instance.methodName);
+				string defOwner = self.analyzed.methodOwner(instance.classBase, instance.methodName);
+				if (defOwner == "") { defOwner = instance.classBase; }
+				Node? method = self.analyzed.isGenericClass(defOwner) ? self.analyzed.genericClassMethod(defOwner, instance.methodName) : self.analyzed.classMethod(defOwner, instance.methodName);
+				if (method == null) {
+					method = self.analyzed.genericClassMethod(instance.classBase, instance.methodName);
+				}
 				if (method == null) {
 					method = self.analyzed.classMethod(instance.classBase, instance.methodName);
 				}
 				if (method != null) {
-					Map<string, Node> substitutions = {};
-					int classIndex = 0;
-					while (classIndex < concreteOwner.genericParams().length && classIndex < instance.classArgs.length) {
-						substitutions.put(concreteOwner.genericParams().get(classIndex), instance.classArgs.get(classIndex));
-						classIndex = classIndex + 1;
-					}
+					Map<string, Node> substitutions = SemanticTypeSystem.ancestorTypeMap(self.analyzed, instance.classBase, instance.classArgs, defOwner);
 					int methodIndex = 0;
 					while (methodIndex < method.genericParams().length && methodIndex < instance.methodArgs.length) {
 						substitutions.put(method.genericParams().get(methodIndex), instance.methodArgs.get(methodIndex));

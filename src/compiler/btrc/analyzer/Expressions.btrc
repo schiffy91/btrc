@@ -81,9 +81,10 @@ class ExpressionTypeResolver {
 		return null;
 	}
 
-	private Node iterableResolvedType(Node declared, Node iterableType, Analyzed analyzed) {
-		if (analyzed.isGenericClass(iterableType.base) && iterableType.genericArgs().length > 0) {
-			return SemanticTypeSystem.resolveGenericType(declared, SemanticTypeSystem.genericTypeMap(analyzed, iterableType), analyzed);
+	private Node iterableResolvedType(Node declared, Node iterableType, string methodName, Analyzed analyzed) {
+		Map<string, Node> subs = SemanticTypeSystem.methodTypeMap(analyzed, iterableType, methodName);
+		if (subs.length > 0) {
+			return SemanticTypeSystem.resolveGenericType(declared, subs, analyzed);
 		}
 		return declared;
 	}
@@ -229,11 +230,11 @@ class ExpressionTypeResolver {
      * variable name -> declared TypeExpr node. Returns a TypeExpr Node, or null if
      * the type is unknown (mirrors Python's node_types.get returning None). */
 	/* Whether `source` is a different class or interface that converts to the class or interface `target`. */
-	private bool classUpcastTarget(Node source, Node target, Analyzed analyzed) {
-		if (source.base == target.base || source.genericArgs().length > 0 || target.genericArgs().length > 0) { return false; }
-		bool sourceReference = analyzed.isClass(source.base) || analyzed.isInterface(source.base);
-		bool targetReference = analyzed.isClass(target.base) || analyzed.isInterface(target.base);
-		return sourceReference && targetReference && analyzed.isSubclass(source.base, target.base);
+	private bool classUpcastTarget(Node source, Node target, Analyzed analyzed, OperatorSemantics operators) {
+		if (source.base == target.base) { return false; }
+		bool sourceReference = analyzed.isClass(source.base) || analyzed.isGenericClass(source.base) || analyzed.isInterface(source.base);
+		bool targetReference = analyzed.isClass(target.base) || analyzed.isGenericClass(target.base) || analyzed.isInterface(target.base);
+		return sourceReference && targetReference && operators.specializationIsSubtype(source, target);
 	}
 
 	private bool emptyContextualLiteralNode(Node? node) {
@@ -516,10 +517,14 @@ class ExpressionTypeResolver {
 		if (node.kind == NK_SUPER_EXPR) {
 			if (!varTypes.has("self")) { return null; }
 			Node selfType = varTypes.get("self");
-			if (!a.classTable.has(selfType.base)) { return null; }
-			string parent = DeclarationRegistry.parentName(a.classTable.get(selfType.base));
+			Node? decl = a.classDecl(selfType.base);
+			if (decl == null) { return null; }
+			string parent = DeclarationRegistry.parentName(decl);
 			if (parent == "") { return null; }
-			return SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(parent));
+			Node parentType = SemanticTypeSystem.namedClass(parent);
+			Vector<Node> parentArgs = SemanticTypeSystem.parentArgumentsOf(a, selfType.base, selfType.genericArgs());
+			if (parentArgs.length > 0) { parentType.genericArgsStorage = parentArgs; }
+			return SemanticTypeSystem.classReference(parentType);
 		}
 		if (node.kind == NK_NEW_EXPR) {
 			/* Thread<T> and Mutex<T> are already source-level opaque handles.
@@ -537,9 +542,9 @@ class ExpressionTypeResolver {
 			/* A class-qualified field is translation-unit storage, but its value
              * still has the declaration's type.  Nested projections and managed
              * static replacement both rely on this result. */
-			if (node.obj != null && node.obj.kind == NK_IDENTIFIER && a.isClass(node.obj.name)) {
+			if (node.obj != null && node.obj.kind == NK_IDENTIFIER && !varTypes.has(node.obj.name) && a.isClass(node.obj.name)) {
 				Node? staticMember = a.classMember(node.obj.name, node.field);
-				if (staticMember != null && staticMember.kind == NK_FIELD_DECL && staticMember.access == "class") {
+				if (staticMember != null && (staticMember.kind == NK_FIELD_DECL || staticMember.kind == NK_PROPERTY_DECL) && staticMember.access == "class") {
 					return staticMember.type;
 				}
 			}
@@ -549,6 +554,23 @@ class ExpressionTypeResolver {
 			/* `Class.method` naming a static entry point is a shader value (gpu-native.md 2.10). */
 			Node? shader = self.gpuCalls.entryValueType(node, varTypes);
 			if (shader != null) { return shader; }
+			if (node.obj != null && node.obj.kind == NK_IDENTIFIER && !varTypes.has(node.obj.name) && a.isClass(node.obj.name)) {
+				Node? sm = a.classMethod(node.obj.name, node.field);
+				if (sm != null && sm.kind == NK_METHOD_DECL && sm.access == "class" && sm.genericParams().length == 0) {
+					return SemanticTypeSystem.staticMethodValueType(a, sm, SemanticTypeSystem.methodTypeMap(a, SemanticTypeSystem.namedClass(node.obj.name), node.field));
+				}
+			}
+			if (node.obj != null && node.obj.kind == NK_GENERIC_TYPE_REF && node.obj.type != null && a.isGenericClass(node.obj.type.base) && node.obj.type.genericArgs().length > 0) {
+				Node? staticMember = SemanticTypeSystem.genericMember(a, node.obj.type.base, node.field);
+				if (staticMember != null && (staticMember.kind == NK_FIELD_DECL || staticMember.kind == NK_PROPERTY_DECL) && staticMember.access == "class") {
+					return self.types.resolveGeneric(staticMember.type, SemanticTypeSystem.memberTypeMap(a, node.obj.type, node.field));
+				}
+				Node? sm = a.genericClassMethod(node.obj.type.base, node.field);
+				if (sm != null && sm.kind == NK_METHOD_DECL && sm.access == "class" && sm.genericParams().length == 0) {
+					return SemanticTypeSystem.staticMethodValueType(a, sm, SemanticTypeSystem.methodTypeMap(a, node.obj.type, node.field));
+				}
+				return null;
+			}
 			Node? ot = self.inferSpecializationType(node.obj, a, operators, varTypes);
 			Node? gpuMember = self.gpuValues.memberType(ot, node.field);
 			if (gpuMember != null) { return gpuMember; }
@@ -606,16 +628,10 @@ class ExpressionTypeResolver {
 					return SemanticTypeSystem.primitive("int");
 				}
 			}
-			if (ot != null && a.isClass(ot.base)) {
-				Node? fm = a.classMember(ot.base, node.field);
-				if (fm != null && fm.kind == NK_FIELD_DECL) { return fm.type; }
-				if (fm != null && fm.kind == NK_PROPERTY_DECL) { return fm.type; }
-			}
-			/* Generic instance field access: resolve the field type via the type map. */
-			if (ot != null && ot.genericArgs().length > 0 && a.isGenericClass(ot.base)) {
-				Node? fm = self.types.instanceMember(ot.base, node.field);
+			if (ot != null && (a.isClass(ot.base) || (ot.genericArgs().length > 0 && a.isGenericClass(ot.base)))) {
+				Node? fm = DeclarationRegistry.instanceMemberForType(a, ot, node.field);
 				if (fm != null && (fm.kind == NK_FIELD_DECL || fm.kind == NK_PROPERTY_DECL)) {
-					return self.types.resolveGeneric(fm.type, self.types.instanceTypeMap(ot));
+					return DeclarationRegistry.resolvedInstanceMemberType(a, ot, fm);
 				}
 			}
 			Node? nativeField = SemanticTypeSystem.structFieldFor(ot, node.field, a);
@@ -624,10 +640,30 @@ class ExpressionTypeResolver {
 		}
 		if (node.kind == NK_CALL_EXPR) {
 			Node callee = node.callee;
+			if (callee != null && callee.kind == NK_SUPER_EXPR) {
+				return SemanticTypeSystem.primitive("void");
+			}
 			if (callee != null && callee.kind == NK_LAMBDA_EXPR) {
 				Node callableType = self.lambdaFnPtrType(callee, a, operators, varTypes);
 				if (callableType.genericArgs().length > 0) {
 					return callableType.genericArgs().get(0);
+				}
+			}
+			if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null) {
+				string staticMethodName = callee.field;
+				if (callee.obj.kind == NK_IDENTIFIER && !varTypes.has(callee.obj.name) && a.isClass(callee.obj.name)) {
+					Node? sm = a.classMethod(callee.obj.name, staticMethodName);
+					if (sm != null && sm.kind == NK_METHOD_DECL && sm.access == "class") {
+						Map<string, Node> classArgs = SemanticTypeSystem.methodTypeMap(a, SemanticTypeSystem.namedClass(callee.obj.name), staticMethodName);
+						return self.types.resolveGeneric(sm.returnType, self.types.callTypeMap(node, sm, classArgs));
+					}
+				}
+				if (callee.obj.kind == NK_GENERIC_TYPE_REF && callee.obj.type != null && a.isGenericClass(callee.obj.type.base) && callee.obj.type.genericArgs().length > 0) {
+					Node? sm = a.genericClassMethod(callee.obj.type.base, staticMethodName);
+					if (sm != null && sm.kind == NK_METHOD_DECL && sm.access == "class") {
+						Map<string, Node> classArgs = SemanticTypeSystem.methodTypeMap(a, callee.obj.type, staticMethodName);
+						return self.types.resolveGeneric(sm.returnType, self.types.callTypeMap(node, sm, classArgs));
+					}
 				}
 			}
 			Node? callableCallee = SemanticTypeSystem.callableSpecialization(self.inferSpecializationType(callee, a, operators, varTypes), a);
@@ -779,20 +815,20 @@ class ExpressionTypeResolver {
 				if (ot != null && a.isClass(ot.base)) {
 					Node? mm = a.classMethod(ot.base, method);
 					if (mm != null && mm.kind == NK_METHOD_DECL) {
-						Map<string, Node> noClassArgs = {};
-						return self.types.resolveGeneric(mm.returnType, self.types.callTypeMap(node, mm, noClassArgs));
+						Map<string, Node> classArgs = SemanticTypeSystem.methodTypeMap(a, ot, method);
+						return self.types.resolveGeneric(mm.returnType, self.types.callTypeMap(node, mm, classArgs));
 					}
-					if (mm != null && mm.kind == NK_PROPERTY_DECL) { return mm.type; }
+					if (mm != null && mm.kind == NK_PROPERTY_DECL) { return DeclarationRegistry.resolvedInstanceMemberType(a, ot, mm); }
 				}
 				/* Generic instance method call: resolve return type via type map. */
 				if (ot != null && ot.genericArgs().length > 0 && a.isGenericClass(ot.base)) {
 					Node? mm = a.genericClassMethod(ot.base, method);
 					if (mm != null && mm.kind == NK_METHOD_DECL) {
-						Map<string, Node> classArgs = self.types.instanceTypeMap(ot);
+						Map<string, Node> classArgs = SemanticTypeSystem.methodTypeMap(a, ot, method);
 						return self.types.resolveGeneric(mm.returnType, self.types.callTypeMap(node, mm, classArgs));
 					}
 					if (mm != null && mm.kind == NK_PROPERTY_DECL) {
-						return self.types.resolveGeneric(mm.type, self.types.instanceTypeMap(ot));
+						return DeclarationRegistry.resolvedInstanceMemberType(a, ot, mm);
 					}
 				}
 			}
@@ -830,8 +866,8 @@ class ExpressionTypeResolver {
 			/* A class arm and a parent class or interface it implements: the
 			 * conditional has the wider type, as the reference compiler's
 			 * assignment-compatibility choice gives it. */
-			if (trueType != null && falseType != null && self.classUpcastTarget(falseType, trueType, a)) { return trueType; }
-			if (trueType != null && falseType != null && self.classUpcastTarget(trueType, falseType, a)) { return falseType; }
+			if (trueType != null && falseType != null && self.classUpcastTarget(falseType, trueType, a, operators)) { return trueType; }
+			if (trueType != null && falseType != null && self.classUpcastTarget(trueType, falseType, a, operators)) { return falseType; }
 			if (trueType != null) { return trueType; }
 			return falseType;
 		}
@@ -1252,7 +1288,7 @@ class ExpressionTypeResolver {
 				} else if (iterable != null) {
 					Node? method = self.iterableMethod(iterable, "iterGet", analyzed);
 					if (method != null) {
-						loopType = self.iterableResolvedType(method.returnType, iterable, analyzed);
+						loopType = self.iterableResolvedType(method.returnType, iterable, "iterGet", analyzed);
 					}
 				}
 			}

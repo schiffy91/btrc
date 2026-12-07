@@ -686,9 +686,11 @@ class DeclarationRegistry {
 	public void indexOrdinaryClassMembers(Analyzed analyzed, string className) {
 		string current = className;
 		Map<string, bool> visited = {};
-		while (current != "" && analyzed.classTable.has(current) && !visited.has(current)) {
+		while (current != "" && analyzed.isAnyClass(current) && !visited.has(current)) {
 			visited.put(current, true);
-			Node declaration = analyzed.classTable.get(current);
+			Node? foundDecl = analyzed.classDecl(current);
+			if (foundDecl == null) { break; }
+			Node declaration = foundDecl;
 			int index = 0;
 			while (index < declaration.members().length) {
 				Node member = declaration.members().get(index);
@@ -698,11 +700,17 @@ class DeclarationRegistry {
 						analyzed.classConstructorIndex.put(className, member);
 					}
 				} else {
+					if ((member.kind == NK_FIELD_DECL || member.kind == NK_PROPERTY_DECL) && member.access == "class" && current != className) {
+						index = index + 1;
+						continue;
+					}
 					if (!analyzed.classMemberIndex.has(key)) {
 						analyzed.classMemberIndex.put(key, member);
+						analyzed.classMemberOwnerIndex.put(key, current);
 					}
 					if (member.kind == NK_METHOD_DECL && !analyzed.classMethodIndex.has(key)) {
 						analyzed.classMethodIndex.put(key, member);
+						analyzed.classMethodOwnerIndex.put(key, current);
 					}
 				}
 				index = index + 1;
@@ -712,24 +720,38 @@ class DeclarationRegistry {
 	}
 
 	public void indexGenericClassMembers(Analyzed analyzed, string className) {
-		Node declaration = analyzed.genericClassTable.get(className);
-		int index = 0;
-		while (index < declaration.members().length) {
-			Node member = declaration.members().get(index);
-			string key = Analyzed.memberKey(className, member.name);
-			if (member.kind == NK_METHOD_DECL && member.isConstructor) {
-				if (!analyzed.genericConstructorIndex.has(className)) {
-					analyzed.genericConstructorIndex.put(className, member);
+		string current = className;
+		Map<string, bool> visited = {};
+		while (current != "" && analyzed.isAnyClass(current) && !visited.has(current)) {
+			visited.put(current, true);
+			Node? foundDecl = analyzed.classDecl(current);
+			if (foundDecl == null) { break; }
+			Node declaration = foundDecl;
+			int index = 0;
+			while (index < declaration.members().length) {
+				Node member = declaration.members().get(index);
+				string key = Analyzed.memberKey(className, member.name);
+				if (member.kind == NK_METHOD_DECL && member.isConstructor) {
+					if (current == className && !analyzed.genericConstructorIndex.has(className)) {
+						analyzed.genericConstructorIndex.put(className, member);
+					}
+				} else {
+					if ((member.kind == NK_FIELD_DECL || member.kind == NK_PROPERTY_DECL) && member.access == "class" && current != className) {
+						index = index + 1;
+						continue;
+					}
+					if (!analyzed.genericMemberIndex.has(key)) {
+						analyzed.genericMemberIndex.put(key, member);
+						analyzed.genericMemberOwnerIndex.put(key, current);
+					}
+					if (member.kind == NK_METHOD_DECL && !analyzed.genericMethodIndex.has(key)) {
+						analyzed.genericMethodIndex.put(key, member);
+						analyzed.genericMethodOwnerIndex.put(key, current);
+					}
 				}
-			} else {
-				if (!analyzed.genericMemberIndex.has(key)) {
-					analyzed.genericMemberIndex.put(key, member);
-				}
-				if (member.kind == NK_METHOD_DECL && !analyzed.genericMethodIndex.has(key)) {
-					analyzed.genericMethodIndex.put(key, member);
-				}
+				index = index + 1;
 			}
-			index = index + 1;
+			current = DeclarationRegistry.parentName(declaration);
 		}
 	}
 
@@ -765,6 +787,8 @@ class DeclarationRegistry {
      * Every access outside that one accessor context remains virtual. */
 	class bool propertyTargetUsesBacking(Node receiver, string propertyName, string currentPropertyBacking) { return receiver.kind == NK_SELF_EXPR && currentPropertyBacking == propertyName; }
 
+	class bool staticPropertyTargetUsesBacking(Node property, string propertyName, string currentPropertyBacking, string currentClass, string prefix) { return currentPropertyBacking == propertyName && currentClass == prefix && DeclarationRegistry.propertyNeedsBacking(property); }
+
 	/* Return the emitted C member name, or "" for a member with no storage. */
 	class string instanceStorageName(Node member) {
 		if (member.access == "class") { return ""; }
@@ -791,8 +815,9 @@ class DeclarationRegistry {
 
 	class Node? resolvedInstanceMemberType(Analyzed analyzed, Node receiverType, Node member) {
 		if (member.type == null) { return null; }
-		if (receiverType.genericArgs().length > 0 && analyzed.isGenericClass(receiverType.base)) {
-			return SemanticTypeSystem.resolveGenericType(member.type, SemanticTypeSystem.genericTypeMap(analyzed, receiverType), analyzed);
+		Map<string, Node> subs = SemanticTypeSystem.memberTypeMap(analyzed, receiverType, member.name);
+		if (subs.length > 0) {
+			return SemanticTypeSystem.resolveGenericType(member.type, subs, analyzed);
 		}
 		return member.type;
 	}
@@ -805,19 +830,19 @@ class DeclarationRegistry {
 	}
 
 	class void collectMergedClassProperties(Analyzed analyzed, string className, Vector<Node> output, Map<string, int> indices, Map<string, bool> visited) {
-		if (!analyzed.classTable.has(className) || visited.has(className)) {
+		Node? declaration = analyzed.classDecl(className);
+		if (declaration == null || visited.has(className)) {
 			return;
 		}
 		visited.put(className, true);
-		Node declaration = analyzed.classTable.get(className);
 		string parent = DeclarationRegistry.parentName(declaration);
-		if (parent != "" && analyzed.classTable.has(parent)) {
+		if (parent != "" && analyzed.isAnyClass(parent)) {
 			DeclarationRegistry.collectMergedClassProperties(analyzed, parent, output, indices, visited);
 		}
 		int memberIndex = 0;
 		while (memberIndex < declaration.members().length) {
 			Node member = declaration.members().get(memberIndex);
-			if (member.kind == NK_PROPERTY_DECL) {
+			if (member.kind == NK_PROPERTY_DECL && member.access != "class") {
 				if (indices.has(member.name)) {
 					output.set(indices.get(member.name), member);
 				} else {

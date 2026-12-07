@@ -45,6 +45,7 @@ from src.compiler.python.syntax.ast.generated import (
     ForInStmt,
     FStringLiteral,
     FunctionDecl,
+    GenericTypeRef,
     GotoStmt,
     Identifier,
     IfStmt,
@@ -349,6 +350,10 @@ class StatementAnalyzer:
         if isinstance(expression, FieldAccessExpr):
             if expression.arrow:
                 return False
+            if isinstance(expression.obj, GenericTypeRef):
+                owner = self.index.class_table.get(expression.obj.type.base)
+                if owner and expression.field in owner.static_fields:
+                    return True
             if isinstance(expression.obj, Identifier):
                 owner = self.index.class_table.get(expression.obj.name)
                 if owner and expression.field in owner.static_fields:
@@ -677,8 +682,6 @@ class StatementAnalyzer:
 
     def _validate_class_field_contract(self, class_decl, field) -> None:
         subject = f"Field '{class_decl.name}.{field.name}'"
-        if field.access == "class" and class_decl.generic_params:
-            self.session.error(f"Static {subject.lower()} is not supported on a generic class", field.line, field.col)
         context = "static" if field.access == "class" else "field"
         cls_info = self.index.class_table.get(class_decl.name)
         if cls_info is not None and cls_info.generic_value_params:
@@ -725,7 +728,7 @@ class StatementAnalyzer:
             )
         if field.access == "class" and canonical and (canonical.base == "Mutex"):
             self.session.error(
-                f"Static {subject.lower()} cannot own a Mutex handle until managed global teardown is supported",
+                f"Static field '{class_decl.name}.{field.name}' cannot own a Mutex handle until managed global teardown is supported",
                 field.line,
                 field.col,
             )
@@ -752,12 +755,6 @@ class StatementAnalyzer:
 
     def _validate_property_storage(self, class_decl, prop) -> None:
         subject = f"Property '{class_decl.name}.{prop.name}'"
-        if prop.access == "class":
-            self.session.error(
-                f"Static property '{class_decl.name}.{prop.name}' is unsupported; use a static field plus static methods",
-                prop.line,
-                prop.col,
-            )
         canonical = self.types.canonical_type(prop.type)
         if canonical and canonical.is_array and (canonical.array_size is not None):
             self.session.error(
@@ -765,9 +762,15 @@ class StatementAnalyzer:
                 prop.line,
                 prop.col,
             )
+        if prop.access == "class" and canonical and canonical.base == "Mutex":
+            self.session.error(
+                f"Static property '{class_decl.name}.{prop.name}' cannot own a Mutex handle until managed global teardown is supported",
+                prop.line,
+                prop.col,
+            )
         if prop.has_setter and canonical and canonical.is_const and (not self.types.is_pointer_value(canonical)):
             self.session.error(f"{subject} cannot have a setter for scalar const storage", prop.line, prop.col)
-        self._validate_array_bound(prop.type, subject, "field")
+        self._validate_array_bound(prop.type, subject, "static" if prop.access == "class" else "field")
 
     def _validate_parameter_bounds(self, params, owner) -> None:
         """Validate parameter VLAs with earlier parameters in lexical scope."""
@@ -969,7 +972,16 @@ class StatementAnalyzer:
                 if isinstance(receiver, Identifier) and not self.flow.is_local_binding(receiver.name)
                 else None
             )
-            if static_owner is not None:
+            if isinstance(receiver, GenericTypeRef):
+                static_owner = self.index.class_table.get(receiver.type.base)
+                if static_owner is not None:
+                    candidate = static_owner.methods.get(callee.field)
+                    method = candidate if candidate is not None and candidate.access == "class" else None
+                    if static_owner.generic_params and len(receiver.type.generic_args) == len(
+                        static_owner.generic_params
+                    ):
+                        substitutions = dict(zip(static_owner.generic_params, receiver.type.generic_args, strict=True))
+            elif static_owner is not None:
                 candidate = static_owner.methods.get(callee.field)
                 method = candidate if candidate is not None and candidate.access == "class" else None
             else:
@@ -1755,6 +1767,31 @@ class StatementAnalyzer:
     def _validate_class_declaration_types(self, declaration) -> None:
         class_parameters = set(declaration.generic_params)
         with self.session.type_parameter_frame(class_parameters):
+            if declaration.parent and declaration.parent_generic_args:
+                parent_info = self.index.class_table.get(declaration.parent)
+                if parent_info is not None and len(parent_info.generic_params) == len(declaration.parent_generic_args):
+                    parent_type = TypeExpr(
+                        base=declaration.parent,
+                        generic_args=list(declaration.parent_generic_args),
+                        pointer_depth=1,
+                        line=declaration.line,
+                        col=declaration.col,
+                    )
+                    self.types.validate_declared_type(
+                        parent_type,
+                        f"Parent class of '{declaration.name}'",
+                        declaration.line,
+                        declaration.col,
+                        role="local",
+                        active_type_params=class_parameters,
+                    )
+                    for index, argument in enumerate(declaration.parent_generic_args, 1):
+                        self.aggregates.reject_flexible_array_value(
+                            argument,
+                            f"Parent generic argument {index} of class '{declaration.name}'",
+                            argument.line or declaration.line,
+                            argument.col or declaration.col,
+                        )
             for member in declaration.members:
                 if isinstance(member, FieldDecl):
                     self.types.validate_declared_type(
@@ -1934,6 +1971,40 @@ class StatementAnalyzer:
         self.session.current_class = self.index.class_table[decl.name]
         self.session.current_class_callable = None
         decl_reached = self.session.declaration_reached(decl)
+        if (
+            not pending_only
+            and decl_reached
+            and not decl.generic_params
+            and decl.parent
+            and decl.parent_generic_args
+            and decl.parent in self.index.class_table
+        ):
+            parent_info = self.index.class_table[decl.parent]
+            if len(parent_info.generic_params) == len(decl.parent_generic_args):
+                parent_type = TypeExpr(
+                    base=decl.parent,
+                    generic_args=list(decl.parent_generic_args),
+                    pointer_depth=1,
+                    line=decl.line,
+                    col=decl.col,
+                )
+                self.generics.collect_type_instances(parent_type)
+                own_methods = {m.name for m in decl.members if isinstance(m, MethodDecl)}
+                for method_name, method in parent_info.methods.items():
+                    if (
+                        not method.is_constructor
+                        and method_name != "__del__"
+                        and not method.generic_params
+                        and method_name not in own_methods
+                    ):
+                        self.generics.record_class_callable_use(parent_type, "method", method_name)
+                own_properties = {m.name for m in decl.members if isinstance(m, PropertyDecl)}
+                for prop_name, prop in parent_info.properties.items():
+                    if prop_name not in own_properties:
+                        if prop.has_getter:
+                            self.generics.record_class_callable_use(parent_type, "get", prop_name)
+                        if prop.has_setter:
+                            self.generics.record_class_callable_use(parent_type, "set", prop_name)
         for member in decl.members:
             if pending_only:
                 if isinstance(member, FieldDecl):
@@ -2129,8 +2200,11 @@ class StatementAnalyzer:
             )
             self.session.current_return_type = self.aggregates.array_value_type(prop.type)
             with self.session.scope_frame(isolate_borrows=True), self.session.nonnull_frame((), reachable=True):
-                self_type = self.types.current_self_type()
-                self.session.scope.define("self", SymbolInfo("self", self_type, "param"))
+                if self.session.current_class is not None and self.session.current_class.generic_value_params:
+                    self._declare_value_generic_params(self.session.current_class.generic_value_params)
+                if prop.access != "class":
+                    self_type = self.types.current_self_type()
+                    self.session.scope.define("self", SymbolInfo("self", self_type, "param"))
                 self._analyze_callable_root(prop.getter_body)
                 if not self.flow.callable_must_terminate(prop.getter_body):
                     self.session.error(
@@ -2149,8 +2223,11 @@ class StatementAnalyzer:
             previous_virtual_setter = self.session.in_virtual_setter
             self.session.in_virtual_setter = True
             with self.session.scope_frame(isolate_borrows=True), self.session.nonnull_frame((), reachable=True):
-                self_type = self.types.current_self_type()
-                self.session.scope.define("self", SymbolInfo("self", self_type, "param"))
+                if self.session.current_class is not None and self.session.current_class.generic_value_params:
+                    self._declare_value_generic_params(self.session.current_class.generic_value_params)
+                if prop.access != "class":
+                    self_type = self.types.current_self_type()
+                    self.session.scope.define("self", SymbolInfo("self", self_type, "param"))
                 self.session.scope.define(
                     "value", SymbolInfo("value", self.aggregates.array_parameter_value_type(prop.type), "param")
                 )

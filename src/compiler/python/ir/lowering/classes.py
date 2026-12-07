@@ -42,8 +42,11 @@ from src.compiler.python.ir.nodes import (
 )
 from src.compiler.python.syntax.ast.generated import (
     AnonymousMember,
+    Block,
     BraceInitializer,
+    CallExpr,
     ClassDecl,
+    ExprStmt,
     FieldDecl,
     Identifier,
     ListLiteral,
@@ -57,6 +60,7 @@ from src.compiler.python.syntax.ast.generated import (
 )
 
 from .calls import CallableProvenance, CallableSignatureLowerer
+from .generics import SpecializedDeclarationView, TypeSubstitution
 from .ownership import CycleReturnBoundaryLowerer
 from .types import CTypeLowerer
 
@@ -65,7 +69,6 @@ if TYPE_CHECKING:
     from .collections import CollectionLowerer
     from .exceptions import ExceptionLowerer
     from .expressions import ExpressionLowerer
-    from .generics import SpecializedDeclarationView
     from .ownership import (
         CycleMetadata,
         ManagedLifetimeLowerer,
@@ -333,25 +336,92 @@ class ClassLowerer:
             )
         )
 
-    def _constructor_initialization(self, decl, cls_info, name, constructor, init_provenance) -> list[IRStmt]:
-        """``Class_init``'s body: the ARC header, the field initializers, then the constructor's own body."""
-        init_stmts = self._ownership.arc_header_initialization(name)
-        # Inherited defaults first, root class outward, then this class's own,
-        # and only then the constructor body.
-        own_fields = {member.name for member in decl.members if isinstance(member, FieldDecl)}
-        inherited = [field for field_name, field in cls_info.fields.items() if field_name not in own_fields]
-        initialized_fields = [
-            member
-            for member in [*inherited, *decl.members]
-            if isinstance(member, FieldDecl) and member.access != "class" and member.initializer
-        ]
-        if initialized_fields and self._parameters_shadow_field_initializers(constructor, initialized_fields):
+    def _parent_symbol(self, cls_info: ClassInfo) -> str:
+        """Resolve the emitted C struct/prefix symbol for ``cls_info``'s direct parent."""
+        parent_name = cls_info.parent
+        if not parent_name:
+            return ""
+        parent_info = self._analyzed.class_table.get(parent_name)
+        if parent_info is None or not parent_info.generic_params:
+            return parent_name
+        specialization = self._session.active_specialization
+        class_args = (
+            specialization.type_arguments
+            if specialization is not None and specialization.base_name == cls_info.name
+            else ()
+        )
+        parent_args = self._type_identity.parent_arguments_of(cls_info, class_args)
+        if len(parent_args) == len(parent_info.generic_params):
+            return self._type_identity.specialization_symbol(parent_name, parent_args)
+        return parent_name
+
+    def _ancestor_specialization_view(
+        self, cls_info: ClassInfo, owner_name: str
+    ) -> SpecializedDeclarationView[ClassDecl] | None:
+        """Build a temporary specialization view for a generic ancestor body/initializer."""
+        if not owner_name or owner_name == cls_info.name:
+            return None
+        owner_info = self._analyzed.class_table.get(owner_name)
+        if owner_info is None or not owner_info.generic_params:
+            return None
+        specialization = self._session.active_specialization
+        class_args = (
+            specialization.type_arguments
+            if specialization is not None and specialization.base_name == cls_info.name
+            else ()
+        )
+        ancestor_sub = self._type_identity.ancestor_substitution(
+            cls_info.name, class_args, owner_name, self._analyzed.class_table
+        )
+        if len(ancestor_sub) != len(owner_info.generic_params):
+            return None
+        owner_args = tuple(ancestor_sub[param] for param in owner_info.generic_params)
+        symbol = self._type_identity.specialization_symbol(owner_name, owner_args)
+        return SpecializedDeclarationView(
+            declaration=ClassDecl(name=owner_name),
+            substitution=TypeSubstitution(ancestor_sub, self._analyzed.typedef_table, self._type_identity),
+            symbol=symbol,
+            base_name=owner_name,
+            type_arguments=owner_args,
+            selected_callables=frozenset(),
+            owner_name=owner_name,
+            owner_symbol=symbol,
+        )
+
+    @staticmethod
+    def _constructor_has_super_call(constructor: MethodDecl | None) -> bool:
+        if constructor is None or constructor.body is None:
+            return False
+        pending: list[object] = [constructor.body]
+        seen: set[int] = set()
+        while pending:
+            node = pending.pop()
+            if node is None or isinstance(node, (str, bytes, int, float, bool)):
+                continue
+            if isinstance(node, (list, tuple)):
+                pending.extend(node)
+                continue
+            if not is_dataclass(node) or id(node) in seen:
+                continue
+            seen.add(id(node))
+            if isinstance(node, CallExpr) and isinstance(node.callee, SuperExpr):
+                return True
+            for f in fields(node):
+                pending.append(getattr(node, f.name))
+        return False
+
+    def _emit_field_initializer_stmts(
+        self, initialized_fields, name, constructor, init_provenance, cls_info
+    ) -> list[IRStmt]:
+        if not initialized_fields:
+            return []
+        if self._parameters_shadow_field_initializers(constructor, initialized_fields):
             # A field initializer reads class scope, but in ``_init`` a
             # same-named constructor parameter would shadow the name it means.
             # Run the initializers in a function that has no such parameter.
             helper = f"__btrc_{name}_field_initializers"
             with self._exceptions.generated_frame():
-                field_stmts = self._field_initializers(initialized_fields, init_provenance)
+                field_stmts = self._field_initializers(initialized_fields, init_provenance, cls_info)
                 self._exceptions.close_generated(field_stmts)
             self._session.module.function_defs.append(
                 IRFunctionDef(
@@ -362,9 +432,61 @@ class ClassLowerer:
                     is_static=self._specialized_linkage(),
                 )
             )
-            init_stmts.append(IRExprStmt(expr=IRCall(callee=helper, args=[IRVar(name="self")])))
-        else:
-            init_stmts.extend(self._field_initializers(initialized_fields, init_provenance))
+            return [IRExprStmt(expr=IRCall(callee=helper, args=[IRVar(name="self")]))]
+        return self._field_initializers(initialized_fields, init_provenance, cls_info)
+
+    def _constructor_initialization(self, decl, cls_info, name, constructor, init_provenance) -> list[IRStmt]:
+        """``Class_init``'s body: the ARC header, the field initializers, then the constructor's own body."""
+        init_stmts = self._ownership.arc_header_initialization(name)
+        has_super_call = self._constructor_has_super_call(constructor)
+        own_fields = {member.name for member in decl.members if isinstance(member, FieldDecl)}
+        inherited = (
+            []
+            if has_super_call
+            else [field for field_name, field in cls_info.fields.items() if field_name not in own_fields]
+        )
+        initialized_fields = [
+            member
+            for member in [*inherited, *decl.members]
+            if isinstance(member, FieldDecl) and member.access != "class" and member.initializer
+        ]
+        leading_super = bool(
+            has_super_call
+            and constructor is not None
+            and constructor.body is not None
+            and constructor.body.statements
+            and isinstance(constructor.body.statements[0], ExprStmt)
+            and isinstance(constructor.body.statements[0].expr, CallExpr)
+            and isinstance(constructor.body.statements[0].expr.callee, SuperExpr)
+        )
+        if leading_super and constructor is not None and constructor.body is not None:
+            self._session.function_declarations = []
+            self._session.current_return_c_type = "void"
+            local_bindings = ["self", *(parameter.name for parameter in constructor.params)]
+            init_stmts.extend(
+                self._statements.lower_block(
+                    Block(statements=[constructor.body.statements[0]]),
+                    init_provenance,
+                    local_bindings=local_bindings,
+                    callable_bindings=constructor.params,
+                ).stmts
+            )
+            init_stmts.extend(
+                self._emit_field_initializer_stmts(initialized_fields, name, constructor, init_provenance, cls_info)
+            )
+            if len(constructor.body.statements) > 1:
+                init_stmts.extend(
+                    self._statements.lower_block(
+                        Block(statements=constructor.body.statements[1:]),
+                        init_provenance,
+                        local_bindings=local_bindings,
+                        callable_bindings=constructor.params,
+                    ).stmts
+                )
+            return init_stmts
+        init_stmts.extend(
+            self._emit_field_initializer_stmts(initialized_fields, name, constructor, init_provenance, cls_info)
+        )
         if constructor and constructor.body:
             self._session.function_declarations = []
             self._session.current_return_c_type = "void"
@@ -378,78 +500,91 @@ class ClassLowerer:
             )
         return init_stmts
 
-    def _field_initializers(self, initialized_fields, init_provenance) -> list[IRStmt]:
+    def _field_initializers(self, initialized_fields, init_provenance, cls_info: ClassInfo) -> list[IRStmt]:
         """The statements that store each field initializer's value in ``self``."""
         field_stmts = []
         for member in initialized_fields:
-            self._callable_boundaries.reject_persistent_escape(
-                member.type,
-                member.initializer,
-                "field storage",
-                init_provenance,
-            )
-            target = IRFieldAccess(obj=IRVar(name="self"), field=member.name, arrow=True)
-            with self._expressions.hosted_result_request(
-                member.initializer,
-                member.type,
-                init_provenance,
-            ):
-                lowered_initializer = self._lower_field_init(member, init_provenance)
-            prepared = self._expressions.prepare_lowered_value(
-                member.initializer,
-                member.type,
-                lowered_initializer,
-                init_provenance,
-            )
-            value = prepared.value
-            value = self._types.upcast_class_pointer(member.type, prepared.effective_type, value)
-            if self._values.is_arc(member.type):
-                field_stmts.append(
-                    IRExprStmt(
-                        expr=self._lifetime.replace_edge_value(
-                            target, value, member.type, IRVar(name="self"), adopt=prepared.owned
-                        )
+            field_owner = cls_info.field_owners.get(member.name, cls_info.name)
+            resolved_type = self._types.resolve_active_type(member.type) or member.type
+            ancestor_view = self._ancestor_specialization_view(cls_info, field_owner)
+            member_for_lower = replace(member, type=resolved_type) if ancestor_view is not None else member
+            if ancestor_view is not None:
+                with self._session.specialization(ancestor_view):
+                    field_stmts.extend(self._lower_one_field_initializer(member_for_lower, init_provenance))
+            else:
+                field_stmts.extend(self._lower_one_field_initializer(member_for_lower, init_provenance))
+        return field_stmts
+
+    def _lower_one_field_initializer(self, member, init_provenance) -> list[IRStmt]:
+        field_stmts = []
+        self._callable_boundaries.reject_persistent_escape(
+            member.type,
+            member.initializer,
+            "field storage",
+            init_provenance,
+        )
+        target = IRFieldAccess(obj=IRVar(name="self"), field=member.name, arrow=True)
+        with self._expressions.hosted_result_request(
+            member.initializer,
+            member.type,
+            init_provenance,
+        ):
+            lowered_initializer = self._lower_field_init(member, init_provenance)
+        prepared = self._expressions.prepare_lowered_value(
+            member.initializer,
+            member.type,
+            lowered_initializer,
+            init_provenance,
+        )
+        value = prepared.value
+        value = self._types.upcast_class_pointer(member.type, prepared.effective_type, value)
+        if self._values.is_arc(member.type):
+            field_stmts.append(
+                IRExprStmt(
+                    expr=self._lifetime.replace_edge_value(
+                        target, value, member.type, IRVar(name="self"), adopt=prepared.owned
                     )
                 )
-            elif self._values.tuple_has_managed_leaves(member.type):
-                scalar_leaves, managed_leaves = self._values.tuple_leaves(member.type)
-                init_name = self._session.fresh_temp("__btrc_tuple_init")
+            )
+        elif self._values.tuple_has_managed_leaves(member.type):
+            scalar_leaves, managed_leaves = self._values.tuple_leaves(member.type)
+            init_name = self._session.fresh_temp("__btrc_tuple_init")
+            field_stmts.append(
+                IRVarDecl(c_type=CType(text=self._types.render(member.type)), name=init_name, init=value)
+            )
+            init_var = IRVar(name=init_name)
+            for path, _leaf_type in scalar_leaves:
                 field_stmts.append(
-                    IRVarDecl(c_type=CType(text=self._types.render(member.type)), name=init_name, init=value)
+                    IRAssign(
+                        target=self._tuple_slot(target, path),
+                        value=self._tuple_slot(init_var, path),
+                    )
                 )
-                init_var = IRVar(name=init_name)
-                for path, _leaf_type in scalar_leaves:
+            for path, leaf_type in managed_leaves:
+                leaf_slot = self._tuple_slot(target, path)
+                leaf_value = self._tuple_slot(init_var, path)
+                if self._values.is_arc(leaf_type):
                     field_stmts.append(
-                        IRAssign(
-                            target=self._tuple_slot(target, path),
-                            value=self._tuple_slot(init_var, path),
-                        )
-                    )
-                for path, leaf_type in managed_leaves:
-                    leaf_slot = self._tuple_slot(target, path)
-                    leaf_value = self._tuple_slot(init_var, path)
-                    if self._values.is_arc(leaf_type):
-                        field_stmts.append(
-                            IRExprStmt(
-                                expr=self._lifetime.replace_edge_value(
-                                    leaf_slot, leaf_value, leaf_type, IRVar(name="self"), adopt=False
-                                )
+                        IRExprStmt(
+                            expr=self._lifetime.replace_edge_value(
+                                leaf_slot, leaf_value, leaf_type, IRVar(name="self"), adopt=False
                             )
                         )
-                    else:
-                        field_stmts.append(IRAssign(target=leaf_slot, value=leaf_value))
-                        field_stmts.append(
-                            IRExprStmt(expr=self._lifetime.retain_edge_value(leaf_slot, leaf_type, IRVar(name="self")))
-                        )
-            else:
-                field_stmts.append(IRAssign(target=target, value=value))
-            if self._is_managed_field(member) and (not self._values.is_arc(member.type)):
-                edge_effect = (
-                    self._lifetime.adopt_edge_value(target, member.type, IRVar(name="self"))
-                    if prepared.owned
-                    else self._lifetime.retain_edge_value(target, member.type, IRVar(name="self"))
-                )
-                field_stmts.append(IRExprStmt(expr=edge_effect))
+                    )
+                else:
+                    field_stmts.append(IRAssign(target=leaf_slot, value=leaf_value))
+                    field_stmts.append(
+                        IRExprStmt(expr=self._lifetime.retain_edge_value(leaf_slot, leaf_type, IRVar(name="self")))
+                    )
+        else:
+            field_stmts.append(IRAssign(target=target, value=value))
+        if self._is_managed_field(member) and (not self._values.is_arc(member.type)):
+            edge_effect = (
+                self._lifetime.adopt_edge_value(target, member.type, IRVar(name="self"))
+                if prepared.owned
+                else self._lifetime.retain_edge_value(target, member.type, IRVar(name="self"))
+            )
+            field_stmts.append(IRExprStmt(expr=edge_effect))
         return field_stmts
 
     def _parameters_shadow_field_initializers(self, constructor, initialized) -> bool:
@@ -606,14 +741,15 @@ class ClassLowerer:
         selected_callables: frozenset[tuple[str, str]] | None = None,
     ) -> list[IRFunctionDecl]:
         prop_type = CType(text=self._types.render(declaration.type))
-        self_param = IRParam(c_type=CType(text=f"{class_name}*"), name="self")
+        is_static_prop = declaration.access == "class"
+        self_params = [] if is_static_prop else [IRParam(c_type=CType(text=f"{class_name}*"), name="self")]
         result = []
         if declaration.has_getter and (selected_callables is None or ("get", declaration.name) in selected_callables):
             result.append(
                 IRFunctionDecl(
                     name=f"{class_name}_get_{declaration.name}",
                     return_type=prop_type,
-                    params=[self_param],
+                    params=list(self_params),
                     is_static=self._specialized_linkage(),
                 )
             )
@@ -623,7 +759,7 @@ class ClassLowerer:
                     name=f"{class_name}_set_{declaration.name}",
                     return_type=CType(text="void"),
                     params=[
-                        self_param,
+                        *self_params,
                         signatures.lower_named_source_type_param(declaration.type, prop_type, "value"),
                     ],
                     is_static=self._specialized_linkage(),
@@ -644,7 +780,7 @@ class ClassLowerer:
             return []
         own = {member.name for member in declaration.members if isinstance(member, PropertyDecl)}
         result = []
-        for name, prop in parent.properties.items():
+        for name, prop in class_info.properties.items():
             if name not in own:
                 result.extend(self._property_declarations(class_name, prop, signatures, selected_callables))
         return result
@@ -657,30 +793,28 @@ class ClassLowerer:
         signatures: CallableSignatureLowerer,
         selected_callables: frozenset[tuple[str, str]] | None = None,
     ) -> list[IRFunctionDecl]:
+        if not class_info.parent or class_info.parent not in self._analyzed.class_table:
+            return []
         declarations = []
         seen = {member.name for member in declaration.members if isinstance(member, MethodDecl)}
-        parent_name = class_info.parent
-        while parent_name and parent_name in self._analyzed.class_table:
-            parent_info = self._analyzed.class_table[parent_name]
-            for method_name, method in parent_info.methods.items():
-                if method_name in seen or method_name in {"__del__", parent_name} or method.generic_params:
-                    continue
-                seen.add(method_name)
-                if selected_callables is not None and ("method", method_name) not in selected_callables:
-                    continue
-                params = []
-                if method.access != "class":
-                    params.append(IRParam(c_type=CType(text=f"{class_name}*"), name="self"))
-                params.extend(self._parameters(method.params, signatures))
-                declarations.append(
-                    IRFunctionDecl(
-                        name=f"{class_name}_{method_name}",
-                        return_type=CType(text=self._types.render(method.return_type)),
-                        params=params,
-                        is_static=self._specialized_linkage(),
-                    )
+        for method_name, method in class_info.methods.items():
+            if method_name in seen or method_name == "__del__" or method.is_constructor or method.generic_params:
+                continue
+            seen.add(method_name)
+            if selected_callables is not None and ("method", method_name) not in selected_callables:
+                continue
+            params = []
+            if method.access != "class":
+                params.append(IRParam(c_type=CType(text=f"{class_name}*"), name="self"))
+            params.extend(self._parameters(method.params, signatures))
+            declarations.append(
+                IRFunctionDecl(
+                    name=f"{class_name}_{method_name}",
+                    return_type=CType(text=self._types.render(method.return_type)),
+                    params=params,
+                    is_static=self._specialized_linkage(),
                 )
-            parent_name = parent_info.parent
+            )
         return declarations
 
     def emit_destructor(self, decl: ClassDecl, cls_info: ClassInfo) -> str | None:
@@ -694,6 +828,13 @@ class ClassLowerer:
             # `source_file` is a declaration attribute the frontend also stamps
             # on class members; a member lowered without the frontend has none.
             self._session.consult_source(getattr(dtor, "source_file", None))
+            dtor_owner = cls_info.method_owners.get("__del__", cls_info.name)
+            ancestor_view = self._ancestor_specialization_view(cls_info, dtor_owner)
+            dtor_self_symbol = (
+                None
+                if dtor_owner == cls_info.name
+                else (ancestor_view.owner_symbol if ancestor_view is not None else dtor_owner)
+            )
             provenance = CallableProvenance(
                 self._analyzed, self._session, self._types, self._signatures, self._expressions
             )
@@ -706,14 +847,20 @@ class ClassLowerer:
             # Its retains take the try form under error returns (section 2.8).
             self._session.destructor_body = True
             try:
-                hook = ClassLowerer.build_destructor_hook(
-                    name,
-                    self._statements.lower_block(
+                if ancestor_view is not None:
+                    with self._session.specialization(ancestor_view):
+                        lowered_dtor = self._statements.lower_block(
+                            dtor.body,
+                            provenance,
+                            local_bindings=["self"],
+                        )
+                else:
+                    lowered_dtor = self._statements.lower_block(
                         dtor.body,
                         provenance,
                         local_bindings=["self"],
-                    ),
-                )
+                    )
+                hook = ClassLowerer.build_destructor_hook(name, lowered_dtor, self_type_name=dtor_self_symbol)
             finally:
                 self._session.destructor_body = False
                 self._session.current_return_type = previous_return_type
@@ -875,41 +1022,40 @@ class ClassLowerer:
         selected_callables: frozenset[tuple[str, str]] | None = None,
     ):
         """Emit wrapper functions for inherited methods not overridden."""
-        parent_name = cls_info.parent
-        while parent_name and parent_name in self._analyzed.class_table:
-            parent_info = self._analyzed.class_table[parent_name]
-            for mname, method in parent_info.methods.items():
-                if mname in own_methods or mname == "__del__" or method.is_constructor or method.generic_params:
-                    continue
-                if selected_callables is not None and ("method", mname) not in selected_callables:
-                    continue
-                if method.is_abstract or method.body is None:
-                    continue
-                own_methods.add(mname)
-                provenance = CallableProvenance(
-                    self._analyzed, self._session, self._types, self._signatures, self._expressions
+        if not cls_info.parent or cls_info.parent not in self._analyzed.class_table:
+            return
+        parent_symbol = self._parent_symbol(cls_info)
+        for mname, method in cls_info.methods.items():
+            if mname in own_methods or mname == "__del__" or method.is_constructor or method.generic_params:
+                continue
+            if selected_callables is not None and ("method", mname) not in selected_callables:
+                continue
+            if method.is_abstract or method.body is None:
+                continue
+            own_methods.add(mname)
+            provenance = CallableProvenance(
+                self._analyzed, self._session, self._types, self._signatures, self._expressions
+            )
+            params = []
+            call_args = []
+            if method.access != "class":
+                params.append(IRParam(c_type=CType(text=f"{decl.name}*"), name="self"))
+                call_args.append(IRCast(target_type=CType(text=f"{parent_symbol}*"), expr=IRVar(name="self")))
+            for p in method.params:
+                params.append(provenance.lower_source_param(p))
+                call_args.append(IRVar(name=provenance.source_binding_c_name(p.name)))
+            ret_type = self._types.render(method.return_type) if method.return_type else "void"
+            call = IRCall(callee=f"{parent_symbol}_{mname}", args=call_args)
+            body = IRBlock(stmts=self._exceptions.forward(call, ret_type))
+            self._session.module.function_defs.append(
+                IRFunctionDef(
+                    name=f"{decl.name}_{mname}",
+                    return_type=CType(text=ret_type),
+                    params=params,
+                    body=body,
+                    is_static=self._specialized_linkage(),
                 )
-                params = []
-                call_args = []
-                if method.access != "class":
-                    params.append(IRParam(c_type=CType(text=f"{decl.name}*"), name="self"))
-                    call_args.append(IRCast(target_type=CType(text=f"{parent_name}*"), expr=IRVar(name="self")))
-                for p in method.params:
-                    params.append(provenance.lower_source_param(p))
-                    call_args.append(IRVar(name=provenance.source_binding_c_name(p.name)))
-                ret_type = self._types.render(method.return_type) if method.return_type else "void"
-                call = IRCall(callee=f"{parent_name}_{mname}", args=call_args)
-                body = IRBlock(stmts=self._exceptions.forward(call, ret_type))
-                self._session.module.function_defs.append(
-                    IRFunctionDef(
-                        name=f"{decl.name}_{mname}",
-                        return_type=CType(text=ret_type),
-                        params=params,
-                        body=body,
-                        is_static=self._specialized_linkage(),
-                    )
-                )
-            parent_name = parent_info.parent
+            )
 
     @staticmethod
     def _tuple_slot(base: IRExpr, path: tuple[str, ...]) -> IRExpr:
@@ -953,7 +1099,9 @@ class ClassLowerer:
         """Emit getter/setter functions for one declared property."""
         name = declaration.name
         prop_type = self._types.render(prop.type) if prop.type else "int"
-        backing = f"_prop_{prop.name}"
+        is_static_prop = prop.access == "class"
+        backing = f"{name}__prop_{prop.name}" if is_static_prop else f"_prop_{prop.name}"
+        self_params = [] if is_static_prop else [IRParam(c_type=CType(text=f"{name}*"), name="self")]
         if prop.has_getter and (selected_callables is None or ("get", prop.name) in selected_callables):
             provenance = CallableProvenance(
                 self._analyzed, self._session, self._types, self._signatures, self._expressions
@@ -968,7 +1116,7 @@ class ClassLowerer:
                 IRFunctionDef(
                     name=f"{name}_get_{prop.name}",
                     return_type=CType(text=prop_type),
-                    params=[IRParam(c_type=CType(text=f"{name}*"), name="self")],
+                    params=list(self_params),
                     body=body,
                     is_static=self._specialized_linkage(),
                 )
@@ -989,7 +1137,7 @@ class ClassLowerer:
                     name=f"{name}_set_{prop.name}",
                     return_type=CType(text="void"),
                     params=[
-                        IRParam(c_type=CType(text=f"{name}*"), name="self"),
+                        *self_params,
                         provenance.lower_named_source_type_param(prop.type, prop_type, "value"),
                     ],
                     body=body,
@@ -1009,8 +1157,9 @@ class ClassLowerer:
         parent = self._analyzed.class_table.get(parent_name) if parent_name else None
         if parent is None:
             return
-        cast_self = IRCast(target_type=CType(text=f"{parent_name}*"), expr=IRVar(name="self"))
-        for name, prop in parent.properties.items():
+        parent_symbol = self._parent_symbol(class_info)
+        cast_self = IRCast(target_type=CType(text=f"{parent_symbol}*"), expr=IRVar(name="self"))
+        for name, prop in class_info.properties.items():
             if name in own_properties:
                 continue
             prop_type = CType(text=self._types.render(prop.type))
@@ -1022,7 +1171,7 @@ class ClassLowerer:
                         params=[IRParam(c_type=CType(text=f"{declaration.name}*"), name="self")],
                         body=IRBlock(
                             stmts=self._exceptions.forward(
-                                IRCall(callee=f"{parent_name}_get_{name}", args=[cast_self]), str(prop_type)
+                                IRCall(callee=f"{parent_symbol}_get_{name}", args=[cast_self]), str(prop_type)
                             )
                         ),
                         is_static=self._specialized_linkage(),
@@ -1043,7 +1192,7 @@ class ClassLowerer:
                         ],
                         body=IRBlock(
                             stmts=self._exceptions.forward(
-                                IRCall(callee=f"{parent_name}_set_{name}", args=[cast_self, IRVar(name=value_name)]),
+                                IRCall(callee=f"{parent_symbol}_set_{name}", args=[cast_self, IRVar(name=value_name)]),
                                 "void",
                             )
                         ),
@@ -1058,7 +1207,10 @@ class ClassLowerer:
         prop_type,
         provenance: CallableProvenance,
     ):
+        is_static_prop = prop.access == "class"
         if prop.getter_body is None:
+            if is_static_prop:
+                return IRBlock(stmts=[IRReturn(value=IRVar(name=backing))])
             return IRBlock(stmts=[IRReturn(value=IRFieldAccess(obj=IRVar(name="self"), field=backing, arrow=True))])
         previous_return_type = self._session.current_return_type
         previous_return_c_type = self._session.current_return_c_type
@@ -1073,7 +1225,7 @@ class ClassLowerer:
             body = self._statements.lower_block(
                 prop.getter_body,
                 provenance,
-                local_bindings=["self"],
+                local_bindings=[] if is_static_prop else ["self"],
             )
         finally:
             self._session.current_property_backing = previous_backing
@@ -1089,7 +1241,23 @@ class ClassLowerer:
         value_name,
         provenance: CallableProvenance,
     ):
+        is_static_prop = prop.access == "class"
         if prop.setter_body is None:
+            if is_static_prop:
+                target = IRVar(name=backing)
+                if self._values.is_managed(prop.type):
+                    old_name = self._session.fresh_temp("__btrc_property_old")
+                    stmts = [
+                        IRVarDecl(c_type=CType(text=self._types.render(prop.type)), name=old_name, init=target),
+                        IRExprStmt(expr=self._lifetime.retain_value(IRVar(name=value_name), prop.type)),
+                        IRAssign(target=target, value=IRVar(name=value_name)),
+                        IRExprStmt(expr=self._lifetime.release_value(IRVar(name=old_name), prop.type)),
+                    ]
+                    flush = self._lifetime.poll_released_values(prop.type)
+                    if flush is not None:
+                        stmts.append(IRExprStmt(expr=flush))
+                    return IRBlock(stmts=stmts)
+                return IRBlock(stmts=[IRAssign(target=target, value=IRVar(name=value_name))])
             if self._values.is_managed(prop.type):
                 target = IRFieldAccess(obj=IRVar(name="self"), field=backing, arrow=True)
                 if self._values.is_arc(prop.type):
@@ -1140,7 +1308,7 @@ class ClassLowerer:
             body = self._statements.lower_block(
                 prop.setter_body,
                 provenance,
-                local_bindings=["self", "value"],
+                local_bindings=["value"] if is_static_prop else ["self", "value"],
                 callable_bindings=[("value", prop.type)],
             )
         finally:
@@ -1150,9 +1318,26 @@ class ClassLowerer:
         return body
 
     def emit_static_fields(self, declaration: ClassDecl) -> None:
-        for field in declaration.members:
-            if not isinstance(field, FieldDecl) or field.access != "class":
+        for member in declaration.members:
+            if (
+                isinstance(member, PropertyDecl)
+                and member.access == "class"
+                and StorageModel.property_needs_backing(member)
+            ):
+                self._session.module.global_decls.append(
+                    IRGlobalDecl(
+                        c_type=CType(text=self._types.render(member.type)),
+                        name=f"{declaration.name}__prop_{member.name}",
+                        init=None,
+                        is_static=True,
+                        is_volatile=self._types.volatile_qualifies_object(member.type),
+                        effective_is_volatile=self._types.effective_outer_volatile(member.type),
+                    )
+                )
                 continue
+            if not isinstance(member, FieldDecl) or member.access != "class":
+                continue
+            field = member
             provenance = CallableProvenance(
                 self._analyzed, self._session, self._types, self._signatures, self._expressions
             )
@@ -1513,8 +1698,9 @@ class ClassLowerer:
         )
 
     @staticmethod
-    def build_destructor_hook(owner_name: str, body: IRBlock) -> IRFunctionDef:
+    def build_destructor_hook(owner_name: str, body: IRBlock, *, self_type_name: str | None = None) -> IRFunctionDef:
         """Build the isolated function containing a source ``__del__`` body."""
+        self_c_type = f"{self_type_name or owner_name}*"
         return IRFunctionDef(
             name=GeneratedSymbolRegistry.destructor_hook_symbol(owner_name),
             return_type=CType(text="void"),
@@ -1522,9 +1708,9 @@ class ClassLowerer:
             body=IRBlock(
                 stmts=[
                     IRVarDecl(
-                        c_type=CType(text=f"{owner_name}*"),
+                        c_type=CType(text=self_c_type),
                         name="self",
-                        init=IRCast(target_type=CType(text=f"{owner_name}*"), expr=IRVar(name="object")),
+                        init=IRCast(target_type=CType(text=self_c_type), expr=IRVar(name="object")),
                     ),
                     IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name="self"))),
                     *body.stmts,

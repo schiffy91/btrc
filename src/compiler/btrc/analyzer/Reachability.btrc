@@ -347,6 +347,7 @@ class StdlibReachability {
 			if (classes.length == 0 || classes.get(classes.length - 1) != declaration) { classes.push(declaration); }
 		}
 		if (declaration.parent != null) { self.mentionName(declaration.parent, worklist); }
+		for parentArg in declaration.parentGenericArgs() { worklist.push(parentArg); }
 		for iface in declaration.interfaces() { self.mentionName(iface, worklist); }
 		for member in declaration.members() {
 			if (member.kind == NK_METHOD_DECL) {
@@ -449,6 +450,7 @@ class StdlibReachability {
 		if (node.valuesStorage != null) { for child in node.valuesStorage { stack.push(child); } }
 		if (node.variantsStorage != null) { for child in node.variantsStorage { stack.push(child); } }
 		if (node.genericArgsStorage != null) { for child in node.genericArgsStorage { stack.push(child); } }
+		if (node.parentGenericArgsStorage != null) { for child in node.parentGenericArgsStorage { stack.push(child); } }
 		if (node.statementsStorage != null) { for child in node.statementsStorage { stack.push(child); } }
 		if (node.casesStorage != null) { for child in node.casesStorage { stack.push(child); } }
 		if (node.bodyNodeListStorage != null) { for child in node.bodyNodeListStorage { stack.push(child); } }

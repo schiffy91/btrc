@@ -91,6 +91,7 @@ class SemanticAnalyzer {
 			self.generics.closeExpressionGraph(expanded, hostedAbi);
 		}
 		BtrccPhaseTimer.mark("a-close-generics");
+		validator.validateGenericSpecializations();
 		RealtimeAnalyzer realtime = RealtimeAnalyzer(program, self.analysis, hostedAbi, self.sourceRuntimeSymbols, self.expressions);
 		realtime.useRecords(self.validationRecords);
 		realtime.configureExternalBlockingEffects(self.externalBlockingEffects);

@@ -43,6 +43,7 @@ class BorrowValidator {
 			if (carries) {
 				Node? target = null;
 				if (callee != null && callee.kind == NK_IDENTIFIER && callee.name != name && self.state.analyzed.funcTable.has(callee.name)) { target = self.state.analyzed.funcTable.get(callee.name); }
+				else if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null && callee.obj.kind == NK_GENERIC_TYPE_REF && callee.obj.type != null && self.state.analyzed.isGenericClass(callee.obj.type.base)) { target = self.state.analyzed.genericClassMethod(callee.obj.type.base, callee.field); }
 				else if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null && callee.obj.kind == NK_IDENTIFIER) { target = self.state.analyzed.classMethod(callee.obj.name, callee.field); }
 				if (target == null || !target.isRealtime || target.bodyNode == null || visiting.contains(target)) { return false; }
 				var nested = visiting.copy(); nested.push(target);
@@ -505,6 +506,8 @@ class BorrowValidator {
 			}
 		} else if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null && callee.obj.kind == NK_SELF_EXPR && owner != "") {
 			target = self.state.analyzed.classMethod(owner, callee.field);
+		} else if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null && callee.obj.kind == NK_GENERIC_TYPE_REF && callee.obj.type != null && self.state.analyzed.isGenericClass(callee.obj.type.base)) {
+			target = self.state.analyzed.genericClassMethod(callee.obj.type.base, callee.field);
 		} else if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null && callee.obj.kind == NK_IDENTIFIER && self.state.analyzed.classTable.has(callee.obj.name)) {
 			target = self.state.analyzed.classMethod(callee.obj.name, callee.field);
 		}

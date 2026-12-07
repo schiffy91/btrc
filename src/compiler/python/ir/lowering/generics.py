@@ -207,13 +207,22 @@ class GenericSpecializer:
         views = []
         for (class_name, method_name), instances in self._analyzed.generic_method_instances.items():
             info = self._analyzed.class_table.get(class_name)
-            method = info.methods.get(method_name) if info is not None else None
-            if info is None or method is None:
+            if info is None:
+                continue
+            method_owners = getattr(info, "method_owners", {})
+            definition_owner = method_owners.get(method_name, class_name)
+            definition_info = self._analyzed.class_table.get(definition_owner) or info
+            method = definition_info.methods.get(method_name) or info.methods.get(method_name)
+            if method is None:
                 continue
             for class_arguments, method_arguments in instances:
-                parameters = [*info.generic_params, *method.generic_params]
-                arguments = [*class_arguments, *method_arguments]
-                substitution = self._substitution(parameters, arguments)
+                class_subs = self._type_identity.ancestor_substitution(
+                    class_name, class_arguments, definition_owner, self._analyzed.class_table
+                )
+                mapping = {**class_subs, **dict(zip(method.generic_params, method_arguments, strict=True))}
+                if self._typedef_values is None:
+                    self._typedef_values = TypeSubstitution.freeze(self._analyzed.typedef_table)
+                substitution = TypeSubstitution.over_frozen_typedefs(mapping, self._typedef_values, self._type_identity)
                 symbol = self._type_identity.method_instance_symbol(
                     class_name, class_arguments, method_name, method_arguments
                 )
@@ -223,7 +232,7 @@ class GenericSpecializer:
                         substitution=substitution,
                         symbol=symbol,
                         base_name=f"{class_name}.{method_name}",
-                        type_arguments=tuple(arguments),
+                        type_arguments=tuple([*class_arguments, *method_arguments]),
                         selected_callables=frozenset(),
                         owner_name=class_name,
                         owner_symbol=(

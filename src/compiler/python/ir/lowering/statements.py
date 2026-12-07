@@ -54,6 +54,7 @@ from src.compiler.python.syntax.ast.generated import (
     ReturnStmt,
     SelfExpr,
     SpawnExpr,
+    SuperExpr,
     SwitchStmt,
     TernaryExpr,
     ThrowStmt,
@@ -63,6 +64,7 @@ from src.compiler.python.syntax.ast.generated import (
 )
 
 from .calls import CallableLoopFlow
+from .ownership import OwnershipLowerer
 from .types import CodegenError, CTypeLowerer
 
 if TYPE_CHECKING:
@@ -471,6 +473,20 @@ class StatementLowerer:
                 lowered,
                 result_type,
             )
+        if isinstance(node.expr, CallExpr) and isinstance(node.expr.callee, SuperExpr):
+            specialization = self._session.active_specialization
+            emitted_owner = (
+                specialization.owner_symbol
+                if specialization is not None and specialization.owner_symbol
+                else self._session.current_class_name
+            )
+            return [
+                IRExprStmt(expr=lowered),
+                IRAssign(
+                    target=OwnershipLowerer.arc_header_member(IRVar(name="self"), "type"),
+                    value=OwnershipLowerer.descriptor_pointer(emitted_owner),
+                ),
+            ]
         return [IRExprStmt(expr=lowered)]
 
     def _mutex_destroy_receiver(self, expression):

@@ -31,6 +31,7 @@ from src.compiler.python.ir.nodes import (
 )
 from src.compiler.python.syntax.ast.generated import (
     FieldAccessExpr,
+    GenericTypeRef,
     Identifier,
     IndexExpr,
     LambdaExpr,
@@ -102,6 +103,7 @@ class StorageKind(Enum):
     INSTANCE_FIELD = auto()
     INSTANCE_TUPLE = auto()
     PROPERTY = auto()
+    STATIC_PROPERTY = auto()
     INDEXED = auto()
 
 
@@ -194,36 +196,58 @@ class StorageLowerer:
                 kind = StorageKind.STATIC_FIELD
                 storage_field = static_symbol
             else:
-                receiver_type = self._types.resolve_active_type(
-                    self._types.canonical_type(self._session.type_of(target.obj))
-                )
-                class_info = self._analyzed.class_table.get(receiver_type.base) if receiver_type is not None else None
-                property_decl = class_info.properties.get(target.field) if class_info is not None else None
-                backing_property = bool(
-                    property_decl is not None
-                    and isinstance(target.obj, SelfExpr)
-                    and self._session.current_property_backing == target.field
-                    and StorageModel.property_needs_backing(property_decl)
-                )
-                if property_decl is not None and not backing_property:
-                    if not property_decl.has_setter:
-                        raise CodegenError(f"Property '{target.field}' has no setter")
-                    if operator != "=" and not property_decl.has_getter:
-                        raise CodegenError(f"Property '{target.field}' has no getter")
-                    prefix = self._class_prefix(receiver_type, class_info)
-                    kind = StorageKind.PROPERTY
-                    getter = f"{prefix}_get_{target.field}" if operator != "=" else None
-                    setter = f"{prefix}_set_{target.field}"
-                else:
-                    field_decl = class_info.fields.get(target.field) if class_info is not None else None
-                    managed_instance_field = bool(
-                        self._values.is_managed(target_type)
-                        and class_info is not None
-                        and (backing_property or (field_decl is not None and field_decl.access != "class"))
+                static_prop = self._static_property_target(target)
+                if static_prop is not None:
+                    prefix, class_info, prop = static_prop
+                    backing_static = bool(
+                        self._session.current_property_backing == target.field
+                        and self._session.current_class_name == class_info.name
+                        and StorageModel.property_needs_backing(prop)
                     )
-                    if managed_instance_field:
-                        kind = StorageKind.INSTANCE_FIELD
-                        storage_field = f"_prop_{target.field}" if backing_property else target.field
+                    if backing_static:
+                        kind = StorageKind.STATIC_FIELD
+                        storage_field = f"{prefix}__prop_{target.field}"
+                    else:
+                        if not prop.has_setter:
+                            raise CodegenError(f"Property '{target.field}' has no setter")
+                        if operator != "=" and not prop.has_getter:
+                            raise CodegenError(f"Property '{target.field}' has no getter")
+                        kind = StorageKind.STATIC_PROPERTY
+                        getter = f"{prefix}_get_{target.field}" if operator != "=" else None
+                        setter = f"{prefix}_set_{target.field}"
+                else:
+                    receiver_type = self._types.resolve_active_type(
+                        self._types.canonical_type(self._session.type_of(target.obj))
+                    )
+                    class_info = (
+                        self._analyzed.class_table.get(receiver_type.base) if receiver_type is not None else None
+                    )
+                    property_decl = class_info.properties.get(target.field) if class_info is not None else None
+                    backing_property = bool(
+                        property_decl is not None
+                        and isinstance(target.obj, SelfExpr)
+                        and self._session.current_property_backing == target.field
+                        and StorageModel.property_needs_backing(property_decl)
+                    )
+                    if property_decl is not None and not backing_property:
+                        if not property_decl.has_setter:
+                            raise CodegenError(f"Property '{target.field}' has no setter")
+                        if operator != "=" and not property_decl.has_getter:
+                            raise CodegenError(f"Property '{target.field}' has no getter")
+                        prefix = self._class_prefix(receiver_type, class_info)
+                        kind = StorageKind.PROPERTY
+                        getter = f"{prefix}_get_{target.field}" if operator != "=" else None
+                        setter = f"{prefix}_set_{target.field}"
+                    else:
+                        field_decl = class_info.fields.get(target.field) if class_info is not None else None
+                        managed_instance_field = bool(
+                            self._values.is_managed(target_type)
+                            and class_info is not None
+                            and (backing_property or (field_decl is not None and field_decl.access != "class"))
+                        )
+                        if managed_instance_field:
+                            kind = StorageKind.INSTANCE_FIELD
+                            storage_field = f"_prop_{target.field}" if backing_property else target.field
 
         elif isinstance(target, IndexExpr):
             receiver_type = self._types.resolve_active_type(
@@ -553,7 +577,7 @@ class StorageLowerer:
                 )
         elif plan.kind is StorageKind.INSTANCE_TUPLE:
             stored = self._materialize_instance_tuple_store(target, lowered_value)
-        elif plan.kind in {StorageKind.PROPERTY, StorageKind.INDEXED}:
+        elif plan.kind in {StorageKind.PROPERTY, StorageKind.STATIC_PROPERTY, StorageKind.INDEXED}:
             stored = self._materialize_virtual_store(target, lowered_value, value_owned=value_owned)
         else:
             assert target.target is not None
@@ -796,6 +820,9 @@ class StorageLowerer:
 
     def materialize_load(self, target: MaterializedStorageTarget) -> IRExpr:
         plan = target.plan
+        if plan.kind is StorageKind.STATIC_PROPERTY:
+            assert plan.getter is not None
+            return IRCall(callee=plan.getter, args=[])
         if plan.kind is StorageKind.PROPERTY:
             assert plan.getter is not None and target.receiver is not None
             return IRCall(callee=plan.getter, args=[target.receiver])
@@ -872,6 +899,9 @@ class StorageLowerer:
         value: IRExpr,
     ) -> list[IRExpr]:
         plan = target.plan
+        if plan.kind is StorageKind.STATIC_PROPERTY:
+            assert plan.setter is not None
+            return [IRCall(callee=plan.setter, args=[value])]
         if plan.kind is StorageKind.PROPERTY:
             assert plan.setter is not None and target.receiver is not None
             return [IRCall(callee=plan.setter, args=[target.receiver, value])]
@@ -967,7 +997,15 @@ class StorageLowerer:
 
     def _static_field_symbol(self, target) -> str | None:
         """Return the C symbol for a class-designated static source field."""
-        if not isinstance(target, FieldAccessExpr) or not isinstance(target.obj, Identifier):
+        if not isinstance(target, FieldAccessExpr):
+            return None
+        if isinstance(target.obj, GenericTypeRef):
+            owner_type = self._types.resolve_active_type(target.obj.type)
+            class_info = self._analyzed.class_table.get(owner_type.base) if owner_type is not None else None
+            if class_info is None or target.field not in class_info.static_fields:
+                return None
+            return f"{self._class_prefix(owner_type, class_info)}_{target.field}"
+        if not isinstance(target.obj, Identifier):
             return None
         class_name = target.obj.name
         if self._session.local_is_declared(class_name):
@@ -976,6 +1014,26 @@ class StorageLowerer:
         if class_info is None or target.field not in class_info.static_fields:
             return None
         return f"{class_name}_{target.field}"
+
+    def _static_property_target(self, target):
+        """Return ``(prefix, class_info, prop)`` for a class-designated static property."""
+        if not isinstance(target, FieldAccessExpr):
+            return None
+        if isinstance(target.obj, GenericTypeRef):
+            owner_type = self._types.resolve_active_type(target.obj.type)
+            class_info = self._analyzed.class_table.get(owner_type.base) if owner_type is not None else None
+            if class_info is None or target.field not in class_info.static_properties:
+                return None
+            return (self._class_prefix(owner_type, class_info), class_info, class_info.static_properties[target.field])
+        if not isinstance(target.obj, Identifier):
+            return None
+        class_name = target.obj.name
+        if self._session.local_is_declared(class_name):
+            return None
+        class_info = self._analyzed.class_table.get(class_name)
+        if class_info is None or target.field not in class_info.static_properties:
+            return None
+        return (class_name, class_info, class_info.static_properties[target.field])
 
     def _temporary(self, type_expr, prefix: str, *, managed: bool = False) -> IRVarDecl:
         canonical = self._types.canonical_type(type_expr)

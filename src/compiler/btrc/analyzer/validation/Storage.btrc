@@ -383,13 +383,13 @@ class StorageValidator {
 	}
 
 	public void collectClassStorageSeen(string className, Analyzed analyzed, Map<string, bool> output, Map<string, bool> visited) {
-		if (!analyzed.classTable.has(className) || visited.has(className)) {
+		Node? declaration = self.anyClassDeclaration(className, analyzed);
+		if (declaration == null || visited.has(className)) {
 			return;
 		}
 		visited.put(className, true);
-		Node declaration = analyzed.classTable.get(className);
 		string parent = DeclarationRegistry.parentName(declaration);
-		if (parent != "" && analyzed.classTable.has(parent)) {
+		if (parent != "" && analyzed.isAnyClass(parent)) {
 			self.collectClassStorageSeen(parent, analyzed, output, visited);
 		}
 		int index = 0;
@@ -408,13 +408,14 @@ class StorageValidator {
 	public Node? inheritedClassMember(string className, string memberName, Analyzed analyzed) {
 		string current = className;
 		Map<string, bool> visited = {};
-		while (current != "" && analyzed.classTable.has(current) && !visited.has(current)) {
+		while (current != "" && !visited.has(current)) {
+			Node? declaration = self.anyClassDeclaration(current, analyzed);
+			if (declaration == null) { break; }
 			visited.put(current, true);
-			Node declaration = analyzed.classTable.get(current);
 			int index = 0;
 			while (index < declaration.members().length) {
 				Node member = declaration.members().get(index);
-				if (member.name == memberName && !(member.kind == NK_METHOD_DECL && member.isConstructor)) {
+				if (member.name == memberName && !(member.kind == NK_METHOD_DECL && member.isConstructor) && !((member.kind == NK_FIELD_DECL || member.kind == NK_PROPERTY_DECL) && member.access == "class")) {
 					return member;
 				}
 				index = index + 1;
@@ -434,32 +435,6 @@ class StorageValidator {
 		return null;
 	}
 
-	public string inheritedPropertyName(string className, Analyzed analyzed, Map<string, bool> visited) {
-		if (className == "" || visited.has(className)) { return ""; }
-		Node? declaration = self.anyClassDeclaration(className, analyzed);
-		if (declaration == null) { return ""; }
-		visited.put(className, true);
-		int index = 0;
-		while (index < declaration.members().length) {
-			Node member = declaration.members().get(index);
-			if (member.kind == NK_PROPERTY_DECL) { return member.name; }
-			index = index + 1;
-		}
-		return self.inheritedPropertyName(DeclarationRegistry.parentName(declaration), analyzed, visited);
-	}
-
-	public void validateGenericPropertyInheritance(Node declaration) {
-		string parent = DeclarationRegistry.parentName(declaration);
-		if (parent == "") { return; }
-		bool crossesGenericBoundary = declaration.genericParams().length > 0 || self.state.analyzed.isGenericClass(parent);
-		if (!crossesGenericBoundary) { return; }
-		Map<string, bool> visited = {};
-		string property = self.inheritedPropertyName(parent, self.state.analyzed, visited);
-		if (property != "") {
-			TypeValidator.fail("Generic property inheritance is not supported: " + "class '" + declaration.name + "' inherits property '" + property + "'", declaration);
-		}
-	}
-
 	public void validateOwnClassStorage(Node declaration) {
 		Map<string, bool> storageNames = {};
 		storageNames.put("__arc", true);
@@ -468,15 +443,6 @@ class StorageValidator {
 		int index = 0;
 		while (index < declaration.members().length) {
 			Node member = declaration.members().get(index);
-			if (declaration.genericParams().length > 0 && member.kind == NK_FIELD_DECL && member.access == "class") {
-				TypeValidator.fail("Static field '" + declaration.name + "." + member.name + "' is not supported on a generic class", member);
-			}
-			if (declaration.genericParams().length > 0 && member.kind == NK_METHOD_DECL && member.access == "class") {
-				TypeValidator.fail("Static method '" + declaration.name + "." + member.name + "' has no specialization target and is " + "not supported on a generic class", member);
-			}
-			if (member.kind == NK_PROPERTY_DECL && member.access == "class") {
-				TypeValidator.fail("Static property '" + declaration.name + "." + member.name + "' is unsupported; use a static field " + "plus static methods", member);
-			}
 			string storage = DeclarationRegistry.instanceStorageName(member);
 			if (storage != "") {
 				if (storageNames.has(storage)) {
@@ -494,7 +460,7 @@ class StorageValidator {
 
 	public void validateInheritedMemberKind(Node declaration) {
 		string parent = DeclarationRegistry.parentName(declaration);
-		if (parent == "" || !self.state.analyzed.classTable.has(parent)) { return; }
+		if (parent == "" || !self.state.analyzed.isAnyClass(parent)) { return; }
 		int index = 0;
 		while (index < declaration.members().length) {
 			Node member = declaration.members().get(index);
@@ -511,7 +477,7 @@ class StorageValidator {
 
 	public void validateInheritedClassStorage(Node declaration) {
 		string parent = DeclarationRegistry.parentName(declaration);
-		if (parent == "" || !self.state.analyzed.classTable.has(parent)) { return; }
+		if (parent == "" || !self.state.analyzed.isAnyClass(parent)) { return; }
 		Map<string, bool> inheritedStorage = {};
 		self.collectClassStorage(parent, self.state.analyzed, inheritedStorage);
 		int index = 0;
@@ -527,7 +493,6 @@ class StorageValidator {
 
 	public void validateClassStorage(Node declaration) {
 		self.validateOwnClassStorage(declaration);
-		self.validateGenericPropertyInheritance(declaration);
 		self.validateInheritedMemberKind(declaration);
 		self.validateInheritedClassStorage(declaration);
 	}
@@ -679,6 +644,12 @@ class StorageValidator {
 			return null;
 		}
 		Node target = expression;
+		if (target.obj.kind == NK_GENERIC_TYPE_REF && target.obj.type != null && self.state.analyzed.isGenericClass(target.obj.type.base)) {
+			Node? staticMember = SemanticTypeSystem.genericMember(self.state.analyzed, target.obj.type.base, target.field);
+			if (staticMember != null && (staticMember.kind == NK_FIELD_DECL || staticMember.kind == NK_PROPERTY_DECL) && staticMember.access == "class") {
+				return staticMember;
+			}
+		}
 		if (target.obj.kind == NK_IDENTIFIER && !vars.has(target.obj.name)) {
 			Node? staticMember = null;
 			if (self.state.analyzed.isClass(target.obj.name)) {
@@ -750,8 +721,8 @@ class StorageValidator {
 		if (resolvedType.arraySize != null || target.kind != NK_FIELD_ACCESS_EXPR) {
 			return false;
 		}
-		Node? member = self.arrayTargetMember(target,  vars);
-		if (member == null || (member.access == "class" && member.kind == NK_PROPERTY_DECL)) {
+		Node? member = self.arrayTargetMember(target, vars);
+		if (member == null) {
 			return false;
 		}
 		Node? memberValueType = self.arrayFieldValueType(member);
@@ -1026,14 +997,22 @@ class StorageValidator {
 	}
 
 	public void validatePropertyMutation(Node target, bool requireGetter, bool allowGetterStorage, Map<string, Node> vars, Node site) {
-		if (target.kind != NK_FIELD_ACCESS_EXPR) { return; }
-		Node? receiver = self.types.inferType(target.obj,  vars);
-		if (receiver == null) { return; }
+		if (target.kind != NK_FIELD_ACCESS_EXPR || target.obj == null) { return; }
 		Node? member = null;
-		if (self.state.analyzed.isClass(receiver.base)) {
-			member = self.state.analyzed.classMember(receiver.base, target.field);
-		} else if (self.state.analyzed.isGenericClass(receiver.base)) {
-			member = SemanticTypeSystem.genericMember(self.state.analyzed, receiver.base, target.field);
+		if (target.obj.kind == NK_IDENTIFIER && !vars.has(target.obj.name) && self.state.analyzed.isClass(target.obj.name)) {
+			Node? sm = self.state.analyzed.classMember(target.obj.name, target.field);
+			if (sm != null && sm.kind == NK_PROPERTY_DECL && sm.access == "class") { member = sm; }
+		} else if (target.obj.kind == NK_GENERIC_TYPE_REF && target.obj.type != null && self.state.analyzed.isGenericClass(target.obj.type.base)) {
+			Node? sm = SemanticTypeSystem.genericMember(self.state.analyzed, target.obj.type.base, target.field);
+			if (sm != null && sm.kind == NK_PROPERTY_DECL && sm.access == "class") { member = sm; }
+		} else {
+			Node? receiver = self.types.inferType(target.obj, vars);
+			if (receiver == null) { return; }
+			if (self.state.analyzed.isClass(receiver.base)) {
+				member = self.state.analyzed.classMember(receiver.base, target.field);
+			} else if (self.state.analyzed.isGenericClass(receiver.base)) {
+				member = SemanticTypeSystem.genericMember(self.state.analyzed, receiver.base, target.field);
+			}
 		}
 		if (member == null || member.kind != NK_PROPERTY_DECL) { return; }
 		Node property = member;
@@ -1056,7 +1035,15 @@ class StorageValidator {
 	}
 
 	public bool isPropertyProjection(Node expression, Map<string, Node> vars) {
-		if (expression.kind != NK_FIELD_ACCESS_EXPR) { return false; }
+		if (expression.kind != NK_FIELD_ACCESS_EXPR || expression.obj == null) { return false; }
+		if (expression.obj.kind == NK_IDENTIFIER && !vars.has(expression.obj.name) && self.state.analyzed.isClass(expression.obj.name)) {
+			Node? sm = self.state.analyzed.classMember(expression.obj.name, expression.field);
+			return sm != null && sm.kind == NK_PROPERTY_DECL && sm.access == "class";
+		}
+		if (expression.obj.kind == NK_GENERIC_TYPE_REF && expression.obj.type != null && self.state.analyzed.isGenericClass(expression.obj.type.base)) {
+			Node? sm = SemanticTypeSystem.genericMember(self.state.analyzed, expression.obj.type.base, expression.field);
+			return sm != null && sm.kind == NK_PROPERTY_DECL && sm.access == "class";
+		}
 		Node? receiverType = self.types.inferType(expression.obj,  vars);
 		if (receiverType == null) { return false; }
 		Node? member = self.lvalueMember(receiverType, expression.field);
@@ -1064,9 +1051,17 @@ class StorageValidator {
 	}
 
 	public bool propertyDispatchProjection(Node expression, Map<string, Node> vars) {
-		if (expression.kind != NK_FIELD_ACCESS_EXPR) { return false; }
+		if (expression.kind != NK_FIELD_ACCESS_EXPR || expression.obj == null) { return false; }
 		if (expression.obj.kind == NK_SELF_EXPR || expression.obj.kind == NK_SUPER_EXPR) {
 			return false;
+		}
+		if (expression.obj.kind == NK_IDENTIFIER && !vars.has(expression.obj.name) && self.state.analyzed.isClass(expression.obj.name)) {
+			Node? sm = self.state.analyzed.classMember(expression.obj.name, expression.field);
+			return sm != null && sm.kind == NK_PROPERTY_DECL && sm.access == "class";
+		}
+		if (expression.obj.kind == NK_GENERIC_TYPE_REF && expression.obj.type != null && self.state.analyzed.isGenericClass(expression.obj.type.base)) {
+			Node? sm = SemanticTypeSystem.genericMember(self.state.analyzed, expression.obj.type.base, expression.field);
+			return sm != null && sm.kind == NK_PROPERTY_DECL && sm.access == "class";
 		}
 		Node? receiverType = self.types.inferType(expression.obj,  vars);
 		if (receiverType == null) { return false; }
@@ -1121,7 +1116,14 @@ class StorageValidator {
 	}
 
 	public bool staticFieldProjection(Node expression, Map<string, Node> vars) {
-		if (expression.kind != NK_FIELD_ACCESS_EXPR || expression.obj == null || expression.obj.kind != NK_IDENTIFIER || vars.has(expression.obj.name)) {
+		if (expression.kind != NK_FIELD_ACCESS_EXPR || expression.obj == null) {
+			return false;
+		}
+		if (expression.obj.kind == NK_GENERIC_TYPE_REF && expression.obj.type != null && self.state.analyzed.isGenericClass(expression.obj.type.base)) {
+			Node? member = SemanticTypeSystem.genericMember(self.state.analyzed, expression.obj.type.base, expression.field);
+			return member != null && member.kind == NK_FIELD_DECL && member.access == "class";
+		}
+		if (expression.obj.kind != NK_IDENTIFIER || vars.has(expression.obj.name)) {
 			return false;
 		}
 		Node? member = null;
@@ -1198,9 +1200,10 @@ class StorageValidator {
 
 	class bool validIndexedSetter(Node? method) { return method != null && method.access != "class" && method.genericParams().length == 0 && method.params().length == 2 && !method.params().get(0).keep_ && TypeValidator.scalarVoid(method.returnType); }
 
-	class Node resolvedIndexedType(Node declared, Node objectType, Analyzed analyzed) {
-		if (analyzed.isGenericClass(objectType.base) && objectType.genericArgs().length > 0) {
-			return SemanticTypeSystem.resolveGenericType(declared, SemanticTypeSystem.genericTypeMap(analyzed, objectType), analyzed);
+	class Node resolvedIndexedType(Node declared, Node objectType, string methodName, Analyzed analyzed) {
+		Map<string, Node> subs = SemanticTypeSystem.methodTypeMap(analyzed, objectType, methodName);
+		if (subs.length > 0) {
+			return SemanticTypeSystem.resolveGenericType(declared, subs, analyzed);
 		}
 		return declared;
 	}
@@ -1238,21 +1241,24 @@ class StorageValidator {
 		}
 		Node? getter = self.indexedMethodInState(objectType, "get");
 		Node? result = null;
+		string methodName = "";
 		if (getter != null && StorageValidator.validIndexedGetter(getter)) {
 			result = getter.returnType;
+			methodName = "get";
 		} else {
 			Node? setter = self.indexedMethodInState(objectType, "set");
 			if (setter != null && StorageValidator.validIndexedSetter(setter)) {
 				result = setter.params().get(1).type;
+				methodName = "set";
 			}
 		}
 		if (result == null) { return null; }
-		return StorageValidator.resolvedIndexedType(result, objectType, self.state.analyzed);
+		return StorageValidator.resolvedIndexedType(result, objectType, methodName, self.state.analyzed);
 	}
 
 	public Node? indexParameterType(Node objectType, Node method, Analyzed analyzed) {
 		if (method.params().length == 0) { return null; }
-		return StorageValidator.resolvedIndexedType(method.params().get(0).type, objectType, analyzed);
+		return StorageValidator.resolvedIndexedType(method.params().get(0).type, objectType, method.name, analyzed);
 	}
 
 	public Node? indexedSetterValueType(Node? target, Map<string, Node> vars) {
@@ -1263,7 +1269,7 @@ class StorageValidator {
 		}
 		Node? setter = self.indexedMethodInState(receiver, "set");
 		if (setter == null || !StorageValidator.validIndexedSetter(setter)) { return null; }
-		return StorageValidator.resolvedIndexedType(setter.params().get(1).type, receiver, self.state.analyzed);
+		return StorageValidator.resolvedIndexedType(setter.params().get(1).type, receiver, "set", self.state.analyzed);
 	}
 
 	public void validateIndex(Node expression, Map<string, Node> vars, bool requireGetter) {
@@ -1334,19 +1340,19 @@ class StorageValidator {
 			self.validateMethodAccess(receiver.base, concreteGetter, site);
 			requiredGetter = concreteGetter;
 		}
-		Node expectedIndex = StorageValidator.resolvedIndexedType(concreteSetter.params().get(0).type, receiver, self.state.analyzed);
+		Node expectedIndex = StorageValidator.resolvedIndexedType(concreteSetter.params().get(0).type, receiver, "set", self.state.analyzed);
 		Node? actualIndex = self.types.inferType(target.index,  vars);
 		if (actualIndex != null && !self.types.assignmentCompatible(expectedIndex, actualIndex)) {
 			TypeValidator.fail("Indexed setter expects index type '" + self.types.formatType(expectedIndex) + "' but got '" + self.types.formatType(actualIndex) + "'", target.index);
 		}
 		if (requiredGetter != null) {
-			Node getterIndex = StorageValidator.resolvedIndexedType(requiredGetter.params().get(0).type, receiver, self.state.analyzed);
+			Node getterIndex = StorageValidator.resolvedIndexedType(requiredGetter.params().get(0).type, receiver, "get", self.state.analyzed);
 			if (actualIndex != null && !self.types.assignmentCompatible(getterIndex, actualIndex)) {
 				TypeValidator.fail("Indexed getter expects index type '" + self.types.formatType(getterIndex) + "' but got '" + self.types.formatType(actualIndex) + "'", target.index);
 			}
 		}
 
-		Node expectedValue = StorageValidator.resolvedIndexedType(concreteSetter.params().get(1).type, receiver, self.state.analyzed);
+		Node expectedValue = StorageValidator.resolvedIndexedType(concreteSetter.params().get(1).type, receiver, "set", self.state.analyzed);
 		Node? actualValue = self.indexResultTypeInState(receiver);
 		if (site.kind == NK_ASSIGN_EXPR && site.op == "=") {
 			actualValue = self.types.inferType(site.valueNode,  vars);

@@ -53,6 +53,7 @@ from src.compiler.python.syntax.ast.generated import (
     FStringExpr,
     FStringLiteral,
     FunctionDecl,
+    GenericTypeRef,
     Identifier,
     IndexExpr,
     IntLiteral,
@@ -64,6 +65,7 @@ from src.compiler.python.syntax.ast.generated import (
     NullLiteral,
     RichEnumVariant,
     SpawnExpr,
+    SuperExpr,
     TernaryExpr,
     TupleLiteral,
     TypeExpr,
@@ -1900,6 +1902,14 @@ class CallableProvenance:
 
     def _source_static_method(self, expression: FieldAccessExpr):
         receiver = expression.obj
+        if isinstance(receiver, GenericTypeRef):
+            class_info = self._analyzed.class_table.get(receiver.type.base)
+            if class_info is None:
+                return None
+            declaration = class_info.methods.get(expression.field)
+            if declaration is None or declaration.access != "class":
+                return None
+            return declaration
         if not isinstance(receiver, Identifier) or self.is_local(receiver.name):
             return None
         class_info = self._analyzed.class_table.get(receiver.name)
@@ -2187,6 +2197,22 @@ class CallLowerer:
                 elif declaration is None and node.callee.name == "print":
                     dispatch = CallDispatch.BUILTIN_PRINT
                     callee = None
+        elif isinstance(node.callee, SuperExpr):
+            current_class = self._session.current_class
+            parent_name = current_class.parent if current_class is not None else None
+            parent_info = self._analyzed.class_table.get(parent_name) if parent_name else None
+            if parent_info is None:
+                raise CodegenError("super(...) constructor call has no resolved parent class")
+            parent_type = self._types.resolve_active_type(self._session.type_of(node.callee))
+            if parent_type is not None and parent_info.generic_params and parent_type.generic_args:
+                parent_symbol = self._type_identity.specialization_symbol(parent_info.name, parent_type.generic_args)
+            else:
+                parent_symbol = parent_info.name
+            callee = f"{parent_symbol}_init"
+            declaration = parent_info.constructor
+            receiver = node.callee
+            receiver_type = parent_type
+            dispatch = CallDispatch.DIRECT
         elif isinstance(node.callee, FieldAccessExpr):
             receiver_type = self._resolved_receiver_type(node.callee.obj)
             member_name = node.callee.field
@@ -2511,6 +2537,28 @@ class CallLowerer:
             if class_info is not None and result_type is not None:
                 substitutions.update(zip(class_info.generic_params, result_type.generic_args))
             return substitutions
+        if isinstance(callee, SuperExpr):
+            parent_type = self._types.resolve_active_type(self._session.type_of(callee))
+            if parent_type is not None:
+                parent_info = self._analyzed.class_table.get(parent_type.base)
+                if parent_info is not None and parent_info.generic_params and parent_type.generic_args:
+                    substitutions.update(zip(parent_info.generic_params, parent_type.generic_args))
+            return substitutions
+        if isinstance(callee, FieldAccessExpr) and isinstance(callee.obj, GenericTypeRef):
+            owner_type = self._types.resolve_active_type(callee.obj.type)
+            class_info = self._analyzed.class_table.get(owner_type.base) if owner_type is not None else None
+            if class_info is not None:
+                if class_info.generic_params and owner_type.generic_args:
+                    substitutions.update(zip(class_info.generic_params, owner_type.generic_args))
+                method = class_info.methods.get(callee.field)
+                if method is not None and method.generic_params:
+                    substitutions.update(
+                        zip(
+                            method.generic_params,
+                            self._analyzed.generic_method_call_args.get(self._session.source_node_id(node), ()),
+                        )
+                    )
+            return substitutions
         if (
             isinstance(callee, FieldAccessExpr)
             and isinstance(callee.obj, Identifier)
@@ -2532,8 +2580,15 @@ class CallLowerer:
         class_info = self._analyzed.class_table.get(receiver_type.base)
         if class_info is None:
             return substitutions
-        substitutions.update(zip(class_info.generic_params, receiver_type.generic_args))
-        method = class_info.methods.get(callee.field)
+        definition_owner = class_info.method_owners.get(callee.field, class_info.name)
+        definition_cls = self._analyzed.class_table.get(definition_owner) or class_info
+        method = definition_cls.methods.get(callee.field) or class_info.methods.get(callee.field)
+        class_args = tuple(receiver_type.generic_args) if class_info.generic_params else ()
+        substitutions.update(
+            self._type_identity.ancestor_substitution(
+                class_info.name, class_args, definition_owner, self._analyzed.class_table
+            )
+        )
         method_args = self._analyzed.generic_method_call_args.get(self._session.source_node_id(node), ())
         if method is not None:
             substitutions.update(zip(method.generic_params, method_args))
@@ -2593,12 +2648,46 @@ class CallLowerer:
     ):
         """Resolve a declared class method to its concrete free-function symbol."""
         callee = node.callee
-        if self._types.callable_signature(self._session.type_of(callee)) is not None:
-            return None
         receiver = callee.obj
+        if isinstance(receiver, GenericTypeRef):
+            owner_type = self._types.resolve_active_type(receiver.type)
+            class_info = self._analyzed.class_table.get(owner_type.base) if owner_type is not None else None
+            if (
+                class_info is not None
+                and callee.field not in class_info.static_fields
+                and callee.field not in class_info.static_properties
+            ):
+                method = class_info.methods.get(callee.field)
+                if method is None:
+                    return None
+                class_args = tuple(owner_type.generic_args) if class_info.generic_params else ()
+                prefix = (
+                    self._type_identity.specialization_symbol(owner_type.base, class_args)
+                    if class_args
+                    else owner_type.base
+                )
+                method_args = (
+                    self._analyzed.generic_method_call_args.get(self._session.source_node_id(node))
+                    if method.generic_params
+                    else None
+                )
+                if method_args is not None:
+                    symbol = self._type_identity.method_instance_symbol(
+                        owner_type.base,
+                        class_args,
+                        method.name,
+                        tuple(self._types.resolve_active_type(argument) or argument for argument in method_args),
+                    )
+                    return (symbol, method, None)
+                return (self._method_symbol(owner_type.base, callee.field, prefix), method, None)
+            return None
         if isinstance(receiver, Identifier) and not self._session.local_is_declared(receiver.name):
             class_info = self._analyzed.class_table.get(receiver.name)
-            if class_info is not None:
+            if (
+                class_info is not None
+                and callee.field not in class_info.static_fields
+                and callee.field not in class_info.static_properties
+            ):
                 method = class_info.methods.get(callee.field)
                 if method is None:
                     return None
@@ -2616,6 +2705,8 @@ class CallLowerer:
                     )
                     return (symbol, method, None)
                 return (self._method_symbol(receiver.name, callee.field, receiver.name), method, None)
+        if self._types.callable_signature(self._session.type_of(callee)) is not None:
+            return None
         if receiver_type is None:
             receiver_type = self._resolved_receiver_type(receiver)
         class_info = self._analyzed.class_table.get(receiver_type.base) if receiver_type is not None else None
@@ -2633,24 +2724,27 @@ class CallLowerer:
         method = class_info.methods.get(callee.field) if class_info is not None else None
         if method is None:
             return None
+        definition_owner = class_info.method_owners.get(callee.field, class_info.name)
+        definition_cls = self._analyzed.class_table.get(definition_owner) or class_info
+        def_method = definition_cls.methods.get(callee.field) or method
         prefix = receiver_type.base
         if receiver_type.generic_args and class_info.generic_params:
             prefix = self._type_identity.specialization_symbol(receiver_type.base, receiver_type.generic_args)
-        if method.generic_params:
+        if def_method.generic_params:
             method_args = self._analyzed.generic_method_call_args.get(self._session.source_node_id(node))
             if method_args is not None:
                 method_args = tuple(self._types.resolve_active_type(argument) or argument for argument in method_args)
                 prefix = self._type_identity.method_instance_symbol(
                     receiver_type.base,
                     tuple(receiver_type.generic_args if class_info.generic_params else ()),
-                    method.name,
+                    def_method.name,
                     method_args,
                 )
-                return (prefix, method, receiver if method.access != "class" else None)
+                return (prefix, def_method, receiver if def_method.access != "class" else None)
         return (
-            self._method_symbol(receiver_type.base, method.name, prefix),
-            method,
-            receiver if method.access != "class" else None,
+            self._method_symbol(receiver_type.base, def_method.name, prefix),
+            def_method,
+            receiver if def_method.access != "class" else None,
         )
 
     def _resolved_receiver_type(self, receiver) -> TypeExpr | None:
@@ -3189,6 +3283,10 @@ class CallLowerer:
                     c_name=provenance.source_function_c_name(declaration.name),
                     substitutions=substitutions,
                 )
+        if isinstance(callee, SuperExpr):
+            parent_type = self._types.resolve_active_type(self._session.type_of(callee))
+            if parent_type is not None and parent_type.base in self._analyzed.class_table:
+                return self._constructor_target(parent_type.base, substitutions)
         if isinstance(callee, FieldAccessExpr):
             variant = self.rich_enum_variant_target(call)
             if variant is not None:
@@ -3213,7 +3311,18 @@ class CallLowerer:
             if method is not None:
                 owner_name = class_info.method_owners.get(callee.field, class_info.name)
                 owner = self._analyzed.class_table[owner_name]
-                class_args = [substitutions[name] for name in owner.generic_params if name in substitutions]
+                if owner_name != class_info.name and owner.generic_params:
+                    receiver_args = [substitutions[name] for name in class_info.generic_params if name in substitutions]
+                    owner_subs = self._type_identity.ancestor_substitution(
+                        class_info.name, receiver_args, owner_name, self._analyzed.class_table
+                    )
+                    class_args = [owner_subs[name] for name in owner.generic_params if name in owner_subs]
+                    substitutions = {
+                        **owner_subs,
+                        **{k: v for k, v in substitutions.items() if k in method.generic_params},
+                    }
+                else:
+                    class_args = [substitutions[name] for name in owner.generic_params if name in substitutions]
                 class_prefix = (
                     self._type_identity.specialization_symbol(owner_name, class_args) if class_args else owner_name
                 )
@@ -3250,6 +3359,8 @@ class CallLowerer:
 
     def _receiver_class(self, callee):
         receiver = callee.obj
+        if isinstance(receiver, GenericTypeRef):
+            return self._analyzed.class_table.get(receiver.type.base)
         if isinstance(receiver, Identifier) and (not self._session.local_is_declared(receiver.name)):
             direct = self._analyzed.class_table.get(receiver.name)
             if direct is not None:

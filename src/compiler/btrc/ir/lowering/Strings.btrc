@@ -254,7 +254,7 @@ class StringLowerer {
 		if (!self.requiresTargetStringConversion(target, source)) {
 			IRNode value = self.upcastClassPointer(target, source, lowered);
 			Node? effective = source;
-			if (target != null && source != null && (self.analyzed.isClass(target.base) || self.analyzed.isInterface(target.base)) && target.genericArgs().length == 0 && source.base != target.base && self.analyzed.isSubclass(source.base, target.base)) {
+			if (self.needsClassUpcast(target, source)) {
 				effective = target;
 			}
 			if (effective == null) { effective = target; }
@@ -307,11 +307,20 @@ class StringLowerer {
 		return call;
 	}
 
-	public IRNode upcastClassPointer(Node? targetType, Node? sourceType, IRNode value) {
-		if (targetType == null || sourceType == null) { return value; }
-		if ((!self.analyzed.isClass(targetType.base) && !self.analyzed.isInterface(targetType.base)) || targetType.genericArgs().length > 0 || sourceType.base == targetType.base || !self.analyzed.isSubclass(sourceType.base, targetType.base)) {
-			return value;
+	private bool needsClassUpcast(Node? targetType, Node? sourceType) {
+		if (targetType == null || sourceType == null) { return false; }
+		if (!self.analyzed.isClass(targetType.base) && !self.analyzed.isGenericClass(targetType.base) && !self.analyzed.isInterface(targetType.base)) {
+			return false;
 		}
+		if (sourceType.base == targetType.base) { return false; }
+		if (targetType.genericArgs().length > 0) {
+			return self.operators.specializationIsSubtype(sourceType, targetType);
+		}
+		return self.analyzed.isSubclass(sourceType.base, targetType.base);
+	}
+
+	public IRNode upcastClassPointer(Node? targetType, Node? sourceType, IRNode value) {
+		if (!self.needsClassUpcast(targetType, sourceType) || targetType == null) { return value; }
 		return IRNode.cast(self.cTypes.lower(targetType), value);
 	}
 

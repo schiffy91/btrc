@@ -335,6 +335,14 @@ class CallableValueSemantics {
 	private Node? methodDeclaration(Node expression, CallableBoundaryContext context) {
 		if (expression.obj == null) { return null; }
 		Node receiver = expression.obj;
+		if (receiver.kind == NK_GENERIC_TYPE_REF && receiver.type != null) {
+			if (self.analysis.isGenericClass(receiver.type.base)) {
+				return self.analysis.genericClassMethod(receiver.type.base, expression.field);
+			}
+			if (self.analysis.isClass(receiver.type.base)) {
+				return self.analysis.classMethod(receiver.type.base, expression.field);
+			}
+		}
 		if (receiver.kind == NK_IDENTIFIER && !context.hasVariable(receiver.name)) {
 			if (self.analysis.isClass(receiver.name)) {
 				return self.analysis.classMethod(receiver.name, expression.field);
@@ -741,6 +749,7 @@ class CallableLambdaPlan {
 	public string functionName;
 	public string environmentName;
 	public Vector<string> captures;
+	public Map<string, int> captureAbis;
 	public Map<string, Node> bodyVariableTypes;
 	public Node? returnType;
 	public string returnCType;
@@ -752,6 +761,10 @@ class CallableLambdaPlan {
 	public Map<string, IRNode> capturedArrayLengths;
 	public bool hasEnvironment;
 	public bool materialized;
+	public bool genericBody;
+	public Map<string, Node> typeMap;
+	public string currentClass;
+	public string instanceContext;
 
 	public CallableLambdaPlan(Node source, int identity, string functionName, string environmentName) {
 		self.source = source;
@@ -759,6 +772,7 @@ class CallableLambdaPlan {
 		self.functionName = functionName;
 		self.environmentName = environmentName;
 		self.captures = [];
+		self.captureAbis = {};
 		self.bodyVariableTypes = {};
 		self.returnType = null;
 		self.returnCType = "void";
@@ -770,6 +784,10 @@ class CallableLambdaPlan {
 		self.capturedArrayLengths = {};
 		self.hasEnvironment = false;
 		self.materialized = false;
+		self.genericBody = false;
+		self.typeMap = {};
+		self.currentClass = "";
+		self.instanceContext = "";
 	}
 }
 
@@ -806,6 +824,7 @@ class CallableSpawnPlan {
 	public string wrapperName;
 	public string environmentName;
 	public Vector<string> captures;
+	public Map<string, int> captureAbis;
 	public Map<string, Node> bodyVariableTypes;
 	public Node? returnType;
 	public string returnCType;
@@ -815,6 +834,10 @@ class CallableSpawnPlan {
 	public Vector<IRNode> bodyPrefix;
 	public bool hasEnvironment;
 	public bool materialized;
+	public bool genericBody;
+	public Map<string, Node> typeMap;
+	public string currentClass;
+	public string instanceContext;
 
 	public CallableSpawnPlan(Node source, Node lambda, int identity, string wrapperName, string environmentName) {
 		self.source = source;
@@ -823,6 +846,7 @@ class CallableSpawnPlan {
 		self.wrapperName = wrapperName;
 		self.environmentName = environmentName;
 		self.captures = [];
+		self.captureAbis = {};
 		self.bodyVariableTypes = {};
 		self.returnType = null;
 		self.returnCType = "void";
@@ -832,6 +856,10 @@ class CallableSpawnPlan {
 		self.bodyPrefix = [];
 		self.hasEnvironment = false;
 		self.materialized = false;
+		self.genericBody = false;
+		self.typeMap = {};
+		self.currentClass = "";
+		self.instanceContext = "";
 	}
 }
 
@@ -899,7 +927,15 @@ class CallableValueLowerer {
 		string environmentName = functionName + "_env";
 		self.context.localDefinitions.put(functionName, true);
 		CallableLambdaPlan plan = CallableLambdaPlan(lambda, identity, functionName, environmentName);
+		plan.genericBody = self.context.genericBody;
+		plan.typeMap = self.copyVariableTypes(self.context.activeTypeMap);
+		plan.currentClass = self.context.currentClass;
+		plan.instanceContext = self.analyzed.activeInstance;
 		plan.captures = self.values.captureNames(lambda, boundary);
+		for capture in plan.captures {
+			int abi = boundary.abiFor(capture);
+			if (abi != 0) { plan.captureAbis.put(capture, abi); }
+		}
 		plan.hasEnvironment = plan.captures.length > 0;
 		self.boundaries.rejectCapturedEnvironments(plan.captures, lambda, boundary);
 		plan.bodyVariableTypes = self.copyVariableTypes(variableTypes);
@@ -910,8 +946,9 @@ class CallableValueLowerer {
 			plan.returnType = signature.genericArgs().get(0);
 		}
 		if (plan.returnType != null) {
-			Node concreteReturn = plan.returnType;
-			plan.returnCType = self.concreteCType(concreteReturn);
+			Node concreteReturn = self.concreteType(plan.returnType);
+			plan.returnType = concreteReturn;
+			plan.returnCType = self.cTypes.lower(concreteReturn);
 		}
 
 		plan.liftedFunction.name = functionName;
@@ -920,7 +957,8 @@ class CallableValueLowerer {
 		int parameterIndex = 0;
 		while (parameterIndex < lambda.params().length) {
 			Node parameter = lambda.params().get(parameterIndex);
-			plan.liftedFunction.params.push(self.cTypes.lowerParameter(parameter));
+			Node? resolvedParam = parameter.type != null ? self.concreteType(parameter.type) : null;
+			plan.liftedFunction.params.push(self.cTypes.lowerResolvedParameter(parameter, resolvedParam, self.cTypes.lowerParameterType(resolvedParam)));
 			if (parameter.type != null) {
 				plan.bodyVariableTypes.put(parameter.name, parameter.type);
 			}
@@ -1029,8 +1067,16 @@ class CallableValueLowerer {
 		int identity = self.nextSyntheticIdentity();
 		string suffix = Strings.fromInt(identity);
 		CallableSpawnPlan plan = CallableSpawnPlan(sourceSpawn, lambda, identity, "__btrc_spawn_wrapper_" + suffix, "__btrc_spawn_env_" + suffix);
+		plan.genericBody = self.context.genericBody;
+		plan.typeMap = self.copyVariableTypes(self.context.activeTypeMap);
+		plan.currentClass = self.context.currentClass;
+		plan.instanceContext = self.analyzed.activeInstance;
 		self.context.localDefinitions.put(plan.wrapperName, true);
 		plan.captures = self.values.captureNames(lambda, boundary);
+		for capture in plan.captures {
+			int abi = boundary.abiFor(capture);
+			if (abi != 0) { plan.captureAbis.put(capture, abi); }
+		}
 		plan.hasEnvironment = plan.captures.length > 0;
 		self.boundaries.rejectCapturedEnvironments(plan.captures, lambda, boundary);
 		plan.bodyVariableTypes = self.copyVariableTypes(variableTypes);
@@ -1048,7 +1094,9 @@ class CallableValueLowerer {
 			plan.returnType = signature.genericArgs().get(0);
 		}
 		if (plan.returnType != null) {
-			plan.returnCType = self.concreteCType(plan.returnType);
+			Node concreteReturn = self.concreteType(plan.returnType);
+			plan.returnType = concreteReturn;
+			plan.returnCType = self.cTypes.lower(concreteReturn);
 		}
 
 		plan.wrapper.name = plan.wrapperName;
@@ -1115,8 +1163,8 @@ class CallableValueLowerer {
 				string capture = plan.captures.get(captureIndex);
 				IRNode target = IRNode.fieldAccess(IRNode.variable(environmentStorage), self.hostedAbi.lexicalBindingCName(capture, false), true);
 				sequence.push(IRNode.binary(target, "=", IRNode.variable(self.context.sourceCName(capture))));
-				Node captureType = variableTypes.get(capture);
-				if (self.managedValues.isManaged(self.concreteType(captureType))) {
+				Node captureType = self.concreteType(variableTypes.get(capture));
+				if (self.managedValues.isManaged(captureType)) {
 					sequence.push(self.managedLifetime.retainValue(IRNode.variable(self.context.sourceCName(capture)), captureType));
 				}
 				captureIndex = captureIndex + 1;

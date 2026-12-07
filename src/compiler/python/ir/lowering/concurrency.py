@@ -74,6 +74,9 @@ class ThreadSpawnPlan:
     return_c_type: str
     return_type: TypeExpr | None
     capture_abis: tuple[tuple[Capture, CallableReturnABI], ...]
+    specialization: object | None = None
+    current_class: object | None = None
+    current_class_name: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -328,7 +331,7 @@ class ConcurrencyLowerer:
 
     def managed_capture_type(self, capture):
         """Return a direct managed capture type, excluding arrays/raw pointers."""
-        capture_type = capture.type
+        capture_type = self._types.resolve_active_type(capture.type)
         if capture_type is None or capture_type.is_array:
             return None
         return capture_type if self._values.is_managed(capture_type) else None
@@ -547,10 +550,10 @@ class ConcurrencyLowerer:
         if not isinstance(fn, LambdaExpr):
             if lowered_function is None:
                 raise CodegenError("spawn function operand was not materialized")
-            spawn_type = self._session.type_of(node)
+            spawn_type = self._types.resolve_active_type(self._session.type_of(node))
             result_type = spawn_type.generic_args[0] if spawn_type and spawn_type.generic_args else None
             return self._spawn_call(lowered_function, result_type)
-        return_type = self.resolved_lambda_return_type(fn)
+        return_type = self._types.resolve_active_type(self.resolved_lambda_return_type(fn))
         ret_c_type = self._types.render(return_type) if return_type else "void"
         spawn_id = self._session.fresh_lambda_id()
         wrapper_name = f"__btrc_spawn_wrapper_{spawn_id}"
@@ -584,6 +587,9 @@ class ConcurrencyLowerer:
                 return_c_type=ret_c_type,
                 return_type=return_type,
                 capture_abis=tuple((capture, provenance.return_abi_for_name(capture.name)) for capture in fn.captures),
+                specialization=self._session.active_specialization,
+                current_class=self._session.current_class,
+                current_class_name=self._session.current_class_name,
             )
         )
         if has_captures:

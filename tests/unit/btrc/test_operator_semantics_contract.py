@@ -35,15 +35,11 @@ INVALID_OPERATORS = (
     ),
     (
         "TypedOperatorInvalidGenericInheritance.btrc",
-        "Generic class inheritance is not supported",
+        "Operator '==' is not defined",
     ),
     (
         "TypedOperatorInvalidCharPointerPointer.btrc",
         "Operator '==' is not defined",
-    ),
-    (
-        "TypedOperatorMatchingGenericInheritance.btrc",
-        "Generic class inheritance is not supported",
     ),
 )
 
@@ -137,6 +133,7 @@ def test_invalid_typed_operators_fail_closed(
         "TypedOperatorDeadInvalidGeneric.btrc",
         "TypedOperatorCStringPointer.btrc",
         "TypedOperatorFnptrEquality.btrc",
+        "TypedOperatorMatchingGenericInheritance.btrc",
     ),
 )
 def test_valid_generic_operator_specializations_compile_strictly(

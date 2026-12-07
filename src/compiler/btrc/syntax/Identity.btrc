@@ -26,6 +26,7 @@ class AstStructure {
 		if (node.spec != null) { out.push(node.spec); }
 		for child in node.genericValueParams { out.push(child); }
 		if (node.membersStorage != null) { for child in node.membersStorage { out.push(child); } }
+		if (node.parentGenericArgsStorage != null) { for child in node.parentGenericArgsStorage { out.push(child); } }
 		if (node.methodsStorage != null) { for child in node.methodsStorage { out.push(child); } }
 		if (node.returnType != null) { out.push(node.returnType); }
 		if (node.paramsStorage != null) { for child in node.paramsStorage { out.push(child); } }
@@ -216,6 +217,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "members=" + self.canonNodeList(node.members(), d + 1);
 			self.leaveMembers(node.genericParams().length > 0);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "parent=" + self.canonOptStr(node.parent);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "parent_generic_args=" + self.canonNodeList(node.parentGenericArgs(), d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "interfaces=" + self.canonStrList(node.interfaces(), d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_abstract=" + self.canonBool(node.isAbstract);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "must_close=" + self.canonBool(node.mustClose);
@@ -831,6 +833,12 @@ class AstCanonicalRenderer {
 			string out = "(CompoundLiteral";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "target_type=" + self.canonNode(node.targetType, d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "initializer=" + self.canonNode(node.initializer, d + 1);
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
+			return out + ")";
+		} else if (node.kind == NK_GENERIC_TYPE_REF) {
+			string out = "(GenericTypeRef";
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "type=" + self.canonNode(node.type, d + 1);
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
 			return out + ")";

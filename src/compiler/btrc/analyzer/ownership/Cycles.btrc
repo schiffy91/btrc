@@ -53,6 +53,31 @@ class CycleSemantics {
 		return self.values.isArc(canonical);
 	}
 
+	private bool specializationMatchesAncestor(string subClass, Vector<Node> subArgs, Node target) {
+		string current = subClass;
+		Vector<Node> currentArgs = subArgs;
+		Map<string, bool> seen = {};
+		while (current != "" && !seen.has(current)) {
+			seen.put(current, true);
+			if (current == target.base) {
+				if (currentArgs.length != target.genericArgs().length) { return false; }
+				int i = 0;
+				while (i < currentArgs.length) {
+					if (TypeIdentity.shapeKey(currentArgs.get(i)) != TypeIdentity.shapeKey(target.genericArgs().get(i))) { return false; }
+					i = i + 1;
+				}
+				return true;
+			}
+			Node? decl = self.analyzed.classDecl(current);
+			if (decl == null) { return false; }
+			string nextParent = DeclarationRegistry.parentName(decl);
+			if (nextParent == "") { return false; }
+			currentArgs = SemanticTypeSystem.parentArgumentsOf(self.analyzed, current, currentArgs);
+			current = nextParent;
+		}
+		return false;
+	}
+
 	private void appendRuntimeTypes(Node typeExpr, Vector<Node> output) {
 		Node? canonical = self.canonical(typeExpr);
 		if (canonical == null) { return; }
@@ -66,14 +91,25 @@ class CycleSemantics {
 			for runtimeClass in self.analyzed.subclassesOf(resolved.base) {
 				output.push(SemanticTypeSystem.primitive(runtimeClass));
 			}
-			if (self.analyzed.isInterface(resolved.base)) {
-				for instance in self.analyzed.genericInstances {
-					if (self.analyzed.isSubclass(instance.base, resolved.base)) { output.push(self.rootType(instance)); }
-				}
+			for instance in self.analyzed.genericInstances {
+				if (self.analyzed.isSubclass(instance.base, resolved.base)) { output.push(self.rootType(instance)); }
 			}
 			return;
 		}
 		output.push(resolved);
+		if (resolved.genericArgs().length > 0 && self.analyzed.isGenericClass(resolved.base)) {
+			Vector<Node> emptyArgs = [];
+			for runtimeClass in self.analyzed.subclassesOf(resolved.base) {
+				if (self.specializationMatchesAncestor(runtimeClass, emptyArgs, resolved)) {
+					output.push(SemanticTypeSystem.primitive(runtimeClass));
+				}
+			}
+			for instance in self.analyzed.genericInstances {
+				if (instance.base != resolved.base && self.analyzed.isSubclass(instance.base, resolved.base) && self.specializationMatchesAncestor(instance.base, instance.args, resolved)) {
+					output.push(self.rootType(instance));
+				}
+			}
+		}
 	}
 
 	private void appendFieldRuntimeTypes(Node? typeExpr, Vector<Node> output) {
@@ -113,21 +149,38 @@ class CycleSemantics {
 		return self.isGraphManaged(resolved);
 	}
 
-	public void collectClassFields(string className, Vector<Node> output) {
-		if (!self.analyzed.isClass(className)) { return; }
-		Node declaration = self.analyzed.classTable.get(className);
+	private void collectResolvedClassFieldsSeen(string className, Vector<Node> classArgs, Vector<Node> outMembers, Vector<Node> outTypes, Map<string, bool> visited) {
+		Node? declaration = self.analyzed.classDecl(className);
+		if (declaration == null || visited.has(className)) { return; }
+		visited.put(className, true);
 		string parent = DeclarationRegistry.parentName(declaration);
-		if (parent != "" && self.analyzed.isClass(parent)) {
-			self.collectClassFields(parent, output);
+		if (parent != "" && self.analyzed.isAnyClass(parent)) {
+			Vector<Node> parentArgs = SemanticTypeSystem.parentArgumentsOf(self.analyzed, className, classArgs);
+			self.collectResolvedClassFieldsSeen(parent, parentArgs, outMembers, outTypes, visited);
 		}
-		int index = 0;
-		while (index < declaration.members().length) {
-			Node member = declaration.members().get(index);
+		Map<string, Node> subs = {};
+		int p = 0;
+		while (p < declaration.genericParams().length && p < classArgs.length) {
+			subs.put(declaration.genericParams().get(p), classArgs.get(p));
+			p = p + 1;
+		}
+		for member in declaration.members() {
 			if (DeclarationRegistry.instanceStorageName(member) != "") {
-				output.push(member);
+				Node resolved = subs.length > 0 ? SemanticTypeSystem.resolveGenericType(member.type, subs, self.analyzed) : member.type;
+				outMembers.push(member);
+				outTypes.push(resolved);
 			}
-			index = index + 1;
 		}
+	}
+
+	public void collectResolvedClassFields(string className, Vector<Node> classArgs, Vector<Node> outMembers, Vector<Node> outTypes) {
+		Map<string, bool> visited = {};
+		self.collectResolvedClassFieldsSeen(className, classArgs, outMembers, outTypes, visited);
+	}
+
+	private void collectResolvedFieldTypes(string className, Vector<Node> classArgs, Vector<Node> output, Map<string, bool> visited) {
+		Vector<Node> members = [];
+		self.collectResolvedClassFieldsSeen(className, classArgs, members, output, visited);
 	}
 
 	private void appendCollectionStorageRefs(Node typeExpr, Vector<Node> output) {
@@ -168,32 +221,18 @@ class CycleSemantics {
 			return;
 		}
 		if (resolvedType.genericArgs().length > 0 && self.analyzed.isGenericClass(resolvedType.base)) {
-			Node declaration = self.analyzed.genericClassTable.get(resolvedType.base);
-			Map<string, Node> substitutions = {};
-			int parameter = 0;
-			while (parameter < declaration.genericParams().length && parameter < resolvedType.genericArgs().length) {
-				substitutions.put(declaration.genericParams().get(parameter), resolvedType.genericArgs().get(parameter));
-				parameter = parameter + 1;
-			}
-			int memberIndex = 0;
-			while (memberIndex < declaration.members().length) {
-				Node member = declaration.members().get(memberIndex);
-				if (DeclarationRegistry.instanceStorageName(member) != "") {
-					Node resolved = SemanticTypeSystem.resolveGenericType(member.type, substitutions, self.analyzed);
-					self.appendFieldRuntimeTypes(resolved, output);
-				}
-				memberIndex = memberIndex + 1;
-			}
+			Vector<Node> fieldTypes = [];
+			Map<string, bool> visited = {};
+			self.collectResolvedFieldTypes(resolvedType.base, resolvedType.genericArgs(), fieldTypes, visited);
+			for fieldType in fieldTypes { self.appendFieldRuntimeTypes(fieldType, output); }
 			return;
 		}
 		if (self.analyzed.isClass(resolvedType.base)) {
-			Vector<Node> fields = [];
-			self.collectClassFields(resolvedType.base, fields);
-			int fieldIndex = 0;
-			while (fieldIndex < fields.length) {
-				self.appendFieldRuntimeTypes(fields.get(fieldIndex).type, output);
-				fieldIndex = fieldIndex + 1;
-			}
+			Vector<Node> fieldTypes = [];
+			Vector<Node> emptyArgs = [];
+			Map<string, bool> visited = {};
+			self.collectResolvedFieldTypes(resolvedType.base, emptyArgs, fieldTypes, visited);
+			for fieldType in fieldTypes { self.appendFieldRuntimeTypes(fieldType, output); }
 		}
 	}
 
@@ -245,35 +284,23 @@ class CycleSemantics {
 		if (!self.analyzed.isGenericClass(instance.base)) {
 			return false;
 		}
-		Node declaration = self.analyzed.genericClassTable.get(instance.base);
-		Map<string, Node> substitutions = {};
-		int parameter = 0;
-		while (parameter < declaration.genericParams().length && parameter < instance.args.length) {
-			substitutions.put(declaration.genericParams().get(parameter), instance.args.get(parameter));
-			parameter = parameter + 1;
-		}
-		int member = 0;
-		while (member < declaration.members().length) {
-			Node field = declaration.members().get(member);
-			if (DeclarationRegistry.instanceStorageName(field) != "") {
-				Node resolved = SemanticTypeSystem.resolveGenericType(field.type, substitutions, self.analyzed);
-				if (self.fieldTypeHasVisitAction(resolved)) { return true; }
-			}
-			member = member + 1;
+		Vector<Node> fieldTypes = [];
+		Map<string, bool> visited = {};
+		self.collectResolvedFieldTypes(instance.base, instance.args, fieldTypes, visited);
+		for fieldType in fieldTypes {
+			if (self.fieldTypeHasVisitAction(fieldType)) { return true; }
 		}
 		return false;
 	}
 
 	public bool classNeedsVisitor(string className) {
 		if (!self.analyzed.isClass(className)) { return false; }
-		Vector<Node> fields = [];
-		self.collectClassFields(className, fields);
-		int index = 0;
-		while (index < fields.length) {
-			if (self.fieldTypeHasVisitAction(fields.get(index).type)) {
-				return true;
-			}
-			index = index + 1;
+		Vector<Node> fieldTypes = [];
+		Vector<Node> emptyArgs = [];
+		Map<string, bool> visited = {};
+		self.collectResolvedFieldTypes(className, emptyArgs, fieldTypes, visited);
+		for fieldType in fieldTypes {
+			if (self.fieldTypeHasVisitAction(fieldType)) { return true; }
 		}
 		return false;
 	}

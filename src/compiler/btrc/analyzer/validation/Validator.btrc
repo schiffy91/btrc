@@ -261,6 +261,8 @@ class SemanticValidator {
 
 	public void validateCompletedGeneratedSymbols() { self.names.validateCompletedGeneratedSymbols(self.program); }
 
+	public void validateGenericSpecializations() { self.ownership.validateGenericSpecializations(); }
+
 	/* The type rules GPU analysis checks typed calls' binding arguments under. */
 	public IGpuArgumentRules gpuArgumentRules() { return self.types; }
 }

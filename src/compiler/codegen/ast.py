@@ -359,6 +359,7 @@ class BtrcAstRenderer:
             "fields",
             "declarations",
             "members",
+            "parentGenericArgs",
             "docComments",
             "workgroup",
             "requiresClauses",

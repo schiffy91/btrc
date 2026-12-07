@@ -111,7 +111,17 @@ class ExpressionLowerer {
 	}
 
 	private Node? classStaticField(Node? projection) {
-		if (projection == null || projection.kind != NK_FIELD_ACCESS_EXPR || projection.obj == null || projection.obj.kind != NK_IDENTIFIER || !self.analyzed.isClass(projection.obj.name)) {
+		if (projection == null || projection.kind != NK_FIELD_ACCESS_EXPR || projection.obj == null) {
+			return null;
+		}
+		if (projection.obj.kind == NK_GENERIC_TYPE_REF && projection.obj.type != null) {
+			Node ownerType = self.cTypes.resolveBodyType(projection.obj.type, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+			if (!self.analyzed.isAnyClass(ownerType.base)) { return null; }
+			Node? member = self.analyzed.isGenericClass(ownerType.base) ? SemanticTypeSystem.genericMember(self.analyzed, ownerType.base, projection.field) : self.analyzed.classMember(ownerType.base, projection.field);
+			if (member == null || member.kind != NK_FIELD_DECL || member.access != "class") { return null; }
+			return member;
+		}
+		if (projection.obj.kind != NK_IDENTIFIER || !self.analyzed.isClass(projection.obj.name)) {
 			return null;
 		}
 		Node? member = self.analyzed.classMember(projection.obj.name, projection.field);
@@ -121,7 +131,39 @@ class ExpressionLowerer {
 		return member;
 	}
 
-	private string classStaticFieldName(Node projection) { return projection.obj.name + "_" + projection.field; }
+	private string classStaticFieldName(Node projection) {
+		if (projection.obj.kind == NK_GENERIC_TYPE_REF && projection.obj.type != null) {
+			Node ownerType = self.cTypes.resolveBodyType(projection.obj.type, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+			string prefix = ownerType.genericArgs().length > 0 && self.analyzed.isGenericClass(ownerType.base) ? TypeIdentity.mangleGenericType(ownerType.base, ownerType.genericArgs()) : ownerType.base;
+			return prefix + "_" + projection.field;
+		}
+		return projection.obj.name + "_" + projection.field;
+	}
+
+	private Node? classStaticProperty(Node? projection, Map<string, Node> varTypes) {
+		if (projection == null || projection.kind != NK_FIELD_ACCESS_EXPR || projection.obj == null) { return null; }
+		if (projection.obj.kind == NK_GENERIC_TYPE_REF && projection.obj.type != null) {
+			Node ownerType = self.cTypes.resolveBodyType(projection.obj.type, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+			if (!self.analyzed.isAnyClass(ownerType.base)) { return null; }
+			Node? member = self.analyzed.isGenericClass(ownerType.base) ? SemanticTypeSystem.genericMember(self.analyzed, ownerType.base, projection.field) : self.analyzed.classMember(ownerType.base, projection.field);
+			return member != null && member.kind == NK_PROPERTY_DECL && member.access == "class" ? member : null;
+		}
+		if (projection.obj.kind == NK_IDENTIFIER && !varTypes.has(projection.obj.name) && self.analyzed.isClass(projection.obj.name)) {
+			Node? member = self.analyzed.classMember(projection.obj.name, projection.field);
+			return member != null && member.kind == NK_PROPERTY_DECL && member.access == "class" ? member : null;
+		}
+		return null;
+	}
+
+	private string classStaticPropertyPrefix(Node projection) {
+		if (projection.obj.kind == NK_GENERIC_TYPE_REF && projection.obj.type != null) {
+			Node ownerType = self.cTypes.resolveBodyType(projection.obj.type, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+			return ownerType.genericArgs().length > 0 && self.analyzed.isGenericClass(ownerType.base) ? TypeIdentity.mangleGenericType(ownerType.base, ownerType.genericArgs()) : ownerType.base;
+		}
+		return projection.obj.name;
+	}
+
+	private bool staticPropertyUsesBacking(Node projection, Node property, string prefix) { return DeclarationRegistry.staticPropertyTargetUsesBacking(property, projection.field, self.context.currentPropertyBacking, self.context.currentClass, prefix); }
 
 	private CallableBoundaryContext callableContext(Map<string, Node> variableTypes, CallableFlowState callableFlow) { return callableFlow.boundaryContext(variableTypes, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0); }
 	/* Recursive lowering integration: materialize a borrowed branch value, then
@@ -216,7 +258,7 @@ class ExpressionLowerer {
 				Node? receiver = self.resolvedExpressionType(expression.target.obj, varTypes);
 				Node? setter = receiver == null ? null : StorageValidator.indexedMethod(receiver, "set", self.analyzed);
 				if (receiver != null && setter != null && StorageValidator.validIndexedSetter(setter)) {
-					expected = StorageValidator.resolvedIndexedType(setter.params().get(0).type, receiver, self.analyzed);
+					expected = StorageValidator.resolvedIndexedType(setter.params().get(0).type, receiver, "set", self.analyzed);
 				}
 			}
 			if (expected != null) {
@@ -260,12 +302,13 @@ class ExpressionLowerer {
 		return boundary.finish(lowered, resultType, self.managedValues.isManaged(self.cTypes.resolveBodyType(resultType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && resultOwned && !rhsSuppliesResult);
 	}
 
-	/* `Class.field` names class-owned storage, not a receiver to stage. */
+	/* `Class.field` and `Class.prop` name class-owned storage, not a receiver to stage. */
 	private bool staticFieldTarget(Node? target, Map<string, Node> varTypes) {
-		if (target == null || target.kind != NK_FIELD_ACCESS_EXPR || target.obj == null || target.obj.kind != NK_IDENTIFIER) { return false; }
-		if (varTypes.has(target.obj.name) || !self.analyzed.isClass(target.obj.name)) { return false; }
+		if (target == null || target.kind != NK_FIELD_ACCESS_EXPR || target.obj == null) { return false; }
+		if (target.obj.kind == NK_GENERIC_TYPE_REF) { return true; }
+		if (target.obj.kind != NK_IDENTIFIER || varTypes.has(target.obj.name) || !self.analyzed.isClass(target.obj.name)) { return false; }
 		Node? member = self.analyzed.classMember(target.obj.name, target.field);
-		return member != null && member.kind == NK_FIELD_DECL && member.access == "class";
+		return member != null && (member.kind == NK_FIELD_DECL || member.kind == NK_PROPERTY_DECL) && member.access == "class";
 	}
 
 	public IRNode? lowerOwnedUnaryUpdate(Node expression, Map<string, Node> varTypes, CallableFlowState callableFlow) {
@@ -300,6 +343,9 @@ class ExpressionLowerer {
 
 	public IRNode lowerOwnedFieldAccess(Node expression, Map<string, Node> varTypes, CallableFlowState callableFlow) {
 		if (self.context.unevaluatedDepth > 0) {
+			return self.lowerFieldAccessCore(expression, varTypes, callableFlow);
+		}
+		if (expression.obj != null && (expression.obj.kind == NK_GENERIC_TYPE_REF || (expression.obj.kind == NK_IDENTIFIER && !varTypes.has(expression.obj.name) && self.analyzed.isClass(expression.obj.name)))) {
 			return self.lowerFieldAccessCore(expression, varTypes, callableFlow);
 		}
 		OwnershipOperandEnvironment environment = self.context.ownershipEnvironment(varTypes);
@@ -346,7 +392,7 @@ class ExpressionLowerer {
 		Node? expectedIndexType = indexType;
 		if (objectType != null && getter != null && sourceGetter) {
 			Node concreteGetter = getter;
-			expectedIndexType = StorageValidator.resolvedIndexedType(concreteGetter.params().get(0).type, objectType, self.analyzed);
+			expectedIndexType = StorageValidator.resolvedIndexedType(concreteGetter.params().get(0).type, objectType, "get", self.analyzed);
 		}
 		bool indexConverted = sourceGetter && self.strings.requiresTargetStringConversion(expectedIndexType, indexType);
 		bool objectPinned = !objectOwned && (sourceGetter || (orderingRequired && indexHasEffect)) && self.managedValues.isManaged(self.cTypes.resolveBodyType(objectType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && expression.obj.kind != NK_SELF_EXPR && expression.obj.kind != NK_SUPER_EXPR && expression.obj.kind != NK_STRING_LITERAL && expression.obj.kind != NK_NULL_LITERAL;
@@ -1538,6 +1584,30 @@ class ExpressionLowerer {
 		if (target == null) { return null; }
 
 		if (target.kind == NK_FIELD_ACCESS_EXPR && target.obj != null) {
+			Node? staticProp = self.classStaticProperty(target, varTypes);
+			if (staticProp != null) {
+				string staticPrefix = self.classStaticPropertyPrefix(target);
+				if (!self.staticPropertyUsesBacking(target, staticProp, staticPrefix)) {
+					if (target.optional) { self.typedOperatorFail("optional-chain expressions are not assignable"); }
+					if (!staticProp.hasSetter) { self.typedOperatorFail("property '" + target.field + "' has no setter"); }
+					if (node.op != "=" && !staticProp.hasGetter) { self.typedOperatorFail("property '" + target.field + "' has no getter"); }
+					Node? valueType = self.resolvedExpressionType(target, varTypes);
+					if (valueType == null) { self.typedOperatorFail("cannot resolve property assignment target type"); }
+					MaterializedStorageTarget storage = MaterializedStorageTarget();
+					if (node.op == "=") {
+						storage.setter = staticPrefix + "_set_" + target.field;
+						PreparedValue prepared = self.prepareTargetValue(node.valueNode, valueType, varTypes, callableFlow);
+						IRNode value = self.strings.upcastClassPointer(valueType, prepared.effectiveType, prepared.value);
+						IRNode store = self.managedTypes.materializeVirtualStore(storage.declarations, storage.setter, storage.arguments, valueType, self.storageTemporaryCType(valueType), value, prepared.owned);
+						return self.assignments.wrapStorage(storage, store);
+					}
+					storage.target = IRNode.call(staticPrefix + "_get_" + target.field, storage.arguments);
+					storage.setter = staticPrefix + "_set_" + target.field;
+					PreparedValue right = self.prepareTargetValue(node.valueNode, valueType, varTypes, callableFlow);
+					return self.materializeStorageUpdate(storage, node.op, right.value, valueType, right.effectiveType);
+				}
+				return null;
+			}
 			Node? receiverType = self.resolvedExpressionType(target.obj, varTypes);
 			Node? property = DeclarationRegistry.instanceMemberForType(self.analyzed, receiverType, target.field);
 			if (receiverType != null && property != null && property.kind == NK_PROPERTY_DECL && !DeclarationRegistry.propertyTargetUsesBacking(target.obj, target.field, self.context.currentPropertyBacking)) {
@@ -1574,14 +1644,14 @@ class ExpressionLowerer {
 					Node? setter = StorageValidator.indexedMethod(receiverType, "set", self.analyzed);
 					if (setter != null && StorageValidator.validIndexedSetter(setter)) {
 						Node concreteSetter = setter;
-						valueType = StorageValidator.resolvedIndexedType(concreteSetter.params().get(1).type, receiverType, self.analyzed);
+						valueType = StorageValidator.resolvedIndexedType(concreteSetter.params().get(1).type, receiverType, "set", self.analyzed);
 					}
 				}
 				Node? indexType = self.resolvedExpressionType(target.index, varTypes);
 				Node? setterForIndex = StorageValidator.indexedMethod(receiverType, "set", self.analyzed);
 				if (setterForIndex != null && StorageValidator.validIndexedSetter(setterForIndex)) {
 					Node concreteSetterForIndex = setterForIndex;
-					indexType = StorageValidator.resolvedIndexedType(concreteSetterForIndex.params().get(0).type, receiverType, self.analyzed);
+					indexType = StorageValidator.resolvedIndexedType(concreteSetterForIndex.params().get(0).type, receiverType, "set", self.analyzed);
 				}
 				if (valueType == null || indexType == null) {
 					self.typedOperatorFail("cannot resolve collection assignment target type");
@@ -1613,6 +1683,22 @@ class ExpressionLowerer {
 		Node oneType = SemanticTypeSystem.primitive("int");
 
 		if (target.kind == NK_FIELD_ACCESS_EXPR && target.obj != null) {
+			Node? staticProp = self.classStaticProperty(target, varTypes);
+			if (staticProp != null) {
+				string staticPrefix = self.classStaticPropertyPrefix(target);
+				if (!self.staticPropertyUsesBacking(target, staticProp, staticPrefix)) {
+					if (target.optional) { self.typedOperatorFail("optional-chain expressions are not assignable"); }
+					if (!staticProp.hasSetter) { self.typedOperatorFail("property '" + target.field + "' has no setter"); }
+					if (!staticProp.hasGetter) { self.typedOperatorFail("property '" + target.field + "' has no getter"); }
+					Node? valueType = self.resolvedExpressionType(target, varTypes);
+					if (valueType == null) { self.typedOperatorFail("cannot resolve property update target type"); }
+					MaterializedStorageTarget storage = MaterializedStorageTarget();
+					storage.target = IRNode.call(staticPrefix + "_get_" + target.field, storage.arguments);
+					storage.setter = staticPrefix + "_set_" + target.field;
+					return self.materializeStorageUpdate(storage, arithmeticOp + "=", IRNode.literal("1"), valueType, oneType, !node.prefix);
+				}
+				return null;
+			}
 			Node? receiverType = self.resolvedExpressionType(target.obj, varTypes);
 			Node? property = DeclarationRegistry.instanceMemberForType(self.analyzed, receiverType, target.field);
 			if (receiverType != null && property != null && property.kind == NK_PROPERTY_DECL && !DeclarationRegistry.propertyTargetUsesBacking(target.obj, target.field, self.context.currentPropertyBacking)) {
@@ -3297,6 +3383,16 @@ class ExpressionLowerer {
 			if (resolved != null) { return resolved; }
 			return IRNode.call(target.symbol, args);
 		}
+		if (callee != null && callee.kind == NK_SUPER_EXPR) {
+			CallTarget target = self.callTargets.resolve(node, varTypes, self.callableContext(varTypes, callableFlow));
+			Vector<IRNode> arguments = self.lowerResolvedCallArguments(target, node, varTypes, callableFlow);
+			IRNode receiver = self.lowerExpr(callee, varTypes, callableFlow);
+			IRNode? resolved = self.calls.materializeDispatch(target, null, receiver, arguments);
+			if (resolved != null) { return resolved; }
+			Vector<IRNode> callArgs = [receiver];
+			callArgs.extend(arguments);
+			return IRNode.call(target.symbol, callArgs);
+		}
 		if (callee != null && callee.kind == NK_FIELD_ACCESS_EXPR) {
 			return self.lowerMethodCall(node, varTypes, callableFlow);
 		}
@@ -3530,6 +3626,40 @@ class ExpressionLowerer {
          * _lower_field_access's rich_enum_table branch. */
 		if (node.obj != null && node.obj.kind == NK_IDENTIFIER && !lexicalReceiver && self.analyzed.isRichEnum(node.obj.name)) {
 			return IRNode.variable(node.obj.name + "_" + node.field + "_TAG");
+		}
+		if (node.obj != null && node.obj.kind == NK_GENERIC_TYPE_REF && node.obj.type != null) {
+			Node ownerType = self.cTypes.resolveBodyType(node.obj.type, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+			string prefix = ownerType.genericArgs().length > 0 && self.analyzed.isGenericClass(ownerType.base) ? TypeIdentity.mangleGenericType(ownerType.base, ownerType.genericArgs()) : ownerType.base;
+			Node? staticProp = self.classStaticProperty(node, varTypes);
+			if (staticProp != null) {
+				if (self.staticPropertyUsesBacking(node, staticProp, prefix)) {
+					return IRNode.variable(prefix + "__prop_" + node.field);
+				}
+				Vector<IRNode> noArgs = [];
+				IRNode getter = IRNode.call(prefix + "_get_" + node.field, noArgs);
+				self.recordValueType(getter, self.resolvedExpressionType(node, varTypes));
+				return getter;
+			}
+			if (self.classStaticField(node) != null) {
+				return IRNode.variable(prefix + "_" + node.field);
+			}
+			Node? staticMethod = self.analyzed.isGenericClass(ownerType.base) ? self.analyzed.genericClassMethod(ownerType.base, node.field) : self.analyzed.classMethod(ownerType.base, node.field);
+			if (staticMethod != null && staticMethod.kind == NK_METHOD_DECL && staticMethod.access == "class") {
+				return IRNode.functionReference(self.managedLifetime.foreignEntry(prefix + "_" + node.field));
+			}
+			return IRNode.variable(prefix + "_" + node.field);
+		}
+		Node? namedStaticProp = lexicalReceiver ? null : self.classStaticProperty(node, varTypes);
+		if (namedStaticProp != null) {
+			Node staticProp = namedStaticProp;
+			string prefix = node.obj.name;
+			if (self.staticPropertyUsesBacking(node, staticProp, prefix)) {
+				return IRNode.variable(prefix + "__prop_" + node.field);
+			}
+			Vector<IRNode> noArgs = [];
+			IRNode getter = IRNode.call(prefix + "_get_" + node.field, noArgs);
+			self.recordValueType(getter, self.resolvedExpressionType(node, varTypes));
+			return getter;
 		}
 		if (!lexicalReceiver && self.classStaticField(node) != null) {
 			return IRNode.variable(self.classStaticFieldName(node));
@@ -4362,7 +4492,7 @@ class ExpressionLowerer {
 		if (self.compoundTypeShapeCompatible(targetType, resultType)) {
 			return true;
 		}
-		return targetType.genericArgs().length == 0 && resultType.genericArgs().length == 0 && targetType.isArray == resultType.isArray && self.operators.valueDepth(targetType) == self.operators.valueDepth(resultType) && (self.analyzed.isClass(targetType.base) || self.analyzed.isGenericClass(targetType.base)) && (self.analyzed.isClass(resultType.base) || self.analyzed.isGenericClass(resultType.base)) && self.operators.specializationIsSubtype(resultType, targetType);
+		return targetType.isArray == resultType.isArray && self.operators.valueDepth(targetType) == self.operators.valueDepth(resultType) && (self.analyzed.isClass(targetType.base) || self.analyzed.isGenericClass(targetType.base)) && (self.analyzed.isClass(resultType.base) || self.analyzed.isGenericClass(resultType.base)) && self.operators.specializationIsSubtype(resultType, targetType);
 	}
 
 	private IRNode materializeAssignmentCore(AssignmentPlan plan, Map<string, Node> variableTypes, CallableFlowState callableFlow) {

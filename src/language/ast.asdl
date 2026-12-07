@@ -33,6 +33,7 @@ module Btrc {
          | ClassDecl(identifier name, identifier* generic_params,
                      generic_param* generic_value_params,
                      class_member* members, identifier? parent,
+                     type_expr* parent_generic_args,
                      identifier* interfaces, bool is_abstract,
                      bool must_close, string must_close_methods,
                      int name_line, int name_col)
@@ -260,6 +261,9 @@ module Btrc {
          -- (T){...} (C11 6.5.2.5): an lvalue of type T whose initializer is
          -- always a BraceInitializer.
          | CompoundLiteral(type_expr target_type, expr initializer)
+         -- A specialized generic class name qualifying a static member:
+         -- `Box<int>.count`, `Box<int>.make(42)`. Only parsed before `.`.
+         | GenericTypeRef(type_expr type)
          attributes(int line, int col)
 
     -- Expression sub-types

@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 
 from src.compiler.python.abi.declarations import ALIAS_EXACT, RETURN_ALIAS
 from src.compiler.python.abi.hosted import HOSTED_ABI
-from src.compiler.python.analyzer.program import STRING_CONSTANT_NODES, DeclarationIndex
+from src.compiler.python.analyzer.program import STRING_CONSTANT_NODES, ClassCallableIdentity, DeclarationIndex
+from src.compiler.python.analyzer.types import THREAD_AGGREGATE_RESULT_MESSAGE
 from src.compiler.python.frontend.native.models import NativeHeaderSource
 from src.compiler.python.frontend.sources import CompilerStdlibSource
 from src.compiler.python.syntax.ast.generated import (
@@ -20,6 +21,7 @@ from src.compiler.python.syntax.ast.generated import (
     FieldAccessExpr,
     FStringExpr,
     FStringLiteral,
+    GenericTypeRef,
     Identifier,
     IndexExpr,
     KeepStmt,
@@ -167,6 +169,12 @@ class CallableValueSemantics:
 
     def _is_bound_instance_method(self, expression: FieldAccessExpr) -> bool:
         receiver = expression.obj
+        if isinstance(receiver, GenericTypeRef):
+            static_owner = self.index.class_table.get(receiver.type.base)
+            if static_owner is not None:
+                method = static_owner.methods.get(expression.field)
+                return bool(method is not None and method.access != "class")
+            return False
         if isinstance(receiver, Identifier) and (not self._identifier_is_local(receiver)):
             static_owner = self.index.class_table.get(receiver.name)
             if static_owner is not None:
@@ -570,6 +578,243 @@ class OwnershipAnalyzer:
         """Validate resolved specialization types discovered by GenericAnalyzer."""
         for type_expr, line, col in self.session.generic_resolved_type_facts:
             self._validate_mutex_payloads_in_type(type_expr, line=line, col=col)
+        self._validate_generic_static_members()
+        self._validate_generic_lambdas_and_spawns()
+
+    def _validate_generic_static_members(self) -> None:
+        for base_name, instances in self.session.generic_instances.items():
+            cls = self.index.class_table.get(base_name)
+            if cls is None or not cls.generic_params:
+                continue
+            param_names = tuple(cls.generic_params)
+            for arguments in instances:
+                if len(arguments) != len(cls.generic_params):
+                    continue
+                subs = dict(zip(cls.generic_params, arguments))
+                for field_name, field in cls.static_fields.items():
+                    if cls.field_owners.get(field_name, base_name) != base_name:
+                        continue
+                    if not self.types.type_references_names(field.type, param_names):
+                        continue
+                    resolved = self.types.canonical_type(self.types.substitute_type_quietly(field.type, subs))
+                    if resolved is None:
+                        continue
+                    subject = f"Field '{cls.name}.{field.name}'"
+                    if resolved.base == "Mutex":
+                        self.session.error(
+                            f"Static field '{cls.name}.{field.name}' cannot own a Mutex handle until managed global teardown is supported",
+                            field.line,
+                            field.col,
+                        )
+                    self.types.validate_declared_type(
+                        resolved, subject, field.line, field.col, role="stable_field", active_type_params=()
+                    )
+                for prop_name, prop in cls.static_properties.items():
+                    if cls.property_owners.get(prop_name, base_name) != base_name:
+                        continue
+                    if not self.types.type_references_names(prop.type, param_names):
+                        continue
+                    resolved = self.types.canonical_type(self.types.substitute_type_quietly(prop.type, subs))
+                    if resolved is None:
+                        continue
+                    subject = f"Property '{cls.name}.{prop.name}'"
+                    if resolved.base == "Mutex":
+                        self.session.error(
+                            f"Static property '{cls.name}.{prop.name}' cannot own a Mutex handle until managed global teardown is supported",
+                            prop.line,
+                            prop.col,
+                        )
+                    if prop.has_setter and resolved.is_const and (not self.types.is_pointer_value(resolved)):
+                        self.session.error(
+                            f"{subject} cannot have a setter for scalar const storage", prop.line, prop.col
+                        )
+                    self.types.validate_declared_type(
+                        resolved, subject, prop.line, prop.col, role="field", active_type_params=()
+                    )
+
+    def _validate_generic_lambdas_and_spawns(self) -> None:
+        checked: set[tuple[int, tuple]] = set()
+        for base_name, instances in self.session.generic_instances.items():
+            cls = self.index.class_table.get(base_name)
+            if cls is None or not cls.generic_params:
+                continue
+            for arguments in instances:
+                if len(arguments) != len(cls.generic_params):
+                    continue
+                subs = dict(zip(cls.generic_params, arguments))
+                if cls.constructor is not None and cls.constructor.body is not None:
+                    self._validate_specialized_body_callables(cls.constructor.body, subs, checked)
+                destructor = cls.methods.get("__del__")
+                if (
+                    destructor is not None
+                    and destructor.body is not None
+                    and cls.method_owners.get("__del__", base_name) == base_name
+                ):
+                    self._validate_specialized_body_callables(destructor.body, subs, checked)
+                for method_name, method in cls.methods.items():
+                    if (
+                        method.is_constructor
+                        or method_name == "__del__"
+                        or method.generic_params
+                        or method.body is None
+                        or cls.method_owners.get(method_name, base_name) != base_name
+                    ):
+                        continue
+                    identity = ClassCallableIdentity.method(base_name, method_name)
+                    if self._callable_selected_for(identity, arguments):
+                        self._validate_specialized_body_callables(method.body, subs, checked)
+                for prop_map in (cls.properties, cls.static_properties):
+                    for prop_name, prop in prop_map.items():
+                        if cls.property_owners.get(prop_name, base_name) != base_name:
+                            continue
+                        if prop.getter_body is not None and self._callable_selected_for(
+                            ClassCallableIdentity.getter(base_name, prop_name), arguments
+                        ):
+                            self._validate_specialized_body_callables(prop.getter_body, subs, checked)
+                        if prop.setter_body is not None and self._callable_selected_for(
+                            ClassCallableIdentity.setter(base_name, prop_name), arguments
+                        ):
+                            self._validate_specialized_body_callables(prop.setter_body, subs, checked)
+        for (owner, method_name), instances in self.session.generic_method_instances.items():
+            cls = self.index.class_table.get(owner)
+            if cls is None:
+                continue
+            definition_owner = cls.method_owners.get(method_name, owner)
+            definition_cls = self.index.class_table.get(definition_owner) or cls
+            method = definition_cls.methods.get(method_name) or cls.methods.get(method_name)
+            if method is None or method.body is None:
+                continue
+            for class_args, method_args in instances:
+                subs = self.types.ancestor_substitution(owner, class_args, definition_owner)
+                subs.update(zip(method.generic_params, method_args))
+                self._validate_specialized_body_callables(method.body, subs, checked)
+
+    def _callable_selected_for(self, identity: ClassCallableIdentity, arguments) -> bool:
+        bucket = self.session.generic_class_callable_instances.get(identity, ())
+        target = tuple(self.types.type_shape_key(arg) for arg in arguments)
+        return any(tuple(self.types.type_shape_key(arg) for arg in existing) == target for existing in bucket)
+
+    def _validate_specialized_body_callables(self, root, subs: dict, checked: set) -> None:
+        if not subs:
+            return
+        param_names = tuple(subs.keys())
+        sub_key = tuple((name, self.types.type_shape_key(arg)) for name, arg in sorted(subs.items()))
+        pending = [root]
+        seen: set[int] = set()
+        while pending:
+            node = pending.pop()
+            if node is None or isinstance(node, (str, bytes, int, float, bool)):
+                continue
+            if isinstance(node, (list, tuple)):
+                pending.extend(reversed(node))
+                continue
+            if not is_dataclass(node) or id(node) in seen:
+                continue
+            seen.add(id(node))
+            if isinstance(node, LambdaExpr):
+                key = (id(node), sub_key)
+                if key not in checked:
+                    checked.add(key)
+                    self._validate_specialized_lambda(node, subs, param_names)
+            elif isinstance(node, SpawnExpr):
+                key = (id(node), sub_key)
+                if key not in checked:
+                    checked.add(key)
+                    self._validate_specialized_spawn(node, subs, param_names)
+            for f in fields(node):
+                if f.name not in _LOCATION_FIELDS:
+                    pending.append(getattr(node, f.name))
+
+    def _validate_specialized_lambda(self, expr: LambdaExpr, subs: dict, param_names: tuple[str, ...]) -> None:
+        for capture in expr.captures:
+            if capture.type is None or not self.types.type_references_names(capture.type, param_names):
+                continue
+            resolved = self.types.substitute_type_quietly(capture.type, subs)
+            canonical = self.types.canonical_type(resolved)
+            if self.types.contains_thread_storage(resolved):
+                self.session.error(
+                    f"A lambda cannot capture Thread handle '{capture.name}'; join it before capture or create a fresh owner inside the lambda",
+                    expr.line,
+                    expr.col,
+                )
+            if canonical is not None and canonical.base == "Span":
+                self.session.error(f"A lambda cannot capture nonescaping Span '{capture.name}'", expr.line, expr.col)
+            if self.types.nonescaping_rich_enum(canonical) is not None:
+                self.session.error(
+                    f"A lambda cannot capture nonescaping rich enum '{capture.name}'", expr.line, expr.col
+                )
+            if id(expr) not in self.session.spawned_lambda_ids and self.types.nonescaping_struct(canonical) is not None:
+                self.session.error(f"A lambda cannot capture nonescaping struct '{capture.name}'", expr.line, expr.col)
+            if canonical is not None and canonical.base == "Atomic" and canonical.pointer_depth == 0:
+                self.session.error(
+                    f"A lambda cannot copy Atomic owner '{capture.name}'; capture an Atomic<T>*", expr.line, expr.col
+                )
+        if id(expr) not in self.session.spawned_lambda_ids:
+            lambda_type = self.type_of(expr)
+            raw_return = (
+                expr.return_type
+                if expr.return_type is not None
+                else (lambda_type.generic_args[0] if lambda_type and lambda_type.generic_args else None)
+            )
+            if raw_return is not None and self.types.type_references_names(raw_return, param_names):
+                resolved_return = self.types.substitute_type_quietly(raw_return, subs)
+                self.types.validate_nonescaping_rich_enum_role(
+                    resolved_return, "Lambda return type", "return", expr.line, expr.col
+                )
+                self.types.validate_nonescaping_struct_role(
+                    resolved_return, "Lambda return type", "return", expr.line, expr.col
+                )
+
+    def _validate_specialized_spawn(self, expr: SpawnExpr, subs: dict, param_names: tuple[str, ...]) -> None:
+        if isinstance(expr.fn, LambdaExpr):
+            for capture in expr.fn.captures:
+                if capture.type is None or not self.types.type_references_names(capture.type, param_names):
+                    continue
+                resolved = self.types.substitute_type_quietly(capture.type, subs)
+                canonical = self.types.canonical_type(resolved)
+                if (canonical and canonical.is_array) or self.types.thread_result_contains_unsized_array(resolved):
+                    self.session.error(
+                        f"spawn cannot capture array storage through '{capture.name}'; copy it into a scalar-only struct or managed collection",
+                        expr.line,
+                        expr.col,
+                    )
+                    continue
+                if not self.types.is_direct_managed_thread_result(
+                    resolved
+                ) and self.types.thread_result_aggregate_contains_managed_reference(resolved):
+                    self.session.error(
+                        f"spawn cannot capture shallow aggregate '{capture.name}' containing string or class references; capture managed values directly",
+                        expr.line,
+                        expr.col,
+                    )
+            spawn_type = self.type_of(expr)
+            raw_result = spawn_type.generic_args[0] if spawn_type and spawn_type.generic_args else None
+            if raw_result is not None and self.types.type_references_names(raw_result, param_names):
+                resolved_result = self.types.substitute_type_quietly(raw_result, subs)
+                if (
+                    self.types.contains_nonescaping_rich_enum(resolved_result) is not None
+                    or self.types.contains_nonescaping_struct(resolved_result) is not None
+                ):
+                    self.session.error(THREAD_AGGREGATE_RESULT_MESSAGE, expr.line, expr.col)
+            return
+        raw_fn = self.type_of(expr.fn)
+        if raw_fn is None or not self.types.type_references_names(raw_fn, param_names):
+            return
+        resolved_fn = self.types.canonical_type(self.types.substitute_type_quietly(raw_fn, subs))
+        if not (resolved_fn and resolved_fn.base in {"__fn_ptr", "__realtime_fn_ptr"}):
+            self.session.error("spawn expects a lambda or function pointer", expr.line, expr.col)
+            return
+        args = resolved_fn.generic_args or []
+        valid_entry = len(args) == 2 and all(
+            a is not None and a.base == "void" and a.pointer_depth == 1 and not a.is_array and not a.generic_args
+            for a in args
+        )
+        if not valid_entry:
+            self.session.error(
+                "Non-lambda spawn requires __fn_ptr<void*, void*>; use a lambda adapter for other signatures",
+                expr.line,
+                expr.col,
+            )
 
     def validate_native_invocations(self, program) -> None:
         """A callback capability is a borrowed invocation, never a storable value."""
@@ -750,6 +995,13 @@ class OwnershipAnalyzer:
             if self.expression_produces_owned_result(expression.obj):
                 return True
             if isinstance(expression, FieldAccessExpr):
+                if self.storage.static_custom_property_getter(
+                    self.index.class_table,
+                    expression,
+                    shadowed=isinstance(expression.obj, Identifier)
+                    and self.session.scope.lookup(expression.obj.name) is not None,
+                ):
+                    return True
                 return self.storage.custom_property_getter(
                     self.index.class_table,
                     self.types.canonical_type(self.type_of(expression.obj)),
@@ -829,6 +1081,10 @@ class OwnershipAnalyzer:
             )
         if not isinstance(callee, FieldAccessExpr):
             return False
+        if isinstance(callee.obj, GenericTypeRef):
+            owner = self.index.class_table.get(callee.obj.type.base)
+            if owner is not None and callee.field in owner.methods:
+                return True
         if isinstance(callee.obj, Identifier):
             owner = (
                 None
@@ -1094,6 +1350,10 @@ class OwnershipAnalyzer:
             return (None, False)
         if isinstance(callee.obj, SelfExpr) and owner is not None:
             return (owner.methods.get(callee.field), False)
+        if isinstance(callee.obj, GenericTypeRef):
+            class_info = self.index.class_table.get(callee.obj.type.base)
+            if class_info is not None:
+                return (class_info.methods.get(callee.field), False)
         if isinstance(callee.obj, Identifier):
             class_info = self.index.class_table.get(callee.obj.name)
             if class_info is not None:

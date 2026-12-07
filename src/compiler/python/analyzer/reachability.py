@@ -410,6 +410,7 @@ class StdlibReachability:
                 if not classes or classes[-1] is not declaration:
                     classes.append(declaration)
         skeleton: list[object] = [Identifier(name=declaration.parent)] if declaration.parent else []
+        skeleton.extend(declaration.parent_generic_args)
         skeleton.extend(Identifier(name=interface) for interface in declaration.interfaces)
         for member in declaration.members:
             if isinstance(member, MethodDecl):

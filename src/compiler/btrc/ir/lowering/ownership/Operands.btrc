@@ -141,6 +141,16 @@ class OwnershipOperandPlanner {
 			} else if (kind == NK_FIELD_ACCESS_EXPR) {
 				if (self.richEnumVariantTag(node, environment)) { continue; }
 				if (!node.optional && node.obj != null && node.obj.kind == NK_IDENTIFIER && node.obj.name == "MemoryOrder" && !environment.hasLocalBinding("MemoryOrder")) { continue; }
+				if (!node.optional && node.obj != null && node.obj.kind == NK_GENERIC_TYPE_REF && node.obj.type != null) {
+					Node? member = self.analyzed.isGenericClass(node.obj.type.base) ? SemanticTypeSystem.genericMember(self.analyzed, node.obj.type.base, node.field) : self.analyzed.classMember(node.obj.type.base, node.field);
+					if (member != null && member.kind == NK_PROPERTY_DECL && member.access == "class") { return true; }
+					continue;
+				}
+				if (!node.optional && node.obj != null && node.obj.kind == NK_IDENTIFIER && !environment.hasLocalBinding(node.obj.name) && self.analyzed.isClass(node.obj.name)) {
+					Node? member = self.analyzed.classMember(node.obj.name, node.field);
+					if (member != null && member.kind == NK_PROPERTY_DECL && member.access == "class") { return true; }
+					continue;
+				}
 				if (node.optional) { return true; }
 				projections.push(node);
 				pending.push(node.obj);

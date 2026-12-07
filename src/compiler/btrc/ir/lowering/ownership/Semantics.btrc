@@ -317,6 +317,30 @@ class OwnershipSemantics {
 
 	public bool contextualUnconsumedOwnedResult(Node? expression, Node? expectedType, OwnershipOperandEnvironment environment, CallableFlowState callableFlow) { return expression != null && !self.context.hasExpressionOverride(expression) && (self.normalizedCall(expression, environment) || self.contextualExpressionOwnsResult(expression, expectedType, environment, callableFlow)); }
 
+	private Node? staticPropertyMember(Node? expression, OwnershipOperandEnvironment environment) {
+		if (expression == null || expression.kind != NK_FIELD_ACCESS_EXPR || expression.obj == null) { return null; }
+		if (expression.obj.kind == NK_GENERIC_TYPE_REF && expression.obj.type != null) {
+			Node ownerType = self.resolveType(expression.obj.type, environment);
+			if (!self.analyzed.isAnyClass(ownerType.base)) { return null; }
+			Node? member = self.analyzed.isGenericClass(ownerType.base) ? SemanticTypeSystem.genericMember(self.analyzed, ownerType.base, expression.field) : self.analyzed.classMember(ownerType.base, expression.field);
+			return member != null && member.kind == NK_PROPERTY_DECL && member.access == "class" ? member : null;
+		}
+		if (expression.obj.kind == NK_IDENTIFIER && !environment.hasLocalBinding(expression.obj.name) && self.analyzed.isClass(expression.obj.name)) {
+			Node? member = self.analyzed.classMember(expression.obj.name, expression.field);
+			return member != null && member.kind == NK_PROPERTY_DECL && member.access == "class" ? member : null;
+		}
+		return null;
+	}
+
+	private bool staticPropertyUsesBacking(Node expression, Node property, OwnershipOperandEnvironment environment, string currentPropertyBacking) {
+		if (expression.obj.kind == NK_GENERIC_TYPE_REF && expression.obj.type != null) {
+			Node ownerType = self.resolveType(expression.obj.type, environment);
+			string prefix = ownerType.genericArgs().length > 0 && self.analyzed.isGenericClass(ownerType.base) ? TypeIdentity.mangleGenericType(ownerType.base, ownerType.genericArgs()) : ownerType.base;
+			return DeclarationRegistry.staticPropertyTargetUsesBacking(property, expression.field, currentPropertyBacking, self.context.currentClass, prefix);
+		}
+		return expression.obj.kind == NK_IDENTIFIER && DeclarationRegistry.staticPropertyTargetUsesBacking(property, expression.field, currentPropertyBacking, self.context.currentClass, expression.obj.name);
+	}
+
 	public Node? virtualAssignmentValueType(Node? target, OwnershipOperandEnvironment environment, string currentPropertyBacking) {
 		if (target == null) { return null; }
 		if (target.kind == NK_INDEX_EXPR) {
@@ -329,9 +353,18 @@ class OwnershipSemantics {
 				return null;
 			}
 			Node concreteSetter = setter;
-			return StorageValidator.resolvedIndexedType(concreteSetter.params().get(1).type, receiver, self.analyzed);
+			return StorageValidator.resolvedIndexedType(concreteSetter.params().get(1).type, receiver, "set", self.analyzed);
 		}
 		if (target.kind != NK_FIELD_ACCESS_EXPR) { return null; }
+		Node? staticProp = self.staticPropertyMember(target, environment);
+		if (staticProp != null) {
+			if (self.staticPropertyUsesBacking(target, staticProp, environment, currentPropertyBacking)) { return null; }
+			if (target.obj.kind == NK_GENERIC_TYPE_REF && target.obj.type != null) {
+				Node ownerType = self.resolveType(target.obj.type, environment);
+				return self.analyzed.isGenericClass(ownerType.base) ? SemanticTypeSystem.resolveGenericType(staticProp.type, SemanticTypeSystem.genericTypeMap(self.analyzed, ownerType), self.analyzed) : staticProp.type;
+			}
+			return staticProp.type;
+		}
 		Node? receiver = self.expressionType(target.obj, environment);
 		Node? member = DeclarationRegistry.instanceMemberForType(self.analyzed, receiver, target.field);
 		if (receiver == null || member == null || member.kind != NK_PROPERTY_DECL) {
@@ -356,6 +389,10 @@ class OwnershipSemantics {
 	public bool customPropertyGetterProjection(Node? expression, OwnershipOperandEnvironment environment) {
 		if (expression == null || expression.kind != NK_FIELD_ACCESS_EXPR) {
 			return false;
+		}
+		Node? staticProp = self.staticPropertyMember(expression, environment);
+		if (staticProp != null) {
+			return staticProp.getterBody != null && !self.staticPropertyUsesBacking(expression, staticProp, environment, environment.currentPropertyBacking());
 		}
 		Node? receiverType = self.expressionType(expression.obj, environment);
 		Node? member = DeclarationRegistry.instanceMemberForType(self.analyzed, receiverType, expression.field);

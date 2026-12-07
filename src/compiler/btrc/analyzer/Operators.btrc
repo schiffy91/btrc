@@ -235,20 +235,14 @@ class OperatorSemantics {
 			return !child.isArray && !parent.isArray && child.genericArgs().length == 0 && parent.genericArgs().length == 0 && self.valueDepth(child) == 1 && self.valueDepth(parent) == 1 && self.analyzed.isSubclass(child.base, parent.base);
 		}
 		string currentBase = child.base;
-		bool carriesArgs = true;
+		Vector<Node> currentArgs = child.genericArgs();
 		Map<string, bool> seen = {};
 		while (currentBase != "" && !seen.has(currentBase)) {
 			seen.put(currentBase, true);
 			if (currentBase == parent.base) {
-				if (!carriesArgs) { return parent.genericArgs().length == 0; }
-				return self.genericArgsEqual(child.genericArgs(), parent.genericArgs());
+				return self.genericArgsEqual(currentArgs, parent.genericArgs());
 			}
-			Node? declaration = null;
-			if (self.analyzed.classTable.has(currentBase)) {
-				declaration = self.analyzed.classTable.get(currentBase);
-			} else if (self.analyzed.genericClassTable.has(currentBase)) {
-				declaration = self.analyzed.genericClassTable.get(currentBase);
-			}
+			Node? declaration = self.analyzed.classDecl(currentBase);
 			if (declaration == null) { return false; }
 			string ancestor = (declaration.parent == null ? "" : declaration.parent);
 			if (ancestor == "") { return false; }
@@ -256,15 +250,17 @@ class OperatorSemantics {
 			if (self.analyzed.genericClassTable.has(ancestor)) {
 				ancestorArity = self.analyzed.genericClassTable.get(ancestor).genericParams().length;
 			}
+			Vector<Node> nextArgs = SemanticTypeSystem.parentArgumentsOf(self.analyzed, currentBase, currentArgs);
 			if (ancestorArity > 0) {
-				int currentArity = declaration.genericParams().length;
-				if (!carriesArgs || ancestorArity != currentArity || currentArity != child.genericArgs().length) {
+				if (nextArgs.length != ancestorArity) { return false; }
+				if (declaration.genericParams().length > 0 && currentArgs.length != declaration.genericParams().length) {
 					return false;
 				}
-			} else {
-				carriesArgs = false;
+			} else if (nextArgs.length > 0) {
+				return false;
 			}
 			currentBase = ancestor;
+			currentArgs = nextArgs;
 		}
 		return false;
 	}
@@ -425,8 +421,9 @@ class OperatorSemantics {
 		}
 		if (method == null || method.kind != NK_METHOD_DECL) { return null; }
 		Node concreteMethod = method;
-		if (receiverType.genericArgs().length > 0 && self.analyzed.isGenericClass(receiverType.base)) {
-			return SemanticTypeSystem.resolveGenericType(concreteMethod.returnType, SemanticTypeSystem.genericTypeMap(self.analyzed, receiverType), self.analyzed);
+		Map<string, Node> subs = SemanticTypeSystem.methodTypeMap(self.analyzed, receiverType, methodName);
+		if (subs.length > 0) {
+			return SemanticTypeSystem.resolveGenericType(concreteMethod.returnType, subs, self.analyzed);
 		}
 		return concreteMethod.returnType;
 	}

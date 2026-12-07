@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import struct
 from collections import ChainMap
-from collections.abc import Callable, Container, Iterable, Mapping, Set
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from types import MappingProxyType
@@ -824,6 +824,57 @@ class TypeIdentity:
     def _is_void_pointer(self, type_expr: TypeExpr) -> bool:
         return type_expr.base == "void" and self._reference_depth(type_expr) == 1
 
+    def parent_arguments_of(
+        self,
+        class_info: object,
+        arguments: Sequence[TypeExpr],
+        *,
+        reference_resolver: Callable[[TypeExpr], TypeExpr] | None = None,
+    ) -> tuple[TypeExpr, ...]:
+        """Compute direct parent generic arguments for one specialization of ``class_info``."""
+        parent_args = tuple(getattr(class_info, "parent_generic_args", ()) or ())
+        if not parent_args:
+            return ()
+        params = tuple(getattr(class_info, "generic_params", ()) or ())
+        if not params:
+            return parent_args
+        if len(params) != len(arguments):
+            return ()
+        substitutions = dict(zip(params, arguments, strict=True))
+        resolved: list[TypeExpr] = []
+        for argument in parent_args:
+            substituted = self.substitute(argument, substitutions, reference_resolver=reference_resolver)
+            resolved.append(substituted if substituted is not None else argument)
+        return tuple(resolved)
+
+    def ancestor_substitution(
+        self,
+        class_name: str,
+        class_arguments: Sequence[TypeExpr],
+        ancestor_name: str,
+        class_table: Mapping[str, object],
+        *,
+        reference_resolver: Callable[[TypeExpr], TypeExpr] | None = None,
+    ) -> dict[str, TypeExpr]:
+        """Map ``ancestor_name``'s generic parameters from ``class_name<class_arguments>``."""
+        current_name = class_name
+        current_args = tuple(class_arguments)
+        seen: set[str] = set()
+        while current_name and current_name not in seen:
+            seen.add(current_name)
+            info = class_table.get(current_name)
+            if info is None:
+                break
+            params = tuple(getattr(info, "generic_params", ()) or ())
+            if current_name == ancestor_name:
+                return dict(zip(params, current_args, strict=True)) if len(params) == len(current_args) else {}
+            parent_name = getattr(info, "parent", None)
+            if not parent_name:
+                break
+            current_args = self.parent_arguments_of(info, current_args, reference_resolver=reference_resolver)
+            current_name = parent_name
+        return {}
+
     def _specialization_is_subtype(
         self,
         child: TypeExpr,
@@ -839,12 +890,29 @@ class TypeIdentity:
                 continue
             seen.add(name)
             if name == parent.base:
-                return arguments == tuple(parent.generic_args)
+                if len(arguments) != len(parent.generic_args):
+                    return False
+                return all(
+                    self.shape_key(actual) == self.shape_key(expected)
+                    for actual, expected in zip(arguments, parent.generic_args, strict=True)
+                )
             info = class_table.get(name) or interface_table.get(name)
             if info is None:
                 continue
-            ancestors = (getattr(info, "parent", None), *(getattr(info, "interfaces", ()) or ()))
-            for ancestor in ancestors:
+            direct_parent = getattr(info, "parent", None)
+            if direct_parent:
+                parent_info = class_table.get(direct_parent) or interface_table.get(direct_parent)
+                if parent_info is not None:
+                    parent_arity = len(getattr(parent_info, "generic_params", ()))
+                    if parent_arity == 0:
+                        pending.append((direct_parent, ()))
+                    elif direct_parent in class_table:
+                        parent_arguments = self.parent_arguments_of(info, arguments)
+                        if len(parent_arguments) == parent_arity:
+                            pending.append((direct_parent, parent_arguments))
+                    elif parent_arity == len(getattr(info, "generic_params", ())) == len(arguments):
+                        pending.append((direct_parent, arguments))
+            for ancestor in getattr(info, "interfaces", ()) or ():
                 if not ancestor:
                     continue
                 ancestor_info = class_table.get(ancestor) or interface_table.get(ancestor)
@@ -3299,6 +3367,13 @@ class TypeSystem:
                 decl.return_type = self.upgrade_class_type(decl.return_type)
             elif isinstance(decl, ClassDecl):
                 class_params = set(decl.generic_params)
+                if decl.parent_generic_args:
+                    decl.parent_generic_args = [
+                        self.upgrade_class_type(argument, class_params) for argument in decl.parent_generic_args
+                    ]
+                class_info = self.index.class_table.get(decl.name)
+                if class_info is not None:
+                    class_info.parent_generic_args = list(decl.parent_generic_args)
                 for member in decl.members:
                     if isinstance(member, (FieldDecl, PropertyDecl)):
                         member.type = self.upgrade_class_type(member.type, class_params)
@@ -3307,6 +3382,26 @@ class TypeSystem:
                         for param in member.params:
                             param.type = self.upgrade_class_type(param.type, shadowed)
                         member.return_type = self.upgrade_class_type(member.return_type, shadowed)
+                if class_info is not None and class_info.parent:
+                    parent_info = self.index.class_table.get(class_info.parent)
+                    for field_name, field in class_info.fields.items():
+                        if class_info.field_owners.get(field_name, decl.name) != decl.name and (
+                            parent_info is None or parent_info.fields.get(field_name) is not field
+                        ):
+                            field.type = self.upgrade_class_type(field.type, class_params)
+                    for prop_name, prop in class_info.properties.items():
+                        if class_info.property_owners.get(prop_name, decl.name) != decl.name and (
+                            parent_info is None or parent_info.properties.get(prop_name) is not prop
+                        ):
+                            prop.type = self.upgrade_class_type(prop.type, class_params)
+                    for method_name, method in class_info.methods.items():
+                        if class_info.method_owners.get(method_name, decl.name) != decl.name and (
+                            parent_info is None or parent_info.methods.get(method_name) is not method
+                        ):
+                            shadowed = class_params | set(method.generic_params)
+                            for param in method.params:
+                                param.type = self.upgrade_class_type(param.type, shadowed)
+                            method.return_type = self.upgrade_class_type(method.return_type, shadowed)
             elif isinstance(decl, InterfaceDecl):
                 interface_params = set(decl.generic_params)
                 for method in decl.methods:
@@ -3660,7 +3755,17 @@ class TypeSystem:
         ):
             return const_allowed
         if target.base in self.index.class_table and source.base in self.index.class_table:
-            return self._reference_shapes_compatible(target, source) and self.is_subclass(source.base, target.base)
+            source_info = self.index.class_table[source.base]
+            if source_info.native_language in ("objective-c", "c"):
+                return self._reference_shapes_compatible(target, source) and self.is_subclass(source.base, target.base)
+            return (
+                self.semantic_pointer_depth(target) == self.semantic_pointer_depth(source)
+                and target.is_array == source.is_array
+                and self._const_conversion_allowed(target, source)
+                and self._type_identity.specialization_is_subtype(
+                    source, target, self.index.class_table, self.index.interface_table
+                )
+            )
         if target.base in self.index.interface_table and source.base in self.index.class_table:
             return (
                 const_allowed
@@ -3916,6 +4021,27 @@ class TypeSystem:
             )
             and target.pointer_depth == 1
             and source.pointer_depth <= 1
+        )
+
+    def parent_arguments_of(self, class_name: str, arguments: Sequence[TypeExpr]) -> tuple[TypeExpr, ...]:
+        """Compute direct parent generic arguments for one specialization of ``class_name``."""
+        class_info = self.index.class_table.get(class_name)
+        if class_info is None:
+            return ()
+        return self._type_identity.parent_arguments_of(
+            class_info, arguments, reference_resolver=self.upgrade_class_type
+        )
+
+    def ancestor_substitution(
+        self, class_name: str, class_arguments: Sequence[TypeExpr], ancestor_name: str
+    ) -> dict[str, TypeExpr]:
+        """Map ``ancestor_name``'s generic parameters from ``class_name<class_arguments>``."""
+        return self._type_identity.ancestor_substitution(
+            class_name,
+            class_arguments,
+            ancestor_name,
+            self.index.class_table,
+            reference_resolver=self.upgrade_class_type,
         )
 
     def is_subclass(self, child: str, parent: str) -> bool:

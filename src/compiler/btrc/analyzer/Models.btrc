@@ -501,9 +501,13 @@ class Analyzed {
 	public bool memberIndexReady;
 	public Map<string, Node> classMemberIndex;
 	public Map<string, Node> classMethodIndex;
+	public Map<string, string> classMemberOwnerIndex;
+	public Map<string, string> classMethodOwnerIndex;
 	public Map<string, Node> classConstructorIndex;
 	public Map<string, Node> genericMemberIndex;
 	public Map<string, Node> genericMethodIndex;
+	public Map<string, string> genericMemberOwnerIndex;
+	public Map<string, string> genericMethodOwnerIndex;
 	public Map<string, Node> genericConstructorIndex;
 	/* for-in iterable identity -> semantic proof of real array capacity. */
 	public Map<string, bool> arrayIterationCapacityKeys;
@@ -572,9 +576,13 @@ class Analyzed {
 		self.memberIndexReady = false;
 		self.classMemberIndex = {};
 		self.classMethodIndex = {};
+		self.classMemberOwnerIndex = {};
+		self.classMethodOwnerIndex = {};
 		self.classConstructorIndex = {};
 		self.genericMemberIndex = {};
 		self.genericMethodIndex = {};
+		self.genericMemberOwnerIndex = {};
+		self.genericMethodOwnerIndex = {};
 		self.genericConstructorIndex = {};
 		self.arrayIterationCapacityKeys = {};
 		self.constantArrayBoundKeys = {};
@@ -802,6 +810,34 @@ class Analyzed {
 	/* True if `name` names a known (non-generic) class. */
 	public bool isClass(string name) { return self.classTable.has(name); }
 
+	/* True if `name` names any declared class, ordinary or generic. */
+	public bool isAnyClass(string name) { return self.classTable.has(name) || self.genericClassTable.has(name); }
+
+	/* The ClassDecl for an ordinary or generic class, or null. */
+	public Node? classDecl(string name) {
+		if (self.classTable.has(name)) { return self.classTable.get(name); }
+		if (self.genericClassTable.has(name)) { return self.genericClassTable.get(name); }
+		return null;
+	}
+
+	/* Defining class name for a resolved member (field, property or method), or "". */
+	public string memberOwner(string cls, string member) {
+		self.requireMemberIndex();
+		string key = Analyzed.memberKey(cls, member);
+		if (self.classMemberOwnerIndex.has(key)) { return self.classMemberOwnerIndex.get(key); }
+		if (self.genericMemberOwnerIndex.has(key)) { return self.genericMemberOwnerIndex.get(key); }
+		return "";
+	}
+
+	/* Defining class name for a resolved method, or "". */
+	public string methodOwner(string cls, string method) {
+		self.requireMemberIndex();
+		string key = Analyzed.memberKey(cls, method);
+		if (self.classMethodOwnerIndex.has(key)) { return self.classMethodOwnerIndex.get(key); }
+		if (self.genericMethodOwnerIndex.has(key)) { return self.genericMethodOwnerIndex.get(key); }
+		return "";
+	}
+
 	/* Interfaces share managed receiver identity with their implementers. */
 	public bool isInterface(string name) { return self.interfaceTable.has(name); }
 
@@ -1019,21 +1055,13 @@ class Analyzed {
      * methods first in their order, child's own appended, an override keeping the
      * parent's position but using the child's decl. Excludes constructors and
      * __del__. Mirrors ClassInfo.methods after _resolve_class_parents. */
-	public Vector<MethodEntry> mergedMethods(string cls) {
-		Vector<MethodEntry> out = [];
-		if (!self.classTable.has(cls)) { return out; }
-		Node decl = self.classTable.get(cls);
-		Map<string, int> idx = {};
+	private void collectMergedMethods(string cls, Vector<MethodEntry> out, Map<string, int> idx, Map<string, bool> visited) {
+		Node? decl = self.classDecl(cls);
+		if (decl == null || visited.has(cls)) { return; }
+		visited.put(cls, true);
 		string par = self.parentName(decl);
-		if (par != "" && self.classTable.has(par)) {
-			Vector<MethodEntry> pm = self.mergedMethods(par);
-			int p = 0;
-			while (p < pm.length) {
-				MethodEntry pe = pm.get(p);
-				idx.put(pe.name, out.length);
-				out.push(MethodEntry(pe.name, pe.sig));
-				p = p + 1;
-			}
+		if (par != "" && self.isAnyClass(par)) {
+			self.collectMergedMethods(par, out, idx, visited);
 		}
 		int i = 0;
 		while (i < decl.members().length) {
@@ -1048,6 +1076,13 @@ class Analyzed {
 			}
 			i = i + 1;
 		}
+	}
+
+	public Vector<MethodEntry> mergedMethods(string cls) {
+		Vector<MethodEntry> out = [];
+		Map<string, int> idx = {};
+		Map<string, bool> visited = {};
+		self.collectMergedMethods(cls, out, idx, visited);
 		return out;
 	}
 }

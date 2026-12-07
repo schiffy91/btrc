@@ -14,7 +14,7 @@ def _instance_arguments(analyzed, base: str) -> set[tuple[str, ...]]:
     return {tuple(argument.base for argument in arguments) for arguments in analyzed.generic_instances.get(base, ())}
 
 
-def test_static_initializer_is_scanned_before_fail_closed_storage_error():
+def test_static_initializer_closes_generic_argument_without_error():
     analyzed = _analyze(
         """
         class StaticNested<T> { public StaticNested() {} }
@@ -30,8 +30,24 @@ def test_static_initializer_is_scanned_before_fail_closed_storage_error():
         """
     )
 
-    assert any("not supported on a generic class" in error for error in analyzed.errors)
+    assert not analyzed.errors, analyzed.errors
     assert ("int",) in _instance_arguments(analyzed, "StaticNested")
+
+
+def test_bare_generic_static_member_access_requires_type_arguments():
+    analyzed = _analyze(
+        """
+        class StaticSeed<T> {
+            class int count = 0;
+            public StaticSeed() {}
+        }
+        int main() {
+            return StaticSeed.count;
+        }
+        """
+    )
+
+    assert any("requires type arguments to access static member 'count'" in error for error in analyzed.errors)
 
 
 def test_nested_generic_inside_lambda_body_closes_under_class_substitution():

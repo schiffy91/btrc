@@ -987,7 +987,9 @@ class RealtimeAnalyzer {
 
 	private Node? methodDeclaration(Node callee, RealtimeCallable callable) {
 		string owner = "";
-		if (callee.obj.kind == NK_IDENTIFIER && (self.analyzed.isClass(callee.obj.name) || self.analyzed.isGenericClass(callee.obj.name))) {
+		if (callee.obj.kind == NK_GENERIC_TYPE_REF && callee.obj.type != null && self.analyzed.isAnyClass(callee.obj.type.base)) {
+			owner = callee.obj.type.base;
+		} else if (callee.obj.kind == NK_IDENTIFIER && (self.analyzed.isClass(callee.obj.name) || self.analyzed.isGenericClass(callee.obj.name))) {
 			owner = callee.obj.name;
 		} else {
 			Node? receiver = self.expressionTypes.infer(callee.obj, callable.variables);
@@ -1004,7 +1006,9 @@ class RealtimeAnalyzer {
 
 	private void propertyEvent(Node access, string kind, RealtimeCallable callable) {
 		string owner = "";
-		if (access.obj.kind == NK_IDENTIFIER && (self.analyzed.isClass(access.obj.name) || self.analyzed.isGenericClass(access.obj.name))) {
+		if (access.obj.kind == NK_GENERIC_TYPE_REF && access.obj.type != null && self.analyzed.isAnyClass(access.obj.type.base)) {
+			owner = access.obj.type.base;
+		} else if (access.obj.kind == NK_IDENTIFIER && (self.analyzed.isClass(access.obj.name) || self.analyzed.isGenericClass(access.obj.name))) {
 			owner = access.obj.name;
 		} else {
 			Node? receiver = self.expressionTypes.infer(access.obj, callable.variables);
@@ -1013,7 +1017,7 @@ class RealtimeAnalyzer {
 			}
 		}
 		if (owner == "") { return; }
-		Node? member = self.analyzed.classMember(owner, access.field);
+		Node? member = self.analyzed.isGenericClass(owner) ? SemanticTypeSystem.genericMember(self.analyzed, owner, access.field) : self.analyzed.classMember(owner, access.field);
 		if (member == null || member.kind != NK_PROPERTY_DECL) { return; }
 		string propertyKey = AstIdentity.key(member) + ":" + kind;
 		if (!self.propertyKeys.has(propertyKey)) {
@@ -2117,6 +2121,12 @@ class UiEffectAnalyzer {
 				}
 				return;
 			}
+			if (callee.obj.kind == NK_GENERIC_TYPE_REF && callee.obj.type != null && self.analyzed.isAnyClass(callee.obj.type.base)) {
+				string owner = callee.obj.type.base;
+				Node? decl = self.analyzed.isGenericClass(owner) ? self.analyzed.genericClassMethod(owner, callee.field) : self.analyzed.classMethod(owner, callee.field);
+				if (decl != null) { self.sourceCall(decl, call, callable, owner); }
+				return;
+			}
 			if (callee.obj.kind == NK_IDENTIFIER && (self.analyzed.isClass(callee.obj.name) || self.analyzed.isGenericClass(callee.obj.name))) {
 				string owner = callee.obj.name;
 				Node? decl = self.analyzed.isGenericClass(owner) ? self.analyzed.genericClassMethod(owner, callee.field) : self.analyzed.classMethod(owner, callee.field);
@@ -2179,7 +2189,9 @@ class UiEffectAnalyzer {
 
 	private void propertyEvent(Node access, string kind, RealtimeCallable callable) {
 		string owner = "";
-		if (access.obj.kind == NK_IDENTIFIER && (self.analyzed.isClass(access.obj.name) || self.analyzed.isGenericClass(access.obj.name))) {
+		if (access.obj.kind == NK_GENERIC_TYPE_REF && access.obj.type != null && self.analyzed.isAnyClass(access.obj.type.base)) {
+			owner = access.obj.type.base;
+		} else if (access.obj.kind == NK_IDENTIFIER && (self.analyzed.isClass(access.obj.name) || self.analyzed.isGenericClass(access.obj.name))) {
 			owner = access.obj.name;
 		} else {
 			Node? receiver = self.expressionTypes.infer(access.obj, callable.variables);
@@ -2188,7 +2200,7 @@ class UiEffectAnalyzer {
 			}
 		}
 		if (owner == "") { return; }
-		Node? member = self.analyzed.classMember(owner, access.field);
+		Node? member = self.analyzed.isGenericClass(owner) ? SemanticTypeSystem.genericMember(self.analyzed, owner, access.field) : self.analyzed.classMember(owner, access.field);
 		if (member == null || member.kind != NK_PROPERTY_DECL) { return; }
 		string pkey = AstIdentity.key(member) + ":" + kind;
 		if (self.propertyKeys.has(pkey)) {
@@ -2805,6 +2817,16 @@ class VerifiabilityAnalyzer {
 				}
 				return;
 			}
+			if (callee.obj.kind == NK_GENERIC_TYPE_REF && callee.obj.type != null && self.analyzed.isAnyClass(callee.obj.type.base)) {
+				string owner = callee.obj.type.base;
+				if (arenaAllowed && VerifiabilityAnalyzer.isArenaExemptType(owner)) { return; }
+				Node? decl = self.analyzed.isGenericClass(owner) ? self.analyzed.genericClassMethod(owner, callee.field) : self.analyzed.classMethod(owner, callee.field);
+				if (decl != null) {
+					string dkey = AstIdentity.key(decl);
+					if (self.declarationKeys.has(dkey)) { self.addEdge(c, self.declarationKeys.get(dkey), call); }
+				}
+				return;
+			}
 			if (callee.obj.kind == NK_IDENTIFIER && self.analyzed.classTable.has(callee.obj.name)) {
 				string owner = callee.obj.name;
 				if (arenaAllowed && VerifiabilityAnalyzer.isArenaExemptType(owner)) { return; }
@@ -2851,14 +2873,16 @@ class VerifiabilityAnalyzer {
 
 	private void resolvePropertyEdge(RealtimeCallable c, Node access, string kind) {
 		string owner = "";
-		if (access.obj.kind == NK_IDENTIFIER && self.analyzed.classTable.has(access.obj.name)) {
+		if (access.obj.kind == NK_GENERIC_TYPE_REF && access.obj.type != null && self.analyzed.isAnyClass(access.obj.type.base)) {
+			owner = access.obj.type.base;
+		} else if (access.obj.kind == NK_IDENTIFIER && self.analyzed.isAnyClass(access.obj.name)) {
 			owner = access.obj.name;
 		} else {
 			Node? recv = self.expressionTypes.infer(access.obj, c.variables);
-			if (recv != null && self.analyzed.classTable.has(recv.base)) { owner = recv.base; }
+			if (recv != null && self.analyzed.isAnyClass(recv.base)) { owner = recv.base; }
 		}
 		if (owner.isEmpty()) { return; }
-		Node? prop = self.analyzed.classMember(owner, access.field);
+		Node? prop = self.analyzed.isGenericClass(owner) ? SemanticTypeSystem.genericMember(self.analyzed, owner, access.field) : self.analyzed.classMember(owner, access.field);
 		if (prop == null || prop.kind != NK_PROPERTY_DECL) { return; }
 		string pkey = AstIdentity.key(prop) + ":" + kind;
 		if (self.propertyKeys.has(pkey)) { self.addEdge(c, self.propertyKeys.get(pkey), access); }
@@ -3535,6 +3559,15 @@ class VerifiabilityAnalyzer {
 							if (self.declarationKeys.has(dkey)) { return self.declarationKeys.get(dkey); }
 						}
 					}
+				}
+				return "";
+			}
+			if (callee.obj.kind == NK_GENERIC_TYPE_REF && callee.obj.type != null && self.analyzed.isAnyClass(callee.obj.type.base)) {
+				string owner = callee.obj.type.base;
+				Node? decl = self.analyzed.isGenericClass(owner) ? self.analyzed.genericClassMethod(owner, callee.field) : self.analyzed.classMethod(owner, callee.field);
+				if (decl != null) {
+					string dkey = AstIdentity.key(decl);
+					if (self.declarationKeys.has(dkey)) { return self.declarationKeys.get(dkey); }
 				}
 				return "";
 			}

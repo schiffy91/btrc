@@ -51,9 +51,10 @@ class ConcurrencyLowerer {
 		Vector<IRNode> body = [];
 		body.push(IRNode.variableDeclaration(envType, "__env", IRNode.cast(envType, IRNode.variable("__raw"))));
 		IRNode field = IRNode.fieldAccess(IRNode.variable("__env"), self.hostedAbi.lexicalBindingCName(fieldName, false), true);
-		body.push(IRNode.variableDeclaration(self.cTypes.lower(captureType), "__value", field));
+		Node resolvedCapture = self.cTypes.resolveBodyType(captureType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+		body.push(IRNode.variableDeclaration(self.cTypes.lower(resolvedCapture), "__value", field));
 		body.push(IRNode.assignment(field, IRNode.literal("NULL")));
-		body.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(IRNode.variable("__value"), self.cTypes.resolveBodyType(captureType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))));
+		body.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(IRNode.variable("__value"), resolvedCapture)));
 		definition.body = IRNode.block(body);
 		return definition;
 	}
@@ -100,7 +101,8 @@ class ConcurrencyLowerer {
 
 	public bool threadResultRequiresBox(Node? retType) {
 		if (retType == null) { return false; }
-		Node? resolved = SemanticTypeSystem.resolveTypedefType(retType, self.analyzed.typedefTable);
+		Node concrete = self.cTypes.resolveBodyType(retType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+		Node? resolved = SemanticTypeSystem.resolveTypedefType(concrete, self.analyzed.typedefTable);
 		if (resolved == null || (resolved.base == "void" && resolved.pointerDepth == 0)) {
 			return false;
 		}
@@ -182,8 +184,10 @@ class ConcurrencyLowerer {
 	}
 
 	public IRNode boxThreadResult(IRNode? expr, Node? retType) {
-		Node? resolved = SemanticTypeSystem.resolveTypedefType(retType, self.analyzed.typedefTable);
-		if (expr == null || resolved == null || (resolved.base == "void" && resolved.pointerDepth == 0)) {
+		if (expr == null || retType == null) { return IRNode.literal("NULL"); }
+		Node concrete = self.cTypes.resolveBodyType(retType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+		Node? resolved = SemanticTypeSystem.resolveTypedefType(concrete, self.analyzed.typedefTable);
+		if (resolved == null || (resolved.base == "void" && resolved.pointerDepth == 0)) {
 			return IRNode.literal("NULL");
 		}
 		if (!self.threadResultRequiresBox(resolved)) {
@@ -193,12 +197,14 @@ class ConcurrencyLowerer {
 	}
 
 	public IRNode unboxThreadResult(IRNode payloadCall, Node? retType) {
-		Node? resolved = SemanticTypeSystem.resolveTypedefType(retType, self.analyzed.typedefTable);
+		if (retType == null) { return payloadCall; }
+		Node concrete = self.cTypes.resolveBodyType(retType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+		Node? resolved = SemanticTypeSystem.resolveTypedefType(concrete, self.analyzed.typedefTable);
 		if (resolved == null || (resolved.base == "void" && resolved.pointerDepth == 0)) {
 			return payloadCall;
 		}
 		if (!self.threadResultRequiresBox(resolved)) {
-			return IRNode.cast(self.cTypes.lower(retType), payloadCall);
+			return IRNode.cast(self.cTypes.lower(concrete), payloadCall);
 		}
 		return self.unboxExactValue(payloadCall, resolved, "__btrc_thread");
 	}
@@ -224,7 +230,8 @@ class ConcurrencyLowerer {
 	public IRNode consumeThreadHandle(IRNode obj) { return self.consumeOpaqueHandle(obj, "__btrc_thread_t", "__btrc_thread"); }
 
 	public void appendThreadResultDisposal(Vector<IRNode> args, Node? resultType) {
-		Node? resolved = SemanticTypeSystem.resolveTypedefType(resultType, self.analyzed.typedefTable);
+		Node? concrete = resultType == null ? null : self.cTypes.resolveBodyType(resultType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+		Node? resolved = SemanticTypeSystem.resolveTypedefType(concrete, self.analyzed.typedefTable);
 		IRNode context = IRNode.literal("NULL");
 		IRNode contextSize = IRNode.literal("0");
 		IRNode callback = IRNode.literal("NULL");

@@ -279,6 +279,7 @@ class FeImportReferenceCollector {
 			if (node.parent != null) {
 				self.add(node.parent, node.line, node.col, true);
 			}
+			if (node.kind == NK_CLASS_DECL) { self.visitList(node.parentGenericArgs()); }
 			int interfaceIndex = 0;
 			while (interfaceIndex < node.interfaces().length) {
 				self.add(node.interfaces().get(interfaceIndex), node.line, node.col, true);
@@ -409,6 +410,7 @@ class FeImportReferenceCollector {
 		if (node.casesStorage != null) { self.pushReferenceList(node.casesStorage, pending); }
 		if (node.statementsStorage != null) { self.pushReferenceList(node.statementsStorage, pending); }
 		if (node.genericArgsStorage != null) { self.pushReferenceList(node.genericArgsStorage, pending); }
+		if (node.parentGenericArgsStorage != null) { self.pushReferenceList(node.parentGenericArgsStorage, pending); }
 		if (node.variantsStorage != null) { self.pushReferenceList(node.variantsStorage, pending); }
 		if (node.valuesStorage != null) { self.pushReferenceList(node.valuesStorage, pending); }
 		if (node.fieldsStorage != null) { self.pushReferenceList(node.fieldsStorage, pending); }

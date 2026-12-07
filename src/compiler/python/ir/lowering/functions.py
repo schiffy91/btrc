@@ -128,6 +128,12 @@ class FunctionLowerer:
             if collection_instance_method
             else None
         )
+        definition_owner = (
+            self._session.current_class.method_owners.get(method.name, view.owner_name)
+            if self._session.current_class is not None
+            else view.owner_name
+        )
+        inherited_instance_method = method.access != "class" and definition_owner != view.owner_name
         function = IRFunctionDef(
             name=declaration.name,
             return_type=declaration.return_type,
@@ -151,6 +157,26 @@ class FunctionLowerer:
                     ],
                     callable_bindings=method.params,
                 )
+                if inherited_instance_method:
+                    def_info = self._analyzed.class_table.get(definition_owner)
+                    def_self_type = TypeExpr(
+                        base=definition_owner,
+                        generic_args=[TypeExpr(base=p) for p in (def_info.generic_params if def_info else ())],
+                        pointer_depth=1,
+                    )
+                    def_c_type = self._types.render(def_self_type)
+                    body.stmts.insert(
+                        0,
+                        IRExprStmt(expr=IRCast(target_type=CType(text="void"), expr=IRVar(name="self"))),
+                    )
+                    body.stmts.insert(
+                        0,
+                        IRVarDecl(
+                            c_type=CType(text=def_c_type),
+                            name="self",
+                            init=IRCast(target_type=CType(text=def_c_type), expr=IRVar(name="__btrc_self")),
+                        ),
+                    )
                 function.body = body
                 if collection_type is not None:
                     self._collections.protect_collection_boundary(
@@ -173,9 +199,19 @@ class FunctionLowerer:
     ) -> IRFunctionDecl:
         """Describe one generic method instance through shared signature policy."""
         method = view.declaration
+        owner_info = self._analyzed.class_table.get(view.owner_name)
+        definition_owner = (
+            owner_info.method_owners.get(method.name, view.owner_name) if owner_info is not None else view.owner_name
+        )
+        inherited_instance_method = method.access != "class" and definition_owner != view.owner_name
         params = []
         if method.access != "class":
-            params.append(IRParam(c_type=CType(text=f"{view.owner_symbol}*"), name="self"))
+            params.append(
+                IRParam(
+                    c_type=CType(text=f"{view.owner_symbol}*"),
+                    name="__btrc_self" if inherited_instance_method else "self",
+                )
+            )
         for parameter in method.params:
             resolved = self._types.resolve_active_type(parameter.type)
             params.append(self._signatures.lower_source_param(parameter, resolved_type=resolved))
@@ -256,47 +292,69 @@ class FunctionLowerer:
             self.materialize_default_helpers(default_plans)
             self.materialize_deferred_functions()
 
+    @contextmanager
+    def _deferred_specialization_context(self, specialization, current_class, current_class_name):
+        previous_class = self._session.current_class
+        previous_class_name = self._session.current_class_name
+        self._session.current_class = current_class
+        self._session.current_class_name = current_class_name
+        try:
+            if specialization is not None:
+                with self._session.specialization(specialization):
+                    yield
+            else:
+                yield
+        finally:
+            self._session.current_class = previous_class
+            self._session.current_class_name = previous_class_name
+
     def materialize_deferred_functions(
         self,
     ) -> None:
         """Materialize deferred lambdas and thread wrappers through this stack."""
         while self._session.pending_lambdas:
             plan = self._session.pending_lambdas.pop(0)
-            self.lower_lambda(
-                plan.node,
-                function_name=plan.function_name,
-                capture_abis=plan.capture_abis,
-                captured_array_names=plan.captured_array_names,
-            )
+            with self._deferred_specialization_context(
+                plan.specialization, plan.current_class, plan.current_class_name
+            ):
+                self.lower_lambda(
+                    plan.node,
+                    function_name=plan.function_name,
+                    capture_abis=plan.capture_abis,
+                    captured_array_names=plan.captured_array_names,
+                )
         while self._session.pending_thread_spawns:
             plan = self._session.pending_thread_spawns.pop(0)
-            provenance = CallableProvenance(
-                self._analyzed, self._session, self._types, self._signatures, self._expressions
-            )
-            body_plan = self._concurrency.plan_spawn_wrapper_body(
-                plan,
-                provenance,
-            )
-            with self.isolated_function_context(
-                plan.return_c_type,
-                plan.return_type,
+            with self._deferred_specialization_context(
+                plan.specialization, plan.current_class, plan.current_class_name
             ):
-                lowered_body = (
-                    self._statements.lower_block(
-                        body_plan.source,
-                        provenance,
-                        local_bindings=body_plan.local_bindings,
-                        callable_bindings=plan.function.params,
-                        callable_abis=body_plan.callable_abis,
-                    )
-                    if body_plan.source is not None
-                    else None
+                provenance = CallableProvenance(
+                    self._analyzed, self._session, self._types, self._signatures, self._expressions
                 )
-            self._concurrency.materialize_spawn_wrapper(
-                plan,
-                body_plan,
-                lowered_body,
-            )
+                body_plan = self._concurrency.plan_spawn_wrapper_body(
+                    plan,
+                    provenance,
+                )
+                with self.isolated_function_context(
+                    plan.return_c_type,
+                    plan.return_type,
+                ):
+                    lowered_body = (
+                        self._statements.lower_block(
+                            body_plan.source,
+                            provenance,
+                            local_bindings=body_plan.local_bindings,
+                            callable_bindings=plan.function.params,
+                            callable_abis=body_plan.callable_abis,
+                        )
+                        if body_plan.source is not None
+                        else None
+                    )
+                self._concurrency.materialize_spawn_wrapper(
+                    plan,
+                    body_plan,
+                    lowered_body,
+                )
 
     def emit_function_decl(self, decl: FunctionDecl):
         """Lower a top-level FunctionDecl to an IRFunctionDef or forward decl."""
@@ -489,7 +547,7 @@ class FunctionLowerer:
             params.append(provenance.lower_source_param(p))
         if has_captures:
             params.append(IRParam(c_type=CType(text="void*"), name="__btrc_env"))
-        return_type = self.resolved_lambda_return_type(node)
+        return_type = self._types.resolve_active_type(self.resolved_lambda_return_type(node))
         ret_type = self._types.render(return_type) if return_type else "void"
         body_stmts = []
         if has_captures:

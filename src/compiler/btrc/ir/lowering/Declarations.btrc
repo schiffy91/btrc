@@ -650,8 +650,83 @@ class DeclarationLowerer {
 		self.lowerPreprocessorDirective(d.text, m);
 	}
 
-	/* Emit one generic instance: struct, typed callable declarations, then
-     * init/new/destroy + methods (all `static`). */
+	private string parentSymbol(Node decl, Vector<Node> classArgs) {
+		string par = DeclarationRegistry.parentName(decl);
+		if (par == "") { return ""; }
+		if (self.analyzed.isGenericClass(par)) {
+			Vector<Node> parentArgs = SemanticTypeSystem.parentArgumentsOf(self.analyzed, decl.name, classArgs);
+			if (parentArgs.length > 0) { return TypeIdentity.mangleGenericType(par, parentArgs); }
+		}
+		return par;
+	}
+
+	private string ancestorSymbol(string childName, Vector<Node> childArgs, string ancestorName) {
+		if (!self.analyzed.isGenericClass(ancestorName)) { return ancestorName; }
+		Map<string, Node> subs = SemanticTypeSystem.ancestorTypeMap(self.analyzed, childName, childArgs, ancestorName);
+		Node? ancDecl = self.analyzed.classDecl(ancestorName);
+		Vector<Node> ancArgs = [];
+		if (ancDecl != null) {
+			for gp in ancDecl.genericParams() {
+				if (subs.has(gp)) { ancArgs.push(subs.get(gp)); }
+			}
+		}
+		if (ancArgs.length > 0) { return TypeIdentity.mangleGenericType(ancestorName, ancArgs); }
+		return ancestorName;
+	}
+
+	private bool constructorHasSuperCall(Node? ctor) {
+		if (ctor == null || ctor.bodyNode == null) { return false; }
+		Vector<Node> pending = [ctor.bodyNode];
+		while (pending.length > 0) {
+			Node current = pending.pop();
+			if (current.kind == NK_CALL_EXPR && current.callee != null && current.callee.kind == NK_SUPER_EXPR) {
+				return true;
+			}
+			AstStructure.children(current, pending);
+		}
+		return false;
+	}
+
+	private bool constructorHasLeadingSuper(Node? ctor) {
+		if (ctor == null || ctor.bodyNode == null || ctor.bodyNode.statements().length == 0) { return false; }
+		Node first = ctor.bodyNode.statements().get(0);
+		return first.kind == NK_EXPR_STMT && first.expr != null && first.expr.kind == NK_CALL_EXPR && first.expr.callee != null && first.expr.callee.kind == NK_SUPER_EXPR;
+	}
+
+	private void appendParentFieldsRecursive(string cls, Vector<Node> clsArgs, IRStructDef sd, Map<string, bool> visited) {
+		if (visited.has(cls)) { return; }
+		Node? decl = self.analyzed.classDecl(cls);
+		if (decl == null) { return; }
+		visited.put(cls, true);
+		string par = DeclarationRegistry.parentName(decl);
+		if (par != "" && self.analyzed.isAnyClass(par)) {
+			Vector<Node> parentArgs = SemanticTypeSystem.parentArgumentsOf(self.analyzed, cls, clsArgs);
+			self.appendParentFieldsRecursive(par, parentArgs, sd, visited);
+		}
+		Map<string, Node> subs = {};
+		int g = 0;
+		while (g < decl.genericParams().length && g < clsArgs.length) {
+			subs.put(decl.genericParams().get(g), clsArgs.get(g));
+			g = g + 1;
+		}
+		int i = 0;
+		while (i < decl.members().length) {
+			Node mem = decl.members().get(i);
+			string storage = DeclarationRegistry.instanceStorageName(mem);
+			if (storage != "") {
+				if (subs.length > 0) {
+					sd.fields.push(self.genericField(mem, storage, subs));
+				} else {
+					sd.fields.push(self.field(mem, storage));
+				}
+			}
+			i = i + 1;
+		}
+	}
+
+	/* Emit one generic instance: struct, static members, typed callable
+     * declarations, then init/new/destroy + methods + inherited wrappers
+     * (all `static`). */
 	public void emitGenericInstance(GenInstance inst, IRModule m) {
 		/* The same source AST is lowered once per concrete type map. Never let
          * one instance reuse another instance's inferred expression type. */
@@ -665,10 +740,16 @@ class DeclarationLowerer {
 			g = g + 1;
 		}
 
-		/* ARC header, then resolved fields. */
+		/* ARC header, inherited parent fields, then own resolved fields. */
 		IRStructDef sd = IRStructDef();
 		sd.name = mangled;
 		self.managedTypes.appendHeaderField(sd);
+		string par = DeclarationRegistry.parentName(decl);
+		if (par != "" && self.analyzed.isAnyClass(par)) {
+			Vector<Node> parentArgs = SemanticTypeSystem.parentArgumentsOf(self.analyzed, inst.base, inst.args);
+			Map<string, bool> fieldVisited = {};
+			self.appendParentFieldsRecursive(par, parentArgs, sd, fieldVisited);
+		}
 		int fi = 0;
 		while (fi < decl.members().length) {
 			Node mem = decl.members().get(fi);
@@ -679,6 +760,23 @@ class DeclarationLowerer {
 			fi = fi + 1;
 		}
 		m.structDefs.push(sd);
+
+		/* Set context for static initializers + body lowering. */
+		string savedClass = self.context.currentClass;
+		string savedReturnC = self.context.currentReturnCType;
+		Node? savedReturnType = self.context.currentReturnType;
+		bool savedReturnOwned = self.context.currentReturnOwned;
+		bool savedBatchExplicitReleases = self.context.batchExplicitReleases;
+		bool savedBatchedCycleRelease = self.context.hasBatchedCycleRelease;
+		bool savedCollectionEdgeKeeps = self.context.collectionEdgeKeeps;
+		self.context.currentClass = mangled;
+		self.context.genericBody = true;
+		self.context.activeTypeMap = typeMap;
+		self.context.batchExplicitReleases = false;
+		self.context.hasBatchedCycleRelease = false;
+		self.context.collectionEdgeKeeps = self.cycleBoundaries.publicCollectionBase(inst.base);
+
+		self.emitClassStaticFieldsFor(decl, mangled, true, typeMap, m);
 
 		/* Constructor params (resolved). */
 		Node? ctor = self.functions.genericConstructor(decl);
@@ -714,14 +812,19 @@ class DeclarationLowerer {
 		m.functionDecls.push(newDeclaration);
 
 		StdlibReachability? reachability = self.context.reachability;
+		Map<string, bool> ownDeclMethods = {};
+		Map<string, bool> ownDeclProperties = {};
 		int mi = 0;
 		while (mi < decl.members().length) {
 			Node mem = decl.members().get(mi);
+			if (mem.kind == NK_METHOD_DECL) { ownDeclMethods.put(mem.name, true); }
 			bool lowered = reachability == null || mem.kind != NK_METHOD_DECL || reachability.reachesMethod(decl, mem);
 			if (lowered && mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__" && mem.genericParams().length == 0 && mem.gpu == null && GenericLowerer.selects(self.analyzed, inst, "method", mem.name)) {
 				string retC = self.cTypes.lowerGeneric(mem.returnType, typeMap);
 				IRFunctionDecl methodDeclaration = IRFunctionDecl(mangled + "_" + mem.name, retC, true);
-				methodDeclaration.params.push(IRParam(mangled + "*", "self"));
+				if (mem.access != "class") {
+					methodDeclaration.params.push(IRParam(mangled + "*", "self"));
+				}
 				int k = 0;
 				while (k < mem.params().length) {
 					Node pp = mem.params().get(k);
@@ -730,26 +833,49 @@ class DeclarationLowerer {
 				}
 				m.functionDecls.push(methodDeclaration);
 			} else if (mem.kind == NK_PROPERTY_DECL) {
+				ownDeclProperties.put(mem.name, true);
 				self.emitGenericPropertyForwardDecls(inst, mem, typeMap, m);
 			}
 			mi = mi + 1;
 		}
-
-		/* Set context for body lowering: self -> the generic instance type, and
-         * mark we're inside a generic method (raw operator lowering). */
-		string savedClass = self.context.currentClass;
-		string savedReturnC = self.context.currentReturnCType;
-		Node? savedReturnType = self.context.currentReturnType;
-		bool savedReturnOwned = self.context.currentReturnOwned;
-		bool savedBatchExplicitReleases = self.context.batchExplicitReleases;
-		bool savedBatchedCycleRelease = self.context.hasBatchedCycleRelease;
-		bool savedCollectionEdgeKeeps = self.context.collectionEdgeKeeps;
-		self.context.currentClass = mangled;
-		self.context.genericBody = true;
-		self.context.activeTypeMap = typeMap;
-		self.context.batchExplicitReleases = false;
-		self.context.hasBatchedCycleRelease = false;
-		self.context.collectionEdgeKeeps = self.cycleBoundaries.publicCollectionBase(inst.base);
+		if (par != "" && self.analyzed.isAnyClass(par)) {
+			Vector<MethodEntry> pm = self.analyzed.mergedMethods(par);
+			int k = 0;
+			while (k < pm.length) {
+				MethodEntry e = pm.get(k);
+				bool inheritedLowered = reachability == null || reachability.reachesMethod(decl, e.sig);
+				if (inheritedLowered && !ownDeclMethods.has(e.name) && e.sig.genericParams().length == 0 && GenericLowerer.selects(self.analyzed, inst, "method", e.name)) {
+					string defOwner = self.analyzed.methodOwner(inst.base, e.name);
+					if (defOwner == "") { defOwner = par; }
+					Map<string, Node> ancSubs = SemanticTypeSystem.ancestorTypeMap(self.analyzed, inst.base, inst.args, defOwner);
+					string retC = self.cTypes.lowerGeneric(e.sig.returnType, ancSubs);
+					IRFunctionDecl wrapper = IRFunctionDecl(mangled + "_" + e.name, retC, true);
+					if (e.sig.access != "class") {
+						wrapper.params.push(IRParam(mangled + "*", "self"));
+					}
+					int wp = 0;
+					while (wp < e.sig.params().length) {
+						Node pp = e.sig.params().get(wp);
+						wrapper.params.push(self.cTypes.lowerResolvedParameter(pp, SemanticTypeSystem.resolveGenericType(pp.type, ancSubs, self.analyzed), self.cTypes.lowerGeneric(pp.type, ancSubs)));
+						wp = wp + 1;
+					}
+					m.functionDecls.push(wrapper);
+				}
+				k = k + 1;
+			}
+			Vector<Node> inheritedProps = DeclarationRegistry.mergedClassProperties(self.analyzed, par);
+			int pi = 0;
+			while (pi < inheritedProps.length) {
+				Node prop = inheritedProps.get(pi);
+				if (!ownDeclProperties.has(prop.name)) {
+					string propOwner = self.analyzed.memberOwner(inst.base, prop.name);
+					if (propOwner == "") { propOwner = par; }
+					Map<string, Node> propSubs = SemanticTypeSystem.ancestorTypeMap(self.analyzed, inst.base, inst.args, propOwner);
+					self.emitGenericPropertyForwardDecls(inst, prop, propSubs, m);
+				}
+				pi = pi + 1;
+			}
+		}
 
 		/* --- _init --- */
 		IRFunction initFn = IRFunction();
@@ -774,32 +900,65 @@ class DeclarationLowerer {
 		Vector<string> constructorSourceBindings = self.context.snapshotSourceBindings();
 		Vector<string> noConstructorSourceBindings = [];
 		self.context.restoreSourceBindings(noConstructorSourceBindings);
-		/* Field initializers belong to the class scope: the constructor's
-		 * parameters are not visible to them, so a same-named global is
-		 * neither shadowed nor captured there. */
-		if (!foreign) {
+		bool hasSuperCall = self.constructorHasSuperCall(ctor);
+		bool leadingSuper = self.constructorHasLeadingSuper(ctor);
+		if (!foreign && leadingSuper && ctor != null && ctor.bodyNode != null) {
+			self.functions.activateSourceLexicalParameters(ctor.params());
+			Node firstBlock = Node();
+			firstBlock.kind = NK_BLOCK;
+			firstBlock.statementsMut().push(ctor.bodyNode.statements().get(0));
+			IRNode firstLowered = self.functions.lowerBody(firstBlock, genericCtorVars);
+			for stmt in firstLowered.stmts() { ibody.push(stmt); }
+			self.context.restoreSourceBindings(noConstructorSourceBindings);
 			Map<string, Node> genericFieldVars = self.genericInitializerVarTypes(inst, null);
-			UnwindIsolation? fieldFrame = self.parametersShadowFieldInitializers(decl, ctor) ? self.functions.openGeneratedBody() : null;
+			UnwindIsolation? fieldFrame = self.parametersShadowFieldInitializers(decl, ctor, true) ? self.functions.openGeneratedBody() : null;
 			Vector<IRNode> fieldStatements = [];
-			self.appendInheritedFieldInitializers(decl, genericFieldVars, fieldStatements);
 			self.appendInstanceFieldInitializers(decl, genericFieldVars, true, typeMap, fieldStatements);
 			self.functions.closeGeneratedBody(fieldStatements, fieldFrame);
-			self.appendFieldInitialization(mangled, decl, ctor, fieldStatements, true, m, ibody);
+			self.appendFieldInitialization(mangled, decl, ctor, fieldStatements, true, true, m, ibody);
+			if (ctor.bodyNode.statements().length > 1) {
+				self.functions.activateSourceLexicalParameters(ctor.params());
+				Node restBlock = Node();
+				restBlock.kind = NK_BLOCK;
+				int si = 1;
+				while (si < ctor.bodyNode.statements().length) {
+					restBlock.statementsMut().push(ctor.bodyNode.statements().get(si));
+					si = si + 1;
+				}
+				IRNode restLowered = self.functions.lowerBody(restBlock, genericCtorVars);
+				for stmt in restLowered.stmts() { ibody.push(stmt); }
+			}
+			self.context.restoreSourceBindings(constructorSourceBindings);
+		} else {
+			/* Field initializers belong to the class scope: the constructor's
+			 * parameters are not visible to them, so a same-named global is
+			 * neither shadowed nor captured there. */
+			if (!foreign) {
+				Map<string, Node> genericFieldVars = self.genericInitializerVarTypes(inst, null);
+				UnwindIsolation? fieldFrame = self.parametersShadowFieldInitializers(decl, ctor, hasSuperCall) ? self.functions.openGeneratedBody() : null;
+				Vector<IRNode> fieldStatements = [];
+				if (!hasSuperCall) {
+					self.appendInheritedFieldInitializersFor(decl, inst.args, genericFieldVars, fieldStatements);
+				}
+				self.appendInstanceFieldInitializers(decl, genericFieldVars, true, typeMap, fieldStatements);
+				self.functions.closeGeneratedBody(fieldStatements, fieldFrame);
+				self.appendFieldInitialization(mangled, decl, ctor, fieldStatements, true, hasSuperCall, m, ibody);
+			}
+			if (ctor != null) {
+				self.functions.activateSourceLexicalParameters(ctor.params());
+			}
+			Vector<IRNode> ctorBodyStmts = [];
+			if (!foreign && ctor != null && ctor.bodyNode != null) {
+				IRNode blk = self.functions.lowerBody(ctor.bodyNode, genericCtorVars);
+				int b = 0;
+				while (b < blk.stmts().length) { ctorBodyStmts.push(blk.stmts().get(b)); b = b + 1; }
+			}
+			self.context.restoreSourceBindings(constructorSourceBindings);
+			/* An initializer whose body never names self still initializes its
+			 * ARC header; the optimizer normalizes any parameter left unused. */
+			int cb = 0;
+			while (cb < ctorBodyStmts.length) { ibody.push(ctorBodyStmts.get(cb)); cb = cb + 1; }
 		}
-		if (ctor != null) {
-			self.functions.activateSourceLexicalParameters(ctor.params());
-		}
-		Vector<IRNode> ctorBodyStmts = [];
-		if (!foreign && ctor != null && ctor.bodyNode != null) {
-			IRNode blk = self.functions.lowerBody(ctor.bodyNode, genericCtorVars);
-			int b = 0;
-			while (b < blk.stmts().length) { ctorBodyStmts.push(blk.stmts().get(b)); b = b + 1; }
-		}
-		self.context.restoreSourceBindings(constructorSourceBindings);
-		/* An initializer whose body never names self still initializes its
-		 * ARC header; the optimizer normalizes any parameter left unused. */
-		int cb = 0;
-		while (cb < ctorBodyStmts.length) { ibody.push(ctorBodyStmts.get(cb)); cb = cb + 1; }
 		self.functions.closeGeneratedBody(ibody, initFrame);
 		initFn.body = IRNode.block(ibody);
 		m.functions.push(initFn);
@@ -842,19 +1001,46 @@ class DeclarationLowerer {
 			self.context.currentReturnCType = "void";
 			self.context.currentReturnType = null;
 			self.context.currentReturnOwned = true;
-			self.functions.resetFuncVarDecls();
-			Map<string, Node> destructorTypes = self.functions.genericMethodVarTypes(inst, genericDestructor);
+			string dtorOwner = self.analyzed.methodOwner(inst.base, "__del__");
+			if (dtorOwner == "") { dtorOwner = inst.base; }
+			string dtorSelfSym = "";
+			Map<string, Node> destructorTypes = {};
+			if (dtorOwner != inst.base) {
+				Map<string, Node> dtorSubs = SemanticTypeSystem.ancestorTypeMap(self.analyzed, inst.base, inst.args, dtorOwner);
+				dtorSelfSym = self.ancestorSymbol(inst.base, inst.args, dtorOwner);
+				self.context.genericBody = dtorSubs.length > 0;
+				self.context.activeTypeMap = dtorSubs;
+				self.functions.resetFuncVarDecls();
+				destructorTypes = self.functions.bodyVarTypes();
+				Node? dtorDecl = self.analyzed.classDecl(dtorOwner);
+				self.functions.bindValueGenericVarTypes(dtorDecl, destructorTypes);
+				Node dtorSelf = Node();
+				dtorSelf.kind = NK_TYPE_EXPR;
+				dtorSelf.base = dtorOwner;
+				dtorSelf.pointerDepth = 1;
+				if (dtorDecl != null) {
+					for gp in dtorDecl.genericParams() {
+						if (dtorSubs.has(gp)) { dtorSelf.genericArgsMut().push(dtorSubs.get(gp)); }
+					}
+				}
+				destructorTypes.put("self", dtorSelf);
+			} else {
+				self.functions.resetFuncVarDecls();
+				destructorTypes = self.functions.genericMethodVarTypes(inst, genericDestructor);
+			}
 			/* Its retains take the try form under error returns (section 2.8). */
 			self.managedLifetime.destructorBody = true;
 			IRNode destructorBlock = self.functions.lowerBody(genericDestructor.bodyNode, destructorTypes);
 			self.managedLifetime.destructorBody = false;
+			self.context.genericBody = true;
+			self.context.activeTypeMap = typeMap;
 			Vector<IRNode> hookBody = [];
 			int hookStatement = 0;
 			while (hookStatement < destructorBlock.stmts().length) {
 				hookBody.push(destructorBlock.stmts().get(hookStatement));
 				hookStatement = hookStatement + 1;
 			}
-			m.functions.push(self.buildDestructorHook(mangled, hookBody));
+			m.functions.push(self.buildDestructorHook(mangled, hookBody, dtorSelfSym));
 		}
 
 		/* --- _destroy --- (terminal destructor). Source lifecycle behavior is
@@ -871,32 +1057,41 @@ class DeclarationLowerer {
 		/* A destroy function's retains would take the try form too (section
 		 * 2.8); its field releases make none (D10). */
 		dFn.role = "destroy";
+		Map<string, IRNode> arrayFieldBounds = self.lowerGenericArrayFieldBounds(inst);
 		self.managedLifetime.destructorBody = true;
-		if (!foreign) { self.functions.emitGenericFieldReleases(decl, typeMap, self.lowerGenericArrayFieldBounds(decl, typeMap), dbody); }
+		if (!foreign) { self.functions.emitGenericFieldReleases(inst, arrayFieldBounds, dbody); }
 		self.managedLifetime.destructorBody = false;
 		Vector<IRNode> freeArgs = [];
 		freeArgs.push(IRNode.variable("self"));
 		dbody.push(IRNode.expressionStatement(IRNode.call("free", freeArgs)));
 		dFn.body = IRNode.block(dbody);
 		m.functions.push(dFn);
-		self.cycleBoundaries.emitGenericVisitor(inst, decl, typeMap, self.lowerGenericArrayFieldBounds(decl, typeMap), m);
+		self.cycleBoundaries.emitGenericVisitor(inst, decl, typeMap, arrayFieldBounds, m);
 		int interfaceCount = self.emitInterfaceBindings(mangled, decl, m);
 		self.managedTypes.emitDescriptor(m, mangled, self.cycles.genericInstanceNeedsVisitor(inst), hasDestructorHook, interfaceCount);
 
-		/* --- methods --- */
+		/* --- methods & properties (own + inherited) --- */
 		int onDemandStart = m.functions.length;
+		Map<string, bool> ownGenMethods = {};
+		Map<string, bool> ownGenProperties = {};
 		int m2 = 0;
 		while (m2 < decl.members().length) {
 			Node mem = decl.members().get(m2);
+			if (mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__") {
+				ownGenMethods.put(mem.name, true);
+			}
 			bool bodyLowered = reachability == null || mem.kind != NK_METHOD_DECL || reachability.reachesMethod(decl, mem);
-			if (bodyLowered && mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__" && mem.genericParams().length == 0 && GenericLowerer.selects(self.analyzed, inst, "method", mem.name)) {
+			if (bodyLowered && mem.kind == NK_METHOD_DECL && !mem.isConstructor && mem.name != "__del__" && mem.genericParams().length == 0 && !mem.isAbstract && mem.bodyNode != null && mem.gpu == null && GenericLowerer.selects(self.analyzed, inst, "method", mem.name)) {
 				IRFunction fn = IRFunction();
 				fn.name = mangled + "_" + mem.name;
+				fn.isRealtime = mem.isRealtime;
 				Node rrt = SemanticTypeSystem.resolveGenericType(mem.returnType, typeMap, self.analyzed);
 				string retC = self.cTypes.lowerGeneric(mem.returnType, typeMap);
 				fn.returnType = retC;
 				fn.isStatic = true;
-				fn.params.push(IRParam(mangled + "*", "self"));
+				if (mem.access != "class") {
+					fn.params.push(IRParam(mangled + "*", "self"));
+				}
 				int mp2 = 0;
 				while (mp2 < mem.params().length) {
 					Node pp = mem.params().get(mp2);
@@ -932,9 +1127,14 @@ class DeclarationLowerer {
 				}
 				m.functions.push(fn);
 			} else if (mem.kind == NK_PROPERTY_DECL) {
+				ownGenProperties.put(mem.name, true);
 				self.emitGenericProperties(inst, mem, typeMap, m);
 			}
 			m2 = m2 + 1;
+		}
+		if (par != "" && self.analyzed.isAnyClass(par)) {
+			self.emitGenericInheritedMethods(inst, decl, ownGenMethods, m);
+			self.emitGenericInheritedProperties(inst, decl, ownGenProperties, m);
 		}
 		/* The reference lowers these methods and accessors, and whatever their
 		 * bodies create, only on demand (IRFunction.onDemand). */
@@ -1105,7 +1305,7 @@ class DeclarationLowerer {
 
 		/* Inherited method wrappers for methods not overridden. */
 		string par = DeclarationRegistry.parentName(decl);
-		if (par != "" && self.analyzed.isClass(par)) {
+		if (par != "" && self.analyzed.isAnyClass(par)) {
 			self.emitInheritedMethods(decl, ownMethods, m);
 			self.emitInheritedProperties(decl, ownProperties, m);
 		}
@@ -1122,10 +1322,13 @@ class DeclarationLowerer {
 			sd.packAlignment = self.context.packAlignments.get(declarationKey);
 		}
 		self.managedTypes.appendHeaderField(sd);
-		/* Parent fields (single-level chain handled by recursion). */
+		/* Parent fields (including generic parent specializations). */
 		string par = DeclarationRegistry.parentName(decl);
-		if (par != "" && self.analyzed.isClass(par)) {
-			self.appendParentFields(par, sd);
+		if (par != "" && self.analyzed.isAnyClass(par)) {
+			Vector<Node> emptyArgs = [];
+			Vector<Node> parentArgs = SemanticTypeSystem.parentArgumentsOf(self.analyzed, decl.name, emptyArgs);
+			Map<string, bool> fieldVisited = {};
+			self.appendParentFieldsRecursive(par, parentArgs, sd, fieldVisited);
 		}
 		int i = 0;
 		while (i < decl.members().length) {
@@ -1137,27 +1340,6 @@ class DeclarationLowerer {
 			i = i + 1;
 		}
 		m.structDefs.push(sd);
-	}
-
-	/* Append a parent class's own fields (recursively, ancestors first) into a
-     * struct def. Python copies parent.fields (which already include ancestors)
-     * in insertion order; we recurse parent-first to match. */
-	public void appendParentFields(string cls, IRStructDef sd) {
-		if (!self.analyzed.isClass(cls)) { return; }
-		Node decl = self.analyzed.classTable.get(cls);
-		string par = DeclarationRegistry.parentName(decl);
-		if (par != "" && self.analyzed.isClass(par)) {
-			self.appendParentFields(par, sd);
-		}
-		int i = 0;
-		while (i < decl.members().length) {
-			Node mem = decl.members().get(i);
-			string storage = DeclarationRegistry.instanceStorageName(mem);
-			if (storage != "") {
-				sd.fields.push(self.field(mem, storage));
-			}
-			i = i + 1;
-		}
 	}
 
 	/* Forward declarations for the constructor + own methods + inherited method
@@ -1205,15 +1387,16 @@ class DeclarationLowerer {
 				m.functionDecls.push(methodDeclaration);
 			} else if (mem.kind == NK_PROPERTY_DECL) {
 				ownProperties.put(mem.name, true);
+				bool isStaticProp = mem.access == "class";
 				string propertyType = self.cTypes.lower(mem.type);
 				if (mem.hasGetter) {
 					IRFunctionDecl getter = IRFunctionDecl(name + "_get_" + mem.name, propertyType, false);
-					getter.params.push(IRParam(name + "*", "self"));
+					if (!isStaticProp) { getter.params.push(IRParam(name + "*", "self")); }
 					m.functionDecls.push(getter);
 				}
 				if (mem.hasSetter) {
 					IRFunctionDecl setter = IRFunctionDecl(name + "_set_" + mem.name, "void", false);
-					setter.params.push(IRParam(name + "*", "self"));
+					if (!isStaticProp) { setter.params.push(IRParam(name + "*", "self")); }
 					setter.params.push(self.cTypes.lowerNamedParameter(mem.type, propertyType, self.lexicalBindingCName("value")));
 					m.functionDecls.push(setter);
 				}
@@ -1223,14 +1406,18 @@ class DeclarationLowerer {
 		/* Inherited method wrapper fwds: the immediate parent's merged method
          * set, in order, minus this class's own methods. */
 		string par = DeclarationRegistry.parentName(decl);
-		if (par != "" && self.analyzed.isClass(par)) {
+		if (par != "" && self.analyzed.isAnyClass(par)) {
+			Vector<Node> emptyArgs = [];
 			Vector<MethodEntry> pm = self.analyzed.mergedMethods(par);
 			int k = 0;
 			while (k < pm.length) {
 				MethodEntry e = pm.get(k);
 				bool inheritedLowered = reachability == null || reachability.reachesMethod(decl, e.sig);
 				if (inheritedLowered && !own.has(e.name) && e.sig.genericParams().length == 0) {
-					string ret = self.cTypes.lower(e.sig.returnType);
+					string defOwner = self.analyzed.methodOwner(name, e.name);
+					if (defOwner == "") { defOwner = par; }
+					Map<string, Node> ancSubs = SemanticTypeSystem.ancestorTypeMap(self.analyzed, name, emptyArgs, defOwner);
+					string ret = ancSubs.length > 0 ? self.cTypes.lowerGeneric(e.sig.returnType, ancSubs) : self.cTypes.lower(e.sig.returnType);
 					IRFunctionDecl wrapper = IRFunctionDecl(name + "_" + e.name, ret, false);
 					if (e.sig.access != "class") {
 						wrapper.params.push(IRParam(name + "*", "self"));
@@ -1238,7 +1425,11 @@ class DeclarationLowerer {
 					int wrapperParam = 0;
 					while (wrapperParam < e.sig.params().length) {
 						Node parameter = e.sig.params().get(wrapperParam);
-						wrapper.params.push(self.cTypes.lowerParameter(parameter));
+						if (ancSubs.length > 0) {
+							wrapper.params.push(self.cTypes.lowerResolvedParameter(parameter, SemanticTypeSystem.resolveGenericType(parameter.type, ancSubs, self.analyzed), self.cTypes.lowerGeneric(parameter.type, ancSubs)));
+						} else {
+							wrapper.params.push(self.cTypes.lowerParameter(parameter));
+						}
 						wrapperParam = wrapperParam + 1;
 					}
 					m.functionDecls.push(wrapper);
@@ -1294,24 +1485,57 @@ class DeclarationLowerer {
 		Vector<string> noSourceBindings = [];
 		self.context.restoreSourceBindings(noSourceBindings);
 		Map<string, Node> noTypeMap = {};
-		/* Inherited defaults first, root class outward, then this class's
-		 * own, and only then the constructor body. Field initializers belong
-		 * to the class scope, without the constructor's parameters. */
-		Map<string, Node> fieldVars = self.ctorVarTypes(decl, null);
-		UnwindIsolation? fieldFrame = self.parametersShadowFieldInitializers(decl, ctor) ? self.functions.openGeneratedBody() : null;
-		Vector<IRNode> fieldStatements = [];
-		self.appendInheritedFieldInitializers(decl, fieldVars, fieldStatements);
-		self.appendInstanceFieldInitializers(decl, fieldVars, false, noTypeMap, fieldStatements);
-		self.functions.closeGeneratedBody(fieldStatements, fieldFrame);
-		self.appendFieldInitialization(name, decl, ctor, fieldStatements, false, m, body);
-		if (ctor != null) {
+		Vector<Node> emptyArgs = [];
+		bool hasSuperCall = self.constructorHasSuperCall(ctor);
+		bool leadingSuper = self.constructorHasLeadingSuper(ctor);
+		if (leadingSuper && ctor != null && ctor.bodyNode != null) {
 			self.functions.activateSourceLexicalParameters(ctor.params());
-		}
-		/* Constructor body (user code). */
-		if (ctor != null && ctor.bodyNode != null) {
-			IRNode blk = self.functions.lowerBody(ctor.bodyNode, ctorVars);
-			int k = 0;
-			while (k < blk.stmts().length) { body.push(blk.stmts().get(k)); k = k + 1; }
+			Node firstBlock = Node();
+			firstBlock.kind = NK_BLOCK;
+			firstBlock.statementsMut().push(ctor.bodyNode.statements().get(0));
+			IRNode firstLowered = self.functions.lowerBody(firstBlock, ctorVars);
+			for stmt in firstLowered.stmts() { body.push(stmt); }
+			self.context.restoreSourceBindings(noSourceBindings);
+			Map<string, Node> fieldVars = self.ctorVarTypes(decl, null);
+			UnwindIsolation? fieldFrame = self.parametersShadowFieldInitializers(decl, ctor, true) ? self.functions.openGeneratedBody() : null;
+			Vector<IRNode> fieldStatements = [];
+			self.appendInstanceFieldInitializers(decl, fieldVars, false, noTypeMap, fieldStatements);
+			self.functions.closeGeneratedBody(fieldStatements, fieldFrame);
+			self.appendFieldInitialization(name, decl, ctor, fieldStatements, false, true, m, body);
+			if (ctor.bodyNode.statements().length > 1) {
+				self.functions.activateSourceLexicalParameters(ctor.params());
+				Node restBlock = Node();
+				restBlock.kind = NK_BLOCK;
+				int si = 1;
+				while (si < ctor.bodyNode.statements().length) {
+					restBlock.statementsMut().push(ctor.bodyNode.statements().get(si));
+					si = si + 1;
+				}
+				IRNode restLowered = self.functions.lowerBody(restBlock, ctorVars);
+				for stmt in restLowered.stmts() { body.push(stmt); }
+			}
+		} else {
+			/* Inherited defaults first, root class outward, then this class's
+			 * own, and only then the constructor body. Field initializers belong
+			 * to the class scope, without the constructor's parameters. */
+			Map<string, Node> fieldVars = self.ctorVarTypes(decl, null);
+			UnwindIsolation? fieldFrame = self.parametersShadowFieldInitializers(decl, ctor, hasSuperCall) ? self.functions.openGeneratedBody() : null;
+			Vector<IRNode> fieldStatements = [];
+			if (!hasSuperCall) {
+				self.appendInheritedFieldInitializersFor(decl, emptyArgs, fieldVars, fieldStatements);
+			}
+			self.appendInstanceFieldInitializers(decl, fieldVars, false, noTypeMap, fieldStatements);
+			self.functions.closeGeneratedBody(fieldStatements, fieldFrame);
+			self.appendFieldInitialization(name, decl, ctor, fieldStatements, false, hasSuperCall, m, body);
+			if (ctor != null) {
+				self.functions.activateSourceLexicalParameters(ctor.params());
+			}
+			/* Constructor body (user code). */
+			if (ctor != null && ctor.bodyNode != null) {
+				IRNode blk = self.functions.lowerBody(ctor.bodyNode, ctorVars);
+				int k = 0;
+				while (k < blk.stmts().length) { body.push(blk.stmts().get(k)); k = k + 1; }
+			}
 		}
 		self.context.restoreSourceBindings(sourceBindings);
 		self.functions.closeGeneratedBody(body, initFrame);
@@ -1394,20 +1618,52 @@ class DeclarationLowerer {
 			self.context.currentReturnCType = "void";
 			self.context.currentReturnType = null;
 			self.context.currentReturnOwned = true;
-			self.functions.resetFuncVarDecls();
-			Map<string, Node> vt = self.functions.bodyVarTypes();
-			vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
+			string dtorOwner = self.analyzed.methodOwner(name, "__del__");
+			if (dtorOwner == "") { dtorOwner = name; }
+			Vector<Node> emptyArgs = [];
+			string dtorSelfSym = "";
+			bool savedGeneric = self.context.genericBody;
+			Map<string, Node> savedTypeMap = self.context.activeTypeMap;
+			Map<string, Node> vt = {};
+			if (dtorOwner != name) {
+				Map<string, Node> dtorSubs = SemanticTypeSystem.ancestorTypeMap(self.analyzed, name, emptyArgs, dtorOwner);
+				dtorSelfSym = self.ancestorSymbol(name, emptyArgs, dtorOwner);
+				if (dtorSubs.length > 0) {
+					self.context.genericBody = true;
+					self.context.activeTypeMap = dtorSubs;
+				}
+				self.functions.resetFuncVarDecls();
+				vt = self.functions.bodyVarTypes();
+				Node? dtorDecl = self.analyzed.classDecl(dtorOwner);
+				self.functions.bindValueGenericVarTypes(dtorDecl, vt);
+				Node dtorSelf = Node();
+				dtorSelf.kind = NK_TYPE_EXPR;
+				dtorSelf.base = dtorOwner;
+				dtorSelf.pointerDepth = 1;
+				if (dtorDecl != null) {
+					for gp in dtorDecl.genericParams() {
+						if (dtorSubs.has(gp)) { dtorSelf.genericArgsMut().push(dtorSubs.get(gp)); }
+					}
+				}
+				vt.put("self", dtorSelf);
+			} else {
+				self.functions.resetFuncVarDecls();
+				vt = self.functions.bodyVarTypes();
+				vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
+			}
 			/* Its retains take the try form under error returns (section 2.8). */
 			self.managedLifetime.destructorBody = true;
 			IRNode blk = self.functions.lowerBody(dtor.bodyNode, vt);
 			self.managedLifetime.destructorBody = false;
+			self.context.genericBody = savedGeneric;
+			self.context.activeTypeMap = savedTypeMap;
 			Vector<IRNode> hookBody = [];
 			int k = 0;
 			while (k < blk.stmts().length) {
 				hookBody.push(blk.stmts().get(k));
 				k = k + 1;
 			}
-			m.functions.push(self.buildDestructorHook(name, hookBody));
+			m.functions.push(self.buildDestructorHook(name, hookBody, dtorSelfSym));
 		}
 		/* Release class-instance fields (own + inherited), in source order;
 		 * a class another group defines shares only the signature. */
@@ -1458,12 +1714,14 @@ class DeclarationLowerer {
 		body.push(IRNode.variableDeclaration(name + "*", "self", IRNode.cast(name + "*", IRNode.variable("object"))));
 
 		Vector<Node> fields = [];
-		self.cycles.collectClassFields(name, fields);
+		Vector<Node> resolvedTypes = [];
+		Vector<Node> emptyArgs = [];
+		self.cycles.collectResolvedClassFields(name, emptyArgs, fields, resolvedTypes);
 		bool visited = false;
 		int i = 0;
 		while (i < fields.length) {
 			Node fd = fields.get(i);
-			Node ft = fd.type;
+			Node ft = resolvedTypes.get(i);
 			if (ft != null) {
 				IRNode field = IRNode.fieldAccess(IRNode.variable("self"), DeclarationRegistry.instanceStorageName(fd), true);
 				if (ft.isArray && ft.arraySize != null) {
@@ -1497,14 +1755,16 @@ class DeclarationLowerer {
      * field-release loop (cls_info.fields iterates own+inherited). */
 	public bool emitFieldReleases(string cls, Vector<IRNode> body) {
 		/* Build the ordered field list the way Python's cls_info.fields does:
-         * inherited first, then own. */
+         * inherited first, then own (resolving generic ancestor field types). */
 		Vector<Node> fields = [];
-		self.cycles.collectClassFields(cls, fields);
+		Vector<Node> resolvedTypes = [];
+		Vector<Node> emptyArgs = [];
+		self.cycles.collectResolvedClassFields(cls, emptyArgs, fields, resolvedTypes);
 		bool any = false;
 		int i = 0;
 		while (i < fields.length) {
 			Node fd = fields.get(i);
-			Node ft = fd.type;
+			Node ft = resolvedTypes.get(i);
 			Node resolved = self.cTypes.resolveBodyType(ft, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
 			if (resolved.isArray && resolved.arraySize != null) {
 				Node elemType = TypeShape.withoutOuterArray(resolved);
@@ -1552,14 +1812,17 @@ class DeclarationLowerer {
 		return self.expressions.lowerExpr(arraySize, noVariables, callableFlow);
 	}
 
-	private Map<string, IRNode> lowerGenericArrayFieldBounds(Node decl, Map<string, Node> typeMap) {
+	private Map<string, IRNode> lowerGenericArrayFieldBounds(GenInstance inst) {
 		Map<string, IRNode> bounds = {};
+		Vector<Node> members = [];
+		Vector<Node> resolvedTypes = [];
+		self.cycles.collectResolvedClassFields(inst.base, inst.args, members, resolvedTypes);
 		int index = 0;
-		while (index < decl.members().length) {
-			Node member = decl.members().get(index);
+		while (index < members.length) {
+			Node member = members.get(index);
 			string storage = DeclarationRegistry.instanceStorageName(member);
 			if (storage != "") {
-				Node resolved = SemanticTypeSystem.resolveGenericType(member.type, typeMap, self.analyzed);
+				Node resolved = resolvedTypes.get(index);
 				if (resolved.isArray && resolved.arraySize != null) {
 					bounds.put(storage, self.lowerArrayFieldBound(resolved.arraySize));
 				}
@@ -1642,10 +1905,30 @@ class DeclarationLowerer {
 		}
 	}
 
+	private void emitAutoStaticPropertyStore(Node propertyType, IRNode target, IRNode value, Vector<IRNode> body) {
+		Node concreteType = self.cTypes.resolveBodyType(propertyType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
+		if (!self.managedValues.isManaged(concreteType)) {
+			body.push(IRNode.assignment(target, value));
+			return;
+		}
+		string oldName = self.context.freshTemporary("__btrc_property_old");
+		IRNode oldDeclaration = IRNode.variableDeclaration(self.cTypes.lower(concreteType), oldName, target);
+		self.context.recordLocal(oldDeclaration);
+		body.push(oldDeclaration);
+		body.push(IRNode.expressionStatement(self.managedLifetime.retainValue(value, concreteType)));
+		body.push(IRNode.assignment(target, value));
+		body.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(IRNode.variable(oldName), concreteType)));
+		string runtimeType = self.managedValues.runtimeType(concreteType);
+		if (self.cycles.runtimeTypeMayCycle(runtimeType)) {
+			body.push(IRNode.expressionStatement(self.managedLifetime.pollCycles()));
+		}
+	}
+
 	public void emitProperty(Node decl, Node prop, IRModule m) {
 		string name = decl.name;
+		bool isStaticProp = prop.access == "class";
 		string propType = self.cTypes.lower(prop.type);
-		string backing = DeclarationRegistry.instanceStorageName(prop);
+		string backing = isStaticProp ? (name + "__prop_" + prop.name) : DeclarationRegistry.instanceStorageName(prop);
 		string savedReturnC = self.context.currentReturnCType;
 		Node? savedReturnType = self.context.currentReturnType;
 		bool savedReturnOwned = self.context.currentReturnOwned;
@@ -1654,7 +1937,7 @@ class DeclarationLowerer {
 			IRFunction g = IRFunction();
 			g.name = name + "_get_" + prop.name;
 			g.returnType = propType;
-			g.params.push(IRParam(name + "*", "self"));
+			if (!isStaticProp) { g.params.push(IRParam(name + "*", "self")); }
 			Vector<IRNode> gb = [];
 			if (prop.getterBody != null) {
 				self.context.currentReturnCType = propType;
@@ -1668,11 +1951,15 @@ class DeclarationLowerer {
 				}
 				self.functions.resetFuncVarDecls();
 				Map<string, Node> vt = self.functions.seededVarTypes();
-				vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
+				if (!isStaticProp) {
+					vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
+				}
 				IRNode blk = self.functions.lowerBody(prop.getterBody, vt);
 				self.context.currentPropertyBacking = savedPropertyBacking;
 				int k = 0;
 				while (k < blk.stmts().length) { gb.push(blk.stmts().get(k)); k = k + 1; }
+			} else if (isStaticProp) {
+				gb.push(IRNode.returnStatement(IRNode.variable(backing)));
 			} else {
 				gb.push(IRNode.returnStatement(IRNode.fieldAccess(IRNode.variable("self"), backing, true)));
 			}
@@ -1684,7 +1971,7 @@ class DeclarationLowerer {
 			IRFunction s = IRFunction();
 			s.name = name + "_set_" + prop.name;
 			s.returnType = "void";
-			s.params.push(IRParam(name + "*", "self"));
+			if (!isStaticProp) { s.params.push(IRParam(name + "*", "self")); }
 			s.params.push(self.cTypes.lowerNamedParameter(prop.type, propType, valueCName));
 			Vector<IRNode> sb = [];
 			if (prop.setterBody != null) {
@@ -1698,7 +1985,9 @@ class DeclarationLowerer {
 				}
 				self.functions.resetFuncVarDecls();
 				Map<string, Node> vt = self.functions.seededVarTypes();
-				vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
+				if (!isStaticProp) {
+					vt.put("self", SemanticTypeSystem.classReference(SemanticTypeSystem.namedClass(name)));
+				}
 				vt.put("value", prop.type);
 				Vector<string> sourceBindings = self.context.snapshotSourceBindings();
 				Vector<string> noSourceBindings = [];
@@ -1709,6 +1998,8 @@ class DeclarationLowerer {
 				self.context.restoreSourceBindings(sourceBindings);
 				int k = 0;
 				while (k < blk.stmts().length) { sb.push(blk.stmts().get(k)); k = k + 1; }
+			} else if (isStaticProp) {
+				self.emitAutoStaticPropertyStore(prop.type, IRNode.variable(backing), IRNode.variable(valueCName), sb);
 			} else {
 				self.emitAutoPropertyStore(prop.type, IRNode.fieldAccess(IRNode.variable("self"), backing, true), IRNode.variable(valueCName), sb);
 			}
@@ -1728,36 +2019,130 @@ class DeclarationLowerer {
 	public void emitInheritedMethods(Node decl, Map<string, bool> ownMethods, IRModule m) {
 		string name = decl.name;
 		string par = DeclarationRegistry.parentName(decl);
-		if (par == "" || !self.analyzed.isClass(par)) { return; }
+		if (par == "" || !self.analyzed.isAnyClass(par)) { return; }
+		Vector<Node> emptyArgs = [];
+		string parSym = self.parentSymbol(decl, emptyArgs);
 		Vector<MethodEntry> pm = self.analyzed.mergedMethods(par);
 		int i = 0;
 		while (i < pm.length) {
 			MethodEntry e = pm.get(i);
-			if (!ownMethods.has(e.name) && e.sig.genericParams().length == 0) {
+			if (!ownMethods.has(e.name) && e.sig.genericParams().length == 0 && !e.sig.isAbstract && e.sig.bodyNode != null) {
 				ownMethods.put(e.name, true);
 				Node mem = e.sig;
+				string defOwner = self.analyzed.methodOwner(name, e.name);
+				if (defOwner == "") { defOwner = par; }
+				Map<string, Node> ancSubs = SemanticTypeSystem.ancestorTypeMap(self.analyzed, name, emptyArgs, defOwner);
 				IRFunction fn = IRFunction();
 				fn.name = name + "_" + e.name;
-				string ret = self.cTypes.lower(mem.returnType);
+				string ret = ancSubs.length > 0 ? self.cTypes.lowerGeneric(mem.returnType, ancSubs) : self.cTypes.lower(mem.returnType);
 				fn.returnType = ret;
 				Vector<IRNode> callArgs = [];
 				if (mem.access != "class") {
 					fn.params.push(IRParam(name + "*", "self"));
-					callArgs.push(IRNode.cast(par + "*", IRNode.variable("self")));
+					callArgs.push(IRNode.cast(parSym + "*", IRNode.variable("self")));
 				}
 				int j = 0;
 				while (j < mem.params().length) {
 					Node p = mem.params().get(j);
-					fn.params.push(self.cTypes.lowerParameter(p));
+					if (ancSubs.length > 0) {
+						fn.params.push(self.cTypes.lowerResolvedParameter(p, SemanticTypeSystem.resolveGenericType(p.type, ancSubs, self.analyzed), self.cTypes.lowerGeneric(p.type, ancSubs)));
+					} else {
+						fn.params.push(self.cTypes.lowerParameter(p));
+					}
 					callArgs.push(IRNode.variable(self.lexicalBindingCName(p.name)));
 					j = j + 1;
 				}
-				IRNode call = IRNode.call(par + "_" + e.name, callArgs);
+				IRNode call = IRNode.call(parSym + "_" + e.name, callArgs);
 				Vector<IRNode> noPrefix = [];
 				fn.body = IRNode.block(self.functions.forwardingBody(call, ret, noPrefix));
 				m.functions.push(fn);
 			}
 			i = i + 1;
+		}
+	}
+
+	private void emitGenericInheritedMethods(GenInstance inst, Node decl, Map<string, bool> ownMethods, IRModule m) {
+		string par = DeclarationRegistry.parentName(decl);
+		if (par == "" || !self.analyzed.isAnyClass(par)) { return; }
+		string parSym = self.parentSymbol(decl, inst.args);
+		StdlibReachability? reachability = self.context.reachability;
+		Vector<MethodEntry> pm = self.analyzed.mergedMethods(par);
+		int i = 0;
+		while (i < pm.length) {
+			MethodEntry e = pm.get(i);
+			bool bodyLowered = reachability == null || reachability.reachesMethod(decl, e.sig);
+			if (bodyLowered && !ownMethods.has(e.name) && e.sig.genericParams().length == 0 && !e.sig.isAbstract && e.sig.bodyNode != null && GenericLowerer.selects(self.analyzed, inst, "method", e.name)) {
+				ownMethods.put(e.name, true);
+				Node mem = e.sig;
+				string defOwner = self.analyzed.methodOwner(inst.base, e.name);
+				if (defOwner == "") { defOwner = par; }
+				Map<string, Node> ancSubs = SemanticTypeSystem.ancestorTypeMap(self.analyzed, inst.base, inst.args, defOwner);
+				IRFunction fn = IRFunction();
+				fn.name = inst.mangled + "_" + e.name;
+				string ret = self.cTypes.lowerGeneric(mem.returnType, ancSubs);
+				fn.returnType = ret;
+				fn.isStatic = true;
+				Vector<IRNode> callArgs = [];
+				if (mem.access != "class") {
+					fn.params.push(IRParam(inst.mangled + "*", "self"));
+					callArgs.push(IRNode.cast(parSym + "*", IRNode.variable("self")));
+				}
+				int j = 0;
+				while (j < mem.params().length) {
+					Node p = mem.params().get(j);
+					fn.params.push(self.cTypes.lowerResolvedParameter(p, SemanticTypeSystem.resolveGenericType(p.type, ancSubs, self.analyzed), self.cTypes.lowerGeneric(p.type, ancSubs)));
+					callArgs.push(IRNode.variable(self.lexicalBindingCName(p.name)));
+					j = j + 1;
+				}
+				IRNode call = IRNode.call(parSym + "_" + e.name, callArgs);
+				Vector<IRNode> noPrefix = [];
+				fn.body = IRNode.block(self.functions.forwardingBody(call, ret, noPrefix));
+				m.functions.push(fn);
+			}
+			i = i + 1;
+		}
+	}
+
+	private void emitGenericInheritedProperties(GenInstance inst, Node decl, Map<string, bool> ownProperties, IRModule m) {
+		string par = DeclarationRegistry.parentName(decl);
+		if (par == "" || !self.analyzed.isAnyClass(par)) { return; }
+		string parSym = self.parentSymbol(decl, inst.args);
+		Vector<Node> properties = DeclarationRegistry.mergedClassProperties(self.analyzed, par);
+		int index = 0;
+		while (index < properties.length) {
+			Node property = properties.get(index);
+			if (!ownProperties.has(property.name)) {
+				string propOwner = self.analyzed.memberOwner(inst.base, property.name);
+				if (propOwner == "") { propOwner = par; }
+				Map<string, Node> propSubs = SemanticTypeSystem.ancestorTypeMap(self.analyzed, inst.base, inst.args, propOwner);
+				Node resolvedType = SemanticTypeSystem.resolveGenericType(property.type, propSubs, self.analyzed);
+				string propertyType = self.cTypes.lowerGeneric(property.type, propSubs);
+				if (property.hasGetter && GenericLowerer.selects(self.analyzed, inst, "get", property.name)) {
+					IRFunction getter = IRFunction();
+					getter.name = inst.mangled + "_get_" + property.name;
+					getter.returnType = propertyType;
+					getter.isStatic = true;
+					getter.params.push(IRParam(inst.mangled + "*", "self"));
+					Vector<IRNode> arguments = [IRNode.cast(parSym + "*", IRNode.variable("self"))];
+					Vector<IRNode> noPrefix = [];
+					getter.body = IRNode.block(self.functions.forwardingBody(IRNode.call(parSym + "_get_" + property.name, arguments), propertyType, noPrefix));
+					m.functions.push(getter);
+				}
+				if (property.hasSetter && GenericLowerer.selects(self.analyzed, inst, "set", property.name)) {
+					string valueCName = self.lexicalBindingCName("value");
+					IRFunction setter = IRFunction();
+					setter.name = inst.mangled + "_set_" + property.name;
+					setter.returnType = "void";
+					setter.isStatic = true;
+					setter.params.push(IRParam(inst.mangled + "*", "self"));
+					setter.params.push(self.cTypes.lowerNamedParameter(resolvedType, propertyType, valueCName));
+					Vector<IRNode> arguments = [IRNode.cast(parSym + "*", IRNode.variable("self")), IRNode.variable(valueCName)];
+					Vector<IRNode> noPrefix = [];
+					setter.body = IRNode.block(self.functions.forwardingBody(IRNode.call(parSym + "_set_" + property.name, arguments), "void", noPrefix));
+					m.functions.push(setter);
+				}
+			}
+			index = index + 1;
 		}
 	}
 
@@ -1926,14 +2311,23 @@ class DeclarationLowerer {
 			scan.substitutions = methodPlan.substitutions;
 			Vector<string> parameters = [];
 			for (int index = 0; index < methodPlan.owner.genericParams().length; index++) { parameters.push(methodPlan.owner.genericParams().get(index)); }
+			string defOwner = self.analyzed.methodOwner(methodPlan.owner.name, methodPlan.method.name);
+			if (defOwner != "" && defOwner != methodPlan.owner.name) {
+				Node? defOwnerDecl = self.analyzed.classDecl(defOwner);
+				if (defOwnerDecl != null) {
+					for (int index = 0; index < defOwnerDecl.genericParams().length; index++) { parameters.push(defOwnerDecl.genericParams().get(index)); }
+				}
+			}
 			for (int index = 0; index < methodPlan.method.genericParams().length; index++) { parameters.push(methodPlan.method.genericParams().get(index)); }
 			Vector<string> unbound = scan.bindUnbound(parameters);
 			string previousInstance = self.analyzed.beginInstance(GenericSpecializer.methodInstanceContext(methodPlan.instance));
 			scan.varTypes = self.tupleScanGlobals();
-			Node selfType = Node();
-			selfType.kind = NK_TYPE_EXPR;
-			selfType.base = methodPlan.owner.name;
-			scan.varTypes.put("self", selfType);
+			if (methodPlan.method.access != "class") {
+				Node selfType = Node();
+				selfType.kind = NK_TYPE_EXPR;
+				selfType.base = defOwner != "" ? defOwner : methodPlan.owner.name;
+				scan.varTypes.put("self", selfType);
+			}
 			self.bindCallableTupleParams(methodPlan.method, scan);
 			self.collectTupleTypesBody(methodPlan.method, scan);
 			scan.varTypes = {};
@@ -1983,6 +2377,9 @@ class DeclarationLowerer {
      * do not name its own type parameters; its body is walked through each
      * method instance. */
 	private void collectClassTupleTypes(Node declaration, TupleShapeScan scan) {
+		for parentArg in declaration.parentGenericArgs() {
+			self.collectTupleTypes(parentArg, scan);
+		}
 		for (int index = 0; index < declaration.members().length; index++) {
 			Node member = declaration.members().get(index);
 			if (member.kind == NK_METHOD_DECL) {
@@ -1997,10 +2394,12 @@ class DeclarationLowerer {
 			Node member = declaration.members().get(index);
 			if (member.kind != NK_METHOD_DECL || member.genericParams().length == 0) {
 				scan.varTypes = self.tupleScanGlobals();
-				Node selfType = Node();
-				selfType.kind = NK_TYPE_EXPR;
-				selfType.base = declaration.name;
-				scan.varTypes.put("self", selfType);
+				if (member.access != "class") {
+					Node selfType = Node();
+					selfType.kind = NK_TYPE_EXPR;
+					selfType.base = declaration.name;
+					scan.varTypes.put("self", selfType);
+				}
 				if (member.kind == NK_METHOD_DECL) { self.bindCallableTupleParams(member, scan); }
 				self.collectTupleTypesBody(member, scan);
 				scan.varTypes = {};
@@ -2168,6 +2567,7 @@ class DeclarationLowerer {
 		if (n.methodsStorage != null) { self.pushTupleList(n.methodsStorage, pending); }
 		if (n.fieldsStorage != null) { self.pushTupleList(n.fieldsStorage, pending); }
 		if (n.paramsStorage != null) { self.pushTupleList(n.paramsStorage, pending); }
+		if (n.parentGenericArgsStorage != null) { self.pushTupleList(n.parentGenericArgsStorage, pending); }
 		if (n.targetType != null) { pending.push(n.targetType); }
 		if (n.type != null) { pending.push(n.type); }
 		if (n.original != null) { pending.push(n.original); }
@@ -2198,13 +2598,18 @@ class DeclarationLowerer {
 
 	private void emitInheritedPropertyForwardDecls(Node declaration, Map<string, bool> ownProperties, IRModule module) {
 		string parent = DeclarationRegistry.parentName(declaration);
-		if (parent == "" || !self.analyzed.isClass(parent)) { return; }
+		if (parent == "" || !self.analyzed.isAnyClass(parent)) { return; }
+		Vector<Node> emptyArgs = [];
 		Vector<Node> properties = DeclarationRegistry.mergedClassProperties(self.analyzed, parent);
 		int index = 0;
 		while (index < properties.length) {
 			Node property = properties.get(index);
 			if (!ownProperties.has(property.name)) {
-				string propertyType = self.cTypes.lower(property.type);
+				string propOwner = self.analyzed.memberOwner(declaration.name, property.name);
+				if (propOwner == "") { propOwner = parent; }
+				Map<string, Node> propSubs = SemanticTypeSystem.ancestorTypeMap(self.analyzed, declaration.name, emptyArgs, propOwner);
+				Node resolvedType = propSubs.length > 0 ? SemanticTypeSystem.resolveGenericType(property.type, propSubs, self.analyzed) : property.type;
+				string propertyType = propSubs.length > 0 ? self.cTypes.lowerGeneric(property.type, propSubs) : self.cTypes.lower(property.type);
 				if (property.hasGetter) {
 					IRFunctionDecl getter = IRFunctionDecl(declaration.name + "_get_" + property.name, propertyType, false);
 					getter.params.push(IRParam(declaration.name + "*", "self"));
@@ -2213,7 +2618,7 @@ class DeclarationLowerer {
 				if (property.hasSetter) {
 					IRFunctionDecl setter = IRFunctionDecl(declaration.name + "_set_" + property.name, "void", false);
 					setter.params.push(IRParam(declaration.name + "*", "self"));
-					setter.params.push(self.cTypes.lowerNamedParameter(property.type, propertyType, self.lexicalBindingCName("value")));
+					setter.params.push(self.cTypes.lowerNamedParameter(resolvedType, propertyType, self.lexicalBindingCName("value")));
 					module.functionDecls.push(setter);
 				}
 			}
@@ -2223,22 +2628,28 @@ class DeclarationLowerer {
 
 	private void emitInheritedProperties(Node declaration, Map<string, bool> ownProperties, IRModule module) {
 		string parent = DeclarationRegistry.parentName(declaration);
-		if (parent == "" || !self.analyzed.isClass(parent)) { return; }
+		if (parent == "" || !self.analyzed.isAnyClass(parent)) { return; }
+		Vector<Node> emptyArgs = [];
+		string parSym = self.parentSymbol(declaration, emptyArgs);
 		Vector<Node> properties = DeclarationRegistry.mergedClassProperties(self.analyzed, parent);
 		int index = 0;
 		while (index < properties.length) {
 			Node property = properties.get(index);
 			if (!ownProperties.has(property.name)) {
-				string propertyType = self.cTypes.lower(property.type);
+				string propOwner = self.analyzed.memberOwner(declaration.name, property.name);
+				if (propOwner == "") { propOwner = parent; }
+				Map<string, Node> propSubs = SemanticTypeSystem.ancestorTypeMap(self.analyzed, declaration.name, emptyArgs, propOwner);
+				Node resolvedType = propSubs.length > 0 ? SemanticTypeSystem.resolveGenericType(property.type, propSubs, self.analyzed) : property.type;
+				string propertyType = propSubs.length > 0 ? self.cTypes.lowerGeneric(property.type, propSubs) : self.cTypes.lower(property.type);
 				if (property.hasGetter) {
 					IRFunction getter = IRFunction();
 					getter.name = declaration.name + "_get_" + property.name;
 					getter.returnType = propertyType;
 					getter.params.push(IRParam(declaration.name + "*", "self"));
 					Vector<IRNode> arguments = [];
-					arguments.push(IRNode.cast(parent + "*", IRNode.variable("self")));
+					arguments.push(IRNode.cast(parSym + "*", IRNode.variable("self")));
 					Vector<IRNode> noPrefix = [];
-					getter.body = IRNode.block(self.functions.forwardingBody(IRNode.call(parent + "_get_" + property.name, arguments), propertyType, noPrefix));
+					getter.body = IRNode.block(self.functions.forwardingBody(IRNode.call(parSym + "_get_" + property.name, arguments), propertyType, noPrefix));
 					module.functions.push(getter);
 				}
 				if (property.hasSetter) {
@@ -2247,12 +2658,12 @@ class DeclarationLowerer {
 					setter.name = declaration.name + "_set_" + property.name;
 					setter.returnType = "void";
 					setter.params.push(IRParam(declaration.name + "*", "self"));
-					setter.params.push(self.cTypes.lowerNamedParameter(property.type, propertyType, valueCName));
+					setter.params.push(self.cTypes.lowerNamedParameter(resolvedType, propertyType, valueCName));
 					Vector<IRNode> arguments = [];
-					arguments.push(IRNode.cast(parent + "*", IRNode.variable("self")));
+					arguments.push(IRNode.cast(parSym + "*", IRNode.variable("self")));
 					arguments.push(IRNode.variable(valueCName));
 					Vector<IRNode> noPrefix = [];
-					setter.body = IRNode.block(self.functions.forwardingBody(IRNode.call(parent + "_set_" + property.name, arguments), "void", noPrefix));
+					setter.body = IRNode.block(self.functions.forwardingBody(IRNode.call(parSym + "_set_" + property.name, arguments), "void", noPrefix));
 					module.functions.push(setter);
 				}
 			}
@@ -2265,12 +2676,14 @@ class DeclarationLowerer {
 		if (self.analyzed.genericClassTable.has(instance.base)) {
 			self.functions.bindValueGenericVarTypes(self.analyzed.genericClassTable.get(instance.base), variables);
 		}
-		Node selfType = Node();
-		selfType.kind = NK_TYPE_EXPR;
-		selfType.base = instance.base;
-		selfType.genericArgsStorage = instance.args;
-		selfType.pointerDepth = 1;
-		variables.put("self", selfType);
+		if (property.access != "class") {
+			Node selfType = Node();
+			selfType.kind = NK_TYPE_EXPR;
+			selfType.base = instance.base;
+			selfType.genericArgsStorage = instance.args;
+			selfType.pointerDepth = 1;
+			variables.put("self", selfType);
+		}
 		if (includeValue) {
 			variables.put("value", SemanticTypeSystem.resolveGenericType(property.type, typeMap, self.analyzed));
 		}
@@ -2283,16 +2696,17 @@ class DeclarationLowerer {
 		while (index < members.length) {
 			Node property = members.get(index);
 			if (property.kind == NK_PROPERTY_DECL) {
+				bool isStaticProp = property.access == "class";
 				Node resolvedType = SemanticTypeSystem.resolveGenericType(property.type, typeMap, self.analyzed);
 				string propertyType = self.cTypes.lowerGeneric(property.type, typeMap);
 				if (property.hasGetter && GenericLowerer.selects(self.analyzed, instance, "get", property.name)) {
 					IRFunctionDecl getter = IRFunctionDecl(instance.mangled + "_get_" + property.name, propertyType, true);
-					getter.params.push(IRParam(instance.mangled + "*", "self"));
+					if (!isStaticProp) { getter.params.push(IRParam(instance.mangled + "*", "self")); }
 					module.functionDecls.push(getter);
 				}
 				if (property.hasSetter && GenericLowerer.selects(self.analyzed, instance, "set", property.name)) {
 					IRFunctionDecl setter = IRFunctionDecl(instance.mangled + "_set_" + property.name, "void", true);
-					setter.params.push(IRParam(instance.mangled + "*", "self"));
+					if (!isStaticProp) { setter.params.push(IRParam(instance.mangled + "*", "self")); }
 					setter.params.push(self.cTypes.lowerNamedParameter(resolvedType, propertyType, self.lexicalBindingCName("value")));
 					module.functionDecls.push(setter);
 				}
@@ -2311,18 +2725,23 @@ class DeclarationLowerer {
 		while (index < members.length) {
 			Node property = members.get(index);
 			if (property.kind == NK_PROPERTY_DECL) {
+				bool isStaticProp = property.access == "class";
 				Node resolvedType = SemanticTypeSystem.resolveGenericType(property.type, typeMap, self.analyzed);
 				string propertyType = self.cTypes.lowerGeneric(property.type, typeMap);
-				string backing = DeclarationRegistry.instanceStorageName(property);
+				string backing = isStaticProp ? (instance.mangled + "__prop_" + property.name) : DeclarationRegistry.instanceStorageName(property);
 				if (property.hasGetter && GenericLowerer.selects(self.analyzed, instance, "get", property.name)) {
 					IRFunction getter = IRFunction();
 					getter.name = instance.mangled + "_get_" + property.name;
 					getter.returnType = propertyType;
 					getter.isStatic = true;
-					getter.params.push(IRParam(instance.mangled + "*", "self"));
+					if (!isStaticProp) { getter.params.push(IRParam(instance.mangled + "*", "self")); }
 					Vector<IRNode> body = [];
 					if (property.getterBody == null) {
-						body.push(IRNode.returnStatement(IRNode.fieldAccess(IRNode.variable("self"), backing, true)));
+						if (isStaticProp) {
+							body.push(IRNode.returnStatement(IRNode.variable(backing)));
+						} else {
+							body.push(IRNode.returnStatement(IRNode.fieldAccess(IRNode.variable("self"), backing, true)));
+						}
 					} else {
 						self.context.currentReturnCType = propertyType;
 						self.context.currentReturnType = resolvedType;
@@ -2352,11 +2771,15 @@ class DeclarationLowerer {
 					setter.name = instance.mangled + "_set_" + property.name;
 					setter.returnType = "void";
 					setter.isStatic = true;
-					setter.params.push(IRParam(instance.mangled + "*", "self"));
+					if (!isStaticProp) { setter.params.push(IRParam(instance.mangled + "*", "self")); }
 					setter.params.push(self.cTypes.lowerNamedParameter(resolvedType, propertyType, valueCName));
 					Vector<IRNode> body = [];
 					if (property.setterBody == null) {
-						self.emitAutoPropertyStore(resolvedType, IRNode.fieldAccess(IRNode.variable("self"), backing, true), IRNode.variable(valueCName), body);
+						if (isStaticProp) {
+							self.emitAutoStaticPropertyStore(resolvedType, IRNode.variable(backing), IRNode.variable(valueCName), body);
+						} else {
+							self.emitAutoPropertyStore(resolvedType, IRNode.fieldAccess(IRNode.variable("self"), backing, true), IRNode.variable(valueCName), body);
+						}
 					} else {
 						self.context.currentReturnCType = "void";
 						self.context.currentReturnType = null;
@@ -2397,13 +2820,14 @@ class DeclarationLowerer {
      * class lowering. A source return exits this function, never the terminal
      * compiler-owned destructor that detaches fields and frees the object. */
 
-	private IRFunction buildDestructorHook(string ownerName, Vector<IRNode> body) {
+	private IRFunction buildDestructorHook(string ownerName, Vector<IRNode> body, string selfTypeName = "") {
+		string selfCType = (selfTypeName == "" ? ownerName : selfTypeName) + "*";
 		IRFunction hook = IRFunction();
 		hook.name = GenericSpecializer.destructorHookName(ownerName);
 		hook.returnType = "void";
 		hook.params.push(IRParam("void*", "object"));
 		Vector<IRNode> hookBody = [];
-		hookBody.push(IRNode.variableDeclaration(ownerName + "*", "self", IRNode.cast(ownerName + "*", IRNode.variable("object"))));
+		hookBody.push(IRNode.variableDeclaration(selfCType, "self", IRNode.cast(selfCType, IRNode.variable("object"))));
 		hookBody.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable("self"))));
 		int statement = 0;
 		while (statement < body.length) {
@@ -2457,8 +2881,8 @@ class DeclarationLowerer {
 	/* A field initializer reads class scope, but in _init a same-named
 	 * constructor parameter would shadow the name it means. Run the
 	 * initializers in a function that has no such parameter. */
-	private void appendFieldInitialization(string owner, Node declaration, Node? constructor, Vector<IRNode> fieldStatements, bool isStatic, IRModule m, Vector<IRNode> body) {
-		if (fieldStatements.length > 0 && self.parametersShadowFieldInitializers(declaration, constructor)) {
+	private void appendFieldInitialization(string owner, Node declaration, Node? constructor, Vector<IRNode> fieldStatements, bool isStatic, bool hasSuperCall, IRModule m, Vector<IRNode> body) {
+		if (fieldStatements.length > 0 && self.parametersShadowFieldInitializers(declaration, constructor, hasSuperCall)) {
 			IRFunction helper = IRFunction();
 			helper.name = "__btrc_" + owner + "_field_initializers";
 			helper.returnType = "void";
@@ -2476,18 +2900,21 @@ class DeclarationLowerer {
 
 	/* Whether a constructor parameter shares a name that an initializer of
 	 * this class or an ancestor spells. */
-	private bool parametersShadowFieldInitializers(Node declaration, Node? constructor) {
+	private bool parametersShadowFieldInitializers(Node declaration, Node? constructor, bool hasSuperCall = false) {
 		if (constructor == null) { return false; }
 		Map<string, bool> names = {};
+		Map<string, bool> visited = {};
 		Node? current = declaration;
-		while (current != null) {
+		while (current != null && !visited.has(current.name)) {
+			visited.put(current.name, true);
 			for field in current.members() {
 				if (field.kind == NK_FIELD_DECL && field.access != "class" && DeclarationRegistry.instanceStorageName(field) != "" && field.initializer != null) {
 					ExpressionTypeResolver.collectIdentifiers(field.initializer, names);
 				}
 			}
-			string? parentName = current.parent;
-			current = parentName != null && parentName != "" && self.analyzed.classTable.has(parentName) ? self.analyzed.classTable.get(parentName) : null;
+			if (hasSuperCall) { break; }
+			string parentName = DeclarationRegistry.parentName(current);
+			current = parentName != "" ? self.analyzed.classDecl(parentName) : null;
 		}
 		for parameter in constructor.params() {
 			if (names.has(parameter.name)) { return true; }
@@ -2495,23 +2922,44 @@ class DeclarationLowerer {
 		return false;
 	}
 
-	/* The initializers every ancestor declares, root class first. A parent is
-	 * never generic, so its field types need no substitution. */
-	private void appendInheritedFieldInitializers(Node declaration, Map<string, Node> variables, Vector<IRNode> body) {
+	/* The initializers every ancestor declares, root class first (including
+	 * generic ancestors with their specialized type maps). */
+	private void appendInheritedFieldInitializersFor(Node declaration, Vector<Node> classArgs, Map<string, Node> variables, Vector<IRNode> body) {
 		Vector<Node> ancestors = [];
+		Map<string, bool> visited = {};
 		Node current = declaration;
+		visited.put(current.name, true);
 		while (true) {
-			string? parentName = current.parent;
-			if (parentName == null || parentName == "" || !self.analyzed.classTable.has(parentName)) { break; }
-			current = self.analyzed.classTable.get(parentName);
+			string parentName = DeclarationRegistry.parentName(current);
+			if (parentName == "" || visited.has(parentName)) { break; }
+			Node? parentDecl = self.analyzed.classDecl(parentName);
+			if (parentDecl == null) { break; }
+			visited.put(parentName, true);
+			current = parentDecl;
 			ancestors.push(current);
 		}
-		Map<string, Node> noTypeMap = {};
+		bool savedGeneric = self.context.genericBody;
+		Map<string, Node> savedTypeMap = self.context.activeTypeMap;
 		int index = ancestors.length - 1;
 		while (index >= 0) {
-			self.appendInstanceFieldInitializers(ancestors.get(index), variables, false, noTypeMap, body);
+			Node anc = ancestors.get(index);
+			Map<string, Node> ancSubs = SemanticTypeSystem.ancestorTypeMap(self.analyzed, declaration.name, classArgs, anc.name);
+			if (ancSubs.length > 0) {
+				self.context.genericBody = true;
+				self.context.activeTypeMap = ancSubs;
+				self.functions.resetExpressionInferenceMemo();
+				self.appendInstanceFieldInitializers(anc, variables, true, ancSubs, body);
+			} else {
+				self.context.genericBody = false;
+				self.context.activeTypeMap = {};
+				self.functions.resetExpressionInferenceMemo();
+				self.appendInstanceFieldInitializers(anc, variables, false, ancSubs, body);
+			}
 			index = index - 1;
 		}
+		self.context.genericBody = savedGeneric;
+		self.context.activeTypeMap = savedTypeMap;
+		self.functions.resetExpressionInferenceMemo();
 	}
 
 	private void appendInstanceFieldInitializers(Node declaration, Map<string, Node> variables, bool generic, Map<string, Node> typeMap, Vector<IRNode> body) {
@@ -2836,38 +3284,55 @@ class DeclarationLowerer {
 	/* Translation-unit storage and ARC replacement for class-access fields. */
 
 	private void emitClassStaticFields(Node declaration, IRModule module) {
+		Map<string, Node> noTypeMap = {};
+		self.emitClassStaticFieldsFor(declaration, declaration.name, false, noTypeMap, module);
+	}
+
+	private void emitClassStaticFieldsFor(Node declaration, string emittedName, bool generic, Map<string, Node> typeMap, IRModule module) {
 		CallableFlowState callableFlow = CallableFlowState();
 		int index = 0;
 		while (index < declaration.members().length) {
-			Node field = declaration.members().get(index);
-			if (field.kind == NK_FIELD_DECL && field.access == "class") {
-				Node storageType = field.type;
+			Node member = declaration.members().get(index);
+			if (member.kind == NK_PROPERTY_DECL && member.access == "class" && DeclarationRegistry.propertyNeedsBacking(member)) {
+				Node propType = generic ? SemanticTypeSystem.resolveGenericType(member.type, typeMap, self.analyzed) : member.type;
+				IRGlobalDecl backing = IRGlobalDecl(self.cTypes.lower(propType), emittedName + "__prop_" + member.name);
+				backing.isStatic = true;
+				backing.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(propType, self.analyzed);
+				backing.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(propType, self.analyzed);
+				module.globalDecls.push(backing);
+				index = index + 1;
+				continue;
+			}
+			if (member.kind == NK_FIELD_DECL && member.access == "class") {
+				Node field = member;
+				Node fieldType = generic ? SemanticTypeSystem.resolveGenericType(field.type, typeMap, self.analyzed) : field.type;
+				Node storageType = fieldType;
 				IRGlobalDecl global;
 				IRNode? stringExtent = null;
-				if (field.type.isArray && field.type.arraySize == null) { stringExtent = self.expressions.stringArrayExtent(field.initializer); }
-				bool materializedArray = field.type.isArray && (field.type.arraySize != null || stringExtent != null || (field.initializer != null && (field.initializer.kind == NK_LIST_LITERAL || field.initializer.kind == NK_BRACE_INITIALIZER)));
+				if (fieldType.isArray && fieldType.arraySize == null) { stringExtent = self.expressions.stringArrayExtent(field.initializer); }
+				bool materializedArray = fieldType.isArray && (fieldType.arraySize != null || stringExtent != null || (field.initializer != null && (field.initializer.kind == NK_LIST_LITERAL || field.initializer.kind == NK_BRACE_INITIALIZER)));
 				if (materializedArray) {
-					storageType = TypeShape.withoutOuterArray(field.type);
+					storageType = TypeShape.withoutOuterArray(fieldType);
 				}
-				global = IRGlobalDecl(self.cTypes.lower(storageType), declaration.name + "_" + field.name);
+				global = IRGlobalDecl(self.cTypes.lower(storageType), emittedName + "_" + field.name);
 				global.isStatic = true;
-				global.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(field.type, self.analyzed);
-				global.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(field.type, self.analyzed);
+				global.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(fieldType, self.analyzed);
+				global.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(fieldType, self.analyzed);
 				Map<string, Node> empty = {};
-				if (field.type.isArray) {
-					if (field.type.arraySize != null) {
-						global.arraySize = self.expressions.lowerExpr(field.type.arraySize, empty, callableFlow);
+				if (fieldType.isArray) {
+					if (fieldType.arraySize != null) {
+						global.arraySize = self.expressions.lowerExpr(fieldType.arraySize, empty, callableFlow);
 					} else if (field.initializer != null && (field.initializer.kind == NK_LIST_LITERAL || field.initializer.kind == NK_BRACE_INITIALIZER)) {
-						global.arraySize = self.expressions.arrayInitializerExtent(field.type, field.initializer);
+						global.arraySize = self.expressions.arrayInitializerExtent(fieldType, field.initializer);
 					} else if (stringExtent != null) {
 						global.arraySize = stringExtent;
 					}
 				}
 				if (field.initializer != null) {
 					CallableBoundaryContext callableContext = callableFlow.boundaryContext(empty, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
-					bool unsafe = callableFlow.persistentStorageUnsafe(field.type, field.initializer, self.callableValues, callableContext);
-					self.callableBoundaries.rejectPersistentStorage(field.type, field.initializer, callableContext, unsafe, "class field storage");
-					global.init = self.expressions.lowerStaticInitializer(field.initializer, field.type, empty, callableFlow);
+					bool unsafe = callableFlow.persistentStorageUnsafe(fieldType, field.initializer, self.callableValues, callableContext);
+					self.callableBoundaries.rejectPersistentStorage(fieldType, field.initializer, callableContext, unsafe, "class field storage");
+					global.init = self.expressions.lowerStaticInitializer(field.initializer, fieldType, empty, callableFlow);
 				}
 				module.globalDecls.push(global);
 			}

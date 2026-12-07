@@ -240,7 +240,7 @@
   -- ----------------------------------------------------------------
 
   class_decl  = [ "abstract" ] "class" IDENT [ "<" generic_param_list ">" ]
-                [ "extends" IDENT ]
+                [ "extends" IDENT [ generic_args ] ]
                 [ "implements" ident_list ]
                 "{" { class_member } "}" ;
 
@@ -536,10 +536,11 @@
                     When the matching ">" is found, it is treated as generic
                     args only if the token immediately AFTER the closing ">"
                     is one of:
-                      IDENT  "*"  "("  ")"  "["  ","  ">"  ">>"  ";"  "{"  "="
-                      "?"  "function"
-                    (a type/name continuation, nesting close, or declarator
-                    boundary). Otherwise the "<" is a comparison operator.
+                      IDENT  "*"  "("  ")"  "["  "]"  ","  ">"  ">>"  ";"  "{"
+                      "="  "?"  "."  "function"  "implements"
+                    (a type/name continuation, member access, inheritance clause,
+                    nesting close, or declarator boundary). Otherwise the "<" is
+                    a comparison operator.
                     The ">>" split also handles nested generics like
                     List<Map<int, int>>. *) ;
 
@@ -813,7 +814,13 @@
                  | paren_or_tuple
                  | list_literal
                  | map_or_brace
+                 | generic_type_ref
                  | IDENT ;
+
+  generic_type_ref = IDENT generic_args
+                     (* Recognized only when immediately followed by "." so
+                        `Box<int>.count` and `Box<int>.make(42)` never conflict
+                        with `<` comparisons. *) ;
 
   string_concat  = string_piece string_piece { string_piece }
                    (* C translation phase 6: two or more adjacent pieces, at

@@ -464,6 +464,37 @@ class CallValidator {
 			self.rejectConstructorDefaultInstanceMember(name, callee, true, vars);
 			return;
 		}
+		if (callee.kind == NK_SUPER_EXPR) {
+			if (!vars.has("self")) { return; }
+			Node selfType = vars.get("self");
+			Node? currentDecl = self.state.analyzed.classDecl(selfType.base);
+			if (currentDecl == null || currentDecl.parent == null || currentDecl.parent == "") { return; }
+			if (self.state.callable == null || !self.state.callable.isConstructor) {
+				TypeValidator.fail("'super(...)' constructor call can only be used inside a constructor", call);
+			}
+			string parentName = currentDecl.parent;
+			Node? parentDecl = self.state.analyzed.classDecl(parentName);
+			if (parentDecl == null) { return; }
+			Node? parentCtor = self.state.analyzed.isGenericClass(parentName) ? self.state.analyzed.genericClassConstructor(parentName) : self.state.analyzed.classConstructor(parentName);
+			if (parentCtor == null) {
+				if (call.args().length > 0) {
+					TypeValidator.fail("Class '" + parentName + "' has no constructor but was called with " + Strings.fromInt(call.args().length) + " argument(s)", call);
+				}
+				return;
+			}
+			Map<string, Node> parentSubs = {};
+			if (parentDecl.genericParams().length > 0 && parentDecl.genericParams().length == currentDecl.parentGenericArgs().length) {
+				int p = 0;
+				while (p < parentDecl.genericParams().length) {
+					parentSubs.put(parentDecl.genericParams().get(p), currentDecl.parentGenericArgs().get(p));
+					p = p + 1;
+				}
+			}
+			self.borrows.validateOpaqueCallArguments(parentCtor, parentCtor.params(), call, parentName, parentSubs, false, vars);
+			self.validateSignature(parentName, parentCtor.params(), call, parentSubs, vars);
+			self.ownership.validateTransferredArguments(parentCtor, call, vars);
+			return;
+		}
 		if (callee.kind == NK_LAMBDA_EXPR) {
 			self.borrows.validateOpaqueCallArguments(null, callee.params(), call, "lambda", noSubstitutions, false, vars);
 			self.validateSignature("lambda", callee.params(), call, noSubstitutions, vars);
@@ -478,6 +509,46 @@ class CallValidator {
 			self.validateSignature(callee.obj.name + "." + callee.field, concreteVariant.params(), call, noSubstitutions, vars);
 			self.borrows.validateOpaqueCallArguments(null, concreteVariant.params(), call, callee.obj.name + "." + callee.field, noSubstitutions, false, vars);
 			return;
+		}
+		if (callee.kind == NK_FIELD_ACCESS_EXPR && callee.obj != null) {
+			string staticMethodName = callee.field;
+			if (callee.obj.kind == NK_GENERIC_TYPE_REF && callee.obj.type != null && self.state.analyzed.isGenericClass(callee.obj.type.base)) {
+				string className = callee.obj.type.base;
+				Node? method = self.state.analyzed.genericClassMethod(className, staticMethodName);
+				if (method != null && method.kind == NK_METHOD_DECL) {
+					Node concreteMethod = method;
+					self.rejectGpuEntryCall(concreteMethod, staticMethodName, call);
+					if (concreteMethod.access != "class") {
+						TypeValidator.fail("Method '" + className + "." + staticMethodName + "' is not a class method", call);
+					}
+					self.validateMethodAccess(className, concreteMethod, call);
+					Map<string, Node> staticSubstitutions = SemanticTypeSystem.methodTypeMap(self.state.analyzed, callee.obj.type, staticMethodName);
+					self.addMethodSubstitutions(concreteMethod, call, staticSubstitutions);
+					if (self.validateTypedGpuCall(call, className + "." + staticMethodName, concreteMethod.params(), staticSubstitutions, vars)) { return; }
+					self.validateSignature(className + "." + staticMethodName, concreteMethod.params(), call, staticSubstitutions, vars);
+					self.borrows.validateOpaqueCallArguments(concreteMethod, concreteMethod.params(), call, className + "." + staticMethodName, staticSubstitutions, false, vars);
+					self.ownership.validateTransferredArguments(concreteMethod, call, vars);
+					return;
+				}
+			} else if (callee.obj.kind == NK_IDENTIFIER && !vars.has(callee.obj.name) && self.state.analyzed.isClass(callee.obj.name)) {
+				string className = callee.obj.name;
+				Node? method = self.state.analyzed.classMethod(className, staticMethodName);
+				if (method != null && method.kind == NK_METHOD_DECL) {
+					Node concreteMethod = method;
+					self.rejectGpuEntryCall(concreteMethod, staticMethodName, call);
+					if (concreteMethod.access != "class") {
+						TypeValidator.fail("Method '" + className + "." + staticMethodName + "' is not a class method", call);
+					}
+					self.validateMethodAccess(className, concreteMethod, call);
+					Map<string, Node> staticSubstitutions = SemanticTypeSystem.methodTypeMap(self.state.analyzed, SemanticTypeSystem.namedClass(className), staticMethodName);
+					self.addMethodSubstitutions(concreteMethod, call, staticSubstitutions);
+					if (self.validateTypedGpuCall(call, className + "." + staticMethodName, concreteMethod.params(), staticSubstitutions, vars)) { return; }
+					self.validateSignature(className + "." + staticMethodName, concreteMethod.params(), call, staticSubstitutions, vars);
+					self.borrows.validateOpaqueCallArguments(concreteMethod, concreteMethod.params(), call, className + "." + staticMethodName, staticSubstitutions, false, vars);
+					self.ownership.validateTransferredArguments(concreteMethod, call, vars);
+					return;
+				}
+			}
 		}
 		/* Resolve only the outer alias: flattening the parameter aliases would
          * move a `const` written on an aliased pointee onto the wrong
@@ -506,26 +577,11 @@ class CallValidator {
 			return;
 		}
 		string methodName = callee.field;
+		if (callee.obj != null && callee.obj.kind == NK_GENERIC_TYPE_REF && callee.obj.type != null && self.state.analyzed.isGenericClass(callee.obj.type.base)) {
+			TypeValidator.fail("Class '" + callee.obj.type.base + "' has no class method '" + methodName + "'", call);
+		}
 		if (callee.obj != null && callee.obj.kind == NK_IDENTIFIER && !vars.has(callee.obj.name) && self.state.analyzed.isClass(callee.obj.name)) {
-			string className = callee.obj.name;
-			Node? method = self.state.analyzed.classMethod(className, methodName);
-			if (method == null || method.kind != NK_METHOD_DECL) {
-				TypeValidator.fail("Class '" + className + "' has no class method '" + methodName + "'", call);
-			}
-			Node concreteMethod = method;
-			self.rejectGpuEntryCall(concreteMethod, methodName, call);
-			if (concreteMethod.access != "class") {
-				TypeValidator.fail("Method '" + className + "." + methodName + "' is not a class method", call);
-			}
-			self.validateMethodAccess(className, concreteMethod, call);
-			/* A generic static method binds the arguments inferred for this call, as an instance method does. */
-			Map<string, Node> staticSubstitutions = {};
-			self.addMethodSubstitutions(concreteMethod, call, staticSubstitutions);
-			if (self.validateTypedGpuCall(call, className + "." + methodName, concreteMethod.params(), staticSubstitutions, vars)) { return; }
-			self.validateSignature(className + "." + methodName, concreteMethod.params(), call, staticSubstitutions, vars);
-			self.borrows.validateOpaqueCallArguments(concreteMethod, concreteMethod.params(), call, className + "." + methodName, staticSubstitutions, false, vars);
-			self.ownership.validateTransferredArguments(concreteMethod, call, vars);
-			return;
+			TypeValidator.fail("Class '" + callee.obj.name + "' has no class method '" + methodName + "'", call);
 		}
 		Node? receiver = self.types.inferType(callee.obj,  vars);
 		if (receiver == null) { return; }
@@ -562,9 +618,10 @@ class CallValidator {
 		Map<string, Node> substitutions = {};
 		if (self.state.analyzed.isClass(receiver.base)) {
 			method = self.state.analyzed.classMethod(receiver.base, methodName);
+			substitutions = SemanticTypeSystem.methodTypeMap(self.state.analyzed, receiver, methodName);
 		} else if (self.state.analyzed.isGenericClass(receiver.base)) {
 			method = self.state.analyzed.genericClassMethod(receiver.base, methodName);
-			substitutions = SemanticTypeSystem.genericTypeMap(self.state.analyzed, receiver);
+			substitutions = SemanticTypeSystem.methodTypeMap(self.state.analyzed, receiver, methodName);
 		} else if (self.state.interfaces.has(receiver.base)) {
 			method = self.interfaceMethod( receiver.base, methodName);
 			if (method == null) { TypeValidator.fail("Interface '" + receiver.base + "' has no method '" + methodName + "'", call); return; }

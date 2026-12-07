@@ -1195,13 +1195,16 @@ class CTypeLowerer:
         if target_type is None or source_type is None:
             return value
         ct = self._analyzed.class_table
-        if (
-            target_type.base not in ct and target_type.base not in self._analyzed.interface_table
-        ) or target_type.generic_args:
+        if target_type.base not in ct and target_type.base not in self._analyzed.interface_table:
             return value
         if source_type.base == target_type.base:
             return value
-        if not self.is_subclass(source_type.base, target_type.base):
+        if target_type.generic_args:
+            if not self._identity.specialization_is_subtype(
+                source_type, target_type, ct, self._analyzed.interface_table
+            ):
+                return value
+        elif not self.is_subclass(source_type.base, target_type.base):
             return value
         return IRCast(target_type=CType(text=self.render(target_type)), expr=value)
 

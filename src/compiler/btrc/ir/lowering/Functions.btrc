@@ -202,16 +202,14 @@ class FunctionLowerer {
 		/* Method-generic bodies are shared ASTs under distinct combined class
          * and method type maps, so each specialization owns a cache epoch. */
 		self.resetExpressionInferenceMemo();
-		/* Resolve the owning class decl + method. */
-		bool ownerGeneric = self.analyzed.isGenericClass(inst.classBase);
-		Node? decl = null;
-		Node? method = null;
-		if (ownerGeneric) {
-			decl = self.analyzed.genericClassTable.get(inst.classBase);
-			method = self.analyzed.genericClassMethod(inst.classBase, inst.methodName);
-		} else {
-			decl = self.analyzed.classTable.get(inst.classBase);
-			method = self.analyzed.classMethod(inst.classBase, inst.methodName);
+		/* Resolve the owning class decl + method (walking inheritance for inherited generic methods). */
+		Node? decl = self.analyzed.classDecl(inst.classBase);
+		string defOwner = self.analyzed.methodOwner(inst.classBase, inst.methodName);
+		if (defOwner == "") { defOwner = inst.classBase; }
+		Node? defDecl = self.analyzed.classDecl(defOwner);
+		Node? method = self.analyzed.isGenericClass(defOwner) ? self.analyzed.genericClassMethod(defOwner, inst.methodName) : self.analyzed.classMethod(defOwner, inst.methodName);
+		if (method == null) {
+			method = self.analyzed.isGenericClass(inst.classBase) ? self.analyzed.genericClassMethod(inst.classBase, inst.methodName) : self.analyzed.classMethod(inst.classBase, inst.methodName);
 		}
 		if (decl == null || method == null || method.kind != NK_METHOD_DECL) { return; }
 
@@ -223,13 +221,8 @@ class FunctionLowerer {
 		}
 		string fnName = GenericSpecializer.genericMethodInstanceName(inst.classBase, inst.classArgs, inst.methodName, inst.methodArgs);
 
-		/* Combined {class_param: concrete, method_param: concrete} type map. */
-		Map<string, Node> typeMap = {};
-		int ci = 0;
-		while (ci < decl.genericParams().length && ci < inst.classArgs.length) {
-			typeMap.put(decl.genericParams().get(ci), inst.classArgs.get(ci));
-			ci = ci + 1;
-		}
+		/* Combined {def_owner_param: concrete, method_param: concrete} type map. */
+		Map<string, Node> typeMap = SemanticTypeSystem.ancestorTypeMap(self.analyzed, inst.classBase, inst.classArgs, defOwner);
 		int ui = 0;
 		while (ui < method.genericParams().length && ui < inst.methodArgs.length) {
 			typeMap.put(method.genericParams().get(ui), inst.methodArgs.get(ui));
@@ -243,7 +236,9 @@ class FunctionLowerer {
 		IRFunctionDecl declaration = IRFunctionDecl(fnName, retC, true);
 		/* A static (class) method instance takes no receiver, as the reference's specialization_declaration. */
 		bool instanceMethod = method.access != "class";
-		if (instanceMethod) { declaration.params.push(IRParam(selfMangled + "*", "self")); }
+		bool inheritedInstanceMethod = instanceMethod && defOwner != inst.classBase;
+		string selfParamName = inheritedInstanceMethod ? "__btrc_self" : "self";
+		if (instanceMethod) { declaration.params.push(IRParam(selfMangled + "*", selfParamName)); }
 		int fp = 0;
 		while (fp < method.params().length) {
 			Node pp = method.params().get(fp);
@@ -282,7 +277,7 @@ class FunctionLowerer {
 		fn.name = fnName;
 		fn.returnType = retC;
 		fn.isStatic = true;
-		if (instanceMethod) { fn.params.push(IRParam(selfMangled + "*", "self")); }
+		if (instanceMethod) { fn.params.push(IRParam(selfMangled + "*", selfParamName)); }
 		int pp2 = 0;
 		while (pp2 < method.params().length) {
 			Node pp = method.params().get(pp2);
@@ -290,21 +285,23 @@ class FunctionLowerer {
 			pp2 = pp2 + 1;
 		}
 
-		/* var-type map: self -> the receiver instance type, each param -> its
-         * resolved type. */
+		/* var-type map: self -> the receiver/defining instance type, each param -> its
+         * declared type. */
 		Map<string, Node> vt = self.bodyVarTypes();
-		Node? ownerDecl = null;
-		if (self.analyzed.genericClassTable.has(inst.classBase)) {
-			ownerDecl = self.analyzed.genericClassTable.get(inst.classBase);
-		} else if (self.analyzed.classTable.has(inst.classBase)) {
-			ownerDecl = self.analyzed.classTable.get(inst.classBase);
-		}
-		self.bindValueGenericVarTypes(ownerDecl, vt);
+		self.bindValueGenericVarTypes(defDecl != null ? defDecl : decl, vt);
 		self.bindValueGenericVarTypes(method, vt);
 		Node selfT = Node();
 		selfT.kind = NK_TYPE_EXPR;
-		selfT.base = inst.classBase;
-		selfT.genericArgsStorage = inst.classArgs;
+		selfT.base = inheritedInstanceMethod ? defOwner : inst.classBase;
+		if (inheritedInstanceMethod) {
+			if (defDecl != null) {
+				for gp in defDecl.genericParams() {
+					if (typeMap.has(gp)) { selfT.genericArgsMut().push(typeMap.get(gp)); }
+				}
+			}
+		} else {
+			selfT.genericArgsStorage = inst.classArgs;
+		}
 		selfT.pointerDepth = 1;
 		if (instanceMethod) { vt.put("self", selfT); }
 		int vp = 0;
@@ -319,6 +316,11 @@ class FunctionLowerer {
 			Vector<string> methodSourceBindings = self.replaceSourceLexicalParameters(method.params());
 			self.resetFuncVarDecls();
 			IRNode blk = self.lowerBody(method.bodyNode, vt);
+			if (inheritedInstanceMethod) {
+				string defSelfC = self.cTypes.lower(selfT);
+				mbody.push(IRNode.variableDeclaration(defSelfC, "self", IRNode.cast(defSelfC, IRNode.variable("__btrc_self"))));
+				mbody.push(IRNode.expressionStatement(IRNode.cast("void", IRNode.variable("self"))));
+			}
 			int b = 0;
 			while (b < blk.stmts().length) { mbody.push(blk.stmts().get(b)); b = b + 1; }
 			self.context.restoreSourceBindings(methodSourceBindings);
@@ -369,12 +371,14 @@ class FunctionLowerer {
 			self.bindValueGenericVarTypes(self.analyzed.genericClassTable.get(inst.base), vt);
 		}
 		self.bindValueGenericVarTypes(method, vt);
-		Node selfT = Node();
-		selfT.kind = NK_TYPE_EXPR;
-		selfT.base = inst.base;
-		selfT.genericArgsStorage = inst.args;
-		selfT.pointerDepth = 1;
-		vt.put("self", selfT);
+		if (method.access != "class") {
+			Node selfT = Node();
+			selfT.kind = NK_TYPE_EXPR;
+			selfT.base = inst.base;
+			selfT.genericArgsStorage = inst.args;
+			selfT.pointerDepth = 1;
+			vt.put("self", selfT);
+		}
 		int i = 0;
 		while (i < method.params().length) {
 			Node p = method.params().get(i);
@@ -396,15 +400,19 @@ class FunctionLowerer {
 	}
 
 	/* Emit compiler-owned ARC field releases for a generic instance using
-     * resolved field types. The source __del__ lives in a separate hook. */
-	public bool emitGenericFieldReleases(Node decl, Map<string, Node> typeMap, Map<string, IRNode> arrayBounds, Vector<IRNode> body) {
+     * resolved field types across the full inheritance hierarchy. The source
+     * __del__ lives in a separate hook. */
+	public bool emitGenericFieldReleases(GenInstance inst, Map<string, IRNode> arrayBounds, Vector<IRNode> body) {
 		bool emitted = false;
+		Vector<Node> members = [];
+		Vector<Node> resolvedTypes = [];
+		self.cycles.collectResolvedClassFields(inst.base, inst.args, members, resolvedTypes);
 		int i = 0;
-		while (i < decl.members().length) {
-			Node mem = decl.members().get(i);
+		while (i < members.length) {
+			Node mem = members.get(i);
 			string storage = DeclarationRegistry.instanceStorageName(mem);
 			if (storage != "") {
-				Node rt = SemanticTypeSystem.resolveGenericType(mem.type, typeMap, self.analyzed);
+				Node rt = resolvedTypes.get(i);
 				if (rt.isArray && rt.arraySize != null && arrayBounds.has(storage)) {
 					Node elemType = TypeShape.withoutOuterArray(rt);
 					Node elemConcrete = self.cTypes.resolveBodyType(elemType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
@@ -463,7 +471,7 @@ class FunctionLowerer {
 		return self.seededVarTypes();
 	}
 
-	private IRNode lowerLiftedCallableBody(Node source, Map<string, Node> variableTypes, Vector<string> captures, string returnCType, Node? returnType, Vector<string>? arrayLengthCaptures = null) {
+	private IRNode lowerLiftedCallableBody(Node source, Map<string, Node> variableTypes, Vector<string> captures, string returnCType, Node? returnType, Vector<string>? arrayLengthCaptures = null, Map<string, int>? captureAbis = null) {
 		ScopeSnapshot scope = self.enterIsolatedScope(returnCType, returnType);
 		int parameterIndex = 0;
 		while (parameterIndex < source.params().length) {
@@ -489,6 +497,13 @@ class FunctionLowerer {
 			}
 		}
 		CallableFlowState callableFlow = CallableFlowState();
+		if (captureAbis != null) {
+			for capture in captures {
+				if (captureAbis.has(capture)) {
+					callableFlow.initializeBindingAbi(capture, captureAbis.get(capture));
+				}
+			}
+		}
 		Vector<IRNode> body = [];
 		Node? sourceBody = source.bodyNode;
 		if (sourceBody != null && sourceBody.kind == NK_LAMBDA_BLOCK && sourceBody.bodyNode != null) {
@@ -585,16 +600,38 @@ class FunctionLowerer {
 			Vector<CallableLambdaPlan> lambdas = self.callableLowering.takePendingLambdas();
 			while (lambdas.length > 0) {
 				for plan in lambdas {
-					IRNode body = self.lowerLiftedCallableBody(plan.source, plan.bodyVariableTypes, plan.captures, plan.returnCType, plan.returnType, plan.arrayLengthCaptures);
+					bool savedGeneric = self.context.genericBody;
+					Map<string, Node> savedTypeMap = self.context.activeTypeMap;
+					string savedClass = self.context.currentClass;
+					self.context.genericBody = plan.genericBody;
+					self.context.activeTypeMap = plan.typeMap;
+					self.context.currentClass = plan.currentClass;
+					string previousInstance = self.analyzed.beginInstance(plan.instanceContext);
+					IRNode body = self.lowerLiftedCallableBody(plan.source, plan.bodyVariableTypes, plan.captures, plan.returnCType, plan.returnType, plan.arrayLengthCaptures, plan.captureAbis);
 					self.callableLowering.materializeLifted(plan, body, self.context.activeModule());
+					self.analyzed.endInstance(previousInstance);
+					self.context.genericBody = savedGeneric;
+					self.context.activeTypeMap = savedTypeMap;
+					self.context.currentClass = savedClass;
 				}
 				lambdas = self.callableLowering.takePendingLambdas();
 			}
 			Vector<CallableSpawnPlan> spawns = self.callableLowering.takePendingSpawns();
 			while (spawns.length > 0) {
 				for plan in spawns {
-					IRNode body = self.lowerLiftedCallableBody(plan.lambda, plan.bodyVariableTypes, plan.captures, plan.returnCType, plan.returnType);
+					bool savedGeneric = self.context.genericBody;
+					Map<string, Node> savedTypeMap = self.context.activeTypeMap;
+					string savedClass = self.context.currentClass;
+					self.context.genericBody = plan.genericBody;
+					self.context.activeTypeMap = plan.typeMap;
+					self.context.currentClass = plan.currentClass;
+					string previousInstance = self.analyzed.beginInstance(plan.instanceContext);
+					IRNode body = self.lowerLiftedCallableBody(plan.lambda, plan.bodyVariableTypes, plan.captures, plan.returnCType, plan.returnType, null, plan.captureAbis);
 					self.callableLowering.materializeSpawn(plan, body, self.context.activeModule());
+					self.analyzed.endInstance(previousInstance);
+					self.context.genericBody = savedGeneric;
+					self.context.activeTypeMap = savedTypeMap;
+					self.context.currentClass = savedClass;
 				}
 				spawns = self.callableLowering.takePendingSpawns();
 			}

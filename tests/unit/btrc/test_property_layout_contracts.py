@@ -132,7 +132,7 @@ def test_inherited_wrappers_and_managed_backing_run_strictly(semantic_btrcc: Pat
         ),
         (
             "class Base<T> { public T value { get; set; } } class Child<T> extends Base {} int main() { return 0; }",
-            "Generic property inheritance is not supported: class 'Child' inherits property 'value'",
+            "Parent class 'Base' expects 1 generic argument(s), got 0",
         ),
         (
             "class Box<T> { public T value { get; } } "

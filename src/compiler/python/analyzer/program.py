@@ -102,6 +102,7 @@ class ClassInfo:
     static_fields: dict[str, FieldDecl] = field(default_factory=dict)
     methods: dict[str, MethodDecl] = field(default_factory=dict)
     properties: dict[str, PropertyDecl] = field(default_factory=dict)
+    static_properties: dict[str, PropertyDecl] = field(default_factory=dict)
     field_owners: dict[str, str] = field(default_factory=dict)
     method_owners: dict[str, str] = field(default_factory=dict)
     native_method_contracts: dict[str, object] = field(default_factory=dict)
@@ -109,6 +110,7 @@ class ClassInfo:
     instance_storage: list[tuple[str, FieldDecl | PropertyDecl]] = field(default_factory=list)
     constructor: MethodDecl = None
     parent: str = None
+    parent_generic_args: list[TypeExpr] = field(default_factory=list)
     interfaces: list[str] = field(default_factory=list)
     is_abstract: bool = False
     is_cyclable: bool = False

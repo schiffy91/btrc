@@ -2,7 +2,7 @@ class Base<T> {
 	public Base() {}
 }
 
-class Child<T> extends Base {
+class Child<T> extends Base<T> {
 	public Child() {}
 }
 

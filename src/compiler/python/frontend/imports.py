@@ -772,6 +772,8 @@ class ImportReferenceCollector:
             outer = self.generic_params
             self.generic_params = outer | set(node.generic_params)
             self.add(node.parent or "", node.line, node.col, typename=True)
+            for argument in node.parent_generic_args:
+                self.visit(argument)
             for interface in node.interfaces:
                 self.add(interface, node.line, node.col, typename=True)
             self.visit(node.members)

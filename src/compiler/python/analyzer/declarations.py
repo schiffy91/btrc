@@ -200,21 +200,49 @@ class InheritanceResolver:
             return
         parent = self.index.class_table[info.parent]
         registry.validate_inherited_member_names(info, parent)
-        own_fields = {name: field for name, field in info.fields.items() if name not in parent.fields}
-        info.fields = {**parent.fields, **own_fields}
-        own_field_owners = {name: owner for name, owner in info.field_owners.items() if name not in parent.fields}
+        parent_sub = (
+            dict(zip(parent.generic_params, info.parent_generic_args))
+            if parent.generic_params and len(parent.generic_params) == len(info.parent_generic_args)
+            else {}
+        )
+        parent_fields = (
+            {name: registry.substitute_inherited_member(field, parent_sub) for name, field in parent.fields.items()}
+            if parent_sub
+            else parent.fields
+        )
+        parent_properties = (
+            {name: registry.substitute_inherited_member(prop, parent_sub) for name, prop in parent.properties.items()}
+            if parent_sub
+            else parent.properties
+        )
+        own_fields = {name: field for name, field in info.fields.items() if name not in parent_fields}
+        info.fields = {**parent_fields, **own_fields}
+        own_field_owners = {name: owner for name, owner in info.field_owners.items() if name not in parent_fields}
         info.field_owners = {**parent.field_owners, **own_field_owners}
-        inherited_methods = {name: method for name, method in parent.methods.items() if not method.is_constructor}
+        inherited_methods = {
+            name: (registry.substitute_inherited_member(method, parent_sub) if parent_sub else method)
+            for name, method in parent.methods.items()
+            if not method.is_constructor
+        }
         inherited_method_owners = {
             name: owner for name, owner in parent.method_owners.items() if not parent.methods[name].is_constructor
         }
         info.methods = {**inherited_methods, **info.methods}
         info.method_owners = {**inherited_method_owners, **info.method_owners}
-        info.properties = {**parent.properties, **info.properties}
+        info.properties = {**parent_properties, **info.properties}
         info.property_owners = {**parent.property_owners, **info.property_owners}
-        parent_storage_names = {name for name, _member in parent.instance_storage}
+        parent_storage = [
+            (
+                storage_name,
+                parent_fields[member.name]
+                if isinstance(member, FieldDecl) and member.name in parent_fields
+                else parent_properties.get(member.name, member),
+            )
+            for storage_name, member in parent.instance_storage
+        ]
+        parent_storage_names = {name for name, _member in parent_storage}
         info.instance_storage = [
-            *parent.instance_storage,
+            *parent_storage,
             *(entry for entry in info.instance_storage if entry[0] not in parent_storage_names),
         ]
 
@@ -560,13 +588,19 @@ class HierarchyValidator:
                     "Native class inheritance requires managed native lowering", declaration.line, declaration.col
                 )
                 continue
-            if declaration.generic_params or parent_info.generic_params:
+            if parent_info.generic_params:
+                if len(declaration.parent_generic_args) != len(parent_info.generic_params):
+                    self.context.error(
+                        f"Parent class '{parent_info.name}' expects {len(parent_info.generic_params)} generic argument(s), got {len(declaration.parent_generic_args)}",
+                        declaration.line,
+                        declaration.col,
+                    )
+            elif declaration.parent_generic_args:
                 self.context.error(
-                    f"Generic class inheritance is not supported: class '{declaration.name}' extends '{declaration.parent}'",
+                    f"Parent class '{parent_info.name}' is not generic and takes no generic arguments",
                     declaration.line,
                     declaration.col,
                 )
-                continue
             seen = {declaration.name}
             parent = declaration.parent
             while parent and parent in self.index.class_table:
@@ -710,6 +744,13 @@ class HierarchyValidator:
             if not isinstance(declaration, ClassDecl):
                 continue
             parent = self.index.class_table.get(declaration.parent)
+            parent_sub = (
+                dict(zip(parent.generic_params, declaration.parent_generic_args))
+                if parent is not None
+                and parent.generic_params
+                and len(parent.generic_params) == len(declaration.parent_generic_args)
+                else None
+            )
             for member in declaration.members:
                 if not isinstance(member, MethodDecl) or member.is_constructor:
                     continue
@@ -724,7 +765,11 @@ class HierarchyValidator:
                     )
                 if parent_method is not None:
                     self._validate_signature(
-                        declaration.name, member, parent_method, f"parent class '{declaration.parent}'"
+                        declaration.name,
+                        member,
+                        parent_method,
+                        f"parent class '{declaration.parent}'",
+                        parent_sub,
                     )
 
     def _validate_signature(self, class_name, implementation, expected, source, substitutions=None) -> None:
@@ -1035,6 +1080,30 @@ class DeclarationRegistry:
                 )
                 break
 
+    def substitute_inherited_member(self, member, substitutions: dict[str, TypeExpr]):
+        """Clone an inherited member declaration with parent generic parameters substituted."""
+        if not substitutions:
+            return member
+        if isinstance(member, FieldDecl):
+            return replace(member, type=self._type_identity.substitute(member.type, substitutions))
+        if isinstance(member, PropertyDecl):
+            return replace(member, type=self._type_identity.substitute(member.type, substitutions))
+        if isinstance(member, MethodDecl):
+            method_subs = {
+                name: value for name, value in substitutions.items() if name not in set(member.generic_params)
+            }
+            if not method_subs:
+                return member
+            return replace(
+                member,
+                return_type=self._type_identity.substitute(member.return_type, method_subs),
+                params=[
+                    replace(param, type=self._type_identity.substitute(param.type, method_subs))
+                    for param in member.params
+                ],
+            )
+        return member
+
     def validate_inherited_member_names(self, child, parent) -> None:
         own_fields = {name for name, owner in child.field_owners.items() if owner == child.name}
         own_methods = {
@@ -1081,12 +1150,6 @@ class DeclarationRegistry:
 
     def validate_class_shape(self, class_decl, method) -> None:
         owner = f"method '{class_decl.name}.{method.name}'"
-        if class_decl.generic_params and method.access == "class":
-            self.session.error(
-                f"Static {owner} has no specialization target and is not supported on a generic class",
-                method.line,
-                method.col,
-            )
         if method.is_constructor:
             self._validate_constructor_shape(class_decl, method)
             return
@@ -2228,6 +2291,7 @@ class DeclarationRegistry:
             generic_params=declaration.generic_params,
             generic_value_params=cls_val_params,
             parent=declaration.parent,
+            parent_generic_args=list(declaration.parent_generic_args),
             interfaces=declaration.interfaces,
             is_abstract=declaration.is_abstract,
         )
@@ -2291,7 +2355,8 @@ class DeclarationRegistry:
                     )
                 properties.add(member.name)
                 inheritance.claim_member_name(declaration, member, "property", members)
-                info.properties[member.name] = member
+                target_props = info.static_properties if member.access == "class" else info.properties
+                target_props[member.name] = member
                 info.property_owners[member.name] = declaration.name
             storage_name = None
             if isinstance(member, FieldDecl) and member.access != "class":

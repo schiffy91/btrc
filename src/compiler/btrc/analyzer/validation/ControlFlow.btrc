@@ -794,9 +794,10 @@ class ControlFlowValidator {
 		return null;
 	}
 
-	class Node iterableResolvedType(Node declared, Node iterableType, Analyzed analyzed) {
-		if (analyzed.isGenericClass(iterableType.base) && iterableType.genericArgs().length > 0) {
-			return SemanticTypeSystem.resolveGenericType(declared, SemanticTypeSystem.genericTypeMap(analyzed, iterableType), analyzed);
+	class Node iterableResolvedTypeFor(Node declared, Node iterableType, string methodName, Analyzed analyzed) {
+		Map<string, Node> subs = SemanticTypeSystem.methodTypeMap(analyzed, iterableType, methodName);
+		if (subs.length > 0) {
+			return SemanticTypeSystem.resolveGenericType(declared, subs, analyzed);
 		}
 		return declared;
 	}
@@ -812,17 +813,17 @@ class ControlFlowValidator {
 
 	public Node iterableElementType(Node iterableType, Node site, bool second) {
 		Node lenMethod = self.validateIterableMethod(iterableType, "iterLen", 0, site);
-		Node lenType = ControlFlowValidator.iterableResolvedType(lenMethod.returnType, iterableType, self.state.analyzed);
+		Node lenType = ControlFlowValidator.iterableResolvedTypeFor(lenMethod.returnType, iterableType, "iterLen", self.state.analyzed);
 		if (!self.types.integralType(lenType, self.state.analyzed) || lenType.base == "bool") {
 			TypeValidator.fail("for-in iterLen() must return an integral " + "non-bool type", lenMethod);
 		}
 		string methodName = second ? "iterValueAt" : "iterGet";
 		Node valueMethod = self.validateIterableMethod(iterableType, methodName, 1, site);
-		Node indexType = ControlFlowValidator.iterableResolvedType(valueMethod.params().get(0).type, iterableType, self.state.analyzed);
+		Node indexType = ControlFlowValidator.iterableResolvedTypeFor(valueMethod.params().get(0).type, iterableType, methodName, self.state.analyzed);
 		if (!self.types.integralType(indexType, self.state.analyzed) || indexType.base == "bool") {
 			TypeValidator.fail("for-in " + methodName + "() index must have an integral non-bool type", valueMethod);
 		}
-		Node valueType = ControlFlowValidator.iterableResolvedType(valueMethod.returnType, iterableType, self.state.analyzed);
+		Node valueType = ControlFlowValidator.iterableResolvedTypeFor(valueMethod.returnType, iterableType, methodName, self.state.analyzed);
 		if (TypeValidator.scalarVoid(valueType)) {
 			TypeValidator.fail("for-in " + methodName + "() cannot return void", valueMethod);
 		}
@@ -1931,7 +1932,13 @@ class NullableFlow {
 			name = callee.field;
 			Node? receiver = callee.obj;
 			if (receiver == null) { return; }
-			if (receiver.kind == NK_IDENTIFIER && !self.resolvesLocally(receiver.name) && (analyzed.isClass(receiver.name) || analyzed.isGenericClass(receiver.name))) {
+			if (receiver.kind == NK_GENERIC_TYPE_REF && receiver.type != null && analyzed.isGenericClass(receiver.type.base)) {
+				Node? candidate = analyzed.genericClassMethod(receiver.type.base, callee.field);
+				if (candidate != null && candidate.access == "class") {
+					callable = candidate;
+					substitutions = SemanticTypeSystem.methodTypeMap(analyzed, receiver.type, callee.field);
+				}
+			} else if (receiver.kind == NK_IDENTIFIER && !self.resolvesLocally(receiver.name) && (analyzed.isClass(receiver.name) || analyzed.isGenericClass(receiver.name))) {
 				Node? candidate = self.method(receiver.name, callee.field);
 				if (candidate != null && candidate.access == "class") { callable = candidate; }
 			} else {
@@ -1939,13 +1946,18 @@ class NullableFlow {
 				if (receiverType == null || receiverType.isArray) { return; }
 				if (analyzed.isClass(receiverType.base)) {
 					Node? candidate = analyzed.classMethod(receiverType.base, callee.field);
-					if (candidate != null && candidate.access != "class") { callable = candidate; }
+					if (candidate != null && candidate.access != "class") {
+						callable = candidate;
+						substitutions = SemanticTypeSystem.methodTypeMap(analyzed, receiverType, callee.field);
+					}
 				} else if (analyzed.isGenericClass(receiverType.base)) {
 					Vector<string> parameters = analyzed.genericClassTable.get(receiverType.base).genericParams();
 					if (receiverType.genericArgs().length != parameters.length) { return; }
 					Node? candidate = analyzed.genericClassMethod(receiverType.base, callee.field);
-					if (candidate != null && candidate.access != "class") { callable = candidate; }
-					for (int index = 0; index < parameters.length; index++) { substitutions.put(parameters.get(index), receiverType.genericArgs().get(index)); }
+					if (candidate != null && candidate.access != "class") {
+						callable = candidate;
+						substitutions = SemanticTypeSystem.methodTypeMap(analyzed, receiverType, callee.field);
+					}
 				} else if (analyzed.isInterface(receiverType.base)) {
 					callable = analyzed.interfaceMethod(receiverType.base, callee.field);
 				}
@@ -2130,6 +2142,7 @@ class NullableFlow {
 			string fieldClass = self.selfFieldClass(owner, receiver);
 			return fieldClass != "" && self.askDivergence("dispatch", fieldClass, callee.field, asked);
 		}
+		if (receiver.kind == NK_GENERIC_TYPE_REF && receiver.type != null) { return self.askDivergence("static", receiver.type.base, callee.field, asked); }
 		if (receiver.kind != NK_IDENTIFIER || self.shadowed(receiver.name, locals, scoped)) { return false; }
 		return self.askDivergence("static", receiver.name, callee.field, asked);
 	}

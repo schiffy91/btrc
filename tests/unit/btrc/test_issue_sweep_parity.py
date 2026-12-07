@@ -512,19 +512,6 @@ def test_stdlib_import_reports_source_line_numbers(tmp_path: Path, semantic_btrc
             "    public T value;\n"
             "    public Box(T value) { self.value = value; }\n"
             "    public int f() {\n"
-            "        var fn = int function(int k) { return k + 1; };\n"
-            "        return fn(1);\n"
-            "    }\n"
-            "}\n"
-            "int main() { Box<int> b = new Box<int>(1); return b.f(); }\n",
-            ("Lambda expressions are not supported inside generic declarations", 5, 18),
-            id="issue255-function-literal-lambda-in-generic",
-        ),
-        pytest.param(
-            "class Box<T> {\n"
-            "    public T value;\n"
-            "    public Box(T value) { self.value = value; }\n"
-            "    public int f() {\n"
             "        var fn = int function(int k) {\n"
             "            Box<(T, int)>? next = null;\n"
             "            (void)next;\n"
@@ -534,7 +521,11 @@ def test_stdlib_import_reports_source_line_numbers(tmp_path: Path, semantic_btrc
             "    }\n"
             "}\n"
             "int main() { Box<int> b = new Box<int>(1); return b.f(); }\n",
-            ("Lambda expressions are not supported inside generic declarations", 5, 18),
+            (
+                "Generic class 'Box' grows its own type arguments through this use, so its specializations never end",
+                6,
+                13,
+            ),
             id="issue255-function-literal-lambda-growing-type-in-generic",
         ),
         pytest.param(

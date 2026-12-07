@@ -767,7 +767,7 @@ def test_member_indexes_share_analyzed_canonical_identity(environment: Condition
     models = _path("analyzer/Models.btrc").read_text()
     declarations = _path("analyzer/Declarations.btrc").read_text()
     assert "class string memberKey(string owner, string member)" in models
-    assert models.count("Analyzed.memberKey(") == 3
+    assert models.count("Analyzed.memberKey(") == 5
     assert declarations.count("Analyzed.memberKey(") == 2
     assert "DeclarationRegistry.memberKey(" not in declarations
 

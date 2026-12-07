@@ -697,6 +697,13 @@ class Parser {
 
 		if (self.matchTok("EXTENDS")) {
 			n.parent = self.expect("IDENT").value;
+			if (self.matchTok("LT")) {
+				n.parentGenericArgsMut().push(self.parseGenericArg());
+				while (self.matchTok("COMMA")) {
+					n.parentGenericArgsMut().push(self.parseGenericArg());
+				}
+				self.expectGt();
+			}
 		}
 
 		if (self.matchTok("IMPLEMENTS")) {
@@ -1288,6 +1295,13 @@ class Parser {
 
 		if (self.matchTok("EXTENDS")) {
 			n.parent = self.expect("IDENT").value;
+			if (self.matchTok("LT")) {
+				n.parentGenericArgsMut().push(self.parseGenericArg());
+				while (self.matchTok("COMMA")) {
+					n.parentGenericArgsMut().push(self.parseGenericArg());
+				}
+				self.expectGt();
+			}
 		}
 		self.expect("LBRACE");
 		while (!self.check("RBRACE") && !self.atEnd()) {
@@ -1602,7 +1616,7 @@ class Parser {
 	public bool isSimpleTypeBase(string tt) { return tt == "VOID" || tt == "INT" || tt == "FLOAT" || tt == "DOUBLE" || tt == "CHAR" || tt == "BOOL" || tt == "STRING" || tt == "IDENT"; }
 
 	/// Reports whether token type `tt` can validly follow a `<...>` generic argument list.
-	public bool isGenericFollow(string tt) { return tt == "IDENT" || tt == "STAR" || tt == "LPAREN" || tt == "RPAREN" || tt == "LBRACKET" || tt == "RBRACKET" || tt == "COMMA" || tt == "GT" || tt == "GT_GT" || tt == "SEMICOLON" || tt == "LBRACE" || tt == "EQ" || tt == "QUESTION" || tt == "FUNCTION" || tt == "EOF"; }
+	public bool isGenericFollow(string tt) { return tt == "IDENT" || tt == "STAR" || tt == "LPAREN" || tt == "RPAREN" || tt == "LBRACKET" || tt == "RBRACKET" || tt == "COMMA" || tt == "GT" || tt == "GT_GT" || tt == "SEMICOLON" || tt == "LBRACE" || tt == "EQ" || tt == "QUESTION" || tt == "DOT" || tt == "IMPLEMENTS" || tt == "FUNCTION" || tt == "EOF"; }
 
 	/* Return the position after a balanced <...> group, or -1. */
 	/// Scans a balanced `<...>` generic group starting at `p`, returning the end index or `-1`.
@@ -1631,6 +1645,12 @@ class Parser {
 	public bool isGenericStartAt(int p) {
 		int end = self.scanAngleGroup(p);
 		return end >= 0 && self.isGenericFollow(self.tokenTypeAt(end));
+	}
+
+	/// Reports whether `<` at index `p` opens a specialized generic class qualifier before `.`.
+	public bool isGenericTypeRefStartAt(int p) {
+		int end = self.scanAngleGroup(p);
+		return end >= 0 && self.tokenTypeAt(end) == "DOT";
 	}
 
 	/* Return the position after a C-compatible integer base, or -1. */
@@ -3834,6 +3854,26 @@ class Parser {
 
 		if (tt == "IDENT") {
 			self.refuseDeferredCSpecifier(tok);
+			if (self.peekAt(1).type == "LT" && self.isGenericTypeRefStartAt(self.pos + 1)) {
+				self.advance();
+				self.advance();
+				Node typeExpr = Node();
+				typeExpr.kind = NK_TYPE_EXPR;
+				typeExpr.base = tok.value;
+				typeExpr.line = tok.line;
+				typeExpr.col = tok.col;
+				typeExpr.genericArgsMut().push(self.parseGenericArg());
+				while (self.matchTok("COMMA")) {
+					typeExpr.genericArgsMut().push(self.parseGenericArg());
+				}
+				self.expectGt();
+				Node ref = Node();
+				ref.kind = NK_GENERIC_TYPE_REF;
+				ref.type = typeExpr;
+				ref.line = tok.line;
+				ref.col = tok.col;
+				return ref;
+			}
 			self.advance();
 			Node n = Node();
 			n.kind = NK_IDENTIFIER;

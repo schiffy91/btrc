@@ -188,24 +188,20 @@ def test_typedef_constructor_validates_the_specialized_signature(
     "fixture_name, diagnostic",
     [
         (
-            "GenericInheritanceChildUnsupported.btrc",
-            "Generic class inheritance is not supported",
-        ),
-        (
             "GenericInheritanceParentUnsupported.btrc",
-            "Generic class inheritance is not supported",
-        ),
-        (
-            "GenericStaticFieldUnsupported.btrc",
-            "is not supported on a generic class",
+            "Parent class 'GenericInheritanceBase' expects 1 generic argument(s), got 0",
         ),
         (
             "GenericStaticMethodCallUnsupported.btrc",
-            "has no specialization target",
+            "Generic class 'Factory' requires type arguments to access static member 'make'",
         ),
         (
             "GenericStaticMethodValueUnsupported.btrc",
-            "has no specialization target",
+            "Generic class 'Factory' requires type arguments to access static member 'make'",
+        ),
+        (
+            "GenericSpawnUnsupported.btrc",
+            "Non-lambda spawn requires __fn_ptr<void*, void*>; use a lambda adapter for other signatures",
         ),
     ],
 )
@@ -225,21 +221,54 @@ def test_unsupported_generic_storage_and_inheritance_fail_with_parity(
     assert diagnostic in reference.stderr
 
 
-def test_static_properties_fail_closed_with_parity(
+@pytest.mark.parametrize(
+    "fixture_name, expected_exit",
+    [
+        ("GenericInheritanceChildUnsupported.btrc", 0),
+        ("GenericStaticFieldUnsupported.btrc", 0),
+        ("StaticPropertyUnsupported.btrc", 0),
+        ("GenericLambdaUnsupported.btrc", 2),
+    ],
+)
+def test_supported_generic_storage_inheritance_and_lambda_fixtures_run_with_parity(
     semantic_btrcc: Path,
     tmp_path: Path,
+    fixture_name: str,
+    expected_exit: int,
 ) -> None:
-    fixture = FIXTURES / "StaticPropertyUnsupported.btrc"
-    selfhost, _generated = compile_source(
-        semantic_btrcc,
-        tmp_path,
-        fixture.read_text(),
-    )
-    reference, _reference_source = _compile_reference(tmp_path, fixture)
+    fixture = FIXTURES / fixture_name
+    selfhost, selfhost_source = compile_source(semantic_btrcc, tmp_path, fixture.read_text())
+    reference, reference_source = _compile_reference(tmp_path, fixture)
 
-    for result in (selfhost, reference):
-        assert result.returncode != 0
-        assert "use a static field plus static methods" in result.stderr
+    assert selfhost.returncode == 0, selfhost.stderr
+    assert reference.returncode == 0, reference.stderr
+    assert selfhost_source.read_text() == reference_source.read_text()
+    for tag, generated in (("selfhost", selfhost_source), ("python", reference_source)):
+        binary = tmp_path / f"{fixture.stem}-{tag}"
+        if expected_exit == 0:
+            strict_build_and_run(generated, binary)
+        else:
+            from tests.unit.btrc.selfhost_snippet_harness import CC, run_in_repo
+
+            build = run_in_repo(
+                [
+                    *CC,
+                    "-std=c11",
+                    "-pedantic-errors",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    str(generated),
+                    "-o",
+                    str(binary),
+                    "-lm",
+                    "-lpthread",
+                ],
+                timeout=60,
+            )
+            assert build.returncode == 0, build.stderr
+            run = run_in_repo([str(binary)], timeout=30)
+            assert run.returncode == expected_exit, run.stderr
 
 
 def test_generic_method_tuple_and_complex_callee_run_with_parity(
@@ -301,32 +330,3 @@ def test_generic_method_return_infers_from_inline_lambda_with_parity(
         reference_source,
         tmp_path / "python-generic-inline-lambda",
     )
-
-
-@pytest.mark.parametrize(
-    "fixture_name, diagnostic",
-    [
-        (
-            "GenericLambdaUnsupported.btrc",
-            "Lambda expressions are not supported inside generic declarations",
-        ),
-        (
-            "GenericSpawnUnsupported.btrc",
-            "spawn expressions are not supported inside generic declarations",
-        ),
-    ],
-)
-def test_unlowered_generic_callable_forms_fail_with_parity(
-    semantic_btrcc: Path,
-    tmp_path: Path,
-    fixture_name: str,
-    diagnostic: str,
-) -> None:
-    fixture = FIXTURES / fixture_name
-    selfhost, _selfhost_source = compile_source(semantic_btrcc, tmp_path, fixture.read_text())
-    reference, _reference_source = _compile_reference(tmp_path, fixture)
-
-    assert selfhost.returncode != 0
-    assert reference.returncode != 0
-    assert diagnostic in selfhost.stderr
-    assert diagnostic in reference.stderr

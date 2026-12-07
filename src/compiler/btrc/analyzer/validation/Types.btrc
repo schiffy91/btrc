@@ -1105,6 +1105,16 @@ class TypeValidator implements IGpuArgumentRules {
 		return TypeIdentity.shapeKey(resolvedLeft) == TypeIdentity.shapeKey(resolvedRight);
 	}
 
+	public bool overrideTypesSame(Node? left, Node? right) {
+		Node? resolvedLeft = self.resolveAliases(left);
+		Node? resolvedRight = self.resolveAliases(right);
+		if (resolvedLeft == null || resolvedRight == null) {
+			return resolvedLeft == null && resolvedRight == null;
+		}
+		if (TypeIdentity.shapeKey(resolvedLeft) == TypeIdentity.shapeKey(resolvedRight)) { return true; }
+		return self.callableComponentSameTypeShape(resolvedLeft, resolvedRight, self.operators);
+	}
+
 	public void validateTypedefs(Node program) {
 		int index = 0;
 		while (index < program.declarations().length) {

@@ -891,6 +891,9 @@ class StatementLowerer implements ITryBodyLowering {
 				out.push(IRNode.expressionStatement(IRNode.commaExpression(discardRelease)));
 			} else {
 				out.push(IRNode.expressionStatement(loweredExpression));
+				if (e.kind == NK_CALL_EXPR && e.callee != null && e.callee.kind == NK_SUPER_EXPR && self.context.currentClass != "") {
+					self.managedTypes.appendDescriptorReset(self.context.currentClass, out);
+				}
 			}
 			return;
 		}
@@ -1840,7 +1843,7 @@ class StatementLowerer implements ITryBodyLowering {
 			fprintf(stderr, "internal compiler error: iterable '%s' at %d:%d has no iterGet method\n", iterType.base, node.line, node.col);
 			exit(1);
 		}
-		Node elemT = ControlFlowValidator.iterableResolvedType(getMethod.returnType, iterType, self.analyzed);
+		Node elemT = ControlFlowValidator.iterableResolvedTypeFor(getMethod.returnType, iterType, "iterGet", self.analyzed);
 		string elemC = self.iterValueC(elemT);
 		varTypes.put(varName, elemT);
 		self.context.activateSourceName(varName, self.lexicalBindingCName(varName));
@@ -1861,7 +1864,7 @@ class StatementLowerer implements ITryBodyLowering {
 		if (node.varName2 != null) { vn2 = node.varName2; }
 		Node? valueMethod = ControlFlowValidator.iterableMethod(iterType, "iterValueAt", self.analyzed);
 		if (vn2 != "" && valueMethod != null) {
-			Node v2T = ControlFlowValidator.iterableResolvedType(valueMethod.returnType, iterType, self.analyzed);
+			Node v2T = ControlFlowValidator.iterableResolvedTypeFor(valueMethod.returnType, iterType, "iterValueAt", self.analyzed);
 			string vC = self.iterValueC(v2T);
 			varTypes.put(vn2, v2T);
 			self.context.activateSourceName(vn2, self.lexicalBindingCName(vn2));
@@ -1882,7 +1885,7 @@ class StatementLowerer implements ITryBodyLowering {
 			fprintf(stderr, "internal compiler error: iterable '%s' at %d:%d has no iterLen method\n", iterType.base, node.line, node.col);
 			exit(1);
 		}
-		Node lenType = ControlFlowValidator.iterableResolvedType(lenMethod.returnType, iterType, self.analyzed);
+		Node lenType = ControlFlowValidator.iterableResolvedTypeFor(lenMethod.returnType, iterType, "iterLen", self.analyzed);
 		out.push(IRNode.variableDeclaration(self.cTypes.lower(lenType), nVar, IRNode.call(calleePrefix + "_iterLen", nargs)));
 		IRNode forInit = IRNode.variableDeclaration("int", idx, IRNode.literal("0"));
 		IRNode cond = IRNode.binary(IRNode.variable(idx), "<", IRNode.variable(nVar));

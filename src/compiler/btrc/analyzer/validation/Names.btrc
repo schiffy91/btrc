@@ -89,8 +89,9 @@ class NameValidator {
 			if (self.declaredMember(current, memberName, memberKind, classAccess, analyzed) != null) {
 				return current;
 			}
-			if (!inherited || !analyzed.classTable.has(current)) { return ""; }
-			current = DeclarationRegistry.parentName(analyzed.classTable.get(current));
+			Node? currentDecl = analyzed.classDecl(current);
+			if (!inherited || currentDecl == null) { return ""; }
+			current = DeclarationRegistry.parentName(currentDecl);
 		}
 		return "";
 	}
@@ -601,18 +602,19 @@ class NameValidator {
 	/* Overrides compare callable types after renaming the inherited method's
 	 * generic parameters. Parameter names and defaults belong to each statically
 	 * selected declaration, unlike two declarations of the same free function. */
-	private bool overrideSignatureSame(Node implementation, Node inherited) {
+	private bool overrideSignatureSame(Node implementation, Node inherited, Map<string, Node> parentSubs) {
 		if (implementation.returnType == null || inherited.returnType == null || implementation.genericParams().length != inherited.genericParams().length || implementation.params().length != inherited.params().length || implementation.keepReturn != inherited.keepReturn || (implementation.gpu != null) != (inherited.gpu != null) || implementation.isRealtime != inherited.isRealtime || (implementation.access == "class") != (inherited.access == "class")) {
 			return false;
 		}
 		Map<string, Node> substitutions = {};
+		for pname in parentSubs.keys() { substitutions.put(pname, parentSubs.get(pname)); }
 		int index = 0;
 		while (index < inherited.genericParams().length) {
 			substitutions.put(inherited.genericParams().get(index), SemanticTypeSystem.primitive(implementation.genericParams().get(index)));
 			index++;
 		}
 		Node expectedReturn = SemanticTypeSystem.resolveGenericType(inherited.returnType, substitutions, self.state.analyzed);
-		if (!self.types.aliasTypesSame(implementation.returnType, expectedReturn)) { return false; }
+		if (!self.types.overrideTypesSame(implementation.returnType, expectedReturn)) { return false; }
 		Map<int, bool> expectedTransfers = DeclarationRegistry.ownedTransferParameters(inherited);
 		Map<int, bool> actualTransfers = DeclarationRegistry.ownedTransferParameters(implementation);
 		if (expectedTransfers.length != actualTransfers.length) { return false; }
@@ -622,7 +624,7 @@ class NameValidator {
 			Node expected = inherited.params().get(index);
 			Node actual = implementation.params().get(index);
 			Node expectedType = SemanticTypeSystem.resolveGenericType(expected.type, substitutions, self.state.analyzed);
-			if (!self.types.aliasTypesSame(CallableSignature.component(actual.type), CallableSignature.component(expectedType)) || actual.keep_ != expected.keep_) { return false; }
+			if (!self.types.overrideTypesSame(CallableSignature.component(actual.type), CallableSignature.component(expectedType)) || actual.keep_ != expected.keep_) { return false; }
 			index++;
 		}
 		return true;
@@ -630,17 +632,24 @@ class NameValidator {
 
 	public void validateClassOverrides(Node declaration) {
 		string parent = DeclarationRegistry.parentName(declaration);
+		Vector<Node> childArgs = [];
+		for gp in declaration.genericParams() { childArgs.push(SemanticTypeSystem.primitive(gp)); }
 		int index = 0;
 		while (index < declaration.members().length) {
 			Node member = declaration.members().get(index);
 			if (member.kind == NK_METHOD_DECL && !member.isConstructor) {
-				Node? inherited = self.state.analyzed.classMethod(parent, member.name);
+				Node? inherited = null;
+				if (parent != "") {
+					inherited = self.state.analyzed.isGenericClass(parent) ? self.state.analyzed.genericClassMethod(parent, member.name) : self.state.analyzed.classMethod(parent, member.name);
+				}
 				if (member.isOverride && inherited == null) {
 					TypeValidator.fail("Method '" + declaration.name + "." + member.name + "' is marked override but no inherited method exists", member);
 				}
 				if (inherited != null) {
 					Node inheritedMethod = inherited;
-					if (!self.overrideSignatureSame(member, inheritedMethod)) {
+					string inheritedOwner = self.state.analyzed.methodOwner(parent, member.name);
+					Map<string, Node> parentSubs = inheritedOwner != "" ? SemanticTypeSystem.ancestorTypeMap(self.state.analyzed, declaration.name, childArgs, inheritedOwner) : {};
+					if (!self.overrideSignatureSame(member, inheritedMethod, parentSubs)) {
 						TypeValidator.fail("Override '" + declaration.name + "." + member.name + "' does not match inherited signature", member);
 					}
 				}
@@ -663,13 +672,13 @@ class NameValidator {
 	}
 
 	public void collectMergedClassMethods(Analyzed analyzed, string className, Vector<MethodEntry> output, Map<string, int> indices, Map<string, bool> visited) {
-		if (!analyzed.classTable.has(className) || visited.has(className)) {
+		Node? declaration = analyzed.classDecl(className);
+		if (declaration == null || visited.has(className)) {
 			return;
 		}
 		visited.put(className, true);
-		Node declaration = analyzed.classTable.get(className);
 		string parent = DeclarationRegistry.parentName(declaration);
-		if (parent != "" && analyzed.classTable.has(parent)) {
+		if (parent != "" && analyzed.isAnyClass(parent)) {
 			self.collectMergedClassMethods(analyzed, parent, output, indices, visited);
 		}
 		int memberIndex = 0;
@@ -740,6 +749,16 @@ class NameValidator {
 			Node member = declaration.members().get(memberIndex);
 			if (member.kind == NK_FIELD_DECL && member.access == "class") {
 				self.claimGeneratedSymbol(symbols, name + "_" + member.name, "static field '" + name + "." + member.name + "'", member);
+			} else if (member.kind == NK_PROPERTY_DECL && member.access == "class") {
+				if (DeclarationRegistry.propertyNeedsBacking(member)) {
+					self.claimGeneratedSymbol(symbols, name + "__prop_" + member.name, "static property backing '" + name + "." + member.name + "'", member);
+				}
+				if (member.hasGetter) {
+					self.claimGeneratedSymbol(symbols, name + "_get_" + member.name, "getter '" + name + "." + member.name + "'", member);
+				}
+				if (member.hasSetter) {
+					self.claimGeneratedSymbol(symbols, name + "_set_" + member.name, "setter '" + name + "." + member.name + "'", member);
+				}
 			}
 			memberIndex = memberIndex + 1;
 		}
@@ -795,12 +814,34 @@ class NameValidator {
 				if (self.cycles.genericInstanceNeedsVisitor(instance)) {
 					self.claimGeneratedSymbol(symbols, self.cycles.visitorName(instance.mangled), owner + " cycle visitor", declaration);
 				}
+				Vector<MethodEntry> methods = self.mergedClassMethods(self.state.analyzed, instance.base);
+				int methodIndex = 0;
+				while (methodIndex < methods.length) {
+					MethodEntry entry = methods.get(methodIndex);
+					self.claimGeneratedSymbol(symbols, instance.mangled + "_" + entry.name, owner + " method '" + entry.name + "'", entry.sig);
+					methodIndex = methodIndex + 1;
+				}
+				Vector<Node> properties = DeclarationRegistry.mergedClassProperties(self.state.analyzed, instance.base);
+				int propertyIndex = 0;
+				while (propertyIndex < properties.length) {
+					Node property = properties.get(propertyIndex);
+					if (property.hasGetter) {
+						self.claimGeneratedSymbol(symbols, instance.mangled + "_get_" + property.name, owner + " getter '" + property.name + "'", property);
+					}
+					if (property.hasSetter) {
+						self.claimGeneratedSymbol(symbols, instance.mangled + "_set_" + property.name, owner + " setter '" + property.name + "'", property);
+					}
+					propertyIndex = propertyIndex + 1;
+				}
 				int memberIndex = 0;
 				while (memberIndex < declaration.members().length) {
 					Node member = declaration.members().get(memberIndex);
-					if (member.kind == NK_METHOD_DECL && !member.isConstructor && member.name != "__del__" && member.genericParams().length == 0) {
-						self.claimGeneratedSymbol(symbols, instance.mangled + "_" + member.name, owner + " method '" + member.name + "'", member);
-					} else if (member.kind == NK_PROPERTY_DECL) {
+					if (member.kind == NK_FIELD_DECL && member.access == "class") {
+						self.claimGeneratedSymbol(symbols, instance.mangled + "_" + member.name, owner + " static field '" + member.name + "'", member);
+					} else if (member.kind == NK_PROPERTY_DECL && member.access == "class") {
+						if (DeclarationRegistry.propertyNeedsBacking(member)) {
+							self.claimGeneratedSymbol(symbols, instance.mangled + "__prop_" + member.name, owner + " static property backing '" + member.name + "'", member);
+						}
 						if (member.hasGetter) {
 							self.claimGeneratedSymbol(symbols, instance.mangled + "_get_" + member.name, owner + " getter '" + member.name + "'", member);
 						}

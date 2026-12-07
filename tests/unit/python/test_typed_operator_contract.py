@@ -65,7 +65,7 @@ def test_opaque_t_suffix_is_not_assumed_numeric():
         ("void run(string text, string* pointer) { bool v = text == pointer; }", "string and non-string"),
         ("class Item {} void run(Item a, Item b) { bool v = a < b; }", "only == and !="),
         (
-            "class Base<T> {} class Child<T> extends Base {} "
+            "class Base<T> {} class Child<T> extends Base<T> {} "
             "void run(Base<int> base, Child<string> child) { "
             "bool value = base == child; }",
             "mismatched positional specialization",
@@ -97,8 +97,8 @@ def test_invalid_concrete_generic_operator_fails_closed_in_codegen():
         IRLowerer(analyzed).lower()
 
 
-def test_positional_generic_inheritance_fails_closed_before_comparison():
-    _program, analyzed = _analyze("""
+def test_generic_inheritance_parent_requires_arguments_and_matching_comparison_succeeds():
+    _program, invalid = _analyze("""
         class Base<T> {}
         class Child<T> extends Base {}
         void run(Base<int> base, Child<int> child) {
@@ -106,7 +106,19 @@ def test_positional_generic_inheritance_fails_closed_before_comparison():
             bool different = child != base;
         }
     """)
-    assert any("Generic class inheritance is not supported" in error for error in analyzed.errors), analyzed.errors
+    assert any("Parent class 'Base' expects 1 generic argument(s), got 0" in error for error in invalid.errors), (
+        invalid.errors
+    )
+
+    _program, valid = _analyze("""
+        class Base<T> {}
+        class Child<T> extends Base<T> {}
+        void run(Base<int> base, Child<int> child) {
+            bool same = base == child;
+            bool different = child != base;
+        }
+    """)
+    assert not valid.errors, valid.errors
 
 
 def test_declared_and_known_system_integer_typedefs_remain_numeric():

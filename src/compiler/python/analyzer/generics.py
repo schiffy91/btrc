@@ -21,10 +21,12 @@ from src.compiler.python.frontend.sources import CompilerStdlibSource
 from src.compiler.python.syntax.ast.generated import (
     AssignExpr,
     BinaryExpr,
+    FieldDecl,
     FunctionDecl,
     Identifier,
     LambdaExpr,
-    SpawnExpr,
+    MethodDecl,
+    PropertyDecl,
     TypeExpr,
 )
 
@@ -345,53 +347,85 @@ class GenericAnalyzer:
 
     def _scan_class_members(self, cls, base, args, scan_plans) -> None:
         substitutions = dict(zip(cls.generic_params, args))
+        if cls.parent and cls.parent_generic_args:
+            parent_type = TypeExpr(base=cls.parent, generic_args=list(cls.parent_generic_args), pointer_depth=1)
+            resolved_parent = self.types.substitute_type(parent_type, substitutions)
+            if resolved_parent is not None and resolved_parent.generic_args:
+                self._validate_specialized_contracts(resolved_parent, resolved_parent.line, resolved_parent.col)
+                self._record_uses(parent_type)
+                self.collect_type_instances(resolved_parent)
         scanned: set[int] = set()
         for _storage_name, member in cls.instance_storage:
-            member_subs = self._member_substitutions(cls, base, member, substitutions)
-            self._scan_value(member, member_subs, (), scan_plans)
+            owner = self._member_owner(cls, base, member)
+            target_member, member_subs = self._member_scan_target(base, args, member, owner, substitutions)
+            self._scan_value(target_member, member_subs, (), scan_plans)
             scanned.add(id(member))
         for name, field in cls.fields.items():
             if id(field) not in scanned:
                 owner = cls.field_owners.get(name, base)
-                self._scan_value(field, substitutions if owner == base else {}, (), scan_plans)
+                target_field, field_subs = self._member_scan_target(base, args, field, owner, substitutions)
+                self._scan_value(target_field, field_subs, (), scan_plans)
         for name, field in cls.static_fields.items():
             owner = cls.field_owners.get(name, base)
-            self._scan_value(field, substitutions if owner == base else {}, (), scan_plans)
+            target_field, field_subs = self._member_scan_target(base, args, field, owner, substitutions)
+            self._scan_value(target_field, field_subs, (), scan_plans)
         for name, prop in cls.properties.items():
             owner = cls.property_owners.get(name, base)
-            self._scan_value(prop, substitutions if owner == base else {}, (), scan_plans)
+            target_prop, prop_subs = self._member_scan_target(base, args, prop, owner, substitutions)
+            self._scan_value(target_prop, prop_subs, (), scan_plans)
+        for name, prop in cls.static_properties.items():
+            owner = cls.property_owners.get(name, base)
+            target_prop, prop_subs = self._member_scan_target(base, args, prop, owner, substitutions)
+            self._scan_value(target_prop, prop_subs, (), scan_plans)
         if cls.constructor is not None:
             self._scan_value(cls.constructor, substitutions, (), scan_plans)
         for name, method in cls.methods.items():
             if method.is_constructor:
                 continue
             owner = cls.method_owners.get(name, base)
+            target_method, method_subs = self._member_scan_target(base, args, method, owner, substitutions)
             previous = self._member_method
-            self._member_method = (base, name) if method.generic_params else None
+            self._member_method = (base, name) if target_method.generic_params else None
             try:
-                self._scan_value(
-                    method, substitutions if owner == base else {}, tuple(method.generic_params), scan_plans
-                )
+                self._scan_value(target_method, method_subs, tuple(target_method.generic_params), scan_plans)
             finally:
                 self._member_method = previous
 
     @staticmethod
-    def _member_substitutions(cls, base, member, substitutions):
+    def _member_owner(cls, base, member):
         name = getattr(member, "name", "")
         if name in cls.field_owners:
-            owner = cls.field_owners[name]
-        else:
-            owner = cls.property_owners.get(name, base)
-        return substitutions if owner == base else {}
+            return cls.field_owners[name]
+        return cls.property_owners.get(name, base)
+
+    def _member_scan_target(self, base, args, member, owner, substitutions):
+        if owner == base:
+            return member, substitutions
+        owner_cls = self.index.class_table.get(owner)
+        member_subs = self.types.ancestor_substitution(base, args, owner)
+        if owner_cls is None:
+            return member, member_subs
+        name = getattr(member, "name", "")
+        if isinstance(member, FieldDecl):
+            table = owner_cls.static_fields if member.access == "class" else owner_cls.fields
+            return table.get(name, member), member_subs
+        if isinstance(member, PropertyDecl):
+            table = owner_cls.static_properties if member.access == "class" else owner_cls.properties
+            return table.get(name, member), member_subs
+        if isinstance(member, MethodDecl):
+            return owner_cls.methods.get(name, member), member_subs
+        return member, member_subs
 
     def _scan_method_instance(self, owner, name, class_args, method_args, scan_plans) -> None:
         cls = self.index.class_table.get(owner)
         if cls is None:
             return
-        method = cls.methods.get(name)
+        definition_owner = cls.method_owners.get(name, owner)
+        definition_cls = self.index.class_table.get(definition_owner) or cls
+        method = definition_cls.methods.get(name) or cls.methods.get(name)
         if method is None:
             return
-        substitutions = dict(zip(cls.generic_params, class_args))
+        substitutions = self.types.ancestor_substitution(owner, class_args, definition_owner)
         substitutions.update(zip(method.generic_params, method_args))
         previous = self._scope
         self._scope = (owner, name)
@@ -438,11 +472,11 @@ class GenericAnalyzer:
             if member is None or member.generic_params:
                 return
         elif kind == "get":
-            member = cls.properties.get(callable_name)
+            member = cls.properties.get(callable_name) or cls.static_properties.get(callable_name)
             if member is None or not member.has_getter:
                 return
         elif kind == "set":
-            member = cls.properties.get(callable_name)
+            member = cls.properties.get(callable_name) or cls.static_properties.get(callable_name)
             if member is None or not member.has_setter:
                 return
         else:
@@ -522,7 +556,7 @@ class GenericAnalyzer:
                     if key in processed_methods:
                         continue
                     processed_methods.add(key)
-                    substitutions = dict(zip(cls.generic_params, class_arguments))
+                    substitutions = self.types.ancestor_substitution(instance_owner, class_arguments, definition_owner)
                     substitutions.update(zip(method.generic_params, method_arguments))
                     pending.append((dependencies, substitutions, (instance_owner, method_name)))
 
@@ -622,6 +656,25 @@ class GenericAnalyzer:
         if any(tuple(self.types.type_shape_key(argument) for argument in existing) == target for existing in bucket):
             return
         bucket.append(tuple(receiver.generic_args))
+        if cls.parent:
+            owner = (
+                cls.method_owners.get(callable_identity.name, cls.name)
+                if callable_identity.kind == "method"
+                else cls.property_owners.get(callable_identity.name, cls.name)
+            )
+            if owner != cls.name:
+                parent_args = self.types.parent_arguments_of(cls.name, receiver.generic_args)
+                parent_cls = self.index.class_table.get(cls.parent)
+                if (
+                    parent_cls is not None
+                    and parent_cls.generic_params
+                    and len(parent_args) == len(parent_cls.generic_params)
+                ):
+                    parent_receiver = TypeExpr(base=cls.parent, generic_args=list(parent_args), pointer_depth=1)
+                    self._select_class_callable(
+                        parent_receiver,
+                        ClassCallableIdentity(cls.parent, callable_identity.kind, callable_identity.name),
+                    )
 
     def _append_dependency(
         self,
@@ -746,19 +799,24 @@ class GenericAnalyzer:
             names.update(GenericAnalyzer._substitution_names(argument))
         return frozenset(names)
 
+    def _method_definition_context(self, cls, method, class_arguments):
+        definition_owner = cls.method_owners.get(method.name, cls.name)
+        definition_cls = self.index.class_table.get(definition_owner) or cls
+        definition_method = definition_cls.methods.get(method.name) or method
+        class_subs = self.types.ancestor_substitution(cls.name, class_arguments, definition_owner)
+        return definition_method, class_subs
+
     def record_method_instance(self, expr, cls, method, obj_type, plan: GenericMethodInferencePlan):
         """Record or defer the monomorphization target for a generic-method call."""
-        class_subs = {}
-        if cls.generic_params and obj_type.generic_args:
-            class_subs = dict(zip(cls.generic_params, obj_type.generic_args))
-        method_subs = self.infer_method_type_args(plan, method, class_subs)
+        class_args = tuple(obj_type.generic_args) if obj_type.generic_args else ()
+        definition_method, class_subs = self._method_definition_context(cls, method, class_args)
+        method_subs = self.infer_method_type_args(plan, definition_method, class_subs)
         if method_subs is None:
             return
-        method_args = tuple(method_subs[gp] for gp in method.generic_params)
-        class_args = tuple(obj_type.generic_args) if obj_type.generic_args else ()
+        method_args = tuple(method_subs[gp] for gp in definition_method.generic_params)
         dependency = GenericMethodInstanceDependency(
             owner=obj_type.base,
-            method_name=method.name,
+            method_name=definition_method.name,
             class_arguments=class_args,
             method_arguments=method_args,
             line=expr.line,
@@ -830,9 +888,9 @@ class GenericAnalyzer:
                     dependency.col,
                 )
                 return False
-        substitutions = dict(zip(cls.generic_params, dependency.class_arguments))
-        substitutions.update(zip(method.generic_params, dependency.method_arguments))
-        signature_types = [method.return_type, *(parameter.type for parameter in method.params)]
+        definition_method, substitutions = self._method_definition_context(cls, method, dependency.class_arguments)
+        substitutions.update(zip(definition_method.generic_params, dependency.method_arguments))
+        signature_types = [definition_method.return_type, *(parameter.type for parameter in definition_method.params)]
         return self._validate_substitution_shapes(
             owner,
             signature_types,
@@ -856,8 +914,8 @@ class GenericAnalyzer:
         key = (dependency.owner, dependency.method_name)
         bucket = self.session.generic_method_instances.setdefault(key, [])
         entry = (dependency.class_arguments, dependency.method_arguments)
-        substitutions = dict(zip(cls.generic_params, dependency.class_arguments))
-        substitutions.update(zip(method.generic_params, dependency.method_arguments))
+        definition_method, substitutions = self._method_definition_context(cls, method, dependency.class_arguments)
+        substitutions.update(zip(definition_method.generic_params, dependency.method_arguments))
         if not self._method_instance_seen(bucket, entry):
             bucket.append(entry)
             owner = (
@@ -866,8 +924,8 @@ class GenericAnalyzer:
                 else dependency.owner
             )
             self._queue_realtime_payloads(
-                f"{owner}.{self.specialization_spelling(method.name, dependency.method_arguments)}",
-                [method],
+                f"{owner}.{self.specialization_spelling(definition_method.name, dependency.method_arguments)}",
+                [definition_method],
                 substitutions,
                 dependency.line,
                 dependency.col,
@@ -875,7 +933,10 @@ class GenericAnalyzer:
         previous = self._scope
         self._scope = (dependency.owner, dependency.method_name)
         try:
-            for type_expr in [method.return_type, *(parameter.type for parameter in method.params)]:
+            for type_expr in [
+                definition_method.return_type,
+                *(parameter.type for parameter in definition_method.params),
+            ]:
                 resolved = self.types.substitute_type(type_expr, substitutions)
                 if resolved and resolved.generic_args:
                     self._record_uses(type_expr)
@@ -907,10 +968,11 @@ class GenericAnalyzer:
         inferred type.
         """
         type_params = set(method.generic_params)
+        effective_class_subs = {k: v for k, v in class_subs.items() if k not in type_params}
         subs: dict[str, TypeExpr] = {}
         for param_index, arg_index in plan.bindings:
             param = method.params[param_index]
-            declared = self.types.substitute_type(param.type, class_subs)
+            declared = self.types.substitute_type(param.type, effective_class_subs)
             actual = self.argument_type_for_inference(plan.arguments[arg_index])
             if declared is None or actual is None:
                 continue
@@ -1319,6 +1381,9 @@ class GenericAnalyzer:
         members = [field for name, field in cls.fields.items() if cls.field_owners.get(name, base) == base]
         members.extend(field for name, field in cls.static_fields.items() if cls.field_owners.get(name, base) == base)
         members.extend(prop for name, prop in cls.properties.items() if cls.property_owners.get(name, base) == base)
+        members.extend(
+            prop for name, prop in cls.static_properties.items() if cls.property_owners.get(name, base) == base
+        )
         members.extend(method for name, method in cls.methods.items() if cls.method_owners.get(name, base) == base)
         return members
 
@@ -1329,7 +1394,7 @@ class GenericAnalyzer:
         seen: set[int] = set()
 
         def visit(value):
-            if value is None or isinstance(value, (LambdaExpr, SpawnExpr)):
+            if value is None:
                 return
             if isinstance(value, TypeExpr):
                 found.append(value)
@@ -1395,7 +1460,10 @@ class GenericAnalyzer:
             return valid
         substitutions = dict(zip(cls.generic_params, args))
         declared_types = [field.type for field in cls.fields.values()]
+        declared_types.extend(field.type for field in cls.static_fields.values())
         declared_types.extend(prop.type for prop in cls.properties.values())
+        declared_types.extend(prop.type for prop in cls.static_properties.values())
+        declared_types.extend(cls.parent_generic_args)
         for method in cls.methods.values():
             declared_types.append(method.return_type)
             declared_types.extend(param.type for param in method.params)
