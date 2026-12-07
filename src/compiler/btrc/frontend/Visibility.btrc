@@ -4,6 +4,7 @@ import Library.System.FileSystem;
 import Library.Core.Text.Strings;
 
 import ../generated/ast/Node.btrc;
+import ../generated/hosted_abi/Tables.btrc;
 import ../lexer/Lexer.btrc;
 import ../parser/Parser.btrc;
 import ../parser/SourceMacros.btrc;
@@ -35,6 +36,8 @@ class FeImportReference {
 class FeImportReferenceCollector {
 	public Vector<FeImportReference> references;
 	public Map<string, bool> genericParameters;
+	private Map<string, bool> knownTypes;
+	private Map<string, bool> topLevelValues;
 	public Vector<Map<string, bool>> scopes;
 
 	/* The declaration a written base names: `struct X`, `union X` and
@@ -48,9 +51,11 @@ class FeImportReferenceCollector {
 		return tag;
 	}
 
-	public FeImportReferenceCollector(Vector<string> genericParameters) {
+	public FeImportReferenceCollector(Vector<string> genericParameters, Map<string, bool>? knownTypes = null, Map<string, bool>? topLevelValues = null) {
 		self.references = [];
 		self.genericParameters = {};
+		self.knownTypes = knownTypes != null ? knownTypes : {};
+		self.topLevelValues = topLevelValues != null ? topLevelValues : {};
 		int index = 0;
 		while (index < genericParameters.length) {
 			self.genericParameters.put(genericParameters.get(index), true);
@@ -58,6 +63,107 @@ class FeImportReferenceCollector {
 		}
 		Map<string, bool> root = {};
 		self.scopes = [root];
+	}
+
+	private bool isKnownTypeName(string name) {
+		if (name.isEmpty() || self.isBound(name) || self.topLevelValues.has(name)) { return false; }
+		return self.genericParameters.has(name) || self.knownTypes.has(name) || name.endsWith("_t");
+	}
+
+	class bool hasNamedCallArgs(Node call) {
+		for argName in call.argNames() {
+			if (!argName.isEmpty()) { return true; }
+		}
+		return false;
+	}
+
+	private Node? extractAmbiguousFnPtrRet(Node expr) {
+		if (expr.kind == NK_CALL_EXPR) {
+			if (FeImportReferenceCollector.hasNamedCallArgs(expr) || expr.callee == null || expr.callee.kind != NK_CALL_EXPR) { return null; }
+			Node inner = expr.callee;
+			if (FeImportReferenceCollector.hasNamedCallArgs(inner) || inner.callee == null || inner.callee.kind != NK_IDENTIFIER || inner.args().length != 1) { return null; }
+			Node head = inner.args().get(0);
+			if (head.kind != NK_UNARY_EXPR || head.op != "*" || !head.prefix || head.operand == null) { return null; }
+			Node decl = head.operand;
+			if (decl.kind != NK_IDENTIFIER && !(decl.kind == NK_INDEX_EXPR && decl.obj != null && decl.obj.kind == NK_IDENTIFIER)) { return null; }
+			return inner.callee;
+		}
+		if (expr.kind == NK_BINARY_EXPR && expr.op == "*" && expr.left != null && expr.left.kind == NK_IDENTIFIER && expr.right != null) {
+			Node cur = expr.right;
+			while (cur.kind == NK_UNARY_EXPR && cur.op == "*" && cur.prefix && cur.operand != null) { cur = cur.operand; }
+			if (cur.kind != NK_CALL_EXPR || FeImportReferenceCollector.hasNamedCallArgs(cur)) { return null; }
+			if (cur.callee == null || cur.callee.kind != NK_UNARY_EXPR || cur.callee.op != "*" || !cur.callee.prefix || cur.callee.operand == null) { return null; }
+			Node decl = cur.callee.operand;
+			if (decl.kind != NK_IDENTIFIER && !(decl.kind == NK_INDEX_EXPR && decl.obj != null && decl.obj.kind == NK_IDENTIFIER)) { return null; }
+			return expr.left;
+		}
+		return null;
+	}
+
+	private Node? extractAmbiguousFnPtrCall(Node expr) {
+		if (expr.kind == NK_CALL_EXPR) { return expr; }
+		if (expr.kind == NK_BINARY_EXPR && expr.op == "*" && expr.right != null) {
+			Node cur = expr.right;
+			while (cur.kind == NK_UNARY_EXPR && cur.op == "*" && cur.prefix && cur.operand != null) { cur = cur.operand; }
+			if (cur.kind == NK_CALL_EXPR) { return cur; }
+		}
+		return null;
+	}
+
+	private Node? extractAmbiguousFnPtrDeclarator(Node expr) {
+		if (expr.kind == NK_CALL_EXPR && expr.callee != null && expr.callee.kind == NK_CALL_EXPR && expr.callee.args().length == 1) {
+			return expr.callee.args().get(0).operand;
+		}
+		Node? call = self.extractAmbiguousFnPtrCall(expr);
+		if (call != null && call.callee != null && call.callee.kind == NK_UNARY_EXPR) { return call.callee.operand; }
+		return null;
+	}
+
+	private bool collectAmbiguousParamTypes(Node arg, Vector<Node> out) {
+		if (arg.kind == NK_IDENTIFIER) {
+			out.push(arg);
+			return true;
+		}
+		if (arg.kind == NK_INDEX_EXPR && arg.obj != null && arg.obj.kind == NK_IDENTIFIER) {
+			out.push(arg.obj);
+			return true;
+		}
+		if (arg.kind == NK_BINARY_EXPR && arg.op == "*" && arg.left != null && arg.left.kind == NK_IDENTIFIER && arg.right != null) {
+			Node cur = arg.right;
+			while (cur.kind == NK_UNARY_EXPR && cur.op == "*" && cur.prefix && cur.operand != null) { cur = cur.operand; }
+			if (cur.kind == NK_IDENTIFIER || (cur.kind == NK_INDEX_EXPR && cur.obj != null && cur.obj.kind == NK_IDENTIFIER)) {
+				out.push(arg.left);
+				return true;
+			}
+			return false;
+		}
+		Node? nestedRet = self.extractAmbiguousFnPtrRet(arg);
+		Node? nestedCall = self.extractAmbiguousFnPtrCall(arg);
+		if (nestedRet == null || nestedCall == null) { return false; }
+		out.push(nestedRet);
+		for child in nestedCall.args() {
+			if (!self.collectAmbiguousParamTypes(child, out)) { return false; }
+		}
+		return true;
+	}
+
+	private bool visitAmbiguousFnPtrExpr(Node? expr) {
+		if (expr == null) { return false; }
+		Node? retIdent = self.extractAmbiguousFnPtrRet(expr);
+		Node? callNode = self.extractAmbiguousFnPtrCall(expr);
+		Node? declarator = self.extractAmbiguousFnPtrDeclarator(expr);
+		if (retIdent == null || callNode == null || declarator == null) { return false; }
+		if (!self.isKnownTypeName(retIdent.name)) { return false; }
+		Vector<Node> paramTypes = [];
+		for arg in callNode.args() {
+			if (!self.collectAmbiguousParamTypes(arg, paramTypes)) { return false; }
+		}
+		self.add(retIdent.name, retIdent.line, retIdent.col, true);
+		for ident in paramTypes { self.add(ident.name, ident.line, ident.col, true); }
+		string declName = declarator.kind == NK_IDENTIFIER ? declarator.name : declarator.obj.name;
+		if (declarator.kind == NK_INDEX_EXPR) { self.visit(declarator.index); }
+		self.bind(declName);
+		return true;
 	}
 
 	public bool isBound(string name) {
@@ -233,6 +339,8 @@ class FeImportReferenceCollector {
 			self.bind(node.name);
 			return;
 		}
+		if (node.kind == NK_EXPR_STMT && self.visitAmbiguousFnPtrExpr(node.expr)) { return; }
+		if (node.kind == NK_FOR_INIT_EXPR && self.visitAmbiguousFnPtrExpr(node.expression)) { return; }
 		if (node.kind == NK_FOR_IN_STMT || node.kind == NK_PARALLEL_FOR_STMT) {
 			self.visit(node.iterable);
 			Vector<string> names = [node.varName];
@@ -633,6 +741,21 @@ class FeImportVisibilityChecker {
 		self.stdlibSymbols.mergeInto(symbols);
 		Vector<FeVisibilityDiagnostic> diagnostics = [];
 		Map<string, Vector<string>> types = self.localTypeFiles();
+		Map<string, bool> knownTypes = {};
+		for typeKey in types.keys() { knownTypes.put(typeKey, true); }
+		GeneratedHostedAbiData hostedTables = GeneratedHostedAbiData();
+		for name in hostedTables.typeNames() { knownTypes.put(name, true); }
+		for name in hostedTables.typedefNames() { knownTypes.put(name, true); }
+		Map<string, bool> topLevelValues = {};
+		for decl in self.program.declarations() {
+			if ((decl.kind == NK_FUNCTION_DECL || decl.kind == NK_VAR_DECL_STMT) && !decl.name.isEmpty()) {
+				topLevelValues.put(decl.name, true);
+			} else if (decl.kind == NK_ENUM_DECL) {
+				for val in decl.values() {
+					if (!val.name.isEmpty()) { topLevelValues.put(val.name, true); }
+				}
+			}
+		}
 		Map<string, bool> visibleTypeParameters = {};
 		int declarationIndex = 0;
 		while (declarationIndex < self.program.declarations().length) {
@@ -659,7 +782,7 @@ class FeImportVisibilityChecker {
 			Map<string, bool> reachable = self.visibilityReachable(sourceFile);
 			string sourceIdentity = self.sourcePaths.identity(sourceFile);
 			self.recordVisibleTypeParameters(declaration, symbols, sourceIdentity, reachable, visibleTypeParameters);
-			FeImportReferenceCollector collector = FeImportReferenceCollector(declaration.genericParams());
+			FeImportReferenceCollector collector = FeImportReferenceCollector(declaration.genericParams(), knownTypes, topLevelValues);
 			collector.visit(declaration);
 			Map<string, bool> seen = {};
 			int referenceIndex = 0;

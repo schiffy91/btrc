@@ -929,6 +929,7 @@ def test_callable_provenance_is_fresh_per_body_and_never_a_retained_service() ->
             ("functions.py", "emit_function_decl"): 1,
             ("functions.py", "lower_specialization"): 1,
             ("functions.py", "lower_lambda"): 1,
+            ("translation_unit.py", "_emit_declarations"): 1,
             ("translation_unit.py", "emit_global_var"): 1,
         }
     )

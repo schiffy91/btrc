@@ -914,21 +914,24 @@ class Parser:
         """A ``void`` parameter type; ``void (*f)(...)`` is a function pointer's result."""
         return type_expr.base == "void" and type_expr.pointer_depth == 0 and not type_expr.generic_args
 
-    def _is_function_pointer_declaration(self, declarator: int) -> bool:
+    def _is_function_pointer_declaration(self, declarator: int, *, allow_comma_expr: bool = False) -> bool:
         """Decide a statement ``T (*name)(...)`` per D20.
 
         The rule is syntactic, so every parse of a file agrees, whatever
         else was parsed with it. It declares when ``T`` is not a bare
-        identifier (a built-in or qualified type), or an initializer follows
-        (a call result is never assignable). A bare identifier head with
-        ``;`` or another declarator after it declares only when the
-        parenthesized list is unmistakably a parameter-type list; otherwise
-        the statement is an expression.
+        identifier (a built-in or qualified type), an initializer follows
+        (a call result is never assignable), or another declarator follows
+        outside a C-``for`` header. A bare identifier head with ``;`` declares
+        when the parenthesized list is unmistakably a parameter-type list;
+        otherwise the statement parses as an expression and semantic analysis
+        disambiguates it against in-scope type names.
         """
         end = self._scan_function_pointer_declarator(declarator, name=True)
         if end is None:
             return False
         if self._token_kind_at(end) == TokenKind.EQ:
+            return True
+        if self._token_kind_at(end) == TokenKind.COMMA and not allow_comma_expr:
             return True
         if self._token_kind_at(end) not in (TokenKind.SEMICOLON, TokenKind.COMMA):
             return False
@@ -939,20 +942,19 @@ class Parser:
         return self._is_parameter_type_list(params)
 
     def _is_bare_type_name(self, start: int, end: int) -> bool:
-        """Whether ``start:end`` is an identifier with only ``*``/``?`` after it,
+        """Whether ``start:end`` is an identifier with only ``*`` after it,
         a type spelling that an expression could also have."""
         if self._token_kind_at(start) != TokenKind.IDENT:
             return False
-        return all(
-            self._token_kind_at(position) in (TokenKind.STAR, TokenKind.QUESTION) for position in range(start + 1, end)
-        )
+        return all(self._token_kind_at(position) == TokenKind.STAR for position in range(start + 1, end))
 
     def _is_parameter_type_list(self, position: int) -> bool:
         """Whether the ``(...)`` at ``position`` can only be a parameter-type list.
 
         ``(void)`` qualifies, as does a list with an element an expression
-        cannot spell: a built-in or qualified type, generic arguments, or an
-        identifier followed by a name.
+        cannot spell: a built-in or qualified type, generic arguments, a
+        trailing ``*``/``[]``, an abstract ``(*)``, or an identifier followed
+        by a name.
         """
         if (
             self._token_kind_at(position + 1) == TokenKind.VOID
@@ -965,6 +967,15 @@ class Parser:
             if type_end is None:
                 return False
             if not self._is_bare_type_name(position, type_end):
+                return True
+            if type_end > position + 1 and self._token_kind_at(type_end) in (TokenKind.COMMA, TokenKind.RPAREN):
+                return True
+            if (
+                self._token_kind_at(type_end) == TokenKind.LBRACKET
+                and self._token_kind_at(type_end + 1) == TokenKind.RBRACKET
+            ):
+                return True
+            if self._is_function_pointer_declarator(type_end) and self._token_kind_at(type_end + 2) == TokenKind.RPAREN:
                 return True
             if type_end == position + 1 and self._token_kind_at(type_end) == TokenKind.IDENT:
                 return True
@@ -994,6 +1005,7 @@ class Parser:
         specifier: TypeExpr,
         initializers: bool = True,
         array_suffixes: bool = True,
+        function_pointer_array_suffixes: bool = True,
     ) -> list[VarDeclStmt]:
         """Parse a declaration's declarators, the first one's name and suffix already read.
 
@@ -1031,7 +1043,7 @@ class Parser:
                 declarator_type.pointer_depth += 1
             if self._is_function_pointer_declarator(self.pos):
                 function_name, declarator_type = self._parse_function_pointer_declarator(
-                    declarator_type, name=True, array_suffix=array_suffixes
+                    declarator_type, name=True, array_suffix=array_suffixes and function_pointer_array_suffixes
                 )
                 assert function_name is not None
                 declarator_name = function_name
@@ -1085,7 +1097,9 @@ class Parser:
 
         Only a body-less function prototype may omit parameter names (C11
         6.9.1p5): its caller passes ``allow_unnamed`` and refuses a body that
-        follows an unnamed parameter.
+        follows an unnamed parameter. A single bare identifier ``(V)`` is
+        deferred to semantic analysis so ``typedef void V;`` resolves as
+        ``(void)`` per C11 6.7.6.3p10.
         """
         params = []
         if self._check(TokenKind.RPAREN):
@@ -1093,6 +1107,18 @@ class Parser:
         if self._check(TokenKind.VOID) and self._peek(1).type == TokenKind.RPAREN:
             self._advance()
             return params
+        if self._check(TokenKind.IDENT) and self._peek(1).type == TokenKind.RPAREN:
+            tok = self._advance()
+            return [
+                Param(
+                    type=TypeExpr(base=tok.value, line=tok.line, col=tok.col),
+                    name="",
+                    default=None,
+                    keep=False,
+                    line=tok.line,
+                    col=tok.col,
+                )
+            ]
         params.append(self._parse_param(allow_unnamed))
         while self._match(TokenKind.COMMA):
             params.append(self._parse_param(allow_unnamed))
@@ -1336,7 +1362,37 @@ class Parser:
         return param
 
     @staticmethod
+    def _is_void_typedef_candidate(param: Param) -> bool:
+        """Whether an unnamed parameter could name a ``typedef void`` alias."""
+        type_expr = param.type
+        if (
+            param.name
+            or param.keep
+            or param.default is not None
+            or param.specialize
+            or param.vertex_input
+            or type_expr is None
+        ):
+            return False
+        if (
+            type_expr.pointer_depth != 0
+            or type_expr.is_array
+            or type_expr.generic_args
+            or type_expr.is_const
+            or type_expr.is_volatile
+            or type_expr.is_nullable
+            or type_expr.is_static
+            or type_expr.is_extern
+            or type_expr.is_register
+            or type_expr.is_auto
+        ):
+            return False
+        return type_expr.base.isidentifier() and type_expr.base not in TokenVocabulary.canonical().keywords
+
+    @staticmethod
     def _refuse_unnamed_definition(params: list[Param]) -> None:
+        if len(params) == 1 and Parser._is_void_typedef_candidate(params[0]):
+            return
         for param in params:
             if not param.name:
                 raise ParseError(UNNAMED_PARAMETER, param.line, param.col)
@@ -1726,19 +1782,35 @@ class Parser:
         alias_tok = self._expect(TokenKind.IDENT, "typedef alias")
         if self._check(TokenKind.LPAREN):
             raise self._error(FUNCTION_TYPE_TYPEDEF)
+        self._parse_declarator_array_suffix(first_type)
         declarators = self._parse_declarators(
             first_type,
             alias_tok,
             typedef_tok,
             initializers=False,
-            array_suffixes=False,
+            array_suffixes=True,
+            function_pointer_array_suffixes=False,
             specifier=specifier,
         )
         self._expect(TokenKind.SEMICOLON)
+        for declarator in declarators:
+            if declarator.type.is_array and declarator.type.array_size is None:
+                raise ParseError(
+                    f"Typedef '{declarator.name}' requires an array bound; write 'typedef T[] {declarator.name};' for a pointer-valued array",
+                    declarator.name_line or declarator.line,
+                    declarator.name_col or declarator.col,
+                )
         if tag_tok is not None:
             name, name_line, name_col = tag_tok.value, tag_tok.line, tag_tok.col
         else:
-            naming = next((declarator for declarator in declarators if declarator.type.pointer_depth == 0), None)
+            naming = next(
+                (
+                    declarator
+                    for declarator in declarators
+                    if declarator.type.pointer_depth == 0 and not declarator.type.is_array
+                ),
+                None,
+            )
             if naming is None:
                 raise ParseError(UNTAGGED_TYPEDEF_RECORD.format(keyword), keyword_tok.line, keyword_tok.col)
             name, name_line, name_col = naming.name, naming.name_line, naming.name_col
@@ -1761,7 +1833,7 @@ class Parser:
                 name_col=declarator.name_col,
             )
             for declarator in declarators
-            if declarator.type.pointer_depth > 0 or declarator.name != name
+            if declarator.type.pointer_depth > 0 or declarator.type.is_array or declarator.name != name
         ]
 
     def _parse_record_members(self, is_union: bool, context: RecordParseContext) -> list[FieldDef | AnonymousMember]:
@@ -2330,15 +2402,25 @@ class Parser:
             alias_tok = self._expect(TokenKind.IDENT, "typedef alias")
             if self._check(TokenKind.LPAREN):
                 raise self._error(FUNCTION_TYPE_TYPEDEF)
+            self._parse_declarator_array_suffix(original)
         declarators = self._parse_declarators(
             original,
             alias_tok,
             tok,
             initializers=False,
-            array_suffixes=False,
+            array_suffixes=True,
+            function_pointer_array_suffixes=False,
             specifier=specifier,
         )
         self._expect(TokenKind.SEMICOLON)
+        if not specifier.is_array:
+            for declarator in declarators:
+                if declarator.type.is_array and declarator.type.array_size is None:
+                    raise ParseError(
+                        f"Typedef '{declarator.name}' requires an array bound; write 'typedef T[] {declarator.name};' for a pointer-valued array",
+                        declarator.name_line or declarator.line,
+                        declarator.name_col or declarator.col,
+                    )
         return [
             TypedefDecl(
                 original=declarator.type,
@@ -2634,21 +2716,21 @@ class Parser:
 
     # ---- Variable declaration detection ----
 
-    def _is_var_decl_start(self) -> bool:
+    def _is_var_decl_start(self, *, allow_comma_expr: bool = False) -> bool:
         """Lookahead to determine if current position starts a variable declaration."""
         tok = self._peek()
 
         if tok.type == TokenKind.VAR:
             return True
-        return self._lookahead_is_var_decl()
+        return self._lookahead_is_var_decl(allow_comma_expr=allow_comma_expr)
 
-    def _lookahead_is_var_decl(self) -> bool:
+    def _lookahead_is_var_decl(self, *, allow_comma_expr: bool = False) -> bool:
         """Recognize a complete type, name, and declaration boundary."""
         type_end = self._scan_type_expr(self.pos)
         if type_end is None or type_end >= len(self.tokens):
             return False
         if self._is_function_pointer_declarator(type_end):
-            return self._is_function_pointer_declaration(type_end)
+            return self._is_function_pointer_declaration(type_end, allow_comma_expr=allow_comma_expr)
         if self.tokens[type_end].type != TokenKind.IDENT:
             # `int string = 0;` is a declaration the name check refuses;
             # `int function(...)` stays a verbose lambda.
@@ -2779,7 +2861,7 @@ class Parser:
 
         init = None
         if not self._check(TokenKind.SEMICOLON):
-            if self._is_var_decl_start():
+            if self._is_var_decl_start(allow_comma_expr=True):
                 init = ForInitVar(declarations=self._parse_declaration_head(self._peek()))
             else:
                 init = ForInitExpr(expression=self._parse_for_header_expr())

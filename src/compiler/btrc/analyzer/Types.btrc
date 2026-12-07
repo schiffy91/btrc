@@ -1191,10 +1191,34 @@ class SemanticTypeSystem {
 	class void typedefSemanticFail(string message, Node site) { FeDiagnosticSources.fail(message, site.line, site.col); }
 
 	class Node composeTypedefType(Node useType, Node originalType) {
-		if (useType.isArray && originalType.isArray) {
+		if (useType.isArray && originalType.isArray && originalType.arraySize == null) {
 			SemanticTypeSystem.typedefSemanticFail("Nested array composition through typedef is not supported", useType);
 		}
 		return TypeComposition.compose(useType, originalType, TypeComposition.resolvedReferenceShape(originalType));
+	}
+
+	/* If typeExpr's base chains through plain aliases to a fixed-size C array
+	 * typedef, return the canonical alias name (with any accumulated qualifiers)
+	 * so an outer `*` or `[N]` stops before expanding into the array dimensions. */
+	class Node? fixedArrayAliasBase(Node typeExpr, Map<string, Node> typedefs, Map<string, bool> seen) {
+		Node current = Node();
+		current.kind = NK_TYPE_EXPR;
+		current.base = typeExpr.base;
+		Map<string, bool> visited = {};
+		for key in seen.keys() { visited.put(key, true); }
+		while (typedefs.has(current.base) && !visited.has(current.base)) {
+			visited.put(current.base, true);
+			Node target = typedefs.get(current.base);
+			if (target.isArray) {
+				return target.arraySize != null ? current : null;
+			}
+			if (target.pointerDepth > 0 || target.genericArgs().length > 0) { return null; }
+			Node next = TypeShape.copy(target);
+			next.isConst = current.isConst || target.isConst;
+			next.isVolatile = current.isVolatile || target.isVolatile;
+			current = next;
+		}
+		return null;
 	}
 
 	/* Resolve only the alias naming the represented value. Generic arguments keep
@@ -1209,6 +1233,12 @@ class SemanticTypeSystem {
 		}
 		if (visited.has(current.base)) {
 			SemanticTypeSystem.typedefSemanticFail("Cyclic typedef involving '" + current.base + "'", site);
+		}
+		if (current.pointerDepth > 0 || current.isArray) {
+			Node? stopped = SemanticTypeSystem.fixedArrayAliasBase(current, typedefs, visited);
+			if (stopped != null) {
+				return TypeComposition.compose(current, stopped, TypeComposition.resolvedReferenceShape(stopped));
+			}
 		}
 		visited.put(current.base, true);
 		Node? resolved = SemanticTypeSystem.resolveOuterTypedefTypeInner(typedefs.get(current.base), typedefs, visited, site);

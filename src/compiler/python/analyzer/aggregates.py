@@ -116,7 +116,13 @@ class InitializerTypeLayout:
 
     def array_value(self, type_expr: TypeExpr | None) -> TypeExpr | None:
         canonical = self.canonical(type_expr)
-        if type_expr is None or canonical is None or type_expr.is_array or (not canonical.is_array):
+        if (
+            type_expr is None
+            or canonical is None
+            or type_expr.is_array
+            or (not canonical.is_array)
+            or canonical.array_size is not None
+        ):
             return type_expr
         return TypeSystem.add_outer_pointer(canonical, clear_array=True)
 
@@ -708,10 +714,11 @@ class AggregateAnalyzer:
             self.reject_flexible_array_value(
                 declaration.return_type, f"Return type of '{owner}'", declaration.line, declaration.col
             )
-        for parameter in declaration.params:
-            self.reject_flexible_array_value(
-                parameter.type, f"Parameter '{owner}.{parameter.name}'", parameter.line, parameter.col
+        for index, parameter in enumerate(declaration.params):
+            subject = (
+                f"Parameter '{owner}.{parameter.name}'" if parameter.name else f"Parameter {index + 1} of '{owner}'"
             )
+            self.reject_flexible_array_value(parameter.type, subject, parameter.line, parameter.col)
 
     def _validate_flexible_array_members(self, declaration) -> None:
         """r13: one flexible array member, last, after a named member, directly
@@ -756,14 +763,17 @@ class AggregateAnalyzer:
                         member.col,
                     )
 
-    def _is_flexible_array_element(self, element) -> bool:
-        """A complete plain C element: realtime POD, a function pointer or a
-        fixed array of these. Managed elements are refused for now; relaxing to
-        the shallow-aggregate rule later stays compatible."""
+    def _is_flexible_array_element(self, element, visiting: frozenset[str] = frozenset()) -> bool:
+        """A complete plain C element: realtime POD, hosted/foreign C value,
+        a function pointer or a fixed array of these. Managed elements are
+        refused for now; relaxing to the shallow-aggregate rule later stays
+        compatible."""
         if element is None:
             return True
         if element.is_array and element.array_size is not None and not element.is_nullable:
-            return self._is_flexible_array_element(self.types.canonical_type(self._array_element_type(element)))
+            return self._is_flexible_array_element(
+                self.types.canonical_type(self._array_element_type(element)), visiting
+            )
         if element.base == "__fn_ptr" and element.pointer_depth == 0 and not element.is_nullable:
             return True
         if element.is_nullable and element.pointer_depth > 0:
@@ -773,13 +783,28 @@ class AggregateAnalyzer:
                 and element.base not in self.index.class_table
                 and element.base not in self.index.interface_table
             )
-        name = element.base.removeprefix("struct ")
-        if element.pointer_depth == 0 and self.index.struct_table.get(name) is not None:
-            if self.index.struct_table[name].is_forward or self.flexible_array_struct(element) is not None:
+        name = TypeSystem.record_tag_name(element.base)
+        if (
+            element.pointer_depth == 0
+            and not element.is_array
+            and not element.is_nullable
+            and self.index.struct_table.get(name) is not None
+        ):
+            declaration = self.index.struct_table[name]
+            if declaration.is_forward or self.flexible_array_struct(element) is not None or name in visiting:
                 # The by-value checks report incomplete and FAM elements.
                 return True
-        # Hosted-ABI scalars (uint8_t, size_t, ...) and C enum tags too.
-        return self.types.is_numeric_value(element) or self.types.is_realtime_pod(element)
+            nested = visiting | {name}
+            return all(
+                self._is_flexible_array_element(self.types.canonical_type(field.type), nested)
+                for field in TypeSystem.record_fields(declaration)
+            )
+        # Hosted-ABI/opaque C types (uint8_t, size_t, char16_t, pthread_t, ...) and foreign C tags too.
+        return (
+            self.types.is_numeric_value(element)
+            or self.types.is_realtime_pod(element)
+            or self.types.is_hosted_or_foreign_c_value(element)
+        )
 
     def flexible_array_struct(self, type_expr) -> str | None:
         """The struct with a flexible array member that ``type_expr`` stores by
@@ -789,6 +814,8 @@ class AggregateAnalyzer:
             return None
         if type_expr.base in self._active_type_parameters():
             return None
+        if canonical.is_array and canonical.array_size is not None:
+            return self.flexible_array_struct(self._array_element_type(canonical))
         name = canonical.base.removeprefix("struct ")
         if TypeSystem.flexible_array_member(self.index.struct_table.get(name)) is not None:
             return name
@@ -831,10 +858,11 @@ class AggregateAnalyzer:
             self.validate_complete_aggregate_use(
                 declaration.return_type, f"Return type of '{owner}'", declaration.line, declaration.col
             )
-        for parameter in declaration.params:
-            self.validate_complete_aggregate_use(
-                parameter.type, f"Parameter '{owner}.{parameter.name}'", parameter.line, parameter.col
+        for index, parameter in enumerate(declaration.params):
+            subject = (
+                f"Parameter '{owner}.{parameter.name}'" if parameter.name else f"Parameter {index + 1} of '{owner}'"
             )
+            self.validate_complete_aggregate_use(parameter.type, subject, parameter.line, parameter.col)
 
     def _validate_class_complete_types(self, declaration) -> None:
         for member in declaration.members:
@@ -974,9 +1002,10 @@ class AggregateAnalyzer:
 
     def validate_fixed_array_initializer(self, expected, initializer, subject, line, col) -> None:
         """Reject initializer lists that exceed a statically known bound."""
-        if expected is None or not expected.is_array:
+        canonical = self.types.canonical_type(expected)
+        if canonical is None or not canonical.is_array:
             return
-        bound = expected.array_size
+        bound = canonical.array_size
         if not isinstance(bound, IntLiteral):
             return
         if not isinstance(initializer, (BraceInitializer, ListLiteral)):
@@ -1085,9 +1114,15 @@ class AggregateAnalyzer:
         )
 
     def array_value_type(self, type_expr):
-        """Preserve raw array declarators versus pointer-valued array aliases."""
+        """Preserve raw array declarators and fixed-size array typedefs versus pointer-valued array aliases."""
         canonical = self.types.canonical_type(type_expr)
-        if type_expr is None or canonical is None or type_expr.is_array or (not canonical.is_array):
+        if (
+            type_expr is None
+            or canonical is None
+            or type_expr.is_array
+            or (not canonical.is_array)
+            or canonical.array_size is not None
+        ):
             return type_expr
         return self.types.add_outer_pointer(canonical, clear_array=True)
 

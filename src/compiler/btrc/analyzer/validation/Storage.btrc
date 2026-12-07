@@ -955,6 +955,13 @@ class StorageValidator {
 				if (aggregateInitializer && !SemanticTypeSystem.hasDesignators(declaration.initializer) && bound.known && declaration.initializer.elements().length > bound.value) {
 					TypeValidator.fail(subject + " has " + Strings.fromInt(declaration.initializer.elements().length) + " elements exceeding its fixed array bound", declaration);
 				}
+			} else if (!declaration.type.isArray && canonical != null && canonical.isArray && canonical.arraySize != null && declaration.initializer != null) {
+				Map<string, bool> unrestricted = {};
+				SemanticIntegerConstant bound = self.constants.integerConstant(canonical.arraySize, false, "", unrestricted);
+				bool aggregateInitializer = declaration.initializer.kind == NK_LIST_LITERAL || declaration.initializer.kind == NK_BRACE_INITIALIZER;
+				if (aggregateInitializer && !SemanticTypeSystem.hasDesignators(declaration.initializer) && bound.known && declaration.initializer.elements().length > bound.value) {
+					TypeValidator.fail(subject + " has " + Strings.fromInt(declaration.initializer.elements().length) + " elements exceeding its fixed array bound", declaration);
+				}
 			}
 			bool hasStaticStorage = isGlobal || declaration.type.isStatic;
 			if (hasStaticStorage && !declaration.type.isExtern) {

@@ -772,18 +772,22 @@ class StatementAnalyzer:
     def _validate_parameter_bounds(self, params, owner) -> None:
         """Validate parameter VLAs with earlier parameters in lexical scope."""
         with self.session.scope_frame():
-            for parameter in params:
-                self._validate_array_bound(parameter.type, f"parameter '{owner}.{parameter.name}'", "parameter")
-                self.session.scope.define(
-                    parameter.name,
-                    self.session.local_symbol(
-                        parameter.name,
-                        parameter.type,
-                        "param",
-                        parameter.name_line or parameter.line,
-                        parameter.name_col or parameter.col,
-                    ),
+            for index, parameter in enumerate(params):
+                subject = (
+                    f"parameter '{owner}.{parameter.name}'" if parameter.name else f"parameter {index + 1} of '{owner}'"
                 )
+                self._validate_array_bound(parameter.type, subject, "parameter")
+                if parameter.name:
+                    self.session.scope.define(
+                        parameter.name,
+                        self.session.local_symbol(
+                            parameter.name,
+                            parameter.type,
+                            "param",
+                            parameter.name_line or parameter.line,
+                            parameter.name_col or parameter.col,
+                        ),
+                    )
 
     def analyze_expression(self, expression) -> None:
         """Prepare statement-owned body/flow facts, then enter expression recursion."""
@@ -1731,10 +1735,15 @@ class StatementAnalyzer:
             function.col,
             role="return",
         )
-        for parameter in function.params:
+        for index, parameter in enumerate(function.params):
+            subject = (
+                f"Parameter '{function.name}.{parameter.name}'"
+                if parameter.name
+                else f"Parameter {index + 1} of '{function.name}'"
+            )
             self.types.validate_declared_type(
                 parameter.type,
-                f"Parameter '{function.name}.{parameter.name}'",
+                subject,
                 parameter.line,
                 parameter.col,
                 role="parameter",

@@ -252,9 +252,7 @@ class DeclarationLowerer {
 			/* Whole-program aliases were emitted in dependency order above.
              * A module emits its own aliases before shared declarations merge. */
 			if (self.context.declarationsElsewhere && !SemanticTypeSystem.isIdentityTypedef(d, self.analyzed)) {
-				IRTypedefDef definition = IRTypedefDef(self.cTypes.lower(d.original), d.alias);
-				definition.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(d.original, self.analyzed);
-				m.typedefDefs.push(definition);
+				m.typedefDefs.push(self.lowerTypedefDef(d));
 			}
 		} else if (d.kind == NK_VAR_DECL_STMT) {
 			bool redundantExtern = d.type != null && d.type.isExtern && d.initializer == null && self.analyzed.globalHasDefinition.has(d.name);
@@ -263,6 +261,30 @@ class DeclarationLowerer {
 			}
 		} else if (d.kind == NK_PREPROCESSOR_DIRECTIVE) {
 			self.emitPreprocessor(d, m);
+		}
+	}
+
+	public IRTypedefDef lowerTypedefDef(Node declaration) {
+		if (declaration.original.isArray && declaration.original.arraySize != null) {
+			Node elementType = TypeShape.withoutOuterArray(declaration.original);
+			IRTypedefDef definition = IRTypedefDef(self.cTypes.lower(elementType), declaration.alias);
+			definition.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(declaration.original, self.analyzed);
+			Map<string, Node> empty = {};
+			CallableFlowState callableFlow = CallableFlowState();
+			definition.arraySize = self.expressions.lowerExpr(declaration.original.arraySize, empty, callableFlow);
+			return definition;
+		}
+		IRTypedefDef definition = IRTypedefDef(self.cTypes.lower(declaration.original), declaration.alias);
+		definition.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(declaration.original, self.analyzed);
+		return definition;
+	}
+
+	public void emitTypedefs(Node program, IRModule module) {
+		Vector<Node> ordered = self.cTypes.orderedTypedefs(program, self.context.reachability);
+		int index = 0;
+		while (index < ordered.length) {
+			module.typedefDefs.push(self.lowerTypedefDef(ordered.get(index)));
+			index = index + 1;
 		}
 	}
 

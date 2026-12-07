@@ -227,7 +227,7 @@ class IRLowerer {
 		int spanForwardPosition = module.structForwards.length;
 		int spanLayoutPosition = module.structDefs.length;
 		if (!shared) {
-			self.cTypes.appendTypedefs(program, module, self.context.reachability);
+			self.declarations.emitTypedefs(program, module);
 			self.declarations.emitStructDefinitions(program, module);
 		}
 		/* The entry points this unit defines (module-unit lowering gives each

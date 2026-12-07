@@ -543,9 +543,18 @@ class CTypeLowerer:
         """Drain callback declarations registered since the previous phase."""
         return self._function_pointers.consume_pending()
 
+    def render_parameter(self, type_expr: TypeExpr | None) -> str:
+        """Render a parameter type, decaying fixed-size array typedefs to pointers (C11 6.7.6.3p7)."""
+        if type_expr is not None and not type_expr.is_array:
+            canonical = self.canonical_type(type_expr)
+            if canonical is not None and canonical.is_array and canonical.array_size is not None:
+                element = TypeSystem.strip_outer_storage(canonical, array=True)
+                return f"{self.render(element)}*"
+        return self.render(type_expr)
+
     def _function_pointer_name(self, type_expr: TypeExpr) -> str:
         return_type = self.render(type_expr.generic_args[0])
-        parameter_types = [self.render(argument) for argument in type_expr.generic_args[1:]]
+        parameter_types = [self.render_parameter(argument) for argument in type_expr.generic_args[1:]]
         return self._function_pointers.register(type_expr, return_type=return_type, parameter_types=parameter_types)
 
     def _typedef_base_is_reference(self, base: str) -> bool:
@@ -695,6 +704,10 @@ class CTypeLowerer:
     ) -> TypeExpr | None:
         if type_expr is None or type_expr.base not in self._typedefs or type_expr.base in seen:
             return type_expr
+        if type_expr.pointer_depth > 0 or type_expr.is_array:
+            stopped = TypeSystem._fixed_array_alias_base(type_expr, self._typedefs, seen)
+            if stopped is not None:
+                return TypeSystem.compose_type_expr(type_expr, stopped, reference_shape=stopped)
         resolved = self._resolve_typedef(self._typedefs[type_expr.base], seen | {type_expr.base})
         assert resolved is not None
         return TypeSystem.compose_type_expr(type_expr, resolved, reference_shape=resolved)

@@ -64,6 +64,7 @@ class SemanticValidator {
 		 * name claim before it is a wrong-keyword tag. */
 		self.names.validateDeclarationNames(self.program);
 		self.names.validateTopLevelDuplicates(self.program);
+		self.declarations.validateVoidAndUnnamedParameters(self.program);
 		self.types.validateTypedefs(self.program);
 		self.declarations.validateInterfaceDeclarations(self.program);
 		int index = 0;

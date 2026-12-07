@@ -933,12 +933,14 @@ class CallableValueLowerer {
 			while (captureIndex < plan.captures.length) {
 				string capture = plan.captures.get(captureIndex);
 				Node captureType = self.concreteType(variableTypes.get(capture));
+				Node? canonicalCapture = SemanticTypeSystem.resolveTypedefType(captureType, self.analyzed.typedefTable);
+				bool captureIsArray = captureType.isArray || (canonicalCapture != null && canonicalCapture.isArray && canonicalCapture.arraySize != null);
 				string fieldName = self.hostedAbi.lexicalBindingCName(capture, false);
-				IRStructField field = IRStructField(self.concreteCType(variableTypes.get(capture)), fieldName);
+				IRStructField field = IRStructField(self.cTypes.lowerParameterType(captureType), fieldName);
 				field.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(captureType, self.analyzed);
 				field.effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(captureType, self.analyzed);
 				plan.environmentDefinition.fields.push(field);
-				if (captureType.isArray && self.context.arrayCapacities.has(capture)) {
+				if (captureIsArray && self.context.arrayCapacities.has(capture)) {
 					plan.arrayLengthCaptures.push(capture);
 					plan.capturedArrayLengths.put(capture, self.context.arrayCapacities.get(capture));
 					plan.environmentDefinition.fields.push(IRStructField("size_t", "__btrc_cap_len_" + fieldName));
@@ -953,7 +955,7 @@ class CallableValueLowerer {
 				string capture = plan.captures.get(captureIndex);
 				Node captureType = self.concreteType(variableTypes.get(capture));
 				IRNode field = IRNode.fieldAccess(IRNode.variable("__env"), self.hostedAbi.lexicalBindingCName(capture, false), true);
-				IRNode declaration = IRNode.variableDeclaration(self.concreteCType(variableTypes.get(capture)), self.lexicalBindingCName(capture), field);
+				IRNode declaration = IRNode.variableDeclaration(self.cTypes.lowerParameterType(captureType), self.lexicalBindingCName(capture), field);
 				((IRDeclarationPayload)declaration.payload).isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(captureType, self.analyzed);
 				((IRDeclarationPayload)declaration.payload).effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(captureType, self.analyzed);
 				plan.bodyPrefix.push(declaration);

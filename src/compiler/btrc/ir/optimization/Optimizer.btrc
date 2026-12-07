@@ -472,7 +472,7 @@ class IROptimizer {
 			if (self.fieldsSpellGpuDriver(structure.fields)) { return true; }
 		}
 		for typedefinition in module.typedefDefs {
-			if (IROptimizer.spellsGpuDriver(typedefinition.targetType)) { return true; }
+			if (IROptimizer.spellsGpuDriver(typedefinition.targetType) || self.treeSpellsGpuDriver(typedefinition.arraySize)) { return true; }
 		}
 		for pointer in module.functionPointerTypedefs {
 			if (IROptimizer.spellsGpuDriver(pointer.returnType)) { return true; }
@@ -1142,7 +1142,10 @@ class IROptimizer {
 			self.scanTextForKnownNames(pointer.returnType, typeNames, types);
 			for parameterType in pointer.paramTypes { self.scanTextForKnownNames(parameterType, typeNames, types); }
 		} else if (group == "t") {
-			self.scanTextForKnownNames(m.typedefDefs.get(index).targetType, typeNames, types);
+			IRTypedefDef typedefDef = m.typedefDefs.get(index);
+			self.scanTextForKnownNames(typedefDef.targetType, typeNames, types);
+			self.collectStructRefsNode(typedefDef.arraySize, typeNames, types);
+			self.collectEnumValueRefs(typedefDef.arraySize, valueNames, values);
 		} else if (group == "u") {
 			IRTaggedUnionDef tagged = m.taggedUnionDefs.get(index);
 			self.scanTextForKnownNames(tagged.tagType, typeNames, types);
@@ -1206,7 +1209,9 @@ class IROptimizer {
 				types.push(pointer.returnType);
 				for parameterType in pointer.paramTypes { types.push(parameterType); }
 			} else if (group == "t") {
-				types.push(m.typedefDefs.get(index).targetType);
+				IRTypedefDef typedefDef = m.typedefDefs.get(index);
+				types.push(typedefDef.targetType);
+				IRTypeDeclarationPlanner.expressionTypes(typedefDef.arraySize, types);
 			} else if (group == "u") {
 				IRTaggedUnionDef tagged = m.taggedUnionDefs.get(index);
 				types.push(tagged.tagType);
@@ -1979,7 +1984,9 @@ class IRTypeDeclarationPlanner {
 			types.push(pointer.returnType);
 			for parameter in pointer.paramTypes { types.push(parameter); }
 		} else if (declaration.group == IR_TYPE_DECLARATION_TYPEDEF) {
-			types.push(module.typedefDefs.get(declaration.index).targetType);
+			IRTypedefDef typedefDef = module.typedefDefs.get(declaration.index);
+			types.push(typedefDef.targetType);
+			IRTypeDeclarationPlanner.expressionTypes(typedefDef.arraySize, types);
 		} else if (declaration.group == IR_TYPE_DECLARATION_TAGGED_UNION) {
 			IRTaggedUnionDef tagged = module.taggedUnionDefs.get(declaration.index);
 			types.push(tagged.tagType);
@@ -2044,7 +2051,7 @@ class IRTypeDeclarationPlanner {
 	class Vector<int> typeDependencies(IRModule module, int declarationIndex, Vector<IRTypeDeclarationRef> declarations, Map<string, int> providers, Map<string, int> valueProviders, Vector<Vector<int>> aliasTargets) {
 		Vector<int> dependencies = [];
 		IRTypeDeclarationRef declaration = declarations.get(declarationIndex);
-		bool completeTypeContext = declaration.group != IR_TYPE_DECLARATION_FUNCTION_POINTER && declaration.group != IR_TYPE_DECLARATION_TYPEDEF;
+		bool completeTypeContext = declaration.group != IR_TYPE_DECLARATION_FUNCTION_POINTER && (declaration.group != IR_TYPE_DECLARATION_TYPEDEF || module.typedefDefs.get(declaration.index).arraySize != null);
 		for text in IRTypeDeclarationPlanner.declarationTypes(module, declaration) {
 			bool requiresComplete = completeTypeContext && text.indexOf("*") < 0;
 			for provider in IRTypeDeclarationPlanner.typeReferences(text, providers) {
@@ -2063,6 +2070,13 @@ class IRTypeDeclarationPlanner {
 		if (declaration.group == IR_TYPE_DECLARATION_ENUM && valueProviders.length > 0) {
 			Vector<string> references = [];
 			for value in module.enumDefs.get(declaration.index).values { IRTypeDeclarationPlanner.enumValueReferences(value.value, valueProviders, references); }
+			for name in references {
+				int provider = valueProviders.get(name);
+				if (provider != declarationIndex) { dependencies.push(provider); }
+			}
+		} else if (declaration.group == IR_TYPE_DECLARATION_TYPEDEF && module.typedefDefs.get(declaration.index).arraySize != null && valueProviders.length > 0) {
+			Vector<string> references = [];
+			IRTypeDeclarationPlanner.enumValueReferences(module.typedefDefs.get(declaration.index).arraySize, valueProviders, references);
 			for name in references {
 				int provider = valueProviders.get(name);
 				if (provider != declarationIndex) { dependencies.push(provider); }

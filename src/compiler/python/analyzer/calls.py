@@ -494,7 +494,8 @@ class CallAnalyzer:
             positional_index += 1
         for index, param in enumerate(params):
             if index not in supplied and getattr(param, "default", None) is None:
-                self.session.error(f"'{name}()' missing required argument '{param.name}'", line, col)
+                label = f"'{param.name}'" if param.name else str(index + 1)
+                self.session.error(f"'{name}()' missing required argument {label}", line, col)
 
     def _bound_arguments(self, params, names):
         parameter_names = [param.name for param in params]
@@ -544,11 +545,15 @@ class CallAnalyzer:
             if expected.base in unresolved:
                 continue
             argument = args[arg_index]
+            param_name = params[param_index].name
+            arg_label = (
+                f"Argument '{param_name}' to '{name}()'" if param_name else f"Argument {param_index + 1} to '{name}()'"
+            )
             if isinstance(argument, (BraceInitializer, ListLiteral)):
                 self.aggregates.validate_array_object_initializer(
                     expected,
                     argument,
-                    f"Argument '{params[param_index].name}' to '{name}()'",
+                    arg_label,
                     getattr(argument, "line", line),
                     getattr(argument, "col", col),
                 )
@@ -559,7 +564,7 @@ class CallAnalyzer:
             self.storage.validate_volatile_reference_conversion(
                 expected,
                 argument,
-                f"Argument '{params[param_index].name}' to '{name}()'",
+                arg_label,
                 getattr(argument, "line", line),
                 getattr(argument, "col", col),
             )
@@ -574,7 +579,7 @@ class CallAnalyzer:
                 self.validate_managed_string_source(
                     expected,
                     argument,
-                    f"Argument '{params[param_index].name}' to '{name}()'",
+                    arg_label,
                     argument_line,
                     argument_col,
                 )
@@ -583,7 +588,7 @@ class CallAnalyzer:
                 self.aggregates.plan_aggregate_initializer(
                     expected,
                     argument,
-                    f"Argument '{params[param_index].name}' to '{name}()'",
+                    arg_label,
                     argument_line,
                     argument_col,
                 )
@@ -594,9 +599,7 @@ class CallAnalyzer:
                 expected, argument, argument_line, argument_col
             ):
                 continue
-            if self._contextualize_collection_argument(
-                expected, argument, f"Argument '{params[param_index].name}' to '{name}()'", argument_line, argument_col
-            ):
+            if self._contextualize_collection_argument(expected, argument, arg_label, argument_line, argument_col):
                 continue
             actual = self.type_of(argument)
             compatible = actual and (
@@ -605,7 +608,7 @@ class CallAnalyzer:
             )
             if actual and (not compatible):
                 self.session.error(
-                    f"Argument '{params[param_index].name}' to '{name}()' expects '{self.types.format_source_type(expected)}' but got '{self.types.format_source_type(actual)}'"
+                    f"{arg_label} expects '{self.types.format_source_type(expected)}' but got '{self.types.format_source_type(actual)}'"
                     f"{self.types.function_object_pointer_hint(expected, actual)}",
                     argument_line,
                     argument_col,
@@ -1464,10 +1467,10 @@ class CallAnalyzer:
             ) or self._ternary_has_collection_literal(expression.false_expr, collection)
         return False
 
-    def pre_contextualize_call_arguments(self, expr, contextualize) -> None:
-        """Propagate parameter collection types into ternary/literal arguments before analysis."""
+    def call_argument_expected_types(self, expr) -> list[tuple[object, object]]:
+        """Collect `(argument, expected_type)` pairs for ternary/literal call arguments."""
         if not any(isinstance(arg, (TernaryExpr, ListLiteral, MapLiteral)) for arg in expr.args):
-            return
+            return []
         callee = expr.callee
         params = None
         expected_list = None
@@ -1512,13 +1515,13 @@ class CallAnalyzer:
                     params = method.params
         elif isinstance(callee, LambdaExpr):
             params = callee.params
+        pairs: list[tuple[object, object]] = []
         if expected_list is not None:
             for expected, argument in zip(expected_list, expr.args):
-                expected = self.aggregates.array_parameter_value_type(expected)
-                contextualize(argument, expected)
-            return
+                pairs.append((argument, self.aggregates.array_parameter_value_type(expected)))
+            return pairs
         if params is None:
-            return
+            return pairs
         names = self._arg_names(expr.args, expr.arg_names)
         for param_index, arg_index in self._bound_arguments(params, names):
             if arg_index >= len(expr.args):
@@ -1526,8 +1529,8 @@ class CallAnalyzer:
             expected = params[param_index].type
             if substitutions:
                 expected = self.types.substitute_type(expected, substitutions)
-            expected = self.aggregates.array_parameter_value_type(expected)
-            contextualize(expr.args[arg_index], expected)
+            pairs.append((expr.args[arg_index], self.aggregates.array_parameter_value_type(expected)))
+        return pairs
 
     def _contextualize_collection_argument(self, expected, argument, subject, line, col) -> bool:
         """Give a list or map literal argument the collection its parameter names.
@@ -1593,7 +1596,7 @@ class CallAnalyzer:
             for value in expression.elements:
                 self._mark_contextual_literals(element, value)
 
-    def _contextualize_empty_collection(self, expected, expression) -> bool:
+    def contextualize_empty_collection(self, expected, expression) -> bool:
         """Give an empty ``[]`` or ``{}`` the collection type its target names.
 
         An empty literal carries no element type of its own; wherever a target
@@ -1631,7 +1634,7 @@ class CallAnalyzer:
                 # Both branches took the target's type, so the ternary has it too.
                 self.session.record_node_type(expression, self.session.node_types[id(expression.true_expr)])
             return left or right
-        if self._contextualize_empty_collection(expected, expression):
+        if self.contextualize_empty_collection(expected, expression):
             return True
         if not (isinstance(expression, CallExpr) and isinstance(expression.callee, Identifier)):
             return False

@@ -1228,13 +1228,21 @@ class Parser {
 		if (self.check("LPAREN")) {
 			self.failAt("A function type typedef is not supported: write 'typedef R (*Name)(...);' for the pointer", self.peek());
 		}
+		self.parseDeclaratorArraySuffix(firstType);
 		Vector<Node> declarators = [];
-		self.parseDeclarators(declarators, firstType, aliasTok, typedefTok, specifier, false, false);
+		self.parseDeclarators(declarators, firstType, aliasTok, typedefTok, specifier, false, true, false);
 		self.expect("SEMICOLON");
 		if (self.failed) { return; }
+		for declarator in declarators {
+			if (declarator.type.isArray && declarator.type.arraySize == null) {
+				Token at = Parser.declaratorNameToken(declarator);
+				self.failAt(f"Typedef '{declarator.name}' requires an array bound; write 'typedef T[] {declarator.name};' for a pointer-valued array", at);
+				return;
+			}
+		}
 		if (!tagged) {
 			int naming = 0;
-			while (naming < declarators.length && declarators.get(naming).type.pointerDepth != 0) { naming++; }
+			while (naming < declarators.length && (declarators.get(naming).type.pointerDepth != 0 || declarators.get(naming).type.isArray)) { naming++; }
 			if (naming == declarators.length) {
 				self.failAt(f"An untagged {keywordTok.value} in a typedef needs a plain declarator to name it; add a tag (typedef {keywordTok.value} Name {{ ... }} *Alias;)", keywordTok);
 				return;
@@ -1249,7 +1257,7 @@ class Parser {
 		declarations.push(record);
 		for declarator in declarators {
 			declarator.type.base = keywordTok.value + " " + record.name;
-			if (declarator.type.pointerDepth == 0 && declarator.name == record.name) { continue; }
+			if (declarator.type.pointerDepth == 0 && !declarator.type.isArray && declarator.name == record.name) { continue; }
 			Node alias = Node();
 			alias.kind = NK_TYPEDEF_DECL;
 			alias.original = declarator.type;
@@ -1444,15 +1452,21 @@ class Parser {
 			if (self.check("LPAREN")) {
 				self.failAt("A function type typedef is not supported: write 'typedef R (*Name)(...);' for the pointer", self.peek());
 			}
+			self.parseDeclaratorArraySuffix(firstType);
 		}
 		int first = declarations.length;
-		self.parseDeclarators(declarations, firstType, aliasTok, tok, specifier, false, false);
+		self.parseDeclarators(declarations, firstType, aliasTok, tok, specifier, false, true, false);
 		self.expect("SEMICOLON");
 		int index = first;
 		while (index < declarations.length) {
 			// Each declarator record becomes a fresh typedef node: the alias
 			// takes its name, `original` its type, and no variable field stays.
 			Node declarator = declarations.get(index);
+			if (!specifier.isArray && declarator.type.isArray && declarator.type.arraySize == null) {
+				Token at = Parser.declaratorNameToken(declarator);
+				self.failAt(f"Typedef '{declarator.name}' requires an array bound; write 'typedef T[] {declarator.name};' for a pointer-valued array", at);
+				return;
+			}
 			Node alias = Node();
 			alias.kind = NK_TYPEDEF_DECL;
 			alias.original = declarator.type;
@@ -2162,24 +2176,25 @@ class Parser {
 	 * declares only when the parenthesized list is unmistakably a
 	 * parameter-type list; otherwise the statement is an expression. */
 	/// Decides syntactically whether `T (*name)(...)` is a declaration rather than an expression.
-	public bool isFunctionPointerDeclaration(int declarator) {
+	public bool isFunctionPointerDeclaration(int declarator, bool allowCommaExpr = false) {
 		int end = self.scanFunctionPointerDeclarator(declarator, true);
 		if (end < 0) { return false; }
 		if (self.tokenTypeAt(end) == "EQ") { return true; }
+		if (self.tokenTypeAt(end) == "COMMA" && !allowCommaExpr) { return true; }
 		if (self.tokenTypeAt(end) != "SEMICOLON" && self.tokenTypeAt(end) != "COMMA") { return false; }
 		if (!self.isBareTypeName(self.pos, declarator)) { return true; }
 		return self.isParameterTypeList(self.scanGroup(declarator));
 	}
 
-	/* Whether start..end is an identifier with only `*`/`?` after it, a type
+	/* Whether start..end is an identifier with only `*` after it, a type
 	 * spelling that an expression could also have. */
-	/// Reports whether `start..end` is a bare identifier with only `*`/`?` suffixes.
+	/// Reports whether `start..end` is a bare identifier with only `*` suffixes.
 	public bool isBareTypeName(int start, int end) {
 		if (self.tokenTypeAt(start) != "IDENT") { return false; }
 		int p = start + 1;
 		while (p < end) {
 			string tt = self.tokenTypeAt(p);
-			if (tt != "STAR" && tt != "QUESTION") { return false; }
+			if (tt != "STAR") { return false; }
 			p = p + 1;
 		}
 		return true;
@@ -2187,8 +2202,8 @@ class Parser {
 
 	/* Whether the `(...)` at p can only be a parameter-type list: `(void)`,
 	 * or a list with an element an expression cannot spell (a built-in or
-	 * qualified type, generic arguments, or an identifier followed by a
-	 * name). */
+	 * qualified type, generic arguments, trailing `*`/`[]`, abstract `(*)`,
+	 * or an identifier followed by a name). */
 	/// Reports whether the parenthesized list at `p` is unmistakably a parameter-type list.
 	public bool isParameterTypeList(int p) {
 		if (self.tokenTypeAt(p + 1) == "VOID" && self.tokenTypeAt(p + 2) == "RPAREN") { return true; }
@@ -2197,6 +2212,9 @@ class Parser {
 			int typeEnd = self.scanTypeEnd(p);
 			if (typeEnd < 0) { return false; }
 			if (!self.isBareTypeName(p, typeEnd)) { return true; }
+			if (typeEnd > p + 1 && (self.tokenTypeAt(typeEnd) == "COMMA" || self.tokenTypeAt(typeEnd) == "RPAREN")) { return true; }
+			if (self.tokenTypeAt(typeEnd) == "LBRACKET" && self.tokenTypeAt(typeEnd + 1) == "RBRACKET") { return true; }
+			if (self.isFunctionPointerDeclarator(typeEnd) && self.tokenTypeAt(typeEnd + 2) == "RPAREN") { return true; }
 			if (typeEnd == p + 1 && self.tokenTypeAt(typeEnd) == "IDENT") { return true; }
 			p = self.scanListElementEnd(typeEnd);
 			if (self.tokenTypeAt(p) == "COMMA") { p = p + 1; }
@@ -2230,7 +2248,7 @@ class Parser {
 	 * specifier (C11 6.7.6, PLAN.md D20), so `int *p, v;` makes `v` an `int`
 	 * and `int v, (*f)(int);` makes `f` a `CFunction<int, int>`. */
 	/// Parses one or more comma-separated declarators sharing declaration `specifier` into `into`.
-	public void parseDeclarators(Vector<Node> into, Node typeExpr, Token nameTok, Token start, Node specifier, bool initializers, bool arraySuffixes) {
+	public void parseDeclarators(Vector<Node> into, Node typeExpr, Token nameTok, Token start, Node specifier, bool initializers, bool arraySuffixes, bool functionPointerArraySuffixes = true) {
 		Node first = Node();
 		first.kind = NK_VAR_DECL_STMT;
 		first.type = typeExpr;
@@ -2257,7 +2275,7 @@ class Parser {
 			}
 			Token declaratorName = declaratorStart;
 			if (self.isFunctionPointerDeclarator(self.pos)) {
-				Node functionPointer = self.parseFunctionPointerDeclarator(declaratorType, 1, arraySuffixes);
+				Node functionPointer = self.parseFunctionPointerDeclarator(declaratorType, 1, arraySuffixes && functionPointerArraySuffixes);
 				declaratorType = functionPointer.type;
 				declaratorName = Parser.declaratorNameToken(functionPointer);
 			} else {
@@ -2367,13 +2385,31 @@ class Parser {
 
 	/* `(void)` is C's spelling of an empty list. Only a body-less function
      * prototype may omit parameter names (C11 6.9.1p5): its caller passes
-     * allowUnnamed and refuses a body that follows an unnamed parameter. */
+     * allowUnnamed and refuses a body that follows an unnamed parameter. A
+     * single bare identifier `(V)` is deferred to semantic analysis so
+     * `typedef void V;` resolves as `(void)` per C11 6.7.6.3p10. */
 	/// Parses a comma-separated function or method parameter list.
 	public Vector<Node> parseParamList(bool allowUnnamed = false) {
 		Vector<Node> params = [];
 		if (self.check("RPAREN")) { return params; }
 		if (self.check("VOID") && self.peekAt(1).type == "RPAREN") {
 			self.advance();
+			return params;
+		}
+		if (self.check("IDENT") && self.peekAt(1).type == "RPAREN") {
+			Token tok = self.advance();
+			Node t = Node();
+			t.kind = NK_TYPE_EXPR;
+			t.base = tok.value;
+			t.line = tok.line;
+			t.col = tok.col;
+			Node p = Node();
+			p.kind = NK_PARAM;
+			p.type = t;
+			p.name = "";
+			p.line = tok.line;
+			p.col = tok.col;
+			params.push(p);
 			return params;
 		}
 		Node p0 = self.parseParam(allowUnnamed);
@@ -2589,8 +2625,17 @@ class Parser {
 	/// Returns the diagnostic forbidding unnamed parameters in function definitions.
 	class string unnamedParameterMessage() { return "Parameter name required: only a function prototype without a body may omit it"; }
 
+	/* Whether an unnamed parameter could name a `typedef void` alias. */
+	private bool isVoidTypedefCandidate(Node param) {
+		Node? t = param.type;
+		if (!param.name.isEmpty() || param.keep_ || param.default_ != null || param.specialize || param.vertexInput != "" || t == null) { return false; }
+		if (t.pointerDepth != 0 || t.isArray || t.genericArgs().length != 0 || t.isConst || t.isVolatile || t.isNullable || t.isStatic || t.isExtern || t.isRegister || t.isAuto) { return false; }
+		return self.grammar.vocabulary.keywordToken(t.base) == "" && !t.base.contains(" ");
+	}
+
 	/// Records an error if any parameter in `params` lacks a name on a function definition.
 	public void refuseUnnamedDefinition(Vector<Node> params) {
+		if (params.length == 1 && self.isVoidTypedefCandidate(params.get(0))) { return; }
 		for param in params {
 			if (param.name.isEmpty()) {
 				self.failAt(Parser.unnamedParameterMessage(), Token("IDENT", "", param.line, param.col));
@@ -2805,19 +2850,19 @@ class Parser {
 	/* ---- var-decl detection ---- */
 
 	/// Reports whether lookahead begins a local variable declaration.
-	public bool isVarDeclStart() {
+	public bool isVarDeclStart(bool allowCommaExpr = false) {
 		if (self.check("VAR")) { return true; }
-		return self.lookaheadIsVarDecl();
+		return self.lookaheadIsVarDecl(allowCommaExpr);
 	}
 
 	/// Uses non-mutating type lookahead to distinguish declarations from expressions.
-	public bool lookaheadIsVarDecl() {
+	public bool lookaheadIsVarDecl(bool allowCommaExpr = false) {
 		int typeEnd = self.scanTypeEnd(self.pos);
 		if (typeEnd < 0 || typeEnd >= self.tokens.length) {
 			return false;
 		}
 		if (self.isFunctionPointerDeclarator(typeEnd)) {
-			return self.isFunctionPointerDeclaration(typeEnd);
+			return self.isFunctionPointerDeclaration(typeEnd, allowCommaExpr);
 		}
 		if (self.tokenTypeAt(typeEnd) != "IDENT") {
 			// `int string = 0;` is a declaration the name check refuses;
@@ -2977,7 +3022,7 @@ class Parser {
 		n.col = tok.col;
 
 		if (!self.check("SEMICOLON")) {
-			if (self.isVarDeclStart()) {
+			if (self.isVarDeclStart(true)) {
 				Node ivar = Node();
 				ivar.kind = NK_FOR_INIT_VAR;
 				self.parseVarDeclStmtsInto(ivar.declarationsMut());

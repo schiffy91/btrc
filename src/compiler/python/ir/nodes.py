@@ -679,6 +679,7 @@ class IRTypedefDef(IRNode):
     target_type: CType
     name: str
     is_volatile: bool = False
+    array_size: IRExpr | None = None
 
 
 @dataclass

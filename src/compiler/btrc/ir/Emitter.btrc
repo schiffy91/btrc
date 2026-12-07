@@ -1023,7 +1023,12 @@ class CEmitter {
 
 	private void emitTypedef(IRTypedefDef d) {
 		string targetType = self.qualifyVolatileObjectType(d.targetType, d.isVolatile);
-		self.line(f"typedef {targetType} {d.name};");
+		IRNode? sizeNode = d.arraySize;
+		if (sizeNode != null) {
+			self.line(f"typedef {targetType} {d.name}[{self.expr(sizeNode)}];");
+		} else {
+			self.line(f"typedef {targetType} {d.name};");
+		}
 		self.line("");
 	}
 

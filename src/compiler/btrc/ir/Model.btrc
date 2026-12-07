@@ -996,10 +996,12 @@ class IRTypedefDef {
 	public string targetType;
 	public string name;
 	public bool isVolatile;
+	public IRNode? arraySize;
 	public IRTypedefDef(string targetType, string name) {
 		self.targetType = targetType;
 		self.name = name;
 		self.isVolatile = false;
+		self.arraySize = null;
 	}
 }
 
@@ -2155,6 +2157,7 @@ class IRCanonicalRenderer {
 		}
 		for typedefinition in module.typedefDefs {
 			self.line(depth + 1, f"typedef name={self.quoted(typedefinition.name)} targetType={self.quoted(typedefinition.targetType)}{self.flag("volatile", typedefinition.isVolatile)}");
+			self.child(depth + 2, "arraySize", typedefinition.arraySize);
 		}
 		for tagged in module.taggedUnionDefs {
 			self.line(depth + 1, f"taggedUnion name={self.quoted(tagged.name)} tagType={self.quoted(tagged.tagType)}");

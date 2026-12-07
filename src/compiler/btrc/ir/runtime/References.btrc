@@ -292,7 +292,9 @@ class RuntimeReferenceCollector {
 
 		int typedefIndex = 0;
 		while (typedefIndex < module.typedefDefs.length) {
-			self.collectTypeProviderReferences(module.typedefDefs.get(typedefIndex).targetType, used);
+			IRTypedefDef typedefDef = module.typedefDefs.get(typedefIndex);
+			self.collectTypeProviderReferences(typedefDef.targetType, used);
+			self.collectNode(typedefDef.arraySize, used);
 			typedefIndex = typedefIndex + 1;
 		}
 

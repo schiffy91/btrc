@@ -1038,16 +1038,20 @@ class StorageLowerer:
             return captured_callable
         external = bool(source.type and source.type.is_extern and source.initializer is None)
         is_array = bool(source.type and source.type.is_array)
+        canonical_source = self._types.canonical_type(source.type)
+        is_array_object = is_array or bool(
+            canonical_source is not None and canonical_source.is_array and canonical_source.array_size is not None
+        )
         declaration = IRVarDecl(
             c_type=CType(text=plan.element_c_type if is_array else plan.c_type),
             name=plan.c_name,
-            init=self._empty_managed_slot(plan, external, is_array) if initializer is None else initializer,
+            init=self._empty_managed_slot(plan, external, is_array_object) if initializer is None else initializer,
             array_size=array_size,
             is_unsized_array=bool(is_array and array_size is None),
             **plan.storage,
         )
         self._session.record_declaration(declaration)
-        self.declare_c_binding(source.name, is_array=is_array, logical_length=logical_length)
+        self.declare_c_binding(source.name, is_array=is_array_object, logical_length=logical_length)
         if (
             self._session.jump_index is not None
             and is_array
@@ -1070,7 +1074,7 @@ class StorageLowerer:
             source.type
             if self._values.is_managed(source.type)
             else source_type
-            if not is_array and self._values.is_managed(source_type)
+            if not is_array_object and self._values.is_managed(source_type)
             else None
         )
         if managed_type is not None:

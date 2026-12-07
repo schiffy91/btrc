@@ -329,10 +329,10 @@ id = "x-enum-tag-unknown"
 row = "x-enum-tag"
 construct = "enum Missing names no enum"
 intent = "negative"
-status = "known-divergence"
-revision = "5885bf40"
-python = { c = "rejected" }
-btrcc = { c = "rejected" }
+status = "rejected"
+revision = "d5184e74"
+python = { diagnostic = "Unknown enum 'Missing'; declare it, or import the C source that declares it at 2:2" }
+btrcc = { diagnostic = "Unknown enum 'Missing'; declare it, or import the C source that declares it at 2:2" }
 source = '''
 int main() {
 	enum Missing value = 0;

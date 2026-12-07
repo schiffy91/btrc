@@ -612,7 +612,7 @@ class TestMultipleDeclarators:
             ("void __t__() { int? a, b; }", "A nullable declaration declares one variable"),
             ("void __t__() { var a = 1, b = 2; }", "'var' declares one variable"),
             ("var a = 1, b = 2;", "'var' declares one variable"),
-            ("typedef int A, B[3];", "Expected SEMICOLON, got LBRACKET"),
+            ("typedef int A, B[];", "Typedef 'B' requires an array bound"),
         ],
     )
     def test_refused_declarator_lists(self, source, message):

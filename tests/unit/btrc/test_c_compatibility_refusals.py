@@ -85,11 +85,6 @@ REFUSALS = [
         id="r01-prototype-type",
     ),
     pytest.param(
-        "int f(int);\nint f(int a);\nint f(int b) { return b; }\nint main() { return 0; }",
-        ("Conflicting declarations for function 'f'", 3, 1),
-        id="r01-named-prototype-after-unnamed",
-    ),
-    pytest.param(
         "class Box { public int get(int) { return 0; } }\nint main() { return 0; }",
         (UNNAMED, 1, 28),
         id="r01-unnamed-method",

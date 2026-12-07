@@ -2410,6 +2410,122 @@ class ExpressionLowerer {
 		return IRNode.binary(IRNode.sizeofType(self.cTypes.lower(shape)), "*", IRNode.cast("size_t", extent));
 	}
 
+	/* Collect referenced lexical local/parameter C names inside `sizeof(expr)`
+	 * in source preorder so type-based lowering never triggers `-Wunused-variable`. */
+	private void collectSizeofLocalCNames(Node? node, Map<string, Node> varTypes, Map<string, bool> seen, Vector<string> out) {
+		if (node == null) { return; }
+		int k = node.kind;
+		if (k == NK_IDENTIFIER) {
+			if (self.context.sourceLexicalBindings.has(node.name) && varTypes.has(node.name)) {
+				string cName = self.context.sourceCName(node.name);
+				if (!seen.has(cName)) {
+					seen.put(cName, true);
+					out.push(cName);
+				}
+			}
+			return;
+		}
+		if (k == NK_BINARY_EXPR) {
+			self.collectSizeofLocalCNames(node.left, varTypes, seen, out);
+			self.collectSizeofLocalCNames(node.right, varTypes, seen, out);
+			return;
+		}
+		if (k == NK_UNARY_EXPR) {
+			self.collectSizeofLocalCNames(node.operand, varTypes, seen, out);
+			return;
+		}
+		if (k == NK_CALL_EXPR) {
+			self.collectSizeofLocalCNames(node.callee, varTypes, seen, out);
+			for arg in node.args() { self.collectSizeofLocalCNames(arg, varTypes, seen, out); }
+			return;
+		}
+		if (k == NK_INDEX_EXPR) {
+			self.collectSizeofLocalCNames(node.obj, varTypes, seen, out);
+			self.collectSizeofLocalCNames(node.index, varTypes, seen, out);
+			return;
+		}
+		if (k == NK_FIELD_ACCESS_EXPR) {
+			self.collectSizeofLocalCNames(node.obj, varTypes, seen, out);
+			return;
+		}
+		if (k == NK_CAST_EXPR) {
+			self.collectSizeofLocalCNames(node.expr, varTypes, seen, out);
+			return;
+		}
+		if (k == NK_SIZEOF_EXPR) {
+			if (node.operand != null && node.operand.kind == NK_SIZEOF_EXPR_OP) {
+				self.collectSizeofLocalCNames(node.operand.expr, varTypes, seen, out);
+			} else if (node.operand != null && node.operand.kind == NK_SIZEOF_TYPE) {
+				string name = TypeIdentity.ordinaryIdentifier(node.operand.type);
+				if (name != "" && self.context.sourceLexicalBindings.has(name) && varTypes.has(name)) {
+					string cName = self.context.sourceCName(name);
+					if (!seen.has(cName)) {
+						seen.put(cName, true);
+						out.push(cName);
+					}
+				}
+			}
+			return;
+		}
+		if (k == NK_TERNARY_EXPR) {
+			self.collectSizeofLocalCNames(node.condition, varTypes, seen, out);
+			self.collectSizeofLocalCNames(node.trueExpr, varTypes, seen, out);
+			self.collectSizeofLocalCNames(node.falseExpr, varTypes, seen, out);
+			return;
+		}
+		if (k == NK_ASSIGN_EXPR) {
+			self.collectSizeofLocalCNames(node.target, varTypes, seen, out);
+			self.collectSizeofLocalCNames(node.valueNode, varTypes, seen, out);
+			return;
+		}
+		if (k == NK_LIST_LITERAL || k == NK_BRACE_INITIALIZER || k == NK_TUPLE_LITERAL || k == NK_COMMA_EXPR) {
+			for element in node.elements() { self.collectSizeofLocalCNames(element, varTypes, seen, out); }
+			return;
+		}
+		if (k == NK_MAP_LITERAL) {
+			for entry in node.entries() {
+				self.collectSizeofLocalCNames(entry.key, varTypes, seen, out);
+				self.collectSizeofLocalCNames(entry.valueNode, varTypes, seen, out);
+			}
+			return;
+		}
+		if (k == NK_F_STRING_LITERAL) {
+			for part in node.parts() {
+				if (part.kind == NK_F_STRING_EXPR) { self.collectSizeofLocalCNames(part.expression, varTypes, seen, out); }
+			}
+			return;
+		}
+		if (k == NK_NEW_EXPR) {
+			for arg in node.args() { self.collectSizeofLocalCNames(arg, varTypes, seen, out); }
+			return;
+		}
+		if (k == NK_SPAWN_EXPR) {
+			self.collectSizeofLocalCNames(node.fn, varTypes, seen, out);
+			return;
+		}
+		if (k == NK_STRING_CONCAT) {
+			for part in node.parts() { self.collectSizeofLocalCNames(part, varTypes, seen, out); }
+			return;
+		}
+		if (k == NK_COMPOUND_LITERAL) {
+			self.collectSizeofLocalCNames(node.initializer, varTypes, seen, out);
+			return;
+		}
+	}
+
+	private IRNode sizeofTypeWithLocals(string cType, Node? expression, Map<string, Node> varTypes) {
+		Map<string, bool> seen = {};
+		Vector<string> localNames = [];
+		self.collectSizeofLocalCNames(expression, varTypes, seen, localNames);
+		if (localNames.length > 0 && cType != "void") {
+			Vector<IRNode> items = [];
+			for name in localNames { items.push(IRNode.cast("void", IRNode.variable(name))); }
+			items.push(IRNode.dereference(IRNode.cast(cType + "*", IRNode.literal("0"))));
+			return IRNode.sizeofExpression(IRNode.commaExpression(items));
+		}
+		return IRNode.sizeofType(cType);
+	}
+
 	public IRNode lowerSizeof(Node node, Map<string, Node> varTypes, CallableFlowState callableFlow) {
 		Node operand = node.operand;
 		/* sizeof(x) measures the object x when x is a binding, not a type
@@ -2448,12 +2564,13 @@ class ExpressionLowerer {
 		}
 		if (operand != null && operand.kind == NK_SIZEOF_EXPR_OP) {
 			Node? expressionType = self.resolvedExpressionType(operand.expr, varTypes);
-			if (expressionType != null && !expressionType.isArray && !StringConstant.isNode(operand.expr)) {
+			Node? canonicalType = SemanticTypeSystem.resolveTypedefType(expressionType, self.analyzed.typedefTable);
+			if (expressionType != null && !expressionType.isArray && !(canonicalType != null && canonicalType.isArray) && !StringConstant.isNode(operand.expr)) {
 				string expressionC = self.cTypes.lower(expressionType);
 				if (self.context.genericBody || self.context.callDefaultTypeDepth > 0) {
 					expressionC = self.cTypes.lowerGeneric(expressionType, self.context.activeTypeMap);
 				}
-				return IRNode.sizeofType(expressionC);
+				return self.sizeofTypeWithLocals(expressionC, operand.expr, varTypes);
 			}
 			self.context.unevaluatedDepth = self.context.unevaluatedDepth + 1;
 			IRNode inner = self.lowerExpr(operand.expr, varTypes, callableFlow);

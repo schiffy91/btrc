@@ -602,6 +602,7 @@ class AnalysisSession(AnalysisContext):
         self.borrower_targets: dict[str, list[str]] = {}
         self.binding_orders: dict[str, int] = {}
         self.next_binding_order: int = 2
+        self.unmodeled_include_files: set[object] = set()
 
     def declaration_reached(self, declaration) -> bool:
         """Whether a top-level declaration or class is reached by stdlib pruning."""
@@ -643,6 +644,7 @@ class AnalysisSession(AnalysisContext):
         self.borrower_targets = {}
         self.binding_orders = {}
         self.next_binding_order = 2
+        self.unmodeled_include_files = set()
         self._declaration_type_parameters = frozenset()
         self._initializing_variable = None
 

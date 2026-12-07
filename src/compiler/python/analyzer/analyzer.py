@@ -155,6 +155,7 @@ class SemanticAnalyzer:
         self.ownership.begin()
         self.statements.begin()
         self.declarations.register(program)
+        self.declarations.validate_void_and_unnamed_parameters(program)
         self.generated_symbols.configure_unmodeled_includes(program)
         self.types.normalize_declarations(program)
         self.statements.validate_declarations(program)

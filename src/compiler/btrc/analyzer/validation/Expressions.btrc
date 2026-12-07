@@ -683,7 +683,7 @@ class ExpressionValidator implements ICallInitializerValidator {
 
 	private void validateNativeCallbackRead(Node expression, Map<string, Node> vars) {
 		Node? receiver = self.types.inferType(expression.obj, vars);
-		if (receiver == null) { return; }
+		if (receiver == null || (receiver.isArray && !expression.arrow)) { return; }
 		string owner = SemanticTypeSystem.resolvedStructName(receiver, self.state.analyzed);
 		if (!owner.isEmpty() && SemanticTypeSystem.structFieldFor(receiver, expression.field, self.state.analyzed) == null) { TypeValidator.fail(SemanticTypeSystem.recordKeywordTitle(self.state.analyzed.structTable.get(owner)) + " '" + owner + "' has no field '" + expression.field + "'", expression); }
 		if (!owner.isEmpty() && self.state.analyzed.nativeFieldCallContract(owner, expression.field) != null) { TypeValidator.fail("Reading a native callback field with non-null parameters requires a checked callback adapter", expression); }
@@ -718,6 +718,7 @@ class ExpressionValidator implements ICallInitializerValidator {
 		}
 		Node? receiver = self.types.inferType(expression.obj,  vars);
 		if (receiver == null) { return; }
+		if (self.arrayMemberFailure(expression, receiver)) { return; }
 		if (self.gpuValueMemberFailure(expression, receiver, false)) { return; }
 		if (self.state.analyzed.isInterface(receiver.base)) {
 			if (self.state.analyzed.interfaceMethod(receiver.base, expression.field) == null) { TypeValidator.fail("Interface '" + receiver.base + "' has no method '" + expression.field + "'", expression); }
@@ -773,6 +774,17 @@ class ExpressionValidator implements ICallInitializerValidator {
 		if (self.state.analyzed.isClass(receiver.base) || self.state.analyzed.isGenericClass(receiver.base)) {
 			self.validateInstanceProjection(expression, receiver, requireGetter);
 		}
+	}
+
+	/* A C array (fixed or flexible) has no dot-members; `->` decays only an
+	 * array of structs, unions, classes, interfaces or tuples. */
+	private bool arrayMemberFailure(Node expression, Node receiver) {
+		Node? canonical = self.types.resolveAliases(receiver);
+		if (canonical == null || !canonical.isArray || canonical.base == "Tuple") { return false; }
+		bool arrowRecord = expression.arrow && canonical.pointerDepth == 0 && (SemanticTypeSystem.resolvedStructName(canonical, self.state.analyzed) != "" || self.state.analyzed.isClass(canonical.base) || self.state.analyzed.isGenericClass(canonical.base) || self.state.analyzed.isInterface(canonical.base) || canonical.base.startsWith("struct ") || canonical.base.startsWith("union "));
+		if (arrowRecord) { return false; }
+		TypeValidator.fail("'" + self.types.formatType(canonical) + "' has no member '" + expression.field + "'", expression);
+		return true;
 	}
 
 	/* A member of a built-in value type: a component or swizzle of a vector, and nothing else (gpu-native.md 2.3). */
@@ -1127,6 +1139,7 @@ class ExpressionValidator implements ICallInitializerValidator {
 		Node? receiver = self.types.inferType(obj, vars);
 		if (receiver == null) { return; }
 		string member = callee.field;
+		if (self.arrayMemberFailure(callee, receiver)) { return; }
 		if (self.gpuValueMemberFailure(callee, receiver, true)) { return; }
 		if (receiver.base == "Thread") {
 			if (member != "join") { TypeValidator.fail("Thread<T> has no method '" + member + "'", callee); }

@@ -2607,7 +2607,8 @@ class ExpressionAnalyzer:
             else:
                 self._analyze_expr(expr.callee)
             self._infer_type(expr.callee)
-            self.calls.pre_contextualize_call_arguments(expr, self.contextualize_ternary_literals)
+            for argument, expected in self.calls.call_argument_expected_types(expr):
+                self.contextualize_ternary_literals(argument, expected)
             for argument in expr.args:
                 self._analyze_expr(argument)
             # r13, in btrcc's order: inferred method type arguments, then the
@@ -2731,7 +2732,7 @@ class ExpressionAnalyzer:
                     if not any(id(el) in pending for el in expr.elements):
                         for el in expr.elements:
                             if self.types.is_empty_contextual_literal(el):
-                                self.calls._contextualize_empty_collection(inferred_literal.generic_args[0], el)
+                                self.calls.contextualize_empty_collection(inferred_literal.generic_args[0], el)
                 self.generics.record_class_method_use(inferred_literal, "push")
         elif isinstance(expr, MapLiteral):
             for entry in expr.entries:
@@ -2754,11 +2755,9 @@ class ExpressionAnalyzer:
                     if not any(id(p) in pending for p in parts):
                         for entry in expr.entries:
                             if self.types.is_empty_contextual_literal(entry.key):
-                                self.calls._contextualize_empty_collection(inferred_literal.generic_args[0], entry.key)
+                                self.calls.contextualize_empty_collection(inferred_literal.generic_args[0], entry.key)
                             if self.types.is_empty_contextual_literal(entry.value):
-                                self.calls._contextualize_empty_collection(
-                                    inferred_literal.generic_args[1], entry.value
-                                )
+                                self.calls.contextualize_empty_collection(inferred_literal.generic_args[1], entry.value)
                 self.generics.record_class_method_use(inferred_literal, "put")
         elif isinstance(expr, FStringLiteral):
             for part in expr.parts:
@@ -3166,6 +3165,23 @@ class ExpressionAnalyzer:
                 self.session.warning(msg, expr.line, expr.col)
             else:
                 self.session.error(msg, expr.line, expr.col)
+        canonical_obj = self.types.canonical_type(obj_type)
+        if canonical_obj is not None and canonical_obj.is_array and canonical_obj.base != "Tuple":
+            arrow_record = (
+                expr.arrow
+                and canonical_obj.pointer_depth == 0
+                and (
+                    self.types.record_tag_name(canonical_obj.base) in self.index.struct_table
+                    or canonical_obj.base in self.index.class_table
+                    or canonical_obj.base in self.index.interface_table
+                    or canonical_obj.base.startswith(("struct ", "union "))
+                )
+            )
+            if not arrow_record:
+                self.session.error(
+                    f"'{self.types.format_type(canonical_obj)}' has no member '{expr.field}'", expr.line, expr.col
+                )
+                return
         if obj_type and obj_type.base == "Thread":
             valid = {"join"}
             if expr.field not in valid:
@@ -3199,7 +3215,6 @@ class ExpressionAnalyzer:
             if expr.field not in {"tag", "data"} and (not (call_target and expr.field == "toString")):
                 self.session.error(f"Rich enum '{obj_type.base}' has no field '{expr.field}'", expr.line, expr.col)
             return
-        canonical_obj = self.types.canonical_type(obj_type)
         if obj_type and (self.gpu.values.value_type(obj_type) is not None or self.gpu.values.is_storage(obj_type)):
             if call_target or self.gpu.values.member(obj_type, expr.field) is None:
                 self.session.error(

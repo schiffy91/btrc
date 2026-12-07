@@ -368,6 +368,145 @@ def test_stdlib_import_reports_source_line_numbers(tmp_path: Path, semantic_btrc
             ),
             id="issue259-undeclared-vector-tuple",
         ),
+        pytest.param(
+            "typedef void V;\nint f(V x) { return 0; }\nint main() { return 0; }\n",
+            (
+                "A 'void' parameter must be the only one, unnamed and unqualified: write '(void)'",
+                2,
+                7,
+            ),
+            id="issue260-typedef-void-named-param",
+        ),
+        pytest.param(
+            "typedef void V;\nint f(V, int a);\nint main() { return 0; }\n",
+            (
+                "A 'void' parameter must be the only one, unnamed and unqualified: write '(void)'",
+                2,
+                7,
+            ),
+            id="issue260-typedef-void-multiple-params",
+        ),
+        pytest.param(
+            "typedef void V;\nint f(const V);\nint main() { return 0; }\n",
+            (
+                "A 'void' parameter must be the only one, unnamed and unqualified: write '(void)'",
+                2,
+                7,
+            ),
+            id="issue260-typedef-void-const-use",
+        ),
+        pytest.param(
+            "typedef const void CV;\nint f(CV);\nint main() { return 0; }\n",
+            (
+                "A 'void' parameter must be the only one, unnamed and unqualified: write '(void)'",
+                2,
+                7,
+            ),
+            id="issue260-typedef-const-void",
+        ),
+        pytest.param(
+            "typedef int Int;\nint f(Int) { return 0; }\nint main() { return 0; }\n",
+            (
+                "Parameter name required: only a function prototype without a body may omit it",
+                2,
+                7,
+            ),
+            id="issue260-unnamed-nonvoid-typedef-def",
+        ),
+        pytest.param(
+            'int f(int);\nint main() { return f("bad"); }\n',
+            ("Argument 1 to 'f()' expects 'int' but got 'string'", 2, 23),
+            id="issue260-unnamed-param-arg-type-label",
+        ),
+        pytest.param(
+            "int f(int, int b);\nint main() { return f(b=1); }\n",
+            ("'f()' missing required argument 1", 2, 21),
+            id="issue260-unnamed-param-missing-arg-label",
+        ),
+        pytest.param(
+            "struct Buf { int n; int data[]; };\nvoid f(struct Buf);\nint main() { return 0; }\n",
+            (
+                "Parameter 1 of 'f' uses struct 'Buf' with a flexible array member by value; use a pointer",
+                2,
+                8,
+            ),
+            id="issue260-unnamed-param-fam-label",
+        ),
+        pytest.param(
+            "int f(int a = 1, int);\nint main() { return 0; }\n",
+            ("Non-default parameter 2 follows default parameter", 1, 18),
+            id="issue260-unnamed-param-default-order-label",
+        ),
+        pytest.param(
+            "typedef int Values[];\nint main() { return 0; }\n",
+            (
+                "Typedef 'Values' requires an array bound; write 'typedef T[] Values;' for a pointer-valued array",
+                1,
+                13,
+            ),
+            id="issue260-typedef-unsized-array-suffix",
+        ),
+        pytest.param(
+            "typedef int Row[3];\nRow make() { Row r = {1, 2, 3}; return r; }\nint main() { return 0; }\n",
+            ("Function 'make' cannot return an array outside @gpu", 2, 1),
+            id="issue260-typedef-array-return-refused",
+        ),
+        pytest.param(
+            "struct Fam { int n; int data[]; };\ntypedef struct Fam BadRow[2];\ntypedef BadRow BadMat[2];\nint main() { BadMat m; return 0; }\n",
+            (
+                "Variable 'm' uses struct 'Fam' with a flexible array member by value; use a pointer",
+                4,
+                14,
+            ),
+            id="issue260-typedef-nested-fam-array-refused",
+        ),
+        pytest.param(
+            "int main() { enum Missing x = 0; return 0; }\n",
+            (
+                "Unknown enum 'Missing'; declare it, or import the C source that declares it",
+                1,
+                14,
+            ),
+            id="issue260-unknown-enum-tag-bare",
+        ),
+        pytest.param(
+            "#include <stdio.h>\nint main() { enum Missing x = 0; return 0; }\n",
+            (
+                "Unknown enum 'Missing'; declare it, or import the C source that declares it",
+                2,
+                14,
+            ),
+            id="issue260-unknown-enum-tag-angle-include",
+        ),
+        pytest.param(
+            "class my_t { public int x; }\nstruct Bad { int n; my_t items[]; };\nint main() { return 0; }\n",
+            (
+                "Flexible array member 'Bad.items' cannot hold managed type 'my_t'",
+                2,
+                26,
+            ),
+            id="issue260-managed-class-ending-in-t-fam",
+        ),
+        pytest.param(
+            "struct Buf { int n; int data[]; };\nint f(struct Buf* p) { return p->data.len; }\nint main() { return 0; }\n",
+            ("'int[]' has no member 'len'", 2, 31),
+            id="issue260-fam-dot-len",
+        ),
+        pytest.param(
+            "struct Fixed { int data[4]; };\nint f(struct Fixed* p) { return p->data.len; }\nint main() { return 0; }\n",
+            ("'int[]' has no member 'len'", 2, 33),
+            id="issue260-fixed-array-member-dot-len",
+        ),
+        pytest.param(
+            "struct Buf { int n; int data[]; };\nint f(struct Buf* p) { return p->data.len(); }\nint main() { return 0; }\n",
+            ("'int[]' has no member 'len'", 2, 31),
+            id="issue260-fam-dot-len-call",
+        ),
+        pytest.param(
+            "struct Pt { int x; };\nint f() { struct Pt a[2] = {{1}, {2}}; return a.x; }\nint main() { return 0; }\n",
+            ("'Pt[]' has no member 'x'", 2, 47),
+            id="issue260-struct-array-dot-member",
+        ),
     ],
 )
 def test_issue_sweep_diagnostic_parity(
@@ -792,3 +931,309 @@ def test_issue259_stdlib_diagnostic_parity(
     assert reference.returncode != 0, reference.stderr
     assert diagnostic_identity(selfhost.stderr) == expected, selfhost.stderr
     assert diagnostic_identity(reference.stderr) == expected, reference.stderr
+
+
+def test_issue260_parameter_lists_typedef_arrays_and_fn_ptr_statements(tmp_path: Path, semantic_btrcc: Path) -> None:
+    """Issue #260 items 2, 3, 4: prototype name mismatch, typedef void, typedef arrays, and bare-type fn-ptr statements."""
+    source = """
+typedef void V;
+typedef V V2;
+
+int addOne(int);
+int addOne(int a);
+int addOne(int b) { return b + 1; }
+
+int answer(V);
+int answer(V2) { return 42; }
+
+class Service {
+    public int ping(V) { return 7; }
+}
+
+interface Pingable {
+    int ping(V);
+}
+
+typedef int Row[3];
+typedef Row Mat[2];
+typedef Row RowAlias;
+typedef int Pair[2], *IntPtr;
+typedef struct Pt { int x; int y; } PtArr[2];
+typedef char Tag[4];
+
+Row gRow = {10, 20, 30};
+
+int sumRow(Row r) {
+    if (sizeof(r) != sizeof(int*)) { return -1; }
+    return r[0] + r[1] + r[2];
+}
+
+int sumMat(Mat m) {
+    if (sizeof(m) != sizeof(Row*) || sizeof(m[0]) != sizeof(Row)) { return -1; }
+    return m[0][0] + m[0][2] + m[1][1];
+}
+
+typedef int Count;
+typedef Count (*CountFn)(Count);
+
+Count incCount(Count x) { return x + 1; }
+Count addCounts(Count a, Count b) { return a + b; }
+Count derefCount(Count* p) { return *p; }
+Count applyCount(Count (*cb)(Count)) { return cb(5); }
+Count* pickPtr(Count x) {
+    static Count slot = 0;
+    slot = x + 3;
+    return &slot;
+}
+size_t bumpSize(size_t n) { return n + (size_t)2; }
+CountFn returnCb(int k) { return k > 0 ? incCount : incCount; }
+
+int main() {
+    if (addOne(4) != 5) { return 1; }
+    int (*ansPtr)(V) = answer;
+    if (ansPtr() != 42) { return 2; }
+    Service svc = new Service();
+    if (svc.ping() != 7) { return 3; }
+
+    Row local = {1, 2, 3};
+    RowAlias aliasRow = {4, 5, 6};
+    Mat grid = {{1, 2, 3}, {4, 5, 6}};
+    Pair pair = {8, 9};
+    IntPtr pInt = &pair[0];
+    PtArr pts = {{1, 2}, {3, 4}};
+    Tag tag = "hi";
+    static Row staticRow = {2, 3, 4};
+
+    if (sizeof(Row) != (size_t)3 * sizeof(int) || sizeof(Mat) != (size_t)6 * sizeof(int)) { return 4; }
+    if (sizeof(local) != sizeof(Row) || sizeof(grid[0]) != sizeof(Row)) { return 5; }
+    if (sumRow(gRow) != 60 || sumRow(local) != 6 || sumRow(aliasRow) != 15) { return 6; }
+    if (sumRow(staticRow) != 9 || sumMat(grid) != 9) { return 7; }
+    if (*pInt != 8 || pts[1].y != 4 || tag[0] != 'h' || tag[1] != 'i') { return 8; }
+
+    int forSum = 0;
+    for v in local { forSum = forSum + v; }
+    if (forSum != 6) { return 9; }
+
+    var decayed = local;
+    if (decayed[2] != 3) { return 10; }
+
+    Row* rowPtr = &grid[1];
+    if ((*rowPtr)[0] != 4) { return 11; }
+
+    int (*rowFn)(Row) = sumRow;
+    if (rowFn(local) != 6) { return 12; }
+
+    var capRow = () => {
+        int s = 0;
+        for v in local { s = s + v; }
+        return s;
+    };
+    if (capRow() != 6) { return 13; }
+
+    size_t (*sf)(size_t);
+    sf = bumpSize;
+    if (sf((size_t)4) != (size_t)6) { return 14; }
+
+    Count (*cf)(Count);
+    cf = incCount;
+    if (cf(10) != 11) { return 15; }
+
+    Count* (*pf)(Count);
+    pf = pickPtr;
+    if (*pf(4) != 7) { return 16; }
+
+    Count (*zf)();
+    zf = answer;
+    if (zf() != 42) { return 17; }
+
+    Count (*vf)(V);
+    vf = answer;
+    if (vf() != 42) { return 18; }
+
+    Count (*arr[2])(Count);
+    arr[0] = incCount;
+    arr[1] = incCount;
+    if (arr[0](1) + arr[1](2) != 5) { return 19; }
+
+    Count (*pairFn)(Count, Count);
+    pairFn = addCounts;
+    if (pairFn(3, 4) != 7) { return 20; }
+
+    Count (*ptrParamFn)(Count*);
+    ptrParamFn = derefCount;
+    Count val = 9;
+    if (ptrParamFn(&val) != 9) { return 21; }
+
+    Count (*namedPtrFn)(Count *x);
+    namedPtrFn = derefCount;
+    if (namedPtrFn(&val) != 9) { return 22; }
+
+    Count (*nestedFn)(Count (*cb)(Count));
+    nestedFn = applyCount;
+    if (nestedFn(incCount) != 6) { return 23; }
+
+    Count (*absNestedFn)(Count (*)(Count));
+    absNestedFn = applyCount;
+    if (absNestedFn(incCount) != 6) { return 24; }
+
+    Count (*m1)(Count), (*m2)(Count);
+    m1 = incCount;
+    m2 = incCount;
+    if (m1(1) + m2(2) != 5) { return 25; }
+
+    int loops = 0;
+    for (Count (*it)(Count); loops < 1; loops++) {
+        if (sizeof(it) != sizeof(CountFn)) { return 26; }
+    }
+
+    int a = 3;
+    CountFn cb = incCount;
+    CountFn* cbPtr = &cb;
+    a * (*cbPtr)(4);
+    (*cbPtr)(5);
+    int k = 1;
+    int* kp = &k;
+    returnCb(*kp)(5);
+    {
+        Count Count = 2;
+        Count * (*cbPtr)(4);
+    }
+
+    struct Pt pairPts[2] = {{7, 8}, {9, 10}};
+    if (pairPts->x != 7) { return 27; }
+    return 0;
+}
+"""
+    selfhost, reference = compile_snippet_pair(semantic_btrcc, tmp_path, source, "issue260_lang_and_fnptr")
+    strict_c11_matrix(selfhost, tmp_path)
+    strict_c11_matrix(reference, tmp_path)
+
+
+def test_issue260_typedef_array_void_param_and_size_t_fn_ptr_byte_parity(tmp_path: Path, semantic_btrcc: Path) -> None:
+    """Issue #260 items 2-4: byte-identical C output for prototype names, typedef void, typedef arrays, and size_t fn ptr."""
+    source = """
+typedef void V;
+int addOne(int);
+int addOne(int a);
+int addOne(int b) { return b + 1; }
+int zero(V);
+int zero(V) { return 0; }
+typedef int Row[3];
+typedef Row Mat[2];
+int sumMat(Mat m) { return m[0][0] + m[1][2]; }
+size_t idSize(size_t n) { return n; }
+int main() {
+    Row r = {1, 2, 3};
+    Mat m = {{1, 2, 3}, {4, 5, 6}};
+    size_t (*sf)(size_t);
+    sf = idSize;
+    int (*zf)(V) = zero;
+    if (addOne(r[2]) != 4 || sumMat(m) != 7 || sf((size_t)3) != (size_t)3 || zf() != 0) { return 1; }
+    return 0;
+}
+"""
+    selfhost, reference = compile_snippet_pair(semantic_btrcc, tmp_path, source, "issue260_byte_parity")
+    assert selfhost[1].read_text() == reference[1].read_text()
+    strict_c11_matrix(selfhost, tmp_path)
+    strict_c11_matrix(reference, tmp_path)
+
+
+def test_issue260_fn_ptr_local_shadowing_unimported_stdlib_symbol(tmp_path: Path, semantic_btrcc: Path) -> None:
+    """Issue #260 item 4: bare-type fn-ptr local matching an unimported stdlib symbol passes strict import visibility."""
+    source = """
+typedef int Count;
+Count inc(Count x) { return x + 1; }
+int main() {
+    Count (*open)(Count);
+    open = inc;
+    return open(4) == 5 ? 0 : 1;
+}
+"""
+    selfhost, reference = _compile_stdlib_pair(semantic_btrcc, tmp_path, source, "issue260_fnptr_stdlib_vis")
+    strict_c11_matrix(selfhost, tmp_path)
+    strict_c11_matrix(reference, tmp_path)
+
+
+def test_issue260_enum_evidence_fam_types_and_sizeof_unused_var(tmp_path: Path, semantic_btrcc: Path) -> None:
+    """Issue #260 item 5: quoted-include enum evidence, char16_t/pthread_t FAMs, and sizeof(r.get(p)) unused-var hygiene."""
+    header = tmp_path / "issue260_ext.h"
+    header.write_text(
+        "#include <stdint.h>\ntypedef uint_least16_t char16_t;\nenum ExternalMode { EXT_OFF = 0, EXT_ON = 7 };\n"
+    )
+    source = f"""
+#include <pthread.h>
+#include "{header.as_posix()}"
+
+struct U16Buf {{
+    int count;
+    char16_t units[];
+}};
+
+struct ThreadBuf {{
+    int count;
+    pthread_t workers[];
+}};
+
+struct MixedEntry {{
+    char16_t ch;
+    pthread_t tid;
+}};
+
+struct MixedBuf {{
+    int count;
+    struct MixedEntry items[];
+}};
+
+struct Packet {{
+    int count;
+    int data[];
+}};
+
+class Reader {{
+    public int get(struct Packet* p) {{
+        return p->count;
+    }}
+}}
+
+int main() {{
+    enum ExternalMode mode = EXT_ON;
+    if ((int)mode != 7) {{ return 1; }}
+
+    struct U16Buf* u = (struct U16Buf*)calloc((size_t)1, sizeof(struct U16Buf) + (size_t)2 * sizeof(char16_t));
+    if (u == null) {{ return 2; }}
+    u->count = 2;
+    u->units[0] = (char16_t)65;
+    u->units[1] = (char16_t)66;
+    bool okU16 = u->units[0] == (char16_t)65 && u->units[1] == (char16_t)66;
+    free(u);
+    if (!okU16) {{ return 3; }}
+
+    struct ThreadBuf* tb = (struct ThreadBuf*)calloc((size_t)1, sizeof(struct ThreadBuf) + sizeof(pthread_t));
+    if (tb == null) {{ return 4; }}
+    tb->count = 1;
+    tb->workers[0] = pthread_self();
+    bool okThread = pthread_equal(tb->workers[0], pthread_self()) != 0;
+    free(tb);
+    if (!okThread) {{ return 5; }}
+
+    struct MixedBuf* mb = (struct MixedBuf*)calloc((size_t)1, sizeof(struct MixedBuf) + sizeof(struct MixedEntry));
+    if (mb == null) {{ return 6; }}
+    mb->items[0].ch = (char16_t)90;
+    mb->items[0].tid = pthread_self();
+    bool okMixed = mb->items[0].ch == (char16_t)90 && pthread_equal(mb->items[0].tid, pthread_self()) != 0;
+    free(mb);
+    if (!okMixed) {{ return 7; }}
+
+    Reader r = new Reader();
+    struct Packet* p = null;
+    int unusedLocal = 123;
+    size_t szCall = sizeof(r.get(p));
+    static const size_t szConst = sizeof(unusedLocal + 1);
+    if (szCall != sizeof(int) || szConst != sizeof(int)) {{ return 8; }}
+    return 0;
+}}
+"""
+    selfhost, reference = compile_snippet_pair(semantic_btrcc, tmp_path, source, "issue260_enum_fam_sizeof")
+    assert selfhost[1].read_text() == reference[1].read_text()
+    strict_c11_matrix(selfhost, tmp_path)
+    strict_c11_matrix(reference, tmp_path)

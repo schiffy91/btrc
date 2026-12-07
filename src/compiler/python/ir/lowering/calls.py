@@ -910,7 +910,7 @@ class CallableSignatureLowerer:
     def lower_source_param(self, parameter, *, resolved_type=None) -> IRParam:
         return self.lower_named_source_type_param(
             parameter.type,
-            self._types.render(parameter.type),
+            self._types.render_parameter(parameter.type),
             parameter.name,
             resolved_type=resolved_type,
         )

@@ -18,10 +18,12 @@ enum class Shape {
 
 int main() {
 	Point pt = new Point(3, 4);
-	Shape s = Shape.At(pt);
-	Expect.isTrue(s.tag == Shape.At);
-	Expect.isTrue(s.data.At.p.x == 3);
-	Expect.isTrue(s.data.At.p.y == 4);
+	{
+		Shape s = Shape.At(pt);
+		Expect.isTrue(s.tag == Shape.At);
+		Expect.isTrue(s.data.At.p.x == 3);
+		Expect.isTrue(s.data.At.p.y == 4);
+	}
 	delete pt;
 	print("PASS: test_rich_enum_nested_payload");
 	return 0;

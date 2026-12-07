@@ -364,10 +364,18 @@ class StatementLowerer:
         initializer_after: tuple[IRStmt, ...] = ()
         if plan.initializer is not None:
             source_type = plan.source.type
-            if source_type is not None and source_type.is_array:
+            canonical_source = self._types.canonical_type(source_type) if source_type is not None else None
+            is_fixed_array_alias = bool(
+                source_type is not None
+                and not source_type.is_array
+                and canonical_source is not None
+                and canonical_source.is_array
+                and canonical_source.array_size is not None
+            )
+            if source_type is not None and (source_type.is_array or is_fixed_array_alias):
                 prepared_initializer = self._expressions.prepare_static_initializer(
                     plan.initializer,
-                    source_type,
+                    canonical_source if is_fixed_array_alias else source_type,
                     provenance,
                 )
                 initializer_before = prepared_initializer.before

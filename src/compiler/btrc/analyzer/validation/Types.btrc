@@ -321,7 +321,7 @@ class TypeValidator implements IGpuArgumentRules {
 
 	public Node? arrayValueType(Node? typeExpr) {
 		Node? canonical = self.resolveAliases(typeExpr);
-		if (typeExpr == null || canonical == null || typeExpr.isArray || !canonical.isArray) {
+		if (typeExpr == null || canonical == null || typeExpr.isArray || !canonical.isArray || canonical.arraySize != null) {
 			return typeExpr;
 		}
 		return TypeShape.withOuterPointer(TypeShape.withoutOuterArray(canonical));
@@ -943,7 +943,9 @@ class TypeValidator implements IGpuArgumentRules {
 	}
 
 	public void validateArrayReturn(Node callable, string label) {
-		if (callable.returnType != null && callable.returnType.isArray && callable.gpu == null) {
+		if (callable.returnType == null || callable.gpu != null) { return; }
+		Node? canonical = self.resolveAliases(callable.returnType);
+		if (callable.returnType.isArray || (canonical != null && canonical.isArray && canonical.arraySize != null)) {
 			TypeValidator.fail(label + " cannot return an array outside @gpu", callable);
 		}
 	}
@@ -1344,13 +1346,20 @@ class TypeValidator implements IGpuArgumentRules {
 		}
 	}
 
-	/* Report tagKeywordMismatch for a written type and its generic
-	 * arguments, at the type that spells the tag. */
+	/* Report tagKeywordMismatch or unknown enum tag without C source
+	 * evidence for a written type and its generic arguments, at the type
+	 * that spells the tag. */
 	public void validateTagKeyword(Node? typeExpr, Node site) {
 		if (typeExpr == null) { return; }
 		Node at = typeExpr.line > 0 ? typeExpr : site;
 		string message = self.tagKeywordMismatch(typeExpr.base);
 		if (message != "") { TypeValidator.fail(message, at); }
+		if (typeExpr.base.startsWith("enum ") && at.line > 0) {
+			string tagName = typeExpr.base.substring(5, typeExpr.base.length - 5);
+			if (tagName != "" && !tagName.contains(" ") && !self.state.analyzed.isEnum(tagName) && !self.state.analyzed.typedefTable.has(typeExpr.base) && !self.state.analyzed.unmodeledIncludeLines.has(at.line)) {
+				TypeValidator.fail("Unknown enum '" + tagName + "'; declare it, or import the C source that declares it", at);
+			}
+		}
 		for argument in typeExpr.genericArgs() { self.validateTagKeyword(argument, at); }
 	}
 
@@ -1369,8 +1378,12 @@ class TypeValidator implements IGpuArgumentRules {
 		Vector<string> plain = [];
 		Node? resolved = self.resolveAliases(typeExpr);
 		if (resolved == null) { return plain; }
-		Node canonical = resolved;
-		if (canonical.isArray && !canonical.isNullable && canonical.arraySize != null) { canonical = TypeShape.withoutOuterArray(canonical); }
+		Node? current = resolved;
+		while (current != null && current.isArray && !current.isNullable && current.arraySize != null) {
+			current = self.resolveAliases(TypeShape.withoutOuterArray(current));
+		}
+		if (current == null) { return plain; }
+		Node canonical = current;
 		Vector<string> managed = ["managed", self.formatWrittenType(typeExpr)];
 		if (canonical.base == "__realtime_fn_ptr") {
 			Vector<string> realtime = ["realtime"];
@@ -1450,6 +1463,9 @@ class TypeValidator implements IGpuArgumentRules {
 		if (typeExpr == null || canonical == null || canonical.pointerDepth > 0) { return ""; }
 		// A type parameter named like a struct never resolves to that struct.
 		if (self.state.typeParams.has(typeExpr.base)) { return ""; }
+		if (canonical.isArray && canonical.arraySize != null) {
+			return self.flexibleArrayStruct(TypeShape.withoutOuterArray(canonical));
+		}
 		string name = SemanticTypeSystem.resolvedStructName(canonical, self.state.analyzed);
 		if (name == "" || SemanticTypeSystem.flexibleArrayField(self.state.analyzed.structTable.get(name)) == null) { return ""; }
 		return name;
@@ -1474,26 +1490,50 @@ class TypeValidator implements IGpuArgumentRules {
 		}
 	}
 
-	/* A complete plain C flexible-array element: realtime POD, a function
-	 * pointer or a fixed array of these. Managed elements are refused for
-	 * now; relaxing to the shallow-aggregate rule later stays compatible. */
+	/* A complete plain C flexible-array element: realtime POD, hosted or
+	 * foreign C value, a function pointer or a fixed array of these. Managed
+	 * elements are refused for now; relaxing to the shallow-aggregate rule
+	 * later stays compatible. */
 	public bool flexibleArrayElement(Node? typeExpr) {
+		Map<string, bool> visiting = {};
+		return self.flexibleArrayElementWith(typeExpr, visiting);
+	}
+
+	private bool hostedOrForeignCValue(Node element) {
+		if (element.isArray || element.isNullable || element.pointerDepth != 0 || element.genericArgs().length > 0) { return false; }
+		string base = element.base;
+		if (base == "string" || self.state.analyzed.isClass(base) || self.state.analyzed.isGenericClass(base) || self.state.analyzed.isInterface(base) || self.state.analyzed.isRichEnum(base) || (self.runtimeTypeBase(base) && base != "MemoryOrder")) {
+			return false;
+		}
+		return self.hostedAbi.typeName(base) || self.hostedAbi.typedefName(base) || base.endsWith("_t") || self.explicitCTag(base);
+	}
+
+	private bool flexibleArrayElementWith(Node? typeExpr, Map<string, bool> visiting) {
 		Node? element = self.resolveAliases(typeExpr);
 		if (element == null) { return true; }
 		if (element.isArray && element.arraySize != null && !element.isNullable) {
-			return self.flexibleArrayElement(TypeShape.withoutOuterArray(element));
+			return self.flexibleArrayElementWith(TypeShape.withoutOuterArray(element), visiting);
 		}
 		if (element.base == "__fn_ptr" && element.pointerDepth == 0 && !element.isNullable) { return true; }
 		if (element.isNullable && element.pointerDepth > 0) {
 			// A nullable raw or function pointer is a plain C pointer.
 			return element.base != "string" && !self.state.analyzed.isClass(element.base) && !self.state.analyzed.isGenericClass(element.base) && !self.state.analyzed.isInterface(element.base);
 		}
-		if (element.pointerDepth == 0) {
+		if (element.pointerDepth == 0 && !element.isArray && !element.isNullable) {
 			string name = SemanticTypeSystem.resolvedStructName(element, self.state.analyzed);
-			// The by-value checks report incomplete and flexible-array elements.
-			if (name != "" && (self.state.analyzed.structTable.get(name).isForward || self.flexibleArrayStruct(element) != "")) { return true; }
+			if (name != "") {
+				Node declaration = self.state.analyzed.structTable.get(name);
+				// The by-value checks report incomplete and flexible-array elements.
+				if (declaration.isForward || self.flexibleArrayStruct(element) != "" || visiting.has(name)) { return true; }
+				Map<string, bool> nested = self.cloneFlags(visiting);
+				nested.put(name, true);
+				for field in SemanticTypeSystem.recordFields(declaration) {
+					if (!self.flexibleArrayElementWith(field.type, nested)) { return false; }
+				}
+				return true;
+			}
 		}
-		return self.realtimePod(element);
+		return self.realtimePod(element) || self.hostedOrForeignCValue(element);
 	}
 
 	public bool runtimeTypeBase(string base) { return base == "Array" || base == "List" || base == "Map" || base == "Atomic" || base == "MemoryOrder" || base == "Mutex" || base == "Set" || base == "Span" || base == "Thread" || base == "Tuple" || base == "Vector" || base == "__fn_ptr" || base == "__realtime_fn_ptr"; }

@@ -190,10 +190,10 @@ with the same diagnostic in both compilers:
 | `int f(int = 3);` | `An unnamed parameter cannot have a default value` |
 | a prototype and definition whose arity, types or `keep` differ | `Conflicting declarations for function 'f'` |
 
-Still open: a prototype whose parameter names differ from its definition's
-(`int f(int a);` then `int f(int b) {}`) is refused as conflicting, though C
-accepts it; `typedef void V; int f(V);` is refused although C reads it as
-`(void)`; and a diagnostic about an unnamed parameter names it `''`.
+A prototype and definition whose parameter names differ (`int f(int a);`
+then `int f(int b) {}`) are accepted, `typedef void V; int f(V);` resolves
+as `(void)`, and diagnostics about unnamed parameters name them by 1-based
+position.
 
 ## Several declarators (C row 3)
 
@@ -218,8 +218,9 @@ in both compilers:
 | `int a, a;` | the ordinary duplicate-name diagnostic for locals, globals, fields and typedefs |
 | `int a[], b;` | `Variable 'a' requires an array bound or initializer` |
 
-A typedef declarator takes no array suffix yet (`typedef int Row[3];` waits
-for PLAN.md Stage 18), and a property declares one name.
+Typedef declarators support fixed-size array suffixes (`typedef int Row[3];`,
+`typedef Row Mat[2];`, and `typedef struct S { ... } Arr[2];`), while a
+property declares one name.
 
 ## The comma operator in `for` headers (C row 19)
 
@@ -253,11 +254,7 @@ the same diagnostic in both compilers:
 | `typedef int F(int);` | `A function type typedef is not supported: write 'typedef R (*Name)(...);' for the pointer` |
 | `void (*log)(const char*, ...)` | `A variadic function-pointer type is not supported until variadic definitions (C row 14)` |
 
-Still open: a statement `T (*name)(list);` whose head is a bare type name and
-whose list an expression could also spell (`size_t (*f)(size_t);`, or
-`Count (*f)(Count);` after `typedef int Count;`) parses as an expression,
-because the parser's rule never consults type names; add an initializer or
-write `CFunction<...>`. An abstract declarator is not a generic argument
+Still open: an abstract declarator is not a generic argument
 (`Vector<int (*)(int)>`); write `Vector<CFunction<int, int>>`.
 
 ## Unions (C row 9)
@@ -358,8 +355,8 @@ nested tagged definitions and anonymous members in classes are refused.
 `c_compat/AnonymousMembers.btrc` exercises initialization and member access;
 `c_compat/AnonymousMemberLayout.btrc` compares layout with a C mirror.
 
-Typedef array declarators still wait for Stage 18. Unknown enum tags still
-need the enum-tag lane's source evidence validation.
+Unknown enum tags (`enum Missing`) are refused unless the file provides C
+source evidence (a quoted `#include "..."` or a `.c` import).
 
 ## Variable-length arrays (C row 23)
 
@@ -463,11 +460,6 @@ file that declares it, and a type parameter never hides that spelling, so
 
 Known gaps around FAMs, recorded rather than fixed here:
 
-- `char16_t` and `pthread_t` elements are refused in both compilers with the
-  misleading wording `cannot hold managed type`; neither is managed.
-- `p->data.len` on an array member (fixed or flexible) emits invalid C in
-  both compilers; `sizeof(r.get(p))` drops the variable use and trips
-  `-Werror=unused-variable`.
 - Inside a generic class body, btrcc cannot infer a generic method's type
   arguments from a template-typed argument (`r.get(self.ptr)` with
   `T get<T>(T* value)` reports `Cannot infer generic arguments for method

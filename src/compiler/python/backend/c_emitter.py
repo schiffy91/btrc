@@ -1351,7 +1351,10 @@ class CEmitter:
             str(typedef.target_type),
             typedef.is_volatile,
         )
-        self._line(f"typedef {target_type} {typedef.name};")
+        if typedef.array_size is not None:
+            self._line(f"typedef {target_type} {typedef.name}[{self._expr(typedef.array_size)}];")
+        else:
+            self._line(f"typedef {target_type} {typedef.name};")
         self._line("")
 
     def _emit_tagged_union(self, tagged: IRTaggedUnionDef):

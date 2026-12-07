@@ -101,6 +101,7 @@ class GeneratedSymbolRegistry:
             for declaration in self.session.declarations(program)
             if isinstance(declaration, PreprocessorDirective) and self.unmodeled_include(declaration.text)
         }
+        self.session.unmodeled_include_files = self._compatibility_files
 
     def report_unresolved_value(self, expression) -> bool:
         """Report an unresolved name in `expression` now, before an inference

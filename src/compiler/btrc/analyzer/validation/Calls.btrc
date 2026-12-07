@@ -862,7 +862,7 @@ class CallValidator {
 			if (substitutions.length > 0) {
 				expected = SemanticTypeSystem.resolveGenericType(expected, substitutions, self.state.analyzed);
 			}
-			string argumentLabel = (positionalNames ? ("Argument " + parameter.name) : ("Argument '" + parameter.name + "'")) + " to '" + label + "()'";
+			string argumentLabel = (positionalNames ? ("Argument " + parameter.name) : (parameter.name.isEmpty() ? ("Argument " + Strings.fromInt(parameterIndex + 1)) : ("Argument '" + parameter.name + "'"))) + " to '" + label + "()'";
 			Node argument = call.args().get(argumentIndex);
 			Node? aggregate = self.types.resolveAliases(expected);
 			bool acceptedAggregate = false;
@@ -910,7 +910,8 @@ class CallValidator {
 		while (parameterIndex < params.length) {
 			Node parameter = params.get(parameterIndex);
 			if (!supplied.has(Strings.fromInt(parameterIndex)) && parameter.default_ == null) {
-				TypeValidator.fail("'" + label + "()' missing required argument '" + parameter.name + "'", call);
+				string missingLabel = parameter.name.isEmpty() ? Strings.fromInt(parameterIndex + 1) : ("'" + parameter.name + "'");
+				TypeValidator.fail("'" + label + "()' missing required argument " + missingLabel, call);
 			}
 			parameterIndex = parameterIndex + 1;
 		}

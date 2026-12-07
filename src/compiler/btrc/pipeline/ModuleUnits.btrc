@@ -463,6 +463,7 @@ class ModuleUnitDeclarations {
 			IRTypedefDef alias = shared.typedefDefs.get(index);
 			Map<string, bool> refs = {};
 			ModuleUnitDeclarations.collectText(alias.targetType, refs);
+			ModuleUnitDeclarations.collectNode(alias.arraySize, refs);
 			self.add(3, index, alias.name, refs, null);
 			index++;
 		}
@@ -716,7 +717,10 @@ class ModuleUnitDeclarations {
 			ModuleUnitDeclarations.collectText(item.returnType, roots);
 			for parameter in item.paramTypes { ModuleUnitDeclarations.collectText(parameter, roots); }
 		}
-		for item in unit.typedefDefs { ModuleUnitDeclarations.collectText(item.targetType, roots); }
+		for item in unit.typedefDefs {
+			ModuleUnitDeclarations.collectText(item.targetType, roots);
+			ModuleUnitDeclarations.collectNode(item.arraySize, roots);
+		}
 		for item in unit.taggedUnionDefs {
 			ModuleUnitDeclarations.collectText(item.tagType, roots);
 			for variant in item.variants { for field in variant.fields { ModuleUnitDeclarations.collectField(field, roots); } }

@@ -1055,6 +1055,8 @@ _STANDARD_INTEGER_TYPEDEFS = frozenset(
         "ptrdiff_t",
         "size_t",
         "wchar_t",
+        "char16_t",
+        "char32_t",
         "wint_t",
         "sig_atomic_t",
         "ssize_t",
@@ -1985,8 +1987,8 @@ class TypeSystem:
         return f"'{base}' does not name {article(keyword)}: '{name}' is {article(kind)}"
 
     def validate_tag_keyword(self, type_expr, line=0, col=0) -> bool:
-        """Report ``tag_keyword_mismatch`` for a written type and its generic
-        arguments, at the type that spells the tag."""
+        """Report ``tag_keyword_mismatch`` or unknown enum tag without C source
+        evidence for a written type and its generic arguments."""
         if type_expr is None:
             return True
         message = self.tag_keyword_mismatch(type_expr.base)
@@ -1996,6 +1998,24 @@ class TypeSystem:
                 self._reported_tags.add(site)
                 self.session.error(*site)
             return False
+        if type_expr.base.startswith("enum ") and not isinstance(self.session.current_source_file, NativeHeaderSource):
+            tag_name = type_expr.base[5:]
+            if (
+                tag_name
+                and " " not in tag_name
+                and tag_name not in self.index.enum_table
+                and type_expr.base not in self.index.typedef_table
+                and self.session.current_source_file not in self.session.unmodeled_include_files
+            ):
+                site = (
+                    f"Unknown enum '{tag_name}'; declare it, or import the C source that declares it",
+                    type_expr.line or line,
+                    type_expr.col or col,
+                )
+                if site not in self._reported_tags:
+                    self._reported_tags.add(site)
+                    self.session.error(*site)
+                return False
         return all(
             self.validate_tag_keyword(argument, type_expr.line or line, type_expr.col or col)
             for argument in type_expr.generic_args or []
@@ -2401,7 +2421,7 @@ class TypeSystem:
         self._validate_generic_arity(type_expr, type_expr.base in set(active_type_params))
         if type_expr.is_array and type_expr.base in self.index.typedef_table:
             alias_target = self.canonical_type(self.index.typedef_table[type_expr.base])
-            if alias_target is not None and alias_target.is_array:
+            if alias_target is not None and alias_target.is_array and alias_target.array_size is None:
                 self.report_type_shape_error(
                     "Nested array composition through typedef is not supported", type_expr, type_line, type_col
                 )
@@ -2914,8 +2934,15 @@ class TypeSystem:
         canonical = self.canonical_type(type_expr)
         if canonical is None:
             return None
-        if canonical.is_array and not canonical.is_nullable and canonical.array_size is not None:
-            canonical = self.strip_outer_storage(canonical, array=True)
+        while (
+            canonical is not None
+            and canonical.is_array
+            and not canonical.is_nullable
+            and canonical.array_size is not None
+        ):
+            canonical = self.canonical_type(self.strip_outer_storage(canonical, array=True))
+        if canonical is None:
+            return None
         managed = ("managed", self.format_written_type(type_expr))
         if canonical.base == "__realtime_fn_ptr":
             return ("realtime",)
@@ -3471,6 +3498,33 @@ class TypeSystem:
             result += "[]"
         return result
 
+    def is_hosted_or_foreign_c_value(self, element) -> bool:
+        """Whether a non-array, non-nullable, non-pointer type is an unmanaged
+        hosted-ABI type, C `_t` typedef, or foreign C tag."""
+        if (
+            element is None
+            or element.is_array
+            or element.is_nullable
+            or element.pointer_depth != 0
+            or element.generic_args
+        ):
+            return False
+        base = element.base
+        if (
+            base == "string"
+            or base in self.index.class_table
+            or base in self.index.interface_table
+            or base in self.index.rich_enum_table
+            or (base in _RUNTIME_TYPE_BASES and base != "MemoryOrder")
+        ):
+            return False
+        return (
+            base in HOSTED_ABI.types
+            or base in HOSTED_ABI.typedefs
+            or base.endswith("_t")
+            or base.startswith(("struct ", "union ", "enum "))
+        )
+
     def is_opaque_c_scalar(self, type_expr) -> bool:
         """Whether a type is an unresolved C/POSIX scalar typedef.
 
@@ -3652,7 +3706,13 @@ class TypeSystem:
 
     def array_value_type(self, type_expr):
         canonical = self.canonical_type(type_expr)
-        if type_expr is None or canonical is None or type_expr.is_array or (not canonical.is_array):
+        if (
+            type_expr is None
+            or canonical is None
+            or type_expr.is_array
+            or (not canonical.is_array)
+            or canonical.array_size is not None
+        ):
             return type_expr
         return self.add_outer_pointer(canonical, clear_array=True)
 
@@ -3759,6 +3819,28 @@ class TypeSystem:
         return self.canonical_declaration_type(type_expr, self.index.typedef_table, seen)
 
     @staticmethod
+    def _fixed_array_alias_base(type_expr: TypeExpr, typedefs, seen) -> TypeExpr | None:
+        """If ``type_expr``'s base chains through plain aliases to a fixed-size C
+        array typedef, return the canonical alias name (with any accumulated
+        qualifiers) so an outer ``*`` or ``[N]`` stops before expanding into the
+        array dimensions."""
+        current = TypeExpr(base=type_expr.base)
+        visited = set(seen)
+        while current.base in typedefs and current.base not in visited:
+            visited.add(current.base)
+            target = typedefs[current.base]
+            if target.is_array:
+                return current if target.array_size is not None else None
+            if target.pointer_depth > 0 or target.generic_args:
+                return None
+            current = replace(
+                target,
+                is_const=current.is_const or target.is_const,
+                is_volatile=current.is_volatile or target.is_volatile,
+            )
+        return None
+
+    @staticmethod
     def canonical_declaration_type(type_expr, typedefs, seen=None):
         """Resolve declaration aliases while preserving use-site modifiers."""
         if type_expr is None or type_expr.base not in typedefs:
@@ -3766,6 +3848,10 @@ class TypeSystem:
         seen = set() if seen is None else seen
         if type_expr.base in seen:
             return type_expr
+        if type_expr.pointer_depth > 0 or type_expr.is_array:
+            stopped = TypeSystem._fixed_array_alias_base(type_expr, typedefs, seen)
+            if stopped is not None:
+                return TypeSystem.compose_type_expr(type_expr, stopped, reference_shape=stopped)
         seen.add(type_expr.base)
         resolved = TypeSystem.canonical_declaration_type(typedefs[type_expr.base], typedefs, seen)
         return TypeSystem.compose_type_expr(type_expr, resolved, reference_shape=resolved)

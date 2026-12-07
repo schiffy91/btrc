@@ -467,7 +467,7 @@ class FunctionLowerer:
         if has_captures:
             cap_fields = []
             for cap in node.captures:
-                c_type = self._types.render(cap.type) if cap.type else "int"
+                c_type = self._types.render_parameter(cap.type) if cap.type else "int"
                 field_name = provenance.source_binding_c_name(cap.name)
                 cap_fields.append(
                     IRStructField(
@@ -501,7 +501,7 @@ class FunctionLowerer:
                 )
             )
             for cap in node.captures:
-                c_type = self._types.render(cap.type) if cap.type else "int"
+                c_type = self._types.render_parameter(cap.type) if cap.type else "int"
                 body_stmts.append(
                     IRVarDecl(
                         c_type=CType(text=c_type),

@@ -104,11 +104,17 @@ class AggregateValueLowerer {
 		}
 	}
 
+	private Node resolveAggregateType(Node typeExpr, OwnershipOperandEnvironment environment) {
+		Node concrete = self.operandPlanner.resolveType(typeExpr, environment);
+		Node? resolved = SemanticTypeSystem.resolveTypedefType(concrete, self.analyzed.typedefTable);
+		return resolved != null ? resolved : concrete;
+	}
+
 	public AggregateEvaluationPlan plan(Node expression, Node? expected, OwnershipOperandEnvironment environment) {
 		AggregateEvaluationPlan plan = AggregateEvaluationPlan();
 		/* Fixed arrays initialize storage from flattened leaves. Record and
 		 * tuple values instead stage their immediate typed children. */
-		bool flatten = expected != null && self.operandPlanner.resolveType(expected, environment).isArray;
+		bool flatten = expected != null && self.resolveAggregateType(expected, environment).isArray;
 		self.collectOperands(expression, expected, environment, plan.operands, flatten);
 		Vector<Node> expressions = [];
 		int expressionIndex = 0;
@@ -149,7 +155,7 @@ class AggregateValueLowerer {
 		if (expected == null || expression.elements().length == 0) {
 			return;
 		}
-		Node resolved = self.operandPlanner.resolveType(expected, environment);
+		Node resolved = self.resolveAggregateType(expected, environment);
 		if (!self.analyzed.isGenericClass(resolved.base) || self.collectionClass(resolved.base)) {
 			return;
 		}
@@ -279,9 +285,7 @@ class AggregateValueLowerer {
 			}
 			return null;
 		}
-		Node concrete = self.operandPlanner.resolveType(aggregateType, environment);
-		Node? resolved = SemanticTypeSystem.resolveTypedefType(concrete, self.analyzed.typedefTable);
-		if (resolved != null) { concrete = resolved; }
+		Node concrete = self.resolveAggregateType(aggregateType, environment);
 		if (concrete.isArray) {
 			if (SemanticTypeSystem.hasDesignators(aggregate)) {
 				for slot in self.initializerSlots(concrete, aggregate) {
@@ -315,7 +319,7 @@ class AggregateValueLowerer {
 		Node? expected = aggregateType;
 		if (expected == null) { expected = self.operandPlanner.expressionType(aggregate, environment); }
 		if (expected != null) {
-			Node concrete = self.operandPlanner.resolveType(expected, environment);
+			Node concrete = self.resolveAggregateType(expected, environment);
 			if (concrete.isArray && SemanticTypeSystem.hasDesignators(aggregate)) {
 				for slot in self.initializerSlots(concrete, aggregate) { self.collectOperand(slot.element, slot.type, environment, operands, flatten); }
 				return;
@@ -344,7 +348,7 @@ class AggregateValueLowerer {
 		bool nested = (element.kind == NK_BRACE_INITIALIZER || element.kind == NK_TUPLE_LITERAL || element.kind == NK_LIST_LITERAL) && self.valueAggregate(elementType, environment);
 		/* Arrays have no assignable value temporary. Named records and tuples
 		 * keep their own value boundary unless an outer array needs leaves. */
-		bool array = elementType != null && self.operandPlanner.resolveType(elementType, environment).isArray;
+		bool array = elementType != null && self.resolveAggregateType(elementType, environment).isArray;
 		if (nested && (flatten || array)) {
 			self.collectOperands(element, elementType, environment, operands, true);
 		} else {
@@ -354,7 +358,7 @@ class AggregateValueLowerer {
 
 	private bool valueAggregate(Node? typeExpr, OwnershipOperandEnvironment environment) {
 		if (typeExpr == null) { return false; }
-		Node resolved = self.operandPlanner.resolveType(typeExpr, environment);
+		Node resolved = self.resolveAggregateType(typeExpr, environment);
 		/* Pointer depth describes an array's elements, not its outer storage. */
 		if (resolved.isArray) { return true; }
 		if (resolved.pointerDepth > 0) { return false; }

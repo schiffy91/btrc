@@ -246,7 +246,11 @@ class CTypeLowerer {
                  * named typedef boundary.  A typedef is both the source C
                  * spelling and the only representation of qualifiers applied
                  * to an intermediate pointer layer. */
-				self.lower(typeExpr.genericArgs().get(component));
+				if (component == 0) {
+					self.lower(typeExpr.genericArgs().get(component));
+				} else {
+					self.lowerParameterType(typeExpr.genericArgs().get(component));
+				}
 				component = component + 1;
 			}
 			self.functionPointerTypes.put(mangled, typeExpr);
@@ -358,7 +362,19 @@ class CTypeLowerer {
 
 	public IRParam lowerRenderedParameter(Node parameter, string rendered) { return self.lowerResolvedParameter(parameter, parameter.type, rendered); }
 
-	public IRParam lowerParameter(Node parameter) { return self.lowerRenderedParameter(parameter, self.lower(parameter.type)); }
+	/* Render a parameter type, decaying fixed-size array typedefs to pointers (C11 6.7.6.3p7). */
+	public string lowerParameterType(Node? typeExpr) {
+		if (typeExpr != null && !typeExpr.isArray) {
+			Node? canonical = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, self.analyzed.typedefTable);
+			if (canonical != null && canonical.isArray && canonical.arraySize != null) {
+				Node element = TypeShape.withoutOuterArray(canonical);
+				return self.lower(element) + "*";
+			}
+		}
+		return self.lower(typeExpr);
+	}
+
+	public IRParam lowerParameter(Node parameter) { return self.lowerRenderedParameter(parameter, self.lowerParameterType(parameter.type)); }
 
 	public IRParam copyParameter(IRParam parameter) {
 		IRParam result = IRParam(parameter.cType, parameter.name);
@@ -416,7 +432,7 @@ class CTypeLowerer {
 	/* An unreached stdlib typedef is skipped like any other unreached declaration:
 	 * its alias and the function-pointer typedef it may register would name types
 	 * nothing else emits. */
-	public void appendTypedefs(Node program, IRModule module, StdlibReachability? reachability) {
+	public Vector<Node> orderedTypedefs(Node program, StdlibReachability? reachability) {
 		Map<string, Node> declarations = {};
 		Vector<string> sourceOrder = [];
 		int index = 0;
@@ -435,14 +451,7 @@ class CTypeLowerer {
 			self.visitTypedef(sourceOrder.get(index), declarations, states, ordered);
 			index = index + 1;
 		}
-		index = 0;
-		while (index < ordered.length) {
-			Node declaration = ordered.get(index);
-			IRTypedefDef definition = IRTypedefDef(self.lower(declaration.original), declaration.alias);
-			definition.isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(declaration.original, self.analyzed);
-			module.typedefDefs.push(definition);
-			index = index + 1;
-		}
+		return ordered;
 	}
 
 	public void appendFunctionPointerTypedefs(IRModule module) {
@@ -457,7 +466,7 @@ class CTypeLowerer {
 			IRFunctionPointerTypedef declaration = IRFunctionPointerTypedef(name, returnType);
 			int parameter = 1;
 			while (parameter < typeExpr.genericArgs().length) {
-				declaration.paramTypes.push(self.lower(typeExpr.genericArgs().get(parameter)));
+				declaration.paramTypes.push(self.lowerParameterType(typeExpr.genericArgs().get(parameter)));
 				parameter = parameter + 1;
 			}
 			module.functionPointerTypedefs.push(declaration);

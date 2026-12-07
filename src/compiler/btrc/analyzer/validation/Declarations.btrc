@@ -205,7 +205,9 @@ class DeclarationValidator {
 	}
 
 	public void validateArrayReturn(Node callable, string label) {
-		if (callable.returnType != null && callable.returnType.isArray && callable.gpu == null) {
+		if (callable.returnType == null || callable.gpu != null) { return; }
+		Node? canonical = self.types.resolveAliases(callable.returnType);
+		if (callable.returnType.isArray || (canonical != null && canonical.isArray && canonical.arraySize != null)) {
 			TypeValidator.fail(label + " cannot return an array outside @gpu", callable);
 		}
 	}
@@ -690,14 +692,73 @@ class DeclarationValidator {
 		}
 	}
 
+	/* Reject invalid typedef-void parameters and deferred unnamed non-prototype parameters. */
+	public void validateVoidAndUnnamedParameters(Node program) {
+		Map<string, bool> emptyParams = {};
+		for declaration in program.declarations() {
+			self.validateVoidParamNode(declaration, emptyParams);
+		}
+	}
+
+	private void validateCallableVoidAndUnnamed(Node callable, bool allowUnnamed, Map<string, bool> activeTypeParams) {
+		for param in callable.params() {
+			int kind = DeclarationRegistry.classifyVoidTypedef(param.type, self.state.analyzed.typedefTable, activeTypeParams);
+			if (kind != 0) {
+				TypeValidator.fail("A 'void' parameter must be the only one, unnamed and unqualified: write '(void)'", param);
+			} else if (param.name.isEmpty() && !allowUnnamed) {
+				TypeValidator.fail("Parameter name required: only a function prototype without a body may omit it", param);
+			}
+		}
+	}
+
+	private void validateVoidParamNode(Node? node, Map<string, bool> activeTypeParams) {
+		if (node == null) { return; }
+		if (node.kind == NK_TYPE_EXPR) {
+			if ((node.base == "__fn_ptr" || node.base == "__realtime_fn_ptr") && node.genericArgs().length > 1) {
+				int argIndex = 1;
+				while (argIndex < node.genericArgs().length) {
+					Node arg = node.genericArgs().get(argIndex);
+					if (DeclarationRegistry.classifyVoidTypedef(arg, self.state.analyzed.typedefTable, activeTypeParams) != 0) {
+						TypeValidator.fail("A 'void' parameter must be the only one, unnamed and unqualified: write '(void)'", arg.line > 0 ? arg : node);
+					}
+					argIndex = argIndex + 1;
+				}
+			}
+			for arg in node.genericArgs() { self.validateVoidParamNode(arg, activeTypeParams); }
+			return;
+		}
+		Map<string, bool> nextParams = activeTypeParams;
+		if ((node.kind == NK_CLASS_DECL || node.kind == NK_INTERFACE_DECL || node.kind == NK_FUNCTION_DECL || node.kind == NK_METHOD_DECL) && node.genericParams().length > 0) {
+			nextParams = {};
+			for existing in activeTypeParams.keys() { nextParams.put(existing, true); }
+			for gp in node.genericParams() { nextParams.put(gp, true); }
+		}
+		if (node.kind == NK_FUNCTION_DECL) {
+			self.validateCallableVoidAndUnnamed(node, node.bodyNode == null, nextParams);
+		} else if (node.kind == NK_METHOD_DECL || node.kind == NK_LAMBDA_EXPR) {
+			self.validateCallableVoidAndUnnamed(node, false, nextParams);
+		} else if (node.kind == NK_INTERFACE_DECL) {
+			for method in node.methods() { self.validateCallableVoidAndUnnamed(method, false, nextParams); }
+		} else if (node.kind == NK_RICH_ENUM_DECL) {
+			for variant in node.variants() { self.validateCallableVoidAndUnnamed(variant, false, nextParams); }
+		}
+		Vector<Node> children = [];
+		AstStructure.children(node, children);
+		for child in children { self.validateVoidParamNode(child, nextParams); }
+	}
+
 	/* A callable passes and returns by value, whether it has a body or is
 	 * a prototype. */
 	private void validateFlexibleArraySignature(Node callable, string owner) {
 		if (!callable.isConstructor) {
 			self.types.validateFlexibleArrayValue(callable.returnType, "Return type of '" + owner + "'", callable);
 		}
-		for parameter in callable.params() {
-			self.types.validateFlexibleArrayValue(parameter.type, "Parameter '" + owner + "." + parameter.name + "'", parameter);
+		int paramIndex = 0;
+		while (paramIndex < callable.params().length) {
+			Node parameter = callable.params().get(paramIndex);
+			string subject = parameter.name.isEmpty() ? ("Parameter " + Strings.fromInt(paramIndex + 1) + " of '" + owner + "'") : ("Parameter '" + owner + "." + parameter.name + "'");
+			self.types.validateFlexibleArrayValue(parameter.type, subject, parameter);
+			paramIndex = paramIndex + 1;
 		}
 	}
 
@@ -821,13 +882,14 @@ class DeclarationValidator {
 				}
 				self.expressions.checkInferredLiterals(literals);
 			} else if (sawDefault) {
-				TypeValidator.fail("Non-default parameter '" + parameter.name + "' follows default parameter", parameter);
+				string label = parameter.name.isEmpty() ? Strings.fromInt(index + 1) : ("'" + parameter.name + "'");
+				TypeValidator.fail("Non-default parameter " + label + " follows default parameter", parameter);
 			}
 			Node? bindingType = self.storage.parameterBindingType(parameter.type);
-			if (bindingType != null) {
+			if (bindingType != null && !parameter.name.isEmpty()) {
 				vars.put(parameter.name, bindingType);
 			}
-			self.controlFlow.flow.bind(parameter.name);
+			if (!parameter.name.isEmpty()) { self.controlFlow.flow.bind(parameter.name); }
 			index = index + 1;
 		}
 	}
@@ -894,9 +956,10 @@ class DeclarationValidator {
 		int typeIndex = 0;
 		while (typeIndex < callable.params().length) {
 			Node parameter = callable.params().get(typeIndex);
-			if (!self.state.analyzed.isNativeDeclaration(callable)) { self.names.validateGeneratedLexicalBindingName(parameter.name, "Parameter", parameter); }
+			if (!self.state.analyzed.isNativeDeclaration(callable) && !parameter.name.isEmpty()) { self.names.validateGeneratedLexicalBindingName(parameter.name, "Parameter", parameter); }
 			string parameterOwner = classDeclaration == null ? callable.name : classDeclaration.name + "." + callable.name;
-			self.types.validateDeclaredType(parameter.type, "Parameter '" + parameterOwner + "." + parameter.name + "'", "parameter", parameter);
+			string parameterSubject = parameter.name.isEmpty() ? ("Parameter " + Strings.fromInt(typeIndex + 1) + " of '" + parameterOwner + "'") : ("Parameter '" + parameterOwner + "." + parameter.name + "'");
+			self.types.validateDeclaredType(parameter.type, parameterSubject, "parameter", parameter);
 			self.types.rejectRuntimeInterfaceType(parameter.type, parameter);
 			typeIndex = typeIndex + 1;
 		}

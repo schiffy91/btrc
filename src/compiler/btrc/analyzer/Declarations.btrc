@@ -105,8 +105,477 @@ class DeclarationRegistry {
 				self.analyzed.typedefTable.put(declaration.alias, declaration.original);
 			}
 		}
+		self.disambiguateFunctionPointerStatements(program);
+		self.normalizeVoidParameters(program);
 		self.normalizeRecordTags(program);
 		self.indexAnalyzedMembers(self.analyzed);
+	}
+
+	private bool isKnownTypeForFnPtr(string name, Map<string, bool> activeTypeParams) {
+		if (name.isEmpty()) { return false; }
+		if (activeTypeParams.has(name)) { return true; }
+		if (self.analyzed.typedefTable.has(name) || self.analyzed.structTable.has(name) || self.analyzed.isEnum(name) || self.analyzed.isRichEnum(name) || self.analyzed.isClass(name) || self.analyzed.interfaceTable.has(name)) {
+			return true;
+		}
+		return self.hostedAbi.typeName(name) || self.hostedAbi.typedefName(name) || name.endsWith("_t");
+	}
+
+	class bool hasNamedCallArgs(Node call) {
+		for argName in call.argNames() {
+			if (!argName.isEmpty()) { return true; }
+		}
+		return false;
+	}
+
+	private Node? extractFnPtrRetIdent(Node expr) {
+		if (expr.kind == NK_CALL_EXPR) {
+			if (DeclarationRegistry.hasNamedCallArgs(expr) || expr.callee == null || expr.callee.kind != NK_CALL_EXPR) { return null; }
+			Node inner = expr.callee;
+			if (DeclarationRegistry.hasNamedCallArgs(inner) || inner.callee == null || inner.callee.kind != NK_IDENTIFIER || inner.args().length != 1) { return null; }
+			Node head = inner.args().get(0);
+			if (head.kind != NK_UNARY_EXPR || head.op != "*" || !head.prefix || head.operand == null) { return null; }
+			Node decl = head.operand;
+			if (decl.kind != NK_IDENTIFIER && !(decl.kind == NK_INDEX_EXPR && decl.obj != null && decl.obj.kind == NK_IDENTIFIER)) { return null; }
+			return inner.callee;
+		}
+		if (expr.kind == NK_BINARY_EXPR && expr.op == "*" && expr.left != null && expr.left.kind == NK_IDENTIFIER && expr.right != null) {
+			Node cur = expr.right;
+			while (cur.kind == NK_UNARY_EXPR && cur.op == "*" && cur.prefix && cur.operand != null) { cur = cur.operand; }
+			if (cur.kind != NK_CALL_EXPR || DeclarationRegistry.hasNamedCallArgs(cur)) { return null; }
+			if (cur.callee == null || cur.callee.kind != NK_UNARY_EXPR || cur.callee.op != "*" || !cur.callee.prefix || cur.callee.operand == null) { return null; }
+			Node decl = cur.callee.operand;
+			if (decl.kind != NK_IDENTIFIER && !(decl.kind == NK_INDEX_EXPR && decl.obj != null && decl.obj.kind == NK_IDENTIFIER)) { return null; }
+			return expr.left;
+		}
+		return null;
+	}
+
+	private int extractFnPtrRetDepth(Node expr) {
+		if (expr.kind == NK_CALL_EXPR) { return 0; }
+		int depth = 1;
+		Node? cur = expr.right;
+		while (cur != null && cur.kind == NK_UNARY_EXPR && cur.op == "*" && cur.prefix) {
+			depth = depth + 1;
+			cur = cur.operand;
+		}
+		return depth;
+	}
+
+	private Node? extractFnPtrCall(Node expr) {
+		if (expr.kind == NK_CALL_EXPR) { return expr; }
+		if (expr.kind == NK_BINARY_EXPR && expr.op == "*" && expr.right != null) {
+			Node cur = expr.right;
+			while (cur.kind == NK_UNARY_EXPR && cur.op == "*" && cur.prefix && cur.operand != null) { cur = cur.operand; }
+			if (cur.kind == NK_CALL_EXPR) { return cur; }
+		}
+		return null;
+	}
+
+	private Node? extractFnPtrDeclarator(Node expr) {
+		if (expr.kind == NK_CALL_EXPR && expr.callee != null && expr.callee.kind == NK_CALL_EXPR && expr.callee.args().length == 1) {
+			return expr.callee.args().get(0).operand;
+		}
+		Node? call = self.extractFnPtrCall(expr);
+		if (call != null && call.callee != null && call.callee.kind == NK_UNARY_EXPR) { return call.callee.operand; }
+		return null;
+	}
+
+	private Node? extractFnPtrParamType(Node arg) {
+		if (arg.kind == NK_IDENTIFIER) {
+			Node t = Node();
+			t.kind = NK_TYPE_EXPR;
+			t.base = arg.name;
+			t.line = arg.line;
+			t.col = arg.col;
+			return t;
+		}
+		if (arg.kind == NK_INDEX_EXPR && arg.obj != null && arg.obj.kind == NK_IDENTIFIER) {
+			Node t = Node();
+			t.kind = NK_TYPE_EXPR;
+			t.base = arg.obj.name;
+			t.pointerDepth = 1;
+			t.line = arg.line;
+			t.col = arg.col;
+			return t;
+		}
+		if (arg.kind == NK_BINARY_EXPR && arg.op == "*" && arg.left != null && arg.left.kind == NK_IDENTIFIER && arg.right != null) {
+			int depth = 1;
+			Node cur = arg.right;
+			while (cur.kind == NK_UNARY_EXPR && cur.op == "*" && cur.prefix && cur.operand != null) {
+				depth = depth + 1;
+				cur = cur.operand;
+			}
+			if (cur.kind == NK_IDENTIFIER) {
+				Node t = Node();
+				t.kind = NK_TYPE_EXPR;
+				t.base = arg.left.name;
+				t.pointerDepth = depth;
+				t.line = arg.line;
+				t.col = arg.col;
+				return t;
+			}
+			if (cur.kind == NK_INDEX_EXPR && cur.obj != null && cur.obj.kind == NK_IDENTIFIER) {
+				Node t = Node();
+				t.kind = NK_TYPE_EXPR;
+				t.base = arg.left.name;
+				t.pointerDepth = depth + 1;
+				t.line = arg.line;
+				t.col = arg.col;
+				return t;
+			}
+			return null;
+		}
+		Node? nestedRet = self.extractFnPtrRetIdent(arg);
+		Node? nestedCall = self.extractFnPtrCall(arg);
+		Node? nestedDecl = self.extractFnPtrDeclarator(arg);
+		if (nestedRet == null || nestedCall == null || nestedDecl == null) { return null; }
+		Node fnType = Node();
+		fnType.kind = NK_TYPE_EXPR;
+		fnType.base = "__fn_ptr";
+		fnType.pointerDepth = nestedDecl.kind == NK_INDEX_EXPR ? 1 : 0;
+		fnType.line = arg.line;
+		fnType.col = arg.col;
+		Node retType = Node();
+		retType.kind = NK_TYPE_EXPR;
+		retType.base = nestedRet.name;
+		retType.pointerDepth = self.extractFnPtrRetDepth(arg);
+		retType.line = nestedRet.line;
+		retType.col = nestedRet.col;
+		fnType.genericArgsMut().push(retType);
+		for child in nestedCall.args() {
+			Node? converted = self.extractFnPtrParamType(child);
+			if (converted == null) { return null; }
+			fnType.genericArgsMut().push(converted);
+		}
+		return fnType;
+	}
+
+	class bool boundInScopes(Vector<Map<string, bool>> scopes, string name) {
+		int index = scopes.length - 1;
+		while (index >= 0) {
+			if (scopes.get(index).has(name)) { return true; }
+			index = index - 1;
+		}
+		return false;
+	}
+
+	private Node? tryDisambiguateFnPtrExpr(Node? expr, int line, int col, Vector<Map<string, bool>> scopes, Map<string, bool> topLevelValues, Map<string, bool> activeTypeParams) {
+		if (expr == null) { return null; }
+		Node? retIdent = self.extractFnPtrRetIdent(expr);
+		Node? callNode = self.extractFnPtrCall(expr);
+		Node? declarator = self.extractFnPtrDeclarator(expr);
+		if (retIdent == null || callNode == null || declarator == null) { return null; }
+		if (DeclarationRegistry.boundInScopes(scopes, retIdent.name) || topLevelValues.has(retIdent.name)) { return null; }
+		if (!self.isKnownTypeForFnPtr(retIdent.name, activeTypeParams)) { return null; }
+		Node fnType = Node();
+		fnType.kind = NK_TYPE_EXPR;
+		fnType.base = "__fn_ptr";
+		fnType.line = line;
+		fnType.col = col;
+		Node retType = Node();
+		retType.kind = NK_TYPE_EXPR;
+		retType.base = retIdent.name;
+		retType.pointerDepth = self.extractFnPtrRetDepth(expr);
+		retType.line = retIdent.line;
+		retType.col = retIdent.col;
+		fnType.genericArgsMut().push(retType);
+		for arg in callNode.args() {
+			Node? converted = self.extractFnPtrParamType(arg);
+			if (converted == null) { return null; }
+			fnType.genericArgsMut().push(converted);
+		}
+		Node nameIdent = declarator.kind == NK_IDENTIFIER ? declarator : declarator.obj;
+		if (declarator.kind == NK_INDEX_EXPR) {
+			fnType.isArray = true;
+			fnType.arraySize = declarator.index;
+		}
+		Node decl = Node();
+		decl.kind = NK_VAR_DECL_STMT;
+		decl.type = fnType;
+		decl.name = nameIdent.name;
+		decl.nameLine = nameIdent.line;
+		decl.nameCol = nameIdent.col;
+		decl.line = line;
+		decl.col = col;
+		return decl;
+	}
+
+	/* Rewrite bare-type-name `T (*name)(list);` statements parsed as expressions. */
+	private void disambiguateFunctionPointerStatements(Node program) {
+		Map<string, bool> topLevelValues = {};
+		for declaration in program.declarations() {
+			if ((declaration.kind == NK_FUNCTION_DECL || declaration.kind == NK_VAR_DECL_STMT) && !declaration.name.isEmpty()) {
+				topLevelValues.put(declaration.name, true);
+			} else if (declaration.kind == NK_ENUM_DECL) {
+				for val in declaration.values() {
+					if (!val.name.isEmpty()) { topLevelValues.put(val.name, true); }
+				}
+			}
+		}
+		for declaration in program.declarations() {
+			if (declaration.kind == NK_FUNCTION_DECL && declaration.bodyNode != null) {
+				Map<string, bool> params = {};
+				for p in declaration.params() { if (!p.name.isEmpty()) { params.put(p.name, true); } }
+				for gp in declaration.genericValueParams { if (!gp.name.isEmpty()) { params.put(gp.name, true); } }
+				Map<string, bool> tparams = {};
+				for tp in declaration.genericParams() { tparams.put(tp, true); }
+				Vector<Map<string, bool>> scopes = [params];
+				self.disambiguateBlock(declaration.bodyNode, scopes, topLevelValues, tparams);
+			} else if (declaration.kind == NK_CLASS_DECL) {
+				Map<string, bool> classTparams = {};
+				for tp in declaration.genericParams() { classTparams.put(tp, true); }
+				Map<string, bool> classVparams = {};
+				for gp in declaration.genericValueParams { if (!gp.name.isEmpty()) { classVparams.put(gp.name, true); } }
+				for member in declaration.members() {
+					if (member.kind == NK_METHOD_DECL && member.bodyNode != null) {
+						Map<string, bool> params = {};
+						for k in classVparams.keys() { params.put(k, true); }
+						for p in member.params() { if (!p.name.isEmpty()) { params.put(p.name, true); } }
+						for gp in member.genericValueParams { if (!gp.name.isEmpty()) { params.put(gp.name, true); } }
+						if (member.access != "class") { params.put("self", true); }
+						Map<string, bool> tparams = {};
+						for k in classTparams.keys() { tparams.put(k, true); }
+						for tp in member.genericParams() { tparams.put(tp, true); }
+						Vector<Map<string, bool>> scopes = [params];
+						self.disambiguateBlock(member.bodyNode, scopes, topLevelValues, tparams);
+					} else if (member.kind == NK_PROPERTY_DECL) {
+						if (member.getterBody != null) {
+							Map<string, bool> getterNames = {};
+							for k in classVparams.keys() { getterNames.put(k, true); }
+							if (member.access != "class") { getterNames.put("self", true); }
+							Vector<Map<string, bool>> scopes = [getterNames];
+							self.disambiguateBlock(member.getterBody, scopes, topLevelValues, classTparams);
+						}
+						if (member.setterBody != null) {
+							Map<string, bool> setterNames = {};
+							for k in classVparams.keys() { setterNames.put(k, true); }
+							if (member.access != "class") { setterNames.put("self", true); }
+							setterNames.put("value", true);
+							Vector<Map<string, bool>> scopes = [setterNames];
+							self.disambiguateBlock(member.setterBody, scopes, topLevelValues, classTparams);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private void disambiguateBlock(Node? block, Vector<Map<string, bool>> scopes, Map<string, bool> topLevelValues, Map<string, bool> activeTypeParams) {
+		if (block == null) { return; }
+		Map<string, bool> frame = {};
+		scopes.push(frame);
+		self.disambiguateStatementList(block.statementsMut(), scopes, topLevelValues, activeTypeParams);
+		scopes.pop();
+	}
+
+	private void disambiguateStatementList(Vector<Node> statements, Vector<Map<string, bool>> scopes, Map<string, bool> topLevelValues, Map<string, bool> activeTypeParams) {
+		int index = 0;
+		while (index < statements.length) {
+			Node stmt = statements.get(index);
+			if (stmt.kind == NK_EXPR_STMT) {
+				Node? rewritten = self.tryDisambiguateFnPtrExpr(stmt.expr, stmt.line, stmt.col, scopes, topLevelValues, activeTypeParams);
+				if (rewritten != null) {
+					statements.set(index, rewritten);
+					scopes.get(scopes.length - 1).put(rewritten.name, true);
+					if (rewritten.type != null && rewritten.type.arraySize != null) {
+						self.disambiguateExprLambdas(rewritten.type.arraySize, scopes, topLevelValues, activeTypeParams);
+					}
+					index = index + 1;
+					continue;
+				}
+				self.disambiguateExprLambdas(stmt.expr, scopes, topLevelValues, activeTypeParams);
+			} else if (stmt.kind == NK_VAR_DECL_STMT) {
+				self.disambiguateExprLambdas(stmt.initializer, scopes, topLevelValues, activeTypeParams);
+				if (!stmt.name.isEmpty()) { scopes.get(scopes.length - 1).put(stmt.name, true); }
+			} else if (stmt.kind == NK_BLOCK) {
+				self.disambiguateBlock(stmt, scopes, topLevelValues, activeTypeParams);
+			} else if (stmt.kind == NK_IF_STMT) {
+				self.disambiguateExprLambdas(stmt.condition, scopes, topLevelValues, activeTypeParams);
+				self.disambiguateBlock(stmt.thenBlock, scopes, topLevelValues, activeTypeParams);
+				Node? elseNode = stmt.elseBlock;
+				while (elseNode != null) {
+					if (elseNode.kind == NK_ELSE_BLOCK) {
+						self.disambiguateBlock(elseNode.bodyNode, scopes, topLevelValues, activeTypeParams);
+						break;
+					}
+					if (elseNode.kind == NK_ELSE_IF && elseNode.ifStmt != null) {
+						self.disambiguateExprLambdas(elseNode.ifStmt.condition, scopes, topLevelValues, activeTypeParams);
+						self.disambiguateBlock(elseNode.ifStmt.thenBlock, scopes, topLevelValues, activeTypeParams);
+						elseNode = elseNode.ifStmt.elseBlock;
+					} else {
+						break;
+					}
+				}
+			} else if (stmt.kind == NK_WHILE_STMT) {
+				self.disambiguateExprLambdas(stmt.condition, scopes, topLevelValues, activeTypeParams);
+				self.disambiguateBlock(stmt.bodyNode, scopes, topLevelValues, activeTypeParams);
+			} else if (stmt.kind == NK_DO_WHILE_STMT) {
+				self.disambiguateBlock(stmt.bodyNode, scopes, topLevelValues, activeTypeParams);
+				self.disambiguateExprLambdas(stmt.condition, scopes, topLevelValues, activeTypeParams);
+			} else if (stmt.kind == NK_FOR_IN_STMT || stmt.kind == NK_PARALLEL_FOR_STMT) {
+				self.disambiguateExprLambdas(stmt.iterable, scopes, topLevelValues, activeTypeParams);
+				Map<string, bool> loopFrame = {};
+				if (!stmt.varName.isEmpty()) { loopFrame.put(stmt.varName, true); }
+				string? varName2 = stmt.varName2;
+				if (varName2 != null && !varName2.isEmpty()) { loopFrame.put(varName2, true); }
+				scopes.push(loopFrame);
+				self.disambiguateBlock(stmt.bodyNode, scopes, topLevelValues, activeTypeParams);
+				scopes.pop();
+			} else if (stmt.kind == NK_C_FOR_STMT) {
+				Map<string, bool> forFrame = {};
+				scopes.push(forFrame);
+				if (stmt.init != null && stmt.init.kind == NK_FOR_INIT_EXPR) {
+					Node initExpr = stmt.init.expression;
+					Node? rewritten = self.tryDisambiguateFnPtrExpr(initExpr, initExpr.line > 0 ? initExpr.line : stmt.line, initExpr.col > 0 ? initExpr.col : stmt.col, scopes, topLevelValues, activeTypeParams);
+					if (rewritten != null) {
+						Node initVar = Node();
+						initVar.kind = NK_FOR_INIT_VAR;
+						initVar.declarationsMut().push(rewritten);
+						stmt.init = initVar;
+						scopes.get(scopes.length - 1).put(rewritten.name, true);
+					} else {
+						self.disambiguateExprLambdas(initExpr, scopes, topLevelValues, activeTypeParams);
+					}
+				} else if (stmt.init != null && stmt.init.kind == NK_FOR_INIT_VAR) {
+					for decl in stmt.init.declarations() {
+						if (decl.kind == NK_VAR_DECL_STMT) {
+							self.disambiguateExprLambdas(decl.initializer, scopes, topLevelValues, activeTypeParams);
+							if (!decl.name.isEmpty()) { scopes.get(scopes.length - 1).put(decl.name, true); }
+						}
+					}
+				}
+				self.disambiguateExprLambdas(stmt.condition, scopes, topLevelValues, activeTypeParams);
+				self.disambiguateExprLambdas(stmt.update, scopes, topLevelValues, activeTypeParams);
+				self.disambiguateBlock(stmt.bodyNode, scopes, topLevelValues, activeTypeParams);
+				scopes.pop();
+			} else if (stmt.kind == NK_SWITCH_STMT) {
+				self.disambiguateExprLambdas(stmt.valueNode, scopes, topLevelValues, activeTypeParams);
+				for clause in stmt.cases() {
+					self.disambiguateExprLambdas(clause.valueNode, scopes, topLevelValues, activeTypeParams);
+					Map<string, bool> caseFrame = {};
+					scopes.push(caseFrame);
+					self.disambiguateStatementList(clause.bodyNodeListMut(), scopes, topLevelValues, activeTypeParams);
+					scopes.pop();
+				}
+			} else if (stmt.kind == NK_TRY_CATCH_STMT) {
+				self.disambiguateBlock(stmt.tryBlock, scopes, topLevelValues, activeTypeParams);
+				if (stmt.catchBlock != null) {
+					Map<string, bool> catchFrame = {};
+					if (!stmt.catchVar.isEmpty()) { catchFrame.put(stmt.catchVar, true); }
+					scopes.push(catchFrame);
+					self.disambiguateBlock(stmt.catchBlock, scopes, topLevelValues, activeTypeParams);
+					scopes.pop();
+				}
+				self.disambiguateBlock(stmt.finallyBlock, scopes, topLevelValues, activeTypeParams);
+			} else {
+				self.disambiguateExprLambdas(stmt.expr, scopes, topLevelValues, activeTypeParams);
+				self.disambiguateExprLambdas(stmt.valueNode, scopes, topLevelValues, activeTypeParams);
+			}
+			index = index + 1;
+		}
+	}
+
+	private void disambiguateExprLambdas(Node? node, Vector<Map<string, bool>> scopes, Map<string, bool> topLevelValues, Map<string, bool> activeTypeParams) {
+		if (node == null) { return; }
+		if (node.kind == NK_LAMBDA_EXPR) {
+			Map<string, bool> lambdaFrame = {};
+			for p in node.params() { if (!p.name.isEmpty()) { lambdaFrame.put(p.name, true); } }
+			scopes.push(lambdaFrame);
+			if (node.bodyNode != null && node.bodyNode.kind == NK_LAMBDA_BLOCK) {
+				self.disambiguateBlock(node.bodyNode.bodyNode, scopes, topLevelValues, activeTypeParams);
+			} else if (node.bodyNode != null && node.bodyNode.kind == NK_LAMBDA_EXPR_BODY) {
+				self.disambiguateExprLambdas(node.bodyNode.expression, scopes, topLevelValues, activeTypeParams);
+			}
+			scopes.pop();
+			return;
+		}
+		if (node.left != null) { self.disambiguateExprLambdas(node.left, scopes, topLevelValues, activeTypeParams); }
+		if (node.right != null) { self.disambiguateExprLambdas(node.right, scopes, topLevelValues, activeTypeParams); }
+		if (node.operand != null) { self.disambiguateExprLambdas(node.operand, scopes, topLevelValues, activeTypeParams); }
+		if (node.callee != null) { self.disambiguateExprLambdas(node.callee, scopes, topLevelValues, activeTypeParams); }
+		if (node.obj != null) { self.disambiguateExprLambdas(node.obj, scopes, topLevelValues, activeTypeParams); }
+		if (node.index != null) { self.disambiguateExprLambdas(node.index, scopes, topLevelValues, activeTypeParams); }
+		if (node.expr != null) { self.disambiguateExprLambdas(node.expr, scopes, topLevelValues, activeTypeParams); }
+		if (node.expression != null) { self.disambiguateExprLambdas(node.expression, scopes, topLevelValues, activeTypeParams); }
+		if (node.condition != null) { self.disambiguateExprLambdas(node.condition, scopes, topLevelValues, activeTypeParams); }
+		if (node.trueExpr != null) { self.disambiguateExprLambdas(node.trueExpr, scopes, topLevelValues, activeTypeParams); }
+		if (node.falseExpr != null) { self.disambiguateExprLambdas(node.falseExpr, scopes, topLevelValues, activeTypeParams); }
+		if (node.target != null) { self.disambiguateExprLambdas(node.target, scopes, topLevelValues, activeTypeParams); }
+		if (node.valueNode != null) { self.disambiguateExprLambdas(node.valueNode, scopes, topLevelValues, activeTypeParams); }
+		if (node.key != null) { self.disambiguateExprLambdas(node.key, scopes, topLevelValues, activeTypeParams); }
+		if (node.fn != null) { self.disambiguateExprLambdas(node.fn, scopes, topLevelValues, activeTypeParams); }
+		if (node.initializer != null) { self.disambiguateExprLambdas(node.initializer, scopes, topLevelValues, activeTypeParams); }
+		if (node.argsStorage != null) { for item in node.argsStorage { self.disambiguateExprLambdas(item, scopes, topLevelValues, activeTypeParams); } }
+		if (node.elementsStorage != null) { for item in node.elementsStorage { self.disambiguateExprLambdas(item, scopes, topLevelValues, activeTypeParams); } }
+		if (node.entriesStorage != null) { for item in node.entriesStorage { self.disambiguateExprLambdas(item, scopes, topLevelValues, activeTypeParams); } }
+		if (node.partsStorage != null) { for item in node.partsStorage { self.disambiguateExprLambdas(item, scopes, topLevelValues, activeTypeParams); } }
+	}
+
+	/* Classify whether typeExpr resolves to bare `void` through typedefs:
+	 * 0 = not void, 1 = qualified/shaped void, 2 = unqualified bare void. */
+	class int classifyVoidTypedef(Node? typeExpr, Map<string, Node> typedefs, Map<string, bool> activeTypeParams) {
+		if (typeExpr == null || typeExpr.pointerDepth != 0 || typeExpr.genericArgs().length != 0) { return 0; }
+		Node current = typeExpr;
+		bool qualifiedOrShaped = false;
+		Map<string, bool> seen = {};
+		while (true) {
+			if (current.isConst || current.isVolatile || current.isNullable || current.isArray || current.isStatic || current.isExtern || current.isRegister || current.isAuto) {
+				qualifiedOrShaped = true;
+			}
+			if (current.pointerDepth != 0 || current.genericArgs().length != 0) { return 0; }
+			if (current.base == "void") { return qualifiedOrShaped ? 1 : 2; }
+			if (activeTypeParams.has(current.base) || seen.has(current.base) || !typedefs.has(current.base)) { return 0; }
+			seen.put(current.base, true);
+			current = typedefs.get(current.base);
+		}
+		return 0;
+	}
+
+	/* Reduce lone unqualified `typedef void` parameter lists to `()` (C11 6.7.6.3p10). */
+	private void normalizeVoidParameters(Node program) {
+		Map<string, bool> emptyParams = {};
+		for declaration in program.declarations() {
+			self.normalizeVoidParamNode(declaration, emptyParams);
+		}
+	}
+
+	private void normalizeCallableVoidParams(Node callable, Map<string, bool> activeTypeParams) {
+		Vector<Node> params = callable.params();
+		if (params.length != 1) { return; }
+		Node param = params.get(0);
+		if (!param.name.isEmpty() || param.keep_ || param.default_ != null || param.specialize || param.vertexInput != "") { return; }
+		if (DeclarationRegistry.classifyVoidTypedef(param.type, self.analyzed.typedefTable, activeTypeParams) == 2) {
+			callable.paramsMut().clear();
+		}
+	}
+
+	private void normalizeVoidParamNode(Node? node, Map<string, bool> activeTypeParams) {
+		if (node == null) { return; }
+		if (node.kind == NK_TYPE_EXPR) {
+			if ((node.base == "__fn_ptr" || node.base == "__realtime_fn_ptr") && node.genericArgs().length == 2) {
+				if (DeclarationRegistry.classifyVoidTypedef(node.genericArgs().get(1), self.analyzed.typedefTable, activeTypeParams) == 2) {
+					node.genericArgsMut().pop();
+				}
+			}
+			for arg in node.genericArgs() { self.normalizeVoidParamNode(arg, activeTypeParams); }
+			return;
+		}
+		Map<string, bool> nextParams = activeTypeParams;
+		if ((node.kind == NK_CLASS_DECL || node.kind == NK_INTERFACE_DECL || node.kind == NK_FUNCTION_DECL || node.kind == NK_METHOD_DECL) && node.genericParams().length > 0) {
+			nextParams = {};
+			for existing in activeTypeParams.keys() { nextParams.put(existing, true); }
+			for gp in node.genericParams() { nextParams.put(gp, true); }
+		}
+		if (node.kind == NK_FUNCTION_DECL || node.kind == NK_METHOD_DECL || node.kind == NK_LAMBDA_EXPR) {
+			self.normalizeCallableVoidParams(node, nextParams);
+		} else if (node.kind == NK_INTERFACE_DECL) {
+			for method in node.methods() { self.normalizeCallableVoidParams(method, nextParams); }
+		} else if (node.kind == NK_RICH_ENUM_DECL) {
+			for variant in node.variants() { self.normalizeCallableVoidParams(variant, nextParams); }
+		}
+		Vector<Node> children = [];
+		AstStructure.children(node, children);
+		for child in children { self.normalizeVoidParamNode(child, nextParams); }
 	}
 
 	/* Spell every source record's C tag as the record's name (C row 9).

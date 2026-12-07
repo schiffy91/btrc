@@ -41,6 +41,7 @@ from src.compiler.python.syntax.ast.generated import (
     CastExpr,
     CharLiteral,
     CommaExpr,
+    CompoundLiteral,
     FieldAccessExpr,
     FloatLiteral,
     FStringExpr,
@@ -1608,12 +1609,14 @@ class ExpressionLowerer:
         if isinstance(node.operand, SizeofExprOp):
             expression = node.operand.expr
             expression_type = self._session.type_of(expression)
+            canonical_type = self._types.canonical_type(expression_type) if expression_type is not None else None
             if (
                 expression_type is not None
                 and (not expression_type.is_array)
+                and not (canonical_type is not None and canonical_type.is_array)
                 and (not isinstance(expression, STRING_CONSTANT_NODES))
             ):
-                return IRSizeof(operand=CType(text=self._types.render(expression_type)))
+                return self._sizeof_type_with_locals(self._types.render(expression_type), expression, provenance)
             return IRSizeof(operand=self._materialize_static_scalar(expression, provenance))
         return IRSizeof(operand=CType(text="void"))
 
@@ -2304,6 +2307,112 @@ class ExpressionLowerer:
             right=IRCast(target_type=CType(text="size_t"), expr=extent),
         )
 
+    def _collect_sizeof_local_c_names(
+        self,
+        node,
+        provenance: CallableProvenance,
+        shadowed: frozenset[str],
+        seen: set[str],
+        out: list[str],
+    ) -> None:
+        """Collect referenced lexical local/parameter C names inside ``sizeof(expr)``
+        in source preorder so type-based lowering never triggers ``-Wunused-variable``."""
+        if node is None:
+            return
+        if isinstance(node, Identifier):
+            if node.name not in shadowed and self._session.local_is_declared(node.name):
+                c_name = self._ownership.source_binding_c_name(node.name, provenance)
+                if c_name not in seen:
+                    seen.add(c_name)
+                    out.append(c_name)
+            return
+        if isinstance(node, BinaryExpr):
+            self._collect_sizeof_local_c_names(node.left, provenance, shadowed, seen, out)
+            self._collect_sizeof_local_c_names(node.right, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, UnaryExpr):
+            self._collect_sizeof_local_c_names(node.operand, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, CallExpr):
+            self._collect_sizeof_local_c_names(node.callee, provenance, shadowed, seen, out)
+            for arg in node.args:
+                self._collect_sizeof_local_c_names(arg, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, IndexExpr):
+            self._collect_sizeof_local_c_names(node.obj, provenance, shadowed, seen, out)
+            self._collect_sizeof_local_c_names(node.index, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, FieldAccessExpr):
+            self._collect_sizeof_local_c_names(node.obj, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, CastExpr):
+            self._collect_sizeof_local_c_names(node.expr, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, SizeofExpr):
+            if isinstance(node.operand, SizeofExprOp):
+                self._collect_sizeof_local_c_names(node.operand.expr, provenance, shadowed, seen, out)
+            elif isinstance(node.operand, SizeofType):
+                name = TypeIdentity.ordinary_identifier(node.operand.type)
+                if name is not None and name not in shadowed and self._session.local_is_declared(name):
+                    c_name = self._ownership.source_binding_c_name(name, provenance)
+                    if c_name not in seen:
+                        seen.add(c_name)
+                        out.append(c_name)
+            return
+        if isinstance(node, TernaryExpr):
+            self._collect_sizeof_local_c_names(node.condition, provenance, shadowed, seen, out)
+            self._collect_sizeof_local_c_names(node.true_expr, provenance, shadowed, seen, out)
+            self._collect_sizeof_local_c_names(node.false_expr, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, AssignExpr):
+            self._collect_sizeof_local_c_names(node.target, provenance, shadowed, seen, out)
+            self._collect_sizeof_local_c_names(node.value, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, (ListLiteral, BraceInitializer, TupleLiteral, CommaExpr)):
+            for element in node.elements:
+                self._collect_sizeof_local_c_names(element, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, MapLiteral):
+            for entry in node.entries:
+                self._collect_sizeof_local_c_names(entry.key, provenance, shadowed, seen, out)
+                self._collect_sizeof_local_c_names(entry.value, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, FStringLiteral):
+            for part in node.parts:
+                if isinstance(part, FStringExpr):
+                    self._collect_sizeof_local_c_names(part.expression, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, NewExpr):
+            for arg in node.args:
+                self._collect_sizeof_local_c_names(arg, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, SpawnExpr):
+            self._collect_sizeof_local_c_names(node.fn, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, StringConcat):
+            for part in node.parts:
+                self._collect_sizeof_local_c_names(part, provenance, shadowed, seen, out)
+            return
+        if isinstance(node, CompoundLiteral):
+            self._collect_sizeof_local_c_names(node.initializer, provenance, shadowed, seen, out)
+            return
+
+    def _sizeof_type_with_locals(
+        self,
+        c_type: str,
+        expression,
+        provenance: CallableProvenance,
+    ) -> IRSizeof:
+        local_names: list[str] = []
+        self._collect_sizeof_local_c_names(expression, provenance, frozenset(), set(), local_names)
+        if local_names and c_type != "void":
+            items: list[IRExpr] = [
+                IRCast(target_type=CType(text="void"), expr=IRVar(name=name)) for name in local_names
+            ]
+            items.append(IRDeref(expr=IRCast(target_type=CType(text=f"{c_type}*"), expr=IRLiteral(text="0"))))
+            return IRSizeof(operand=IRCommaExpr(expressions=items))
+        return IRSizeof(operand=CType(text=c_type))
+
     def _lower_sizeof(self, node: SizeofExpr, provenance: CallableProvenance) -> IRExpr:
         value = self._sizeof_value_operand(node)
         if value is not None:
@@ -2320,12 +2429,14 @@ class ExpressionLowerer:
         elif isinstance(node.operand, SizeofExprOp):
             expression = node.operand.expr
             expression_type = self._session.type_of(expression)
+            canonical_type = self._types.canonical_type(expression_type) if expression_type is not None else None
             if (
                 expression_type is not None
                 and (not expression_type.is_array)
+                and not (canonical_type is not None and canonical_type.is_array)
                 and (not isinstance(expression, STRING_CONSTANT_NODES))
             ):
-                return IRSizeof(operand=CType(text=self._types.render(expression_type)))
+                return self._sizeof_type_with_locals(self._types.render(expression_type), expression, provenance)
             self._session.unevaluated_depth += 1
             try:
                 return IRSizeof(

@@ -515,7 +515,9 @@ class IROptimizer:
         alias_targets: dict[int, set[int]],
     ) -> set[int]:
         dependencies: set[int] = set()
-        complete_type_context = isinstance(declaration, _COMPLETE_TYPE_CONTEXTS)
+        complete_type_context = isinstance(declaration, _COMPLETE_TYPE_CONTEXTS) or (
+            isinstance(declaration, IRTypedefDef) and declaration.array_size is not None
+        )
         for node in IRNode.walk_value(declaration):
             if not isinstance(node, CType):
                 continue
@@ -535,7 +537,10 @@ class IROptimizer:
                     dependencies.add(provider)
                 if requires_complete and isinstance(provided, IRTypedefDef):
                     dependencies.update(alias_targets.get(provider, ()))
-        if isinstance(declaration, IREnumDef) and value_providers:
+        if (
+            isinstance(declaration, IREnumDef)
+            or (isinstance(declaration, IRTypedefDef) and declaration.array_size is not None)
+        ) and value_providers:
             references: set[str] = set()
             cls._collect_value_references(declaration, set(value_providers), references)
             dependencies.update(

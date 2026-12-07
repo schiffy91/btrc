@@ -617,7 +617,10 @@ class StatementLowerer implements ITryBodyLowering {
 					}
 				}
 				if (node.type != null) { varTypes.put(node.name, node.type); }
-				IRNode arrayDecl = IRNode.arrayDeclaration(baseC, node.name, localArraySize, ainit);
+				self.context.borrowedLocalBindings.remove(node.name);
+				self.context.activateSourceName(node.name, self.lexicalBindingCName(node.name));
+				string arrayCName = self.context.sourceCName(node.name);
+				IRNode arrayDecl = IRNode.arrayDeclaration(baseC, arrayCName, localArraySize, ainit);
 				((IRDeclarationPayload)arrayDecl.payload).isStatic = node.type.isStatic;
 				((IRDeclarationPayload)arrayDecl.payload).isExtern = node.type.isExtern;
 				((IRDeclarationPayload)arrayDecl.payload).isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(node.type, self.analyzed);
@@ -627,17 +630,19 @@ class StatementLowerer implements ITryBodyLowering {
 					AggregateDeclarationPlan concretePlan = aggregatePlan;
 					concretePlan.emitBefore(out);
 				}
+				self.context.recordLocal(arrayDecl);
 				out.push(arrayDecl);
 				if (logicalArrayLength != null) { self.controlFlow.recordVariableLengthDeclaration(arrayDecl); }
 				if (aggregatePlan != null) {
 					AggregateDeclarationPlan concretePlan = aggregatePlan;
 					concretePlan.emitAfter(out);
 				}
+				callableFlow.declare(node.name);
 				IRNode? arrayLength = null;
 				if (logicalArrayLength != null) {
 					arrayLength = logicalArrayLength;
 				} else if (node.type.arraySize != null || (node.initializer != null && (node.initializer.kind == NK_LIST_LITERAL || node.initializer.kind == NK_BRACE_INITIALIZER || node.initializer.kind == NK_STRING_LITERAL))) {
-					IRNode array = IRNode.variable(self.context.sourceCName(node.name));
+					IRNode array = IRNode.variable(arrayCName);
 					arrayLength = IRNode.binary(IRNode.sizeofExpression(array), "/", IRNode.sizeofExpression(IRNode.indexAccess(array, IRNode.literal("0"))));
 				}
 				if (arrayLength != null) {
@@ -646,7 +651,7 @@ class StatementLowerer implements ITryBodyLowering {
 					self.forgetArrayCapacity(node.name);
 				}
 				if (externalDeclaration) {
-					out.push(IRNode.expressionStatement(IRNode.sizeofExpression(IRNode.addressOf(IRNode.variable(node.name)))));
+					out.push(IRNode.expressionStatement(IRNode.sizeofExpression(IRNode.addressOf(IRNode.variable(arrayCName)))));
 				}
 				return;
 			}
@@ -680,9 +685,13 @@ class StatementLowerer implements ITryBodyLowering {
 			 * type used for operators, null comparisons or ownership decisions. */
 			if (node.type == null && node.initializer != null) {
 				Node? storageType = self.operandPlanner.expressionStorageType(node.initializer, self.context.ownershipEnvironment(varTypes));
-				if (storageType != null && (self.analyzed.typedefTable.has(storageType.base) || self.analyzed.isNativeTypedef(storageType.base))) { ct = self.cTypes.lower(storageType); }
+				Node? canonicalStorage = SemanticTypeSystem.resolveTypedefType(storageType, self.analyzed.typedefTable);
+				if (storageType != null && (self.analyzed.typedefTable.has(storageType.base) || self.analyzed.isNativeTypedef(storageType.base)) && (canonicalStorage == null || !canonicalStorage.isArray)) { ct = self.cTypes.lower(storageType); }
 			}
+			Node? canonicalDecl = SemanticTypeSystem.resolveTypedefType(declType, self.analyzed.typedefTable);
+			bool fixedArrayTypedef = node.type != null && !node.type.isArray && canonicalDecl != null && canonicalDecl.isArray && canonicalDecl.arraySize != null;
 			IRNode? init = null;
+			AggregateDeclarationPlan? fixedAliasAggregatePlan = null;
 			CallableLambdaPlan? lambdaPlan = null;
 			bool initializerOwned = false;
 			Node? initializerEffectiveType = null;
@@ -693,6 +702,21 @@ class StatementLowerer implements ITryBodyLowering {
 					lambdaPlan = preparedLambda;
 					init = preparedLambda.value;
 					if (!preparedLambda.hasEnvironment) { init = IRNode.functionReference(self.managedLifetime.foreignEntry(preparedLambda.functionName)); }
+				} else if (fixedArrayTypedef && canonicalDecl != null) {
+					Node fixedCanonical = canonicalDecl;
+					if (init0.kind == NK_LIST_LITERAL || init0.kind == NK_BRACE_INITIALIZER) {
+						if (node.type != null && node.type.isStatic) {
+							init = self.expressions.lowerStaticInitializer(node.initializer, fixedCanonical, varTypes, callableFlow);
+						} else {
+							fixedAliasAggregatePlan = self.expressions.lowerFixedArrayInitializer(node.initializer, fixedCanonical, varTypes, callableFlow);
+							AggregateDeclarationPlan concretePlan = fixedAliasAggregatePlan;
+							init = concretePlan.initializer;
+						}
+					} else if (node.type != null && node.type.isStatic) {
+						init = self.expressions.lowerStaticInitializer(node.initializer, fixedCanonical, varTypes, callableFlow);
+					} else {
+						init = self.expressions.lowerExpr(node.initializer, varTypes, callableFlow);
+					}
 				} else if (node.type != null && node.type.isStatic) {
 					init = self.expressions.lowerStaticInitializer(node.initializer, declType, varTypes, callableFlow);
 					initializerEffectiveType = self.expressions.resolvedExpressionType(node.initializer, varTypes);
@@ -703,7 +727,7 @@ class StatementLowerer implements ITryBodyLowering {
 					initializerEffectiveType = prepared.effectiveType;
 				}
 			}
-			if (init == null && declType != null && self.managedValues.isManaged(self.cTypes.resolveBodyType(declType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && !externalDeclaration) {
+			if (init == null && !fixedArrayTypedef && declType != null && self.managedValues.isManaged(self.cTypes.resolveBodyType(declType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && !externalDeclaration) {
 				/* Empty managed declarations are owned lexical slots too.
                  * Initialize them before registering cleanup so a later
                  * assignment and every exit path can replace/release safely. */
@@ -730,8 +754,20 @@ class StatementLowerer implements ITryBodyLowering {
 				((IRDeclarationPayload)vdecl.payload).isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(node.type, self.analyzed);
 				((IRDeclarationPayload)vdecl.payload).effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(declType, self.analyzed);
 			}
+			if (fixedAliasAggregatePlan != null) {
+				AggregateDeclarationPlan concretePlan = fixedAliasAggregatePlan;
+				concretePlan.emitBefore(out);
+			}
 			self.context.recordLocal(vdecl);
 			out.push(vdecl);
+			if (fixedAliasAggregatePlan != null) {
+				AggregateDeclarationPlan concretePlan = fixedAliasAggregatePlan;
+				concretePlan.emitAfter(out);
+			}
+			if (fixedArrayTypedef && !externalDeclaration) {
+				IRNode arrayVar = IRNode.variable(bindingCName);
+				self.context.arrayCapacities.put(node.name, IRNode.binary(IRNode.sizeofExpression(arrayVar), "/", IRNode.sizeofExpression(IRNode.indexAccess(arrayVar, IRNode.literal("0")))));
+			}
 			callableFlow.declare(node.name);
 			/* A same-named ordinary local shadows an enclosing captured-lambda
              * binding for this lexical block. The block snapshot restores the
@@ -768,10 +804,12 @@ class StatementLowerer implements ITryBodyLowering {
              * Preserve the prepared initializer's effective domain so lexical
              * cleanup and return transfer remain exact. */
 			Node? managedSlotType = null;
-			if (declType != null && self.managedValues.isManaged(self.cTypes.resolveBodyType(declType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
-				managedSlotType = declType;
-			} else if (initializerEffectiveType != null && self.managedValues.isManaged(self.cTypes.resolveBodyType(initializerEffectiveType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
-				managedSlotType = initializerEffectiveType;
+			if (!fixedArrayTypedef) {
+				if (declType != null && self.managedValues.isManaged(self.cTypes.resolveBodyType(declType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
+					managedSlotType = declType;
+				} else if (initializerEffectiveType != null && self.managedValues.isManaged(self.cTypes.resolveBodyType(initializerEffectiveType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
+					managedSlotType = initializerEffectiveType;
+				}
 			}
 			/* Every concrete managed local owns its lexical slot, including an
              * empty declaration assigned later. A borrowed initializer is

@@ -609,10 +609,103 @@ class ImportVisibilityFailure:
 class ImportReferenceCollector:
     """Collect top-level references while respecting lexical scopes."""
 
-    def __init__(self, generic_params: set[str]):
+    def __init__(
+        self,
+        generic_params: set[str],
+        known_types: frozenset[str] = frozenset(),
+        top_level_values: frozenset[str] = frozenset(),
+    ):
         self.refs: list[ImportReference] = []
         self.generic_params = generic_params
+        self.known_types = known_types
+        self.top_level_values = top_level_values
         self.scope: list[set[str]] = [set()]
+
+    def _is_known_type_name(self, name: str) -> bool:
+        if not name or self._bound(name) or name in self.top_level_values:
+            return False
+        return (
+            name in self.generic_params
+            or name in self.known_types
+            or name in HOSTED_ABI.types
+            or name in HOSTED_ABI.typedefs
+            or name.endswith("_t")
+        )
+
+    @staticmethod
+    def _extract_ambiguous_fn_ptr(expr: Any) -> tuple[ast.Identifier, str, Any, list[Any]] | None:
+        if isinstance(expr, ast.CallExpr):
+            if any(expr.arg_names) or not isinstance(expr.callee, ast.CallExpr):
+                return None
+            inner = expr.callee
+            if any(inner.arg_names) or not isinstance(inner.callee, ast.Identifier) or len(inner.args) != 1:
+                return None
+            head = inner.args[0]
+            if not (isinstance(head, ast.UnaryExpr) and head.op == "*" and head.prefix):
+                return None
+            ret_ident = inner.callee
+            declarator = head.operand
+            param_args = expr.args
+        elif isinstance(expr, ast.BinaryExpr) and expr.op == "*" and isinstance(expr.left, ast.Identifier):
+            ret_ident = expr.left
+            cur = expr.right
+            while isinstance(cur, ast.UnaryExpr) and cur.op == "*" and cur.prefix:
+                cur = cur.operand
+            if not isinstance(cur, ast.CallExpr) or any(cur.arg_names):
+                return None
+            if not (isinstance(cur.callee, ast.UnaryExpr) and cur.callee.op == "*" and cur.callee.prefix):
+                return None
+            declarator = cur.callee.operand
+            param_args = cur.args
+        else:
+            return None
+        if isinstance(declarator, ast.Identifier):
+            return (ret_ident, declarator.name, None, param_args)
+        if isinstance(declarator, ast.IndexExpr) and isinstance(declarator.obj, ast.Identifier):
+            return (ret_ident, declarator.obj.name, declarator.index, param_args)
+        return None
+
+    def _extract_ambiguous_param_types(self, arg: Any, out: list[ast.Identifier]) -> bool:
+        if isinstance(arg, ast.Identifier):
+            out.append(arg)
+            return True
+        if isinstance(arg, ast.IndexExpr) and isinstance(arg.obj, ast.Identifier):
+            out.append(arg.obj)
+            return True
+        if isinstance(arg, ast.BinaryExpr) and arg.op == "*" and isinstance(arg.left, ast.Identifier):
+            cur = arg.right
+            while isinstance(cur, ast.UnaryExpr) and cur.op == "*" and cur.prefix:
+                cur = cur.operand
+            if isinstance(cur, ast.Identifier) or (
+                isinstance(cur, ast.IndexExpr) and isinstance(cur.obj, ast.Identifier)
+            ):
+                out.append(arg.left)
+                return True
+            return False
+        nested = self._extract_ambiguous_fn_ptr(arg)
+        if nested is None:
+            return False
+        nested_ret, _, _, nested_args = nested
+        out.append(nested_ret)
+        return all(self._extract_ambiguous_param_types(child, out) for child in nested_args)
+
+    def _visit_ambiguous_fn_ptr_expr(self, expr: Any) -> bool:
+        extracted = self._extract_ambiguous_fn_ptr(expr)
+        if extracted is None:
+            return False
+        ret_ident, decl_name, array_size, param_args = extracted
+        if not self._is_known_type_name(ret_ident.name):
+            return False
+        param_type_idents: list[ast.Identifier] = []
+        if not all(self._extract_ambiguous_param_types(arg, param_type_idents) for arg in param_args):
+            return False
+        self.add(ret_ident.name, ret_ident.line, ret_ident.col, typename=True)
+        for ident in param_type_idents:
+            self.add(ident.name, ident.line, ident.col, typename=True)
+        if array_size is not None:
+            self.visit(array_size)
+        self.scope[-1].add(decl_name)
+        return True
 
     def _bound(self, name: str) -> bool:
         return any(name in frame for frame in self.scope)
@@ -727,6 +820,10 @@ class ImportReferenceCollector:
             self.visit(node.type)
             self.visit(node.initializer)
             self.scope[-1].add(node.name)
+            return
+        if isinstance(node, ast.ExprStmt) and self._visit_ambiguous_fn_ptr_expr(node.expr):
+            return
+        if isinstance(node, ast.ForInitExpr) and self._visit_ambiguous_fn_ptr_expr(node.expression):
             return
         if isinstance(node, (ast.ForInStmt, ast.ParallelForStmt)):
             self.visit(node.iterable)
@@ -868,10 +965,30 @@ class ImportVisibilityChecker:
             if name not in members
         ]
 
-    def _references(self, declaration) -> list[ImportReference]:
+    def _top_level_value_names(self) -> frozenset[str]:
+        names: set[str] = set()
+        for declaration in self.program.declarations:
+            if isinstance(declaration, (ast.FunctionDecl, ast.VarDeclStmt)) and declaration.name:
+                names.add(declaration.name)
+            elif isinstance(declaration, ast.EnumDecl):
+                for value in declaration.values:
+                    if value.name:
+                        names.add(value.name)
+        return frozenset(names)
+
+    def _references(
+        self,
+        declaration,
+        known_types: frozenset[str] = frozenset(),
+        top_level_values: frozenset[str] = frozenset(),
+    ) -> list[ImportReference]:
         if isinstance(declaration, ast.PreprocessorDirective):
             return self._macro_references(declaration)
-        collector = ImportReferenceCollector(set(getattr(declaration, "generic_params", ())))
+        collector = ImportReferenceCollector(
+            set(getattr(declaration, "generic_params", ())),
+            known_types=known_types,
+            top_level_values=top_level_values,
+        )
         collector.visit(declaration)
         return collector.refs
 
@@ -900,6 +1017,8 @@ class ImportVisibilityChecker:
         """Return structured references hidden by missing imports."""
 
         symbol_files, type_files = self._symbol_files()
+        known_types = frozenset(type_files)
+        top_level_values = self._top_level_value_names()
         reachable_cache: dict[str, set[str]] = {}
         failures: list[ImportVisibilityFailure] = []
         canonical_active = SourceDependencyGraph.canonical_file(active_file) if active_file is not None else None
@@ -928,7 +1047,7 @@ class ImportVisibilityChecker:
             reachable = self._reachable(canonical_file, reachable_cache)
 
             seen_refs: set[ImportReference] = set()
-            for reference in self._references(declaration):
+            for reference in self._references(declaration, known_types, top_level_values):
                 if reference in seen_refs:
                     continue
                 seen_refs.add(reference)

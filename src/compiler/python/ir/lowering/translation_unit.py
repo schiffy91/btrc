@@ -570,13 +570,27 @@ class TranslationUnitLowerer:
                 elif isinstance(decl, TypedefDecl):
                     if TypeSystem.is_identity_typedef(decl, self._analyzed.struct_table, self._analyzed.enum_table):
                         continue
-                    self._session.module.typedef_defs.append(
-                        IRTypedefDef(
-                            target_type=CType(text=self._types.render(decl.original)),
-                            name=decl.alias,
-                            is_volatile=self._types.volatile_qualifies_object(decl.original),
+                    if decl.original.is_array and decl.original.array_size is not None:
+                        provenance = CallableProvenance(
+                            self._analyzed, self._session, self._types, self._signatures, self._expressions
                         )
-                    )
+                        element_type = TypeSystem.strip_outer_storage(decl.original, array=True)
+                        self._session.module.typedef_defs.append(
+                            IRTypedefDef(
+                                target_type=CType(text=self._types.render(element_type)),
+                                name=decl.alias,
+                                is_volatile=self._types.volatile_qualifies_object(decl.original),
+                                array_size=self._expressions.lower_expr(decl.original.array_size, provenance),
+                            )
+                        )
+                    else:
+                        self._session.module.typedef_defs.append(
+                            IRTypedefDef(
+                                target_type=CType(text=self._types.render(decl.original)),
+                                name=decl.alias,
+                                is_volatile=self._types.volatile_qualifies_object(decl.original),
+                            )
+                        )
                 elif isinstance(decl, VarDeclStmt):
                     if decl.name in emitted_globals:
                         continue

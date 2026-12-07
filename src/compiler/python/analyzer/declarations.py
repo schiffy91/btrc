@@ -22,20 +22,42 @@ from src.compiler.python.analyzer.types import TypeIdentity, TypeShapeError, Typ
 from src.compiler.python.frontend.sources import CompilerStdlibSource, SourceMacroRules
 from src.compiler.python.gpu.catalog import GpuCatalog
 from src.compiler.python.syntax.ast.generated import (
+    BinaryExpr,
+    Block,
+    CallExpr,
+    CForStmt,
     ClassDecl,
+    DoWhileStmt,
+    ElseBlock,
+    ElseIf,
     EnumDecl,
+    ExprStmt,
     FieldDecl,
+    ForInitExpr,
+    ForInitVar,
+    ForInStmt,
     FunctionDecl,
+    Identifier,
+    IfStmt,
+    IndexExpr,
     InterfaceDecl,
+    LambdaBlock,
+    LambdaExpr,
+    LambdaExprBody,
     MethodDecl,
+    ParallelForStmt,
     PreprocessorDirective,
     Program,
     PropertyDecl,
     RichEnumDecl,
     StructDecl,
+    SwitchStmt,
+    TryCatchStmt,
     TypedefDecl,
     TypeExpr,
+    UnaryExpr,
     VarDeclStmt,
+    WhileStmt,
 )
 from src.compiler.python.syntax.tokens import SourceSymbolDirective
 
@@ -1001,12 +1023,13 @@ class DeclarationRegistry:
 
     def validate_default_parameters(self, parameters, line, col) -> None:
         seen_default = False
-        for parameter in parameters:
+        for index, parameter in enumerate(parameters):
             if parameter.default is not None:
                 seen_default = True
             elif seen_default:
+                label = f"'{parameter.name}'" if parameter.name else str(index + 1)
                 self.session.error(
-                    f"Non-default parameter '{parameter.name}' follows default parameter",
+                    f"Non-default parameter {label} follows default parameter",
                     parameter.line or line,
                     parameter.col or col,
                 )
@@ -1045,7 +1068,13 @@ class DeclarationRegistry:
 
     def validate_array_return(self, declaration, owner=None) -> None:
         return_type = declaration.return_type
-        if not return_type or not return_type.is_array or (getattr(declaration, "gpu", None) is not None):
+        if not return_type or (getattr(declaration, "gpu", None) is not None):
+            return
+        canonical = TypeSystem.canonical_declaration_type(return_type, self.index.typedef_table)
+        is_array_return = return_type.is_array or bool(
+            canonical is not None and canonical.is_array and canonical.array_size is not None
+        )
+        if not is_array_return:
             return
         subject = f"Method '{owner}.{declaration.name}'" if owner else f"Function '{declaration.name}'"
         self.session.error(f"{subject} cannot return an array outside @gpu", declaration.line, declaration.col)
@@ -1122,8 +1151,7 @@ class DeclarationRegistry:
         ):
             return False
         return all(
-            (first.name == second.name or not first.name or not second.name)
-            and first.keep == second.keep
+            first.keep == second.keep
             and self._function_type_key(first.type) == self._function_type_key(second.type)
             and self._compatible_defaults(first.default, second.default)
             for first, second in zip(left.params, right.params)
@@ -1378,6 +1406,11 @@ class DeclarationRegistry:
             for declaration in self.session.declarations(program)
             if isinstance(declaration, EnumDecl) and not isinstance(declaration.source_file, NativeHeaderSource)
         }
+        pre_typedefs = dict(self.index.typedef_table)
+        for declaration in self.session.declarations(program):
+            if isinstance(declaration, TypedefDecl) and not TypeSystem.is_identity_typedef(declaration, records, enums):
+                pre_typedefs[declaration.alias] = declaration.original
+        self._normalize_void_parameters(program, pre_typedefs)
         for declaration in self.session.declarations(program):
             if isinstance(declaration, InterfaceDecl):
                 self._register_interface(declaration, top_level)
@@ -1411,6 +1444,510 @@ class DeclarationRegistry:
             elif isinstance(declaration, VarDeclStmt):
                 top_level.register_global(declaration)
         inheritance.resolve(pre_resolved_classes)
+        self._disambiguate_function_pointer_statements(program)
+
+    def _is_known_type_for_fn_ptr(self, name: str, active_type_params: frozenset[str]) -> bool:
+        if not name:
+            return False
+        if name in active_type_params:
+            return True
+        if (
+            name in self.index.typedef_table
+            or name in self.index.struct_table
+            or name in self.index.enum_table
+            or name in self.index.rich_enum_table
+            or name in self.index.class_table
+            or name in self.index.interface_table
+        ):
+            return True
+        return (
+            name in HOSTED_ABI.types
+            or name in HOSTED_ABI.typedefs
+            or GpuCatalog.shared().is_cpu_value_name(name)
+            or name.endswith("_t")
+        )
+
+    @staticmethod
+    def _extract_fn_ptr_expr(expr) -> tuple[Identifier, int, Identifier, object | None, list] | None:
+        if isinstance(expr, CallExpr):
+            if any(expr.arg_names) or not isinstance(expr.callee, CallExpr):
+                return None
+            inner = expr.callee
+            if any(inner.arg_names) or not isinstance(inner.callee, Identifier) or len(inner.args) != 1:
+                return None
+            head = inner.args[0]
+            if not (isinstance(head, UnaryExpr) and head.op == "*" and head.prefix):
+                return None
+            ret_ident = inner.callee
+            ret_depth = 0
+            declarator = head.operand
+            param_args = expr.args
+        elif isinstance(expr, BinaryExpr) and expr.op == "*" and isinstance(expr.left, Identifier):
+            ret_ident = expr.left
+            ret_depth = 1
+            cur = expr.right
+            while isinstance(cur, UnaryExpr) and cur.op == "*" and cur.prefix:
+                ret_depth += 1
+                cur = cur.operand
+            if not isinstance(cur, CallExpr) or any(cur.arg_names):
+                return None
+            if not (isinstance(cur.callee, UnaryExpr) and cur.callee.op == "*" and cur.callee.prefix):
+                return None
+            declarator = cur.callee.operand
+            param_args = cur.args
+        else:
+            return None
+        if isinstance(declarator, Identifier):
+            return (ret_ident, ret_depth, declarator, None, param_args)
+        if isinstance(declarator, IndexExpr) and isinstance(declarator.obj, Identifier):
+            return (ret_ident, ret_depth, declarator.obj, declarator.index, param_args)
+        return None
+
+    @classmethod
+    def _extract_fn_ptr_param_type(cls, arg) -> TypeExpr | None:
+        if isinstance(arg, Identifier):
+            return TypeExpr(base=arg.name, line=arg.line, col=arg.col)
+        if isinstance(arg, IndexExpr) and isinstance(arg.obj, Identifier):
+            return TypeExpr(base=arg.obj.name, pointer_depth=1, line=arg.line, col=arg.col)
+        if isinstance(arg, BinaryExpr) and arg.op == "*" and isinstance(arg.left, Identifier):
+            depth = 1
+            cur = arg.right
+            while isinstance(cur, UnaryExpr) and cur.op == "*" and cur.prefix:
+                depth += 1
+                cur = cur.operand
+            if isinstance(cur, Identifier):
+                return TypeExpr(base=arg.left.name, pointer_depth=depth, line=arg.line, col=arg.col)
+            if isinstance(cur, IndexExpr) and isinstance(cur.obj, Identifier):
+                return TypeExpr(base=arg.left.name, pointer_depth=depth + 1, line=arg.line, col=arg.col)
+            return None
+        nested = cls._extract_fn_ptr_expr(arg)
+        if nested is None:
+            return None
+        nested_ret, nested_depth, _, nested_array_size, nested_args = nested
+        nested_params: list[TypeExpr] = []
+        for child in nested_args:
+            converted = cls._extract_fn_ptr_param_type(child)
+            if converted is None:
+                return None
+            nested_params.append(converted)
+        ret_type = TypeExpr(base=nested_ret.name, pointer_depth=nested_depth, line=nested_ret.line, col=nested_ret.col)
+        return TypeExpr(
+            base="__fn_ptr",
+            generic_args=[ret_type, *nested_params],
+            pointer_depth=1 if nested_array_size is not None else 0,
+            line=arg.line,
+            col=arg.col,
+        )
+
+    def _try_disambiguate_fn_ptr_expr(
+        self,
+        expr,
+        line: int,
+        col: int,
+        scopes: list[set[str]],
+        top_level_values: set[str],
+        active_type_params: frozenset[str],
+    ) -> VarDeclStmt | None:
+        extracted = self._extract_fn_ptr_expr(expr)
+        if extracted is None:
+            return None
+        ret_ident, ret_depth, name_ident, array_size, param_args = extracted
+        if any(ret_ident.name in frame for frame in scopes) or ret_ident.name in top_level_values:
+            return None
+        if not self._is_known_type_for_fn_ptr(ret_ident.name, active_type_params):
+            return None
+        param_types: list[TypeExpr] = []
+        for arg in param_args:
+            converted = self._extract_fn_ptr_param_type(arg)
+            if converted is None:
+                return None
+            param_types.append(converted)
+        ret_type = TypeExpr(base=ret_ident.name, pointer_depth=ret_depth, line=ret_ident.line, col=ret_ident.col)
+        fn_type = TypeExpr(
+            base="__fn_ptr",
+            generic_args=[ret_type, *param_types],
+            is_array=array_size is not None,
+            array_size=array_size,
+            line=line,
+            col=col,
+        )
+        self._visit_void_param_node(fn_type, self.index.typedef_table, active_type_params, report_errors=False)
+        return VarDeclStmt(
+            type=fn_type,
+            name=name_ident.name,
+            initializer=None,
+            name_line=name_ident.line,
+            name_col=name_ident.col,
+            line=line,
+            col=col,
+        )
+
+    def _disambiguate_function_pointer_statements(self, program: Program) -> None:
+        """Rewrite bare-type-name ``T (*name)(list);`` statements parsed as expressions."""
+        top_level_values: set[str] = set()
+        for declaration in self.session.declarations(program):
+            if isinstance(declaration, (FunctionDecl, VarDeclStmt)) and declaration.name:
+                top_level_values.add(declaration.name)
+            elif isinstance(declaration, EnumDecl):
+                for value in declaration.values:
+                    if value.name:
+                        top_level_values.add(value.name)
+        for declaration in self.session.declarations(program):
+            if isinstance(declaration, FunctionDecl) and declaration.body is not None:
+                params = {p.name for p in declaration.params if p.name} | {
+                    gp.name for gp in getattr(declaration, "generic_value_params", ()) if gp.name
+                }
+                self._disambiguate_block(
+                    declaration.body,
+                    [params],
+                    top_level_values,
+                    frozenset(getattr(declaration, "generic_params", ())),
+                )
+            elif isinstance(declaration, ClassDecl):
+                class_tparams = frozenset(declaration.generic_params)
+                class_vparams = {gp.name for gp in declaration.generic_value_params if gp.name}
+                for member in declaration.members:
+                    if isinstance(member, MethodDecl) and member.body is not None:
+                        params = (
+                            set(class_vparams)
+                            | {p.name for p in member.params if p.name}
+                            | {gp.name for gp in member.generic_value_params if gp.name}
+                        )
+                        if member.access != "class":
+                            params.add("self")
+                        self._disambiguate_block(
+                            member.body,
+                            [params],
+                            top_level_values,
+                            class_tparams | frozenset(member.generic_params),
+                        )
+                    elif isinstance(member, PropertyDecl):
+                        base_names = set(class_vparams)
+                        if member.access != "class":
+                            base_names.add("self")
+                        if member.getter_body is not None:
+                            self._disambiguate_block(
+                                member.getter_body, [set(base_names)], top_level_values, class_tparams
+                            )
+                        if member.setter_body is not None:
+                            self._disambiguate_block(
+                                member.setter_body,
+                                [base_names | {"value"}],
+                                top_level_values,
+                                class_tparams,
+                            )
+
+    def _disambiguate_statement_list(
+        self,
+        statements: list,
+        scopes: list[set[str]],
+        top_level_values: set[str],
+        active_type_params: frozenset[str],
+    ) -> None:
+        for index, stmt in enumerate(statements):
+            if isinstance(stmt, ExprStmt):
+                rewritten = self._try_disambiguate_fn_ptr_expr(
+                    stmt.expr, stmt.line, stmt.col, scopes, top_level_values, active_type_params
+                )
+                if rewritten is not None:
+                    statements[index] = rewritten
+                    scopes[-1].add(rewritten.name)
+                    if rewritten.type is not None and rewritten.type.array_size is not None:
+                        self._disambiguate_expr_lambdas(
+                            rewritten.type.array_size, scopes, top_level_values, active_type_params
+                        )
+                    continue
+                self._disambiguate_expr_lambdas(stmt.expr, scopes, top_level_values, active_type_params)
+            elif isinstance(stmt, VarDeclStmt):
+                if stmt.initializer is not None:
+                    self._disambiguate_expr_lambdas(stmt.initializer, scopes, top_level_values, active_type_params)
+                if stmt.name:
+                    scopes[-1].add(stmt.name)
+            elif isinstance(stmt, Block):
+                self._disambiguate_block(stmt, scopes, top_level_values, active_type_params)
+            elif isinstance(stmt, IfStmt):
+                self._disambiguate_expr_lambdas(stmt.condition, scopes, top_level_values, active_type_params)
+                self._disambiguate_block(stmt.then_block, scopes, top_level_values, active_type_params)
+                else_node = stmt.else_block
+                while else_node is not None:
+                    if isinstance(else_node, ElseBlock):
+                        self._disambiguate_block(else_node.body, scopes, top_level_values, active_type_params)
+                        break
+                    if isinstance(else_node, ElseIf) and isinstance(else_node.if_stmt, IfStmt):
+                        self._disambiguate_expr_lambdas(
+                            else_node.if_stmt.condition, scopes, top_level_values, active_type_params
+                        )
+                        self._disambiguate_block(
+                            else_node.if_stmt.then_block, scopes, top_level_values, active_type_params
+                        )
+                        else_node = else_node.if_stmt.else_block
+                    else:
+                        break
+            elif isinstance(stmt, WhileStmt):
+                self._disambiguate_expr_lambdas(stmt.condition, scopes, top_level_values, active_type_params)
+                self._disambiguate_block(stmt.body, scopes, top_level_values, active_type_params)
+            elif isinstance(stmt, DoWhileStmt):
+                self._disambiguate_block(stmt.body, scopes, top_level_values, active_type_params)
+                self._disambiguate_expr_lambdas(stmt.condition, scopes, top_level_values, active_type_params)
+            elif isinstance(stmt, (ForInStmt, ParallelForStmt)):
+                self._disambiguate_expr_lambdas(stmt.iterable, scopes, top_level_values, active_type_params)
+                loop_names = {stmt.var_name}
+                var2 = getattr(stmt, "var_name2", None)
+                if var2:
+                    loop_names.add(var2)
+                scopes.append(loop_names)
+                self._disambiguate_block(stmt.body, scopes, top_level_values, active_type_params)
+                scopes.pop()
+            elif isinstance(stmt, CForStmt):
+                scopes.append(set())
+                if isinstance(stmt.init, ForInitExpr):
+                    rewritten = self._try_disambiguate_fn_ptr_expr(
+                        stmt.init.expression,
+                        stmt.init.expression.line or stmt.line,
+                        stmt.init.expression.col or stmt.col,
+                        scopes,
+                        top_level_values,
+                        active_type_params,
+                    )
+                    if rewritten is not None:
+                        stmt.init = ForInitVar(declarations=[rewritten])
+                        scopes[-1].add(rewritten.name)
+                    else:
+                        self._disambiguate_expr_lambdas(
+                            stmt.init.expression, scopes, top_level_values, active_type_params
+                        )
+                elif isinstance(stmt.init, ForInitVar):
+                    for decl in stmt.init.declarations:
+                        if isinstance(decl, VarDeclStmt):
+                            if decl.initializer is not None:
+                                self._disambiguate_expr_lambdas(
+                                    decl.initializer, scopes, top_level_values, active_type_params
+                                )
+                            if decl.name:
+                                scopes[-1].add(decl.name)
+                if stmt.condition is not None:
+                    self._disambiguate_expr_lambdas(stmt.condition, scopes, top_level_values, active_type_params)
+                if stmt.update is not None:
+                    self._disambiguate_expr_lambdas(stmt.update, scopes, top_level_values, active_type_params)
+                self._disambiguate_block(stmt.body, scopes, top_level_values, active_type_params)
+                scopes.pop()
+            elif isinstance(stmt, SwitchStmt):
+                self._disambiguate_expr_lambdas(stmt.value, scopes, top_level_values, active_type_params)
+                for clause in stmt.cases:
+                    if clause.value is not None:
+                        self._disambiguate_expr_lambdas(clause.value, scopes, top_level_values, active_type_params)
+                    scopes.append(set())
+                    self._disambiguate_statement_list(clause.body, scopes, top_level_values, active_type_params)
+                    scopes.pop()
+            elif isinstance(stmt, TryCatchStmt):
+                self._disambiguate_block(stmt.try_block, scopes, top_level_values, active_type_params)
+                if stmt.catch_block is not None:
+                    scopes.append({stmt.catch_var} if stmt.catch_var else set())
+                    self._disambiguate_block(stmt.catch_block, scopes, top_level_values, active_type_params)
+                    scopes.pop()
+                if stmt.finally_block is not None:
+                    self._disambiguate_block(stmt.finally_block, scopes, top_level_values, active_type_params)
+            else:
+                self._disambiguate_expr_lambdas(stmt, scopes, top_level_values, active_type_params)
+
+    def _disambiguate_block(
+        self,
+        block: Block,
+        scopes: list[set[str]],
+        top_level_values: set[str],
+        active_type_params: frozenset[str],
+    ) -> None:
+        scopes.append(set())
+        self._disambiguate_statement_list(block.statements, scopes, top_level_values, active_type_params)
+        scopes.pop()
+
+    def _disambiguate_expr_lambdas(
+        self,
+        node,
+        scopes: list[set[str]],
+        top_level_values: set[str],
+        active_type_params: frozenset[str],
+    ) -> None:
+        if node is None:
+            return
+        if isinstance(node, LambdaExpr):
+            scopes.append({p.name for p in node.params if p.name})
+            if isinstance(node.body, LambdaBlock):
+                self._disambiguate_block(node.body.body, scopes, top_level_values, active_type_params)
+            elif isinstance(node.body, LambdaExprBody):
+                self._disambiguate_expr_lambdas(node.body.expression, scopes, top_level_values, active_type_params)
+            scopes.pop()
+            return
+        if isinstance(node, list):
+            for item in node:
+                self._disambiguate_expr_lambdas(item, scopes, top_level_values, active_type_params)
+            return
+        if hasattr(node, "__dataclass_fields__"):
+            for member in fields(node):
+                value = getattr(node, member.name)
+                if isinstance(value, list) or hasattr(value, "__dataclass_fields__"):
+                    self._disambiguate_expr_lambdas(value, scopes, top_level_values, active_type_params)
+
+    _VOID_PARAMETER_ERROR = "A 'void' parameter must be the only one, unnamed and unqualified: write '(void)'"
+    _UNNAMED_PARAMETER_ERROR = "Parameter name required: only a function prototype without a body may omit it"
+
+    @staticmethod
+    def _resolve_void_typedef(
+        type_expr: TypeExpr | None,
+        typedefs: dict[str, TypeExpr],
+        active_type_params: frozenset[str],
+    ) -> tuple[bool, bool]:
+        """Classify whether ``type_expr`` resolves to bare ``void`` through typedefs.
+
+        Returns ``(is_void, is_unqualified_bare)``.
+        """
+        if type_expr is None or type_expr.pointer_depth != 0 or type_expr.generic_args:
+            return (False, False)
+        current = type_expr
+        qualified_or_shaped = False
+        seen: set[str] = set()
+        while True:
+            if (
+                current.is_const
+                or current.is_volatile
+                or current.is_nullable
+                or current.is_array
+                or current.is_static
+                or current.is_extern
+                or current.is_register
+                or current.is_auto
+            ):
+                qualified_or_shaped = True
+            if current.pointer_depth != 0 or current.generic_args:
+                return (False, False)
+            if current.base == "void":
+                return (True, not qualified_or_shaped)
+            if current.base in active_type_params or current.base in seen or current.base not in typedefs:
+                return (False, False)
+            seen.add(current.base)
+            current = typedefs[current.base]
+
+    def _normalize_void_parameters(self, program: Program, typedefs: dict[str, TypeExpr]) -> None:
+        """Reduce lone unqualified ``typedef void`` parameter lists to ``()`` (C11 6.7.6.3p10)."""
+        self._walk_void_parameters(program, typedefs, report_errors=False)
+
+    def validate_void_and_unnamed_parameters(self, program: Program) -> None:
+        """Reject invalid ``typedef void`` parameters and deferred unnamed non-prototype parameters."""
+        self._walk_void_parameters(program, self.index.typedef_table, report_errors=True)
+
+    def _walk_void_parameters(self, program: Program, typedefs: dict[str, TypeExpr], *, report_errors: bool) -> None:
+        for declaration in self.session.declarations(program):
+            with self.session.source(getattr(declaration, "source_file", None)):
+                self._visit_void_param_node(declaration, typedefs, frozenset(), report_errors=report_errors)
+
+    def _check_callable_params(
+        self,
+        params: list,
+        typedefs: dict[str, TypeExpr],
+        active_type_params: frozenset[str],
+        *,
+        allow_unnamed: bool,
+        report_errors: bool,
+    ) -> None:
+        if len(params) == 1:
+            param = params[0]
+            is_void, unqualified_bare = self._resolve_void_typedef(param.type, typedefs, active_type_params)
+            if (
+                is_void
+                and unqualified_bare
+                and not param.name
+                and not param.keep
+                and param.default is None
+                and not param.specialize
+                and not param.vertex_input
+            ):
+                if not report_errors:
+                    params.clear()
+                return
+        if not report_errors:
+            return
+        for param in params:
+            is_void, _ = self._resolve_void_typedef(param.type, typedefs, active_type_params)
+            if is_void:
+                self.session.error(self._VOID_PARAMETER_ERROR, param.line, param.col)
+            elif not param.name and not allow_unnamed:
+                self.session.error(self._UNNAMED_PARAMETER_ERROR, param.line, param.col)
+
+    def _visit_void_param_node(
+        self,
+        node,
+        typedefs: dict[str, TypeExpr],
+        active_type_params: frozenset[str],
+        *,
+        report_errors: bool,
+    ) -> None:
+        if node is None:
+            return
+        if isinstance(node, list):
+            for item in node:
+                self._visit_void_param_node(item, typedefs, active_type_params, report_errors=report_errors)
+            return
+        if type(node).__module__ != _AST_MODULE:
+            return
+        if isinstance(node, TypeExpr):
+            if node.base in ("__fn_ptr", "__realtime_fn_ptr") and len(node.generic_args) > 1:
+                param_types = node.generic_args[1:]
+                if len(param_types) == 1:
+                    is_void, unqualified_bare = self._resolve_void_typedef(param_types[0], typedefs, active_type_params)
+                    if is_void and unqualified_bare:
+                        if not report_errors:
+                            del node.generic_args[1:]
+                        self._visit_void_param_node(
+                            node.generic_args[0], typedefs, active_type_params, report_errors=report_errors
+                        )
+                        return
+                if report_errors:
+                    for arg in param_types:
+                        is_void, _ = self._resolve_void_typedef(arg, typedefs, active_type_params)
+                        if is_void:
+                            self.session.error(self._VOID_PARAMETER_ERROR, arg.line or node.line, arg.col or node.col)
+            for arg in node.generic_args:
+                self._visit_void_param_node(arg, typedefs, active_type_params, report_errors=report_errors)
+            return
+        next_params = active_type_params
+        if isinstance(node, (ClassDecl, InterfaceDecl)):
+            if node.generic_params:
+                next_params = active_type_params | frozenset(node.generic_params)
+            if isinstance(node, InterfaceDecl):
+                for method in node.methods:
+                    self._check_callable_params(
+                        method.params, typedefs, next_params, allow_unnamed=False, report_errors=report_errors
+                    )
+        elif isinstance(node, FunctionDecl):
+            fn_generics = getattr(node, "generic_params", ())
+            if fn_generics:
+                next_params = active_type_params | frozenset(fn_generics)
+            self._check_callable_params(
+                node.params,
+                typedefs,
+                next_params,
+                allow_unnamed=node.body is None,
+                report_errors=report_errors,
+            )
+        elif isinstance(node, MethodDecl):
+            if node.generic_params:
+                next_params = active_type_params | frozenset(node.generic_params)
+            self._check_callable_params(
+                node.params, typedefs, next_params, allow_unnamed=False, report_errors=report_errors
+            )
+        elif isinstance(node, RichEnumDecl):
+            for variant in node.variants:
+                self._check_callable_params(
+                    variant.params, typedefs, next_params, allow_unnamed=False, report_errors=report_errors
+                )
+        elif isinstance(node, LambdaExpr):
+            self._check_callable_params(
+                node.params, typedefs, next_params, allow_unnamed=False, report_errors=report_errors
+            )
+        for member in fields(node):
+            value = getattr(node, member.name)
+            if isinstance(value, list) or type(value).__module__ == _AST_MODULE:
+                self._visit_void_param_node(value, typedefs, next_params, report_errors=report_errors)
 
     def normalize_record_tags(self, program: Program) -> None:
         """Spell every source record's C tag as the record's name (C row 9).
