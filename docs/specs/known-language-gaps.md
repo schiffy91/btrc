@@ -14,9 +14,6 @@ gap ID.
 | — | Static methods on generic classes | A class-qualified static method call or method value has no specialization target for the class type parameters. Both analyzers reject the declaration instead of emitting an ambiguous unspecialized symbol. | `python/analyzer/declarations.py`, `btrc/analyzer/validation/Storage.btrc` |
 | — | Lambda expressions inside generic declarations | Generic-body lowering does not yet lift lambda declarations and their capture environments for each specialization. Inline lambdas passed to an ordinary generic method are supported; a lambda declared inside a generic class or method body is rejected. | `python/analyzer/expressions.py`, `btrc/analyzer/validation/Expressions.btrc` |
 | — | `spawn` expressions inside generic declarations | Generic-body lowering does not yet specialize the thread entry and capture boundary. Both analyzers reject the expression before code generation. | `python/analyzer/expressions.py`, `btrc/analyzer/validation/Expressions.btrc` |
-| — | A `Vector<Tree<T>>` field initializer in a generic class (btrcc) | `public Vector<Tree<T>> children = new Vector<Tree<T>>();` inside `class Tree<T>` is refused by btrcc (`expects 'Vector<Tree<T>*>' but got 'Vector<Tree<T>>*'`); the reference accepts it. | `btrc/analyzer/validation` field initializer typing |
-| — | A function-literal lambda in a generic class method (btrcc) | `var f = int function(int k) { ... };` inside a method of `class Box<T>` is refused by the reference ("Lambda expressions are not supported inside generic declarations") but compiled by btrcc, which scans its body under each specialization. | `btrc/analyzer/validation/Expressions.btrc` |
-| — | Uncalled methods of a generic class instance (btrcc) | btrcc specializes the generic-method calls in every method body of a generic class instance, called or not; the reference only in callables something uses. A growing call cycle through a method nothing calls is therefore refused by btrcc (`grows its own type arguments`) and accepted by the reference. | `btrc/analyzer/Generics.btrc` instance closure |
 
 ## Intentional syntax limits
 
@@ -315,11 +312,14 @@ program declares: a header's own `struct Timer`, or its `struct ListNode`
 beside `import Library.Core.Collections.List;` (a generic class owns no C tag), is the
 header's. A source record's tag and its bare name are one type everywhere,
 generic and tuple arguments and `CFunction` signatures included:
-`Vector<struct P>` is `Vector<P>`. The exception is a record named like a
-generic parameter anywhere in the program (`T`, `K`, `V`, …): its tag and its
-name stay two spellings, as before C row 9, so `Vector<struct T>` and
-`Vector<T>` are two instances, and an instance's substitution never captures
-the record.
+`Vector<struct P>` is `Vector<P>`. When a source record is named like a
+generic parameter anywhere in the program (`T`, `K`, `V`, `Buffer`), its
+tagged spelling (`struct T`, `union V`) is kept everywhere and bare uses
+outside scopes where that name is an active type parameter normalize to
+that tagged spelling. Inside a generic declaration that binds that parameter
+name, bare `T` remains the type parameter while `struct T` and outer
+record-typed declarations stay the concrete record, so specialization never
+captures the record.
 
 ## Typedef record declarations (C row 8)
 
@@ -457,30 +457,6 @@ though the strict build accepts it. The `struct X` spelling is not covered by
 the visibility marks: a file can write `struct Buffer` without importing the
 file that declares it, and a type parameter never hides that spelling, so
 `struct Buffer` inside `class Holder<Buffer>` still names the struct.
-
-Known gaps around FAMs, recorded rather than fixed here:
-
-- Inside a generic class body, btrcc cannot infer a generic method's type
-  arguments from a template-typed argument (`r.get(self.ptr)` with
-  `T get<T>(T* value)` reports `Cannot infer generic arguments for method
-  'get'`), with or without a FAM; the reference infers them. The same gap
-  holds in a lambda body, where the reference gives the FAM refusal and
-  btrcc `Cannot infer generic arguments`.
-- The reference compiler skips the inferred-argument check for a static
-  generic call (`Reader.get(p).count` with a `class` method) and then emits
-  invalid C (an implicit declaration of `Reader_get`). Without any FAM it
-  also emits non-compiling C for an optional-chained generic method call
-  (`maybe?.count(&pt)`: an implicit declaration of `R_count`); btrcc
-  compiles both. Both predate r13.
-- In a generic body, btrcc reports `Cannot determine whether expression is
-  indexable` for `copy.data[index]` where the reference accepts it.
-- A program's `struct T` makes the reference compiler refuse
-  `Library.Core.Collections.Vector`'s `T s = (T)0;` (`Cannot cast scalar 'int' to aggregate
-  struct 'T'`), with or without a FAM; btrcc accepts it. A parity gap that
-  predates r13.
-- Without a FAM, a type parameter named like a struct still shadows it
-  inside the generic: `var x = *gp;` in `class Holder<Buffer>` with a global
-  `Buffer* gp` emits invalid C in both compilers.
 
 ## Adjacent string literals (C row 5)
 

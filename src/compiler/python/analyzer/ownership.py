@@ -1326,6 +1326,7 @@ class OwnershipAnalyzer:
             result_type
             and result_type.pointer_depth == 0
             and (not result_type.is_array)
+            and (not self.types.is_active_type_parameter(result_type))
             and (struct_name in self.index.struct_table)
         )
         if isinstance(expression, (CallExpr, BraceInitializer)):

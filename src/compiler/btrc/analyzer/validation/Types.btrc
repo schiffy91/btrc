@@ -420,7 +420,7 @@ class TypeValidator implements IGpuArgumentRules {
 			if (self.containsRealtimeFunctionStorageInner(canonical.genericArgs().get(argument), visiting)) { return true; }
 			argument = argument + 1;
 		}
-		if (canonical.pointerDepth > 0) { return false; }
+		if (canonical.pointerDepth > 0 || self.state.typeParams.has(canonical.base)) { return false; }
 		string name = canonical.base;
 		name = SemanticTypeSystem.recordTagName(name);
 		if (visiting.has(name) || !self.state.analyzed.structTable.has(name)) { return false; }
@@ -470,7 +470,7 @@ class TypeValidator implements IGpuArgumentRules {
 			}
 			argumentIndex = argumentIndex + 1;
 		}
-		if (canonical.pointerDepth > 0) { return false; }
+		if (canonical.pointerDepth > 0 || self.state.typeParams.has(canonical.base)) { return false; }
 		string name = canonical.base;
 		name = SemanticTypeSystem.recordTagName(name);
 		string key = (self.state.analyzed.structTable.has(name) ? "struct:" : "rich-enum:") + name;
@@ -651,7 +651,7 @@ class TypeValidator implements IGpuArgumentRules {
 	/* Name the struct this by-value type is, if its fields borrow managed references. */
 	public string nonescapingStruct(Node? typeExpr) {
 		Node? canonical = self.resolveAliases(typeExpr);
-		if (canonical == null || canonical.pointerDepth > 0) { return ""; }
+		if (canonical == null || canonical.pointerDepth > 0 || self.state.typeParams.has(canonical.base)) { return ""; }
 		string name = SemanticTypeSystem.recordTagName(canonical.base);
 		if (!self.state.analyzed.structTable.has(name)) { return ""; }
 		Node declaration = self.state.analyzed.structTable.get(name);
@@ -1059,7 +1059,7 @@ class TypeValidator implements IGpuArgumentRules {
 	 * the record has positional slots (one for a union), as in a declaration. */
 	public void validateRecordInitializerArity(Node expected, Node initializer, string subject, Node site) {
 		Node? canonical = self.resolveAliases(expected);
-		if (canonical == null || canonical.pointerDepth != 0 || canonical.isArray) { return; }
+		if (canonical == null || canonical.pointerDepth != 0 || canonical.isArray || self.state.typeParams.has(canonical.base)) { return; }
 		string name = SemanticTypeSystem.recordTagName(canonical.base);
 		if (!self.state.analyzed.structTable.has(name)) { return; }
 		Node declaration = self.state.analyzed.structTable.get(name);
@@ -1337,7 +1337,7 @@ class TypeValidator implements IGpuArgumentRules {
 	 * is live (C row 9). */
 	public void validateFormattedValue(Node? typeExpr, Node site) {
 		Node? canonical = self.resolveAliases(typeExpr);
-		if (canonical == null || canonical.pointerDepth != 0 || canonical.isArray) { return; }
+		if (canonical == null || canonical.pointerDepth != 0 || canonical.isArray || self.state.typeParams.has(canonical.base)) { return; }
 		string name = SemanticTypeSystem.recordTagName(canonical.base);
 		if (!self.state.analyzed.structTable.has(name)) { return; }
 		Node declaration = self.state.analyzed.structTable.get(name);

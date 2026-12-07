@@ -3606,6 +3606,7 @@ class ExpressionLowerer:
                 {id(receiver_node): receiver},
                 plain_types,
                 {id(receiver_node): False},
+                source_aliases={id(plain_call): id(node), id(plain_callee): id(node.callee)},
             ),
         ):
             guarded = self.lower_call_plan(

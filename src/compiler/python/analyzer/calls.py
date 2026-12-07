@@ -1374,6 +1374,19 @@ class CallAnalyzer:
             and self.session.scope.lookup(callee.obj.name) is None
             and callee.obj.name in self.index.class_table
         ):
+            cls = self.index.class_table[callee.obj.name]
+            method = cls.methods.get(callee.field)
+            if method is None or method.access != "class" or not method.generic_params:
+                return
+            inferred = self.generics.infer_method_type_args(self._generic_method_plan(expr, method.params), method, {})
+            if not inferred:
+                return
+            self.generics.reject_flexible_array_method_arguments(
+                f"{cls.name}.{method.name}",
+                [inferred.get(parameter) for parameter in method.generic_params],
+                expr.line,
+                expr.col,
+            )
             return
         receiver_type = self.type_of(callee.obj)
         cls = self.index.class_table.get(receiver_type.base) if receiver_type is not None else None

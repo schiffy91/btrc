@@ -589,39 +589,70 @@ class DeclarationRegistry {
 	 * original for identity-typedef classification.
 	 *
 	 * A record named like any generic parameter in the program (`T`, `K`,
-	 * `V`, the stdlib's included) keeps its written tag everywhere: its bare
-	 * name would be captured by an instance's substitution wherever the
-	 * record's type reaches that generic's body, so its tag and its name stay
-	 * two spellings, as before C row 9. */
+	 * `V`, `Buffer`, the stdlib's included) keeps its written tag everywhere
+	 * and normalizes bare occurrences outside scopes where that name is an
+	 * active type parameter to its tagged spelling (`struct T`, `union V`).
+	 * Inside a generic scope whose type parameter has that name, bare `T`
+	 * stays the type parameter while `struct T` and any outer declaration's
+	 * type stay the concrete record so specialization never captures them. */
 	public void normalizeRecordTags(Node program) {
 		Map<string, bool> parameters = DeclarationRegistry.genericParameterNames(program);
-		Map<string, bool> records = {};
+		Map<string, string> unshadowedRecords = {};
+		Map<string, string> shadowedRecords = {};
 		for declaration in program.declarations() {
-			if (declaration.kind == NK_STRUCT_DECL && declaration.name != "" && !parameters.has(declaration.name) && !self.analyzed.isNativeDeclaration(declaration)) { records.put(declaration.name, true); }
+			if (declaration.kind == NK_STRUCT_DECL && declaration.name != "" && !self.analyzed.isNativeDeclaration(declaration)) {
+				string keyword = SemanticTypeSystem.recordKeyword(declaration);
+				if (parameters.has(declaration.name)) {
+					if (!shadowedRecords.has(declaration.name)) { shadowedRecords.put(declaration.name, keyword); }
+				} else {
+					if (!unshadowedRecords.has(declaration.name)) { unshadowedRecords.put(declaration.name, keyword); }
+				}
+			}
 		}
-		if (records.length == 0) { return; }
+		if (unshadowedRecords.length == 0 && shadowedRecords.length == 0) { return; }
 		Vector<Node> stack = [];
-		for declaration in program.declarations() { stack.push(declaration); }
+		Vector<Map<string, bool>> scopes = [];
+		Map<string, bool> unshadowed = {};
+		for declaration in program.declarations() {
+			stack.push(declaration);
+			scopes.push(unshadowed);
+		}
 		Vector<Node> children = [];
 		while (stack.length > 0) {
 			Node node = stack.pop();
+			Map<string, bool> shadowed = scopes.pop();
 			if (node.kind == NK_TYPE_EXPR) {
-				self.normalizeRecordTag(node, records);
-			} else if (node.kind == NK_TYPEDEF_DECL && DeclarationRegistry.namesItsOwnTag(node)) {
-				for argument in node.original.genericArgs() { stack.push(argument); }
+				self.normalizeRecordTag(node, unshadowedRecords, shadowedRecords, shadowed);
+			} else if (node.kind == NK_TYPEDEF_DECL && (DeclarationRegistry.namesItsOwnTag(node) || (node.original != null && node.original.base == node.alias))) {
+				if (node.original != null) {
+					for argument in node.original.genericArgs() {
+						stack.push(argument);
+						scopes.push(shadowed);
+					}
+				}
 				continue;
+			}
+			Map<string, bool> nextShadowed = shadowed;
+			if ((node.kind == NK_CLASS_DECL || node.kind == NK_INTERFACE_DECL || node.kind == NK_FUNCTION_DECL || node.kind == NK_METHOD_DECL) && node.genericParams().length > 0) {
+				Map<string, bool> inner = {};
+				for name in shadowed.keys() { inner.put(name, true); }
+				for name in node.genericParams() { inner.put(name, true); }
+				nextShadowed = inner;
 			}
 			children.clear();
 			AstStructure.children(node, children);
-			for child in children { stack.push(child); }
+			for child in children {
+				stack.push(child);
+				scopes.push(nextShadowed);
+			}
 		}
 	}
 
-	/* Every generic parameter a class, interface or method declares. */
+	/* Every generic parameter a class, interface, function or method declares. */
 	class Map<string, bool> genericParameterNames(Node program) {
 		Map<string, bool> names = {};
 		for declaration in program.declarations() {
-			if (declaration.kind != NK_CLASS_DECL && declaration.kind != NK_INTERFACE_DECL) { continue; }
+			if (declaration.kind != NK_CLASS_DECL && declaration.kind != NK_INTERFACE_DECL && declaration.kind != NK_FUNCTION_DECL) { continue; }
 			for name in declaration.genericParams() { names.put(name, true); }
 			if (declaration.kind != NK_CLASS_DECL) { continue; }
 			for member in declaration.members() {
@@ -631,10 +662,15 @@ class DeclarationRegistry {
 		return names;
 	}
 
-	private void normalizeRecordTag(Node typeExpr, Map<string, bool> records) {
+	private void normalizeRecordTag(Node typeExpr, Map<string, string> unshadowedRecords, Map<string, string> shadowedRecords, Map<string, bool> shadowed) {
 		string name = SemanticTypeSystem.recordTagName(typeExpr.base);
-		if (name == typeExpr.base || !records.has(name) || !self.analyzed.structTable.has(name)) { return; }
-		if (SemanticTypeSystem.recordKeyword(self.analyzed.structTable.get(name)) + " " + name == typeExpr.base) { typeExpr.base = name; }
+		if (name != typeExpr.base) {
+			if (unshadowedRecords.has(name) && unshadowedRecords.get(name) + " " + name == typeExpr.base) { typeExpr.base = name; }
+			return;
+		}
+		if (shadowedRecords.has(typeExpr.base) && !shadowed.has(typeExpr.base)) {
+			typeExpr.base = shadowedRecords.get(typeExpr.base) + " " + typeExpr.base;
+		}
 	}
 
 	/* `typedef struct P P;` or `typedef struct P* P;`: the alias reuses the

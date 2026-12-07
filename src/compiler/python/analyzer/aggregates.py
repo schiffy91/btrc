@@ -214,7 +214,11 @@ class InitializerAnalyzer:
             return InitializerPlan(False)
         steps: list[InitializerStep] = []
         struct_name = TypeSystem.record_tag_name(canonical.base)
-        declaration = self.index.struct_table.get(struct_name)
+        declaration = (
+            None
+            if self.semantic_types.is_active_type_parameter(canonical)
+            else self.index.struct_table.get(struct_name)
+        )
         if declaration is not None and (not declaration.is_forward):
             if (
                 initializer.elements
@@ -547,7 +551,7 @@ class AggregateAnalyzer:
     def validate_struct_field_access(self, expression, object_type) -> bool:
         """Validate a member access when its receiver is a known C struct."""
         canonical = self.types.canonical_type(object_type)
-        if canonical is None:
+        if canonical is None or self.types.is_active_type_parameter(canonical):
             return False
         struct_name = TypeSystem.record_tag_name(canonical.base)
         declaration = self.index.struct_table.get(struct_name)
@@ -1289,6 +1293,8 @@ class AggregateAnalyzer:
             member = class_info.fields.get(target.field)
             if member is not None:
                 return (member, "instance-field")
+        if self.types.is_active_type_parameter(receiver):
+            return (None, None)
         struct_name = TypeSystem.record_tag_name(receiver.base)
         structure = self.index.struct_table.get(struct_name)
         if structure is not None:

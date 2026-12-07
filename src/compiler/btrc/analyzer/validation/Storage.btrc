@@ -699,6 +699,7 @@ class StorageValidator {
 			return classMember;
 		}
 
+		if (self.state.typeParams.has(receiverType.base)) { return null; }
 		string structName = receiverType.base;
 		structName = SemanticTypeSystem.recordTagName(structName);
 		if (!self.state.analyzed.structTable.has(structName)) { return null; }
@@ -726,6 +727,7 @@ class StorageValidator {
 		Node? receiverType = self.types.inferType(expression.obj,  vars);
 		receiverType = self.types.resolveAliases(receiverType);
 		if (receiverType == null) { return false; }
+		if (self.state.typeParams.has(receiverType.base)) { return false; }
 		string structName = receiverType.base;
 		structName = SemanticTypeSystem.recordTagName(structName);
 		return self.state.analyzed.structTable.has(structName);
@@ -987,6 +989,7 @@ class StorageValidator {
 	}
 
 	public bool structContainsConst(Node? typeExpr, Analyzed analyzed, Map<string, bool> visiting) {
+		if (typeExpr != null && self.state.typeParams.has(typeExpr.base)) { return false; }
 		string name = StorageValidator.structTypeName(typeExpr, analyzed);
 		if (name == "" || visiting.has(name) || !analyzed.structTable.has(name)) {
 			return false;

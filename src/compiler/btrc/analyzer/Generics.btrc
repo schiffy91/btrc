@@ -57,6 +57,31 @@ class TemplateMethodCall {
 	}
 }
 
+/* A concrete generic-method call made inside a non-lifecycle generic-class
+ * callable (method or property accessor), deferred until closeCallableDemand
+ * proves that callable is reached from the program. */
+class DeferredCallableMethodCall {
+	public string scope;
+	public string instanceContext;
+	public string scopeOwner;
+	public Node? call;
+	public string classBase;
+	public string methodName;
+	public Vector<Node> classArgs;
+	public Vector<Node> methodArgs;
+
+	public DeferredCallableMethodCall(string scope, string instanceContext, string scopeOwner, Node? call, string classBase, string methodName, Vector<Node> classArgs, Vector<Node> methodArgs) {
+		self.scope = scope;
+		self.instanceContext = instanceContext;
+		self.scopeOwner = scopeOwner;
+		self.call = call;
+		self.classBase = classBase;
+		self.methodName = methodName;
+		self.classArgs = classArgs;
+		self.methodArgs = methodArgs;
+	}
+}
+
 /* The realtime plain-data payload rules: which payloads each realtime
  * container admits. Validation applies them where a payload is concrete;
  * a specialization rechecks them under its own arguments. */
@@ -173,6 +198,12 @@ class GenericSpecializer {
 	private Node? callableReturnType = null;
 	private Map<string, Vector<ClassCallableInstance>> callableDependencies = {};
 	private Map<string, bool> callableDependencySeen = {};
+	private Map<string, Vector<DeferredCallableMethodCall>> deferredMethodCalls = {};
+	private Map<string, bool> deferredMethodCallSeen = {};
+	private Map<string, bool> reachedCallables = {};
+	private string templateCallableKey = "";
+	private string replayScopeOwner = "";
+	private bool skipGenericMethodCalls = false;
 	private Map<string, Vector<string>> interfaceCallableNamesByClass = {};
 	/* hosted_abi.toml's limits.generic_argument_nesting. */
 	private int nestingLimit;
@@ -322,6 +353,8 @@ class GenericSpecializer {
 			} else if (fact.kind == VALIDATION_CALL_ARGUMENTS) {
 				Node? call = fact.node;
 				if (call != null) { a.recordMethodCallArguments(call, fact.arguments); }
+			} else if (fact.kind == VALIDATION_CALLABLE_METHOD) {
+				self.addDeferredMethodCall(DeferredCallableMethodCall(fact.detail, a.activeInstance, self.replayScopeOwner, fact.node, fact.name, fact.member, fact.arguments, fact.moreArguments));
 			}
 		}
 	}
@@ -336,7 +369,10 @@ class GenericSpecializer {
 		Vector<ValidationFact>? facts = records.recordedInstance(template, self.instanceSection(context));
 		if (facts == null) { return false; }
 		string previous = self.analyzed.beginInstance(context);
+		string previousReplayOwner = self.replayScopeOwner;
+		self.replayScopeOwner = template.name;
 		self.replayDemand(facts);
+		self.replayScopeOwner = previousReplayOwner;
 		self.analyzed.endInstance(previous);
 		return true;
 	}
@@ -381,7 +417,18 @@ class GenericSpecializer {
 		self.collectNativeCallbackInstances(hostedAbi);
 		BtrccPhaseTimer.mark("c-native");
 		self.closeProgramGenericExpressionGraph(program, self.analyzed, self.operators);
-		self.closeCallableDemand();
+		while (true) {
+			int prevClasses = self.analyzed.genericInstances.length;
+			int prevMethods = self.analyzed.methodGenInstances.length;
+			int prevCallables = self.analyzed.classCallableInstances.length;
+			self.closeCallableDemand();
+			if (self.analyzed.genericInstances.length != prevClasses || self.analyzed.methodGenInstances.length != prevMethods) {
+				self.closeGenericInstanceGraph(self.analyzed, self.operators);
+			}
+			if (self.analyzed.genericInstances.length == prevClasses && self.analyzed.methodGenInstances.length == prevMethods && self.analyzed.classCallableInstances.length == prevCallables) {
+				break;
+			}
+		}
 		self.reportGrowth();
 		self.validateRealtimeChecks();
 	}
@@ -526,51 +573,99 @@ class GenericSpecializer {
      * re-inferred once per enclosing call, which is exponential in chain depth
      * and matches the reference analyzer's session-wide node-type cache. */
 	private void collectMethodGenericsDecl(Node d, Analyzed a, OperatorSemantics operators) {
-		if (d.kind == NK_FUNCTION_DECL) {
-			Map<string, Node> vt = {};
+		if (d.kind == NK_VAR_DECL_STMT) {
+			if (!self.gatheringTemplates && d.initializer != null) {
+				Map<string, Node> vt = self.genericClosureCopyTypes(a.globalVarTypes);
+				bool ownsMemo = self.expressions.beginScopedMemo();
+				self.collectMethodGenericsExpr(d.initializer, a, operators, vt);
+				self.expressions.endScopedMemo(ownsMemo);
+			}
+		} else if (d.kind == NK_FUNCTION_DECL) {
+			if (self.gatheringTemplates) { return; }
+			Map<string, Node> vt = self.genericClosureCopyTypes(a.globalVarTypes);
+			bool ownsMemo = self.expressions.beginScopedMemo();
 			int i = 0;
 			while (i < d.params().length) {
-				vt.put(d.params().get(i).name, d.params().get(i).type);
+				Node param = d.params().get(i);
+				if (param.default_ != null) { self.collectMethodGenericsExpr(param.default_, a, operators, vt); }
+				vt.put(param.name, param.type);
 				i = i + 1;
 			}
 			if (d.bodyNode != null) {
-				bool ownsMemo = self.expressions.beginScopedMemo();
 				self.collectMethodGenericsBlock(d.bodyNode, a, operators, vt);
-				self.expressions.endScopedMemo(ownsMemo);
 			}
+			self.expressions.endScopedMemo(ownsMemo);
 		} else if (d.kind == NK_CLASS_DECL && d.genericParams().length == 0) {
 			int i = 0;
 			while (i < d.members().length) {
 				Node mem = d.members().get(i);
-				bool genericMethod = mem.kind == NK_METHOD_DECL && mem.genericParams().length > 0;
-				if (mem.kind == NK_METHOD_DECL && mem.bodyNode != null && (genericMethod || !self.gatheringTemplates)) {
-					Map<string, Node> vt = {};
+				if (mem.kind == NK_FIELD_DECL && !self.gatheringTemplates && mem.initializer != null) {
+					Map<string, Node> vt = self.genericClosureCopyTypes(a.globalVarTypes);
 					Node selfT = SemanticTypeSystem.namedClass(d.name);
 					selfT.pointerDepth = 1;
 					vt.put("self", selfT);
-					int p = 0;
-					while (p < mem.params().length) {
-						vt.put(mem.params().get(p).name, mem.params().get(p).type);
-						p = p + 1;
-					}
-					/* A generic method's body is a template in its own parameters. */
-					Map<string, bool> previousParameters = self.templateParameters;
-					self.templateParameters = SemanticTypeSystem.genericParameterSet(mem.genericParams());
-					self.templateOwner = d.name;
-					self.templateMethod = mem.genericParams().length > 0 ? mem.name : "";
 					bool ownsMemo = self.expressions.beginScopedMemo();
-					self.collectMethodGenericsBlock(mem.bodyNode, a, operators, vt);
+					self.collectMethodGenericsExpr(mem.initializer, a, operators, vt);
 					self.expressions.endScopedMemo(ownsMemo);
-					self.templateParameters = previousParameters;
-					self.templateOwner = "";
-					self.templateMethod = "";
+				} else if (mem.kind == NK_PROPERTY_DECL && !self.gatheringTemplates) {
+					Map<string, Node> baseVt = self.genericClosureCopyTypes(a.globalVarTypes);
+					Node selfT = SemanticTypeSystem.namedClass(d.name);
+					selfT.pointerDepth = 1;
+					baseVt.put("self", selfT);
+					if (mem.getterBody != null) {
+						Map<string, Node> getterVt = self.genericClosureCopyTypes(baseVt);
+						bool ownsMemo = self.expressions.beginScopedMemo();
+						self.collectMethodGenericsBlock(mem.getterBody, a, operators, getterVt);
+						self.expressions.endScopedMemo(ownsMemo);
+					}
+					if (mem.setterBody != null) {
+						Map<string, Node> setterVt = self.genericClosureCopyTypes(baseVt);
+						if (mem.type != null) { setterVt.put("value", mem.type); }
+						bool ownsMemo = self.expressions.beginScopedMemo();
+						self.collectMethodGenericsBlock(mem.setterBody, a, operators, setterVt);
+						self.expressions.endScopedMemo(ownsMemo);
+					}
+				} else if (mem.kind == NK_METHOD_DECL) {
+					bool genericMethod = mem.genericParams().length > 0;
+					if (genericMethod || !self.gatheringTemplates) {
+						Map<string, Node> vt = self.genericClosureCopyTypes(a.globalVarTypes);
+						if (mem.access != "class") {
+							Node selfT = SemanticTypeSystem.namedClass(d.name);
+							selfT.pointerDepth = 1;
+							vt.put("self", selfT);
+						}
+						/* A generic method's body is a template in its own parameters. */
+						Map<string, bool> previousParameters = self.templateParameters;
+						string previousCallableKey = self.templateCallableKey;
+						self.templateParameters = SemanticTypeSystem.genericParameterSet(mem.genericParams());
+						self.templateOwner = d.name;
+						self.templateMethod = genericMethod ? mem.name : "";
+						self.templateCallableKey = "";
+						bool ownsMemo = self.expressions.beginScopedMemo();
+						int p = 0;
+						while (p < mem.params().length) {
+							Node param = mem.params().get(p);
+							if (param.default_ != null) { self.collectMethodGenericsExpr(param.default_, a, operators, vt); }
+							vt.put(param.name, param.type);
+							p = p + 1;
+						}
+						if (mem.bodyNode != null) {
+							self.collectMethodGenericsBlock(mem.bodyNode, a, operators, vt);
+						}
+						self.expressions.endScopedMemo(ownsMemo);
+						self.templateParameters = previousParameters;
+						self.templateOwner = "";
+						self.templateMethod = "";
+						self.templateCallableKey = previousCallableKey;
+					}
 				}
 				i = i + 1;
 			}
 		} else if (d.kind == NK_CLASS_DECL) {
-			/* Generic-class method bodies are templates. Their calls are recorded
+			/* Generic-class member bodies are templates. Their calls are recorded
 			 * in the template's own terms for validating the template; concrete
-			 * instances come from the per-instance closure scans. */
+			 * instances come from the per-instance closure scans and callable
+			 * reachability. */
 			Vector<Node> parameters = [];
 			for name in d.genericParams() {
 				Node parameter = Node();
@@ -578,22 +673,82 @@ class GenericSpecializer {
 				parameter.base = name;
 				parameters.push(parameter);
 			}
+			Map<string, bool> classParamSet = SemanticTypeSystem.genericParameterSet(d.genericParams());
 			for member in d.members() {
-				if (member.kind != NK_METHOD_DECL || member.bodyNode == null) { continue; }
-				Map<string, bool> previous = self.templateParameters;
-				self.templateParameters = SemanticTypeSystem.genericParameterSet(d.genericParams());
-				for name in member.genericParams() { self.templateParameters.put(name, true); }
-				self.templateOwner = d.name;
-				self.templateMethod = member.genericParams().length > 0 ? member.name : "";
-				Map<string, Node> vt = {};
-				vt.put("self", self.genericClosureSelfType(d.name, parameters));
-				for parameter in member.params() { vt.put(parameter.name, parameter.type); }
-				bool ownsMemo = self.expressions.beginScopedMemo();
-				self.collectMethodGenericsBlock(member.bodyNode, a, operators, vt);
-				self.expressions.endScopedMemo(ownsMemo);
-				self.templateParameters = previous;
-				self.templateOwner = "";
-				self.templateMethod = "";
+				if (member.kind == NK_FIELD_DECL && member.initializer != null) {
+					Map<string, bool> previous = self.templateParameters;
+					string previousCallableKey = self.templateCallableKey;
+					self.templateParameters = classParamSet;
+					self.templateOwner = d.name;
+					self.templateMethod = "";
+					self.templateCallableKey = d.name;
+					Map<string, Node> vt = self.genericClosureCopyTypes(a.globalVarTypes);
+					vt.put("self", self.genericClosureSelfType(d.name, parameters));
+					bool ownsMemo = self.expressions.beginScopedMemo();
+					self.collectMethodGenericsExpr(member.initializer, a, operators, vt);
+					self.expressions.endScopedMemo(ownsMemo);
+					self.templateParameters = previous;
+					self.templateOwner = "";
+					self.templateMethod = "";
+					self.templateCallableKey = previousCallableKey;
+				} else if (member.kind == NK_PROPERTY_DECL) {
+					Map<string, bool> previous = self.templateParameters;
+					string previousCallableKey = self.templateCallableKey;
+					self.templateParameters = classParamSet;
+					self.templateOwner = d.name;
+					self.templateMethod = "";
+					if (member.getterBody != null) {
+						self.templateCallableKey = d.name + "::get::" + member.name;
+						Map<string, Node> getterVt = self.genericClosureCopyTypes(a.globalVarTypes);
+						getterVt.put("self", self.genericClosureSelfType(d.name, parameters));
+						bool ownsMemo = self.expressions.beginScopedMemo();
+						self.collectMethodGenericsBlock(member.getterBody, a, operators, getterVt);
+						self.expressions.endScopedMemo(ownsMemo);
+					}
+					if (member.setterBody != null) {
+						self.templateCallableKey = d.name + "::set::" + member.name;
+						Map<string, Node> setterVt = self.genericClosureCopyTypes(a.globalVarTypes);
+						setterVt.put("self", self.genericClosureSelfType(d.name, parameters));
+						if (member.type != null) { setterVt.put("value", member.type); }
+						bool ownsMemo = self.expressions.beginScopedMemo();
+						self.collectMethodGenericsBlock(member.setterBody, a, operators, setterVt);
+						self.expressions.endScopedMemo(ownsMemo);
+					}
+					self.templateParameters = previous;
+					self.templateOwner = "";
+					self.templateMethod = "";
+					self.templateCallableKey = previousCallableKey;
+				} else if (member.kind == NK_METHOD_DECL) {
+					Map<string, bool> previous = self.templateParameters;
+					string previousCallableKey = self.templateCallableKey;
+					self.templateParameters = SemanticTypeSystem.genericParameterSet(d.genericParams());
+					for name in member.genericParams() { self.templateParameters.put(name, true); }
+					self.templateOwner = d.name;
+					bool genericMethod = member.genericParams().length > 0;
+					self.templateMethod = genericMethod ? member.name : "";
+					if (genericMethod) {
+						self.templateCallableKey = d.name + "." + member.name;
+					} else if (member.isConstructor || member.name == "__del__") {
+						self.templateCallableKey = d.name;
+					} else {
+						self.templateCallableKey = d.name + "::method::" + member.name;
+					}
+					Map<string, Node> vt = self.genericClosureCopyTypes(a.globalVarTypes);
+					vt.put("self", self.genericClosureSelfType(d.name, parameters));
+					bool ownsMemo = self.expressions.beginScopedMemo();
+					for parameter in member.params() {
+						if (parameter.default_ != null) { self.collectMethodGenericsExpr(parameter.default_, a, operators, vt); }
+						vt.put(parameter.name, parameter.type);
+					}
+					if (member.bodyNode != null) {
+						self.collectMethodGenericsBlock(member.bodyNode, a, operators, vt);
+					}
+					self.expressions.endScopedMemo(ownsMemo);
+					self.templateParameters = previous;
+					self.templateOwner = "";
+					self.templateMethod = "";
+					self.templateCallableKey = previousCallableKey;
+				}
 			}
 		}
 	}
@@ -611,6 +766,9 @@ class GenericSpecializer {
 	private void collectMethodGenericsStmt(Node s, Analyzed a, OperatorSemantics operators, Map<string, Node> vt) {
 		if (s == null) { return; }
 		if (s.kind == NK_VAR_DECL_STMT) {
+			if (s.type != null && s.type.isArray && s.type.arraySize != null) {
+				self.collectMethodGenericsExpr(s.type.arraySize, a, operators, vt);
+			}
 			self.collectMethodGenericsExpr(s.initializer, a, operators, vt);
 			if (s.type != null) {
 				vt.put(s.name, s.type);
@@ -648,7 +806,15 @@ class GenericSpecializer {
 			self.collectMethodGenericsBlock(s.bodyNode, a, operators, vt);
 		} else if (s.kind == NK_FOR_IN_STMT || s.kind == NK_PARALLEL_FOR_STMT) {
 			self.collectMethodGenericsExpr(s.iterable, a, operators, vt);
-			self.collectMethodGenericsBlock(s.bodyNode, a, operators, vt);
+			Node? iterableType = self.expressions.inferSpecialization(s.iterable, vt);
+			Node? elementType = self.genericClosureIterationType(iterableType, a);
+			Map<string, Node> nested = self.genericClosureCopyTypes(vt);
+			if (elementType != null) { nested.put(s.varName, elementType); }
+			string? valueName = s.varName2;
+			if (valueName != null && iterableType != null && iterableType.genericArgs().length > 1) {
+				nested.put(valueName, iterableType.genericArgs().get(1));
+			}
+			self.collectMethodGenericsBlock(s.bodyNode, a, operators, nested);
 		} else if (s.kind == NK_DELETE_STMT) {
 			self.collectMethodGenericsExpr(s.expr, a, operators, vt);
 		} else if (s.kind == NK_TRY_CATCH_STMT) {
@@ -656,7 +822,11 @@ class GenericSpecializer {
 				self.collectMethodGenericsBlock(s.tryBlock, a, operators, vt);
 			}
 			if (s.catchBlock != null) {
-				self.collectMethodGenericsBlock(s.catchBlock, a, operators, vt);
+				Map<string, Node> caught = self.genericClosureCopyTypes(vt);
+				if (s.catchVar != "") {
+					caught.put(s.catchVar, s.catchType != null ? s.catchType : SemanticTypeSystem.primitive("string"));
+				}
+				self.collectMethodGenericsBlock(s.catchBlock, a, operators, caught);
 			}
 			if (s.finallyBlock != null) {
 				self.collectMethodGenericsBlock(s.finallyBlock, a, operators, vt);
@@ -712,19 +882,39 @@ class GenericSpecializer {
 		Vector<Node> pending = [root];
 		while (pending.length > 0) {
 			Node e = pending.pop();
-			if (e.kind == NK_CALL_EXPR) {
-				self.collectMethodGenericCall(e, a, operators, vt);
+			if (e.kind == NK_LAMBDA_EXPR) {
+				if (self.templateParameters.length > 0) { continue; }
+				Map<string, Node> nested = self.genericClosureCopyTypes(vt);
+				int parameter = 0;
+				while (parameter < e.params().length) {
+					Node value = e.params().get(parameter);
+					if (value.default_ != null) { self.collectMethodGenericsExpr(value.default_, a, operators, nested); }
+					if (value.type != null) { nested.put(value.name, value.type); }
+					parameter = parameter + 1;
+				}
+				if (e.bodyNode != null && e.bodyNode.kind == NK_LAMBDA_BLOCK) {
+					self.collectMethodGenericsBlock(e.bodyNode.bodyNode, a, operators, nested);
+				} else if (e.bodyNode != null && e.bodyNode.kind == NK_LAMBDA_EXPR_BODY) {
+					self.collectMethodGenericsExpr(e.bodyNode.expression, a, operators, nested);
+				}
+				continue;
 			}
-			self.pushGenericOperands(e, pending, false);
+			if (e.kind == NK_SPAWN_EXPR && self.templateParameters.length > 0) { continue; }
+			if (e.kind == NK_CALL_EXPR) {
+				Map<string, Node> noSubs = {};
+				self.collectMethodGenericCall(e, a, operators, vt, noSubs);
+			}
+			self.pushGenericOperands(e, pending, true);
 		}
 	}
 
-	/* If `call` is an instance method call to a generic method, infer its method
-     * type args and record a monomorphization target. Mirrors
-     * generic_methods._collect_generic_method_instance. */
-	private void collectMethodGenericCall(Node call, Analyzed a, OperatorSemantics operators, Map<string, Node> vt) {
+	/* If `call` is an instance or static method call to a generic method, infer
+	 * its method type args and record a monomorphization target (or defer it
+	 * when inside an unreached generic-class callable). Returns true when a
+	 * generic-method call in a non-lifecycle callable was deferred or skipped. */
+	private bool collectMethodGenericCall(Node call, Analyzed a, OperatorSemantics operators, Map<string, Node> vt, Map<string, Node> activeSubs) {
 		Node callee = call.callee;
-		if (callee == null || callee.kind != NK_FIELD_ACCESS_EXPR) { return; }
+		if (callee == null || callee.kind != NK_FIELD_ACCESS_EXPR) { return false; }
 		Node objNode = callee.obj;
 		string method = callee.field;
 		Node? ot = null;
@@ -733,12 +923,15 @@ class GenericSpecializer {
 			 * call like an instance method, on its non-generic owner (static
 			 * methods of generic classes are refused at declaration). */
 			Node? staticMethod = a.classMethod(objNode.name, method);
-			if (vt.has(objNode.name) || staticMethod == null || staticMethod.kind != NK_METHOD_DECL || staticMethod.genericParams().length == 0) { return; }
+			if (vt.has(objNode.name) || staticMethod == null || staticMethod.kind != NK_METHOD_DECL || staticMethod.genericParams().length == 0) { return false; }
 			ot = SemanticTypeSystem.namedClass(objNode.name);
 		} else {
 			ot = self.expressions.inferSpecialization(objNode, vt);
+			if (ot != null && activeSubs.length > 0) {
+				ot = SemanticTypeSystem.resolveGenericType(ot, activeSubs, a);
+			}
 		}
-		if (ot == null) { return; }
+		if (ot == null) { return false; }
 		/* Resolve the owning method declaration (generic instance OR plain class).
          * `classArgs` is a FRESH copy of the receiver's generic args (never an alias
          * of the AST's `ot.generic_args` — aliasing a borrowed managed vector into a
@@ -756,10 +949,10 @@ class GenericSpecializer {
 			methodDecl = a.classMethod(ot.base, method);
 			classBase = ot.base;
 		} else {
-			return;
+			return false;
 		}
-		if (methodDecl == null || methodDecl.kind != NK_METHOD_DECL) { return; }
-		if (methodDecl.genericParams().length == 0) { return; }
+		if (methodDecl == null || methodDecl.kind != NK_METHOD_DECL) { return false; }
+		if (methodDecl.genericParams().length == 0) { return false; }
 
 		/* Class-level substitutions (e.g. {T: int} for Vector<int>). */
 		Map<string, Node> classSubs = {};
@@ -774,7 +967,7 @@ class GenericSpecializer {
 
 		/* Infer each method type parameter from the arguments. */
 		Map<string, Node> methodSubs = {};
-		self.inferMethodTypeArgs(call, methodDecl, classSubs, a, operators, vt, methodSubs);
+		self.inferMethodTypeArgs(call, methodDecl, classSubs, a, operators, vt, activeSubs, methodSubs);
 		Vector<Node> methodArgs = [];
 		/* An inferred argument naming one of the method's own parameters was
 		 * left unbound, unless the enclosing template declares that name: a
@@ -818,43 +1011,67 @@ class GenericSpecializer {
 				self.addTemplateCall(call, TemplateMethodCall(classBase, method, classArgs, methodParameters, symbolicArgs, call.line, call.col));
 			}
 		}
-		if (!ok || self.gatheringTemplates) { return; }
-		/* A template call whose args name the template's parameters is not an
-		 * instance; keep its args for validating the template itself. */
+		if (!ok || self.gatheringTemplates) { return false; }
+		/* Inside any generic template body, record arguments for template
+		 * validation without eagerly specializing concrete instances: concrete
+		 * specialization waits until an instance (and, for non-lifecycle class
+		 * callables, that callable) is actually reached. */
 		if (self.templateParameters.length > 0) {
-			bool templated = false;
-			for argument in classArgs { if (TypeIdentity.referencesNames(argument, self.templateParameters)) { templated = true; } }
-			for argument in methodArgs { if (TypeIdentity.referencesNames(argument, self.templateParameters)) { templated = true; } }
-			if (templated) {
-				a.recordMethodCallArguments(call, methodArgs);
-				return;
-			}
+			a.recordMethodCallArguments(call, methodArgs);
+			return false;
 		}
+		/* Inside a non-lifecycle callable of a generic class instance, defer
+		 * specializing generic-method calls until closeCallableDemand proves
+		 * that callable is reached from the program. */
+		if (self.scopeOwner != "" && self.scopeMethod == "" && self.callableScope != "root") {
+			if (!self.validated) { return true; }
+			ValidationFact? deferredFact = a.journalFact(VALIDATION_CALLABLE_METHOD, call, null);
+			if (deferredFact != null) {
+				deferredFact.detail = self.callableScope;
+				deferredFact.name = classBase;
+				deferredFact.member = method;
+				deferredFact.arguments = classArgs;
+				deferredFact.moreArguments = methodArgs;
+			}
+			self.addDeferredMethodCall(DeferredCallableMethodCall(self.callableScope, a.activeInstance, self.scopeOwner, call, classBase, method, classArgs, methodArgs));
+			return true;
+		}
+		self.registerMethodGenericInstance(call, classBase, method, classArgs, methodArgs, a);
+		return false;
+	}
 
+	private void registerMethodGenericInstance(Node? call, string classBase, string method, Vector<Node> classArgs, Vector<Node> methodArgs, Analyzed a) {
+		Node? methodDecl = null;
+		bool ownerGeneric = classArgs.length > 0 && a.isGenericClass(classBase);
+		if (ownerGeneric) {
+			methodDecl = a.genericClassMethod(classBase, method);
+		} else if (a.isClass(classBase)) {
+			methodDecl = a.classMethod(classBase, method);
+		}
+		if (methodDecl == null || methodDecl.kind != NK_METHOD_DECL) { return; }
+		Node site = call != null ? call : methodDecl;
 		string owner = classBase + "." + method;
 		string key = TypeIdentity.methodInstanceKey(classBase, classArgs, method, methodArgs);
 		if (!a.methodGenSeen.has(key)) {
 			Vector<Node> instanceArguments = [];
 			for argument in classArgs { instanceArguments.push(argument); }
 			for argument in methodArgs { instanceArguments.push(argument); }
-			if (!self.admitSpecialization("method '" + owner + "'", instanceArguments, call)) { return; }
+			if (!self.admitSpecialization("method '" + owner + "'", instanceArguments, site)) { return; }
 		}
 		self.validateGenericArgumentsForOwner(owner, methodArgs);
 
-		/* Resolve and validate the full signature before recording an instance.
-         * This catches nested-array composition and nested writable class
-         * specializations after class- and method-level substitution. */
 		Map<string, Node> full = {};
-		Vector<string> csk = classSubs.keys();
-		int ci = 0;
-		while (ci < csk.length) {
-			full.put(csk.get(ci), classSubs.get(csk.get(ci)));
-			ci = ci + 1;
+		if (ownerGeneric) {
+			Node gdecl = a.genericClassTable.get(classBase);
+			int gi = 0;
+			while (gi < gdecl.genericParams().length && gi < classArgs.length) {
+				full.put(gdecl.genericParams().get(gi), classArgs.get(gi));
+				gi = gi + 1;
+			}
 		}
 		int mi = 0;
-		while (mi < methodDecl.genericParams().length) {
-			string gp = methodDecl.genericParams().get(mi);
-			if (methodSubs.has(gp)) { full.put(gp, methodSubs.get(gp)); }
+		while (mi < methodDecl.genericParams().length && mi < methodArgs.length) {
+			full.put(methodDecl.genericParams().get(mi), methodArgs.get(mi));
 			mi = mi + 1;
 		}
 		self.validateSpecializedType(owner, methodDecl.returnType, full, a);
@@ -876,11 +1093,11 @@ class GenericSpecializer {
 			a.methodGenInstances.push(MethodGenInstance(classBase, method, classArgs, methodArgs));
 			string methodOwner = classArgs.length > 0 ? GenericSpecializer.specializationSpelling(classBase, classArgs, a) : classBase;
 			Vector<Node> templates = [methodDecl];
-			self.realtimeChecks.push(RealtimePayloadCheck(methodOwner + "." + GenericSpecializer.specializationSpelling(method, methodArgs, a), templates, full, call));
+			self.realtimeChecks.push(RealtimePayloadCheck(methodOwner + "." + GenericSpecializer.specializationSpelling(method, methodArgs, a), templates, full, site));
 		}
 		/* Record per-call-site method args for IR-gen mangling, per instance
 		 * while an instance's body is scanned. */
-		a.recordMethodCallArguments(call, methodArgs);
+		if (call != null) { a.recordMethodCallArguments(call, methodArgs); }
 
 		/* Register concrete generic types that the substituted signature mentions
          * (e.g. Vector<string> from mapTo's return type), reached from this
@@ -898,6 +1115,47 @@ class GenericSpecializer {
 		self.scopeMethod = previousMethod;
 	}
 
+	private void addDeferredMethodCall(DeferredCallableMethodCall item) {
+		string callId = item.call == null ? "" : AstIdentity.key(item.call);
+		string key = item.scope + "|" + callId + "|" + TypeIdentity.methodInstanceKey(item.classBase, item.classArgs, item.methodName, item.methodArgs);
+		if (self.deferredMethodCallSeen.has(key)) { return; }
+		self.deferredMethodCallSeen.put(key, true);
+		if (!self.deferredMethodCalls.has(item.scope)) {
+			Vector<DeferredCallableMethodCall> items = [];
+			self.deferredMethodCalls.put(item.scope, items);
+		}
+		self.deferredMethodCalls.get(item.scope).push(item);
+		if (self.reachedCallables.has(item.scope)) {
+			self.activateDeferredMethodCall(item);
+		}
+	}
+
+	private void activateDeferredMethodCall(DeferredCallableMethodCall item) {
+		string previousInstance = self.analyzed.beginInstance(item.instanceContext);
+		string previousOwner = self.scopeOwner;
+		string previousMethod = self.scopeMethod;
+		self.scopeOwner = item.scopeOwner;
+		self.scopeMethod = "";
+		self.registerMethodGenericInstance(item.call, item.classBase, item.methodName, item.classArgs, item.methodArgs, self.analyzed);
+		self.scopeOwner = previousOwner;
+		self.scopeMethod = previousMethod;
+		self.analyzed.endInstance(previousInstance);
+	}
+
+	private void enterTemplateCallableScope(string owner, string templateKey) {
+		if (self.reachedScopes.has(templateKey)) { return; }
+		self.reachedScopes.put(templateKey, true);
+		if (self.templateCalls.has(templateKey)) {
+			string previousOwner = self.scopeOwner;
+			string previousMethod = self.scopeMethod;
+			self.scopeOwner = owner;
+			self.scopeMethod = "";
+			for templateCall in self.templateCalls.get(templateKey) { self.recordMethodUse(templateCall); }
+			self.scopeOwner = previousOwner;
+			self.scopeMethod = previousMethod;
+		}
+	}
+
 	/* Resolve `t` through `subs` and register any concrete generic instance it
      * (or its nested args) names. */
 	private void registerSubstitutedGenerics(Node? t, Map<string, Node> subs, Analyzed a) {
@@ -910,7 +1168,7 @@ class GenericSpecializer {
 	/* Infer concrete bindings for each method type parameter by unifying every
      * method parameter's declared type (after class-level substitution) against
      * the corresponding argument's inferred type. Writes results into `subs`. */
-	private void inferMethodTypeArgs(Node call, Node method, Map<string, Node> classSubs, Analyzed a, OperatorSemantics operators, Map<string, Node> vt, Map<string, Node> subs) {
+	private void inferMethodTypeArgs(Node call, Node method, Map<string, Node> classSubs, Analyzed a, OperatorSemantics operators, Map<string, Node> vt, Map<string, Node> activeSubs, Map<string, Node> subs) {
 		/* Set of method type-param names. */
 		Map<string, bool> tparams = {};
 		int t = 0;
@@ -923,6 +1181,9 @@ class GenericSpecializer {
 			Node declared = SemanticTypeSystem.resolveGenericType(method.params().get(i).type, classSubs, a);
 			Node? actual = self.expressions.genericArgumentType(call.args().get(i), vt);
 			if (actual != null) {
+				if (activeSubs.length > 0) {
+					actual = SemanticTypeSystem.resolveGenericType(actual, activeSubs, a);
+				}
 				/* The reference spells every declared class type as a pointer
 				 * (upgrade_class_type), so a method instance inferred from one
 				 * carries that pointer in its symbol. */
@@ -988,7 +1249,7 @@ class GenericSpecializer {
 	/* Keep a template call in the method-generics walk's scope, adding its
 	 * uses now if a specialization already reached that scope. */
 	private void addTemplateCall(Node call, TemplateMethodCall templateCall) {
-		string key = GenericSpecializer.scopeKey(self.templateOwner, self.templateMethod);
+		string key = self.templateCallableKey != "" ? self.templateCallableKey : GenericSpecializer.scopeKey(self.templateOwner, self.templateMethod);
 		string callKey = key + "|" + AstIdentity.key(call);
 		if (self.templateCallKeys.has(callKey)) { return; }
 		self.templateCallKeys.put(callKey, true);
@@ -1307,6 +1568,7 @@ class GenericSpecializer {
 				Node node = pending.pop();
 				if (visited.has(node) || !a.bodyReached(node)) { continue; }
 				visited.put(node, true);
+				if (node.kind == NK_LAMBDA_EXPR || node.kind == NK_SPAWN_EXPR) { continue; }
 				AstStructure.children(node, pending);
 				/* A type no argument reaches was checked where it is declared. */
 				if (node.kind != NK_TYPE_EXPR || !TypeIdentity.referencesNames(node, substituted)) { continue; }
@@ -1906,13 +2168,25 @@ class GenericSpecializer {
 	}
 
 	private void closeCallableDemand() {
-		Vector<string> pending = ["root"];
+		Vector<string> pending = [];
+		if (!self.reachedCallables.has("root")) {
+			pending.push("root");
+		} else {
+			for scope in self.reachedCallables.keys() { pending.push(scope); }
+		}
 		Map<string, bool> visited = {};
 		int index = 0;
 		while (index < pending.length) {
 			string scope = pending.get(index++);
 			if (visited.has(scope)) { continue; }
 			visited.put(scope, true);
+			bool newlyReached = !self.reachedCallables.has(scope);
+			self.reachedCallables.put(scope, true);
+			if (newlyReached && self.deferredMethodCalls.has(scope)) {
+				for deferred in self.deferredMethodCalls.get(scope) {
+					self.activateDeferredMethodCall(deferred);
+				}
+			}
 			if (!self.callableDependencies.has(scope)) { continue; }
 			for dependency in self.callableDependencies.get(scope) {
 				string key = TypeIdentity.classCallableKey(dependency.receiver, dependency.kind, dependency.name);
@@ -1920,6 +2194,8 @@ class GenericSpecializer {
 					self.analyzed.classCallableSeen.put(key, true);
 					self.analyzed.classCallableInstances.push(dependency);
 				}
+				string templateKey = dependency.receiver.base + "::" + dependency.kind + "::" + dependency.name;
+				self.enterTemplateCallableScope(dependency.receiver.base, templateKey);
 				pending.push(key);
 			}
 		}
@@ -2150,10 +2426,13 @@ class GenericSpecializer {
 				continue;
 			}
 			if (self.genericClosureExpressionKind(node.kind)) {
-				Node? inferred = self.genericClosureExpressionType(node, substitutions, analyzed, operators, variables);
-				self.genericClosureRegisterType(inferred, substitutions, unresolved, analyzed);
-				if (node.kind == NK_CALL_EXPR) {
-					self.collectMethodGenericCall(node, analyzed, operators, variables);
+				bool deferredCall = false;
+				if (node.kind == NK_CALL_EXPR && !self.skipGenericMethodCalls) {
+					deferredCall = self.collectMethodGenericCall(node, analyzed, operators, variables, substitutions);
+				}
+				if (!deferredCall) {
+					Node? inferred = self.genericClosureExpressionType(node, substitutions, analyzed, operators, variables);
+					self.genericClosureRegisterType(inferred, substitutions, unresolved, analyzed);
 				}
 			}
 			if (self.validated) {
@@ -2234,9 +2513,11 @@ class GenericSpecializer {
 				continue;
 			}
 			if (node.kind == NK_LAMBDA_EXPR) {
+				if (self.scopeOwner != "") { continue; }
 				self.genericClosureWalkLambda(node, substitutions, unresolved, analyzed, operators, variables);
 				continue;
 			}
+			if (node.kind == NK_SPAWN_EXPR && self.scopeOwner != "") { continue; }
 
 			/* Keep generic discovery in its original field and list order. */
 			if (node.capturesStorage != null) { AstStructure.pushReversed(pending, node.capturesStorage); }
@@ -2357,9 +2638,12 @@ class GenericSpecializer {
 					self.memberOwner = self.scopeOwner;
 					self.memberMethod = member.genericParams().length > 0 ? member.name : "";
 					string previousScope = self.callableScope;
+					bool previousSkipCalls = self.skipGenericMethodCalls;
 					self.callableScope = member.isConstructor || member.name == "__del__" ? "root" : self.memberCallableScope(baseVariables, "method", member.name);
+					self.skipGenericMethodCalls = member.genericParams().length > 0;
 					self.genericClosureSeedParameters(member, substitutions, unresolved, analyzed, operators, variables);
 					self.genericClosureWalkNode(member.bodyNode, substitutions, unresolved, analyzed, operators, variables);
+					self.skipGenericMethodCalls = previousSkipCalls;
 					self.callableScope = previousScope;
 					self.memberOwner = previousOwner;
 					self.memberMethod = previousMember;

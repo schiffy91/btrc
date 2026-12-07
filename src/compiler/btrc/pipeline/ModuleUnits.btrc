@@ -2506,6 +2506,12 @@ class ValidationRecordCodec {
 					string? arguments = self.typesText(fact.arguments, ownSlot, own, foreign);
 					if (arguments == null) { return null; }
 					line = line + "\t" + arguments;
+				} else if (fact.kind == VALIDATION_CALLABLE_METHOD) {
+					if (!ValidationRecordCodec.plain(fact.detail) || !ValidationRecordCodec.plain(fact.name) || !ValidationRecordCodec.plain(fact.member)) { return null; }
+					string? classArguments = self.typesText(fact.arguments, ownSlot, own, foreign);
+					string? methodArguments = self.typesText(fact.moreArguments, ownSlot, own, foreign);
+					if (classArguments == null || methodArguments == null) { return null; }
+					line = line + "\t" + fact.detail + "\t" + fact.name + "\t" + fact.member + "\t" + classArguments + "\t" + methodArguments;
 				} else if (fact.kind == VALIDATION_REALTIME_EFFECT || fact.kind == VALIDATION_REALTIME_EDGE) {
 					if (!ValidationRecordCodec.plain(fact.name) || !ValidationRecordCodec.plain(fact.member) || !ValidationRecordCodec.plain(fact.detail)) { return null; }
 					line = line + "\t" + fact.name + "\t" + fact.member;
@@ -2651,6 +2657,18 @@ class ValidationRecordCodec {
 				Vector<Node>? arguments = self.typesAt(fields, cursor);
 				if (arguments == null || cursor.get(0) != fields.length) { return null; }
 				fact.arguments = arguments;
+			} else if (kind == VALIDATION_CALLABLE_METHOD) {
+				if (fields.length < 10) { return null; }
+				fact.detail = fields.get(5);
+				fact.name = fields.get(6);
+				fact.member = fields.get(7);
+				cursor.set(0, 8);
+				Vector<Node>? classArguments = self.typesAt(fields, cursor);
+				if (classArguments == null) { return null; }
+				Vector<Node>? methodArguments = self.typesAt(fields, cursor);
+				if (methodArguments == null || cursor.get(0) != fields.length) { return null; }
+				fact.arguments = classArguments;
+				fact.moreArguments = methodArguments;
 			} else if (kind == VALIDATION_REALTIME_EFFECT) {
 				if (fields.length != 8) { return null; }
 				fact.name = fields.get(5);

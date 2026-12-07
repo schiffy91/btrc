@@ -1,4 +1,4 @@
-"""Dual-compiler parity tests for issues #256, #257, #258, #259, and #260."""
+"""Dual-compiler parity tests for issues #255, #256, #257, #258, #259, and #260."""
 
 from __future__ import annotations
 
@@ -506,6 +506,126 @@ def test_stdlib_import_reports_source_line_numbers(tmp_path: Path, semantic_btrc
             "struct Pt { int x; };\nint f() { struct Pt a[2] = {{1}, {2}}; return a.x; }\nint main() { return 0; }\n",
             ("'Pt[]' has no member 'x'", 2, 47),
             id="issue260-struct-array-dot-member",
+        ),
+        pytest.param(
+            "class Box<T> {\n"
+            "    public T value;\n"
+            "    public Box(T value) { self.value = value; }\n"
+            "    public int f() {\n"
+            "        var fn = int function(int k) { return k + 1; };\n"
+            "        return fn(1);\n"
+            "    }\n"
+            "}\n"
+            "int main() { Box<int> b = new Box<int>(1); return b.f(); }\n",
+            ("Lambda expressions are not supported inside generic declarations", 5, 18),
+            id="issue255-function-literal-lambda-in-generic",
+        ),
+        pytest.param(
+            "class Box<T> {\n"
+            "    public T value;\n"
+            "    public Box(T value) { self.value = value; }\n"
+            "    public int f() {\n"
+            "        var fn = int function(int k) {\n"
+            "            Box<(T, int)>? next = null;\n"
+            "            (void)next;\n"
+            "            return k + 1;\n"
+            "        };\n"
+            "        return fn(1);\n"
+            "    }\n"
+            "}\n"
+            "int main() { Box<int> b = new Box<int>(1); return b.f(); }\n",
+            ("Lambda expressions are not supported inside generic declarations", 5, 18),
+            id="issue255-function-literal-lambda-growing-type-in-generic",
+        ),
+        pytest.param(
+            "class Util {\n"
+            "    public int loop<T>(T x) {\n"
+            "        (T, int) pair = (x, 1);\n"
+            "        return self.loop(pair);\n"
+            "    }\n"
+            "}\n"
+            "class Box<T> {\n"
+            "    public T value;\n"
+            "    public Box(T value) { self.value = value; }\n"
+            "    public int live(Util u) { return u.loop(self.value); }\n"
+            "}\n"
+            "int main() { Box<int> b = new Box<int>(1); Util u = new Util(); return b.live(u); }\n",
+            (
+                "Generic method 'Util.loop' grows its own type arguments through this use, so its specializations never end",
+                4,
+                16,
+            ),
+            id="issue255-called-growing-generic-method-in-class",
+        ),
+        pytest.param(
+            "class Util {\n"
+            "    public int loop<T>(T x) {\n"
+            "        (T, int) pair = (x, 1);\n"
+            "        return self.loop(pair);\n"
+            "    }\n"
+            "}\n"
+            "class Box<T> {\n"
+            "    public T value;\n"
+            "    public Box(T value) { self.value = value; }\n"
+            "    public int liveProp { get { Util u = new Util(); return u.loop(self.value); } }\n"
+            "}\n"
+            "int main() { Box<int> b = new Box<int>(1); return b.liveProp; }\n",
+            (
+                "Generic method 'Util.loop' grows its own type arguments through this use, so its specializations never end",
+                4,
+                16,
+            ),
+            id="issue255-called-growing-generic-method-in-property",
+        ),
+        pytest.param(
+            "struct Buffer { int count; int data[]; };\n"
+            "class Reader {\n"
+            "    public T get<T>(T* p) { return *p; }\n"
+            "}\n"
+            "int main() {\n"
+            "    Reader r = new Reader();\n"
+            "    struct Buffer* p = null;\n"
+            "    var f = () => r.get(p).count;\n"
+            "    return f();\n"
+            "}\n",
+            (
+                "Generic argument 1 for 'Reader.get' uses struct 'Buffer' with a flexible array member by value; use a pointer",
+                8,
+                19,
+            ),
+            id="issue255-lambda-inferred-fam-generic-method",
+        ),
+        pytest.param(
+            "struct Buffer { int count; int data[]; };\n"
+            "class Reader {\n"
+            "    class T get<T>(T* p) { return *p; }\n"
+            "}\n"
+            "int main() {\n"
+            "    struct Buffer* p = null;\n"
+            "    return Reader.get(p).count;\n"
+            "}\n",
+            (
+                "Generic argument 1 for 'Reader.get' uses struct 'Buffer' with a flexible array member by value; use a pointer",
+                7,
+                12,
+            ),
+            id="issue255-static-generic-call-fam",
+        ),
+        pytest.param(
+            "struct Buffer { int count; int data[]; };\n"
+            "class Reader {\n"
+            "    class int pair<T>(T* p, int n) { (void)p; return n; }\n"
+            "}\n"
+            "int main() {\n"
+            "    struct Buffer* p = null;\n"
+            '    return Reader.pair(p, "bad");\n'
+            "}\n",
+            (
+                "Generic argument 1 for 'Reader.pair' uses struct 'Buffer' with a flexible array member by value; use a pointer",
+                7,
+                12,
+            ),
+            id="issue255-static-generic-call-fam-arg-order",
         ),
     ],
 )
@@ -1234,6 +1354,330 @@ int main() {{
 }}
 """
     selfhost, reference = compile_snippet_pair(semantic_btrcc, tmp_path, source, "issue260_enum_fam_sizeof")
+    assert selfhost[1].read_text() == reference[1].read_text()
+    strict_c11_matrix(selfhost, tmp_path)
+    strict_c11_matrix(reference, tmp_path)
+
+
+def test_issue255_recursive_generic_collection_field_initializers(tmp_path: Path, semantic_btrcc: Path) -> None:
+    """Issue #255 item 1: self-referential generic collection field initializers emit identical strict C11."""
+    source = """
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+
+class Tree<T> {
+    public T value;
+    public Vector<Tree<T>> children = new Vector<Tree<T>>();
+    public Vector<Tree<T>> siblings = [];
+    public Map<string, Tree<T>> named = {};
+
+    public Tree(T value) {
+        self.value = value;
+    }
+
+    public void add(Tree<T> child) {
+        self.children.push(child);
+    }
+}
+
+int main() {
+    Tree<int> root = new Tree<int>(10);
+    Tree<int> leaf = new Tree<int>(20);
+    root.add(leaf);
+    root.named.put("leaf", leaf);
+    if (root.value != 10 || root.children.length != 1 || root.children.get(0).value != 20) { return 1; }
+    if (root.named.get("leaf").value != 20 || root.siblings.length != 0) { return 2; }
+    return 0;
+}
+"""
+    selfhost, reference = _compile_stdlib_pair(semantic_btrcc, tmp_path, source, "issue255_tree_field_init")
+    assert selfhost[1].read_text() == reference[1].read_text()
+    strict_c11_matrix(selfhost, tmp_path)
+    strict_c11_matrix(reference, tmp_path)
+
+
+def test_issue255_uncalled_generic_class_methods_and_properties(tmp_path: Path, semantic_btrcc: Path) -> None:
+    """Issue #255 item 3: uncalled generic-class methods and properties are not eagerly specialized."""
+    source = """
+class Wrapper<T> {
+    public T item;
+    public Wrapper(T item) { self.item = item; }
+    public T unwrap() { return self.item; }
+}
+
+class Util {
+    public int loop<T>(T x) {
+        (T, int) pair = (x, 1);
+        return self.loop(pair);
+    }
+
+    public int id<T>(T x) {
+        (void)x;
+        return 7;
+    }
+
+    public Wrapper<T> wrap<T>(T value) {
+        return new Wrapper<T>(value);
+    }
+}
+
+class Box<T> {
+    public T value;
+    public Box(T value) { self.value = value; }
+
+    public int dead(Util u) { return u.loop(self.value); }
+    public int live(Util u) { return u.id(self.value); }
+    public T roundtrip(Util u) {
+        var w = u.wrap(self.value);
+        return w.unwrap();
+    }
+
+    public int deadProp {
+        get {
+            Util u = new Util();
+            return u.loop(self.value);
+        }
+    }
+
+    public int liveProp {
+        get {
+            Util u = new Util();
+            return u.id(self.value);
+        }
+    }
+}
+
+int main() {
+    Box<int> b = new Box<int>(55);
+    Util u = new Util();
+    if (b.live(u) != 7 || b.liveProp != 7 || b.roundtrip(u) != 55) { return 1; }
+    return 0;
+}
+"""
+    selfhost, reference = compile_snippet_pair(semantic_btrcc, tmp_path, source, "issue255_uncalled_generic_methods")
+    assert selfhost[1].read_text() == reference[1].read_text()
+    strict_c11_matrix(selfhost, tmp_path)
+    strict_c11_matrix(reference, tmp_path)
+
+
+def test_issue255_generic_method_inference_and_copy_data_index(tmp_path: Path, semantic_btrcc: Path) -> None:
+    """Issue #255 items 4 and 5: generic method inference in generics/lambdas/properties/literals/for-in and copy.data[index]."""
+    source = """
+import Library.Core.Collections.Vector;
+
+struct Point { int x; int y; };
+
+struct Buf {
+    int count;
+    int data[4];
+};
+
+class Reader {
+    public T get<T>(T* p) { return *p; }
+    public int count<T>(T* p) { (void)p; return 1; }
+}
+
+class Holder<T> {
+    public T* ptr;
+    public Holder(T* ptr) { self.ptr = ptr; }
+    public T read(Reader r) { return r.get(self.ptr); }
+    public int propRead {
+        get {
+            Reader r = new Reader();
+            return r.count(self.ptr);
+        }
+    }
+}
+
+class DistinctHolder<U> {
+    public U* ptr;
+    public DistinctHolder(U* ptr) { self.ptr = ptr; }
+    public U read(Reader r) { return r.get(self.ptr); }
+}
+
+class MethodCaller {
+    public T read<T>(Reader r, T* ptr) { return r.get(ptr); }
+}
+
+class BoxWithProp {
+    public int n;
+    public BoxWithProp(int n) { self.n = n; }
+    public int fromProp {
+        get {
+            Reader r = new Reader();
+            int local = self.n;
+            return r.get(&local);
+        }
+    }
+}
+
+class Accessor<T> {
+    public T tag;
+    public Accessor(T tag) { self.tag = tag; }
+    public int readAt(Buf copy, int index) { return copy.data[index]; }
+    public int writeAndRead(Buf copy, int index, int value) {
+        copy.data[index] = value;
+        copy.data[index] += 5;
+        return copy.data[index];
+    }
+    public int readPtr(Buf* p, int index) { return p->data[index]; }
+}
+
+int main() {
+    Reader r = new Reader();
+    Point pt = {3, 4};
+    Holder<Point> h = new Holder<Point>(&pt);
+    DistinctHolder<Point> dh = new DistinctHolder<Point>(&pt);
+    MethodCaller caller = new MethodCaller();
+    Point got = h.read(r);
+    Point gotDistinct = dh.read(r);
+    Point gotMethod = caller.read(r, &pt);
+    if (got.x != 3 || got.y != 4 || h.propRead != 1) { return 1; }
+    if (gotDistinct.x != 3 || gotMethod.y != 4) { return 2; }
+
+    var fn = (Point* p) => r.get(p).x + r.count(p);
+    if (fn(&pt) != 4) { return 3; }
+
+    var blk = int function(Point* p) {
+        Point c = r.get(p);
+        return c.y;
+    };
+    if (blk(&pt) != 4) { return 4; }
+
+    BoxWithProp bp = new BoxWithProp(9);
+    if (bp.fromProp != 9) { return 5; }
+
+    Vector<int> nums = [r.get(&pt).x, r.get(&pt).y];
+    var tup = (r.get(&pt).x, r.count(&pt));
+    if (nums.get(0) + nums.get(1) != 7 || tup._0 + tup._1 != 4) { return 6; }
+
+    int total = 0;
+    Vector<Point*> ptrs = [&pt];
+    for p in ptrs {
+        total = total + r.get(p).x;
+    }
+    if (total != 3) { return 7; }
+
+    Buf b = {4, {10, 20, 30, 40}};
+    Accessor<int> a = new Accessor<int>(1);
+    if (a.readAt(b, 2) != 30 || a.writeAndRead(b, 1, 7) != 12 || a.readPtr(&b, 3) != 40) { return 8; }
+    return 0;
+}
+"""
+    selfhost, reference = _compile_stdlib_pair(semantic_btrcc, tmp_path, source, "issue255_infer_and_index")
+    assert selfhost[1].read_text() == reference[1].read_text()
+    strict_c11_matrix(selfhost, tmp_path)
+    strict_c11_matrix(reference, tmp_path)
+
+
+def test_issue255_static_and_optional_chained_generic_calls(tmp_path: Path, semantic_btrcc: Path) -> None:
+    """Issue #255 item 6: static and optional-chained generic calls emit valid, identical strict C11."""
+    source = """
+struct Point { int count; int val; };
+
+class Reader {
+    class T get<T>(T* p) { return *p; }
+    public int count<T>(T* p) { (void)p; return 11; }
+    public T id<T>(T* p) { return *p; }
+    public string label<T>(T* p) { (void)p; return "ok"; }
+}
+
+class GenericCaller<T> {
+    public T* ptr;
+    public GenericCaller(T* ptr) { self.ptr = ptr; }
+    public int optCall(Reader? maybe) { return maybe?.count(self.ptr); }
+}
+
+int main() {
+    Point pt = {19, 23};
+    int c = Reader.get(&pt).count;
+    if (c != 19) { return 1; }
+
+    Reader? maybe = new Reader();
+    Reader? none = null;
+    int r1 = maybe?.count(&pt);
+    int r2 = none?.count(&pt);
+    Point p1 = maybe?.id(&pt);
+    Point p2 = none?.id(&pt);
+    string? s1 = maybe?.label(&pt);
+    string? s2 = none?.label(&pt);
+    if (r1 != 11 || r2 != 0) { return 2; }
+    if (p1.val != 23 || p2.val != 0) { return 3; }
+    if (s1 == null || s2 != null) { return 4; }
+    if (s1 != "ok") { return 4; }
+
+    GenericCaller<Point> gc = new GenericCaller<Point>(&pt);
+    if (gc.optCall(maybe) != 11 || gc.optCall(none) != 0) { return 5; }
+    return 0;
+}
+"""
+    selfhost, reference = compile_snippet_pair(semantic_btrcc, tmp_path, source, "issue255_static_opt_generic_calls")
+    assert selfhost[1].read_text() == reference[1].read_text()
+    strict_c11_matrix(selfhost, tmp_path)
+    strict_c11_matrix(reference, tmp_path)
+
+
+def test_issue255_colliding_record_names_with_generics(tmp_path: Path, semantic_btrcc: Path) -> None:
+    """Issue #255 item 7: struct T beside stdlib Vector and outer Buffer values inside Holder<Buffer>."""
+    source = """
+import Library.Core.Collections.Vector;
+
+struct T { int x; int y; };
+struct Buffer { int x; int y; };
+
+Buffer gBuf = {10, 20};
+Buffer* gp = &gBuf;
+Vector<Buffer>? gVec = null;
+
+struct Wrap { Buffer inner; };
+Buffer* getBuf() { return &gBuf; }
+int sumBuf(Buffer* p) { return p->x + p->y; }
+
+typedef Buffer BufAlias;
+
+class Holder<Buffer> {
+    public Buffer payload;
+    public Holder(Buffer payload) { self.payload = payload; }
+
+    public int readGlobal() {
+        var x = *gp;
+        var y = gBuf;
+        var z = getBuf();
+        BufAlias aliased = {1, 2};
+        return x.x + y.y + z->x + sumBuf(gp) + aliased.x + aliased.y;
+    }
+
+    public int readWrap(Wrap w) {
+        var inner = w.inner;
+        return inner.x + inner.y;
+    }
+
+    public int readVec() {
+        var v = gVec;
+        if (v == null) { return -1; }
+        return v.get(0).x + v.get(0).y;
+    }
+}
+
+int main() {
+    Vector<int> ints = [1, 2, 3, 4];
+    if (ints.sum() != 10) { return 1; }
+    T item = {5, 6};
+    Vector<T> items = [item];
+    Vector<struct T> sameItems = items;
+    if (sameItems.get(0).x + sameItems.get(0).y != 11) { return 2; }
+
+    gVec = [gBuf];
+    Holder<int> h = new Holder<int>(99);
+    Wrap w = {{3, 4}};
+    if (h.payload != 99) { return 3; }
+    if (h.readGlobal() != 73) { return 4; }
+    if (h.readWrap(w) != 7) { return 5; }
+    if (h.readVec() != 30) { return 6; }
+    return 0;
+}
+"""
+    selfhost, reference = _compile_stdlib_pair(semantic_btrcc, tmp_path, source, "issue255_colliding_record_generics")
     assert selfhost[1].read_text() == reference[1].read_text()
     strict_c11_matrix(selfhost, tmp_path)
     strict_c11_matrix(reference, tmp_path)

@@ -1964,57 +1964,85 @@ class DeclarationRegistry:
         one spelling.
 
         A record named like any generic parameter in the program (``T``,
-        ``K``, ``V``, the stdlib's included) keeps its written tag everywhere:
-        its bare name would be captured by an instance's substitution wherever
-        the record's type reaches that generic's body, so its tag and its name
-        stay two spellings, as before C row 9.
+        ``K``, ``V``, ``Buffer``, the stdlib's included) keeps its written tag
+        everywhere and normalizes bare occurrences outside scopes where that
+        name is an active type parameter to its tagged spelling (``struct T``,
+        ``union V``). Inside a generic scope whose type parameter has that
+        name, bare ``T`` stays the type parameter while ``struct T`` and any
+        outer declaration's type stay the concrete record so specialization
+        never captures them.
         """
         parameters = self._generic_parameter_names(program)
-        records: dict[str, str] = {}
+        unshadowed_records: dict[str, str] = {}
+        shadowed_records: dict[str, str] = {}
         for declaration in self.session.declarations(program):
             if (
                 isinstance(declaration, StructDecl)
                 and declaration.name
-                and declaration.name not in parameters
                 and not isinstance(getattr(declaration, "source_file", None), NativeHeaderSource)
             ):
-                records.setdefault(declaration.name, TypeSystem.record_keyword(declaration))
-        if not records:
+                keyword = TypeSystem.record_keyword(declaration)
+                if declaration.name in parameters:
+                    shadowed_records.setdefault(declaration.name, keyword)
+                else:
+                    unshadowed_records.setdefault(declaration.name, keyword)
+        if not unshadowed_records and not shadowed_records:
             return
-        stack: list = list(self.session.declarations(program))
+        empty: frozenset[str] = frozenset()
+        stack: list[tuple[object, frozenset[str]]] = [
+            (declaration, empty) for declaration in self.session.declarations(program)
+        ]
         while stack:
-            node = stack.pop()
+            node, shadowed = stack.pop()
             if isinstance(node, list):
-                stack.extend(node)
+                for item in node:
+                    stack.append((item, shadowed))
                 continue
             if type(node).__module__ != _AST_MODULE:
                 continue
             if isinstance(node, TypeExpr):
-                self._normalize_record_tag(node, records)
-            elif isinstance(node, TypedefDecl) and self._names_its_own_tag(node):
-                stack.extend(node.original.generic_args)
+                self._normalize_record_tag(node, unshadowed_records, shadowed_records, shadowed)
+            elif isinstance(node, TypedefDecl) and (
+                self._names_its_own_tag(node) or (node.original is not None and node.original.base == node.alias)
+            ):
+                if node.original is not None:
+                    for argument in node.original.generic_args:
+                        stack.append((argument, shadowed))
                 continue
+            next_shadowed = shadowed
+            if isinstance(node, (ClassDecl, InterfaceDecl, FunctionDecl, MethodDecl)) and getattr(
+                node, "generic_params", ()
+            ):
+                next_shadowed = shadowed | frozenset(node.generic_params)
             for member in fields(node):
                 value = getattr(node, member.name)
                 if isinstance(value, list) or type(value).__module__ == _AST_MODULE:
-                    stack.append(value)
+                    stack.append((value, next_shadowed))
 
     def _generic_parameter_names(self, program: Program) -> set[str]:
-        """Every generic parameter a class, interface or method declares."""
+        """Every generic parameter a class, interface, function or method declares."""
         names: set[str] = set()
         for declaration in self.session.declarations(program):
-            if isinstance(declaration, (ClassDecl, InterfaceDecl)):
-                names.update(declaration.generic_params)
+            if isinstance(declaration, (ClassDecl, InterfaceDecl, FunctionDecl)):
+                names.update(getattr(declaration, "generic_params", ()))
             if isinstance(declaration, ClassDecl):
                 for member in declaration.members:
                     names.update(getattr(member, "generic_params", ()))
         return names
 
     @staticmethod
-    def _normalize_record_tag(type_expr: TypeExpr, records: dict[str, str]) -> None:
-        keyword, _, name = type_expr.base.partition(" ")
-        if keyword in ("struct", "union") and records.get(name) == keyword:
-            type_expr.base = name
+    def _normalize_record_tag(
+        type_expr: TypeExpr,
+        unshadowed_records: dict[str, str],
+        shadowed_records: dict[str, str],
+        shadowed: frozenset[str],
+    ) -> None:
+        keyword, separator, name = type_expr.base.partition(" ")
+        if separator:
+            if keyword in ("struct", "union") and unshadowed_records.get(name) == keyword:
+                type_expr.base = name
+        elif type_expr.base in shadowed_records and type_expr.base not in shadowed:
+            type_expr.base = f"{shadowed_records[type_expr.base]} {type_expr.base}"
 
     @staticmethod
     def _names_its_own_tag(declaration: TypedefDecl) -> bool:

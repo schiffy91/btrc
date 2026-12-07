@@ -13,9 +13,7 @@ def test_memory_pool_contracts_proved_by_smt() -> None:
         all_checks.extend(verifier.verify_file(path))
     assert len(all_checks) >= 15
     for check in all_checks:
-        assert check.status == "proved", (
-            f"{check.callable_name} failed: {check.status} {check.counterexample}"
-        )
+        assert check.status == "proved", f"{check.callable_name} failed: {check.status} {check.counterexample}"
         assert "(set-logic QF_LIA)" in check.smtlib
         assert "(check-sat)" in check.smtlib
 

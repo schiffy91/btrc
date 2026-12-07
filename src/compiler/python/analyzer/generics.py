@@ -24,6 +24,7 @@ from src.compiler.python.syntax.ast.generated import (
     FunctionDecl,
     Identifier,
     LambdaExpr,
+    SpawnExpr,
     TypeExpr,
 )
 
@@ -1328,7 +1329,7 @@ class GenericAnalyzer:
         seen: set[int] = set()
 
         def visit(value):
-            if value is None:
+            if value is None or isinstance(value, (LambdaExpr, SpawnExpr)):
                 return
             if isinstance(value, TypeExpr):
                 found.append(value)

@@ -1231,7 +1231,11 @@ class ExpressionAnalyzer:
         return True
 
     def _aggregate_has_const_member(self, type_expr, seen=None) -> bool:
-        if type_expr is None or self.types.is_pointer_value(type_expr):
+        if (
+            type_expr is None
+            or self.types.is_pointer_value(type_expr)
+            or self.types.is_active_type_parameter(type_expr)
+        ):
             return False
         name = self.types.record_tag_name(type_expr.base)
         declaration = self.index.struct_table.get(name)
@@ -1510,7 +1514,8 @@ class ExpressionAnalyzer:
             return
         struct_name = self.types.record_tag_name(target.base)
         if (
-            struct_name in self.index.struct_table
+            not self.types.is_active_type_parameter(target)
+            and struct_name in self.index.struct_table
             and target.pointer_depth == 0
             and (not target.is_array)
             and (not target.generic_args)
@@ -2105,7 +2110,7 @@ class ExpressionAnalyzer:
                 subs = dict(zip(cls.generic_params, obj_type.generic_args))
                 field_type = self.types.substitute_type(field_type, subs)
             return self._const_member_type(obj_type, field_type, is_property)
-        if obj_type:
+        if obj_type and not self.types.is_active_type_parameter(obj_type):
             struct_name = self.types.record_tag_name(obj_type.base)
             struct_decl = self.index.struct_table.get(struct_name)
             if struct_decl:
@@ -3126,7 +3131,11 @@ class ExpressionAnalyzer:
             self._analyze_expr(expr.obj)
         obj_type = self._infer_type(expr.obj)
         canonical = self.types.canonical_type(obj_type)
-        structure = self.index.struct_table.get(self.types.record_tag_name(canonical.base)) if canonical else None
+        structure = (
+            self.index.struct_table.get(self.types.record_tag_name(canonical.base))
+            if (canonical and not self.types.is_active_type_parameter(canonical))
+            else None
+        )
         origin = getattr(structure, "source_file", None)
         if (
             not native_callback_write
@@ -3171,7 +3180,10 @@ class ExpressionAnalyzer:
                 expr.arrow
                 and canonical_obj.pointer_depth == 0
                 and (
-                    self.types.record_tag_name(canonical_obj.base) in self.index.struct_table
+                    (
+                        not self.types.is_active_type_parameter(canonical_obj)
+                        and self.types.record_tag_name(canonical_obj.base) in self.index.struct_table
+                    )
                     or canonical_obj.base in self.index.class_table
                     or canonical_obj.base in self.index.interface_table
                     or canonical_obj.base.startswith(("struct ", "union "))

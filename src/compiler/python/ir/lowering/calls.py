@@ -2225,7 +2225,7 @@ class CallLowerer:
             receiver_type=receiver_type,
         )
         gpu_program = self._analyzed.gpu_program
-        gpu_call = gpu_program.typed_calls.get(id(node)) if gpu_program is not None else None
+        gpu_call = gpu_program.typed_calls.get(self._session.source_node_id(node)) if gpu_program is not None else None
         if gpu_call is not None:
             # The binding arguments are evaluated as arguments of the types
             # they bind, then packed (gpu-native.md 4.3).
@@ -2521,7 +2521,10 @@ class CallLowerer:
             method = self._analyzed.class_table[callee.obj.name].methods.get(callee.field)
             if method is not None and method.generic_params:
                 substitutions.update(
-                    zip(method.generic_params, self._analyzed.generic_method_call_args.get(id(node), ()))
+                    zip(
+                        method.generic_params,
+                        self._analyzed.generic_method_call_args.get(self._session.source_node_id(node), ()),
+                    )
                 )
                 return substitutions
         if not isinstance(callee, FieldAccessExpr) or receiver_type is None:
@@ -2531,7 +2534,7 @@ class CallLowerer:
             return substitutions
         substitutions.update(zip(class_info.generic_params, receiver_type.generic_args))
         method = class_info.methods.get(callee.field)
-        method_args = self._analyzed.generic_method_call_args.get(id(node), ())
+        method_args = self._analyzed.generic_method_call_args.get(self._session.source_node_id(node), ())
         if method is not None:
             substitutions.update(zip(method.generic_params, method_args))
         return substitutions
@@ -2599,7 +2602,11 @@ class CallLowerer:
                 method = class_info.methods.get(callee.field)
                 if method is None:
                     return None
-                method_args = self._analyzed.generic_method_call_args.get(id(node)) if method.generic_params else None
+                method_args = (
+                    self._analyzed.generic_method_call_args.get(self._session.source_node_id(node))
+                    if method.generic_params
+                    else None
+                )
                 if method_args is not None:
                     symbol = self._type_identity.method_instance_symbol(
                         receiver.name,
@@ -2630,7 +2637,7 @@ class CallLowerer:
         if receiver_type.generic_args and class_info.generic_params:
             prefix = self._type_identity.specialization_symbol(receiver_type.base, receiver_type.generic_args)
         if method.generic_params:
-            method_args = self._analyzed.generic_method_call_args.get(id(node))
+            method_args = self._analyzed.generic_method_call_args.get(self._session.source_node_id(node))
             if method_args is not None:
                 method_args = tuple(self._types.resolve_active_type(argument) or argument for argument in method_args)
                 prefix = self._type_identity.method_instance_symbol(

@@ -110,6 +110,7 @@ class LoweringSession:
     owning_overrides: dict[int, object] = field(default_factory=dict)
     ownership_overrides: dict[int, bool] = field(default_factory=dict)
     type_overrides: dict[int, object] = field(default_factory=dict)
+    source_node_aliases: dict[int, int] = field(default_factory=dict)
     local_ownership_scopes: list[dict[str, str | None]] = field(default_factory=list)
     hosted_result_conversion_requests: dict[int, tuple[str, object]] = field(default_factory=dict)
     runtime_helpers: RuntimeHelperSelection = field(default_factory=RuntimeHelperSelection)
@@ -164,6 +165,11 @@ class LoweringSession:
     _declaration_index: dict[str, list[IRFunctionDecl]] = field(default_factory=dict)
     _declaration_indexed: int = 0
     _declaration_list: list[IRFunctionDecl] | None = None
+
+    def source_node_id(self, node: object) -> int:
+        """Return the original analyzed AST node identity for a cloned lowering node."""
+        node_id = id(node)
+        return self.source_node_aliases.get(node_id, node_id)
 
     def source_type_of(self, node: object) -> TypeExpr | None:
         """Return the analyzed or operand-overridden type before specialization."""
@@ -253,19 +259,23 @@ class LoweringSession:
         values: Mapping[int, object],
         types: Mapping[int, object] | None = None,
         ownership: Mapping[int, bool] | None = None,
+        source_aliases: Mapping[int, int] | None = None,
     ) -> Iterator[None]:
         previous_values = {key: self.owning_overrides.get(key, _MISSING) for key in values}
         previous_types = {key: self.type_overrides.get(key, _MISSING) for key in (types or {})}
         previous_ownership = {key: self.ownership_overrides.get(key, _MISSING) for key in (ownership or {})}
+        previous_aliases = {key: self.source_node_aliases.get(key, _MISSING) for key in (source_aliases or {})}
         self.owning_overrides.update(values)
         self.type_overrides.update(types or {})
         self.ownership_overrides.update(ownership or {})
+        self.source_node_aliases.update(source_aliases or {})
         try:
             yield
         finally:
             self._restore(self.owning_overrides, previous_values)
             self._restore(self.type_overrides, previous_types)
             self._restore(self.ownership_overrides, previous_ownership)
+            self._restore(self.source_node_aliases, previous_aliases)
 
     @contextmanager
     def specialization(self, view: SpecializationView) -> Iterator[None]:
