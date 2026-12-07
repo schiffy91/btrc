@@ -39,7 +39,7 @@ class ShimButtonSymbol implements IShimStrokes {
  * centered in a square of `size` points at (x, y) top-left. */
 class ShimSymbols {
 	class int symbol(string name) {
-		Vector<string> names = ["gearshape", "chevron.left", "chevron.right", "play.fill", "pause.fill", "stop.fill", "waveform", "folder", "paintbrush", "metronome", "repeat", "speaker.wave.2.fill", "speedometer", "line.3.horizontal.decrease", "xmark", "magnifyingglass", "tuningfork", "quote.bubble", "speaker.slash.fill"];
+		Vector<string> names = ["gearshape", "chevron.left", "chevron.right", "play.fill", "pause.fill", "stop.fill", "waveform", "folder", "paintbrush", "metronome", "repeat", "speaker.wave.2.fill", "speedometer", "line.3.horizontal.decrease", "xmark", "magnifyingglass", "tuningfork", "quote.bubble", "speaker.slash.fill", "terminal"];
 		if (name == null) { return -1; }
 		for (int index = 0; index < names.length; index++) { if (names.get(index) == name) { return index; } }
 		return -1;
@@ -129,6 +129,11 @@ class ShimSymbols {
 			painter.triangle(cx - r * 0.45, cy + r * 0.4, cx - r * 0.05, cy + r * 0.4, cx - r * 0.5, cy + r * 0.85, color);
 			painter.fillRect(cx - r * 0.45, cy - r * 0.35, r * 0.25, r * 0.3, color, r * 0.08);
 			painter.fillRect(cx + r * 0.1, cy - r * 0.35, r * 0.25, r * 0.3, color, r * 0.08);
+		} else if (symbol == 19) {  // terminal
+			painter.strokeRect(cx - r * 0.85, cy - r * 0.65, r * 1.7, r * 1.3, color, r * 0.2, stroke);
+			painter.line(cx - r * 0.5, cy - r * 0.25, cx - r * 0.15, cy, stroke, color);
+			painter.line(cx - r * 0.15, cy, cx - r * 0.5, cy + r * 0.25, stroke, color);
+			painter.line(cx + r * 0.05, cy + r * 0.25, cx + r * 0.5, cy + r * 0.25, stroke, color);
 		}
 	}
 

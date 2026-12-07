@@ -378,6 +378,11 @@ bool btrcShimWindowShow(BtrcShimWindow* window) {
 	return true;
 }
 
+bool btrcShimWindowPresentSheet(BtrcShimWindow* window, BtrcShimWindow* parent) {
+	(void)parent;
+	return btrcShimWindowShow(window);
+}
+
 bool btrcShimWindowHide(BtrcShimWindow* window) {
 	BTRC_ANDROID_CALL(env, "windowHide", "(I)V");
 	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)window->id);
@@ -914,6 +919,18 @@ void btrcShimControlSetToolTip(BtrcShimControl* control, const char* text) {
 	BTRC_ANDROID_DONE(env);
 }
 
+void btrcShimControlSetAccessibilityLabel(BtrcShimControl* control, const char* label) {
+	BTRC_ANDROID_CALL(env, "controlSetAccessibilityLabel", "(ILjava/lang/String;)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)control->handle, btrcAndroidString(env, label));
+	BTRC_ANDROID_DONE(env);
+}
+
+void btrcShimControlFocus(BtrcShimControl* control) {
+	BTRC_ANDROID_CALL(env, "controlFocus", "(I)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)control->handle);
+	BTRC_ANDROID_DONE(env);
+}
+
 void btrcShimControlSetFont(BtrcShimControl* control, double size, bool bold) {
 	BTRC_ANDROID_CALL(env, "controlSetFont", "(IDZ)V");
 	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)control->handle, (jdouble)size, (jboolean)bold);
@@ -1100,6 +1117,12 @@ void btrcShimButtonSetSelected(BtrcShimControl* button, bool selected) { static 
 
 void btrcShimButtonSetTransparent(BtrcShimControl* button, bool transparent) { static jmethodID method; btrcAndroidSetFlag("buttonSetTransparent", &method, button, transparent); }
 
+void btrcShimButtonSetRole(BtrcShimControl* button, int role) {
+	BTRC_ANDROID_CALL(env, "buttonSetRole", "(II)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)button->handle, (jint)role);
+	BTRC_ANDROID_DONE(env);
+}
+
 BtrcShimControl* btrcShimLabelCreate(unsigned int id, const char* text) { return btrcAndroidControlNew(BTRC_ANDROID_LABEL, id, text, "", false); }
 
 void btrcShimLabelSetText(BtrcShimControl* label, const char* text) { static jmethodID method; btrcAndroidSetText("labelSetText", &method, label, text); }
@@ -1109,6 +1132,20 @@ void btrcShimLabelSetSecondary(BtrcShimControl* label, bool secondary) { static 
 void btrcShimLabelSetCentered(BtrcShimControl* label, bool centered) { static jmethodID method; btrcAndroidSetFlag("labelSetCentered", &method, label, centered); }
 
 void btrcShimLabelSetWrapping(BtrcShimControl* label, bool wrapping) { static jmethodID method; btrcAndroidSetFlag("labelSetWrapping", &method, label, wrapping); }
+
+void btrcShimLabelSetMonospacedDigits(BtrcShimControl* label, bool enabled) { static jmethodID method; btrcAndroidSetFlag("labelSetMonospacedDigits", &method, label, enabled); }
+
+void btrcShimLabelSetColor(BtrcShimControl* label, bool custom, int red, int green, int blue, int alpha) {
+	BTRC_ANDROID_CALL(env, "labelSetColor", "(IZIIII)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)label->handle, (jboolean)custom, (jint)red, (jint)green, (jint)blue, (jint)alpha);
+	BTRC_ANDROID_DONE(env);
+}
+
+void btrcShimLabelSetAlignment(BtrcShimControl* label, int alignment) {
+	BTRC_ANDROID_CALL(env, "labelSetAlignment", "(II)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)label->handle, (jint)alignment);
+	BTRC_ANDROID_DONE(env);
+}
 
 BtrcShimControl* btrcShimSpinnerCreate(unsigned int id) { return btrcAndroidControlNew(BTRC_ANDROID_SPINNER, id, "", "", false); }
 
@@ -1195,6 +1232,12 @@ BtrcShimControl* btrcShimFillCreate(unsigned int id) { return btrcAndroidControl
 void btrcShimFillSet(BtrcShimControl* fill, int red, int green, int blue, int alpha, double radius) {
 	BTRC_ANDROID_CALL(env, "fillSet", "(IIIIID)V");
 	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)fill->handle, (jint)red, (jint)green, (jint)blue, (jint)alpha, (jdouble)radius);
+	BTRC_ANDROID_DONE(env);
+}
+
+void btrcShimFillSetBorder(BtrcShimControl* fill, int red, int green, int blue, int alpha, double width) {
+	BTRC_ANDROID_CALL(env, "fillSetBorder", "(IIIIID)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)fill->handle, (jint)red, (jint)green, (jint)blue, (jint)alpha, (jdouble)width);
 	BTRC_ANDROID_DONE(env);
 }
 

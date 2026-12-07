@@ -226,6 +226,7 @@ static unsigned int btrcUIKitScancode(UIKeyboardHIDUsage usage) {
 	case UIKeyboardHIDUsageKeyboardComma: return ',';
 	case UIKeyboardHIDUsageKeyboardPeriod: return '.';
 	case UIKeyboardHIDUsageKeyboardSlash: return '/';
+	case UIKeyboardHIDUsageKeyboardBackslash: return '\\';
 	case UIKeyboardHIDUsageKeyboard0: return '0';
 	case UIKeyboardHIDUsageKeyboardOpenBracket: return BTRC_SHIM_SCANCODE_LEFTBRACKET;
 	case UIKeyboardHIDUsageKeyboardCloseBracket: return BTRC_SHIM_SCANCODE_RIGHTBRACKET;
@@ -973,6 +974,11 @@ bool btrcShimWindowShow(BtrcShimWindow* handle) {
 		if (btrcUIKitActive) { btrcUIKitPushWindow(window, BTRC_SHIM_EVENT_WINDOW_FOCUS_GAINED); }
 	});
 	return true;
+}
+
+bool btrcShimWindowPresentSheet(BtrcShimWindow* handle, BtrcShimWindow* parent) {
+	(void)parent;
+	return btrcShimWindowShow(handle);
 }
 
 bool btrcShimWindowHide(BtrcShimWindow* handle) {

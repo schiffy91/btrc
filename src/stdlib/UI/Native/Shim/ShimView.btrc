@@ -119,7 +119,7 @@ interface IShimView extends IView {
 	bool scroll(AppScrollEvent event);
 	bool key(AppKeyboardEvent event);
 	void textInput(string value);
-	void focus(bool focused);
+	void setFocusState(bool focused);
 	/* What a person did to this view's native control: a BTRC_SHIM_EVENT_CONTROL_* event. */
 	void controlEvent(BtrcShimEvent* event);
 }
@@ -328,6 +328,7 @@ class ShimViewNode implements IControlEventTarget, IShimActionTarget {
 	public bool clipsChildren = false;
 	public bool focusable = false;
 	public string toolTip = "";
+	public string accessibilityLabel = "";
 	public int cursor = 0;
 	public CursorImage? pixelCursor = null;
 	private IShimView? _owner = null;
@@ -664,7 +665,7 @@ class ShimNodeView implements IShimView {
 
 	public void textInput(string value) {}
 
-	public void focus(bool focused) {}
+	public void setFocusState(bool focused) {}
 
 	public void controlEvent(BtrcShimEvent* event) {}
 
@@ -698,6 +699,14 @@ class ShimNodeView implements IShimView {
 		}
 		return btrcShimWindowSetPixelCursor(host.window, image.image.data, image.image.width, image.image.height, image.hotX, image.hotY);
 	}
+
+	public void setAccessibilityLabel(string label) { self._node.requireOpen(); self._node.accessibilityLabel = label == null ? "" : label; }
+
+	public string accessibilityLabel() { self._node.requireOpen(); return self._node.accessibilityLabel; }
+
+	public void setToolTip(string text) { self._node.requireOpen(); self._node.toolTip = text == null ? "" : text; }
+
+	public string toolTip() { self._node.requireOpen(); return self._node.toolTip; }
 
 	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { return self._node.onPointer(handler, owner); }
 

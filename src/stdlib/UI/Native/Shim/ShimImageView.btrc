@@ -100,6 +100,10 @@ class ShimImageView extends ShimNodeView implements IImageView {
 		self.node().invalidate();
 	}
 
+	public void setToolTip(string text) { self.node().requireOpen(); self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
+
+	public void setAccessibilityLabel(string label) { self.node().requireOpen(); self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
+
 	private void releaseNative() {
 		self._handle = null; self._pixels = null;
 		if (self._control != null) { btrcShimControlDestroy(self._control); self._control = null; }

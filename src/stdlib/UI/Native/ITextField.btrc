@@ -39,6 +39,8 @@ interface ITextField extends IView {
 	void setEnabled(bool enabled);
 	/// Sets the control's font size in points, subject to the provider's supported range.
 	void setFont(double size);
+	/// Requests keyboard focus for this text field when attached to an open window.
+	void focus();
 }
 
 /// Receives editable text snapshots from a native text field.

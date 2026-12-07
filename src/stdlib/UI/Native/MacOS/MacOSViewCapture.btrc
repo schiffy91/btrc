@@ -20,7 +20,7 @@ class MacOSViewCapture {
 		long bitmapWidth = bitmap.pixelsWide();
 		long bitmapHeight = bitmap.pixelsHigh();
 		if (bitmapWidth <= 0L || bitmapHeight <= 0L || bitmapWidth > (long)maximumPixels || bitmapHeight > (long)maximumPixels || bitmapWidth * bitmapHeight > (long)maximumPixels) { throw "Native bitmap exceeds capture pixel limit"; }
-		view.cacheDisplayInRect(bounds, bitmap);
+		view.btrcCacheDisplayInRect(bounds, bitmap);
 		var data = bitmap.TIFFRepresentation();
 		if (data == null) { throw "Cannot encode native capture"; }
 		unsigned long length = data.length();

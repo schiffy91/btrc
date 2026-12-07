@@ -162,7 +162,8 @@ enum BtrcShimSliderChange {
 	BTRC_SHIM_SLIDER_PAGE_FORWARD,
 	BTRC_SHIM_SLIDER_START,
 	BTRC_SHIM_SLIDER_END,
-	BTRC_SHIM_SLIDER_ASSISTIVE_VALUE
+	BTRC_SHIM_SLIDER_ASSISTIVE_VALUE,
+	BTRC_SHIM_SLIDER_RESET_DEFAULT
 };
 
 /* An event's `key`: the keys the provider acts on. Letters and brackets
@@ -223,7 +224,11 @@ enum BtrcShimCursor {
 	BTRC_SHIM_CURSOR_POINTER = 2,
 	BTRC_SHIM_CURSOR_CROSSHAIR = 3,
 	BTRC_SHIM_CURSOR_RESIZE_EW = 4,
-	BTRC_SHIM_CURSOR_RESIZE_NS = 5
+	BTRC_SHIM_CURSOR_RESIZE_NS = 5,
+	BTRC_SHIM_CURSOR_OPEN_HAND = 6,
+	BTRC_SHIM_CURSOR_CLOSED_HAND = 7,
+	BTRC_SHIM_CURSOR_RESIZE_NWSE = 8,
+	BTRC_SHIM_CURSOR_RESIZE_NESW = 9
 };
 
 /* Start GTK once for the process; false when no display can be opened. */
@@ -240,6 +245,7 @@ BtrcShimWindow* btrcShimWindowCreate(const char* title, int width, int height);
 void btrcShimWindowDestroy(BtrcShimWindow* window);
 unsigned int btrcShimWindowId(BtrcShimWindow* window);
 bool btrcShimWindowShow(BtrcShimWindow* window);
+bool btrcShimWindowPresentSheet(BtrcShimWindow* window, BtrcShimWindow* parent);
 bool btrcShimWindowHide(BtrcShimWindow* window);
 bool btrcShimWindowIsHidden(BtrcShimWindow* window);
 bool btrcShimWindowIsMinimized(BtrcShimWindow* window);

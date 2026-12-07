@@ -158,6 +158,7 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 	private string _workFailure = "";
 	private bool _workFailed = false;
 	private string _closeFailure = "";
+	private string _appName = "";
 
 	public ShimApplication(int workCapacity, int captureCapacity = 16384) {
 		if (workCapacity <= 0 || workCapacity > 65536) { throw "Application work capacity must be between 1 and 65536"; }
@@ -373,7 +374,8 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 		if (bar == null || !self.hasSystemMenuBar()) { throw "A native menu bar is unavailable"; }
 		bar.validate();
 		var root = Menu();
-		if (bar.settingsId > 0) { root.addSubmenu(Menu(bar.applicationName == null || bar.applicationName.isEmpty() ? "Application" : bar.applicationName).add(bar.settingsId, "Settings…")); }
+		string appName = bar.applicationName != null && !bar.applicationName.isEmpty() ? bar.applicationName : (!self._appName.isEmpty() ? self._appName : "Application");
+		if (bar.settingsId > 0) { root.addSubmenu(Menu(appName).add(bar.settingsId, "Settings…")); }
 		for menu in bar.menus { root.addSubmenu(menu); }
 		var session = self.menuSession(true, handler, owner);
 		try {
@@ -381,6 +383,12 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 			for previous in self._menus { if (previous != session && previous.bar) { previous.cancel(); } }
 		} catch (string error) { session.cancel(); throw error; }
 		return session;
+	}
+
+	public void setAppName(string name) {
+		self.requireUIThread();
+		if (name == null) { throw "Application name is missing"; }
+		self._appName = name;
 	}
 
 	public ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner) {

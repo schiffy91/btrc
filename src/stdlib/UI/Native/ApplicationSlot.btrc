@@ -5,6 +5,7 @@ import Library.UI.Native.IApplication;
  * the provider has checked the UI thread. */
 class GUIApplicationSlot {
 	class IApplication? active = null;
+	class string appName = "";
 
 	class IApplication require() {
 		var application = GUIApplicationSlot.active;

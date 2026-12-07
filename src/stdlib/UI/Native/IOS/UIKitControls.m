@@ -208,7 +208,9 @@ static UIImage* btrcUIKitSymbol(BtrcUIKitControl* control) {
 
 static UIFont* btrcUIKitFont(BtrcUIKitControl* control) {
 	CGFloat size = control->fontSize > 0.0 ? (CGFloat)control->fontSize : UIFont.labelFontSize;
-	return [UIFont systemFontOfSize:size weight:control->bold ? UIFontWeightSemibold : UIFontWeightRegular];
+	UIFontWeight weight = control->bold ? UIFontWeightSemibold : UIFontWeightRegular;
+	if (control->monospacedDigits) { return [UIFont monospacedDigitSystemFontOfSize:size weight:weight]; }
+	return [UIFont systemFontOfSize:size weight:weight];
 }
 
 /* A button and a select's button are their configuration, made whole from
@@ -216,7 +218,12 @@ static UIFont* btrcUIKitFont(BtrcUIKitControl* control) {
 static void btrcUIKitShowButton(BtrcUIKitControl* control) {
 	UIButton* button = (UIButton*)control->view;
 	BOOL select = control->kind == BTRC_UIKIT_SELECT;
-	UIButtonConfiguration* configuration = !control->bordered ? [UIButtonConfiguration plainButtonConfiguration] : control->selected ? [UIButtonConfiguration tintedButtonConfiguration] : [UIButtonConfiguration grayButtonConfiguration];
+	UIButtonConfiguration* configuration = (!control->bordered || (!select && control->role == 3))
+		? [UIButtonConfiguration plainButtonConfiguration]
+		: (!select && (control->role == 1 || control->role == 2))
+		? [UIButtonConfiguration filledButtonConfiguration]
+		: control->selected ? [UIButtonConfiguration tintedButtonConfiguration] : [UIButtonConfiguration grayButtonConfiguration];
+	if (!select && control->role == 2 && control->bordered) { configuration.baseBackgroundColor = UIColor.systemRedColor; }
 	NSAttributedString* text = [[NSAttributedString alloc] initWithString:control->title != nil ? control->title : @"" attributes:@{NSFontAttributeName : btrcUIKitFont(control)}];
 	configuration.attributedTitle = text;
 	[text release];
@@ -748,6 +755,18 @@ void btrcShimControlSetToolTip(BtrcShimControl* handle, const char* text) {
 	[help release];
 }
 
+void btrcShimControlSetAccessibilityLabel(BtrcShimControl* handle, const char* label) {
+	BtrcUIKitControl* control = btrcUIKitControl(handle);
+	NSString* text = btrcUIKitString(label);
+	btrcUIKitOnMain(^{ control->view.accessibilityLabel = text.length > 0u ? text : nil; });
+	[text release];
+}
+
+void btrcShimControlFocus(BtrcShimControl* handle) {
+	BtrcUIKitControl* control = btrcUIKitControl(handle);
+	btrcUIKitOnMain(^{ [control->view becomeFirstResponder]; });
+}
+
 void btrcShimControlSetFont(BtrcShimControl* handle, double size, bool bold) {
 	BtrcUIKitControl* control = btrcUIKitControl(handle);
 	btrcUIKitOnMain(^{
@@ -1020,6 +1039,16 @@ void btrcShimButtonSetTransparent(BtrcShimControl* handle, bool transparent) {
 	});
 }
 
+void btrcShimButtonSetRole(BtrcShimControl* handle, int role) {
+	BtrcUIKitControl* button = btrcUIKitControl(handle);
+	btrcUIKitOnMain(^{
+		button->role = (role >= 0 && role <= 3) ? role : 0;
+		if (button->role == 2) { button->view.tintColor = UIColor.systemRedColor; }
+		else { button->view.tintColor = nil; }
+		btrcUIKitShowButton(button);
+	});
+}
+
 BtrcShimControl* btrcShimLabelCreate(unsigned int id, const char* text) { return btrcUIKitControlNew(BTRC_UIKIT_LABEL, id, text, "", false); }
 
 void btrcShimLabelSetText(BtrcShimControl* handle, const char* text) {
@@ -1044,6 +1073,30 @@ void btrcShimLabelSetWrapping(BtrcShimControl* handle, bool wrapping) {
 	btrcUIKitOnMain(^{
 		((UILabel*)label->view).numberOfLines = wrapping ? 0 : 1;
 		((UILabel*)label->view).lineBreakMode = wrapping ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+	});
+}
+
+void btrcShimLabelSetMonospacedDigits(BtrcShimControl* handle, bool enabled) {
+	BtrcUIKitControl* label = btrcUIKitControl(handle);
+	btrcUIKitOnMain(^{
+		label->monospacedDigits = enabled ? YES : NO;
+		((UILabel*)label->view).font = btrcUIKitFont(label);
+	});
+}
+
+void btrcShimLabelSetColor(BtrcShimControl* handle, bool custom, int red, int green, int blue, int alpha) {
+	BtrcUIKitControl* label = btrcUIKitControl(handle);
+	btrcUIKitOnMain(^{
+		((UILabel*)label->view).textColor = custom
+			? [UIColor colorWithRed:(CGFloat)red / 255.0 green:(CGFloat)green / 255.0 blue:(CGFloat)blue / 255.0 alpha:(CGFloat)alpha / 255.0]
+			: UIColor.labelColor;
+	});
+}
+
+void btrcShimLabelSetAlignment(BtrcShimControl* handle, int alignment) {
+	BtrcUIKitControl* label = btrcUIKitControl(handle);
+	btrcUIKitOnMain(^{
+		((UILabel*)label->view).textAlignment = alignment == 1 ? NSTextAlignmentCenter : (alignment == 2 ? NSTextAlignmentRight : NSTextAlignmentNatural);
 	});
 }
 
@@ -1182,6 +1235,14 @@ void btrcShimFillSet(BtrcShimControl* handle, int red, int green, int blue, int 
 	btrcUIKitOnMain(^{
 		fill->view.backgroundColor = [UIColor colorWithRed:(CGFloat)red / 255.0 green:(CGFloat)green / 255.0 blue:(CGFloat)blue / 255.0 alpha:(CGFloat)alpha / 255.0];
 		fill->view.layer.cornerRadius = (CGFloat)radius;
+	});
+}
+
+void btrcShimFillSetBorder(BtrcShimControl* handle, int red, int green, int blue, int alpha, double width) {
+	BtrcUIKitControl* fill = btrcUIKitControl(handle);
+	btrcUIKitOnMain(^{
+		fill->view.layer.borderWidth = (CGFloat)(width > 0.0 ? width : 0.0);
+		fill->view.layer.borderColor = [UIColor colorWithRed:(CGFloat)red / 255.0 green:(CGFloat)green / 255.0 blue:(CGFloat)blue / 255.0 alpha:(CGFloat)alpha / 255.0].CGColor;
 	});
 }
 

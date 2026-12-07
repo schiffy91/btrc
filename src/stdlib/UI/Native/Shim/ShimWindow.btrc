@@ -138,6 +138,7 @@ class ShimKeys {
 		if (scancode == (unsigned int)',') { return APP_KEY_COMMA; }
 		if (scancode == (unsigned int)'.') { return APP_KEY_PERIOD; }
 		if (scancode == (unsigned int)'/') { return APP_KEY_SLASH; }
+		if (scancode == (unsigned int)'\\') { return APP_KEY_BACKSLASH; }
 		return APP_KEY_UNKNOWN;
 	}
 
@@ -164,6 +165,7 @@ class ShimKeys {
 /* Provider-only projection: the native window identity synthetic input names. */
 interface IShimWindow extends IWindow {
 	unsigned int nativeId();
+	BtrcShimWindow* nativeWindowHandle();
 }
 
 /* A GTK window whose whole content is one GPU driver surface below it. The root view
@@ -1039,12 +1041,12 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		if (id != 0) { var candidate = self.locate(id); if (candidate != null) { prepared = (IShimTextTarget?)candidate.view; if (prepared != null) { prepared.prepareFocus(); } } }
 		try {
 			self._host.focusedId = id;
-			if (previous != 0) { var old = self.locate(previous); if (old != null) { old.view.focus(false); } }
+			if (previous != 0) { var old = self.locate(previous); if (old != null) { old.view.setFocusState(false); } }
 			self._host.requestTextInput(false, 0.0, 0.0, 0.0, 0.0);
 			if (id != 0) {
 				var next = self.locate(id);
 				if (next != null) {
-					next.view.focus(true);
+					next.view.setFocusState(true);
 					IShimTextTarget? field = (IShimTextTarget?)next.view;
 					if (field != null) { field.textInputArea(self._host, next.originX, next.originY); }
 				}
@@ -1249,6 +1251,24 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	/* A shown window has its controls: they are placed at once, not at the
 	 * first frame, so that what a person can see they can also click. */
 	public void show() { self.requireOpen(); if (!btrcShimWindowShow(self._window)) { throw "Cannot show native window"; } self._requestedVisible = true; self._visible = true; self.refreshInteraction(); self.layoutRoot(); self.place(null); self._host.invalidation.mark(); }
+
+	public BtrcShimWindow* nativeWindowHandle() { self.requireOpen(); return self._window; }
+
+	public void presentSheet(IWindow parent) {
+		self.requireOpen();
+		if (parent == null) { throw "Sheet parent window is missing"; }
+		var parentWindow = (IShimWindow?)parent;
+		if (parentWindow == null) { throw "Sheet parent belongs to another GUI provider"; }
+		if (parentWindow.nativeId() == self._id) { throw "A window cannot present itself as a sheet"; }
+		var parentHandle = parentWindow.nativeWindowHandle();
+		if (!btrcShimWindowPresentSheet(self._window, parentHandle)) { throw "Cannot present native sheet window"; }
+		self._requestedVisible = true;
+		self._visible = true;
+		self.refreshInteraction();
+		self.layoutRoot();
+		self.place(null);
+		self._host.invalidation.mark();
+	}
 
 	public void hide() { self.requireOpen(); if (!btrcShimWindowHide(self._window)) { throw "Cannot hide native window"; } self._requestedVisible = false; self._visible = false; self.refreshInteraction(); }
 

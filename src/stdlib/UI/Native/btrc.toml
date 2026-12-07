@@ -86,7 +86,7 @@ language = "c"
 standard = "c11"
 symbols = [
 	"BtrcShimWindow", "BtrcShimEvent", "BtrcShimFolderDialog", "BtrcShimFileDialog", "btrcShimInit", "btrcShimError", "btrcShimSetDarkAppearance", "btrcShimIsMainThread",
-	"btrcShimTicksNS", "btrcShimWindowCreate", "btrcShimWindowDestroy", "btrcShimWindowId", "btrcShimWindowShow", "btrcShimWindowHide",
+	"btrcShimTicksNS", "btrcShimWindowCreate", "btrcShimWindowDestroy", "btrcShimWindowId", "btrcShimWindowShow", "btrcShimWindowPresentSheet", "btrcShimWindowHide",
 	"btrcShimWindowIsHidden", "btrcShimWindowIsMinimized", "btrcShimWindowSetTitle", "btrcShimWindowSetSize", "btrcShimWindowSetMinimumSize",
 	"btrcShimWindowWidth", "btrcShimWindowHeight", "btrcShimWindowPixelWidth", "btrcShimWindowPixelHeight", "btrcShimWindowPixelDensity",
 	"btrcShimWindowRefreshRateMillihertz", "btrcShimWindowDisplayId", "btrcShimWindowSetCursor", "btrcShimWindowSetPixelCursor", "btrcShimWindowShowMessage", "btrcShimWindowConfirm", "btrcShimWindowSetExtendedDynamicRange", "btrcShimWindowCurrentEdrHeadroom", "btrcShimWindowPotentialEdrHeadroom", "btrcShimWindowSupportsSoftware", "btrcShimWindowShowsPictures", "btrcShimWindowShowPicture", "btrcShimWindowStartTextInput",
@@ -109,7 +109,7 @@ symbols = [
 	"BTRC_SHIM_EVENT_TOUCH_GESTURE", "BTRC_SHIM_EVENT_MENU_CHOSEN", "BTRC_SHIM_EVENT_MENU_DISMISSED", "BTRC_SHIM_EVENT_CONTROL_WEB_NAVIGATION", "BTRC_SHIM_EVENT_TOUCH", "BTRC_SHIM_TOUCH_BEGAN", "BTRC_SHIM_TOUCH_MOVED", "BTRC_SHIM_TOUCH_STATIONARY",
 	"BTRC_SHIM_TOUCH_ENDED", "BTRC_SHIM_TOUCH_CANCELLED", "BTRC_SHIM_TOUCH_INDIRECT", "BTRC_SHIM_TOUCH_DIRECT", "BTRC_SHIM_TOUCH_SUPPORTS_INDIRECT",
 	"BTRC_SHIM_TOUCH_SUPPORTS_DIRECT", "btrcShimTouchCapability", "btrcShimTouchLimitation", "BTRC_SHIM_SLIDER_JUMP", "BTRC_SHIM_SLIDER_STEP_BACKWARD", "BTRC_SHIM_SLIDER_STEP_FORWARD",
-	"BTRC_SHIM_SLIDER_PAGE_BACKWARD", "BTRC_SHIM_SLIDER_PAGE_FORWARD", "BTRC_SHIM_SLIDER_START", "BTRC_SHIM_SLIDER_END", "BTRC_SHIM_SLIDER_ASSISTIVE_VALUE", "BTRC_SHIM_KEY_UNKNOWN",
+	"BTRC_SHIM_SLIDER_PAGE_BACKWARD", "BTRC_SHIM_SLIDER_PAGE_FORWARD", "BTRC_SHIM_SLIDER_START", "BTRC_SHIM_SLIDER_END", "BTRC_SHIM_SLIDER_ASSISTIVE_VALUE", "BTRC_SHIM_SLIDER_RESET_DEFAULT", "BTRC_SHIM_KEY_UNKNOWN",
 	"BTRC_SHIM_KEY_ESCAPE", "BTRC_SHIM_KEY_RETURN", "BTRC_SHIM_KEY_KP_ENTER", "BTRC_SHIM_KEY_SPACE", "BTRC_SHIM_KEY_LEFT", "BTRC_SHIM_KEY_RIGHT",
 	"BTRC_SHIM_KEY_UP", "BTRC_SHIM_KEY_DOWN", "BTRC_SHIM_KEY_TAB", "BTRC_SHIM_KEY_BACKSPACE", "BTRC_SHIM_KEY_DELETE", "BTRC_SHIM_KEY_HOME",
 	"BTRC_SHIM_KEY_END", "BTRC_SHIM_KEY_PAGE_UP", "BTRC_SHIM_KEY_PAGE_DOWN", "BTRC_SHIM_KEY_LSHIFT", "BTRC_SHIM_KEY_RSHIFT", "BTRC_SHIM_KEY_LALT", "BTRC_SHIM_KEY_RALT", "BTRC_SHIM_KEY_A",
@@ -129,18 +129,18 @@ header = "Shim/ShimControls.h"
 language = "c"
 standard = "c11"
 symbols = [
-	"BtrcShimControl", "btrcShimControlDestroy", "btrcShimControlSetEnabled", "btrcShimControlSetToolTip", "btrcShimControlSetFont",
+	"BtrcShimControl", "btrcShimControlDestroy", "btrcShimControlSetEnabled", "btrcShimControlSetToolTip", "btrcShimControlSetAccessibilityLabel", "btrcShimControlFocus", "btrcShimControlSetFont",
 	"btrcShimControlNaturalWidth", "btrcShimControlNaturalHeight", "btrcShimControlNaturalHeightFor", "btrcShimWindowBeginPlacement",
 	"btrcShimWindowPlace", "btrcShimWindowPlaceHole", "btrcShimWindowEndPlacement", "btrcShimWindowDrawControls", "btrcShimButtonCreate",
 	"btrcShimButtonSetTitle", "btrcShimButtonSetCentered", "btrcShimButtonBeginSymbol", "btrcShimButtonSymbolLine", "btrcShimButtonSymbolTriangle",
 	"btrcShimButtonSymbolRectangle", "btrcShimButtonSymbolCircle", "btrcShimButtonSetBordered", "btrcShimButtonSetSelected",
-	"btrcShimButtonSetTransparent", "btrcShimLabelCreate", "btrcShimLabelSetText", "btrcShimLabelSetSecondary", "btrcShimLabelSetCentered",
-	"btrcShimLabelSetWrapping", "btrcShimSpinnerCreate", "btrcShimSpinnerSetRunning", "btrcShimLevelCreate", "btrcShimLevelSetValue",
+	"btrcShimButtonSetTransparent", "btrcShimButtonSetRole", "btrcShimLabelCreate", "btrcShimLabelSetText", "btrcShimLabelSetSecondary", "btrcShimLabelSetCentered",
+	"btrcShimLabelSetWrapping", "btrcShimLabelSetMonospacedDigits", "btrcShimLabelSetColor", "btrcShimLabelSetAlignment", "btrcShimSpinnerCreate", "btrcShimSpinnerSetRunning", "btrcShimLevelCreate", "btrcShimLevelSetValue",
 	"btrcShimSliderCreate", "btrcShimSliderSet", "btrcShimSelectCreate", "btrcShimSelectClear", "btrcShimSelectAppend", "btrcShimSelectShow",
 	"btrcShimSelectDismiss", "btrcShimSelectNaturalWidth", "btrcShimTextCreate", "btrcShimTextSet", "btrcShimTextSetPlaceholder",
-	"btrcShimPictureCreate", "btrcShimPictureSet", "btrcShimFillCreate", "btrcShimFillSet", "btrcShimScrollbarCreate", "btrcShimScrollbarSet"
+	"btrcShimPictureCreate", "btrcShimPictureSet", "btrcShimFillCreate", "btrcShimFillSet", "btrcShimFillSetBorder", "btrcShimScrollbarCreate", "btrcShimScrollbarSet"
 ]
-read-only-borrows = ["btrcShimControlSetToolTip.text", "btrcShimButtonCreate.title", "btrcShimButtonSetTitle.title", "btrcShimLabelCreate.text", "btrcShimLabelSetText.text", "btrcShimSelectAppend.title", "btrcShimSelectShow.shown", "btrcShimTextCreate.text", "btrcShimTextCreate.placeholder", "btrcShimTextSet.text", "btrcShimTextSetPlaceholder.placeholder", "btrcShimPictureSet.pixels"]
+read-only-borrows = ["btrcShimControlSetToolTip.text", "btrcShimControlSetAccessibilityLabel.label", "btrcShimButtonCreate.title", "btrcShimButtonSetTitle.title", "btrcShimLabelCreate.text", "btrcShimLabelSetText.text", "btrcShimSelectAppend.title", "btrcShimSelectShow.shown", "btrcShimTextCreate.text", "btrcShimTextCreate.placeholder", "btrcShimTextSet.text", "btrcShimTextSetPlaceholder.placeholder", "btrcShimPictureSet.pixels"]
 os = ["linux", "windows", "android", "ios"]
 
 [[native.bindings]]
@@ -444,7 +444,7 @@ symbols = [
 	"-[NSTextField setFont:]", "+[NSFont systemFontOfSize:]",
 	"-[NSTextField setBezelStyle:]", "NSTextFieldRoundedBezel", "-[NSTextField setControlSize:]", "NSControlSizeRegular", "NSControlSizeLarge",
 	"-[NSTextField abortEditing]", "-[NSTextField removeFromSuperview]",
-	"-[NSTextField frame]", "-[NSTextField setFrame:]"
+	"-[NSTextField frame]", "-[NSTextField setFrame:]", "-[NSTextField btrcApplySingleBezelForHeight:]"
 ]
 os = ["macos"]
 main-thread-globals = ["NSTextStorageDidProcessEditingNotification", "NSTextViewDidChangeSelectionNotification"]
@@ -589,7 +589,8 @@ symbols = [
 	"-[NSButton setFont:]", "+[NSFont systemFontOfSize:]", "-[NSButton setState:]", "-[NSButton state]", "NSControlStateValueOn", "NSControlStateValueOff",
 	"+[NSImage imageWithSystemSymbolName:accessibilityDescription:]", "-[NSButton setImage:]", "-[NSButton setImagePosition:]", "NSImageLeading",
 	"-[NSButton setImageHugsTitle:]", "-[NSButton setAlignment:]", "NSTextAlignmentLeft", "NSTextAlignmentCenter", "-[NSButton setTransparent:]", "-[NSButton setBordered:]",
-	"-[NSButton setControlSize:]", "NSControlSizeRegular", "NSControlSizeLarge", "NSImageOnly", "-[NSView setToolTip:]", "-[NSView toolTip]"
+	"-[NSButton setControlSize:]", "NSControlSizeRegular", "NSControlSizeLarge", "NSImageOnly",
+	"-[NSButton btrcConfigureTruncation]", "-[NSButton btrcSetButtonRole:bordered:]"
 ]
 os = ["macos"]
 
@@ -608,7 +609,7 @@ language = "objective-c"
 standard = "c11"
 symbols = [
 	"+[NSThread isMainThread]", "-[NSView bounds]", "-[NSView convertRectToBacking:]", "-[NSView setNeedsDisplay:]",
-	"-[NSView bitmapImageRepForCachingDisplayInRect:]", "-[NSView cacheDisplayInRect:toBitmapImageRep:]",
+	"-[NSView bitmapImageRepForCachingDisplayInRect:]", "-[NSView cacheDisplayInRect:toBitmapImageRep:]", "-[NSView btrcCacheDisplayInRect:toBitmapImageRep:]",
 	"-[NSBitmapImageRep pixelsWide]", "-[NSBitmapImageRep pixelsHigh]", "-[NSBitmapImageRep TIFFRepresentation]",
 	"-[NSData length]", "-[NSData getBytes:length:]"
 ]
@@ -630,7 +631,7 @@ module = "MacOS.MacOSView"
 header = "MacOS/AppKit.h"
 language = "objective-c"
 standard = "c11"
-symbols = ["+[NSThread isMainThread]", "+[NSView new]", "-[NSView frame]", "-[NSView setFrame:]", "-[NSView superview]", "-[NSView bounds]", "-[NSView isFlipped]", "-[NSView setHidden:]", "-[NSView isHidden]", "-[NSView fittingSize]", "-[NSView isDescendantOf:]", "-[NSView addSubview:positioned:relativeTo:]", "NSWindowAbove", "NSWindowBelow", "-[NSView removeFromSuperview]", "-[NSView btrcSetCursorKind:]", "-[NSView btrcSetPixelCursor:width:height:hotX:hotY:]"]
+symbols = ["+[NSThread isMainThread]", "+[NSView new]", "-[NSView frame]", "-[NSView setFrame:]", "-[NSView superview]", "-[NSView bounds]", "-[NSView isFlipped]", "-[NSView setHidden:]", "-[NSView isHidden]", "-[NSView fittingSize]", "-[NSView isDescendantOf:]", "-[NSView addSubview:positioned:relativeTo:]", "NSWindowAbove", "NSWindowBelow", "-[NSView removeFromSuperview]", "-[NSView btrcSetCursorKind:]", "-[NSView btrcSetPixelCursor:width:height:hotX:hotY:]", "-[NSView setToolTip:]", "-[NSView toolTip]", "-[NSView setAccessibilityLabel:]", "-[NSView accessibilityLabel]"]
 os = ["macos"]
 
 [[native.bindings]]
@@ -646,7 +647,7 @@ module = "MacOS.MacOSContainer"
 header = "MacOS/AppKit.h"
 language = "objective-c"
 standard = "c11"
-symbols = ["-[NSView translatesAutoresizingMaskIntoConstraints]", "-[NSView setTranslatesAutoresizingMaskIntoConstraints:]", "-[NSView autoresizingMask]", "-[NSView setAutoresizingMask:]", "-[NSView isFlipped]", "NSViewMinYMargin", "NSViewMaxYMargin", "NSViewHeightSizable", "-[NSView subviews]", "-[NSArray count]", "-[NSArray indexOfObjectIdenticalTo:]"]
+symbols = ["-[NSView translatesAutoresizingMaskIntoConstraints]", "-[NSView setTranslatesAutoresizingMaskIntoConstraints:]", "-[NSView autoresizingMask]", "-[NSView setAutoresizingMask:]", "-[NSView isFlipped]", "NSViewMinYMargin", "NSViewMaxYMargin", "NSViewHeightSizable", "-[NSView subviews]", "-[NSArray count]", "-[NSArray indexOfObjectIdenticalTo:]", "-[NSArray objectAtIndex:]", "-[NSView setToolTip:]", "-[NSView toolTip]", "-[NSView setAccessibilityLabel:]", "-[NSView accessibilityLabel]"]
 os = ["macos"]
 
 [[native.bindings]]
@@ -673,7 +674,7 @@ module = "MacOS.MacOSPanel"
 header = "MacOS/QuartzCore.h"
 language = "objective-c"
 standard = "c11"
-symbols = ["+[NSThread isMainThread]", "+[NSBox new]", "-[NSBox setBoxType:]", "NSBoxCustom", "-[NSBox setTitlePosition:]", "NSNoTitle", "-[NSBox setBorderWidth:]", "-[NSBox contentView]", "-[NSBox contentViewMargins]", "-[NSBox setContentViewMargins:]", "-[NSBox setFillColor:]", "-[NSBox setCornerRadius:]", "+[NSColor colorWithSRGBRed:green:blue:alpha:]", "-[NSView setWantsLayer:]", "-[NSView layer]", "-[CALayer setCornerRadius:]", "-[CALayer setMasksToBounds:]", "-[NSView setAppearance:]", "+[NSAppearance appearanceNamed:]", "NSAppearanceNameAqua", "NSAppearanceNameDarkAqua"]
+symbols = ["+[NSThread isMainThread]", "+[NSBox new]", "-[NSBox setBoxType:]", "NSBoxCustom", "-[NSBox setTitlePosition:]", "NSNoTitle", "-[NSBox setBorderWidth:]", "-[NSBox setBorderColor:]", "-[NSBox contentView]", "-[NSBox contentViewMargins]", "-[NSBox setContentViewMargins:]", "-[NSBox setFillColor:]", "-[NSBox setCornerRadius:]", "+[NSColor colorWithSRGBRed:green:blue:alpha:]", "-[NSView setWantsLayer:]", "-[NSView layer]", "-[CALayer setCornerRadius:]", "-[CALayer setMasksToBounds:]", "-[NSView setAppearance:]", "+[NSAppearance appearanceNamed:]", "NSAppearanceNameAqua", "NSAppearanceNameDarkAqua"]
 os = ["macos"]
 
 [[native.bindings]]
@@ -689,7 +690,7 @@ module = "MacOS.MacOSLabel"
 header = "MacOS/AppKit.h"
 language = "objective-c"
 standard = "c11"
-symbols = ["+[NSThread isMainThread]", "+[NSTextField labelWithString:]", "-[NSTextField setPreferredMaxLayoutWidth:]", "-[NSView frame]", "-[NSTextField setStringValue:]", "-[NSTextField stringValue]", "-[NSTextField setFont:]", "-[NSTextField setTextColor:]", "-[NSTextField setAlignment:]", "NSTextAlignmentCenter", "NSTextAlignmentLeft", "+[NSFont systemFontOfSize:]", "+[NSFont boldSystemFontOfSize:]", "+[NSColor labelColor]", "+[NSColor secondaryLabelColor]", "-[NSTextField setUsesSingleLineMode:]", "-[NSTextField setMaximumNumberOfLines:]", "-[NSTextField setLineBreakMode:]", "NSLineBreakByWordWrapping", "NSLineBreakByTruncatingTail"]
+symbols = ["+[NSThread isMainThread]", "+[NSTextField labelWithString:]", "-[NSTextField setPreferredMaxLayoutWidth:]", "-[NSView frame]", "-[NSTextField setStringValue:]", "-[NSTextField stringValue]", "-[NSTextField setFont:]", "-[NSTextField btrcSetLabelFontSize:bold:monospacedDigits:]", "-[NSTextField btrcSetWrapping:preferredMaxWidth:]", "-[NSTextField setTextColor:]", "-[NSTextField setAlignment:]", "NSTextAlignmentCenter", "NSTextAlignmentLeft", "NSTextAlignmentRight", "+[NSFont systemFontOfSize:]", "+[NSFont boldSystemFontOfSize:]", "+[NSColor labelColor]", "+[NSColor secondaryLabelColor]", "+[NSColor colorWithSRGBRed:green:blue:alpha:]", "-[NSTextField setUsesSingleLineMode:]", "-[NSTextField setMaximumNumberOfLines:]", "-[NSTextField setLineBreakMode:]", "NSLineBreakByWordWrapping", "NSLineBreakByTruncatingTail"]
 os = ["macos"]
 
 [[native.bindings]]
@@ -723,7 +724,7 @@ language = "objective-c"
 standard = "c11"
 symbols = [
 	"+[NSThread isMainThread]", "+[NSGridView gridViewWithNumberOfColumns:rows:]",
-	"-[NSGridView numberOfColumns]", "-[NSGridView numberOfRows]", "-[NSGridView cellAtColumnIndex:rowIndex:]",
+	"-[NSGridView numberOfColumns]", "-[NSGridView numberOfRows]", "-[NSGridView cellAtColumnIndex:rowIndex:]", "-[NSGridView btrcCellSlotForView:]",
 	"-[NSGridView columnAtIndex:]", "-[NSGridView rowAtIndex:]", "-[NSGridView setXPlacement:]", "-[NSGridView setYPlacement:]",
 	"NSGridCellPlacementFill", "NSGridCellPlacementCenter", "NSGridViewSizeForContent",
 	"-[NSGridView setColumnSpacing:]", "-[NSGridView setRowSpacing:]", "-[NSGridColumn setWidth:]", "-[NSGridColumn setHidden:]", "-[NSGridRow setHeight:]", "-[NSGridRow setHidden:]",
@@ -819,7 +820,7 @@ header = "MacOS/AppKit.h"
 language = "objective-c"
 standard = "c11"
 symbols = [
-	"+[NSThread isMainThread]", "+[NSApplication sharedApplication]", "-[NSApplication mainMenu]", "-[NSApplication setMainMenu:]", "-[NSApplication setWindowsMenu:]",
+	"+[NSThread isMainThread]", "+[NSApplication sharedApplication]", "-[NSApplication mainMenu]", "-[NSApplication setMainMenu:]", "-[NSApplication setWindowsMenu:]", "-[NSApplication setHelpMenu:]",
 	"+[NSMenu new]", "-[NSMenu setTitle:]", "-[NSMenu setAutoenablesItems:]", "-[NSMenu addItem:]", "-[NSMenu addItemWithTitle:action:keyEquivalent:]",
 	"-[NSMenu popUpMenuPositioningItem:atLocation:inView:]",
 	"+[NSMenuItem new]", "+[NSMenuItem separatorItem]", "-[NSMenuItem setTitle:]", "-[NSMenuItem setEnabled:]", "-[NSMenuItem setState:]",
@@ -858,7 +859,7 @@ header = "MacOS/AppKit.h"
 language = "objective-c"
 standard = "c11"
 symbols = [
-	"-[NSWindow isMiniaturized]", "-[NSWindow backingScaleFactor]", "-[NSWindow btrcRefreshRateMillihertz]", "-[NSWindow btrcDisplayId]", "-[NSWindow occlusionState]", "NSWindowOcclusionStateVisible",
+	"-[NSWindow isMiniaturized]", "-[NSWindow backingScaleFactor]", "-[NSWindow btrcRefreshRateMillihertz]", "-[NSWindow btrcDisplayId]", "-[NSWindow btrcBeginSheet:]", "-[NSWindow btrcEndSheet:]", "-[NSWindow occlusionState]", "NSWindowOcclusionStateVisible",
 	"-[NSWindowDelegate windowDidResize:]", "-[NSWindowDelegate windowDidBecomeKey:]", "-[NSWindowDelegate windowDidResignKey:]", "-[NSWindowDelegate windowDidMiniaturize:]", "-[NSWindowDelegate windowDidDeminiaturize:]", "-[NSWindowDelegate windowDidChangeBackingProperties:]", "-[NSWindowDelegate windowDidChangeOcclusionState:]", "-[NSWindowDelegate windowDidChangeScreen:]",
 	"+[NSThread isMainThread]", "+[NSWindow new]", "-[NSWindow setReleasedWhenClosed:]",
 	"-[NSWindow setDelegate:]", "-[NSWindow delegate]", "-[NSWindowDelegate windowShouldClose:]", "-[NSWindowDelegate windowWillClose:]", "-[NSWindow endEditingFor:]",
@@ -889,9 +890,9 @@ standard = "c11"
 symbols = [
 	"+[NSTimer scheduledTimerWithTimeInterval:repeats:block:]", "-[NSTimer invalidate]", "-[NSTimer isValid]",
 	"+[NSThread isMainThread]", "+[NSApplication sharedApplication]", "-[NSApplication finishLaunching]",
-	"-[NSApplication mainMenu]", "-[NSApplication setMainMenu:]",
-	"+[NSMenu new]", "-[NSMenu addItem:]", "-[NSMenu addItemWithTitle:action:keyEquivalent:]",
-	"+[NSMenuItem new]", "-[NSMenuItem setSubmenu:]",
+	"-[NSApplication mainMenu]", "-[NSApplication setMainMenu:]", "-[NSApplication setWindowsMenu:]", "-[NSApplication btrcSetAppName:]",
+	"+[NSMenu new]", "-[NSMenu setTitle:]", "-[NSMenu addItem:]", "-[NSMenu addItemWithTitle:action:keyEquivalent:]",
+	"+[NSMenuItem new]", "-[NSMenuItem setTitle:]", "-[NSMenuItem setSubmenu:]",
 	"-[NSApplication activationPolicy]", "-[NSApplication setActivationPolicy:]", "NSApplicationActivationPolicyRegular", "NSApplicationActivationPolicyAccessory",
 	"-[NSApplication run]", "-[NSApplication stop:]", "-[NSApplication isRunning]",
 	"-[NSApplication modalWindow]", "-[NSApplication stopModalWithCode:]", "NSModalResponseAbort",
@@ -945,7 +946,7 @@ symbols = [
 	"-[NSView frame]", "-[NSView setFrame:]",
 	"-[NSScrollView setBorderType:]", "NSNoBorder", "-[NSScrollView setDrawsBackground:]",
 	"-[NSScrollView setHasVerticalScroller:]", "-[NSScrollView setHasHorizontalScroller:]",
-	"-[NSScrollView setAutohidesScrollers:]", "-[NSScrollView setScrollerStyle:]", "NSScrollerStyleOverlay",
+	"-[NSScrollView setAutohidesScrollers:]", "-[NSScrollView setScrollerStyle:]", "NSScrollerStyleOverlay", "NSScrollerStyleLegacy", "-[NSScrollView flashScrollers]",
 	"-[NSScrollView setDocumentView:]", "-[NSScrollView documentView]", "-[NSScrollView contentView]",
 	"-[NSScrollView frame]", "-[NSScrollView setFrame:]", "-[NSScrollView tile]",
 	"-[NSScrollView reflectScrolledClipView:]", "-[NSScrollView removeFromSuperview]",
@@ -977,7 +978,7 @@ standard = "c11"
 os = ["macos"]
 
 [[native.sources]]
-modules = ["MacOS.MacOSWindow", "MacOS.MacOSView", "MacOS.MacOSContainer"]
+modules = ["MacOS.MacOSWindow", "MacOS.MacOSView", "MacOS.MacOSViewCapture", "MacOS.MacOSContainer", "MacOS.MacOSGrid", "MacOS.MacOSButton", "MacOS.MacOSTextField", "MacOS.MacOSLabel", "MacOS.MacOSApplication"]
 path = "MacOS/AppKitDisplay.m"
 language = "objective-c"
 standard = "c11"
@@ -1114,7 +1115,7 @@ header = "MacOS/AppKitEvents.h"
 language = "objective-c"
 standard = "c11"
 symbols = [
-	"-[NSEvent type]", "-[NSEvent keyCode]", "-[NSEvent modifierFlags]", "-[NSEvent isARepeat]", "-[NSEvent window]",
+	"-[NSEvent type]", "-[NSEvent keyCode]", "-[NSEvent modifierFlags]", "-[NSEvent isARepeat]", "-[NSEvent window]", "-[NSEvent clickCount]",
 	"-[NSWindow isKeyWindow]", "-[NSWindow firstResponder]", "-[NSTextView isEditable]",
 	"NSEventTypeKeyDown", "NSEventTypeFlagsChanged", "NSEventModifierFlagOption",
 	"NSEventModifierFlagShift", "NSEventModifierFlagControl", "NSEventModifierFlagCommand", "kVK_Space", "kVK_Option", "kVK_RightOption",
@@ -1123,7 +1124,7 @@ symbols = [
 	"NX_DEVICELALTKEYMASK", "NX_DEVICERALTKEYMASK", "NX_DEVICELSHIFTKEYMASK", "NX_DEVICERSHIFTKEYMASK",
 	"kVK_Escape", "kVK_Return", "kVK_LeftArrow", "kVK_RightArrow", "kVK_UpArrow", "kVK_DownArrow", "kVK_Tab", "kVK_Delete", "kVK_ForwardDelete", "kVK_Home", "kVK_End", "kVK_PageUp", "kVK_PageDown",
 	"kVK_ANSI_A", "kVK_ANSI_D", "kVK_ANSI_S", "kVK_ANSI_W", "kVK_ANSI_C", "kVK_ANSI_V", "kVK_ANSI_X", "kVK_ANSI_Z", "kVK_ANSI_Q", "kVK_ANSI_LeftBracket", "kVK_ANSI_RightBracket", "kVK_Shift", "kVK_RightShift",
-	"kVK_ANSI_B", "kVK_ANSI_E", "kVK_ANSI_F", "kVK_ANSI_G", "kVK_ANSI_H", "kVK_ANSI_I", "kVK_ANSI_J", "kVK_ANSI_K", "kVK_ANSI_L", "kVK_ANSI_M", "kVK_ANSI_N", "kVK_ANSI_O", "kVK_ANSI_P", "kVK_ANSI_R", "kVK_ANSI_T", "kVK_ANSI_U", "kVK_ANSI_Y", "kVK_ANSI_0", "kVK_ANSI_1", "kVK_ANSI_2", "kVK_ANSI_3", "kVK_ANSI_4", "kVK_ANSI_5", "kVK_ANSI_6", "kVK_ANSI_7", "kVK_ANSI_8", "kVK_ANSI_9", "kVK_ANSI_Minus", "kVK_ANSI_Equal", "kVK_ANSI_Comma", "kVK_ANSI_Period", "kVK_ANSI_Slash",
+	"kVK_ANSI_B", "kVK_ANSI_E", "kVK_ANSI_F", "kVK_ANSI_G", "kVK_ANSI_H", "kVK_ANSI_I", "kVK_ANSI_J", "kVK_ANSI_K", "kVK_ANSI_L", "kVK_ANSI_M", "kVK_ANSI_N", "kVK_ANSI_O", "kVK_ANSI_P", "kVK_ANSI_R", "kVK_ANSI_T", "kVK_ANSI_U", "kVK_ANSI_Y", "kVK_ANSI_0", "kVK_ANSI_1", "kVK_ANSI_2", "kVK_ANSI_3", "kVK_ANSI_4", "kVK_ANSI_5", "kVK_ANSI_6", "kVK_ANSI_7", "kVK_ANSI_8", "kVK_ANSI_9", "kVK_ANSI_Minus", "kVK_ANSI_Equal", "kVK_ANSI_Comma", "kVK_ANSI_Period", "kVK_ANSI_Slash", "kVK_ANSI_Backslash",
 	"+[NSEvent addLocalMonitorForEventsMatchingMask:handler:]", "+[NSEvent removeMonitor:]", "NSEventMaskKeyDown", "NSEventMaskKeyUp", "NSEventMaskFlagsChanged"
 ]
 os = ["macos"]
@@ -1664,21 +1665,26 @@ symbols = [
 	"BTRC_WEB_DOM_ELEMENT_IFRAME",
 	"BTRC_WEB_DOM_CURSOR_DEFAULT", "BTRC_WEB_DOM_CURSOR_TEXT", "BTRC_WEB_DOM_CURSOR_POINTER",
 	"BTRC_WEB_DOM_CURSOR_CROSSHAIR", "BTRC_WEB_DOM_CURSOR_RESIZE_EW", "BTRC_WEB_DOM_CURSOR_RESIZE_NS",
+	"BTRC_WEB_DOM_CURSOR_OPEN_HAND", "BTRC_WEB_DOM_CURSOR_CLOSED_HAND", "BTRC_WEB_DOM_CURSOR_RESIZE_NWSE",
+	"BTRC_WEB_DOM_CURSOR_RESIZE_NESW",
 	"btrcWebDomElementCreate", "btrcWebDomElementDestroy", "btrcWebDomElementAppendChild",
 	"btrcWebDomElementInsertBefore", "btrcWebDomElementRemoveChild", "btrcWebDomElementSetRect",
 	"btrcWebDomElementSetVisible", "btrcWebDomElementSetEnabled", "btrcWebDomElementSetCursor",
 	"btrcWebDomElementSetFont", "btrcWebDomElementSetText", "btrcWebDomElementSetPlaceholder",
-	"btrcWebDomElementSetTooltip", "btrcWebDomElementSetSelected", "btrcWebDomElementSetCentered",
+	"btrcWebDomElementSetTooltip", "btrcWebDomElementSetAccessibilityLabel", "btrcWebDomElementFocus",
+	"btrcWebDomElementSetButtonRole", "btrcWebDomElementSetMonospacedDigits", "btrcWebDomElementSetTextColor",
+	"btrcWebDomElementSetAlignment", "btrcWebDomElementSetSelected", "btrcWebDomElementSetCentered",
 	"btrcWebDomElementSetWrapping", "btrcWebDomElementSetSecondary", "btrcWebDomElementSetBordered",
 	"btrcWebDomElementSetTransparent", "btrcWebDomElementSetFlexLayout", "btrcWebDomElementSetPadding",
-	"btrcWebDomElementSetPanelStyle", "btrcWebDomElementSetGridLayout", "btrcWebDomElementSetScrollSize",
-	"btrcWebDomElementSetScrollOffset", "btrcWebDomElementSetRange", "btrcWebDomElementSetValue",
+	"btrcWebDomElementSetPanelStyle", "btrcWebDomElementSetPanelBorder", "btrcWebDomElementSetGridLayout",
+	"btrcWebDomElementSetScrollSize", "btrcWebDomElementSetScrollOffset", "btrcWebDomElementSetScrollBars",
+	"btrcWebDomElementSetRange", "btrcWebDomElementSetValue",
 	"btrcWebDomElementClearOptions", "btrcWebDomElementAddOption", "btrcWebDomElementSetSelectedIndex",
 	"btrcWebDomElementSetImageRGBA", "btrcWebDomElementSetIframeSrcDoc", "btrcWebDomElementPostIframeMessage"
 ]
 read-only-borrows = [
 	"btrcWebDomElementCreate.text", "btrcWebDomElementSetText.text", "btrcWebDomElementSetPlaceholder.placeholder",
-	"btrcWebDomElementSetTooltip.tooltip", "btrcWebDomElementAddOption.key", "btrcWebDomElementAddOption.title",
+	"btrcWebDomElementSetTooltip.tooltip", "btrcWebDomElementSetAccessibilityLabel.label", "btrcWebDomElementAddOption.key", "btrcWebDomElementAddOption.title",
 	"btrcWebDomElementSetImageRGBA.pixels", "btrcWebDomElementSetIframeSrcDoc.htmlDocument",
 	"btrcWebDomElementPostIframeMessage.json"
 ]

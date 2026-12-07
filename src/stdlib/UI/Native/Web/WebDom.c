@@ -55,7 +55,17 @@ typedef struct BtrcWebDomNode {
 	bool capture;
 	bool webgpuReady;
 	bool hdr;
+	bool monospacedDigits;
+	bool hasTextColor;
+	bool scrollBarHorizontal;
+	bool scrollBarVertical;
+	bool scrollBarAutoHide;
 	int cursorKind;
+	int buttonRole;
+	int textAlignment;
+	int textColor[4];
+	int borderColor[4];
+	double borderWidth;
 	int pixelWidth;
 	int pixelHeight;
 	int selectedIndex;
@@ -63,6 +73,7 @@ typedef struct BtrcWebDomNode {
 	char text[BTRC_WEB_DOM_TEXT_CAPACITY];
 	char placeholder[BTRC_WEB_DOM_TEXT_CAPACITY];
 	char tooltip[BTRC_WEB_DOM_TEXT_CAPACITY];
+	char accessibilityLabel[BTRC_WEB_DOM_TEXT_CAPACITY];
 	char selector[BTRC_WEB_DOM_SELECTOR_CAPACITY];
 } BtrcWebDomNode;
 
@@ -85,6 +96,7 @@ typedef struct BtrcWebDomState {
 	bool initialized;
 	bool quitRequested;
 	int nextElementId;
+	int focusedElementId;
 	int modifiers;
 	double viewportWidth;
 	double viewportHeight;
@@ -138,6 +150,14 @@ static const char* btrcWebDomCursorCss(int cursorKind) {
 		return "ew-resize";
 	case BTRC_WEB_DOM_CURSOR_RESIZE_NS:
 		return "ns-resize";
+	case BTRC_WEB_DOM_CURSOR_OPEN_HAND:
+		return "grab";
+	case BTRC_WEB_DOM_CURSOR_CLOSED_HAND:
+		return "grabbing";
+	case BTRC_WEB_DOM_CURSOR_RESIZE_NWSE:
+		return "nwse-resize";
+	case BTRC_WEB_DOM_CURSOR_RESIZE_NESW:
+		return "nesw-resize";
 	default:
 		return "default";
 	}
@@ -384,6 +404,103 @@ EM_JS(void, btrcJsElementSetTooltip, (int elementId, const char* textPtr), {
 	if (el) {
 		el.title = UTF8ToString(textPtr);
 	}
+});
+
+EM_JS(void, btrcJsElementSetAccessibilityLabel, (int elementId, const char* labelPtr), {
+	if (typeof window === 'undefined' || !window.__btrcWebDom) {
+		return;
+	}
+	var el = window.__btrcWebDom.nodes[elementId];
+	if (!el) {
+		return;
+	}
+	var label = UTF8ToString(labelPtr);
+	if (label.length > 0) {
+		el.setAttribute('aria-label', label);
+	} else {
+		el.removeAttribute('aria-label');
+	}
+});
+
+EM_JS(void, btrcJsElementFocus, (int elementId), {
+	if (typeof window === 'undefined' || !window.__btrcWebDom) {
+		return;
+	}
+	var el = window.__btrcWebDom.nodes[elementId];
+	if (el && typeof el.focus === 'function') {
+		el.focus();
+	}
+});
+
+EM_JS(void, btrcJsElementSetButtonRole, (int elementId, int role), {
+	if (typeof window === 'undefined' || !window.__btrcWebDom) {
+		return;
+	}
+	var el = window.__btrcWebDom.nodes[elementId];
+	if (!el) {
+		return;
+	}
+	el.dataset.btrcRole = role === 1 ? 'primary' : (role === 2 ? 'destructive' : (role === 3 ? 'subtle' : 'default'));
+	el.style.overflow = 'hidden';
+	el.style.textOverflow = 'ellipsis';
+	el.style.whiteSpace = 'nowrap';
+});
+
+EM_JS(void, btrcJsElementSetMonospacedDigits, (int elementId, int enabled), {
+	if (typeof window === 'undefined' || !window.__btrcWebDom) {
+		return;
+	}
+	var el = window.__btrcWebDom.nodes[elementId];
+	if (el) {
+		el.style.fontVariantNumeric = enabled ? 'tabular-nums' : '';
+	}
+});
+
+EM_JS(void, btrcJsElementSetTextColor, (int elementId, int custom, int r, int g, int b, int a), {
+	if (typeof window === 'undefined' || !window.__btrcWebDom) {
+		return;
+	}
+	var el = window.__btrcWebDom.nodes[elementId];
+	if (el) {
+		el.style.color = custom ? ('rgba(' + r + ',' + g + ',' + b + ',' + (a / 255.0) + ')') : '';
+	}
+});
+
+EM_JS(void, btrcJsElementSetAlignment, (int elementId, int alignment), {
+	if (typeof window === 'undefined' || !window.__btrcWebDom) {
+		return;
+	}
+	var el = window.__btrcWebDom.nodes[elementId];
+	if (el) {
+		el.style.textAlign = alignment === 1 ? 'center' : (alignment === 2 ? 'right' : 'left');
+	}
+});
+
+EM_JS(void, btrcJsElementSetPanelBorder, (int elementId, int r, int g, int b, int a, double width), {
+	if (typeof window === 'undefined' || !window.__btrcWebDom) {
+		return;
+	}
+	var el = window.__btrcWebDom.nodes[elementId];
+	if (!el) {
+		return;
+	}
+	if (width > 0.0) {
+		el.style.border = width + 'px solid rgba(' + r + ',' + g + ',' + b + ',' + (a / 255.0) + ')';
+	} else {
+		el.style.border = 'none';
+	}
+});
+
+EM_JS(void, btrcJsElementSetScrollBars, (int elementId, int horizontal, int vertical, int autoHide), {
+	if (typeof window === 'undefined' || !window.__btrcWebDom) {
+		return;
+	}
+	var el = window.__btrcWebDom.nodes[elementId];
+	if (!el) {
+		return;
+	}
+	el.style.overflowX = horizontal ? (autoHide ? 'auto' : 'scroll') : 'hidden';
+	el.style.overflowY = vertical ? (autoHide ? 'auto' : 'scroll') : 'hidden';
 });
 
 EM_JS(void, btrcJsElementSetFlexLayout, (int elementId, int vertical, double spacing, int alignment), {
@@ -737,6 +854,9 @@ int btrcWebDomElementCreate(int kind, const char* text) {
 	node->visible = true;
 	node->enabled = true;
 	node->bordered = true;
+	node->scrollBarHorizontal = true;
+	node->scrollBarVertical = true;
+	node->scrollBarAutoHide = true;
 	node->fontSize = 14.0;
 	node->selectedIndex = -1;
 	btrcWebDomCopyString(node->text, sizeof(node->text), text);
@@ -954,6 +1074,76 @@ void btrcWebDomElementSetTooltip(int elementId, const char* tooltip) {
 #endif
 }
 
+void btrcWebDomElementSetAccessibilityLabel(int elementId, const char* label) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return;
+	}
+	btrcWebDomCopyString(node->accessibilityLabel, sizeof(node->accessibilityLabel), label);
+#ifdef __EMSCRIPTEN__
+	btrcJsElementSetAccessibilityLabel(elementId, node->accessibilityLabel);
+#endif
+}
+
+void btrcWebDomElementFocus(int elementId) {
+	if (btrcWebDomNodeLookup(elementId) == NULL) {
+		return;
+	}
+	gWebDomState.focusedElementId = elementId;
+#ifdef __EMSCRIPTEN__
+	btrcJsElementFocus(elementId);
+#endif
+}
+
+void btrcWebDomElementSetButtonRole(int elementId, int role) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return;
+	}
+	node->buttonRole = (role >= 0 && role <= 3) ? role : 0;
+#ifdef __EMSCRIPTEN__
+	btrcJsElementSetButtonRole(elementId, node->buttonRole);
+#endif
+}
+
+void btrcWebDomElementSetMonospacedDigits(int elementId, bool enabled) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return;
+	}
+	node->monospacedDigits = enabled;
+#ifdef __EMSCRIPTEN__
+	btrcJsElementSetMonospacedDigits(elementId, enabled ? 1 : 0);
+#endif
+}
+
+void btrcWebDomElementSetTextColor(int elementId, bool custom, int red, int green, int blue, int alpha) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return;
+	}
+	node->hasTextColor = custom;
+	node->textColor[0] = red;
+	node->textColor[1] = green;
+	node->textColor[2] = blue;
+	node->textColor[3] = alpha;
+#ifdef __EMSCRIPTEN__
+	btrcJsElementSetTextColor(elementId, custom ? 1 : 0, red, green, blue, alpha);
+#endif
+}
+
+void btrcWebDomElementSetAlignment(int elementId, int alignment) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return;
+	}
+	node->textAlignment = (alignment >= 0 && alignment <= 2) ? alignment : 0;
+	node->centered = node->textAlignment == 1;
+#ifdef __EMSCRIPTEN__
+	btrcJsElementSetAlignment(elementId, node->textAlignment);
+#endif
+}
+
 void btrcWebDomElementSetSelected(int elementId, bool selected) {
 	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
 	if (node != NULL) {
@@ -1039,6 +1229,21 @@ void btrcWebDomElementSetPanelStyle(int elementId, int red, int green, int blue,
 #endif
 }
 
+void btrcWebDomElementSetPanelBorder(int elementId, int red, int green, int blue, int alpha, double width) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return;
+	}
+	node->borderColor[0] = red;
+	node->borderColor[1] = green;
+	node->borderColor[2] = blue;
+	node->borderColor[3] = alpha;
+	node->borderWidth = width > 0.0 ? width : 0.0;
+#ifdef __EMSCRIPTEN__
+	btrcJsElementSetPanelBorder(elementId, red, green, blue, alpha, node->borderWidth);
+#endif
+}
+
 void btrcWebDomElementSetGridLayout(int elementId, int columns, int rows, double columnSpacing, double rowSpacing) {
 	if (btrcWebDomNodeLookup(elementId) == NULL) {
 		return;
@@ -1071,6 +1276,19 @@ void btrcWebDomElementSetScrollOffset(int elementId, double x, double y) {
 	node->scrollY = y > 0.0 ? y : 0.0;
 #ifdef __EMSCRIPTEN__
 	btrcJsElementSetScrollOffset(elementId, node->scrollX, node->scrollY);
+#endif
+}
+
+void btrcWebDomElementSetScrollBars(int elementId, bool horizontal, bool vertical, bool autoHide) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return;
+	}
+	node->scrollBarHorizontal = horizontal;
+	node->scrollBarVertical = vertical;
+	node->scrollBarAutoHide = autoHide;
+#ifdef __EMSCRIPTEN__
+	btrcJsElementSetScrollBars(elementId, horizontal ? 1 : 0, vertical ? 1 : 0, autoHide ? 1 : 0);
 #endif
 }
 

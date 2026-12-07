@@ -355,6 +355,7 @@ class MacOSApplication implements IMacOSApplication {
 	private bool _closed = false;
 	private bool _postedWork = false;
 	private string _closeFailure = "";
+	private string _appName = "";
 
 	public MacOSApplication(int workCapacity = 256) {
 		self.requireMainThread();
@@ -378,12 +379,16 @@ class MacOSApplication implements IMacOSApplication {
 		var mainMenu = NSMenu.new();
 		if (mainMenu == null) { return; }
 
+		string name = self._appName.isEmpty() ? "Application" : self._appName;
+
 		/* Standard macOS Application menu: Hide (Cmd+H) and Quit (Cmd+Q). */
 		var appMenuItem = NSMenuItem.new();
 		var appMenu = NSMenu.new();
 		if (appMenuItem != null && appMenu != null) {
-			appMenu.addItemWithTitle(AppKitText.nativeValue("Hide"), sel_registerName("hide:"), AppKitText.nativeValue("h"));
-			appMenu.addItemWithTitle(AppKitText.nativeValue("Quit"), sel_registerName("terminate:"), AppKitText.nativeValue("q"));
+			appMenuItem.setTitle(AppKitText.nativeValue(name));
+			appMenu.setTitle(AppKitText.nativeValue(name));
+			appMenu.addItemWithTitle(AppKitText.nativeValue(f"Hide {name}"), sel_registerName("hide:"), AppKitText.nativeValue("h"));
+			appMenu.addItemWithTitle(AppKitText.nativeValue(f"Quit {name}"), sel_registerName("terminate:"), AppKitText.nativeValue("q"));
 			appMenuItem.setSubmenu(appMenu);
 			mainMenu.addItem(appMenuItem);
 		}
@@ -392,6 +397,8 @@ class MacOSApplication implements IMacOSApplication {
 		var fileMenuItem = NSMenuItem.new();
 		var fileMenu = NSMenu.new();
 		if (fileMenuItem != null && fileMenu != null) {
+			fileMenuItem.setTitle(AppKitText.nativeValue("File"));
+			fileMenu.setTitle(AppKitText.nativeValue("File"));
 			fileMenu.addItemWithTitle(AppKitText.nativeValue("Close Window"), sel_registerName("performClose:"), AppKitText.nativeValue("w"));
 			fileMenuItem.setSubmenu(fileMenu);
 			mainMenu.addItem(fileMenuItem);
@@ -401,12 +408,15 @@ class MacOSApplication implements IMacOSApplication {
 		var windowMenuItem = NSMenuItem.new();
 		var windowMenu = NSMenu.new();
 		if (windowMenuItem != null && windowMenu != null) {
+			windowMenuItem.setTitle(AppKitText.nativeValue("Window"));
+			windowMenu.setTitle(AppKitText.nativeValue("Window"));
 			windowMenu.addItemWithTitle(AppKitText.nativeValue("Minimize"), sel_registerName("performMiniaturize:"), AppKitText.nativeValue("m"));
 			windowMenuItem.setSubmenu(windowMenu);
 			mainMenu.addItem(windowMenuItem);
 		}
 
 		self._application.setMainMenu(mainMenu);
+		if (windowMenu != null) { self._application.setWindowsMenu(windowMenu); }
 	}
 
 	private void configureDesktop() {
@@ -595,7 +605,14 @@ class MacOSApplication implements IMacOSApplication {
 
 	public bool hasNativeContextMenus() { self.requireMainThread(); return true; }
 
-	public ICallbackRegistration setMenuBar(MenuBar bar, IMenuHandler handler, CallbackScope owner) { self.requireCreation(); return MacOSMenuBar.install(self, bar, handler, owner); }
+	public ICallbackRegistration setMenuBar(MenuBar bar, IMenuHandler handler, CallbackScope owner) { self.requireCreation(); return MacOSMenuBar.install(self, bar, handler, owner, self._appName); }
+
+	public void setAppName(string name) {
+		self.requireMainThread();
+		if (name == null) { throw "Application name is missing"; }
+		self._appName = name;
+		if (!name.isEmpty()) { self._application.btrcSetAppName(AppKitText.nativeValue(name)); }
+	}
 
 	public ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner) {
 		self.requireCreation();

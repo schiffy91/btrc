@@ -1,6 +1,7 @@
 import Library.UI.Native.MacOS.MacOSViewState;
 import Library.Core.Math;
 import Library.Interop.Callback;
+import Library.Media.Image;
 import Library.UI.Native.ILabel;
 import Library.UI.Native.MacOS.AppKitText;
 import Library.UI.Native.MacOS.MacOSView;
@@ -9,6 +10,11 @@ class MacOSLabel implements ILabel, IMacOSView {
 	private NSTextField? _label;
 	private MacOSView _view;
 	private bool _wrapping = false;
+	private double _arrangedWidth = 0.0;
+	private double _fontSize = 13.0;
+	private bool _bold = false;
+	private bool _monospacedDigits = false;
+	private bool _secondary = false;
 
 	public MacOSLabel(string text = "") {
 		if (!NSThread.isMainThread()) { throw "Native labels require the main thread"; }
@@ -29,7 +35,11 @@ class MacOSLabel implements ILabel, IMacOSView {
 
 	public void attachTo(NSView parent) { self._view.attachTo(parent); }
 
-	public void detachFrom(NSView parent) { self._view.detachFrom(parent); }
+	public void detachFrom(NSView parent) {
+		self._view.detachFrom(parent);
+		self._arrangedWidth = 0.0;
+		if (self._wrapping && self._label != null) { self._label.setPreferredMaxLayoutWidth(0.0); }
+	}
 
 	public bool isOpen() { return self._view.isOpen(); }
 
@@ -40,6 +50,7 @@ class MacOSLabel implements ILabel, IMacOSView {
 	/* A wrapping label measures itself at the width it was last given. */
 	public void arrange(double x, double y, double width, double height) {
 		self._view.arrangeOrMeasure(x, y, width, height);
+		self._arrangedWidth = width;
 		if (self._wrapping) { self.control().setPreferredMaxLayoutWidth(width); }
 	}
 
@@ -61,6 +72,14 @@ class MacOSLabel implements ILabel, IMacOSView {
 
 	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
 
+	public void setAccessibilityLabel(string label) { self._view.setAccessibilityLabel(label); }
+
+	public string accessibilityLabel() { return self._view.accessibilityLabel(); }
+
+	public void setToolTip(string text) { self._view.setToolTip(text); }
+
+	public string toolTip() { return self._view.toolTip(); }
+
 	public CallbackCancellation pollClose() { return self._view.pollClose(); }
 
 	private NSTextField control() {
@@ -75,21 +94,47 @@ class MacOSLabel implements ILabel, IMacOSView {
 
 	public void setFont(double size, bool bold = false) {
 		if (!Math.isFinite(size) || size <= 0.0 || size > 512.0) { throw "Invalid native label font size"; }
-		var font = bold ? NSFont.boldSystemFontOfSize(size) : NSFont.systemFontOfSize(size);
-		self.control().setFont(font);
+		self._fontSize = size;
+		self._bold = bold;
+		self.control().btrcSetLabelFontSize(size, bold, self._monospacedDigits);
 	}
 
-	public void setSecondary(bool secondary) { self.control().setTextColor(secondary ? NSColor.secondaryLabelColor() : NSColor.labelColor()); }
+	public void setMonospacedDigits(bool enabled) {
+		self.stateNode().requireMutation();
+		self._monospacedDigits = enabled;
+		self.control().btrcSetLabelFontSize(self._fontSize, self._bold, enabled);
+	}
+
+	public void setSecondary(bool secondary) {
+		self._secondary = secondary;
+		self.control().setTextColor(secondary ? NSColor.secondaryLabelColor() : NSColor.labelColor());
+	}
+
+	public void setTextColor(RGBA? color) {
+		self.stateNode().requireMutation();
+		var label = self.control();
+		if (color == null) {
+			label.setTextColor(self._secondary ? NSColor.secondaryLabelColor() : NSColor.labelColor());
+			return;
+		}
+		label.setTextColor(NSColor.colorWithSRGBRed((double)color.red / 255.0, (double)color.green / 255.0, (double)color.blue / 255.0, (double)color.alpha / 255.0));
+	}
 
 	public void setCentered(bool centered) { self.control().setAlignment(centered ? NSTextAlignmentCenter : NSTextAlignmentLeft); }
 
+	public void setAlignment(TextAlignment alignment) {
+		self.stateNode().requireMutation();
+		if (alignment < TEXT_ALIGN_LEADING || alignment > TEXT_ALIGN_TRAILING) { throw "Invalid native label text alignment"; }
+		var label = self.control();
+		if (alignment == TEXT_ALIGN_CENTER) { label.setAlignment(NSTextAlignmentCenter); }
+		else if (alignment == TEXT_ALIGN_TRAILING) { label.setAlignment(NSTextAlignmentRight); }
+		else { label.setAlignment(NSTextAlignmentLeft); }
+	}
+
 	public void setWrapping(bool wrapping) {
 		var label = self.control();
-		label.setUsesSingleLineMode(!wrapping);
-		label.setMaximumNumberOfLines(wrapping ? 0 : 1);
-		label.setLineBreakMode(wrapping ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail);
 		self._wrapping = wrapping;
-		label.setPreferredMaxLayoutWidth(wrapping ? self.nativeView().frame().size.width : 0.0);
+		label.btrcSetWrapping(wrapping, self._arrangedWidth);
 	}
 
 	public CallbackCancellation close() { var state = self._view.close(); self._label = null; return state; }

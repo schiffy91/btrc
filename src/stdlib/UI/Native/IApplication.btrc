@@ -145,6 +145,8 @@ interface IApplication {
 	bool hasNativeContextMenus();
 	/// Installs an application menu and registers its action handler for the supplied callback scope.
 	ICallbackRegistration setMenuBar(MenuBar bar, IMenuHandler handler, CallbackScope owner);
+	/// Sets the display name shown for the application in system menus and chrome.
+	void setAppName(string name);
 	/// Presents a menu at view-local coordinates and registers the handler for the resulting selection.
 	ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner);
 	/// Queues work for a later turn on the application UI executor.

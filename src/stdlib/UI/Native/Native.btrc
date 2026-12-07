@@ -56,7 +56,18 @@ class GUI {
 		GUIProvider.requireUIThread();
 		if (GUIApplicationSlot.active != null) { throw "GUI is already initialized"; }
 		if (workCapacity <= 0 || workCapacity > 65536) { throw "Application work capacity must be between 1 and 65536"; }
-		GUIApplicationSlot.active = GUIProvider.createApplication(workCapacity);
+		var application = GUIProvider.createApplication(workCapacity);
+		GUIApplicationSlot.active = application;
+		if (!GUIApplicationSlot.appName.isEmpty()) { application.setAppName(GUIApplicationSlot.appName); }
+	}
+
+	/// Sets the display name shown for the application in system menus and chrome. May be called before or after `GUI.initialize()`.
+	class void setAppName(string name) {
+		GUIProvider.requireUIThread();
+		if (name == null) { throw "Application name is missing"; }
+		GUIApplicationSlot.appName = name;
+		var application = GUIApplicationSlot.active;
+		if (application != null) { application.setAppName(name); }
 	}
 
 	/// Creates an application-owned native window at the requested logical content size.

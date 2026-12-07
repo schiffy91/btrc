@@ -2,6 +2,7 @@ import Library.Interop.Callback;
 import Library.Core.Collections.Vector;
 import Library.Core.Math;
 import Library.UI.Native.IView;
+import Library.UI.Native.MacOS.AppKitText;
 import Library.UI.Native.MacOS.MacOSViewInput;
 import Library.UI.Native.MacOS.MacOSViewState;
 
@@ -165,6 +166,28 @@ class MacOSView implements IMacOSView, IMacOSViewEligibility {
 			return view.btrcSetPixelCursor(null, 0, 0, 0, 0);
 		}
 		return view.btrcSetPixelCursor(image.image.data, image.image.width, image.image.height, image.hotX, image.hotY);
+	}
+
+	public void setAccessibilityLabel(string label) {
+		self._state.requireMutation();
+		var view = self.nativeView();
+		view.setAccessibilityLabel(label == null || label.isEmpty() ? null : AppKitText.nativeValue(label));
+	}
+
+	public string accessibilityLabel() {
+		NSString? text = self.nativeView().accessibilityLabel();
+		return text == null ? "" : AppKitText.ownedValue(text);
+	}
+
+	public void setToolTip(string text) {
+		self._state.requireMutation();
+		var view = self.nativeView();
+		view.setToolTip(text == null || text.isEmpty() ? null : AppKitText.nativeValue(text));
+	}
+
+	public string toolTip() {
+		NSString? text = self.nativeView().toolTip();
+		return text == null ? "" : AppKitText.ownedValue(text);
 	}
 
 	public void arrange(double x, double y, double width, double height) { self._state.requireMutation(); MacOSView.arrangeNative(self.nativeView(), x, y, width, height); }

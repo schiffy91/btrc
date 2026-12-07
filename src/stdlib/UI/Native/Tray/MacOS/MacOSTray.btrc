@@ -90,7 +90,7 @@ class MacOSTrayWake {
 
 /* This receiver cannot reach the provider's cancellation scope. Overflow is
  * latched and reported after returning from the native action callback. */
-class TrayCommands implements IAppKitTrayNotificationObserver {
+class TrayCommands implements IAppKitNotificationObserver {
 	private Tray _model;
 	private UnixShell _shell;
 	private Vector<NSMenuItem> _items;
@@ -167,7 +167,7 @@ class TrayCommands implements IAppKitTrayNotificationObserver {
 	}
 }
 
-class TrayAction implements IAppKitTrayAction {
+class TrayAction implements IAppKitMenuItemAction {
 	private TrayCommands _commands;
 	private string _command;
 	public TrayAction(TrayCommands commands, string command) { self._commands = commands; self._command = command; }
@@ -180,6 +180,8 @@ class MacOSTray implements ITray {
 	private CallbackScope _scope;
 	private MacOSTrayWake _signal;
 	private TrayCommands _commands;
+
+	class bool isTemplateIconPath(string path) { return path.toLower().contains("template"); }
 
 	class NSString nativeString(string text) {
 		var bytes = new OwnedBuffer<char>((size_t)text.length + (size_t)1);
@@ -212,7 +214,7 @@ class MacOSTray implements ITray {
 					var image = NSImage.new();
 					if (image == null) { throw "Cannot create native tray image"; }
 					image.addRepresentation(representation);
-					image.setTemplate(true);
+					image.setTemplate(MacOSTray.isTemplateIconPath(model.iconPath));
 					CGSize size;
 					size.width = 18.0;
 					size.height = 18.0;
@@ -256,7 +258,7 @@ class MacOSTray implements ITray {
 					var image = NSImage.new();
 					if (image == null) { throw "Cannot create native tray image"; }
 					image.addRepresentation(representation);
-					image.setTemplate(true);
+					image.setTemplate(MacOSTray.isTemplateIconPath(path));
 					CGSize size;
 					size.width = 18.0;
 					size.height = 18.0;

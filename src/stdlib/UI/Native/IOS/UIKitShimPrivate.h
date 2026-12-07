@@ -55,6 +55,8 @@ enum {
 	BOOL bordered;
 	BOOL selected;
 	BOOL transparent;
+	int role;
+	BOOL monospacedDigits;
 	/* A button's symbol: seven numbers a shape (its kind, then six). */
 	double symbolSize;
 	double* shapes;

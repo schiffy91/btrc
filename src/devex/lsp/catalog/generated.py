@@ -1635,6 +1635,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     )),
     ("GUI", (
         BuiltinMemberSpec("initialize", "void", "method", (("int", "workCapacity"),), "Creates the native application on the UI thread with a bounded work queue. Throws for duplicate initialization or an invalid capacity."),
+        BuiltinMemberSpec("setAppName", "void", "method", (("string", "name"),), "Sets the display name shown for the application in system menus and chrome. May be called before or after `GUI.initialize()`."),
         BuiltinMemberSpec("createWindow", "IWindow", "method", (("string", "title"), ("double", "width"), ("double", "height"),), "Creates an application-owned native window at the requested logical content size."),
         BuiltinMemberSpec("createButton", "IButton", "method", (("string", "title"),), "Creates an application-owned button with a visible title."),
         BuiltinMemberSpec("createTextField", "ITextField", "method", (("string", "text"), ("string", "placeholder"),), "Creates an editable native text field with an initial value and placeholder."),

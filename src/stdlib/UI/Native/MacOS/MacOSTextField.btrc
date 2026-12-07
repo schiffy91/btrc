@@ -119,7 +119,19 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 
 	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
 
-	public void arrange(double x, double y, double width, double height) { self.nativeControl(); self._view.arrange(x, y, width, height); }
+	public void setAccessibilityLabel(string label) { self._view.setAccessibilityLabel(label); }
+
+	public string accessibilityLabel() { return self._view.accessibilityLabel(); }
+
+	public void setToolTip(string text) { self._view.setToolTip(text); }
+
+	public string toolTip() { return self._view.toolTip(); }
+
+	public void arrange(double x, double y, double width, double height) {
+		var control = self.nativeControl();
+		self._view.arrange(x, y, width, height);
+		control.btrcApplySingleBezelForHeight(height);
+	}
 
 	private string draftText() {
 		var editor = self._editor;
@@ -500,6 +512,15 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 		var control = self.nativeControl();
 		control.setControlSize(size > 13.0 ? NSControlSizeLarge : NSControlSizeRegular);
 		control.setFont(NSFont.systemFontOfSize(size));
+		var frame = control.frame();
+		if (frame.size.height > 0.0) { control.btrcApplySingleBezelForHeight(frame.size.height); }
+	}
+
+	public void focus() {
+		self.stateNode().requireMutation();
+		var control = self.nativeControl();
+		var window = control.window();
+		if (window != null && self.stateNode().effectiveEligible()) { window.makeFirstResponder(control); }
 	}
 
 	public bool isEnabled() { return self.nativeControl().isEnabled(); }

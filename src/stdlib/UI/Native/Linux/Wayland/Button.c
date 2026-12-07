@@ -18,6 +18,7 @@ struct BtrcWaylandButton {
     Shape *shapes;
     size_t count, capacity;
     bool centered, bordered, selected, transparent;
+    int role;
 };
 
 static void destroy(BtrcWaylandButton *button) {
@@ -133,14 +134,32 @@ static void paint(BtrcWaylandButton *button, const BtrcWaylandControlCanvas *can
     if (button->transparent || frame.width <= 0 || frame.height <= 0) { return; }
     unsigned char ink = canvas->dark ? 245 : 42;
     unsigned char color[4] = {ink, ink, ink, canvas->enabled ? 255 : 115};
-    if (button->bordered || button->selected || canvas->pressed || canvas->hovered) {
-        unsigned char tone = canvas->dark ? 58 : 242;
-        if (canvas->hovered) { tone = canvas->dark ? 68 : 249; }
-        if (canvas->pressed || button->selected) { tone = canvas->dark ? 80 : 210; }
-        unsigned char fill[4] = {tone, tone, tone, canvas->enabled ? 255 : 145};
+    bool drawBackground = button->role == 1 || button->role == 2 ||
+        (button->role == 3 ? (button->selected || canvas->pressed || canvas->hovered)
+                           : (button->bordered || button->selected || canvas->pressed || canvas->hovered));
+    if (drawBackground) {
+        unsigned char fill[4];
+        if (button->role == 1) {
+            unsigned char r = canvas->pressed ? 36 : (canvas->hovered ? 70 : 53);
+            unsigned char g = canvas->pressed ? 105 : (canvas->hovered ? 148 : 132);
+            unsigned char b = canvas->pressed ? 196 : (canvas->hovered ? 240 : 228);
+            fill[0] = r; fill[1] = g; fill[2] = b; fill[3] = canvas->enabled ? 255 : 145;
+            color[0] = 255; color[1] = 255; color[2] = 255;
+        } else if (button->role == 2) {
+            unsigned char r = canvas->pressed ? 185 : (canvas->hovered ? 235 : 215);
+            unsigned char g = canvas->pressed ? 42 : (canvas->hovered ? 72 : 58);
+            unsigned char b = canvas->pressed ? 38 : (canvas->hovered ? 66 : 52);
+            fill[0] = r; fill[1] = g; fill[2] = b; fill[3] = canvas->enabled ? 255 : 145;
+            color[0] = 255; color[1] = 255; color[2] = 255;
+        } else {
+            unsigned char tone = canvas->dark ? 58 : 242;
+            if (canvas->hovered) { tone = canvas->dark ? 68 : 249; }
+            if (canvas->pressed || button->selected) { tone = canvas->dark ? 80 : 210; }
+            fill[0] = tone; fill[1] = tone; fill[2] = tone; fill[3] = canvas->enabled ? 255 : 145;
+        }
         Shape box = {RECTANGLE, .5, .5, fmax(0,frame.width-1), fmax(0,frame.height-1), 5, 0, 0};
         paintShape(canvas, &box, frame, frame.x, frame.y, fill);
-        if (button->bordered) {
+        if (button->bordered && button->role == 0) {
             unsigned char stroke[4] = {ink, ink, ink, canvas->enabled ? 65 : 35};
             box.stroke = 1;
             paintShape(canvas, &box, frame, frame.x, frame.y, stroke);
@@ -265,6 +284,11 @@ void btrcShimButtonSetSelected(BtrcShimControl *c, bool value) {
 void btrcShimButtonSetTransparent(BtrcShimControl *c, bool value) {
     BtrcWaylandButton *b = btrcWaylandButtonState(c);
     if (b && b->transparent != value) { b->transparent = value; btrcWaylandControlChanged(c); }
+}
+void btrcShimButtonSetRole(BtrcShimControl *c, int role) {
+    BtrcWaylandButton *b = btrcWaylandButtonState(c);
+    int clamped = role >= 0 && role <= 3 ? role : 0;
+    if (b && b->role != clamped) { b->role = clamped; btrcWaylandControlChanged(c); }
 }
 
 const char *btrcWaylandButtonAccessibleName(BtrcWaylandButton *item) { return item->title.value; }

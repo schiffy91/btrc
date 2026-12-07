@@ -12,7 +12,7 @@ import Library.UI.Native.IWindow;
 /// (Option, Opt), Cmd (Command, Super, Meta) and Primary, which is Cmd on
 /// Apple targets and Ctrl elsewhere. Keys are the letters, the digits, Escape
 /// (Esc), Enter (Return), Space, Tab, Backspace, Delete, Home, End, PageUp,
-/// PageDown, Left, Right, Up, Down, and the characters [ ] - = , . /
+/// PageDown, Left, Right, Up, Down, and the characters [ ] - = , . / \
 class KeyChord {
 	/// Portable key identity used for keyboard dispatch.
 	public AppKeyCode key;
@@ -78,7 +78,7 @@ class KeyChord {
 	}
 
 	/// Returns the canonical names recognized by the key chord parser.
-	class Vector<string> keyNames() { return ["", "Escape", "Enter", "Space", "Left", "Right", "Up", "Down", "Tab", "Backspace", "A", "D", "S", "W", "LeftShift", "RightShift", "LeftAlt", "RightAlt", "C", "V", "X", "Home", "End", "Delete", "Z", "Q", "[", "]", "B", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "R", "T", "U", "Y", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "=", ",", ".", "/", "PageUp", "PageDown"]; }
+	class Vector<string> keyNames() { return ["", "Escape", "Enter", "Space", "Left", "Right", "Up", "Down", "Tab", "Backspace", "A", "D", "S", "W", "LeftShift", "RightShift", "LeftAlt", "RightAlt", "C", "V", "X", "Home", "End", "Delete", "Z", "Q", "[", "]", "B", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "R", "T", "U", "Y", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "=", ",", ".", "/", "PageUp", "PageDown", "\\"]; }
 
 	/// Returns the canonical text spelling of a portable key.
 	class string keyName(AppKeyCode key) {
@@ -92,6 +92,7 @@ class KeyChord {
 		string wanted = name.toLower();
 		if (wanted == "esc") { return APP_KEY_ESCAPE; }
 		if (wanted == "return") { return APP_KEY_ENTER; }
+		if (wanted == "backslash") { return APP_KEY_BACKSLASH; }
 		var names = KeyChord.keyNames();
 		for (int index = 1; index < names.length; index++) {
 			string candidate = names.get(index);

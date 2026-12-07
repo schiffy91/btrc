@@ -106,6 +106,12 @@ void btrcShimWindowDestroy(BtrcShimWindow *w) {
 
 unsigned int btrcShimWindowId(BtrcShimWindow *w) { return btrcWaylandWindowId(w->native); }
 bool btrcShimWindowShow(BtrcShimWindow *w) { btrcWaylandAccessibilityChanged(); return btrcWaylandWindowShow(w->native); }
+bool btrcShimWindowPresentSheet(BtrcShimWindow *w, BtrcShimWindow *parent) {
+    if (!w || !parent || w == parent) { return false; }
+    (void)btrcWaylandWindowMakeDialog(w->native, parent->native);
+    btrcWaylandAccessibilityChanged();
+    return btrcWaylandWindowShow(w->native);
+}
 bool btrcShimWindowHide(BtrcShimWindow *w) { btrcWaylandAccessibilityChanged(); return btrcWaylandWindowHide(w->native); }
 bool btrcShimWindowIsHidden(BtrcShimWindow *w) { return !w->native->visible; }
 bool btrcShimWindowIsMinimized(BtrcShimWindow *w) { return w->native->suspended; }

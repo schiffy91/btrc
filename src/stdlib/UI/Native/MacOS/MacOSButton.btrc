@@ -18,6 +18,7 @@ class MacOSButton implements IButton, IMacOSView {
 	private bool _explicitAlignment = false;
 	private bool _centered = false;
 	private double _fontSize = 13.0;
+	private ButtonRole _role = BUTTON_ROLE_DEFAULT;
 
 	public MacOSButton(string title, MacOSActionQueue? actions = null) {
 		if (!NSThread.isMainThread()) { throw "Native buttons require the main thread"; }
@@ -31,6 +32,7 @@ class MacOSButton implements IButton, IMacOSView {
 			button.setButtonType(NSButtonTypeMomentaryPushIn);
 			button.setBezelStyle(NSBezelStyleRounded);
 			button.setContinuous(false);
+			button.btrcConfigureTruncation();
 			if (binding != null) {
 				var action = binding.action(); action.attachState(self._view.stateNode()); self._action = action; self._view.bindEligibility(action);
 			}
@@ -81,6 +83,14 @@ class MacOSButton implements IButton, IMacOSView {
 
 	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
 
+	public void setAccessibilityLabel(string label) { self._view.setAccessibilityLabel(label); }
+
+	public string accessibilityLabel() { return self._view.accessibilityLabel(); }
+
+	public void setToolTip(string text) { self._view.setToolTip(text); }
+
+	public string toolTip() { return self._view.toolTip(); }
+
 	public string title() { return AppKitText.ownedValue(self.control().title()); }
 
 	public void setTitle(string title) { self.control().setTitle(AppKitText.nativeValue(title)); self.placeSymbol(); }
@@ -99,6 +109,7 @@ class MacOSButton implements IButton, IMacOSView {
 		if (bordered && self._fontSize > ButtonTypography.borderedMaximumSize()) { throw "Native bordered buttons support font sizes up to 20 points"; }
 		button.setBordered(bordered);
 		self._bordered = bordered;
+		if (self._role != BUTTON_ROLE_DEFAULT) { button.btrcSetButtonRole((int)self._role, self._bordered); }
 	}
 
 	public void setCentered(bool centered) {
@@ -152,15 +163,17 @@ class MacOSButton implements IButton, IMacOSView {
 		button.setAlignment(centered ? NSTextAlignmentCenter : NSTextAlignmentLeft);
 	}
 
-	public bool isEnabled() { return self.control().isEnabled(); }
-
-	public void setToolTip(string text) { NSView view = self.control(); view.setToolTip(AppKitText.nativeValue(text)); }
-
-	public string toolTip() {
-		NSView view = self.control();
-		NSString? text = view.toolTip();
-		return text == null ? "" : AppKitText.ownedValue(text);
+	public void setRole(ButtonRole role) {
+		self.stateNode().requireMutation();
+		var button = self.control();
+		if (role < BUTTON_ROLE_DEFAULT || role > BUTTON_ROLE_SUBTLE) { throw "Invalid native button role"; }
+		self._role = role;
+		button.btrcSetButtonRole((int)role, self._bordered);
 	}
+
+	public ButtonRole role() { self.control(); return self._role; }
+
+	public bool isEnabled() { return self.control().isEnabled(); }
 
 	public bool matches(IMacOSAction? action) { self.control(); return action != null && self._action == action; }
 

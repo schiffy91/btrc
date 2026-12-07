@@ -28,6 +28,7 @@ struct BtrcShimControl {
     unsigned refs;
     bool closed, enabled;
     char *tooltip;
+    char *accessibleLabel;
     BtrcWaylandButton *button;
     BtrcWaylandLabel *label;
     BtrcWaylandTextField *field;
@@ -35,6 +36,8 @@ struct BtrcShimControl {
     const BtrcWaylandButtonMethods *buttonMethods;
     unsigned char color[4];
     double radius;
+    unsigned char borderColor[4];
+    double borderWidth;
     double warning, critical, value;
     BtrcWaylandSlider slider;
     bool running, vertical;
@@ -76,6 +79,7 @@ static void release(BtrcShimControl *control) {
         if (control->button) { control->buttonMethods->destroy(control->button); }
         if (control->field) { btrcWaylandFieldDestroy(control->field); }
         free(control->tooltip);
+        free(control->accessibleLabel);
         if (control->label) { btrcWaylandLabelDestroy(control->label); }
         if (control->select) { btrcWaylandSelectDestroy(control->select); }
         if (control->externalMethods && control->externalMethods->destroy) {
@@ -160,6 +164,34 @@ void btrcShimControlSetToolTip(BtrcShimControl *control, const char *text) {
         if (w->tooltipTarget == control) {
             dismissTooltip(w);
             hoverTooltip(w, control, w->tooltipX, w->tooltipY);
+        }
+    }
+}
+
+void btrcShimControlSetAccessibilityLabel(BtrcShimControl *control, const char *label) {
+    if (!control || control->closed) { return; }
+    if (control->accessibleLabel && label && !strcmp(control->accessibleLabel, label)) { return; }
+    char *copy = NULL;
+    if (label && *label) {
+        copy = malloc(strlen(label) + 1);
+        if (!copy) { return; }
+        strcpy(copy, label);
+    }
+    free(control->accessibleLabel);
+    control->accessibleLabel = copy;
+    btrcWaylandAccessibilityChanged();
+}
+
+static bool setFocus(BtrcShimWindow *w, BtrcShimControl *c);
+
+void btrcShimControlFocus(BtrcShimControl *control) {
+    if (!control || control->closed || !control->enabled) { return; }
+    for (BtrcShimWindow *w = btrcWaylandPlatformWindows(); w; w = w->next) {
+        for (size_t i = 0; i < w->visible.count; i++) {
+            if (w->visible.items[i].control == control) {
+                (void)setFocus(w, control);
+                return;
+            }
         }
     }
 }
@@ -386,6 +418,16 @@ void btrcShimFillSet(BtrcShimControl *fill, int red, int green, int blue, int al
     fill->color[2] = (unsigned char)blue;
     fill->color[3] = (unsigned char)alpha;
     fill->radius = radius;
+    btrcWaylandControlChanged(fill);
+}
+
+void btrcShimFillSetBorder(BtrcShimControl *fill, int red, int green, int blue, int alpha, double width) {
+    if (!fill) { return; }
+    fill->borderColor[0] = (unsigned char)red;
+    fill->borderColor[1] = (unsigned char)green;
+    fill->borderColor[2] = (unsigned char)blue;
+    fill->borderColor[3] = (unsigned char)alpha;
+    fill->borderWidth = width > 0.0 ? width : 0.0;
     btrcWaylandControlChanged(fill);
 }
 
@@ -847,6 +889,12 @@ bool btrcWaylandSceneInput(BtrcWaylandDisplay *display, const BtrcShimEvent *eve
             if (!delta) { return true; }
             change = delta > 0 ? BTRC_SHIM_SLIDER_STEP_FORWARD : BTRC_SHIM_SLIDER_STEP_BACKWARD;
         } else if (type == BTRC_SHIM_EVENT_MOUSE_BUTTON_DOWN && event->button == 1) {
+            if (event->clicks >= 2u || (event->modifiers & BTRC_SHIM_MOD_ALT) != 0u) {
+                if (!setFocus(w, control)) { return false; }
+                *handled = true;
+                return btrcWaylandQueueEvent(display, (BtrcShimEvent){.type=BTRC_SHIM_EVENT_CONTROL_SLIDER_CHANGED,
+                    .window=event->window, .control=control->id, .data1=(int)BTRC_SHIM_SLIDER_RESET_DEFAULT, .value=control->slider.value});
+            }
             if (!setFocus(w, control) || !controlEvent(w, control, BTRC_SHIM_EVENT_CONTROL_SLIDER_PRESSED)) { return false; }
             w->rangeDrag = control;
             double offset = event->x - btrcWaylandSliderCenter(&control->slider, p->frame);
@@ -1005,8 +1053,19 @@ static void draw(BtrcShimWindow *window, const BtrcWaylandPlacement *p, unsigned
             double px = (x + 0.5) / scale, py = (y + 0.5) / scale;
             unsigned char color[4];
             if (c->type == FILL) {
+                unsigned cov = coverage(frame, radius, px, py, scale);
                 memcpy(color, c->color, 4);
-                color[3] = (unsigned char)((color[3] * coverage(frame, radius, px, py, scale) + 8) / 16);
+                color[3] = (unsigned char)((color[3] * cov + 8) / 16);
+                if (c->borderWidth > 0.0 && c->borderColor[3] > 0 && cov > 0) {
+                    double bw = c->borderWidth;
+                    BtrcWaylandRect inner = {frame.x + bw, frame.y + bw, fmax(0.0, frame.width - 2.0 * bw), fmax(0.0, frame.height - 2.0 * bw)};
+                    double innerRadius = fmax(0.0, radius - bw);
+                    bool inInner = inner.width > 0.0 && inner.height > 0.0 && rounded(inner, innerRadius, px, py);
+                    if (!inInner) {
+                        unsigned char bc[4] = {c->borderColor[0], c->borderColor[1], c->borderColor[2], (unsigned char)((c->borderColor[3] * cov + 8) / 16)};
+                        over(color, bc);
+                    }
+                }
             } else if (c->type == LEVEL) { levelPixel(c, frame, px, py, color); }
             else if (c->type == SCROLLBAR) { scrollPixel(c, frame, &thumb, px, py, color); }
             else if (c->type == SPINNER) { spinnerPixel(frame, px, py, phase, color); }
@@ -1148,8 +1207,11 @@ bool btrcWaylandAccessibleChild(unsigned window, int index, BtrcWaylandAccessibl
             if (enabled && c->enabled) { state |= (1u << 8) | (1u << 24); }
             if (enabled && (c->type == BUTTON || c->type == TEXT_FIELD || c->type == SLIDER) && c->enabled) { state |= 1u << 11; }
             if (enabled && w->focused == c) { state |= 1u << 12; }
+            const char *name = (c->accessibleLabel && *c->accessibleLabel)
+                ? c->accessibleLabel
+                : (c->type == BUTTON ? btrcWaylandButtonAccessibleName(c->button) : c->label ? btrcWaylandLabelAccessibleName(c->label) : "");
             *out = (BtrcWaylandAccessible){.window=wid, .control=c->id, .role=accessibleRole(c->type),
-                .state=state, .name=c->type == BUTTON ? btrcWaylandButtonAccessibleName(c->button) : c->label ? btrcWaylandLabelAccessibleName(c->label) : "",
+                .state=state, .name=name,
                 .description=c->tooltip ? c->tooltip : "", .x=(int)p->frame.x, .y=(int)p->frame.y,
                 .width=(int)p->frame.width, .height=(int)p->frame.height};
             if (c->type == LEVEL) {

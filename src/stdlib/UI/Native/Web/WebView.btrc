@@ -85,6 +85,8 @@ class WebDomView implements IWebDomView {
 	private double _y = 0.0;
 	private double _width = 0.0;
 	private double _height = 0.0;
+	private string _accessibilityLabel = "";
+	private string _toolTip = "";
 	private long long _stateRevision = 1LL;
 	private IViewInteractionStateHandler? _interactionHandler = null;
 	private WebCallbackRegistration? _interactionRegistration = null;
@@ -251,6 +253,10 @@ class WebDomView implements IWebDomView {
 		else if (kind == VIEW_CURSOR_CROSSHAIR) { cursorKind = BTRC_WEB_DOM_CURSOR_CROSSHAIR; }
 		else if (kind == VIEW_CURSOR_RESIZE_EW) { cursorKind = BTRC_WEB_DOM_CURSOR_RESIZE_EW; }
 		else if (kind == VIEW_CURSOR_RESIZE_NS) { cursorKind = BTRC_WEB_DOM_CURSOR_RESIZE_NS; }
+		else if (kind == VIEW_CURSOR_OPEN_HAND) { cursorKind = BTRC_WEB_DOM_CURSOR_OPEN_HAND; }
+		else if (kind == VIEW_CURSOR_CLOSED_HAND) { cursorKind = BTRC_WEB_DOM_CURSOR_CLOSED_HAND; }
+		else if (kind == VIEW_CURSOR_RESIZE_NWSE) { cursorKind = BTRC_WEB_DOM_CURSOR_RESIZE_NWSE; }
+		else if (kind == VIEW_CURSOR_RESIZE_NESW) { cursorKind = BTRC_WEB_DOM_CURSOR_RESIZE_NESW; }
 		btrcWebDomElementSetCursor(self._elementId, cursorKind);
 	}
 
@@ -263,6 +269,28 @@ class WebDomView implements IWebDomView {
 		}
 		return false;
 	}
+
+	/// Sets the browser DOM `aria-label` exposed to assistive technology.
+	public void setAccessibilityLabel(string label) {
+		self.requireOpen();
+		if (label == null) { throw "Accessibility label is missing"; }
+		self._accessibilityLabel = label;
+		btrcWebDomElementSetAccessibilityLabel(self._elementId, label);
+	}
+
+	/// Returns the accessibility label last assigned to this view.
+	public string accessibilityLabel() { self.requireOpen(); return self._accessibilityLabel; }
+
+	/// Sets the browser DOM `title` hover tooltip.
+	public void setToolTip(string text) {
+		self.requireOpen();
+		if (text == null) { throw "Tooltip text is missing"; }
+		self._toolTip = text;
+		btrcWebDomElementSetTooltip(self._elementId, text);
+	}
+
+	/// Returns the tooltip text last assigned to this view.
+	public string toolTip() { self.requireOpen(); return self._toolTip; }
 
 	/// Registers a scoped handler for view-local pointer events.
 	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) {
@@ -642,6 +670,13 @@ class WebPanel extends WebContainer implements IPanel {
 		self.applyStyle();
 	}
 
+	/// Sets a border color and logical point width around the panel.
+	public void setBorder(RGBA color, double width) {
+		self.requireOpen();
+		if (!Math.isFinite(width) || width < 0.0) { throw "Panel border width must be finite and nonnegative"; }
+		btrcWebDomElementSetPanelBorder(self.elementId(), color.red, color.green, color.blue, color.alpha, width);
+	}
+
 	/// Applies a light or dark color-scheme override to the panel.
 	public void setDarkAppearance(bool dark) {
 		self.requireOpen();
@@ -663,6 +698,9 @@ class WebScrollView extends WebContainer implements IScrollView {
 	private double _contentHeight = 0.0;
 	private double _offsetX = 0.0;
 	private double _offsetY = 0.0;
+	private bool _horizontalScrollBar = true;
+	private bool _verticalScrollBar = true;
+	private bool _autoHideScrollBars = true;
 	private long long _sequence = 0LL;
 	private IScrollControlEventHandler? _offsetHandler = null;
 	private WebCallbackRegistration? _offsetRegistration = null;
@@ -741,6 +779,24 @@ class WebScrollView extends WebContainer implements IScrollView {
 		self._offsetY = self.clampOffset(offset, self._contentHeight, self.arrangedHeight());
 		btrcWebDomElementSetScrollOffset(self.elementId(), self._offsetX, self._offsetY);
 	}
+
+	/// Controls whether horizontal and vertical scroll bars are shown.
+	public void setScrollBarsVisible(bool horizontal, bool vertical) {
+		self.requireOpen();
+		self._horizontalScrollBar = horizontal;
+		self._verticalScrollBar = vertical;
+		btrcWebDomElementSetScrollBars(self.elementId(), horizontal, vertical, self._autoHideScrollBars);
+	}
+
+	/// Controls whether scroll bars auto-hide when content fits the viewport.
+	public void setAutoHideScrollBars(bool autoHide) {
+		self.requireOpen();
+		self._autoHideScrollBars = autoHide;
+		btrcWebDomElementSetScrollBars(self.elementId(), self._horizontalScrollBar, self._verticalScrollBar, autoHide);
+	}
+
+	/// Briefly reveals scroll bars when supported by the platform.
+	public void flashScrollBars() { self.requireOpen(); }
 
 	/// Delivers a polled browser DOM scroll event to the registered observer.
 	public void dispatchScrollOffset(double x, double y) {
@@ -905,7 +961,7 @@ class WebGrid extends WebDomView implements IGrid {
 /// Browser DOM `<button>` control implementing `IButton`.
 class WebButton extends WebDomView implements IButton {
 	private string _title;
-	private string _toolTip = "";
+	private ButtonRole _role = BUTTON_ROLE_DEFAULT;
 	private double _fontSize = 14.0;
 	private bool _selected = false;
 	private bool _bordered = true;
@@ -921,7 +977,7 @@ class WebButton extends WebDomView implements IButton {
 		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_BUTTON, title));
 	}
 
-	private bool isSupportedSymbol(string name) { return name == "gearshape" || name == "chevron.left" || name == "chevron.right" || name == "play.fill" || name == "pause.fill" || name == "stop.fill" || name == "waveform" || name == "folder" || name == "paintbrush" || name == "metronome" || name == "repeat" || name == "speaker.wave.2.fill" || name == "speedometer" || name == "line.3.horizontal.decrease" || name == "xmark" || name == "magnifyingglass" || name == "tuningfork" || name == "quote.bubble"; }
+	private bool isSupportedSymbol(string name) { return name == "gearshape" || name == "chevron.left" || name == "chevron.right" || name == "play.fill" || name == "pause.fill" || name == "stop.fill" || name == "waveform" || name == "folder" || name == "paintbrush" || name == "metronome" || name == "repeat" || name == "speaker.wave.2.fill" || name == "speaker.slash.fill" || name == "speedometer" || name == "line.3.horizontal.decrease" || name == "xmark" || name == "magnifyingglass" || name == "tuningfork" || name == "quote.bubble" || name == "terminal"; }
 
 	/// Returns the visible title of the button.
 	public string title() { self.requireOpen(); return self._title; }
@@ -966,15 +1022,19 @@ class WebButton extends WebDomView implements IButton {
 		btrcWebDomElementSetText(self.elementId(), self._title.isEmpty() ? name : self._title);
 	}
 
-	/// Sets the browser DOM `title` hover tooltip.
-	public void setToolTip(string text) {
+	/// Sets the button's semantic role for visual emphasis.
+	public void setRole(ButtonRole role) {
 		self.requireOpen();
-		self._toolTip = text == null ? "" : text;
-		btrcWebDomElementSetTooltip(self.elementId(), self._toolTip);
+		self._role = role;
+		int code = 0;
+		if (role == BUTTON_ROLE_PRIMARY) { code = 1; }
+		else if (role == BUTTON_ROLE_DESTRUCTIVE) { code = 2; }
+		else if (role == BUTTON_ROLE_SUBTLE) { code = 3; }
+		btrcWebDomElementSetButtonRole(self.elementId(), code);
 	}
 
-	/// Returns the tooltip text last assigned to this button.
-	public string toolTip() { self.requireOpen(); return self._toolTip; }
+	/// Returns the semantic role last assigned to this button.
+	public ButtonRole role() { self.requireOpen(); return self._role; }
 
 	/// Sets the button's pressed/selected visual state.
 	public void setSelected(bool selected) {
@@ -1086,6 +1146,32 @@ class WebLabel extends WebDomView implements ILabel {
 		self.requireOpen();
 		btrcWebDomElementSetWrapping(self.elementId(), wrapping);
 	}
+
+	/// Enables or disables tabular monospaced digits for numeric readouts.
+	public void setMonospacedDigits(bool enabled) {
+		self.requireOpen();
+		btrcWebDomElementSetMonospacedDigits(self.elementId(), enabled);
+	}
+
+	/// Sets an explicit foreground color, or restores the default system color when null.
+	public void setTextColor(RGBA? color) {
+		self.requireOpen();
+		if (color == null) {
+			btrcWebDomElementSetTextColor(self.elementId(), false, 0, 0, 0, 0);
+			return;
+		}
+		var resolved = (RGBA)color;
+		btrcWebDomElementSetTextColor(self.elementId(), true, resolved.red, resolved.green, resolved.blue, resolved.alpha);
+	}
+
+	/// Sets horizontal text alignment within the label's bounds.
+	public void setAlignment(TextAlignment alignment) {
+		self.requireOpen();
+		int code = 0;
+		if (alignment == TEXT_ALIGN_CENTER) { code = 1; }
+		else if (alignment == TEXT_ALIGN_TRAILING) { code = 2; }
+		btrcWebDomElementSetAlignment(self.elementId(), code);
+	}
 }
 
 /// Browser DOM `<input type="text">` control implementing `ITextField`.
@@ -1193,6 +1279,13 @@ class WebTextField extends WebDomView implements ITextField {
 		self.requireOpen();
 		if (!Math.isFinite(size) || size <= 0.0 || size > 512.0) { throw "Invalid text field font size"; }
 		btrcWebDomElementSetFont(self.elementId(), size, false);
+	}
+
+	/// Moves keyboard focus to the text input element.
+	public void focus() {
+		self.requireOpen();
+		if (!self.localEnabled() || !self.isVisible()) { return; }
+		btrcWebDomElementFocus(self.elementId());
 	}
 
 	/// Delivers a polled DOM input event as a draft text update.
@@ -1364,7 +1457,8 @@ class WebLevelIndicator extends WebDomView implements ILevelIndicator {
 /// Browser DOM `<input type="range">` slider implementing `ISlider`.
 class WebSlider extends WebDomView implements ISlider {
 	private SliderValue _model;
-	private string _toolTip = "";
+	private bool _hasDefault = false;
+	private double _defaultValue = 0.0;
 	private long long _sequence = 0LL;
 	private ISliderControlEventHandler? _previewHandler = null;
 	private WebCallbackRegistration? _previewRegistration = null;
@@ -1413,6 +1507,10 @@ class WebSlider extends WebDomView implements ISlider {
 	public void setRange(double minimum, double maximum, double step) {
 		self.requireOpen();
 		if (self._model.setRange(minimum, maximum, step)) { self.syncDom(); }
+		if (self._hasDefault) {
+			var current = self._model.range();
+			self._defaultValue = SliderValue.snap(current.minimum, current.maximum, current.step, Math.maxDouble(current.minimum, Math.minDouble(current.maximum, self._defaultValue)));
+		}
 	}
 
 	/// Replaces the slider range and value atomically.
@@ -1420,6 +1518,10 @@ class WebSlider extends WebDomView implements ISlider {
 		self.requireOpen();
 		if (range == null) { throw "Slider range is missing"; }
 		if (self._model.setRangeValue(range.minimum, range.maximum, range.step, value)) { self.syncDom(); }
+		if (self._hasDefault) {
+			var current = self._model.range();
+			self._defaultValue = SliderValue.snap(current.minimum, current.maximum, current.step, Math.maxDouble(current.minimum, Math.minDouble(current.maximum, self._defaultValue)));
+		}
 	}
 
 	/// Registers a scoped receiver for live slider preview updates.
@@ -1471,15 +1573,27 @@ class WebSlider extends WebDomView implements ISlider {
 	/// Reports whether the slider accepts user input.
 	public bool isEnabled() { self.requireOpen(); return self.localEnabled(); }
 
-	/// Sets the browser DOM tooltip for the slider.
-	public void setToolTip(string text) {
+	/// Sets the default reset value used by double-click and Option+Click.
+	public void setDefaultValue(double value) {
 		self.requireOpen();
-		self._toolTip = text == null ? "" : text;
-		btrcWebDomElementSetTooltip(self.elementId(), self._toolTip);
+		var current = self._model.range();
+		SliderValue.validateValue(current.minimum, current.maximum, value);
+		self._defaultValue = SliderValue.snap(current.minimum, current.maximum, current.step, value);
+		self._hasDefault = true;
 	}
 
-	/// Returns the tooltip text last set on the slider.
-	public string toolTip() { self.requireOpen(); return self._toolTip; }
+	/// Clears any configured default reset value.
+	public void clearDefaultValue() {
+		self.requireOpen();
+		self._hasDefault = false;
+		self._defaultValue = 0.0;
+	}
+
+	/// Reports whether a default reset value has been configured.
+	public bool hasDefaultValue() { self.requireOpen(); return self._hasDefault; }
+
+	/// Returns the configured default reset value, or 0.0 when none is set.
+	public double defaultValue() { self.requireOpen(); return self._hasDefault ? self._defaultValue : 0.0; }
 
 	/// Delivers a polled DOM slider input preview event.
 	public void dispatchSliderInput(double value) {

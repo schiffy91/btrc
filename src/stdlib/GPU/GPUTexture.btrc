@@ -138,29 +138,26 @@ class GPUTextureFormats {
 	class float halfToFloat(unsigned short halfBits) {
 		uint32_t half = (uint32_t)halfBits;
 		uint32_t sign = (half & 0x8000u) << 16u;
-		uint32_t exponent = (half >> 10u) & 0x1Fu;
-		uint32_t fraction = half & 0x3FFu;
-		uint32_t bits = 0u;
-		if (exponent == 0u) {
-			if (fraction == 0u) {
-				bits = sign;
-			} else {
-				uint32_t scaled = 113u;
-				while ((fraction & 0x400u) == 0u) {
-					fraction <<= 1u;
-					scaled--;
-				}
-				fraction &= 0x3FFu;
-				bits = sign | (scaled << 23u) | (fraction << 13u);
-			}
-		} else if (exponent == 31u) {
-			bits = sign | 0x7F800000u | (fraction << 13u);
-		} else {
-			bits = sign | ((exponent + 112u) << 23u) | (fraction << 13u);
+		uint32_t expFrac = half & 0x7FFFu;
+		if (expFrac >= 0x0400u && expFrac < 0x7C00u) {
+			uint32_t bits = sign | ((expFrac << 13u) + 0x38000000u);
+			float result = 0.0f;
+			memcpy(&result, &bits, sizeof(float));
+			return result;
 		}
-		float result = 0.0f;
-		memcpy(&result, &bits, sizeof(float));
-		return result;
+		if (expFrac >= 0x7C00u) {
+			uint32_t bits = sign | 0x7F800000u | ((expFrac & 0x3FFu) << 13u);
+			float result = 0.0f;
+			memcpy(&result, &bits, sizeof(float));
+			return result;
+		}
+		if (expFrac == 0u) {
+			float result = 0.0f;
+			memcpy(&result, &sign, sizeof(float));
+			return result;
+		}
+		float value = (float)expFrac * 5.9604644775390625e-8f;
+		return sign != 0u ? -value : value;
 	}
 }
 

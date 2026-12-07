@@ -197,12 +197,19 @@ class ShimTextField extends ShimNodeView implements ITextField, IShimTextTarget 
 
 	/* Taking the keyboard begins an interaction; giving it up commits what
 	 * was typed, unless a composition was still in progress. */
-	public void focus(bool focused) {
+	public void setFocusState(bool focused) {
 		if (focused == self._focused) { return; }
 		if (focused) { self.beginInteraction(); }
 		else if (self._composing) { self.cancelInteraction(CONTROL_ORIGIN_SYSTEM, CONTROL_CANCEL_PLATFORM_INTERRUPTION, false); }
 		else { self.commitInteraction(); }
 		self._focused = focused;
+	}
+
+	public void focus() {
+		self.node().requireOpen();
+		if (!self._enabled || !self.node().effectiveEligible()) { return; }
+		self.node().requestFocus();
+		btrcShimControlFocus(self.control());
 	}
 
 	public double fittingWidth() { self.node().requireOpen(); return Math.maxDouble(96.0, (double)btrcShimControlNaturalWidth(self.control())); }
@@ -226,7 +233,7 @@ class ShimTextField extends ShimNodeView implements ITextField, IShimTextTarget 
 
 	public bool locallyEnabled() { return self._enabled; }
 
-	public void eligibilityLost() { self.cancelInteraction(CONTROL_ORIGIN_SYSTEM, CONTROL_CANCEL_ELIGIBILITY_LOSS, false); self.focus(false); }
+	public void eligibilityLost() { self.cancelInteraction(CONTROL_ORIGIN_SYSTEM, CONTROL_CANCEL_ELIGIBILITY_LOSS, false); self.setFocusState(false); }
 
 	public bool isEnabled() { self.node().requireOpen(); return self._enabled; }
 
@@ -238,6 +245,10 @@ class ShimTextField extends ShimNodeView implements ITextField, IShimTextTarget 
 		btrcShimControlSetFont(self.control(), size, false);
 		self.node().invalidate();
 	}
+
+	public void setToolTip(string text) { self.node().requireOpen(); self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
+
+	public void setAccessibilityLabel(string label) { self.node().requireOpen(); self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
 
 	private void releaseNative() { if (self._control != null) { btrcShimControlDestroy(self._control); self._control = null; } }
 

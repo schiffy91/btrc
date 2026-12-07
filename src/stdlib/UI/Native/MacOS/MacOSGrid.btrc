@@ -22,6 +22,8 @@ import Library.UI.Native.MacOS.MacOSView;
 class MacOSGridLayout implements IMacOSContainerLayout {
 	private NSView? _host;
 	private NSGridView? _grid;
+	private int _columns;
+	private int _rows;
 	private int _column = 0;
 	private int _row = 0;
 
@@ -34,6 +36,8 @@ class MacOSGridLayout implements IMacOSContainerLayout {
 		if (grid == null || host == null) { throw "Cannot create native grid"; }
 		self._grid = grid;
 		self._host = host;
+		self._columns = columns;
+		self._rows = rows;
 		NSView pinned = grid;
 		pinned.setTranslatesAutoresizingMaskIntoConstraints(false);
 		host.addSubview(pinned, NSWindowAbove, null);
@@ -77,13 +81,22 @@ class MacOSGridLayout implements IMacOSContainerLayout {
 
 	public NSView childParent() { return self.control(); }
 
-	public void prepareCell(int column, int row) { self.nativeChild(column, row); self._column = column; self._row = row; }
+	public void validateCell(int column, int row) {
+		self.control();
+		if (column < 0 || column >= self._columns || row < 0 || row >= self._rows) { throw "Native grid cell is out of bounds"; }
+	}
+
+	public void prepareCell(int column, int row) { self.validateCell(column, row); self._column = column; self._row = row; }
 
 	public MacOSContainerPlacement captureChild(NSView child) {
-		var placement = MacOSContainerPlacement(); placement.present = false; var grid = self.control();
-		for (int row = 0; row < grid.numberOfRows(); row++) { for (int column = 0; column < grid.numberOfColumns(); column++) {
-				if (grid.cellAtColumnIndex(column, row).contentView() == child) { placement.present = true; placement.column = column; placement.row = row; }
-			} }
+		var placement = MacOSContainerPlacement(); placement.present = false;
+		var grid = self.control();
+		long slot = grid.btrcCellSlotForView(child);
+		if (slot >= 0L && self._columns > 0) {
+			placement.present = true;
+			placement.column = (int)(slot % (long)self._columns);
+			placement.row = (int)(slot / (long)self._columns);
+		}
 		return placement;
 	}
 
@@ -100,11 +113,9 @@ class MacOSGridLayout implements IMacOSContainerLayout {
 
 	public void forgetChild(NSView child) {
 		var grid = self.control();
-		for (int row = 0; row < grid.numberOfRows(); row++) {
-			for (int column = 0; column < grid.numberOfColumns(); column++) {
-				var cell = grid.cellAtColumnIndex(column, row);
-				if (cell.contentView() == child) { cell.setContentView(null); }
-			}
+		long slot = grid.btrcCellSlotForView(child);
+		if (slot >= 0L && self._columns > 0) {
+			grid.cellAtColumnIndex((int)(slot % (long)self._columns), (int)(slot / (long)self._columns)).setContentView(null);
 		}
 	}
 
@@ -175,8 +186,17 @@ class MacOSGridLayout implements IMacOSContainerLayout {
 class MacOSGrid implements IGrid, IMacOSView {
 	private MacOSContainer _container;
 	private MacOSGridLayout _layout;
+	private int _columns;
+	private int _rows;
+	private Vector<IView?> _cells = [];
 
-	public MacOSGrid(int columns, int rows, double columnSpacing = 0.0, double rowSpacing = 0.0) { self._layout = MacOSGridLayout(columns, rows, columnSpacing, rowSpacing); self._container = MacOSContainer(self._layout); }
+	public MacOSGrid(int columns, int rows, double columnSpacing = 0.0, double rowSpacing = 0.0) {
+		self._layout = MacOSGridLayout(columns, rows, columnSpacing, rowSpacing);
+		self._container = MacOSContainer(self._layout);
+		self._columns = columns;
+		self._rows = rows;
+		for (int index = 0; index < columns * rows; index++) { self._cells.push(null); }
+	}
 
 	public MacOSViewState stateNode() { return self._container.stateNode(); }
 
@@ -216,20 +236,22 @@ class MacOSGrid implements IGrid, IMacOSView {
 
 	public bool setPixelCursor(CursorImage? image) { return self._container.setPixelCursor(image); }
 
+	public void setAccessibilityLabel(string label) { self._container.setAccessibilityLabel(label); }
+
+	public string accessibilityLabel() { return self._container.accessibilityLabel(); }
+
+	public void setToolTip(string text) { self._container.setToolTip(text); }
+
+	public string toolTip() { return self._container.toolTip(); }
+
 	public int columnCount() { self.nativeView(); return self._layout.columnCount(); }
 
 	public int rowCount() { self.nativeView(); return self._layout.rowCount(); }
 
 	public IView? childAt(int column, int row) {
 		self.nativeView();
-		var target = self._layout.nativeChild(column, row);
-		if (target == null) { return null; }
-		for (int index = 0; index < self._container.childCount(); index++) {
-			var child = self._container.childAt(index);
-			IMacOSView? native = (IMacOSView?)child;
-			if (native != null && native.nativeView() == target) { return child; }
-		}
-		throw "Native grid cell has no owning child";
+		self._layout.validateCell(column, row);
+		return self._cells.get(row * self._columns + column);
 	}
 
 	public void setChild(int column, int row, IView? child) {
@@ -241,12 +263,20 @@ class MacOSGrid implements IGrid, IMacOSView {
 			if (native == null) { throw "View has no macOS implementation"; }
 			MacOSView.validateAttachment(native.nativeView(), parent);
 		}
+		int slot = row * self._columns + column;
+		if (previous == null && child != null) {
+			self._layout.prepareCell(column, row);
+			self._container.attach(child);
+			self._cells.set(slot, child);
+			return;
+		}
 		Vector<ContainerEdit> edits = [];
 		if (previous != null) { var detach = ContainerEdit(); detach.kind = CONTAINER_EDIT_DETACH; detach.child = previous; detach.index = -1; edits.push(detach); }
 		if (child != null) { var insert = ContainerEdit(); insert.kind = CONTAINER_EDIT_INSERT; insert.child = child; insert.index = self._container.childCount() - (previous == null ? 0 : 1); edits.push(insert); }
 		self._layout.prepareCell(column, row);
 		var result = self._container.applyBatch(self._container.treeRevision(), edits);
 		if (result.kind != CONTAINER_BATCH_COMMITTED) { throw result.error; }
+		self._cells.set(slot, child);
 	}
 
 	public void setSpacing(double columnSpacing, double rowSpacing) { self.stateNode().requireMutation(); self.nativeView(); self._layout.setSpacing(columnSpacing, rowSpacing); }
@@ -267,13 +297,19 @@ class MacOSGrid implements IGrid, IMacOSView {
 
 	public CallbackCancellation close() {
 		var state = self._container == null ? CALLBACK_CANCELLATION_COMPLETE : self._container.close();
-		if (state == CALLBACK_CANCELLATION_COMPLETE && self._layout != null) { self._layout.close(); }
+		if (state == CALLBACK_CANCELLATION_COMPLETE) {
+			self._cells.clear();
+			if (self._layout != null) { self._layout.close(); }
+		}
 		return state;
 	}
 
 	public CallbackCancellation pollClose() {
 		var state = self._container == null ? CALLBACK_CANCELLATION_COMPLETE : self._container.pollClose();
-		if (state == CALLBACK_CANCELLATION_COMPLETE && self._layout != null) { self._layout.close(); }
+		if (state == CALLBACK_CANCELLATION_COMPLETE) {
+			self._cells.clear();
+			if (self._layout != null) { self._layout.close(); }
+		}
 		return state;
 	}
 

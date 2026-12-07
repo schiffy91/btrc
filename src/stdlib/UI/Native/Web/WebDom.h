@@ -32,7 +32,11 @@ enum BtrcWebDomCursorKind {
 	BTRC_WEB_DOM_CURSOR_POINTER = 2,
 	BTRC_WEB_DOM_CURSOR_CROSSHAIR = 3,
 	BTRC_WEB_DOM_CURSOR_RESIZE_EW = 4,
-	BTRC_WEB_DOM_CURSOR_RESIZE_NS = 5
+	BTRC_WEB_DOM_CURSOR_RESIZE_NS = 5,
+	BTRC_WEB_DOM_CURSOR_OPEN_HAND = 6,
+	BTRC_WEB_DOM_CURSOR_CLOSED_HAND = 7,
+	BTRC_WEB_DOM_CURSOR_RESIZE_NWSE = 8,
+	BTRC_WEB_DOM_CURSOR_RESIZE_NESW = 9
 };
 
 enum BtrcWebDomEventKind {
@@ -105,6 +109,12 @@ void btrcWebDomElementSetText(int elementId, const char* text);
 const char* btrcWebDomElementText(int elementId);
 void btrcWebDomElementSetPlaceholder(int elementId, const char* placeholder);
 void btrcWebDomElementSetTooltip(int elementId, const char* tooltip);
+void btrcWebDomElementSetAccessibilityLabel(int elementId, const char* label);
+void btrcWebDomElementFocus(int elementId);
+void btrcWebDomElementSetButtonRole(int elementId, int role);
+void btrcWebDomElementSetMonospacedDigits(int elementId, bool enabled);
+void btrcWebDomElementSetTextColor(int elementId, bool custom, int red, int green, int blue, int alpha);
+void btrcWebDomElementSetAlignment(int elementId, int alignment);
 void btrcWebDomElementSetSelected(int elementId, bool selected);
 void btrcWebDomElementSetCentered(int elementId, bool centered);
 void btrcWebDomElementSetWrapping(int elementId, bool wrapping);
@@ -116,9 +126,11 @@ void btrcWebDomElementSetTransparent(int elementId, bool transparent);
 void btrcWebDomElementSetFlexLayout(int elementId, bool vertical, double spacing, int alignment);
 void btrcWebDomElementSetPadding(int elementId, double top, double right, double bottom, double left);
 void btrcWebDomElementSetPanelStyle(int elementId, int red, int green, int blue, int alpha, double radius, int appearance);
+void btrcWebDomElementSetPanelBorder(int elementId, int red, int green, int blue, int alpha, double width);
 void btrcWebDomElementSetGridLayout(int elementId, int columns, int rows, double columnSpacing, double rowSpacing);
 void btrcWebDomElementSetScrollSize(int elementId, double width, double height);
 void btrcWebDomElementSetScrollOffset(int elementId, double x, double y);
+void btrcWebDomElementSetScrollBars(int elementId, bool horizontal, bool vertical, bool autoHide);
 void btrcWebDomElementSetRange(int elementId, double minimum, double maximum, double step);
 void btrcWebDomElementSetValue(int elementId, double value);
 void btrcWebDomElementClearOptions(int elementId);

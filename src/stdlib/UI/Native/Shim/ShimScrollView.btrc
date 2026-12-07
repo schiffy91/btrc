@@ -26,6 +26,9 @@ class ShimScrollView extends ShimContainerView implements IScrollView {
 	private double _offset = 0.0;
 	private BtrcShimControl* _vertical;
 	private BtrcShimControl* _horizontal;
+	private bool _showHorizontal = true;
+	private bool _showVertical = true;
+	private bool _autoHide = true;
 
 	public ShimScrollView(ShimContext context) {
 		self.adoptNode(ShimViewNode(context));
@@ -99,8 +102,8 @@ class ShimScrollView extends ShimContainerView implements IScrollView {
 		ShimComposite.paintChildren(self.node(), painter, x, y);
 		double width = self.node().width;
 		double height = self.node().height;
-		bool tall = self._contentHeight > height && self._vertical != null;
-		bool wide = self._contentWidth > width && self._horizontal != null;
+		bool tall = self._showVertical && (self._contentHeight > height || !self._autoHide) && self._vertical != null;
+		bool wide = self._showHorizontal && (self._contentWidth > width || !self._autoHide) && self._horizontal != null;
 		double thickness = self._vertical == null ? 0.0 : (double)btrcShimControlNaturalWidth(self._vertical);
 		if (tall) { painter.place(self._vertical, x + width - thickness, y, thickness, wide ? height - thickness : height); }
 		if (wide) { painter.place(self._horizontal, x, y + height - thickness, tall ? width - thickness : width, thickness); }
@@ -138,6 +141,25 @@ class ShimScrollView extends ShimContainerView implements IScrollView {
 		self.node().requireOpen();
 		if (!Math.isFinite(offset)) { throw "Invalid scroll offset"; }
 		self.applyOffsets(self._offsetX, offset, CONTROL_ORIGIN_MODEL);
+	}
+
+	public void setScrollBarsVisible(bool horizontal, bool vertical) {
+		self.node().requireOpen();
+		self._showHorizontal = horizontal;
+		self._showVertical = vertical;
+		self.node().invalidate();
+	}
+
+	public void setAutoHideScrollBars(bool autoHide) {
+		self.node().requireOpen();
+		self._autoHide = autoHide;
+		self.node().invalidate();
+	}
+
+	public void flashScrollBars() {
+		self.node().requireOpen();
+		self.show();
+		self.node().invalidate();
 	}
 
 	public void __del__() {

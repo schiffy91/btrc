@@ -402,7 +402,8 @@ enum AppKeyCode {
 	APP_KEY_PERIOD = 58,
 	APP_KEY_SLASH = 59,
 	APP_KEY_PAGE_UP = 60,
-	APP_KEY_PAGE_DOWN = 61
+	APP_KEY_PAGE_DOWN = 61,
+	APP_KEY_BACKSLASH = 62
 };
 
 /// Physical key identity supplied by the host. XKB uses the hardware keycode

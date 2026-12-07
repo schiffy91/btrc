@@ -166,6 +166,14 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 
 	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
 
+	public void setAccessibilityLabel(string label) { self._view.setAccessibilityLabel(label); }
+
+	public string accessibilityLabel() { return self._view.accessibilityLabel(); }
+
+	public void setToolTip(string text) { self._view.setToolTip(text); }
+
+	public string toolTip() { return self._view.toolTip(); }
+
 	public CallbackCancellation pollClose() {
 		if (!NSThread.isMainThread()) { throw "Native sliders require the main thread"; }
 		if (!self._closing) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
@@ -240,6 +248,20 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 		self.stateNode().requireMutation(); self.control(); self.settleNative();
 		if (self._interaction.setValue(value)) { self.project(); }
 	}
+
+	public void setDefaultValue(double value) {
+		self.stateNode().requireMutation(); self.control();
+		self._interaction.setDefaultValue(value);
+	}
+
+	public void clearDefaultValue() {
+		self.stateNode().requireMutation(); self.control();
+		self._interaction.clearDefaultValue();
+	}
+
+	public bool hasDefaultValue() { self.control(); return self._interaction.hasDefaultValue(); }
+
+	public double defaultValue() { self.control(); return self._interaction.defaultValue(); }
 
 	private void reserveSettlement() {
 		if (self._settlement != null) { return; }
@@ -394,6 +416,13 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 			var hit = content.hitTest(content.convertPoint(event.locationInWindow(), null));
 			if (hit != view && (hit == null || !hit.isDescendantOf(view))) { return event; }
 			if (!self.nativeInputAllowed() || self._interaction.active() || self._interaction.inert()) { return null; }
+			if (self._interaction.hasDefaultValue() && ((event.modifierFlags() & NSEventModifierFlagOption) != 0UL || event.clickCount() >= 2L)) {
+				self.reserveSettlement();
+				window.makeFirstResponder(slider);
+				if (!self._interaction.resetToDefault(self.stateNode().generation())) { throw "Native slider capture capacity exceeded"; }
+				self.project();
+				return null;
+			}
 			self.reserveSettlement();
 			if (self._trackingSerial == 9223372036854775807LL) { throw "Slider tracking identities exhausted"; }
 			if (!self._interaction.begin(self.stateNode().generation())) { throw "Native slider capture capacity exceeded"; }
@@ -420,14 +449,6 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 	}
 
 	public bool isEnabled() { return self.control().isEnabled(); }
-
-	public void setToolTip(string text) { NSView view = self.control(); view.setToolTip(AppKitText.nativeValue(text)); }
-
-	public string toolTip() {
-		NSView view = self.control();
-		NSString? text = view.toolTip();
-		return text == null ? "" : AppKitText.ownedValue(text);
-	}
 
 	public CallbackCancellation close() {
 		self._view.requireDetached();

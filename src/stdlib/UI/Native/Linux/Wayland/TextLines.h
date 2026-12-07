@@ -20,4 +20,7 @@ void btrcWaylandFreeLines(BtrcWaylandTextLines *lines);
 void btrcWaylandPaintLines(const BtrcWaylandControlCanvas *canvas, const BtrcWaylandTextLines *lines,
                            double left, double top, double availableWidth, bool centered,
                            const unsigned char foreground[4]);
+void btrcWaylandPaintLinesAligned(const BtrcWaylandControlCanvas *canvas, const BtrcWaylandTextLines *lines,
+                                  double left, double top, double availableWidth, int alignment,
+                                  const unsigned char foreground[4]);
 #endif

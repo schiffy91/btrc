@@ -2,6 +2,7 @@ import Library.UI.Native.MacOS.MacOSViewState;
 import Library.Interop.Callback;
 import Library.Core.Collections.Vector;
 import Library.UI.Native.IContainer;
+import Library.UI.Native.MacOS.AppKitText;
 import Library.UI.Native.MacOS.MacOSView;
 import Library.UI.Native.MacOS.MacOSViewInput;
 
@@ -177,7 +178,11 @@ class MacOSContainer implements IContainer, IMacOSView {
 		var original = self._children.copy(); var proposed = original.copy();
 		var childParent = self._layout == null ? parent : self._layout.childParent(); int step = -1;
 		try {
-			for entry in original { self.journal(saved, entry, self.projection(entry.view).nativeView()); }
+			for entry in original {
+				var nativeView = self.projection(entry.view).nativeView();
+				var placement = self._layout == null ? MacOSContainerPlacement() : self._layout.captureChild(nativeView);
+				saved.push(MacOSContainerJournal(entry, nativeView, placement));
+			}
 			step = 0;
 			for edit in edits {
 				if (edit == null) { throw "Container edit is missing"; }
@@ -294,9 +299,11 @@ class MacOSContainer implements IContainer, IMacOSView {
 	private Vector<MacOSContainerChild> actualChildren(NSView parent, Vector<MacOSContainerJournal> saved) {
 		Vector<MacOSContainerChild> actual = []; var order = parent.subviews();
 		for (unsigned long position = 0UL; position < order.count(); position++) {
+			var item = order.objectAtIndex(position);
 			MacOSContainerChild? found = null;
 			for value in saved {
-				if (value.native.superview() == parent && order.indexOfObjectIdenticalTo(value.native) == position) {
+				id nativeId = value.native;
+				if (nativeId == item && value.native.superview() == parent) {
 					if (self._layout != null) { var placement = self._layout.captureChild(value.native); if (!placement.present || (placement.index >= 0 && placement.index != (int)position)) { throw "Native layout membership or order cannot be reconciled"; } }
 					found = value.entry; break;
 				}
@@ -389,7 +396,112 @@ class MacOSContainer implements IContainer, IMacOSView {
 
 	public void move(IView child, int destinationIndex) { var result = self.singleEdit(CONTAINER_EDIT_MOVE, child, destinationIndex); if (result.kind != CONTAINER_BATCH_COMMITTED) { throw "Container move " + self.resultName(result.kind) + ": " + result.error; } }
 
-	public void attach(IView child) { var result = self.singleEdit(CONTAINER_EDIT_INSERT, child, self._children.length); if (result.kind != CONTAINER_BATCH_COMMITTED) { throw result.error; } }
+	public void attach(IView child) {
+		var parent = self.mutationView(); self._mutating = true;
+		try { self.attachIncremental(parent, child); }
+		finally { self._mutating = false; }
+	}
+
+	/* O(1) incremental append fast path: avoids O(N^2) journaling and
+	 * full-sibling re-verification when appending a child at the tail. */
+	private void attachIncremental(NSView parent, IView child) {
+		if (self._treeRevision == 9223372036854775807LL) { throw "Container tree revisions exhausted"; }
+		var childParent = self._layout == null ? parent : self._layout.childParent();
+		var routes = MacOSViewRoutes(self._state.context());
+		IMacOSView native;
+		NSView view;
+		MacOSContainerChild entry;
+		MacOSContainerJournal saved;
+		MacOSContainerPlacement placement;
+		int index = self._children.length;
+		try {
+			native = self.projection(child);
+			native.stateNode().requireMutation();
+			view = native.nativeView();
+			self._state.validateChild(native.stateNode());
+			MacOSView.validateAttachment(view, childParent);
+			entry = MacOSContainerChild(child, view.translatesAutoresizingMaskIntoConstraints());
+			var captured = self._layout == null ? MacOSContainerPlacement() : self._layout.captureChild(view);
+			saved = MacOSContainerJournal(entry, view, captured);
+			placement = self._layout == null ? MacOSContainerPlacement() : self._layout.insertionPlacement(index);
+			self._state.prepareAttachment(native.stateNode(), routes);
+		} catch (string error) { routes.finish(); throw error; }
+		var context = self._state.context();
+		if (context != null) { context.beginTreeMutation(); }
+		string failure = "";
+		bool committed = false;
+		bool quarantined = false;
+		try {
+			try {
+				saved.attempted = true;
+				native.attachTo(childParent);
+				if (self._layout != null) { self._layout.placeChild(view, index, placement); }
+				MacOSContainer.pinTop(entry, view, childParent);
+				var order = childParent.subviews();
+				if (view.superview() != childParent || order.count() != (unsigned long)(index + 1)) {
+					throw "Native container membership differs from the requested batch";
+				}
+				id lastItem = order.objectAtIndex((unsigned long)index);
+				id nativeId = view;
+				if (lastItem != nativeId) {
+					throw "Native container order differs from the requested batch";
+				}
+				if (self._layout != null) {
+					var check = self._layout.captureChild(view);
+					if (!check.present || (check.index >= 0 && check.index != index)) {
+						throw "Native layout membership or order cannot be reconciled";
+					}
+				}
+				self._state.appendChild(native.stateNode(), routes);
+				self._children.push(entry);
+				self._treeRevision++;
+				committed = true;
+			} catch (string error) {
+				failure = error;
+				if (!committed) {
+					bool rolledBack = false;
+					try {
+						var actualParent = view.superview();
+						if (actualParent == childParent) { self.detachPhysical(entry, childParent); }
+						view.setTranslatesAutoresizingMaskIntoConstraints(saved.translatesAutoresizing);
+						view.setAutoresizingMask(saved.autoresizingMask);
+						var frame = view.frame();
+						frame.origin.x = saved.x; frame.origin.y = saved.y; frame.size.width = saved.width; frame.size.height = saved.height;
+						view.setFrame(frame);
+						entry.pinned = saved.pinned; entry.autoresizingMask = saved.restoreMask;
+						rolledBack = view.superview() == null;
+					} catch (string inverse) { failure = failure + "; inverse: " + inverse; }
+					if (!rolledBack) {
+						self._treeRevision++;
+						self._uncertain.push(entry);
+						failure = self.quarantineState(failure);
+						quarantined = true;
+					}
+				}
+			}
+			if (committed) {
+				try { self._state.treeChanged(); }
+				catch (string error) {
+					if (context != null) { context.recordNativeFailure(error); }
+					failure = self.quarantineState(error);
+					quarantined = true;
+				}
+			}
+		} finally {
+			string cleanupFailure = "";
+			try { routes.finish(); } catch (string error) { cleanupFailure = error; }
+			if (context != null) {
+				try { context.endTreeMutation(); }
+				catch (string error) { if (cleanupFailure.isEmpty()) { cleanupFailure = error; } }
+			}
+			if (!cleanupFailure.isEmpty()) {
+				if (context != null) { context.recordNativeFailure(cleanupFailure); }
+				if (!committed && !quarantined) { self._treeRevision++; }
+				failure = self.quarantineState(failure.isEmpty() ? cleanupFailure : failure + "; cleanup: " + cleanupFailure);
+			}
+		}
+		if (!failure.isEmpty()) { throw failure; }
+	}
 
 	/* arrange() converts the top-left contract to an origin once. A child the
 	 * layout left frame-positioned keeps that top distance when its parent
@@ -473,6 +585,26 @@ class MacOSContainer implements IContainer, IMacOSView {
 		self._state.requireMutation(); var view = self.nativeView();
 		if (image == null || image.image == null || image.image.isEmpty() || image.image.data == null) { return view.btrcSetPixelCursor(null, 0, 0, 0, 0); }
 		return view.btrcSetPixelCursor(image.image.data, image.image.width, image.image.height, image.hotX, image.hotY);
+	}
+
+	public void setAccessibilityLabel(string label) {
+		self._state.requireMutation();
+		self.nativeView().setAccessibilityLabel(label == null || label.isEmpty() ? null : AppKitText.nativeValue(label));
+	}
+
+	public string accessibilityLabel() {
+		NSString? text = self.nativeView().accessibilityLabel();
+		return text == null ? "" : AppKitText.ownedValue(text);
+	}
+
+	public void setToolTip(string text) {
+		self._state.requireMutation();
+		self.nativeView().setToolTip(text == null || text.isEmpty() ? null : AppKitText.nativeValue(text));
+	}
+
+	public string toolTip() {
+		NSString? text = self.nativeView().toolTip();
+		return text == null ? "" : AppKitText.ownedValue(text);
 	}
 
 	public CallbackCancellation close() {

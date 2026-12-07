@@ -89,6 +89,7 @@ class WebApplication implements IApplication {
 	private bool _running = false;
 	private bool _quitRequested = false;
 	private bool _closed = false;
+	private string _appName = "";
 
 	/// Creates a browser application with a bounded UI work queue.
 	public WebApplication(int workCapacity) { self._scheduler = ApplicationScheduler(workCapacity); }
@@ -132,6 +133,7 @@ class WebApplication implements IApplication {
 		if (keyCode == 87) { return APP_KEY_W; }
 		if (keyCode == 88) { return APP_KEY_X; }
 		if (keyCode == 90) { return APP_KEY_Z; }
+		if (keyCode == 220) { return APP_KEY_BACKSLASH; }
 		return APP_KEY_UNKNOWN;
 	}
 
@@ -351,6 +353,13 @@ class WebApplication implements IApplication {
 	public AppKeyModifiers modifierState() {
 		self.requireOpen();
 		return self.decodeModifiers(btrcWebDomModifierState());
+	}
+
+	/// Sets the application display name used in document metadata.
+	public void setAppName(string name) {
+		self.requireOpen();
+		if (name == null) { throw "Application name is missing"; }
+		self._appName = name;
 	}
 
 	/// Reports that browsers do not provide an OS system menu bar.

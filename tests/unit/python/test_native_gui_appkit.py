@@ -265,6 +265,7 @@ PROVIDER_GUI_FIXTURES = {
         ("NativeSelect", "native selection, duplicate titles"),
         ("NativeSlider", "native slider, stepped tracking"),
         ("NativeToolTips", "native control tool tips"),
+        ("NativeToolkitUpgrades", "native UI toolkit upgrades verified end-to-end"),
         ("NativeGrid", "native grid layout, resizing"),
         ("NativeLevelIndicator", "native level value"),
     ],

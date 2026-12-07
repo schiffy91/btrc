@@ -35,6 +35,12 @@ interface IScrollView extends IContainer {
 	double scrollOffset();
 	/// Scrolls vertically to the supplied offset.
 	void scrollTo(double offset);
+	/// Controls whether horizontal and vertical scroll bars are enabled for this scroll view.
+	void setScrollBarsVisible(bool horizontal, bool vertical);
+	/// Controls whether scroll bars auto-hide when idle (overlay style) or stay visible when content overflows.
+	void setAutoHideScrollBars(bool autoHide);
+	/// Briefly reveals overlay scroll bars to indicate the current scroll position and viewport proportion.
+	void flashScrollBars();
 }
 
 /// Receives offset changes and visible bounds after native scrolling.

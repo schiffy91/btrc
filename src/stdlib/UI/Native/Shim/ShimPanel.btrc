@@ -56,6 +56,18 @@ class ShimPanel extends ShimContainerView implements IPanel {
 
 	public void inheritAppearance() { self.node().requireOpen(); self._appearance = 0; self.node().invalidate(); }
 
+	public void setBorder(RGBA color, double width) {
+		self.node().requireOpen();
+		if (color == null) { throw "Native panel border color is missing"; }
+		if (!Math.isFinite(width) || width < 0.0 || width > 128.0) { throw "Invalid native panel border width"; }
+		btrcShimFillSetBorder(self.control(), color.red, color.green, color.blue, color.alpha, width);
+		self.node().invalidate();
+	}
+
+	public void setToolTip(string text) { self.node().requireOpen(); self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
+
+	public void setAccessibilityLabel(string label) { self.node().requireOpen(); self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
+
 	public void __del__() {
 		if (self.node() != null && self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native panel destroyed before subtree cleanup completed"; }
 		if (self._control != null) { btrcShimControlDestroy(self._control); self._control = null; }

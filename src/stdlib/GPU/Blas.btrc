@@ -85,11 +85,10 @@ struct GemmSettings {
 	float beta;
 };
 
-@gpu(compute, workgroup = [8, 8, 1])
 /// Dispatched as dispatchGroups(ceil(n / 8), ceil(m / 8), batches).
 /// Invocation (x, y) computes c[row y, column x] of the workgroup's tile; the
 /// shared tile holds 8 x 8 of op(a) and then 8 x 8 of op(b).
-void gemmTiled(WorkgroupPosition position, GemmSettings settings, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> c, SharedMemory<float, 128> tile) {
+@gpu(compute, workgroup = [8, 8, 1]) void gemmTiled(WorkgroupPosition position, GemmSettings settings, ReadBuffer<float> a, ReadBuffer<float> b, ReadWriteBuffer<float> c, SharedMemory<float, 128> tile) {
 	int column = position.localIndex.x;
 	int row = position.localIndex.y;
 	int batch = position.groupIndex.z;

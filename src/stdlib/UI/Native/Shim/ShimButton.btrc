@@ -24,6 +24,7 @@ class ShimButton extends ShimNodeView implements IButton {
 	private bool _selected = false;
 	private bool _bordered = true;
 	private int _symbol = -1;
+	private ButtonRole _role = BUTTON_ROLE_DEFAULT;
 
 	public ShimButton(ShimContext context, string title) {
 		self.adoptNode(ShimViewNode(context));
@@ -104,7 +105,17 @@ class ShimButton extends ShimNodeView implements IButton {
 
 	public void setToolTip(string text) { self.node().requireOpen(); self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
 
-	public string toolTip() { self.node().requireOpen(); return self.node().toolTip; }
+	public void setAccessibilityLabel(string label) { self.node().requireOpen(); self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
+
+	public void setRole(ButtonRole role) {
+		self.node().requireOpen();
+		if (role < BUTTON_ROLE_DEFAULT || role > BUTTON_ROLE_SUBTLE) { throw "Invalid native button role"; }
+		self._role = role;
+		btrcShimButtonSetRole(self.control(), (int)role);
+		self.node().invalidate();
+	}
+
+	public ButtonRole role() { self.node().requireOpen(); return self._role; }
 
 	public void setSelected(bool selected) {
 		self.node().requireOpen();

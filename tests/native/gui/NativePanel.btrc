@@ -38,7 +38,9 @@ class PanelRendering implements IApplicationWork {
 		var panel = self._panel;
 		var rounded = panelPixels(self._root);
 		int scale = rounded.width / 200;
-		Expect.isTrue(scale > 0 && rounded.pixel(21 * scale, 21 * scale).alpha < 10);
+		var background = rounded.pixel(2 * scale, 2 * scale);
+		var corner = rounded.pixel(21 * scale, 21 * scale);
+		Expect.isTrue(scale > 0 && background.alpha == 255 && corner.red == background.red && corner.green == background.green && corner.blue == background.blue && corner.alpha == 255);
 		Expect.isTrue(rounded.pixel(100 * scale, 35 * scale).red > 180);
 		Expect.isTrue(rounded.pixel(100 * scale, 150 * scale).blue > 60);
 		panel.setCornerRadius(0.0);

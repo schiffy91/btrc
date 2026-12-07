@@ -517,6 +517,14 @@ class MacOSSelect implements ISelect, IMacOSView, IMacOSViewEligibility, IAppKit
 
 	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
 
+	public void setAccessibilityLabel(string label) { self._view.setAccessibilityLabel(label); }
+
+	public string accessibilityLabel() { return self._view.accessibilityLabel(); }
+
+	public void setToolTip(string text) { self._view.setToolTip(text); }
+
+	public string toolTip() { return self._view.toolTip(); }
+
 	private CallbackCancellation pollRetiringMenuCallbacks() {
 		CallbackCancellation combined = CALLBACK_CANCELLATION_COMPLETE;
 		for (int index = self._retiringMenuCallbacks.length - 1; index >= 0; index--) {

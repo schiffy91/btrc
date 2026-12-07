@@ -53,6 +53,8 @@ class SliderInteraction {
 	private ControlEventChannel<ISliderControlEventHandler, SliderControlEvent>? _cancel;
 	private SliderInteractionAdmission? _admission;
 	private bool _previewCaptured = false;
+	private bool _hasDefault = false;
+	private double _defaultValue = 0.0;
 
 	/// Initializes slider input tracking over the supplied range and number of intervals.
 	public SliderInteraction(double minimum, double maximum, int intervals) { self._model = SliderValue.fromIntervals(minimum, maximum, intervals); }
@@ -193,6 +195,9 @@ class SliderInteraction {
 	/// Replaces the range and value together after validation.
 	public bool setRangeValue(double minimum, double maximum, double step, double value) {
 		SliderValue.validate(minimum, maximum, step); SliderValue.validateValue(minimum, maximum, value);
+		if (self._hasDefault) {
+			self._defaultValue = SliderValue.snap(minimum, maximum, step, Math.maxDouble(minimum, Math.minDouble(maximum, self._defaultValue)));
+		}
 		double next = SliderValue.snap(minimum, maximum, step, value); var previous = self._model.range();
 		if (previous.minimum == minimum && previous.maximum == maximum && previous.step == step && next == self._model.value()) { return false; }
 		self.cancelInteraction(CONTROL_ORIGIN_MODEL, CONTROL_CANCEL_MODEL_REPLACEMENT, false);
@@ -207,6 +212,34 @@ class SliderInteraction {
 
 	/// Sets the value represented by this control.
 	public bool setValue(double value) { var range = self._model.range(); return self.setRangeValue(range.minimum, range.maximum, range.step, value); }
+
+	/// Configures the default value restored on double-click or Option/Alt-click.
+	public void setDefaultValue(double value) {
+		var range = self._model.range();
+		SliderValue.validateValue(range.minimum, range.maximum, value);
+		self._defaultValue = SliderValue.snap(range.minimum, range.maximum, range.step, value);
+		self._hasDefault = true;
+	}
+
+	/// Clears any configured default reset value.
+	public void clearDefaultValue() { self._hasDefault = false; self._defaultValue = 0.0; }
+
+	/// Reports whether a default reset value is configured.
+	public bool hasDefaultValue() { return self._hasDefault; }
+
+	/// Returns the configured default reset value, or 0.0 when none is set.
+	public double defaultValue() { return self._hasDefault ? self._defaultValue : 0.0; }
+
+	/// Resets the slider to its configured default value as a user interaction, emitting preview and commit.
+	public bool resetToDefault(long long generation) {
+		if (!self._hasDefault || self._model.inert()) { return false; }
+		var range = self._model.range();
+		double target = SliderValue.snap(range.minimum, range.maximum, range.step, Math.maxDouble(range.minimum, Math.minDouble(range.maximum, self._defaultValue)));
+		if (!self.replaceIntent(generation)) { return false; }
+		if (!self.preview(target)) { self.cancel(CONTROL_ORIGIN_SYSTEM, CONTROL_CANCEL_PLATFORM_INTERRUPTION); return false; }
+		self.commit();
+		return true;
+	}
 
 	/// Changes the value by a relative adjustment and number of steps.
 	public bool adjust(long long generation, UIRangeAdjustment adjustment, int count) {

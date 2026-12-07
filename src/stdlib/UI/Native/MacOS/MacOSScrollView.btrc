@@ -312,6 +312,14 @@ class MacOSScrollView implements IScrollView, IMacOSView {
 
 	public bool setPixelCursor(CursorImage? image) { return self._container.setPixelCursor(image); }
 
+	public void setAccessibilityLabel(string label) { self._container.setAccessibilityLabel(label); }
+
+	public string accessibilityLabel() { return self._container.accessibilityLabel(); }
+
+	public void setToolTip(string text) { self._container.setToolTip(text); }
+
+	public string toolTip() { return self._container.toolTip(); }
+
 	public ScrollOffset offset() { self.nativeView(); return self._layout.offset(); }
 
 	public ScrollRect visibleRect() { self.nativeView(); return self._layout.visibleRect(); }
@@ -335,6 +343,27 @@ class MacOSScrollView implements IScrollView, IMacOSView {
 	public double scrollOffset() { return self.offset().y; }
 
 	public void scrollTo(double y) { var offset = self.offset(); offset.y = y; self.scrollToOffset(offset); }
+
+	public void setScrollBarsVisible(bool horizontal, bool vertical) {
+		self.stateNode().requireMutation();
+		var scroll = self.nativeControl();
+		scroll.setHasHorizontalScroller(horizontal);
+		scroll.setHasVerticalScroller(vertical);
+		scroll.tile();
+	}
+
+	public void setAutoHideScrollBars(bool autoHide) {
+		self.stateNode().requireMutation();
+		var scroll = self.nativeControl();
+		scroll.setAutohidesScrollers(autoHide);
+		scroll.setScrollerStyle(autoHide ? NSScrollerStyleOverlay : NSScrollerStyleLegacy);
+		scroll.tile();
+	}
+
+	public void flashScrollBars() {
+		self.stateNode().requireMutation();
+		self.nativeControl().flashScrollers();
+	}
 
 	public CallbackCancellation close() {
 		CallbackCancellation state = CALLBACK_CANCELLATION_COMPLETE;

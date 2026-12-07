@@ -450,3 +450,65 @@ def test_kept_enums_keep_their_values_in_order() -> None:
         body = text[text.index("{", start) + 1 : text.index("}", start)]
         declared = [entry.strip() for entry in body.replace("\n", " ").split(",") if entry.strip()]
         assert declared == values, name
+
+
+def test_half_to_float_is_bit_exact_for_all_binary16_values(tmp_path: Path) -> None:
+    """GPUTextureFormats.halfToFloat matches IEEE-754 binary16->binary32 bit-for-bit across all 65,536 inputs."""
+    import subprocess
+
+    from src.compiler.build import HostCCompiler
+
+    source = """
+import Library.GPU.GPUTexture;
+import Library.Core.Bytes;
+
+uint32_t referenceHalfToFloatBits(unsigned short halfBits) {
+	uint32_t half = (uint32_t)halfBits;
+	uint32_t sign = (half & 0x8000u) << 16u;
+	uint32_t exponent = (half >> 10u) & 0x1Fu;
+	uint32_t fraction = half & 0x3FFu;
+	if (exponent == 0u) {
+		if (fraction == 0u) { return sign; }
+		uint32_t scaled = 113u;
+		while ((fraction & 0x400u) == 0u) {
+			fraction <<= 1u;
+			scaled--;
+		}
+		fraction &= 0x3FFu;
+		return sign | (scaled << 23u) | (fraction << 13u);
+	}
+	if (exponent == 31u) { return sign | 0x7F800000u | (fraction << 13u); }
+	return sign | ((exponent + 112u) << 23u) | (fraction << 13u);
+}
+
+int main() {
+	for (int value = 0; value < 65536; value++) {
+		unsigned short h = (unsigned short)value;
+		float got = GPUTextureFormats.halfToFloat(h);
+		uint32_t gotBits = 0u;
+		memcpy(&gotBits, &got, sizeof(float));
+		uint32_t expectedBits = referenceHalfToFloatBits(h);
+		if (gotBits != expectedBits) {
+			printf("mismatch for 0x%04x: got=0x%08x expected=0x%08x\\n", value, gotBits, expectedBits);
+			return 1;
+		}
+	}
+	return 0;
+}
+"""
+    program = tmp_path / "half_check.btrc"
+    program.write_text(source, encoding="utf-8")
+    result = Compiler().compile(
+        source,
+        str(program),
+        CompilerOptions(strict_imports=True, use_cache=False, use_ast_cache=False),
+    )
+    assert result.successful, f"failure={result.failure}, diagnostics={result.diagnostics}"
+    c_file = tmp_path / "half_check.c"
+    exe = tmp_path / "half_check"
+    c_file.write_text(result.c_source, encoding="utf-8")
+    compile_cmd = [HostCCompiler.default(), "-std=c11", "-O2", str(c_file), "-o", str(exe), "-lm"]
+    compiled = subprocess.run(compile_cmd, capture_output=True, text=True, timeout=60)
+    assert compiled.returncode == 0, compiled.stderr
+    ran = subprocess.run([str(exe)], capture_output=True, text=True, timeout=30)
+    assert ran.returncode == 0, ran.stdout + ran.stderr

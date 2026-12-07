@@ -1,6 +1,14 @@
 //! Displays a text label using the platform's native layout and font settings.
 
+import Library.Media.Image;
 import Library.UI.Native.IView;
+
+/// Horizontal text alignment within a label's bounds.
+enum TextAlignment {
+	TEXT_ALIGN_LEADING,
+	TEXT_ALIGN_CENTER,
+	TEXT_ALIGN_TRAILING
+};
 
 /// Native text label with configurable font, alignment and wrapping.
 ///
@@ -27,5 +35,11 @@ interface ILabel extends IView {
 	void setCentered(bool centered);
 	/// Enables or disables multiline wrapping for the label.
 	void setWrapping(bool wrapping);
+	/// Enables or disables tabular monospaced digits for numeric readouts.
+	void setMonospacedDigits(bool enabled);
+	/// Sets an explicit RGBA text color, or restores the theme default when null.
+	void setTextColor(RGBA? color);
+	/// Sets horizontal text alignment within the label's bounds.
+	void setAlignment(TextAlignment alignment);
 }
 

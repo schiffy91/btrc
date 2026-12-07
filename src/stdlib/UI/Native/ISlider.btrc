@@ -36,15 +36,18 @@ interface ISlider extends IView {
 	double value();
 	/// Sets the value represented by this control.
 	void setValue(double value);
+	/// Sets the default value restored when the user double-clicks or Option/Alt-clicks the slider.
+	void setDefaultValue(double value);
+	/// Clears any configured default reset value.
+	void clearDefaultValue();
+	/// Reports whether a default reset value is configured.
+	bool hasDefaultValue();
+	/// Returns the configured default reset value, or 0.0 when none is set.
+	double defaultValue();
 	/// Sets whether the control can accept user interaction.
 	void setEnabled(bool enabled);
 	/// Reports whether the control's model permits interaction.
 	bool isEnabled();
-	/// Native hover help; an empty string removes it.
-	void setToolTip(string text);
-
-	/// The hover help text last set; empty when none.
-	string toolTip();
 }
 
 /// Receives slider preview, commit or cancellation snapshots.

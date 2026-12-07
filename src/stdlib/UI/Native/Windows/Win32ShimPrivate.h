@@ -51,6 +51,7 @@ struct BtrcShimWindow {
 	HCURSOR customCursor;
 	HMONITOR lastMonitor;
 	bool edrEnabled;
+	BtrcShimWindow* sheetParent;
 	wchar_t surrogate;
 	/* The pointer: whether it is over the window, where, and which of the
 	 * window's windows reports when it leaves. */

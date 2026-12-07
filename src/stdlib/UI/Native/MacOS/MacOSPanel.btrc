@@ -68,6 +68,14 @@ class MacOSPanelLayout implements IMacOSContainerLayout {
 		layer.setMasksToBounds(true);
 	}
 
+	public void setBorder(RGBA color, double width) {
+		if (color == null) { throw "Native panel border color is missing"; }
+		if (!Math.isFinite(width) || width < 0.0 || width > 128.0) { throw "Invalid native panel border width"; }
+		var box = self.control();
+		box.setBorderColor(NSColor.colorWithSRGBRed((double)color.red / 255.0, (double)color.green / 255.0, (double)color.blue / 255.0, (double)color.alpha / 255.0));
+		box.setBorderWidth(width);
+	}
+
 	public void close() { self._box = null; }
 }
 
@@ -131,9 +139,19 @@ class MacOSPanel implements IPanel, IMacOSView {
 
 	public bool setPixelCursor(CursorImage? image) { return self._container.setPixelCursor(image); }
 
+	public void setAccessibilityLabel(string label) { self._container.setAccessibilityLabel(label); }
+
+	public string accessibilityLabel() { return self._container.accessibilityLabel(); }
+
+	public void setToolTip(string text) { self._container.setToolTip(text); }
+
+	public string toolTip() { return self._container.toolTip(); }
+
 	public void setFill(RGBA fill) { self.stateNode().requireMutation(); self.nativeView(); self._layout.setFill(fill); }
 
 	public void setCornerRadius(double radius) { self.stateNode().requireMutation(); self.nativeView(); self._layout.setCornerRadius(radius); }
+
+	public void setBorder(RGBA color, double width) { self.stateNode().requireMutation(); self.nativeView(); self._layout.setBorder(color, width); }
 
 	public void setDarkAppearance(bool dark) {
 		self.stateNode().requireMutation(); var view = self.nativeView();

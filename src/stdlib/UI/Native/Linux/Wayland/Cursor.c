@@ -82,6 +82,10 @@ bool btrcWaylandCursorApply(BtrcWaylandDisplay *d, BtrcWaylandCursor *c, uint32_
         case BTRC_SHIM_CURSOR_CROSSHAIR: shapeId = 7u; break;
         case BTRC_SHIM_CURSOR_RESIZE_EW: shapeId = 25u; break;
         case BTRC_SHIM_CURSOR_RESIZE_NS: shapeId = 26u; break;
+        case BTRC_SHIM_CURSOR_OPEN_HAND: shapeId = 16u; break;
+        case BTRC_SHIM_CURSOR_CLOSED_HAND: shapeId = 17u; break;
+        case BTRC_SHIM_CURSOR_RESIZE_NWSE: shapeId = 29u; break;
+        case BTRC_SHIM_CURSOR_RESIZE_NESW: shapeId = 28u; break;
         default: shapeId = 1u; break;
         }
         return btrcWaylandSend(d->wire, c->shapeDevice, 1, "uu", serial, shapeId);

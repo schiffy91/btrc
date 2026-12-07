@@ -30,6 +30,10 @@ class ShimProgressIndicator extends ShimNodeView implements IProgressIndicator {
 
 	public void setRunning(bool running) { self.node().requireOpen(); if (running != self._running) { self._running = running; btrcShimSpinnerSetRunning(self.control(), running); } }
 
+	public void setToolTip(string text) { self.node().requireOpen(); self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
+
+	public void setAccessibilityLabel(string label) { self.node().requireOpen(); self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
+
 	private void releaseNative() { if (self._control != null) { btrcShimControlDestroy(self._control); self._control = null; } }
 
 	public CallbackCancellation close() {
@@ -77,6 +81,10 @@ class ShimLevelIndicator extends ShimNodeView implements ILevelIndicator {
 	}
 
 	public double value() { self.node().requireOpen(); return self._value; }
+
+	public void setToolTip(string text) { self.node().requireOpen(); self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
+
+	public void setAccessibilityLabel(string label) { self.node().requireOpen(); self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
 
 	private void releaseNative() { if (self._control != null) { btrcShimControlDestroy(self._control); self._control = null; } }
 

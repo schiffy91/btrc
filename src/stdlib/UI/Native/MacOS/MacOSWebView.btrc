@@ -163,6 +163,14 @@ class MacOSWebView implements IWebView, IMacOSView {
 
 	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
 
+	public void setAccessibilityLabel(string label) { self._view.setAccessibilityLabel(label); }
+
+	public string accessibilityLabel() { return self._view.accessibilityLabel(); }
+
+	public void setToolTip(string text) { self._view.setToolTip(text); }
+
+	public string toolTip() { return self._view.toolTip(); }
+
 	private BtrcWebView engine() {
 		self._view.stateNode().requireMutation(); self._view.nativeView();
 		var web = self._web;

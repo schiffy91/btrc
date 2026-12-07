@@ -55,11 +55,19 @@ struct BtrcShimControl {
 	bool chosen;
 	bool bordered;
 	bool transparent;
+	int role;
 	double symbolSize;
 	BtrcWinShape* shapes;
 	int shapeCount;
 	/* A label. */
 	bool secondary;
+	bool monospacedDigits;
+	bool hasCustomColor;
+	COLORREF customColor;
+	int labelAlignment;
+	bool labelWrapping;
+	/* Accessibility. */
+	wchar_t* accessibleLabel;
 	/* A level. */
 	double warning;
 	double critical;
@@ -81,6 +89,8 @@ struct BtrcShimControl {
 	/* A fill. */
 	int red, green, blue, alpha;
 	double radius;
+	int borderRed, borderGreen, borderBlue, borderAlpha;
+	double borderWidth;
 	/* A hosted window: what its owner keeps for it, and how that is let go. */
 	void* extension;
 	void (*release)(void* extension);
@@ -251,6 +261,24 @@ static void btrcWinPaintDrawn(BtrcShimControl* control, HDC drawing) {
 		HBRUSH brush = CreateSolidBrush(btrcWinFillColour(control));
 		FillRect(drawing, &client, brush);
 		DeleteObject(brush);
+		if (control->borderWidth > 0.0 && control->borderAlpha > 0) {
+			double scale = btrcWinControlScale(control);
+			int penWidth = (int)(control->borderWidth * scale + 0.5);
+			if (penWidth < 1) { penWidth = 1; }
+			HPEN pen = CreatePen(PS_SOLID, penWidth, RGB(control->borderRed, control->borderGreen, control->borderBlue));
+			HGDIOBJ oldPen = SelectObject(drawing, pen);
+			HGDIOBJ oldBrush = SelectObject(drawing, GetStockObject(NULL_BRUSH));
+			int inset = penWidth / 2;
+			int diam = (int)(control->radius * 2.0 * scale + 0.5);
+			if (diam > 0) {
+				RoundRect(drawing, client.left + inset, client.top + inset, client.right - inset, client.bottom - inset, diam, diam);
+			} else {
+				Rectangle(drawing, client.left + inset, client.top + inset, client.right - inset, client.bottom - inset);
+			}
+			SelectObject(drawing, oldBrush);
+			SelectObject(drawing, oldPen);
+			DeleteObject(pen);
+		}
 		return;
 	}
 	FillRect(drawing, &client, btrcWinBackgroundBrush());
@@ -400,7 +428,8 @@ bool btrcWinControlMessage(BtrcShimWindow* window, HWND handle, UINT message, WP
 		if (control == NULL) { return false; }
 		HDC drawing = (HDC)wide;
 		SetBkMode(drawing, TRANSPARENT);
-		SetTextColor(drawing, control->secondary ? GetSysColor(COLOR_GRAYTEXT) : btrcWinTextColour());
+		COLORREF textColour = control->hasCustomColor ? control->customColor : (control->secondary ? GetSysColor(COLOR_GRAYTEXT) : btrcWinTextColour());
+		SetTextColor(drawing, textColour);
 		*result = (LRESULT)btrcWinBackgroundBrush();
 		return true;
 	}
@@ -409,24 +438,60 @@ bool btrcWinControlMessage(BtrcShimWindow* window, HWND handle, UINT message, WP
 		BtrcShimControl* control = btrcWinControlOf(header->hwndFrom);
 		if (control == NULL || control->kind != BTRC_WIN_BUTTON || header->code != NM_CUSTOMDRAW) { return false; }
 		const NMCUSTOMDRAW* draw = (const NMCUSTOMDRAW*)value;
-		if (draw->dwDrawStage == CDDS_PREERASE && (control->transparent || !control->bordered)) {
+		if (draw->dwDrawStage == CDDS_PREERASE && (control->transparent || !control->bordered || control->role != 0)) {
 			/* An unbordered button is its title and symbol alone; a
-			 * transparent one is nothing at all. */
+			 * transparent one is nothing at all; semantic roles tint the fill. */
 			if (!control->transparent) {
 				RECT client = draw->rc;
-				FillRect(draw->hdc, &client, btrcWinBackgroundBrush());
+				bool enabled = IsWindowEnabled(control->handle) != 0;
+				bool pressed = (draw->uItemState & CDIS_SELECTED) != 0;
+				bool hot = (draw->uItemState & CDIS_HOT) != 0;
+				COLORREF bg = btrcWinIsDark() ? RGB(30, 30, 33) : RGB(238, 238, 240);
+				COLORREF fg = enabled ? btrcWinTextColour() : GetSysColor(COLOR_GRAYTEXT);
+				bool drawPill = false;
+				if (control->role == 1) {
+					bg = pressed ? RGB(28, 95, 184) : (hot ? RGB(64, 144, 238) : RGB(45, 125, 222));
+					fg = enabled ? RGB(255, 255, 255) : RGB(215, 225, 240);
+					drawPill = true;
+				} else if (control->role == 2) {
+					bg = pressed ? RGB(178, 38, 34) : (hot ? RGB(232, 68, 62) : RGB(210, 52, 48));
+					fg = enabled ? RGB(255, 255, 255) : RGB(240, 215, 215);
+					drawPill = true;
+				} else if (control->role == 3 && (hot || pressed || control->chosen)) {
+					bg = btrcWinIsDark() ? (pressed ? RGB(74, 74, 80) : RGB(56, 56, 62)) : (pressed ? RGB(212, 212, 218) : RGB(228, 228, 232));
+					drawPill = true;
+				}
+				if (drawPill) {
+					HBRUSH fillBrush = CreateSolidBrush(bg);
+					HPEN nullPen = (HPEN)GetStockObject(NULL_PEN);
+					HGDIOBJ prevBrush = SelectObject(draw->hdc, fillBrush);
+					HGDIOBJ prevPen = SelectObject(draw->hdc, nullPen);
+					double s = btrcWinControlScale(control);
+					int r = (int)(10.0 * s + 0.5);
+					RoundRect(draw->hdc, client.left, client.top, client.right + 1, client.bottom + 1, r, r);
+					SelectObject(draw->hdc, prevPen);
+					SelectObject(draw->hdc, prevBrush);
+					DeleteObject(fillBrush);
+				} else {
+					FillRect(draw->hdc, &client, btrcWinBackgroundBrush());
+				}
 				wchar_t* title = btrcWinControlText(control->handle);
 				HGDIOBJ previous = SelectObject(draw->hdc, btrcWinControlFont(control));
 				SetBkMode(draw->hdc, TRANSPARENT);
-				SetTextColor(draw->hdc, IsWindowEnabled(control->handle) ? btrcWinTextColour() : GetSysColor(COLOR_GRAYTEXT));
+				SetTextColor(draw->hdc, fg);
 				double scale = btrcWinControlScale(control);
 				RECT text = client;
-				text.left += (LONG)(control->symbolSize > 0.0 ? (control->symbolSize + 8.0) * scale : 0.0);
+				text.left += (LONG)(control->symbolSize > 0.0 ? (control->symbolSize + 8.0) * scale : 4.0 * scale);
+				text.right -= (LONG)(4.0 * scale);
 				bool left = (GetWindowLongPtrW(control->handle, GWL_STYLE) & BS_LEFT) != 0;
-				if (title != NULL) { DrawTextW(draw->hdc, title, -1, &text, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | (left ? DT_LEFT : DT_CENTER)); }
+				if (title != NULL) { DrawTextW(draw->hdc, title, -1, &text, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS | (left ? DT_LEFT : DT_CENTER)); }
 				SelectObject(draw->hdc, previous);
 				free(title);
-				if (control->shapeCount > 0) { btrcWinDrawShapes(control, draw->hdc, 4.0 * scale, ((double)(client.bottom - client.top) - control->symbolSize * scale) / 2.0, scale, btrcWinTextColour()); }
+				if (control->shapeCount > 0) {
+					bool alone = GetWindowTextLengthW(control->handle) == 0;
+					double sx = alone ? ((double)(client.right - client.left) - control->symbolSize * scale) / 2.0 : 4.0 * scale;
+					btrcWinDrawShapes(control, draw->hdc, sx, ((double)(client.bottom - client.top) - control->symbolSize * scale) / 2.0, scale, fg);
+				}
 			}
 			*result = CDRF_SKIPDEFAULT;
 			return true;
@@ -483,6 +548,10 @@ static LRESULT CALLBACK btrcWinControlProcedure(HWND handle, UINT message, WPARA
 		switch (message) {
 		case WM_LBUTTONDOWN:
 			SetFocus(handle);
+			if ((GetKeyState(VK_MENU) & 0x8000) != 0) {
+				btrcWinControlPush(control, BTRC_SHIM_EVENT_CONTROL_SLIDER_CHANGED, BTRC_SHIM_SLIDER_RESET_DEFAULT, control->value, NULL);
+				return 0;
+			}
 			SetCapture(handle);
 			control->dragging = true;
 			btrcWinControlPush(control, BTRC_SHIM_EVENT_CONTROL_SLIDER_PRESSED, 0, 0.0, NULL);
@@ -510,6 +579,9 @@ static LRESULT CALLBACK btrcWinControlProcedure(HWND handle, UINT message, WPARA
 			break;
 		}
 		case WM_LBUTTONDBLCLK:
+			SetFocus(handle);
+			btrcWinControlPush(control, BTRC_SHIM_EVENT_CONTROL_SLIDER_CHANGED, BTRC_SHIM_SLIDER_RESET_DEFAULT, control->value, NULL);
+			return 0;
 		case WM_KEYUP: return 0;
 		default: break;
 		}
@@ -571,6 +643,7 @@ void btrcShimControlDestroy(BtrcShimControl* control) {
 	free(control->shapes);
 	free(control->enabledItems);
 	free(control->pixels);
+	free(control->accessibleLabel);
 	free(control);
 }
 
@@ -594,6 +667,16 @@ void btrcShimControlSetToolTip(BtrcShimControl* control, const char* text) {
 	tool.lpszText = wide;
 	SendMessageW(btrcWinToolTips, TTM_ADDTOOLW, 0u, (LPARAM)&tool);
 	free(wide);
+}
+
+void btrcShimControlSetAccessibilityLabel(BtrcShimControl* control, const char* label) {
+	if (control == NULL) { return; }
+	free(control->accessibleLabel);
+	control->accessibleLabel = (label != NULL && label[0] != '\0') ? btrcWinWide(label) : NULL;
+}
+
+void btrcShimControlFocus(BtrcShimControl* control) {
+	if (control != NULL && control->handle != NULL) { SetFocus(control->handle); }
 }
 
 void btrcShimControlSetFont(BtrcShimControl* control, double size, bool bold) {
@@ -932,6 +1015,12 @@ void btrcShimButtonSetSelected(BtrcShimControl* button, bool selected) {
 
 void btrcShimButtonSetTransparent(BtrcShimControl* button, bool transparent) { button->transparent = transparent; InvalidateRect(button->handle, NULL, TRUE); }
 
+void btrcShimButtonSetRole(BtrcShimControl* button, int role) {
+	if (button == NULL) { return; }
+	button->role = (role >= 0 && role <= 3) ? role : 0;
+	InvalidateRect(button->handle, NULL, TRUE);
+}
+
 BtrcShimControl* btrcShimLabelCreate(unsigned int id, const char* text) {
 	wchar_t* wide = btrcWinWide(text);
 	BtrcShimControl* control = btrcWinControlNew(id, BTRC_WIN_LABEL, WC_STATICW, wide == NULL ? L"" : wide, SS_LEFTNOWORDWRAP | SS_NOPREFIX, 0u);
@@ -955,15 +1044,35 @@ static void btrcWinLabelStyle(BtrcShimControl* label, LONG_PTR set, LONG_PTR cle
 /* A static control's alignment is one field: centred text wraps, as left
  * text does unless told not to. */
 void btrcShimLabelSetCentered(BtrcShimControl* label, bool centered) {
-	LONG_PTR style = GetWindowLongPtrW(label->handle, GWL_STYLE);
-	bool wraps = (style & SS_TYPEMASK) != SS_LEFTNOWORDWRAP;
-	btrcWinLabelStyle(label, centered ? SS_CENTER : (wraps ? SS_LEFT : SS_LEFTNOWORDWRAP), SS_TYPEMASK);
+	label->labelAlignment = centered ? 1 : 0;
+	btrcWinLabelStyle(label, centered ? SS_CENTER : (label->labelWrapping ? SS_LEFT : SS_LEFTNOWORDWRAP), SS_TYPEMASK);
 }
 
 void btrcShimLabelSetWrapping(BtrcShimControl* label, bool wrapping) {
-	LONG_PTR style = GetWindowLongPtrW(label->handle, GWL_STYLE);
-	if ((style & SS_TYPEMASK) == SS_CENTER) { return; }
+	label->labelWrapping = wrapping;
+	if (label->labelAlignment != 0) { return; }
 	btrcWinLabelStyle(label, wrapping ? SS_LEFT : SS_LEFTNOWORDWRAP, SS_TYPEMASK);
+}
+
+void btrcShimLabelSetMonospacedDigits(BtrcShimControl* label, bool enabled) {
+	if (label == NULL) { return; }
+	label->monospacedDigits = enabled;
+	InvalidateRect(label->handle, NULL, TRUE);
+}
+
+void btrcShimLabelSetColor(BtrcShimControl* label, bool custom, int red, int green, int blue, int alpha) {
+	if (label == NULL) { return; }
+	(void)alpha;
+	label->hasCustomColor = custom;
+	label->customColor = RGB(red, green, blue);
+	InvalidateRect(label->handle, NULL, TRUE);
+}
+
+void btrcShimLabelSetAlignment(BtrcShimControl* label, int alignment) {
+	if (label == NULL) { return; }
+	label->labelAlignment = (alignment == 1 ? 1 : (alignment == 2 ? 2 : 0));
+	LONG_PTR style = label->labelAlignment == 1 ? SS_CENTER : (label->labelAlignment == 2 ? SS_RIGHT : (label->labelWrapping ? SS_LEFT : SS_LEFTNOWORDWRAP));
+	btrcWinLabelStyle(label, style, SS_TYPEMASK);
 }
 
 BtrcShimControl* btrcShimSpinnerCreate(unsigned int id) { return btrcWinControlNew(id, BTRC_WIN_SPINNER, PROGRESS_CLASSW, L"", PBS_MARQUEE, 0u); }
@@ -1102,6 +1211,16 @@ void btrcShimFillSet(BtrcShimControl* fill, int red, int green, int blue, int al
 	/* The corners are part of the window region, made at the next placement. */
 	fill->shownOnce = fill->shownOnce && fill->window != NULL;
 	fill->shape = 0ul;
+	InvalidateRect(fill->handle, NULL, TRUE);
+}
+
+void btrcShimFillSetBorder(BtrcShimControl* fill, int red, int green, int blue, int alpha, double width) {
+	if (fill == NULL) { return; }
+	fill->borderRed = red;
+	fill->borderGreen = green;
+	fill->borderBlue = blue;
+	fill->borderAlpha = alpha;
+	fill->borderWidth = width > 0.0 ? width : 0.0;
 	InvalidateRect(fill->handle, NULL, TRUE);
 }
 

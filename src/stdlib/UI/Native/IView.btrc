@@ -11,7 +11,11 @@ enum ViewCursorKind {
 	VIEW_CURSOR_POINTER,
 	VIEW_CURSOR_CROSSHAIR,
 	VIEW_CURSOR_RESIZE_EW,
-	VIEW_CURSOR_RESIZE_NS
+	VIEW_CURSOR_RESIZE_NS,
+	VIEW_CURSOR_OPEN_HAND,
+	VIEW_CURSOR_CLOSED_HAND,
+	VIEW_CURSOR_RESIZE_NWSE,
+	VIEW_CURSOR_RESIZE_NESW
 };
 
 /// Custom RGBA pixel cursor with hotspot coordinates in image pixels.
@@ -150,6 +154,14 @@ interface IView {
 	void setCursor(ViewCursorKind kind);
 	/// Installs a per-view RGBA pixel cursor (or clears back to the system cursor when null); returns false when the platform forbids arbitrary bitmap cursors.
 	bool setPixelCursor(CursorImage? image);
+	/// Sets the accessibility label spoken by screen readers; an empty string clears it.
+	void setAccessibilityLabel(string label);
+	/// Returns the accessibility label last set on this view, or an empty string when none.
+	string accessibilityLabel();
+	/// Sets native hover help text for this view; an empty string removes it.
+	void setToolTip(string text);
+	/// Returns the hover help text last set on this view, or an empty string when none.
+	string toolTip();
 	/// Registers a scoped handler for view-local pointer events.
 	ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner);
 	/// Registers a scoped handler for native wheel or trackpad scrolling.

@@ -221,19 +221,28 @@ error:
     return NULL;
 }
 
-void btrcWaylandPaintLines(const BtrcWaylandControlCanvas *canvas, const BtrcWaylandTextLines *lines,
-                           double left, double top, double availableWidth, bool centered,
-                           const unsigned char foreground[4]) {
+void btrcWaylandPaintLinesAligned(const BtrcWaylandControlCanvas *canvas, const BtrcWaylandTextLines *lines,
+                                  double left, double top, double availableWidth, int alignment,
+                                  const unsigned char foreground[4]) {
     if (!lines) { return; }
     for (size_t i = 0; i < lines->count; i++) {
         const BtrcWaylandTextLine *line = lines->rows[i];
-        double x = left + (centered ? (availableWidth - line->advance) / 2 : 0);
+        double offset = 0;
+        if (alignment == 1) { offset = (availableWidth - line->advance) / 2; }
+        else if (alignment == 2) { offset = availableWidth - line->advance; }
+        double x = left + offset;
         double baseline = top + (line->height + line->ascent - line->descent) / 2;
         for (size_t j = 0; j < line->count; j++) {
             btrcWaylandPaintTextRun(canvas, line->parts[j].run, x + line->parts[j].x, baseline, foreground);
         }
         top += line->height;
     }
+}
+
+void btrcWaylandPaintLines(const BtrcWaylandControlCanvas *canvas, const BtrcWaylandTextLines *lines,
+                           double left, double top, double availableWidth, bool centered,
+                           const unsigned char foreground[4]) {
+    btrcWaylandPaintLinesAligned(canvas, lines, left, top, availableWidth, centered ? 1 : 0, foreground);
 }
 
 /* Public TextRun images use backing pixels and preserve white RGB even at

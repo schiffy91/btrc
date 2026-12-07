@@ -363,6 +363,7 @@ public final class Shim {
             case KeyEvent.KEYCODE_COMMA: return ',';
             case KeyEvent.KEYCODE_PERIOD: return '.';
             case KeyEvent.KEYCODE_SLASH: return '/';
+            case KeyEvent.KEYCODE_BACKSLASH: return '\\';
             case KeyEvent.KEYCODE_LEFT_BRACKET: return '[';
             case KeyEvent.KEYCODE_RIGHT_BRACKET: return ']';
             case KeyEvent.KEYCODE_DEL: return 8;
@@ -1565,6 +1566,24 @@ public final class Shim {
         });
     }
 
+    static void controlSetAccessibilityLabel(final int handle, final String label) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                control(handle).view.setContentDescription(label == null || label.isEmpty() ? null : label);
+            }
+        });
+    }
+
+    static void controlFocus(final int handle) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                control(handle).view.requestFocus();
+            }
+        });
+    }
+
     static void controlSetFont(final int handle, final double size, final boolean bold) {
         onUi(new Runnable() {
             @Override
@@ -1792,6 +1811,18 @@ public final class Shim {
         });
     }
 
+    static void buttonSetRole(final int handle, final int role) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                View view = control(handle).view;
+                if (role == 1) { view.setBackgroundColor(Color.rgb(45, 125, 222)); }
+                else if (role == 2) { view.setBackgroundColor(Color.rgb(210, 52, 48)); }
+                else if (role == 3) { view.setBackgroundColor(Color.TRANSPARENT); }
+            }
+        });
+    }
+
     static void labelSetText(final int handle, final String text) {
         onUi(new Runnable() {
             @Override
@@ -1826,6 +1857,36 @@ public final class Shim {
                 TextView label = (TextView) control(handle).view;
                 label.setSingleLine(!wrapping);
                 label.setEllipsize(wrapping ? null : TextUtils.TruncateAt.END);
+            }
+        });
+    }
+
+    static void labelSetMonospacedDigits(final int handle, final boolean enabled) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                ((TextView) control(handle).view).setFontFeatureSettings(enabled ? "tnum" : null);
+            }
+        });
+    }
+
+    static void labelSetColor(final int handle, final boolean custom, final int red, final int green, final int blue, final int alpha) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                TextView label = (TextView) control(handle).view;
+                if (custom) { label.setTextColor(Color.argb(alpha, red, green, blue)); }
+                else { label.setTextColor(new TextView(label.getContext()).getTextColors()); }
+            }
+        });
+    }
+
+    static void labelSetAlignment(final int handle, final int alignment) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                int horizontal = alignment == 1 ? Gravity.CENTER_HORIZONTAL : (alignment == 2 ? Gravity.END : Gravity.START);
+                ((TextView) control(handle).view).setGravity(horizontal | Gravity.CENTER_VERTICAL);
             }
         });
     }
@@ -1968,6 +2029,19 @@ public final class Shim {
                 fill.setColor(Color.argb(alpha, red, green, blue));
                 fill.setCornerRadius((float) (radius * density));
                 control(handle).view.setBackground(fill);
+            }
+        });
+    }
+
+    static void fillSetBorder(final int handle, final int red, final int green, final int blue, final int alpha, final double width) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                View view = control(handle).view;
+                if (view.getBackground() instanceof GradientDrawable) {
+                    GradientDrawable fill = (GradientDrawable) view.getBackground();
+                    fill.setStroke((int) Math.round(Math.max(0.0, width) * density), Color.argb(alpha, red, green, blue));
+                }
             }
         });
     }

@@ -53,6 +53,24 @@ static NSCursor *btrcMacSystemCursor(int kind) {
 	case 3: return [NSCursor crosshairCursor];
 	case 4: return [NSCursor resizeLeftRightCursor];
 	case 5: return [NSCursor resizeUpDownCursor];
+	case 6: return [NSCursor openHandCursor];
+	case 7: return [NSCursor closedHandCursor];
+	case 8:
+#if defined(__MAC_15_0) && __MAC_OS_X_VERSION_MAX_ALLOWED >= __MAC_15_0
+		if (@available(macOS 15.0, *)) {
+			return [NSCursor frameResizeCursorFromPosition:NSCursorFrameResizePositionTopLeft
+				inDirections:NSCursorFrameResizeDirectionsAll];
+		}
+#endif
+		return [NSCursor crosshairCursor];
+	case 9:
+#if defined(__MAC_15_0) && __MAC_OS_X_VERSION_MAX_ALLOWED >= __MAC_15_0
+		if (@available(macOS 15.0, *)) {
+			return [NSCursor frameResizeCursorFromPosition:NSCursorFrameResizePositionTopRight
+				inDirections:NSCursorFrameResizeDirectionsAll];
+		}
+#endif
+		return [NSCursor crosshairCursor];
 	default: return [NSCursor arrowCursor];
 	}
 }
@@ -119,6 +137,16 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 	NSNumber *num = screen.deviceDescription[@"NSScreenNumber"];
 	return num != nil ? (long long)[num unsignedIntValue] : 0;
 }
+
+- (void)btrcBeginSheet:(NSWindow *)sheet {
+	if (sheet == nil) { return; }
+	[self beginSheet:sheet completionHandler:nil];
+}
+
+- (void)btrcEndSheet:(NSWindow *)sheet {
+	if (sheet == nil) { return; }
+	[self endSheet:sheet];
+}
 @end
 
 @implementation NSView (BtrcCursor)
@@ -161,5 +189,239 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 	btrcMacApplyViewCursor(self, cursor);
 	BTRC_OBJC_RELEASE(cursor);
 	return YES;
+}
+
+- (void)btrcCacheDisplayInRect:(NSRect)rect toBitmapImageRep:(NSBitmapImageRep *)bitmap {
+	[self cacheDisplayInRect:rect toBitmapImageRep:bitmap];
+	if (!self.isOpaque && self.window != nil && self.window.backgroundColor != nil) {
+		NSColor *background = self.window.backgroundColor;
+		NSGraphicsContext *previous = [NSGraphicsContext currentContext];
+		NSGraphicsContext *context = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+		if (context != nil) {
+			[NSGraphicsContext setCurrentContext:context];
+			CGFloat fillWidth = fmax((CGFloat)bitmap.pixelsWide, bitmap.size.width);
+			CGFloat fillHeight = fmax((CGFloat)bitmap.pixelsHigh, bitmap.size.height);
+			NSRect fillRect = NSMakeRect(0.0, 0.0, fillWidth, fillHeight);
+			NSAppearance *effective = self.effectiveAppearance;
+			void (^fill)(void) = ^{
+				[background setFill];
+				NSRectFillUsingOperation(fillRect, NSCompositingOperationDestinationOver);
+			};
+			if (effective != nil) {
+				[effective performAsCurrentDrawingAppearance:fill];
+			} else {
+				fill();
+			}
+			[context flushGraphics];
+			[NSGraphicsContext setCurrentContext:previous];
+		}
+	}
+}
+@end
+
+@implementation NSButton (BtrcRole)
+- (void)btrcConfigureTruncation {
+	self.lineBreakMode = NSLineBreakByTruncatingTail;
+	if (self.cell != nil) {
+		[self.cell setTruncatesLastVisibleLine:YES];
+	}
+}
+
+- (void)btrcSetButtonRole:(int)role bordered:(BOOL)bordered {
+	if (role == 1) {
+		if (@available(macOS 11.0, *)) { self.hasDestructiveAction = NO; }
+		if (@available(macOS 10.14, *)) { self.bezelColor = [NSColor controlAccentColor]; }
+		self.showsBorderOnlyWhileMouseInside = NO;
+		self.bordered = YES;
+	} else if (role == 2) {
+		if (@available(macOS 11.0, *)) { self.hasDestructiveAction = YES; }
+		if (@available(macOS 10.14, *)) { self.bezelColor = [NSColor systemRedColor]; }
+		self.showsBorderOnlyWhileMouseInside = NO;
+		self.bordered = YES;
+	} else if (role == 3) {
+		if (@available(macOS 11.0, *)) { self.hasDestructiveAction = NO; }
+		if (@available(macOS 10.12.2, *)) { self.bezelColor = nil; }
+		self.bordered = bordered;
+		self.showsBorderOnlyWhileMouseInside = YES;
+	} else {
+		if (@available(macOS 11.0, *)) { self.hasDestructiveAction = NO; }
+		if (@available(macOS 10.12.2, *)) { self.bezelColor = nil; }
+		self.showsBorderOnlyWhileMouseInside = NO;
+		self.bordered = bordered;
+	}
+}
+@end
+
+@interface BtrcCenteredTextFieldCell : NSTextFieldCell
+@property (nonatomic, assign) BOOL btrcSingleBezel;
+@end
+
+@implementation BtrcCenteredTextFieldCell
+- (NSRect)btrcAdjustedRect:(NSRect)rect {
+	if (!self.btrcSingleBezel) { return rect; }
+	NSFont *font = self.font != nil ? self.font : [NSFont systemFontOfSize:13.0];
+	CGFloat textHeight = ceil(font.ascender - font.descender + font.leading) + 2.0;
+	CGFloat insetY = floor((rect.size.height - textHeight) * 0.5);
+	if (insetY < 2.0) { insetY = 2.0; }
+	CGFloat insetX = 8.0;
+	if (rect.size.width <= insetX * 2.0) { insetX = 2.0; }
+	NSRect inner = NSMakeRect(
+		rect.origin.x + insetX,
+		rect.origin.y + insetY,
+		fmax(0.0, rect.size.width - insetX * 2.0),
+		fmax(0.0, rect.size.height - insetY * 2.0)
+	);
+	return inner;
+}
+
+- (NSRect)drawingRectForBounds:(NSRect)rect {
+	if (!self.btrcSingleBezel) { return [super drawingRectForBounds:rect]; }
+	return [self btrcAdjustedRect:rect];
+}
+
+- (void)editWithFrame:(NSRect)rect inView:(NSView *)controlView editor:(NSText *)textObj delegate:(id)delegate event:(NSEvent *)event {
+	[super editWithFrame:[self btrcAdjustedRect:rect] inView:controlView editor:textObj delegate:delegate event:event];
+}
+
+- (void)selectWithFrame:(NSRect)rect inView:(NSView *)controlView editor:(NSText *)textObj delegate:(id)delegate start:(NSInteger)selStart length:(NSInteger)selLength {
+	[super selectWithFrame:[self btrcAdjustedRect:rect] inView:controlView editor:textObj delegate:delegate start:selStart length:selLength];
+}
+
+- (void)drawWithFrame:(NSRect)cellFrame inView:(NSView *)controlView {
+	if (!self.btrcSingleBezel) {
+		[super drawWithFrame:cellFrame inView:controlView];
+		return;
+	}
+	[NSGraphicsContext saveGraphicsState];
+	NSRect borderRect = NSInsetRect(cellFrame, 0.5, 0.5);
+	NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:borderRect xRadius:6.0 yRadius:6.0];
+	[[NSColor textBackgroundColor] setFill];
+	[path fill];
+	BOOL focused = NO;
+	if (controlView != nil && controlView.window != nil) {
+		NSResponder *first = controlView.window.firstResponder;
+		if (first == controlView) { focused = YES; }
+		else if ([first isKindOfClass:[NSTextView class]] && ((NSTextView *)first).delegate == (id)controlView) { focused = YES; }
+	}
+	if (focused) {
+		if (@available(macOS 10.14, *)) { [[NSColor controlAccentColor] setStroke]; }
+		else { [[NSColor keyboardFocusIndicatorColor] setStroke]; }
+		path.lineWidth = 1.5;
+	} else {
+		if (@available(macOS 10.14, *)) { [[NSColor separatorColor] setStroke]; }
+		else { [[NSColor gridColor] setStroke]; }
+		path.lineWidth = 1.0;
+	}
+	[path stroke];
+	[NSGraphicsContext restoreGraphicsState];
+	[self drawInteriorWithFrame:cellFrame inView:controlView];
+}
+@end
+
+@implementation NSTextField (BtrcStyling)
+- (void)btrcApplySingleBezelForHeight:(double)height {
+	NSFont *font = self.font != nil ? self.font : [NSFont systemFontOfSize:13.0];
+	double naturalHeight = fmax(22.0, ceil(font.ascender - font.descender + font.leading) + 7.0);
+	BOOL wantSingle = height > naturalHeight + 2.0;
+	NSTextFieldCell *existing = [self.cell isKindOfClass:[NSTextFieldCell class]] ? (NSTextFieldCell *)self.cell : nil;
+	if (!wantSingle) {
+		if ([existing isKindOfClass:[BtrcCenteredTextFieldCell class]]) {
+			BtrcCenteredTextFieldCell *custom = (BtrcCenteredTextFieldCell *)existing;
+			if (custom.btrcSingleBezel) {
+				custom.btrcSingleBezel = NO;
+				self.bezeled = YES;
+				self.bezelStyle = NSTextFieldRoundedBezel;
+				self.drawsBackground = YES;
+				self.focusRingType = NSFocusRingTypeDefault;
+				[self setNeedsDisplay:YES];
+			}
+		}
+		return;
+	}
+	BtrcCenteredTextFieldCell *custom = nil;
+	if ([existing isKindOfClass:[BtrcCenteredTextFieldCell class]]) {
+		custom = (BtrcCenteredTextFieldCell *)existing;
+	} else if (self.currentEditor == nil) {
+		custom = [[BtrcCenteredTextFieldCell alloc] initTextCell:self.stringValue != nil ? self.stringValue : @""];
+		if (custom != nil) {
+			custom.placeholderString = self.placeholderString;
+			custom.font = font;
+			custom.enabled = self.enabled;
+			custom.editable = self.editable;
+			custom.selectable = self.selectable;
+			custom.wraps = NO;
+			custom.scrollable = YES;
+			custom.usesSingleLineMode = YES;
+			custom.lineBreakMode = NSLineBreakByClipping;
+			custom.alignment = self.alignment;
+			custom.textColor = self.textColor;
+			custom.controlSize = self.controlSize;
+			self.cell = custom;
+			BTRC_OBJC_RELEASE(custom);
+			custom = (BtrcCenteredTextFieldCell *)self.cell;
+		}
+	}
+	if (custom != nil) {
+		custom.btrcSingleBezel = YES;
+		self.bezeled = NO;
+		self.bordered = NO;
+		self.drawsBackground = NO;
+		self.focusRingType = NSFocusRingTypeNone;
+		[self setNeedsDisplay:YES];
+	}
+}
+
+- (void)btrcSetLabelFontSize:(double)size bold:(BOOL)bold monospacedDigits:(BOOL)monospacedDigits {
+	if (!isfinite(size) || size <= 0.0 || size > 512.0) { return; }
+	NSFont *font = nil;
+	if (monospacedDigits) {
+		font = [NSFont monospacedDigitSystemFontOfSize:(CGFloat)size
+			weight:(bold ? NSFontWeightBold : NSFontWeightRegular)];
+	} else {
+		font = bold ? [NSFont boldSystemFontOfSize:(CGFloat)size] : [NSFont systemFontOfSize:(CGFloat)size];
+	}
+	if (font != nil) { self.font = font; }
+}
+
+- (void)btrcSetWrapping:(BOOL)wrapping preferredMaxWidth:(double)width {
+	self.usesSingleLineMode = !wrapping;
+	self.maximumNumberOfLines = wrapping ? 0 : 1;
+	self.lineBreakMode = wrapping ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
+	self.preferredMaxLayoutWidth = (wrapping && isfinite(width) && width > 0.0) ? (CGFloat)width : 0.0;
+	[self setContentCompressionResistancePriority:(wrapping ? NSLayoutPriorityDefaultLow : NSLayoutPriorityDefaultHigh)
+		forOrientation:NSLayoutConstraintOrientationHorizontal];
+}
+@end
+
+@implementation NSGridView (BtrcGridLookup)
+- (long)btrcCellSlotForView:(NSView *)view {
+	if (view == nil) { return -1L; }
+	NSGridCell *cell = [self cellForView:view];
+	if (cell == nil) { return -1L; }
+	NSInteger col = [self indexOfColumn:cell.column];
+	NSInteger row = [self indexOfRow:cell.row];
+	if (col < 0 || row < 0 || col == NSNotFound || row == NSNotFound) { return -1L; }
+	return (long)(row * self.numberOfColumns + col);
+}
+@end
+
+@implementation NSApplication (BtrcAppName)
+- (void)btrcSetAppName:(NSString *)name {
+	if (name == nil || name.length == 0) { return; }
+	NSMenu *mainMenu = self.mainMenu;
+	if (mainMenu == nil || mainMenu.numberOfItems == 0) { return; }
+	NSMenuItem *appItem = [mainMenu itemAtIndex:0];
+	if (appItem == nil) { return; }
+	appItem.title = name;
+	NSMenu *appMenu = appItem.submenu;
+	if (appMenu == nil) { return; }
+	appMenu.title = name;
+	for (NSMenuItem *item in appMenu.itemArray) {
+		if (item.action == @selector(hide:)) {
+			item.title = [@"Hide " stringByAppendingString:name];
+		} else if (item.action == @selector(terminate:)) {
+			item.title = [@"Quit " stringByAppendingString:name];
+		}
+	}
 }
 @end

@@ -236,6 +236,14 @@ class ForeignView implements IView {
 
 	public bool setPixelCursor(CursorImage? image) { return false; }
 
+	public void setAccessibilityLabel(string label) {}
+
+	public string accessibilityLabel() { return ""; }
+
+	public void setToolTip(string text) {}
+
+	public string toolTip() { return ""; }
+
 	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { throw "Foreign views take no input"; }
 
 	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { throw "Foreign views take no input"; }

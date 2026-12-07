@@ -15,7 +15,9 @@ typedef struct {
 struct BtrcWaylandLabel {
     char *text;
     double size;
-    bool bold, secondary, centered, wrapping;
+    bool bold, secondary, centered, wrapping, monospacedDigits, hasCustomColor;
+    int alignment;
+    unsigned char customColor[4];
     Cache natural, allocated;
 };
 
@@ -92,12 +94,49 @@ void btrcShimLabelSetSecondary(BtrcShimControl *control, bool value) {
 
 void btrcShimLabelSetCentered(BtrcShimControl *control, bool value) {
     BtrcWaylandLabel *label = btrcWaylandLabelState(control);
-    if (label && label->centered != value) { label->centered = value; btrcWaylandControlChanged(control); }
+    int align = value ? 1 : 0;
+    if (label && (label->centered != value || label->alignment != align)) {
+        label->centered = value;
+        label->alignment = align;
+        btrcWaylandControlChanged(control);
+    }
 }
 
 void btrcShimLabelSetWrapping(BtrcShimControl *control, bool value) {
     BtrcWaylandLabel *label = btrcWaylandLabelState(control);
     if (label && label->wrapping != value) { label->wrapping = value; btrcWaylandControlChanged(control); }
+}
+
+void btrcShimLabelSetMonospacedDigits(BtrcShimControl *control, bool enabled) {
+    BtrcWaylandLabel *label = btrcWaylandLabelState(control);
+    if (label && label->monospacedDigits != enabled) {
+        label->monospacedDigits = enabled;
+        btrcWaylandControlChanged(control);
+    }
+}
+
+void btrcShimLabelSetColor(BtrcShimControl *control, bool custom, int red, int green, int blue, int alpha) {
+    BtrcWaylandLabel *label = btrcWaylandLabelState(control);
+    if (!label) { return; }
+    label->hasCustomColor = custom;
+    if (custom) {
+        label->customColor[0] = (unsigned char)red;
+        label->customColor[1] = (unsigned char)green;
+        label->customColor[2] = (unsigned char)blue;
+        label->customColor[3] = (unsigned char)alpha;
+    }
+    btrcWaylandControlChanged(control);
+}
+
+void btrcShimLabelSetAlignment(BtrcShimControl *control, int alignment) {
+    BtrcWaylandLabel *label = btrcWaylandLabelState(control);
+    if (!label) { return; }
+    int clamped = alignment == 1 ? 1 : (alignment == 2 ? 2 : 0);
+    if (label->alignment != clamped || label->centered != (clamped == 1)) {
+        label->alignment = clamped;
+        label->centered = (clamped == 1);
+        btrcWaylandControlChanged(control);
+    }
 }
 
 void btrcWaylandLabelSetFont(BtrcWaylandLabel *label, double size, bool bold) {
@@ -121,9 +160,10 @@ void btrcWaylandLabelPaint(BtrcWaylandLabel *label, const BtrcWaylandControlCanv
     if (!lines) { return; }
     unsigned char ink = canvas->dark ? 245 : 42;
     unsigned char color[4] = {ink, ink, ink, label->secondary ? 140 : 255};
+    if (label->hasCustomColor) { memcpy(color, label->customColor, 4); }
     if (!canvas->enabled) { color[3] = (unsigned char)((color[3] * 115 + 127) / 255); }
     double y = frame.y + (label->wrapping ? 0 : (frame.height - lines->height) / 2);
-    btrcWaylandPaintLines(canvas, lines, frame.x, y, frame.width, label->centered, color);
+    btrcWaylandPaintLinesAligned(canvas, lines, frame.x, y, frame.width, label->alignment, color);
 }
 
 const char *btrcWaylandLabelAccessibleName(BtrcWaylandLabel *item) { return item->text; }

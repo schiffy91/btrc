@@ -65,8 +65,14 @@ class WebCloseTransaction implements IWindowCloseTransaction {
 	public WindowCloseState state() { return self._state; }
 }
 
+/// Provider-only browser window projection exposing the backing DOM element identifier.
+interface IWebWindow extends IWindow {
+	/// Returns the DOM element identifier backing this window root.
+	int elementId();
+}
+
 /// Browser DOM viewport root implementing `IWindow`.
-class WebWindow implements IWindow {
+class WebWindow implements IWebWindow {
 	private int _elementId;
 	private string _title;
 	private double _width;
@@ -327,6 +333,17 @@ class WebWindow implements IWindow {
 		btrcWebDomElementMountRoot(self._elementId, true);
 		btrcWebDomElementSetVisible(self._elementId, true);
 		self.publishState(false);
+	}
+
+	/// Presents this window as a modal dialog attached to an open parent window.
+	public void presentSheet(IWindow parent) {
+		self.requireOpen();
+		if (parent == null) { throw "Sheet parent window is missing"; }
+		var owner = (IWebWindow?)parent;
+		if (owner == null) { throw "Parent window belongs to another GUI provider"; }
+		if (owner.elementId() == self._elementId) { throw "Window cannot present itself as a sheet"; }
+		if (!owner.isOpen()) { throw "Parent window is closed"; }
+		self.show();
 	}
 
 	/// Hides the window root while keeping its DOM tree alive.

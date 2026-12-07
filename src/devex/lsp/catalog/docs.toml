@@ -9803,6 +9803,11 @@ doc = "Queues work with a delay in seconds, suspension policy and replacement ke
 
 [[members]]
 type = "GUI"
+name = "setAppName"
+doc = "Sets the display name shown for the application in system menus and chrome. May be called before or after `GUI.initialize()`."
+
+[[members]]
+type = "GUI"
 name = "setMenuBar"
 doc = "Install the application's menus in the system menu bar until the registration is cancelled (see IApplication)."
 
@@ -9820,6 +9825,11 @@ doc = "Which raw touch streams IView.onTouch delivers on this target, and why th
 type = "GUIBackgroundDispatcher"
 name = "deliver"
 doc = "Drains completed background jobs on the UI executor and invokes their `@ui` completion callbacks."
+
+[[members]]
+type = "GUIBackgroundDispatcher"
+name = "instance"
+doc = "Active background dispatcher instance for the initialized application, or null when idle."
 
 [[members]]
 type = "GUIBackgroundDispatcher"
@@ -19478,6 +19488,11 @@ doc = "Ends the active adjustment and supplies its cancellation origin and reaso
 
 [[members]]
 type = "SliderInteraction"
+name = "clearDefaultValue"
+doc = "Clears any configured default reset value."
+
+[[members]]
+type = "SliderInteraction"
 name = "commit"
 doc = "Commits the tracked slider value and finishes the interaction."
 
@@ -19488,8 +19503,18 @@ doc = "A dequeued release owns a terminal credit even when the preview lane is f
 
 [[members]]
 type = "SliderInteraction"
+name = "defaultValue"
+doc = "Returns the configured default reset value, or 0.0 when none is set."
+
+[[members]]
+type = "SliderInteraction"
 name = "deliver"
 doc = "Dispatches one slider snapshot to its registered receiver."
+
+[[members]]
+type = "SliderInteraction"
+name = "hasDefaultValue"
+doc = "Reports whether a default reset value is configured."
 
 [[members]]
 type = "SliderInteraction"
@@ -19520,6 +19545,16 @@ doc = "Rejection leaves the last admitted projection in place. The native owner 
 type = "SliderInteraction"
 name = "range"
 doc = "Returns a snapshot of the slider limits and step."
+
+[[members]]
+type = "SliderInteraction"
+name = "resetToDefault"
+doc = "Resets the slider to its configured default value as a user interaction, emitting preview and commit."
+
+[[members]]
+type = "SliderInteraction"
+name = "setDefaultValue"
+doc = "Configures the default value restored on double-click or Option/Alt-click."
 
 [[members]]
 type = "SliderInteraction"

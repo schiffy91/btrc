@@ -553,23 +553,53 @@ def test_ui_native_web_btrc_provider_typechecks_links_and_runs_end_to_end(
 
     main_source = """
 import Library.UI.Native;
+import Library.UI.Native.IButton;
+import Library.UI.Native.ILabel;
+import Library.UI.Native.IView;
 import Library.UI.Native.WebView;
 import Library.UI.Native.IWebView;
+import Library.Media.Image;
 import Library.Core.Bytes;
 import Library.Core.Collections.Map;
 
 int main() {
+	GUI.setAppName("BrowserStudio");
 	GUI.initialize(16);
 	var window = GUI.createWindow("Browser App", 800.0, 600.0);
+	var sheet = GUI.createWindow("Sheet", 300.0, 200.0);
+	var panel = GUI.createPanel(RGBA(24, 24, 28), 6.0);
+	panel.setBorder(RGBA(120, 140, 180), 1.5);
+	panel.setAccessibilityLabel("Root panel");
+	panel.setToolTip("Panel tip");
+	panel.setCursor(VIEW_CURSOR_OPEN_HAND);
+	panel.setCursor(VIEW_CURSOR_CLOSED_HAND);
+	panel.setCursor(VIEW_CURSOR_RESIZE_NWSE);
+	panel.setCursor(VIEW_CURSOR_RESIZE_NESW);
 	var row = GUI.createRow(8.0);
 	var button = GUI.createButton("Click");
+	button.setRole(BUTTON_ROLE_PRIMARY);
+	button.setSystemSymbol("terminal");
+	button.setAccessibilityLabel("Open terminal");
 	var label = GUI.createLabel("Hello");
+	label.setMonospacedDigits(true);
+	label.setTextColor(RGBA(240, 200, 80));
+	label.setAlignment(TEXT_ALIGN_TRAILING);
+	label.setToolTip("Readout");
 	var field = GUI.createTextField("init", "placeholder");
+	field.setToolTip("Search");
+	field.setAccessibilityLabel("Search box");
+	field.focus();
 	var canvas = GUI.createGPUView(false);
 	var slider = GUI.createSlider(0.0, 1.0, 4);
 	slider.setValue(0.5);
+	slider.setDefaultValue(0.25);
 	var select = GUI.createSelect();
 	select.setItems(["One", "Two"], 1);
+	select.setToolTip("Choice");
+	var scroll = GUI.createScrollView();
+	scroll.setScrollBarsVisible(false, true);
+	scroll.setAutoHideScrollBars(false);
+	scroll.flashScrollBars();
 	var web = WebView.create();
 	Map<string, Bytes> files = {};
 	files.put("index.html", Bytes.fromString("<h1>Hi</h1>"));
@@ -580,14 +610,24 @@ int main() {
 	row.attach(canvas);
 	row.attach(slider);
 	row.attach(select);
+	row.attach(scroll);
 	row.attach(web);
-	window.attachRoot(row);
+	panel.attach(row);
+	window.attachRoot(panel);
 	window.show();
+	sheet.presentSheet(window);
+	bool sheetShown = sheet.isVisible();
+	sheet.hide();
 	bool ready = canvas.poll();
 	string chosen = select.selectedTitle();
 	double sliderVal = slider.value();
+	bool ok = ready && sheetShown && chosen == "Two" && sliderVal == 0.5
+		&& slider.hasDefaultValue() && slider.defaultValue() == 0.25
+		&& button.role() == BUTTON_ROLE_PRIMARY
+		&& button.accessibilityLabel() == "Open terminal"
+		&& field.toolTip() == "Search" && select.toolTip() == "Choice";
 	GUI.close();
-	return ready && chosen == "Two" && sliderVal == 0.5 ? 0 : 1;
+	return ok ? 0 : 1;
 }
 """
     main_btrc = tmp_path / "Main.btrc"

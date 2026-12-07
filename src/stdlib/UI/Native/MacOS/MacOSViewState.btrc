@@ -427,7 +427,30 @@ class MacOSViewState implements IControlEventTarget {
 		else if (child._context != null) { throw "Native views cannot cross application contexts"; }
 	}
 
-	public void addChild(MacOSViewState child) { self.validateChild(child); var children = self._children.copy(); children.push(child); self.replaceChildren(children); }
+	public void addChild(MacOSViewState child) { self.appendChild(child); }
+
+	/* O(1) incremental append: validates, routes, marks, settles and publishes
+	 * only the newly attached child without revisiting existing siblings. */
+	public void appendChild(MacOSViewState child, MacOSViewRoutes? prepared = null) {
+		self.requireOpen();
+		if (child == null) { throw "Native child state is missing"; }
+		self.validateChild(child);
+		var routes = prepared == null ? MacOSViewRoutes(self._context) : prepared;
+		if (prepared == null) { self.prepareAttachment(child, routes); }
+		routes.select(child, self._queue);
+		routes.validate();
+		var context = self._context;
+		if (context != null && child._context == null) { child.configure(context); }
+		self._children.push(child);
+		child._parented = true;
+		child.mark(self.effectiveEligible(), self._state.exposure);
+		string failure = "";
+		try { child.settle(); } catch (string error) { failure = error; }
+		routes.commitRoutes();
+		if (prepared == null) { try { routes.finish(); } catch (string error) { if (failure.isEmpty()) { failure = error; } } }
+		child.publish();
+		if (!failure.isEmpty()) { throw failure; }
+	}
 
 	/* Commit membership before any settlement callback. Reordering retained
 	 * children preserves their route, generation and interaction revision. */

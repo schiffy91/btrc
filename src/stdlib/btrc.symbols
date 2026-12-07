@@ -1,4 +1,4 @@
-btrc-symbols 1 68950741-3757874-267
+btrc-symbols 1 87d69d22-3762730-267
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -27,6 +27,7 @@ APP_KEY_8	UI/Native/App.btrc
 APP_KEY_9	UI/Native/App.btrc
 APP_KEY_A	UI/Native/App.btrc
 APP_KEY_B	UI/Native/App.btrc
+APP_KEY_BACKSLASH	UI/Native/App.btrc
 APP_KEY_BACKSPACE	UI/Native/App.btrc
 APP_KEY_C	UI/Native/App.btrc
 APP_KEY_COMMA	UI/Native/App.btrc
@@ -250,6 +251,10 @@ BTRC_REALTIME_AUDIO_ROUTER_FADE_OUT	Media/Audio/RealtimeAudioRouter.btrc
 BTRC_REALTIME_AUDIO_ROUTER_LIFETIME_GATE	Media/Audio/RealtimeAudioRouter.btrc
 BTRC_REALTIME_AUDIO_ROUTER_SLOT_GATE_START	Media/Audio/RealtimeAudioRouter.btrc
 BTRC_REALTIME_AUDIO_ROUTER_STEADY	Media/Audio/RealtimeAudioRouter.btrc
+BUTTON_ROLE_DEFAULT	UI/Native/IButton.btrc
+BUTTON_ROLE_DESTRUCTIVE	UI/Native/IButton.btrc
+BUTTON_ROLE_PRIMARY	UI/Native/IButton.btrc
+BUTTON_ROLE_SUBTLE	UI/Native/IButton.btrc
 BackgroundDispatchHandle	UI/Native/BackgroundDispatch.btrc
 BackgroundDispatchJob	UI/Native/BackgroundDispatch.btrc
 BackgroundJobAction	System/Concurrency/BackgroundJobExecutor.btrc
@@ -309,6 +314,7 @@ BtrcRealtimeAudioRouterAtomicIndex	Media/Audio/RealtimeAudioRouter.btrc
 BtrcRealtimeAudioRouterContext	Media/Audio/RealtimeAudioRouter.btrc
 BtrcRealtimeAudioRouterTransitionDirection	Media/Audio/RealtimeAudioRouter.btrc
 BufferPool	Core/Memory/BufferPool.btrc
+ButtonRole	UI/Native/IButton.btrc
 ButtonTypography	UI/Native/IButton.btrc
 ByteOrder	Core/Bytes/Bytes.btrc
 Bytes	Core/Bytes/Bytes.btrc
@@ -1585,6 +1591,9 @@ TENSOR_Q4_0_BLOCK_BYTES	ML/Tensor.btrc
 TENSOR_Q8_0	ML/Tensor.btrc
 TENSOR_Q8_0_BLOCK_BYTES	ML/Tensor.btrc
 TENSOR_UINT8	ML/Tensor.btrc
+TEXT_ALIGN_CENTER	UI/Native/ILabel.btrc
+TEXT_ALIGN_LEADING	UI/Native/ILabel.btrc
+TEXT_ALIGN_TRAILING	UI/Native/ILabel.btrc
 TLS13Keys	Net/TLS/TLS13Keys.btrc
 TLS13Plaintext	Net/TLS/TLS13Records.btrc
 TLS13Records	Net/TLS/TLS13Records.btrc
@@ -1700,6 +1709,7 @@ Test	Testing/Testing.btrc
 TestCase	Testing/Testing.btrc
 TestDir	Testing/Testing.btrc
 TestSuite	Testing/Testing.btrc
+TextAlignment	UI/Native/ILabel.btrc
 TextControlEvent	UI/Native/ControlEvents.btrc
 TextRasterization	UI/Fonts/TextRun.btrc
 TextRun	UI/Fonts/TextRun.btrc
@@ -2011,11 +2021,15 @@ UserspaceSizeReply	System/FUSE/UserspaceRequest.btrc
 UserspaceStatistics	System/FUSE/UserspaceRequest.btrc
 UserspaceStatisticsReply	System/FUSE/UserspaceRequest.btrc
 UserspaceWriteReply	System/FUSE/UserspaceRequest.btrc
+VIEW_CURSOR_CLOSED_HAND	UI/Native/IView.btrc
 VIEW_CURSOR_CROSSHAIR	UI/Native/IView.btrc
 VIEW_CURSOR_DEFAULT	UI/Native/IView.btrc
+VIEW_CURSOR_OPEN_HAND	UI/Native/IView.btrc
 VIEW_CURSOR_POINTER	UI/Native/IView.btrc
 VIEW_CURSOR_RESIZE_EW	UI/Native/IView.btrc
+VIEW_CURSOR_RESIZE_NESW	UI/Native/IView.btrc
 VIEW_CURSOR_RESIZE_NS	UI/Native/IView.btrc
+VIEW_CURSOR_RESIZE_NWSE	UI/Native/IView.btrc
 VIEW_CURSOR_TEXT	UI/Native/IView.btrc
 Vector	Core/Collections/Vector.btrc
 ViewCursorKind	UI/Native/IView.btrc

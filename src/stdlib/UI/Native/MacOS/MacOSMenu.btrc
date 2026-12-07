@@ -202,23 +202,23 @@ class MacOSMenuBar implements ICallbackRegistration {
 
 	public MacOSMenuBar(MacOSMenuSession session) { self._session = session; }
 
-	class MacOSMenuBar install(IApplication application, MenuBar bar, IMenuHandler handler, CallbackScope owner) {
+	class MacOSMenuBar install(IApplication application, MenuBar bar, IMenuHandler handler, CallbackScope owner, string fallbackAppName = "") {
 		MacOSMenuSession.requireMainThread();
 		if (bar == null) { throw "Menu bar is missing"; }
 		bar.validate();
 		var session = MacOSMenuSession(application, handler);
 		var installed = MacOSMenuBar(session);
 		owner.track(installed);
-		try { installed.build(bar); }
+		try { installed.build(bar, fallbackAppName); }
 		catch (string error) { installed.cancel(); throw error; }
 		return installed;
 	}
 
-	private void build(MenuBar bar) {
+	private void build(MenuBar bar, string fallbackAppName) {
 		var app = NSApplication.sharedApplication();
 		var main = NSMenu.new();
 		if (main == null) { throw "Cannot create native menu bar"; }
-		string name = bar.applicationName == null || bar.applicationName.isEmpty() ? "Application" : bar.applicationName;
+		string name = bar.applicationName != null && !bar.applicationName.isEmpty() ? bar.applicationName : (fallbackAppName != null && !fallbackAppName.isEmpty() ? fallbackAppName : "Application");
 		var appMenu = Menu(name);
 		if (bar.settingsId > 0) {
 			appMenu.add(bar.settingsId, "Settings…", true, false, KeyChord(APP_KEY_COMMA, AppKeyModifiers(false, false, false, true)));
@@ -233,16 +233,27 @@ class MacOSMenuBar implements ICallbackRegistration {
 		application.addItem(separator);
 		MacOSMenuBar.standard(application, f"Quit {name}", "terminate:", "q", (unsigned long)NSEventModifierFlagCommand);
 		MacOSMenuBar.attach(main, application, name);
-		for menu in bar.menus { MacOSMenuBar.attach(main, self._session.build(menu), menu.title); }
+		Vector<Menu> helpMenus = [];
+		for menu in bar.menus {
+			if (menu.title != null && menu.title.trim().toLower() == "help") { helpMenus.push(menu); }
+			else { MacOSMenuBar.attach(main, self._session.build(menu), menu.title); }
+		}
 		var window = NSMenu.new();
 		if (window == null) { throw "Cannot create native Window menu"; }
 		window.setTitle(AppKitText.nativeValue("Window"));
 		MacOSMenuBar.standard(window, "Minimize", "performMiniaturize:", "m", (unsigned long)NSEventModifierFlagCommand);
 		MacOSMenuBar.standard(window, "Close Window", "performClose:", "w", (unsigned long)NSEventModifierFlagCommand);
 		MacOSMenuBar.attach(main, window, "Window");
+		NSMenu? primaryHelp = null;
+		for help in helpMenus {
+			var builtHelp = self._session.build(help);
+			if (primaryHelp == null) { primaryHelp = builtHelp; }
+			MacOSMenuBar.attach(main, builtHelp, help.title);
+		}
 		self._previous = app.mainMenu();
 		app.setMainMenu(main);
 		app.setWindowsMenu(window);
+		if (primaryHelp != null) { app.setHelpMenu(primaryHelp); }
 		self._installed = main;
 	}
 

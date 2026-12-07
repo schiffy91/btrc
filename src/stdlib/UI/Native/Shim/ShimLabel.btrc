@@ -1,5 +1,6 @@
 import Library.Interop.Callback;
 import Library.Core.Math;
+import Library.Media.Image;
 import Library.UI.Native.ILabel;
 import Library.UI.Native.Shim.ShimView;
 import Library.UI.Native.Shim.ShimContext;
@@ -56,6 +57,26 @@ class ShimLabel extends ShimNodeView implements ILabel {
 	public void setCentered(bool centered) { self.node().requireOpen(); btrcShimLabelSetCentered(self.control(), centered); }
 
 	public void setWrapping(bool wrapping) { self.node().requireOpen(); self._wrapping = wrapping; btrcShimLabelSetWrapping(self.control(), wrapping); self.node().invalidate(); }
+
+	public void setMonospacedDigits(bool enabled) { self.node().requireOpen(); btrcShimLabelSetMonospacedDigits(self.control(), enabled); self.node().invalidate(); }
+
+	public void setTextColor(RGBA? color) {
+		self.node().requireOpen();
+		if (color == null) { btrcShimLabelSetColor(self.control(), false, 0, 0, 0, 0); }
+		else { btrcShimLabelSetColor(self.control(), true, color.red, color.green, color.blue, color.alpha); }
+		self.node().invalidate();
+	}
+
+	public void setAlignment(TextAlignment alignment) {
+		self.node().requireOpen();
+		if (alignment < TEXT_ALIGN_LEADING || alignment > TEXT_ALIGN_TRAILING) { throw "Invalid native label text alignment"; }
+		btrcShimLabelSetAlignment(self.control(), (int)alignment);
+		self.node().invalidate();
+	}
+
+	public void setToolTip(string text) { self.node().requireOpen(); self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
+
+	public void setAccessibilityLabel(string label) { self.node().requireOpen(); self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
 
 	private void releaseNative() { if (self._control != null) { btrcShimControlDestroy(self._control); self._control = null; } }
 

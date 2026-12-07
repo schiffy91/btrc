@@ -130,6 +130,7 @@ class MacOSWindowKeys implements IAppKitEventMonitor {
 		if (code == kVK_ANSI_Comma) { return APP_KEY_COMMA; }
 		if (code == kVK_ANSI_Period) { return APP_KEY_PERIOD; }
 		if (code == kVK_ANSI_Slash) { return APP_KEY_SLASH; }
+		if (code == kVK_ANSI_Backslash) { return APP_KEY_BACKSLASH; }
 		if (code == kVK_PageUp) { return APP_KEY_PAGE_UP; }
 		if (code == kVK_PageDown) { return APP_KEY_PAGE_DOWN; }
 		if (code == kVK_Option) { return APP_KEY_LEFT_ALT; }
@@ -184,9 +185,15 @@ class MacOSWindowKeys implements IAppKitEventMonitor {
 	}
 }
 
+/// Provider-only projection exposing the backing AppKit `NSWindow` for sheet presentation.
+interface IMacOSWindow extends IWindow {
+	/// Returns the open backing AppKit window handle.
+	NSWindow nativeWindow();
+}
+
 /* Main-thread native window owner. attachRoot is the only mounting path: the
  * attached root transfers its subtree's lifecycle to the window. */
-class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlement {
+class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSettlement {
 	private MacOSViewContext? _viewContext;
 	private ControlEventQueue? _semantic;
 	private bool _rootStateAttached = false;
@@ -216,6 +223,7 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 	private long long _closeHandlerGeneration = 0LL;
 	private bool _quitHeld = false;
 	private bool _quitHoldCancelled = false;
+	private NSWindow? _sheetParent = null;
 
 	public MacOSWindow(string title, double width, double height, MacOSRunLoopSignal? signal = null, MacOSViewContext? context = null) {
 		self._window = null;
@@ -612,7 +620,35 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 
 	public void show() { self.nativeWindow().makeKeyAndOrderFront(null); self._requestedVisible = true; self.refreshViewState(); }
 
-	public void hide() { self.nativeWindow().orderOut(null); self._requestedVisible = false; self.refreshViewState(); }
+	public void presentSheet(IWindow parent) {
+		var window = self.nativeWindow();
+		if (parent == null) { throw "Sheet parent window is missing"; }
+		var parentWindow = (IMacOSWindow?)parent;
+		if (parentWindow == null) { throw "Sheet parent belongs to another GUI provider"; }
+		var parentNative = parentWindow.nativeWindow();
+		if (parentNative == window) { throw "A window cannot present itself as a sheet"; }
+		var previous = self._sheetParent;
+		if (previous != null) {
+			previous.btrcEndSheet(window);
+			self._sheetParent = null;
+		}
+		self._sheetParent = parentNative;
+		parentNative.btrcBeginSheet(window);
+		self._requestedVisible = true;
+		self.refreshViewState();
+	}
+
+	public void hide() {
+		var window = self.nativeWindow();
+		var parent = self._sheetParent;
+		if (parent != null) {
+			parent.btrcEndSheet(window);
+			self._sheetParent = null;
+		}
+		window.orderOut(null);
+		self._requestedVisible = false;
+		self.refreshViewState();
+	}
 
 	private bool inputEligible() { var window = self._window; return window != null && self.isOpen() && window.isVisible() && !window.isMiniaturized() && self._activity != APPLICATION_ACTIVITY_SUSPENDED; }
 
@@ -722,6 +758,11 @@ class MacOSWindow implements IWindow, IControlEventTarget, IMacOSNativeSettlemen
 				if (result == CALLBACK_CANCELLATION_COMPLETE) { self._root = null; }
 			}
 			if (result == CALLBACK_CANCELLATION_COMPLETE) {
+				var sheetParent = self._sheetParent;
+				if (sheetParent != null) {
+					sheetParent.btrcEndSheet(window);
+					self._sheetParent = null;
+				}
 				if (!self._events.closed) { window.close(); }
 				self._window = null;
 				if (self._viewContext != null && self._semantic != null) { self._viewContext.retireQueue(self._semantic); self._semantic = null; }

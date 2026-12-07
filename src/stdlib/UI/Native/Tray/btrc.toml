@@ -87,7 +87,7 @@ symbols = [
 os = ["macos"]
 
 [native.bindings.callbacks."-[NSMenuItem setTarget:].target"]
-interface = "IAppKitTrayAction"
+interface = "IAppKitMenuItemAction"
 lifetime = "stored"
 failure = "abort"
 executor = "caller"
@@ -99,7 +99,7 @@ activation-failure = "abort"
 cancellation = "entry-barrier"
 
 [native.bindings.callbacks."-[NSNotificationCenter addObserverForName:object:queue:usingBlock:].block"]
-interface = "IAppKitTrayNotificationObserver"
+interface = "IAppKitNotificationObserver"
 lifetime = "stored"
 failure = "abort"
 executor = "caller"

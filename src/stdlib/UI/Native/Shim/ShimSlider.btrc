@@ -61,6 +61,12 @@ class ShimSlider extends ShimNodeView implements ISlider {
 	/* A jump while the pointer is down previews the value under it. Anything
 	 * else is one relative adjustment: a key, the wheel, a click beside the knob. */
 	private void changed(int change, double value) {
+		if (change == (int)BTRC_SHIM_SLIDER_RESET_DEFAULT) {
+			if (self._interaction.hasDefaultValue() && !self._interaction.resetToDefault(self.node().generation())) {
+				throw "Slider default reset admission unavailable";
+			}
+			return;
+		}
 		if (change == (int)BTRC_SHIM_SLIDER_ASSISTIVE_VALUE) {
 			if (!self._interaction.assistiveValue(self.node().generation(), value)) { throw "Slider assistive adjustment admission unavailable"; }
 			return;
@@ -78,7 +84,7 @@ class ShimSlider extends ShimNodeView implements ISlider {
 		if (!self._interaction.adjust(self.node().generation(), adjustment, 1)) { throw "Slider adjustment admission unavailable"; }
 	}
 
-	public void focus(bool focused) { if (!focused) { self._interaction.cancel(CONTROL_ORIGIN_SYSTEM, CONTROL_CANCEL_PLATFORM_INTERRUPTION); self.show(); } }
+	public void setFocusState(bool focused) { if (!focused) { self._interaction.cancel(CONTROL_ORIGIN_SYSTEM, CONTROL_CANCEL_PLATFORM_INTERRUPTION); self.show(); } }
 
 	public ICallbackRegistration onPreview(ISliderControlEventHandler receiver, CallbackScope owner) {
 		self.node().requireOpen(); self.node().context.requireSemanticRegistration(); var channel = self._interaction.onPreview(self.node().events(), self.node(), receiver, owner);
@@ -115,6 +121,14 @@ class ShimSlider extends ShimNodeView implements ISlider {
 
 	public void setValue(double value) { self.node().requireOpen(); if (self._interaction.setValue(value)) { self.modelChanged(); } }
 
+	public void setDefaultValue(double value) { self.node().requireOpen(); self._interaction.setDefaultValue(value); }
+
+	public void clearDefaultValue() { self.node().requireOpen(); self._interaction.clearDefaultValue(); }
+
+	public bool hasDefaultValue() { self.node().requireOpen(); return self._interaction.hasDefaultValue(); }
+
+	public double defaultValue() { self.node().requireOpen(); return self._interaction.defaultValue(); }
+
 	public void setEnabled(bool enabled) { self.node().requireOpen(); if (enabled != self._enabled) { self._enabled = enabled; self.node().localEligibilityChanged(); self.show(); } }
 
 	public bool locallyEnabled() { return self._enabled; }
@@ -142,5 +156,5 @@ class ShimSlider extends ShimNodeView implements ISlider {
 
 	public void setToolTip(string text) { self.node().requireOpen(); self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
 
-	public string toolTip() { self.node().requireOpen(); return self.node().toolTip; }
+	public void setAccessibilityLabel(string label) { self.node().requireOpen(); self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
 }

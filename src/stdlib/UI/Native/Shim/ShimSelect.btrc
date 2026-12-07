@@ -189,7 +189,11 @@ class ShimSelect extends ShimNodeView implements ISelect {
 		}
 	}
 
-	public void focus(bool focused) { if (!focused) { self.cancelMenu(CONTROL_ORIGIN_SYSTEM, CONTROL_CANCEL_PLATFORM_INTERRUPTION); } }
+	public void setFocusState(bool focused) { if (!focused) { self.cancelMenu(CONTROL_ORIGIN_SYSTEM, CONTROL_CANCEL_PLATFORM_INTERRUPTION); } }
+
+	public void setToolTip(string text) { self.node().requireOpen(); self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
+
+	public void setAccessibilityLabel(string label) { self.node().requireOpen(); self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
 
 	public double fittingWidth() { self.node().requireOpen(); return (double)btrcShimSelectNaturalWidth(self.control()); }
 

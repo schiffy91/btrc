@@ -1,0 +1,259 @@
+import Library.Core.Collections.Vector;
+import Library.Core.Time.Timer;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.Testing.Expect;
+import Library.UI.Native;
+import Library.UI.Native.App;
+import Library.UI.Native.GUICaptureLayer;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IButton;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IGrid;
+import Library.UI.Native.ILabel;
+import Library.UI.Native.IPanel;
+import Library.UI.Native.IScrollView;
+import Library.UI.Native.ISelect;
+import Library.UI.Native.ISlider;
+import Library.UI.Native.IStack;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.KeyChords;
+import Library.UI.Native.Menu;
+import Library.UI.Native.Tray;
+import Library.UI.Native.Tray.TrayModel;
+
+class ToolkitTeardown implements IApplicationWork {
+	private IWindow _parent;
+	private IWindow _sheet;
+	private IWindow _wrapWindow;
+	private IStack _wrapStack;
+	private ILabel _wrapLabel;
+
+	public ToolkitTeardown(IWindow parent, IWindow sheet, IWindow wrapWindow, IStack wrapStack, ILabel wrapLabel) {
+		self._parent = parent;
+		self._sheet = sheet;
+		self._wrapWindow = wrapWindow;
+		self._wrapStack = wrapStack;
+		self._wrapLabel = wrapLabel;
+	}
+
+	public void run() {
+		self._wrapStack.layout();
+		Expect.isTrue(self._wrapWindow.contentWidth() <= 520.0, "wrapping empty label must not expand window width");
+		Expect.isTrue(self._wrapWindow.contentHeight() <= 400.0, "wrapping empty label must not blow up window height");
+		Expect.isTrue(self._wrapLabel.fittingHeight() > 20.0 && self._wrapLabel.fittingHeight() < 160.0, "wrapping empty label wraps cleanly to container width");
+		Vector<GUICaptureLayer> layers = [];
+		var stackCapture = GUI.capture(self._wrapStack, layers);
+		int bgScale = stackCapture.width / (int)self._wrapWindow.contentWidth();
+		if (bgScale < 1) { bgScale = 1; }
+		var bgPixel = stackCapture.pixel(4 * bgScale, (int)(self._wrapWindow.contentHeight() - 4.0) * bgScale);
+		Expect.isTrue(bgPixel.alpha == 255, "GUI.capture composites NSWindow.backgroundColor behind transparent IStack roots");
+
+		self._sheet.presentSheet(self._parent);
+		Expect.isTrue(self._sheet.isVisible());
+		self._sheet.hide();
+		Expect.isFalse(self._sheet.isVisible());
+		self._sheet.close();
+		self._wrapWindow.close();
+		self._parent.close();
+		GUI.requestQuit();
+	}
+}
+
+class DummyMenuHandler implements IMenuHandler {
+	public void menuItemChosen(int id) {}
+}
+
+void verifyTrayAndMenuCoImport(bool showTray) {
+	var model = Tray("BTRStudio").tip("Ready").item("Quit", TraySignal.quit());
+	Expect.intEq(model.items.length, 1);
+	if (showTray) {
+		var tray = SystemTray("BTRStudio").item("Quit", TraySignal.quit());
+		tray.show();
+		tray.close();
+	}
+}
+
+void verifyKeyChords() {
+	var backslash = KeyChord.parse("\\");
+	Expect.isTrue(backslash.key == APP_KEY_BACKSLASH);
+	Expect.strEq(KeyChord.keyName(APP_KEY_BACKSLASH), "\\");
+	var primaryBackslash = KeyChord.parse("Primary+Backslash");
+	Expect.isTrue(primaryBackslash.key == APP_KEY_BACKSLASH);
+}
+
+int main() {
+	verifyKeyChords();
+	verifyTrayAndMenuCoImport(false);
+	GUI.setAppName("BTRTestApp");
+	GUI.initialize(64);
+	GUI.setAppName("BTRStudio");
+	var menuScope = CallbackScope();
+	var menuReg = GUI.setMenuBar(MenuBar("BTRStudio", 1).add(Menu("File").add(2, "Open")), DummyMenuHandler(), menuScope);
+
+	var parent = GUI.createWindow("Toolkit upgrades", 480.0, 320.0);
+	var sheet = GUI.createWindow("Export Sheet", 280.0, 160.0);
+	var root = GUI.createPanel(RGBA(28, 30, 34), 6.0);
+	root.setBorder(RGBA(120, 140, 180), 1.5);
+	root.setAccessibilityLabel("Main panel");
+	root.setToolTip("Panel tip");
+	Expect.strEq(root.accessibilityLabel(), "Main panel");
+	Expect.strEq(root.toolTip(), "Panel tip");
+	root.setCursor(VIEW_CURSOR_OPEN_HAND);
+	root.setCursor(VIEW_CURSOR_CLOSED_HAND);
+	root.setCursor(VIEW_CURSOR_RESIZE_NWSE);
+	root.setCursor(VIEW_CURSOR_RESIZE_NESW);
+	root.setCursor(VIEW_CURSOR_DEFAULT);
+
+	var button = GUI.createButton("Export Very Long Action Name That Should Truncate With Tail Ellipsis");
+	Expect.isTrue(button.role() == BUTTON_ROLE_DEFAULT);
+	button.setRole(BUTTON_ROLE_PRIMARY);
+	Expect.isTrue(button.role() == BUTTON_ROLE_PRIMARY);
+	button.setRole(BUTTON_ROLE_DESTRUCTIVE);
+	Expect.isTrue(button.role() == BUTTON_ROLE_DESTRUCTIVE);
+	button.setRole(BUTTON_ROLE_SUBTLE);
+	Expect.isTrue(button.role() == BUTTON_ROLE_SUBTLE);
+	button.setRole(BUTTON_ROLE_DEFAULT);
+	button.setSystemSymbol("terminal");
+	button.setAccessibilityLabel("Open terminal");
+	button.setToolTip("Toggle terminal");
+	Expect.strEq(button.accessibilityLabel(), "Open terminal");
+	Expect.strEq(button.toolTip(), "Toggle terminal");
+	root.attach(button);
+	button.arrange(16.0, 16.0, 120.0, 28.0);
+
+	var field = GUI.createTextField("44100", "Sample rate");
+	field.setAccessibilityLabel("Sample rate input");
+	field.setToolTip("Enter sample rate in Hz");
+	Expect.strEq(field.accessibilityLabel(), "Sample rate input");
+	Expect.strEq(field.toolTip(), "Enter sample rate in Hz");
+	root.attach(field);
+	field.arrange(16.0, 56.0, 200.0, 32.0);
+	field.setFont(14.0);
+	field.arrange(16.0, 56.0, 200.0, 22.0);
+	field.arrange(16.0, 56.0, 200.0, 32.0);
+
+	var select = GUI.createSelect();
+	select.setItems(["Linear", "Logarithmic"], 0);
+	select.setAccessibilityLabel("Curve mode");
+	select.setToolTip("Choose response curve");
+	Expect.strEq(select.accessibilityLabel(), "Curve mode");
+	Expect.strEq(select.toolTip(), "Choose response curve");
+	root.attach(select);
+	select.arrange(230.0, 56.0, 140.0, 28.0);
+
+	var label = GUI.createLabel("00:01:23.456");
+	label.setMonospacedDigits(true);
+	label.setTextColor(RGBA(240, 180, 60));
+	label.setAlignment(TEXT_ALIGN_TRAILING);
+	label.setAlignment(TEXT_ALIGN_CENTER);
+	label.setAlignment(TEXT_ALIGN_LEADING);
+	label.setTextColor(null);
+	label.setMonospacedDigits(false);
+	label.setAccessibilityLabel("Timecode readout");
+	label.setToolTip("Current playhead");
+	Expect.strEq(label.accessibilityLabel(), "Timecode readout");
+	Expect.strEq(label.toolTip(), "Current playhead");
+	root.attach(label);
+	label.arrange(16.0, 100.0, 160.0, 22.0);
+
+	var slider = GUI.createSlider(0.0, 100.0, 0);
+	Expect.isFalse(slider.hasDefaultValue());
+	Expect.isTrue(slider.defaultValue() == 0.0);
+	slider.setDefaultValue(50.0);
+	Expect.isTrue(slider.hasDefaultValue() && slider.defaultValue() == 50.0);
+	slider.setValue(75.0);
+	slider.setRange(0.0, 20.0, 5.0);
+	Expect.isTrue(slider.defaultValue() == 20.0);
+	slider.clearDefaultValue();
+	Expect.isFalse(slider.hasDefaultValue());
+	slider.setDefaultValue(10.0);
+	slider.setAccessibilityLabel("Mix gain");
+	slider.setToolTip("Double-click to reset");
+	Expect.strEq(slider.accessibilityLabel(), "Mix gain");
+	Expect.strEq(slider.toolTip(), "Double-click to reset");
+	root.attach(slider);
+	slider.arrange(16.0, 134.0, 200.0, 24.0);
+
+	var scroll = GUI.createScrollView();
+	scroll.setContentSize(800.0, 600.0);
+	scroll.setScrollBarsVisible(true, true);
+	scroll.setAutoHideScrollBars(false);
+	scroll.flashScrollBars();
+	scroll.setScrollBarsVisible(false, true);
+	scroll.setAutoHideScrollBars(true);
+	scroll.setAccessibilityLabel("Timeline viewport");
+	scroll.setToolTip("Scroll timeline");
+	root.attach(scroll);
+	scroll.arrange(16.0, 170.0, 200.0, 60.0);
+
+	// Exercise incremental container attach across 120 children.
+	var batch = GUI.createContainer();
+	long long startRevision = batch.treeRevision();
+	Vector<IView> items = [];
+	for (int index = 0; index < 120; index++) {
+		var item = GUI.createLabel(f"Row {index}");
+		batch.attach(item);
+		items.push(item);
+	}
+	Expect.intEq(batch.childCount(), 120);
+	Expect.isTrue(batch.treeRevision() == startRevision + 120LL);
+	Expect.isTrue(batch.childAt(0) == items.get(0) && batch.childAt(119) == items.get(119));
+	var middle = batch.detach(items.get(60));
+	Expect.intEq(batch.childCount(), 119);
+	batch.attach(middle);
+	Expect.intEq(batch.childCount(), 120);
+	Expect.isTrue(batch.childAt(119) == middle);
+	root.attach(batch);
+	batch.arrange(230.0, 100.0, 220.0, 130.0);
+
+	parent.attachRoot(root);
+	parent.show();
+	field.focus();
+
+	string selfSheetFailure = "";
+	try { parent.presentSheet(parent); } catch (string error) { selfSheetFailure = error; }
+	Expect.isTrue(selfSheetFailure == "A window cannot present itself as a sheet");
+
+	root.setBorder(RGBA(0, 0, 0, 0), 0.0);
+
+	// Regression 1 & 3: wrapping initially-empty label inside IStack + opaque window capture background.
+	var wrapWindow = GUI.createWindow("Wrap and Capture", 480.0, 240.0);
+	var wrapStack = GUI.createColumn(8.0);
+	wrapStack.setPadding(16.0, 16.0, 16.0, 16.0);
+	var wrapLabel = GUI.createLabel("");
+	wrapLabel.setWrapping(true);
+	wrapStack.attach(wrapLabel);
+	wrapWindow.attachRoot(wrapStack);
+	wrapLabel.setText("This is a long diagnostic paragraph describing VPN tunnel connectivity and drive synchronization status across multiple words so it wraps neatly to the stack width.");
+	wrapWindow.show();
+
+	// Regression 2: 100x5 grid population runs in linear time without quadratic stalls.
+	var gridTimer = Timer();
+	gridTimer.start();
+	var bigGrid = GUI.createGrid(5, 100, 4.0, 2.0);
+	for (int row = 0; row < 100; row++) {
+		for (int col = 0; col < 5; col++) {
+			bigGrid.setChild(col, row, GUI.createLabel(f"{row}:{col}"));
+		}
+	}
+	double gridElapsed = (double)gridTimer.elapsed();
+	Expect.isTrue(gridElapsed < 2.0, f"100x5 grid population took {gridElapsed}s");
+	Expect.isTrue(bigGrid.childAt(4, 99) != null);
+	var replacement = GUI.createLabel("Updated");
+	bigGrid.setChild(2, 50, replacement);
+	Expect.isTrue(bigGrid.childAt(2, 50) == replacement);
+	bigGrid.setChild(2, 50, null);
+	Expect.isTrue(bigGrid.childAt(2, 50) == null);
+	bigGrid.close();
+
+	GUI.post(ToolkitTeardown(parent, sheet, wrapWindow, wrapStack, wrapLabel));
+	GUI.run();
+	menuReg.cancel();
+	menuScope.cancel();
+	Expect.isTrue(!parent.isOpen() && !sheet.isOpen() && !wrapWindow.isOpen());
+	print("PASS: native UI toolkit upgrades verified end-to-end");
+	return 0;
+}

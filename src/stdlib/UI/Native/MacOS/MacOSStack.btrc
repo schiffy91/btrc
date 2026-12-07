@@ -207,6 +207,14 @@ class MacOSStack implements IStack, IMacOSView {
 
 	public bool setPixelCursor(CursorImage? image) { return self._container.setPixelCursor(image); }
 
+	public void setAccessibilityLabel(string label) { self._container.setAccessibilityLabel(label); }
+
+	public string accessibilityLabel() { return self._container.accessibilityLabel(); }
+
+	public void setToolTip(string text) { self._container.setToolTip(text); }
+
+	public string toolTip() { return self._container.toolTip(); }
+
 	public double spacing() { self.nativeView(); return self._layout.spacing(); }
 
 	public void setSpacing(double spacing) { self.stateNode().requireMutation(); self.nativeView(); self._layout.setSpacing(spacing); }

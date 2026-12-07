@@ -58,6 +58,14 @@ class MacOSProgressIndicator implements IProgressIndicator, IMacOSView {
 
 	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
 
+	public void setAccessibilityLabel(string label) { self._view.setAccessibilityLabel(label); }
+
+	public string accessibilityLabel() { return self._view.accessibilityLabel(); }
+
+	public void setToolTip(string text) { self._view.setToolTip(text); }
+
+	public string toolTip() { return self._view.toolTip(); }
+
 	public CallbackCancellation pollClose() { return self._view.pollClose(); }
 
 	private NSProgressIndicator control() {

@@ -202,7 +202,7 @@ class GUIBackgroundValueAction<T> implements IBackgroundDispatchAction {
 	}
 }
 
-/* Worker entrypoint for `GUIBackgroundDispatcher`. Runs off the UI thread. */
+/// Worker entrypoint for `GUIBackgroundDispatcher`. Runs off the UI thread.
 BackgroundJobCompletionKind guiBackgroundWorkerAction(BackgroundJobWork rawWork, BackgroundJobCancellation cancellation) {
 	BackgroundDispatchJob job = (BackgroundDispatchJob)rawWork;
 	if (cancellation.requested() || job.handle.isCancelled()) { return BACKGROUND_JOB_CANCELLED; }
@@ -234,6 +234,7 @@ class GUIBackgroundSlot {
 
 /// Application-owned worker pool and UI-publisher bridge backing `GUI.dispatchBackground*`.
 class GUIBackgroundDispatcher implements IApplicationPublicationHandler, IGUIBackgroundShutdown {
+	/// Active background dispatcher instance for the initialized application, or null when idle.
 	class GUIBackgroundDispatcher? instance = null;
 	private IApplication _application;
 	private CallbackScope _scope;

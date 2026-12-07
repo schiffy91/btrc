@@ -138,6 +138,8 @@ interface IWindow {
 	IView? detachRoot();
 	/// Requests native presentation of the window.
 	void show();
+	/// Presents this window as a nonblocking sheet attached to the supplied parent window.
+	void presentSheet(IWindow parent);
 	/// Hides the window while preserving its native handle.
 	void hide();
 	// Closed windows remain queryable and are never visible.

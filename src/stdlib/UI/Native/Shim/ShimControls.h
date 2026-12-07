@@ -19,6 +19,10 @@ void btrcShimControlDestroy(BtrcShimControl* control);
 void btrcShimControlSetEnabled(BtrcShimControl* control, bool enabled);
 /* Hover help; an empty text removes it. */
 void btrcShimControlSetToolTip(BtrcShimControl* control, const char* text);
+/* Accessibility label spoken by assistive technology; empty clears it. */
+void btrcShimControlSetAccessibilityLabel(BtrcShimControl* control, const char* label);
+/* Requests native keyboard focus for the control when placed in an open window. */
+void btrcShimControlFocus(BtrcShimControl* control);
 void btrcShimControlSetFont(BtrcShimControl* control, double size, bool bold);
 /* The size the control takes when nothing constrains it. */
 int btrcShimControlNaturalWidth(BtrcShimControl* control);
@@ -57,6 +61,8 @@ void btrcShimButtonSetBordered(BtrcShimControl* button, bool bordered);
 void btrcShimButtonSetSelected(BtrcShimControl* button, bool selected);
 /* A transparent button draws nothing and still takes clicks. */
 void btrcShimButtonSetTransparent(BtrcShimControl* button, bool transparent);
+/* Semantic button role: 0 default, 1 primary, 2 destructive, 3 subtle. */
+void btrcShimButtonSetRole(BtrcShimControl* button, int role);
 
 /* Text. It takes no input. */
 BtrcShimControl* btrcShimLabelCreate(unsigned int id, const char* text);
@@ -65,6 +71,10 @@ void btrcShimLabelSetText(BtrcShimControl* label, const char* text);
 void btrcShimLabelSetSecondary(BtrcShimControl* label, bool secondary);
 void btrcShimLabelSetCentered(BtrcShimControl* label, bool centered);
 void btrcShimLabelSetWrapping(BtrcShimControl* label, bool wrapping);
+void btrcShimLabelSetMonospacedDigits(BtrcShimControl* label, bool enabled);
+void btrcShimLabelSetColor(BtrcShimControl* label, bool custom, int red, int green, int blue, int alpha);
+/* Horizontal alignment: 0 leading, 1 center, 2 trailing. */
+void btrcShimLabelSetAlignment(BtrcShimControl* label, int alignment);
 
 /* A spinner: work in progress with no known end. It takes no input. */
 BtrcShimControl* btrcShimSpinnerCreate(unsigned int id);
@@ -115,6 +125,7 @@ void btrcShimPictureSet(BtrcShimControl* picture, const unsigned char* pixels, i
  * rounded corners. It takes no input. */
 BtrcShimControl* btrcShimFillCreate(unsigned int id);
 void btrcShimFillSet(BtrcShimControl* fill, int red, int green, int blue, int alpha, double radius);
+void btrcShimFillSetBorder(BtrcShimControl* fill, int red, int green, int blue, int alpha, double width);
 
 /* A scroll bar for a view the provider scrolls itself. Set says where the
  * view is: `offset` into a document `content` long, of which `viewport`

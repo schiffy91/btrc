@@ -346,11 +346,10 @@ const int ML_ATTENTION_TILE = 16;
 /// Largest supported attention head width in the tiled attention kernel.
 const int ML_ATTENTION_MAXIMUM_WIDTH = 128;
 
-@gpu(compute, workgroup = [16, 16, 1])
 /// Dispatched as dispatchGroups(ceil(queries / 16), heads, 1). Invocation
 /// (x, y) of a workgroup is query y of the tile; for scores it is key x of
 /// the key tile, and for the output it owns dimensions x, x + 16, ...
-void attentionForward(WorkgroupPosition position, AttentionSettings settings, ReadBuffer<float> query, ReadBuffer<float> key, ReadBuffer<float> value, ReadWriteBuffer<float> result, ReadWriteBuffer<float> rowStatistics, SharedMemory<float, 256> tile) {
+@gpu(compute, workgroup = [16, 16, 1]) void attentionForward(WorkgroupPosition position, AttentionSettings settings, ReadBuffer<float> query, ReadBuffer<float> key, ReadBuffer<float> value, ReadWriteBuffer<float> result, ReadWriteBuffer<float> rowStatistics, SharedMemory<float, 256> tile) {
 	int lane = position.localIndex.x;
 	int row = position.localIndex.y;
 	int head = position.groupIndex.y;
@@ -414,13 +413,12 @@ void attentionForward(WorkgroupPosition position, AttentionSettings settings, Re
 	}
 }
 
-@gpu(compute, workgroup = [16, 16, 1])
 /// Recomputes each tile's scores and probabilities. dQ is written directly
 /// (one workgroup owns each query row); dK and dV gather contributions from
 /// every query tile, so they are added in fixed point. Invocation (x, y)
 /// owns key keyStart + y of the tile and dimensions x, x + 16, ... for those
 /// sums.
-void attentionBackward(WorkgroupPosition position, AttentionSettings settings, ReadBuffer<float> query, ReadBuffer<float> key, ReadBuffer<float> value, ReadBuffer<float> rowStatistics, ReadBuffer<float> upstream, ReadWriteBuffer<float> queryGradient, ReadWriteBuffer<Atomic<uint>> keyGradientBits, ReadWriteBuffer<Atomic<uint>> valueGradientBits, SharedMemory<float, 256> tile) {
+@gpu(compute, workgroup = [16, 16, 1]) void attentionBackward(WorkgroupPosition position, AttentionSettings settings, ReadBuffer<float> query, ReadBuffer<float> key, ReadBuffer<float> value, ReadBuffer<float> rowStatistics, ReadBuffer<float> upstream, ReadWriteBuffer<float> queryGradient, ReadWriteBuffer<Atomic<uint>> keyGradientBits, ReadWriteBuffer<Atomic<uint>> valueGradientBits, SharedMemory<float, 256> tile) {
 	int lane = position.localIndex.x;
 	int row = position.localIndex.y;
 	int head = position.groupIndex.y;

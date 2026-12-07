@@ -18,6 +18,10 @@ static HCURSOR btrcWinResolveCursor(const BtrcShimWindow* window) {
 	case BTRC_SHIM_CURSOR_CROSSHAIR: id = IDC_CROSS; break;
 	case BTRC_SHIM_CURSOR_RESIZE_EW: id = IDC_SIZEWE; break;
 	case BTRC_SHIM_CURSOR_RESIZE_NS: id = IDC_SIZENS; break;
+	case BTRC_SHIM_CURSOR_OPEN_HAND: id = IDC_HAND; break;
+	case BTRC_SHIM_CURSOR_CLOSED_HAND: id = IDC_SIZEALL; break;
+	case BTRC_SHIM_CURSOR_RESIZE_NWSE: id = IDC_SIZENWSE; break;
+	case BTRC_SHIM_CURSOR_RESIZE_NESW: id = IDC_SIZENESW; break;
 	default: id = IDC_ARROW; break;
 	}
 	return LoadCursorW(NULL, id);
@@ -299,6 +303,7 @@ static unsigned int btrcWinScancode(WPARAM virtualKey) {
 	case VK_OEM_COMMA: return ',';
 	case VK_OEM_PERIOD: return '.';
 	case VK_OEM_2: return '/';
+	case VK_OEM_5: return '\\';
 	case VK_OEM_4: return BTRC_SHIM_SCANCODE_LEFTBRACKET;
 	case VK_OEM_6: return BTRC_SHIM_SCANCODE_RIGHTBRACKET;
 	case VK_BACK: return BTRC_SHIM_SCANCODE_BACKSPACE;
@@ -718,6 +723,16 @@ void btrcShimWindowDestroy(BtrcShimWindow* window) {
 	for (BtrcShimWindow** link = &btrcWinWindows; *link != NULL; link = &(*link)->next) {
 		if (*link == window) { *link = window->next; break; }
 	}
+	if (window->sheetParent != NULL) {
+		if (window->sheetParent->handle != NULL && IsWindow(window->sheetParent->handle)) {
+			EnableWindow(window->sheetParent->handle, TRUE);
+			SetForegroundWindow(window->sheetParent->handle);
+		}
+		window->sheetParent = NULL;
+	}
+	for (BtrcShimWindow* other = btrcWinWindows; other != NULL; other = other->next) {
+		if (other->sheetParent == window) { other->sheetParent = NULL; }
+	}
 	HWND handle = window->handle;
 	btrcWinTouchReset(window);
 	btrcWinMenuDetach(handle);
@@ -737,7 +752,37 @@ bool btrcShimWindowShow(BtrcShimWindow* window) {
 	return true;
 }
 
-bool btrcShimWindowHide(BtrcShimWindow* window) { ShowWindow(window->handle, SW_HIDE); return true; }
+bool btrcShimWindowPresentSheet(BtrcShimWindow* window, BtrcShimWindow* parent) {
+	if (window == NULL || parent == NULL || window == parent || window->handle == NULL || parent->handle == NULL) { return false; }
+	if (window->sheetParent != NULL && window->sheetParent != parent && window->sheetParent->handle != NULL && IsWindow(window->sheetParent->handle)) {
+		EnableWindow(window->sheetParent->handle, TRUE);
+	}
+	window->sheetParent = parent;
+	SetWindowLongPtrW(window->handle, GWLP_HWNDPARENT, (LONG_PTR)parent->handle);
+	RECT pr, wr;
+	if (GetWindowRect(parent->handle, &pr) && GetWindowRect(window->handle, &wr)) {
+		int w = wr.right - wr.left;
+		int h = wr.bottom - wr.top;
+		int x = pr.left + ((pr.right - pr.left) - w) / 2;
+		int y = pr.top + ((pr.bottom - pr.top) - h) / 2;
+		SetWindowPos(window->handle, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+	}
+	EnableWindow(parent->handle, FALSE);
+	return btrcShimWindowShow(window);
+}
+
+bool btrcShimWindowHide(BtrcShimWindow* window) {
+	if (window->sheetParent != NULL) {
+		if (window->sheetParent->handle != NULL && IsWindow(window->sheetParent->handle)) {
+			EnableWindow(window->sheetParent->handle, TRUE);
+			SetForegroundWindow(window->sheetParent->handle);
+		}
+		SetWindowLongPtrW(window->handle, GWLP_HWNDPARENT, 0);
+		window->sheetParent = NULL;
+	}
+	ShowWindow(window->handle, SW_HIDE);
+	return true;
+}
 
 bool btrcShimWindowIsHidden(BtrcShimWindow* window) { return !IsWindowVisible(window->handle); }
 
