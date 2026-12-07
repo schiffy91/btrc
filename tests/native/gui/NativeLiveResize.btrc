@@ -1,0 +1,271 @@
+import Library.Core.Math;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.Testing.Expect;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IButton;
+import Library.UI.Native.IGPUView;
+import Library.UI.Native.ILabel;
+import Library.UI.Native.IPanel;
+import Library.UI.Native.IProgressIndicator;
+import Library.UI.Native.IStack;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.MacOS.MacOSApplication;
+import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSWindow;
+
+NSWindow nativeWindowHandle(IWindow window) {
+	IMacOSWindow? projection = (IMacOSWindow?)window;
+	if (projection == null) { throw "Window has no macOS implementation"; }
+	return projection.nativeWindow();
+}
+
+NSView nativeViewHandle(IView view) {
+	IMacOSView? projection = (IMacOSView?)view;
+	if (projection == null) { throw "View has no macOS implementation"; }
+	return projection.nativeView();
+}
+
+class LiveResizeLayout implements IWindowStateHandler {
+	private IWindow _window;
+	private IPanel _sidebar;
+	private IPanel _mainPanel;
+	private IStack _toolbar;
+	private ITextField _search;
+	private IGPUView _canvas;
+	public int calls = 0;
+	public int depth = 0;
+	public int maxDepth = 0;
+	public double lastWidth = 0.0;
+	public double lastHeight = 0.0;
+	public long long lastRevision = 0LL;
+	public bool triggerNestedResize = false;
+	public bool closeWindowOnResize = false;
+
+	public LiveResizeLayout(IWindow window, IPanel sidebar, IPanel mainPanel, IStack toolbar, ITextField search, IGPUView canvas) {
+		self._window = window;
+		self._sidebar = sidebar;
+		self._mainPanel = mainPanel;
+		self._toolbar = toolbar;
+		self._search = search;
+		self._canvas = canvas;
+	}
+
+	public void arrangeFor(double width, double height) {
+		double sideW = 120.0;
+		double mainW = width > sideW ? width - sideW : 0.0;
+		double barH = 48.0;
+		double canvasH = height > barH ? height - barH : 0.0;
+		self._sidebar.arrange(0.0, 0.0, sideW, height);
+		self._mainPanel.arrange(sideW, 0.0, mainW, height);
+		self._toolbar.arrange(0.0, 0.0, mainW, barH);
+		double fieldW = mainW > 24.0 ? mainW - 24.0 : 0.0;
+		self._search.arrange(12.0, 8.0, fieldW, 32.0);
+		self._canvas.arrange(0.0, barH, mainW, canvasH);
+	}
+
+	public void stateChanged(WindowState state) {
+		self.depth++;
+		if (self.depth > self.maxDepth) { self.maxDepth = self.depth; }
+		try {
+			Expect.isTrue(state.stateRevision > self.lastRevision, "window state revisions must stay strictly monotonic");
+			self.calls++;
+			self.lastWidth = state.width;
+			self.lastHeight = state.height;
+			self.lastRevision = state.stateRevision;
+			if (self.closeWindowOnResize) {
+				self.closeWindowOnResize = false;
+				self._window.close();
+				return;
+			}
+			self.arrangeFor(state.width, state.height);
+			if (self.triggerNestedResize) {
+				self.triggerNestedResize = false;
+				self._window.setContentSize(710.0, 470.0);
+				ResizeProbe.resizeWindow(nativeWindowHandle(self._window), 720.0, 480.0);
+			}
+		} finally {
+			self.depth--;
+		}
+	}
+}
+
+class ClosingResizeHandler implements IWindowStateHandler {
+	private IWindow _window;
+	public int calls = 0;
+
+	public ClosingResizeHandler(IWindow window) { self._window = window; }
+
+	public void stateChanged(WindowState state) {
+		self.calls++;
+		self._window.close();
+	}
+}
+
+class TurnGuardStep implements IApplicationWork {
+	private MacOSApplication _app;
+	private IWindow _window;
+	private LiveResizeLayout _layout;
+	private IWindow _ephemeral;
+	private ClosingResizeHandler _ephemeralHandler;
+	private int _stage = 0;
+
+	public TurnGuardStep(MacOSApplication app, IWindow window, LiveResizeLayout layout, IWindow ephemeral, ClosingResizeHandler ephemeralHandler) {
+		self._app = app;
+		self._window = window;
+		self._layout = layout;
+		self._ephemeral = ephemeral;
+		self._ephemeralHandler = ephemeralHandler;
+	}
+
+	public void run() {
+		if (self._stage == 0) {
+			/* Inside an active UI turn, a native resize must defer instead of re-entering. */
+			int before = self._layout.calls;
+			ResizeProbe.resizeWindow(nativeWindowHandle(self._window), 640.0, 420.0);
+			Expect.intEq((long long)self._layout.calls, (long long)before, "active UI turn must defer native resize");
+			self._stage = 1;
+			self._app.post(self);
+			return;
+		}
+		if (self._stage == 1) {
+			/* Allow the turn's semantic dispatch phase to deliver the deferred resize. */
+			self._stage = 2;
+			self._app.post(self);
+			return;
+		}
+		if (self._stage == 2) {
+			Expect.isTrue(self._layout.lastWidth == 640.0 && self._layout.lastHeight == 420.0, "deferred resize must deliver on the following turn");
+			var root = self._window.root();
+			Expect.isTrue(root != null && ResizeProbe.frameMatches(nativeViewHandle(root), 640.0, 420.0), "root bounds match deferred resize");
+			/* A window closed inside synchronous windowDidResize: must drain cleanly. */
+			Expect.isTrue(!self._ephemeral.isOpen() && self._ephemeralHandler.calls == 1, "window closed inside sync resize must drain on next turn");
+			/* A native resize when quitting must also defer cleanly. */
+			self._app.requestQuit();
+			int beforeQuitResize = self._layout.calls;
+			ResizeProbe.resizeWindow(nativeWindowHandle(self._window), 680.0, 440.0);
+			Expect.intEq((long long)self._layout.calls, (long long)beforeQuitResize, "quit requested must suppress synchronous resize dispatch");
+		}
+	}
+}
+
+class FailingResizeHandler implements IWindowStateHandler {
+	public void stateChanged(WindowState state) { throw "live resize handler failure"; }
+}
+
+void verifyBoundsMatch(IWindow window, IPanel root, IPanel sidebar, IPanel mainPanel, IStack toolbar, IGPUView canvas, double width, double height) {
+	double sideW = 120.0;
+	double mainW = width - sideW;
+	double canvasH = height - 48.0;
+	Expect.isTrue(window.contentWidth() == width && window.contentHeight() == height, "window content size updated");
+	Expect.isTrue(ResizeProbe.rectMatches(nativeViewHandle(root), 0.0, 0.0, width, height), "root panel rect matches window content size immediately");
+	Expect.isTrue(ResizeProbe.rectMatches(nativeViewHandle(sidebar), 0.0, 0.0, sideW, height), "sidebar rect matches resize immediately");
+	Expect.isTrue(ResizeProbe.rectMatches(nativeViewHandle(mainPanel), sideW, 0.0, mainW, height), "main panel rect matches resize immediately");
+	Expect.isTrue(ResizeProbe.rectMatches(nativeViewHandle(toolbar), 0.0, canvasH, mainW, 48.0), "top-anchored toolbar rect matches resize immediately");
+	Expect.isTrue(ResizeProbe.rectMatches(nativeViewHandle(canvas), 0.0, 0.0, mainW, canvasH), "GPU view rect matches resize immediately");
+	double scale = window.state().backingScale;
+	Expect.isTrue(canvas.pixelWidth() == (int)Math.ceilDouble(mainW * scale) && canvas.pixelHeight() == (int)Math.ceilDouble(canvasH * scale), "GPU surface backing size matches resize immediately");
+}
+
+int main() {
+	var app = MacOSApplication();
+	var window = app.createWindow("Live resize verification", 400.0, 300.0);
+	var root = app.createPanel(RGBA(20, 22, 26), 0.0);
+	root.setDarkAppearance(true);
+	var sidebar = app.createPanel(RGBA(28, 30, 36), 0.0);
+	var mainPanel = app.createPanel(RGBA(18, 20, 24), 0.0);
+	var toolbar = app.createRow(8.0);
+	var title = app.createLabel("Transport");
+	var play = app.createButton("Play");
+	toolbar.attach(title);
+	toolbar.attach(play);
+	var search = app.createTextField("Kick", "Filter tracks");
+	var canvas = app.createGPUView(false);
+	var spinner = app.createProgressIndicator();
+	spinner.setRunning(true);
+	sidebar.attach(spinner);
+	spinner.arrange(44.0, 44.0, 32.0, 32.0);
+	mainPanel.attach(toolbar);
+	mainPanel.attach(search);
+	mainPanel.attach(canvas);
+	root.attach(sidebar);
+	root.attach(mainPanel);
+	window.attachRoot(root);
+
+	var layout = LiveResizeLayout(window, sidebar, mainPanel, toolbar, search, canvas);
+	layout.arrangeFor(400.0, 300.0);
+	var scope = CallbackScope();
+	window.onStateChanged(layout, scope);
+
+	/* Verify IProgressIndicator inherits dark appearance from its ancestor dark IPanel. */
+	Expect.isTrue(ResizeProbe.isDarkEffectiveAppearance(nativeViewHandle(spinner)), "progress indicator inside dark panel inherits DarkAqua");
+
+	/* 1. Programmatic setContentSize keeps deferred UI2 semantics. */
+	window.setContentSize(520.0, 360.0);
+	Expect.intEq((long long)layout.calls, 0LL, "programmatic setContentSize must not synchronously re-enter onStateChanged");
+
+	/* 2. Native OS/border resize delivers onStateChanged synchronously inside windowDidResize:. */
+	for (int step = 0; step < 10; step++) {
+		double width = 560.0 + (double)step * 37.0;
+		double height = 380.0 + (double)step * 19.0;
+		int expectedCalls = step + 1;
+		ResizeProbe.resizeWindow(nativeWindowHandle(window), width, height);
+		Expect.intEq((long long)layout.calls, (long long)expectedCalls, "native resize must deliver synchronously before returning");
+		Expect.isTrue(layout.lastWidth == width && layout.lastHeight == height, "synchronous resize snapshot must match new bounds");
+		verifyBoundsMatch(window, root, sidebar, mainPanel, toolbar, canvas, width, height);
+	}
+	Expect.intEq((long long)layout.maxDepth, 1LL, "live resize callback must never nest");
+
+	/* 3. Re-entrant resize triggered inside onStateChanged defers instead of recursing. */
+	int beforeNested = layout.calls;
+	layout.triggerNestedResize = true;
+	ResizeProbe.resizeWindow(nativeWindowHandle(window), 700.0, 460.0);
+	Expect.intEq((long long)layout.calls, (long long)(beforeNested + 1), "nested resize inside onStateChanged must not re-enter synchronously");
+	Expect.intEq((long long)layout.maxDepth, 1LL, "nested resize must keep callback depth at 1");
+
+	/* 4. Cancelled state handler stops synchronous resize delivery cleanly. */
+	var cancelledWindow = app.createWindow("Cancelled sync resize", 320.0, 200.0);
+	var cancelledScope = CallbackScope();
+	var cancelledHandler = ClosingResizeHandler(cancelledWindow);
+	cancelledWindow.onStateChanged(cancelledHandler, cancelledScope);
+	Expect.isTrue(cancelledScope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	ResizeProbe.resizeWindow(nativeWindowHandle(cancelledWindow), 400.0, 260.0);
+	Expect.intEq((long long)cancelledHandler.calls, 0LL, "cancelled handler must not receive synchronous resize");
+	Expect.isTrue(cancelledWindow.close() == CALLBACK_CANCELLATION_COMPLETE);
+
+	/* 5. Window closed inside synchronous windowDidResize: stays safe until turn drain. */
+	var ephemeral = app.createWindow("Close inside sync resize", 320.0, 200.0);
+	var ephemeralRoot = app.createPanel(RGBA(30, 32, 36), 0.0);
+	ephemeral.attachRoot(ephemeralRoot);
+	var ephemeralScope = CallbackScope();
+	var ephemeralHandler = ClosingResizeHandler(ephemeral);
+	ephemeral.onStateChanged(ephemeralHandler, ephemeralScope);
+	ResizeProbe.resizeWindow(nativeWindowHandle(ephemeral), 380.0, 240.0);
+	Expect.intEq((long long)ephemeralHandler.calls, 1LL, "ephemeral window received synchronous resize");
+	Expect.isTrue(!ephemeral.isOpen(), "ephemeral window entered closing state");
+
+	/* 5. Active UI turn and quit deferral, plus clean drain of closed window. */
+	app.post(TurnGuardStep(app, window, layout, ephemeral, ephemeralHandler));
+	app.run();
+
+	Expect.isTrue(scope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(ephemeralScope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(app.close() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(!window.isOpen() && !ephemeral.isOpen());
+
+	/* 6. Exception thrown inside synchronous windowDidResize: stays inside the native boundary and surfaces from run(). */
+	var failingApp = MacOSApplication();
+	var failingWindow = failingApp.createWindow("Failing sync resize", 320.0, 200.0);
+	var failingScope = CallbackScope();
+	failingWindow.onStateChanged(FailingResizeHandler(), failingScope);
+	ResizeProbe.resizeWindow(nativeWindowHandle(failingWindow), 420.0, 260.0);
+	string caught = "";
+	try { failingApp.run(); } catch (string error) { caught = error; }
+	Expect.strEq(caught, "live resize handler failure", "synchronous resize exception must surface cleanly from app.run()");
+	Expect.isTrue(failingScope.cancel() == CALLBACK_CANCELLATION_COMPLETE);
+	Expect.isTrue(failingApp.close() == CALLBACK_CANCELLATION_COMPLETE);
+	print("PASS: macOS live resize delivers synchronously with zero stale bounds and safe deferral");
+	return 0;
+}

@@ -725,8 +725,18 @@ int main() {
 	var image = result.image();
 	assert(image.width == (int)backing.size.width && image.height == (int)backing.size.height);
 	int visible = 0;
-	for (int pixel = 0; pixel < image.width * image.height; pixel++) { if (image.data[pixel * 4 + 3] != 0) { visible++; } }
-	assert(visible > 1000 && visible < image.width * image.height);
+	int foreground = 0;
+	int bgIdx = (image.width * image.height - 1) * 4;
+	unsigned char bgR = image.data[bgIdx];
+	unsigned char bgG = image.data[bgIdx + 1];
+	unsigned char bgB = image.data[bgIdx + 2];
+	for (int pixel = 0; pixel < image.width * image.height; pixel++) {
+		int off = pixel * 4;
+		if (image.data[off + 3] != 0) { visible++; }
+		if (image.data[off] != bgR || image.data[off + 1] != bgG || image.data[off + 2] != bgB) { foreground++; }
+	}
+	assert(visible == image.width * image.height);
+	assert(foreground > 1000 && foreground < image.width * image.height);
 	return 0;
 }
 """
@@ -749,3 +759,86 @@ int main() {
     )
     completed = subprocess.run([str(executable)], env=apple_environment(), capture_output=True, text=True, timeout=30)
     assert completed.returncode == 0, completed.stderr
+
+
+@pytest.mark.parametrize("sanitize", [False, True])
+@pytest.mark.macos_gui
+def test_macos_window_live_resize_sync_dispatch(native_project, native_compile, gui_provider_root, sanitize):
+    source, _sdk, _triple = native_project
+    root = source.parent.parent
+    source.write_text((REPO / "tests/native/gui/NativeLiveResize.btrc").read_text())
+    (root / "ResizeProbe.h").write_text(
+        "#import <AppKit/AppKit.h>\n"
+        "@interface ResizeProbe : NSObject\n"
+        "+ (void)resizeWindow:(NSWindow *)window width:(double)width height:(double)height;\n"
+        "+ (BOOL)frameMatches:(NSView *)view width:(double)width height:(double)height;\n"
+        "+ (BOOL)rectMatches:(NSView *)view x:(double)x y:(double)y width:(double)width height:(double)height;\n"
+        "+ (BOOL)isDarkEffectiveAppearance:(NSView *)view;\n"
+        "@end\n"
+    )
+    (root / "ResizeProbe.m").write_text(
+        '#import "ResizeProbe.h"\n'
+        "#include <math.h>\n"
+        "@implementation ResizeProbe\n"
+        "+ (void)resizeWindow:(NSWindow *)window width:(double)width height:(double)height {\n"
+        "    NSRect content = NSMakeRect(0.0, 0.0, (CGFloat)width, (CGFloat)height);\n"
+        "    NSRect target = [window frameRectForContentRect:content];\n"
+        "    target.origin = window.frame.origin;\n"
+        "    [window setFrame:target display:YES];\n"
+        "}\n"
+        "+ (BOOL)frameMatches:(NSView *)view width:(double)width height:(double)height {\n"
+        "    if (view == nil) { return NO; }\n"
+        "    NSRect frame = view.frame;\n"
+        "    return fabs(frame.size.width - width) < 0.5 && fabs(frame.size.height - height) < 0.5;\n"
+        "}\n"
+        "+ (BOOL)rectMatches:(NSView *)view x:(double)x y:(double)y width:(double)width height:(double)height {\n"
+        "    if (view == nil) { return NO; }\n"
+        "    NSRect frame = view.frame;\n"
+        "    return fabs(frame.origin.x - x) < 0.5 && fabs(frame.origin.y - y) < 0.5\n"
+        "        && fabs(frame.size.width - width) < 0.5 && fabs(frame.size.height - height) < 0.5;\n"
+        "}\n"
+        "+ (BOOL)isDarkEffectiveAppearance:(NSView *)view {\n"
+        "    if (view == nil) { return NO; }\n"
+        "    NSAppearanceName match = [view.effectiveAppearance bestMatchFromAppearancesWithNames:@[\n"
+        "        NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];\n"
+        "    return [match isEqualToString:NSAppearanceNameDarkAqua];\n"
+        "}\n"
+        "@end\n"
+    )
+    manifest = root / "btrc.toml"
+    manifest.write_text(
+        manifest.read_text() + '\n[[native.bindings]]\nmodule = "Main"\nheader = "ResizeProbe.h"\n'
+        'language = "objective-c"\nstandard = "c11"\nos = ["macos"]\n'
+        'symbols = ["+[ResizeProbe resizeWindow:width:height:]", '
+        '"+[ResizeProbe frameMatches:width:height:]", "+[ResizeProbe rectMatches:x:y:width:height:]", '
+        '"+[ResizeProbe isDarkEffectiveAppearance:]"]\n'
+        '[[native.sources]]\npath = "ResizeProbe.m"\nlanguage = "objective-c"\nstandard = "c11"\n'
+    )
+    plan = root / "LiveResize.link.json"
+    compiled = native_compile(source, data_root=gui_provider_root, plan_path=plan)
+    assert compiled.successful, (compiled.failure, compiled.diagnostics)
+    generated = root / "LiveResize.c"
+    generated.write_text(compiled.c_source)
+    executable = root / "LiveResize"
+
+    def runner(command, **kwargs):
+        flags = ["-O2"] if Path(command[0]).name in {"clang", "clang++"} else []
+        if flags and sanitize:
+            flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+        return subprocess.run([command[0], *flags, *command[1:]], env=apple_environment(), **kwargs)
+
+    NativePlanBuilder(runner=runner).build(
+        plan_path=plan, generated_c=generated, output=executable, cc="/usr/bin/clang", cxx="/usr/bin/clang++"
+    )
+    completed = subprocess.run(
+        [str(executable)],
+        cwd=root,
+        env=apple_environment() | {"BTRC_GUI_BACKGROUND": "1"},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert completed.returncode == 0, (completed.stdout, completed.stderr)
+    assert "PASS: macOS live resize delivers synchronously with zero stale bounds and safe deferral" in completed.stdout
+    assert "ERROR: AddressSanitizer" not in completed.stderr
+    assert "runtime error:" not in completed.stderr

@@ -85,6 +85,9 @@ class MacOSViewContext {
 	private int _cursor = 0;
 	private bool _closed = false;
 	private bool _dispatching = false;
+	private bool _turnActive = false;
+	private bool _quitRequested = false;
+	private int _activationDepth = 0;
 	private bool _treeMutation = false;
 	private int _routePreparations = 0;
 	private int _closeDecisionDepth = 0;
@@ -171,6 +174,34 @@ class MacOSViewContext {
 		} finally { self._dispatching = false; }
 		return delivered;
 	}
+
+	public bool dispatchRegistration(ControlEventQueue queue, long long registration) {
+		self.requireMainThread();
+		if (self._dispatching) { throw "Semantic delivery cannot re-enter"; }
+		if (self._closed || self._treeMutation || self._turnActive || self._quitRequested || self._nativeQuitPending || self._activationDepth != 0) { return false; }
+		self.checkNativeFailure();
+		self._dispatching = true;
+		bool delivered = false;
+		try { delivered = queue.dispatchRegistration(registration); }
+		finally { self._dispatching = false; }
+		return delivered;
+	}
+
+	public bool dispatching() { self.requireMainThread(); return self._dispatching; }
+
+	public bool turnActive() { self.requireMainThread(); return self._turnActive; }
+
+	public void setTurnActive(bool active) { self.requireMainThread(); self._turnActive = active; }
+
+	public bool quitRequested() { self.requireMainThread(); return self._quitRequested; }
+
+	public void setQuitRequested(bool requested) { self.requireMainThread(); self._quitRequested = requested; }
+
+	public bool activationActive() { self.requireMainThread(); return self._activationDepth > 0; }
+
+	public void beginActivation() { self.requireMainThread(); self._activationDepth++; }
+
+	public void endActivation() { self.requireMainThread(); if (self._activationDepth <= 0) { throw "Native activation depth underflow"; } self._activationDepth--; }
 
 	public bool pending() { self.requireMainThread(); if (self._closed) { return false; } if (self._failure.failed()) { return true; } for registration in self._settlements { if (registration.pending()) { return true; } } for queue in self._queues { if (queue.pendingCount() > 0) { return true; } } return false; }
 

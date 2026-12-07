@@ -11,6 +11,10 @@ import Library.UI.Native.MacOS.AppKitEvents;
 import Library.UI.Native.MacOS.MacOSView;
 import Library.UI.Native.MacOS.MacOSRunLoop;
 
+interface IMacOSWindowResizeTarget {
+	bool handleNativeResize();
+}
+
 /* Native dispatch records state only. It must not retain the window owner or
  * destroy the view tree while AppKit is still closing the native window. */
 class MacOSWindowEvents implements IAppKitWindowEvents {
@@ -19,8 +23,13 @@ class MacOSWindowEvents implements IAppKitWindowEvents {
 	public bool interceptClose = false;
 	private MacOSRunLoopSignal? _signal;
 	private MacOSViewContext? _context;
+	private IMacOSWindowResizeTarget? _resizeTarget = null;
 	private string _failure = "";
 	public MacOSWindowEvents(MacOSRunLoopSignal? signal, MacOSViewContext? context) { self._signal = signal; self._context = context; }
+
+	public void setResizeTarget(IMacOSWindowResizeTarget target) { self._resizeTarget = target; }
+
+	public void clearResizeTarget() { self._resizeTarget = null; }
 
 	public void check() {
 		if (self._failure != "") { throw self._failure; }
@@ -48,9 +57,17 @@ class MacOSWindowEvents implements IAppKitWindowEvents {
 		self.closeRequested = true; self.captured(); return false;
 	}
 
-	public void windowWillClose(NSNotification notification) { self.closed = true; self.captured(); }
+	public void windowWillClose(NSNotification notification) { self.closed = true; self._resizeTarget = null; self.captured(); }
 
-	public void windowDidResize(NSNotification notification) { self.captured(); }
+	public void windowDidResize(NSNotification notification) {
+		if (self.closed) { self.captured(); return; }
+		var target = self._resizeTarget;
+		if (target != null) {
+			try { if (target.handleNativeResize()) { return; } }
+			catch (string error) { self.recordFailure(error); return; }
+		}
+		self.captured();
+	}
 
 	public void windowDidBecomeKey(NSNotification notification) { self.captured(); }
 
@@ -193,7 +210,7 @@ interface IMacOSWindow extends IWindow {
 
 /* Main-thread native window owner. attachRoot is the only mounting path: the
  * attached root transfers its subtree's lifecycle to the window. */
-class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSettlement {
+class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSettlement, IMacOSWindowResizeTarget {
 	private MacOSViewContext? _viewContext;
 	private ControlEventQueue? _semantic;
 	private bool _rootStateAttached = false;
@@ -212,6 +229,7 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 	private bool _stateInitialized = false;
 	private bool _statePending = false;
 	private ControlEventChannel<IWindowStateHandler, WindowState>? _stateChannel;
+	private MacOSWindowStateRegistration? _stateRegistration;
 	private ControlEventChannel<IWindowScreenHandler, WindowState>? _screenChannel;
 	private bool _screenPending = false;
 	private MacOSNativeSettlementRegistration? _stateSettlement;
@@ -381,16 +399,51 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 	}
 
 	public ICallbackRegistration onStateChanged(IWindowStateHandler receiver, CallbackScope owner) {
+		if (receiver == null || owner == null) { throw "Window state handler and owner are required"; }
 		self.nativeWindow(); var context = self.semanticContext(); context.requireSemanticRegistration();
 		var queue = self.semanticQueue();
+		var previous = self._stateRegistration;
+		if (previous != null && previous.pollCompletion() != CALLBACK_CANCELLATION_COMPLETE) { throw "Cancel the existing window state handler first"; }
 		if (self._stateChannel != null && self._stateChannel.pollCompletion() != CALLBACK_CANCELLATION_COMPLETE) { throw "Cancel the existing window state handler first"; }
 		self.refreshWindowState(); self._statePending = false;
 		if (self._stateSettlement == null) { self._stateSettlement = context.registerNativeSettlement(self, self._callbacks); }
-		var channel = new ControlEventChannel<IWindowStateHandler, WindowState>(queue, self, receiver, MacOSWindow.deliverState, owner, queue.captureEnabled() ? CONTROL_CAPTURE_OBSERVER : CONTROL_CAPTURE_LEGACY);
+		var channel = new ControlEventChannel<IWindowStateHandler, WindowState>(queue, self, receiver, MacOSWindow.deliverState, self._callbacks, queue.captureEnabled() ? CONTROL_CAPTURE_OBSERVER : CONTROL_CAPTURE_LEGACY);
+		var registration = MacOSWindowStateRegistration(self, channel);
 		try {
-			self._callbacks.track(channel); self._stateChannel = channel;
-		} catch (string error) { channel.cancel(); throw error; }
-		return channel;
+			owner.track(registration); self._callbacks.track(registration);
+		} catch (string error) { registration.cancel(); throw error; }
+		self._stateChannel = channel; self._stateRegistration = registration; self._events.setResizeTarget(self);
+		return registration;
+	}
+
+	public void stateHandlerCancelled(MacOSWindowStateRegistration registration) {
+		self.requireMainThread();
+		if (self._stateRegistration != registration) { return; }
+		self._events.clearResizeTarget();
+	}
+
+	public bool handleNativeResize() {
+		self.requireMainThread();
+		if (!self.isOpen() || self._mutating || self._events.closeRequested || self._transaction != null) { return false; }
+		var context = self._viewContext; var queue = self._semantic; var channel = self._stateChannel;
+		if (context == null || queue == null || channel == null || !channel.isOpen()) { return false; }
+		if (context.nativeFailed() || context.dispatching() || context.turnActive() || context.treeMutationActive() || context.quitRequested() || context.nativeQuitPending() || context.activationActive()) { return false; }
+		if (!queue.canCapture(0)) { return false; }
+		CATransaction.begin();
+		CATransaction.setDisableActions(true);
+		bool delivered = false;
+		try {
+			self.refreshViewState();
+			delivered = context.dispatchRegistration(queue, channel.identity());
+			if (delivered && self.isOpen()) {
+				var window = self._window;
+				if (window != null) {
+					var content = window.contentView();
+					if (content != null) { content.layoutSubtreeIfNeeded(); }
+				}
+			}
+		} finally { CATransaction.commit(); }
+		return delivered;
 	}
 
 	public ICallbackRegistration onCloseRequested(IWindowCloseRequestHandler handler, CallbackScope owner) {
@@ -618,34 +671,47 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 
 	public void setTitle(string title) { self.nativeWindow().setTitle(AppKitText.nativeValue(title)); }
 
-	public void show() { self.nativeWindow().makeKeyAndOrderFront(null); self._requestedVisible = true; self.refreshViewState(); }
+	public void show() {
+		var window = self.mutationWindow();
+		self._mutating = true;
+		try { window.makeKeyAndOrderFront(null); }
+		finally { self._mutating = false; }
+		self._requestedVisible = true;
+		self.refreshViewState();
+	}
 
 	public void presentSheet(IWindow parent) {
-		var window = self.nativeWindow();
+		var window = self.mutationWindow();
 		if (parent == null) { throw "Sheet parent window is missing"; }
 		var parentWindow = (IMacOSWindow?)parent;
 		if (parentWindow == null) { throw "Sheet parent belongs to another GUI provider"; }
 		var parentNative = parentWindow.nativeWindow();
 		if (parentNative == window) { throw "A window cannot present itself as a sheet"; }
-		var previous = self._sheetParent;
-		if (previous != null) {
-			previous.btrcEndSheet(window);
-			self._sheetParent = null;
-		}
-		self._sheetParent = parentNative;
-		parentNative.btrcBeginSheet(window);
+		self._mutating = true;
+		try {
+			var previous = self._sheetParent;
+			if (previous != null) {
+				previous.btrcEndSheet(window);
+				self._sheetParent = null;
+			}
+			self._sheetParent = parentNative;
+			parentNative.btrcBeginSheet(window);
+		} finally { self._mutating = false; }
 		self._requestedVisible = true;
 		self.refreshViewState();
 	}
 
 	public void hide() {
-		var window = self.nativeWindow();
-		var parent = self._sheetParent;
-		if (parent != null) {
-			parent.btrcEndSheet(window);
-			self._sheetParent = null;
-		}
-		window.orderOut(null);
+		var window = self.mutationWindow();
+		self._mutating = true;
+		try {
+			var parent = self._sheetParent;
+			if (parent != null) {
+				parent.btrcEndSheet(window);
+				self._sheetParent = null;
+			}
+			window.orderOut(null);
+		} finally { self._mutating = false; }
 		self._requestedVisible = false;
 		self.refreshViewState();
 	}
@@ -671,10 +737,13 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 
 	public void setMinimumContentSize(double width, double height) {
 		self.requireSize(width, height);
+		var window = self.mutationWindow();
 		var size = self.contentView().bounds().size;
 		size.width = width;
 		size.height = height;
-		self.nativeWindow().setContentMinSize(size);
+		self._mutating = true;
+		try { window.setContentMinSize(size); }
+		finally { self._mutating = false; }
 	}
 
 	public @blocking(thread_wait) void showAlert(string title, string message) {
@@ -721,7 +790,7 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 		if (self._closeFailure != "") { throw self._closeFailure; }
 		if (self._mutating) { throw "Window root mutation is already active"; }
 		if (!self._closing) {
-			self._closing = true; self._events.interceptClose = false;
+			self._closing = true; self._events.interceptClose = false; self._events.clearResizeTarget();
 			if (self._transaction != null) { self._transaction.resolve(WINDOW_CLOSE_OWNER_LOST); self._transaction = null; }
 			self.refreshViewState();
 			// Programmatic close may precede native close by an asynchronous
@@ -846,6 +915,32 @@ class MacOSWindowCloseTransaction implements IWindowCloseTransaction {
 		if (!self._hasRevision || savedRevision > self._revision) { throw "Save completion revision was not acknowledged"; }
 		if (savedRevision < self._revision) { self._state = WINDOW_CLOSE_AWAITING_DECISION; self._attempt = 0LL; return WindowCloseResult.StaleRevision(self._state, self._attempt); }
 		return self.authorize(owner);
+	}
+}
+
+class MacOSWindowStateRegistration implements ICallbackRegistration {
+	private MacOSWindow? _owner;
+	private ICallbackRegistration _channel;
+	public MacOSWindowStateRegistration(MacOSWindow owner, ICallbackRegistration channel) { self._owner = owner; self._channel = channel; }
+
+	public bool isOpen() { return self._channel.isOpen(); }
+
+	public CallbackCancellation cancel() {
+		var owner = self._owner;
+		if (owner != null) { owner.stateHandlerCancelled(self); }
+		var result = self._channel.cancel();
+		if (result == CALLBACK_CANCELLATION_COMPLETE) { self._owner = null; }
+		return result;
+	}
+
+	public CallbackCancellation pollCompletion() {
+		var result = self._channel.pollCompletion();
+		if (result == CALLBACK_CANCELLATION_COMPLETE) {
+			var owner = self._owner;
+			if (owner != null) { owner.stateHandlerCancelled(self); }
+			self._owner = null;
+		}
+		return result;
 	}
 }
 

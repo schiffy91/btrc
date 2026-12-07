@@ -13,6 +13,7 @@ interface IMacOSAction extends IQueuedAction { void discard(); long long ineligi
  * captures the action. Nested clicks during mouse tracking reserve separately. */
 class MacOSButtonEntry {
 	public ActionMailboxReservation? reservation;
+	public MacOSViewContext? context;
 	public void retire() { if (self.reservation != null) { self.reservation.retire(); } }
 
 	public void __del__() { self.retire(); }
@@ -45,6 +46,7 @@ class MacOSAction implements IMacOSAction, IAppKitButtonAction, IAppKitButtonAdm
 		bool admitted = false;
 		try {
 			var state = self._state; var context = state == null ? null : state.context();
+			if (context != null) { context.beginActivation(); entry.context = context; }
 			if (self._open && !self._mailbox.failed() && (context == null || !context.nativeFailed())) {
 				entry.reservation = self._mailbox.reserve(self, self._generation);
 				admitted = entry.reservation != null;
@@ -57,7 +59,10 @@ class MacOSAction implements IMacOSAction, IAppKitButtonAction, IAppKitButtonAdm
 	private void endNative(bool nativeFailed) {
 		try {
 			if (self._entries.length == 0) { throw "Native button admission entry is missing"; }
-			var entry = self._entries.get(self._entries.length - 1); self._entries.remove(self._entries.length - 1); entry.retire();
+			var entry = self._entries.get(self._entries.length - 1); self._entries.remove(self._entries.length - 1);
+			var context = entry.context; entry.context = null;
+			if (context != null) { context.endActivation(); }
+			entry.retire();
 			self._mailbox.endActivation(nativeFailed);
 			if (nativeFailed) { self.failed("Native button activation failed"); }
 		} catch (string error) { self.failed(error); }

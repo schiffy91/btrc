@@ -217,6 +217,7 @@ class MacOSView implements IMacOSView, IMacOSViewEligibility {
 		double nativeY = parent.isFlipped() ? bounds.origin.y + y : bounds.origin.y + bounds.size.height - y - height;
 		if (!Math.isFinite(nativeX) || !Math.isFinite(nativeY)) { throw "Invalid native view frame"; }
 		var frame = view.frame();
+		if (frame.origin.x == nativeX && frame.origin.y == nativeY && frame.size.width == width && frame.size.height == height) { return; }
 		frame.origin.x = nativeX;
 		frame.origin.y = nativeY;
 		frame.size.width = width;

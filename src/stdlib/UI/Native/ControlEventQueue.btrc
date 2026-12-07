@@ -703,13 +703,10 @@ class ControlEventQueue {
 		}
 	}
 
-	public bool dispatchOne() {
-		if (self._wakeFailed) { throw self._failure != "" ? self._failure : "Semantic queue native wake failed"; }
-		if (self._dispatching) { throw "Semantic delivery cannot re-enter"; }
-		if (self._records.isEmpty()) { return false; }
-		var record = self._records.get(0);
+	private bool dispatchRecordAt(int index) {
+		var record = self._records.get(index);
 		if (record.held()) { if (self._normal == self._capacity) { return false; } record.promote(); self._normal++; }
-		self._records.remove(0);
+		self._records.remove(index);
 		self._dispatching = true;
 		ControlEventDisposition disposition = CONTROL_EVENT_FAILED;
 		long long watchdogStart = UIWatchdog.enter("ControlEvent.deliver");
@@ -718,6 +715,29 @@ class ControlEventQueue {
 		finally { self._dispatching = false; self.retireRecord(record, disposition); if (!watchdogCompleted) { UIWatchdog.abort(); } }
 		UIWatchdog.leave("ControlEvent.deliver", watchdogStart);
 		return true;
+	}
+
+	public bool dispatchOne() {
+		if (self._wakeFailed) { throw self._failure != "" ? self._failure : "Semantic queue native wake failed"; }
+		if (self._dispatching) { throw "Semantic delivery cannot re-enter"; }
+		if (self._records.isEmpty()) { return false; }
+		return self.dispatchRecordAt(0);
+	}
+
+	/* Delivers one pending replaceable observer record for a registration
+	 * without reordering held or barrier-separated records. */
+	public bool dispatchRegistration(long long registration) {
+		if (self._wakeFailed) { throw self._failure != "" ? self._failure : "Semantic queue native wake failed"; }
+		if (self._dispatching) { throw "Semantic delivery cannot re-enter"; }
+		int match = -1;
+		for (int index = 0; index < self._records.length; index++) {
+			var record = self._records.get(index);
+			if (record.registration != registration) { continue; }
+			if (!record.replaceable() || record.held() || match >= 0) { return false; }
+			match = index;
+		}
+		if (match < 0) { return false; }
+		return self.dispatchRecordAt(match);
 	}
 
 	public void close() {
@@ -880,6 +900,8 @@ class ControlEventChannel<Receiver, Snapshot> implements IControlEventChannel {
 	}
 
 	public bool isOpen() { return !self._cancelling && self._handler != null && self._handler.isOpen(); }
+
+	public long long identity() { return self._identity; }
 
 	public void admitted() { self._pending++; }
 

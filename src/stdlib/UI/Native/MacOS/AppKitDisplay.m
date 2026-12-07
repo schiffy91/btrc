@@ -361,7 +361,7 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 			custom = (BtrcCenteredTextFieldCell *)self.cell;
 		}
 	}
-	if (custom != nil) {
+	if (custom != nil && !custom.btrcSingleBezel) {
 		custom.btrcSingleBezel = YES;
 		self.bezeled = NO;
 		self.bordered = NO;

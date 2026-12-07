@@ -24,6 +24,7 @@ APPKIT_TESTS = {
         "test_portable_native_example_edit_apply_and_quit",
         "test_macos_view_capture_owns_native_pixels",
         "test_native_capture_composes_with_image_io",
+        "test_macos_window_live_resize_sync_dispatch",
     },
     "test_native_app_runtime.py": {
         "test_btrc_directory_picker_appkit",
