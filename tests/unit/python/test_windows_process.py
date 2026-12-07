@@ -33,7 +33,7 @@ from src.compiler.python.application.results import CompilerOptions
 from src.compiler.python.runtime.generated import RUNTIME_HELPER_ROWS
 from src.runtime.link_plan.native_plan import NativePlanError, RuntimeObjects, TargetToolchain
 from tests.harness.runner import FRONTENDS, TargetBundle, TargetCorpusRunner, TargetEnvironment, TargetRows
-from tests.harness.toolchains import TOOL_TIMEOUT, TRANSPILE_TIMEOUT
+from tests.harness.toolchains import TRANSPILE_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT
 
 REPO = Path(__file__).resolve().parents[3]
 FIXTURE = REPO / "tests" / "native" / "process_windows" / "ProcessWindows.btrc"
@@ -232,7 +232,9 @@ def build(c_source: str, label: str, executable: Path, work: Path) -> None:
         ]
     )
     for command in commands:
-        completed = subprocess.run(command, capture_output=True, text=True, timeout=TOOL_TIMEOUT, check=False)
+        completed = subprocess.run(
+            command, capture_output=True, text=True, timeout=ZIG_CROSS_COMPILE_TIMEOUT, check=False
+        )
         assert completed.returncode == 0, completed.stderr
 
 
@@ -278,7 +280,7 @@ def build_harness(label: str, executable: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=TOOL_TIMEOUT,
+        timeout=ZIG_CROSS_COMPILE_TIMEOUT,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr

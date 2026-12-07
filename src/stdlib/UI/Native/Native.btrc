@@ -234,11 +234,16 @@ class GUI {
 	/// Closes the initialized application on the UI thread.
 	class CallbackCancellation close() {
 		GUIProvider.requireUIThread();
-		GUIBackgroundSlot.shutdown();
 		var application = GUIApplicationSlot.active;
-		if (application == null) { return CALLBACK_CANCELLATION_COMPLETE; }
+		if (application == null) {
+			GUIBackgroundSlot.shutdown();
+			return CALLBACK_CANCELLATION_COMPLETE;
+		}
 		var result = application.close();
-		if (result == CALLBACK_CANCELLATION_COMPLETE) { GUIApplicationSlot.active = null; }
+		if (result == CALLBACK_CANCELLATION_COMPLETE) {
+			GUIBackgroundSlot.shutdown();
+			GUIApplicationSlot.active = null;
+		}
 		return result;
 	}
 }

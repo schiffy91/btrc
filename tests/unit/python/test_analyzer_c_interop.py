@@ -40,12 +40,23 @@ def test_opaque_c_scalar_typedef_supports_integral_operations():
 
 def test_explicit_c_enum_supports_integer_backed_operations():
     result = _analyze("""
+        #include "color.h"
         void run(enum Color color) {
             int total = 0;
             if (color == 1) { total += color; }
         }
     """)
     assert result.errors == []
+
+
+def test_undeclared_c_enum_without_c_source_evidence_is_rejected():
+    result = _analyze("""
+        void run(enum Color color) {
+            int total = 0;
+            if (color == 1) { total += color; }
+        }
+    """)
+    assert result.errors == ["Unknown enum 'Color'; declare it, or import the C source that declares it at 2:18"]
 
 
 def test_native_enum_supports_its_integer_backed_contract():

@@ -7,6 +7,7 @@ import ../../analyzer/validation/ControlFlow.btrc;
 import ../../analyzer/validation/Types.btrc;
 import ../../generated/ast/Node.btrc;
 import ../../syntax/Identity.btrc;
+import ../../syntax/Literals.btrc;
 import ../../syntax/Types.btrc;
 import ../Model.btrc;
 import ./Aggregates.btrc;
@@ -641,7 +642,7 @@ class StatementLowerer implements ITryBodyLowering {
 				IRNode? arrayLength = null;
 				if (logicalArrayLength != null) {
 					arrayLength = logicalArrayLength;
-				} else if (node.type.arraySize != null || (node.initializer != null && (node.initializer.kind == NK_LIST_LITERAL || node.initializer.kind == NK_BRACE_INITIALIZER || node.initializer.kind == NK_STRING_LITERAL))) {
+				} else if (node.type.arraySize != null || (node.initializer != null && (node.initializer.kind == NK_LIST_LITERAL || node.initializer.kind == NK_BRACE_INITIALIZER || StringConstant.isNode(node.initializer)))) {
 					IRNode array = IRNode.variable(arrayCName);
 					arrayLength = IRNode.binary(IRNode.sizeofExpression(array), "/", IRNode.sizeofExpression(IRNode.indexAccess(array, IRNode.literal("0"))));
 				}

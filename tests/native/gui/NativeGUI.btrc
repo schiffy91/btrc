@@ -16,7 +16,9 @@ class QuitWork implements IApplicationWork {
 
 	public QuitWork(IView view, bool fail) { self._view = view; self._fail = fail; }
 
-	public void run() {
+	/* Intentional negative probe: verifies re-entrant GUI.run() throws inside a
+	 * running UI turn even though GUI.run() reaches thread_wait on shutdown. */
+	public @ui(blocking) void run() {
 		Expect.isTrue(self._view.isOpen());
 		bool rejected = false;
 		try { GUI.run(); } catch (string error) { rejected = true; }

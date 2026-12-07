@@ -15,7 +15,7 @@ import pytest
 from src.compiler.codegen.runtime import RuntimeManifest
 from src.compiler.python.abi.generated import TARGET_ROWS
 from src.runtime.link_plan.native_plan import RuntimeObjects, TargetToolchain
-from tests.harness.toolchains import RUN_TIMEOUT, TOOL_TIMEOUT, configured_c_compiler
+from tests.harness.toolchains import RUN_TIMEOUT, ZIG_CROSS_COMPILE_TIMEOUT, configured_c_compiler
 from tests.unit.python.test_windows_process import transpile
 
 REPO = Path(__file__).resolve().parents[3]
@@ -27,7 +27,7 @@ STRICT = ["-std=c11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-O2"]
 
 
 def run_build(command: list[str], *, success: bool = True):
-    result = subprocess.run(command, capture_output=True, text=True, timeout=TOOL_TIMEOUT, check=False)
+    result = subprocess.run(command, capture_output=True, text=True, timeout=ZIG_CROSS_COMPILE_TIMEOUT, check=False)
     if success:
         assert result.returncode == 0, result.stderr
     else:

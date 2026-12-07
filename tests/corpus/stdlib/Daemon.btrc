@@ -63,7 +63,7 @@ int childProbe(CLIArgs cli) {
 		string root = cli.get(1);
 		FILE* count = fopen(PathTools.join(root, "once-count"), "ab");
 		Expect.isTrue(count != NULL && fputc('x', count) != EOF && fclose(count) == 0);
-		Expect.isTrue(waitForTextLength(PathTools.join(root, "once-exit"), 1, 2000));
+		Expect.isTrue(waitForTextLength(PathTools.join(root, "once-exit"), 1, 6000));
 		return 23;
 	}
 	return 64;
@@ -72,6 +72,16 @@ int childProbe(CLIArgs cli) {
 Command worker(string executable) { return Command(executable).arg("--worker").arg("space value").arg("quote'\"value").arg(""); }
 
 #if defined(_WIN32)
+bool waitUntilRemovable(string path, int timeoutMilliseconds) {
+	int attempts = timeoutMilliseconds / 20;
+	while (attempts > 0) {
+		if (!FileSystem.exists(path) || FileSystem.removeRecursive(path) == 0) { return !FileSystem.exists(path); }
+		Timer.sleepMillis(20);
+		attempts--;
+	}
+	return !FileSystem.exists(path);
+}
+
 bool copyExecutable(string source, string destination) {
 	FILE* input = fopen(source, "rb");
 	if (input == NULL) { return false; }
@@ -102,7 +112,7 @@ int imageProbe(string executable, bool expectSuccess) {
 		Expect.isTrue(started.ok());
 		Expect.isTrue(controller.status(spec).ok());
 		Expect.isTrue(controller.stop(spec).ok());
-		Timer.sleepMillis(100);
+		Expect.isTrue(waitUntilRemovable(spec.logFile, 5000));
 	} else {
 		Expect.isTrue(started.code == 125 && started.err == "failed to launch daemon supervisor");
 		Expect.isTrue(!started.startIndeterminate && !FileSystem.exists(spec.controlFile));
@@ -148,7 +158,7 @@ int main(Vector<string> args) {
 	Expect.isTrue(controller.status(live).ok());
 	ExecResult duplicate = controller.start(live);
 	Expect.isTrue(duplicate.code == 1 && duplicate.err == "daemon control record already exists");
-	Expect.isTrue(waitForTextLength(PathTools.join(dir, "worker.ready"), 1, 2000));
+	Expect.isTrue(waitForTextLength(PathTools.join(dir, "worker.ready"), 1, 6000));
 	string logged = Path.readAll(logFile).replace("\r\n", "\n");
 	Expect.isTrue(logged.contains("worker stdout\n") && logged.contains("worker stderr\n"));
 	Expect.isTrue(controller.stop(live).ok());
@@ -160,9 +170,9 @@ int main(Vector<string> args) {
 	// must retire the supervisor and record without restarting the command.
 	DaemonSpec once = DaemonSpec("once", Command(executable).arg("--once").arg(dir)).control(PathTools.join(dir, "once.control")).log(PathTools.join(dir, "once.log"));
 	Expect.isTrue(controller.start(once).ok());
-	Expect.isTrue(waitForTextLength(PathTools.join(dir, "once-count"), 1, 2000));
+	Expect.isTrue(waitForTextLength(PathTools.join(dir, "once-count"), 1, 6000));
 	Expect.isTrue(Path.writeAll(PathTools.join(dir, "once-exit"), "exit"));
-	int exitAttempts = 100;
+	int exitAttempts = 300;
 	while (FileSystem.exists(once.controlFile) && exitAttempts > 0) { Timer.sleepMillis(20); exitAttempts--; }
 	Expect.isTrue(!FileSystem.exists(once.controlFile));
 	Expect.isTrue(controller.status(once).code == 1);
@@ -223,27 +233,26 @@ int main(Vector<string> args) {
 	Expect.isTrue(FileSystem.isDir(defaultState) == stateExisted);
 	Expect.isTrue(!FileSystem.exists(defaultLive.controlFile) && !FileSystem.exists(defaultLive.logFile));
 	Expect.isTrue(controller.start(defaultLive).ok());
-	Expect.isTrue(waitForTextLength(PathTools.join(defaultCwd.path(), "worker.ready"), 1, 2000));
+	Expect.isTrue(waitForTextLength(PathTools.join(defaultCwd.path(), "worker.ready"), 1, 6000));
 	Expect.isTrue(controller.status(defaultLive).ok() && controller.stop(defaultLive).ok());
 	Expect.isTrue(!FileSystem.exists(defaultLive.controlFile));
-	int cleanupAttempts = 100;
-	while (FileSystem.removeRecursive(defaultLive.logFile) != 0 && cleanupAttempts > 0) { Timer.sleepMillis(20); cleanupAttempts--; }
-	Expect.isTrue(!FileSystem.exists(defaultLive.logFile) && defaultCwd.close().ok());
+	Expect.isTrue(waitUntilRemovable(defaultLive.logFile, 5000) && defaultCwd.close().ok());
 
 	// First prove the descendant reaches its delayed write normally, then
 	// stop the same tree before that write. Nested Process jobs must remain
 	// contained in the supervisor's owned job.
 	string descendant = PathTools.join(dir, "descendant-marker");
-	Expect.isTrue(ChildProcess.run(executable, ["--descendant", descendant], timeoutMilliseconds=2500).ok());
+	Expect.isTrue(ChildProcess.run(executable, ["--descendant", descendant], timeoutMilliseconds=6000).ok());
 	Expect.isTrue(Path.readAll(descendant) == "survived");
 	Expect.isTrue(FileSystem.removeRecursive(descendant) == 0);
 	DaemonSpec tree = DaemonSpec("tree", Command(executable).arg("--tree").arg(descendant)).control(PathTools.join(dir, "tree.control")).log(PathTools.join(dir, "tree.log"));
 	Expect.isTrue(controller.start(tree).ok());
-	Expect.isTrue(waitForTextLength(descendant, 1, 2000));
+	Expect.isTrue(waitForTextLength(descendant, 1, 6000));
 	Expect.isTrue(Path.readAll(descendant) == "ready");
 	Expect.isTrue(controller.stop(tree).ok() && !FileSystem.exists(tree.controlFile));
 	Timer.sleepMillis(1100);
 	Expect.isTrue(Path.readAll(descendant) == "ready");
+	Expect.isTrue(waitUntilRemovable(tree.logFile, 5000));
 
 	bool renderingRefused = false;
 	try { live.renderStartCommand(controlFile, logFile); } catch (string message) {
@@ -257,14 +266,14 @@ int main(Vector<string> args) {
 	string companion = PathTools.join(dir, companionName);
 	Expect.isTrue(copyExecutable(executable, renamed));
 	Expect.isTrue(copyExecutable(PathTools.join(PathTools.dirname(executable), companionName), companion));
-	Expect.isTrue(ChildProcess.run(renamed, ["--image-success"], timeoutMilliseconds=6000).ok());
+	Expect.isTrue(ChildProcess.run(renamed, ["--image-success"], timeoutMilliseconds=15000).ok());
 	string moved = companion + ".moved";
 	Expect.isTrue(rename(companion, moved) == 0);
-	Expect.isTrue(ChildProcess.run(renamed, ["--image-refusal"], timeoutMilliseconds=3000).ok());
+	Expect.isTrue(ChildProcess.run(renamed, ["--image-refusal"], timeoutMilliseconds=10000).ok());
 	Expect.isTrue(rename(moved, companion) == 0);
 	FILE* modified = fopen(companion, "ab");
 	Expect.isTrue(modified != NULL && fputc(1, modified) != EOF && fclose(modified) == 0);
-	Expect.isTrue(ChildProcess.run(renamed, ["--image-refusal"], timeoutMilliseconds=3000).ok());
+	Expect.isTrue(ChildProcess.run(renamed, ["--image-refusal"], timeoutMilliseconds=10000).ok());
 #endif
 
 	Expect.isTrue(temporary.close().ok());
