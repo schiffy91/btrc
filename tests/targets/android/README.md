@@ -50,27 +50,32 @@ staged under `control/`, or `/dev/null`), the request's environment overrides
 and arguments. `TMPDIR` defaults to that run's writable cwd, since Android's
 shell has no writable `/tmp`. An explicit request override takes precedence;
 temporary files under the default are removed with the cwd after the run.
-The program writes stdout straight to adb's stream; its stderr
-goes through a pipe the supervisor relays. At the deadline the supervisor kills
-the program's process group; when the program ends it kills every remaining
-descendant (it is a child subreaper, so a descendant that leaves the group is
-re-parented to it rather than escaping), waits for the relayed pipe's end of
-file, and appends one status line from `waitpid` to stderr:
-`BTRC-ANDROID-SUPERVISOR/1 exit|signal|timeout VALUE DURATION_US`.
+The supervisor captures both stdout and stderr through pipes: streams up to
+32 KiB stay in memory and are written inline once the program finishes, while
+streams past 32 KiB spill to staging files under `control/` and are read back
+in 32 KiB `dd` chunks. That keeps single `adb shell -T` bursts small enough to
+avoid the API 36 `adbd` transport write failure (`issue #151`). At the deadline
+the supervisor kills the program's process group; when the program ends it kills
+every remaining descendant (it is a child subreaper, so a descendant that leaves
+the group is re-parented to it rather than escaping), waits for the pipes' end
+of file, and appends one status line from `waitpid` to stderr:
+`BTRC-ANDROID-SUPERVISOR/1 exit|signal|timeout VALUE DURATION_US` (plus
+`staged-stdout=N` or `staged-stderr=N` when a stream spilled).
 
-The program cannot decide its outcome. Every byte it writes to stderr precedes
-the status line, it never holds adb's stderr stream, and the supervisor is not
-dumpable, so the program (the same `shell` user) can neither open
+The program cannot decide its outcome. Every inline byte it writes to stderr
+precedes the status line, it never holds adb's stderr stream, and the supervisor
+is not dumpable, so the program (the same `shell` user) can neither open
 `/proc/<supervisor>/fd` nor trace it. A program that kills the supervisor ends
 the adb command with a nonzero status and no status line, which the executor
-raises as an infrastructure error, as it does a launch error, a digest
-mismatch before launch, a transport failure or adb outliving the deadline by
-30 seconds. After any of those it kills every device process whose cwd or
-command line lies in its directory. The run's cwd and staged stdin are removed
-after every run; a removal failure is a `cleanup_warnings` entry in the
-result's provenance, which also names the executor, the device model and
-emulator serial, the build fingerprint, the ABI, API, AVD name, page size and
-the supervisor's digest, never a host or user name.
+raises as an infrastructure error, as it does a launch error, an output limit
+violation, a digest mismatch before launch, an unrecoverable transport failure
+or adb outliving the deadline by 30 seconds. After any of those it kills every
+device process whose cwd or command line lies in its directory. The run's cwd
+and staged control files are removed after every run; a removal failure is a
+`cleanup_warnings` entry in the result's provenance, which also records any
+recovered adb transport resets (`transport_resets`), the executor, the device
+model and emulator serial, the build fingerprint, the ABI, API, AVD name, page
+size and the supervisor's digest, never a host or user name.
 
 ## Versions and setup
 
@@ -195,6 +200,30 @@ App request writes and file reads use `adb shell -T` with shell protocol v2,
 one explicit quoting pass, separate stdout/stderr and the remote exit status.
 Raw `exec-in`/`exec-out` return success after a successful connection and merge
 error output; they cannot be used to infer whether a status file exists.
+Stream files (`stdout` and `stderr`) past 32 KiB are read back in 32 KiB `dd`
+chunks rather than a single unchunked `cat`.
+
+On hosted two-core KVM runners with SwiftShader, API 36 `adbd`
+(`BlockingConnectionAdapter`) can terminate its emulator pipe with
+`connection terminated: write failed` when a single adb command bursts hundreds
+of KiB guest-to-host (observed in the `large` 256 KiB x 2 case in both shell
+and app modes, and in `logcat -d -t 10000` diagnostics), putting the emulator
+briefly `offline` for about 0.4 to 0.6 seconds while the QEMU process stays
+alive and `adbd` spawns a fresh connection (`#151`). Both executors address
+this in two layers: bounded 32 KiB chunked reads prevent large single-command
+`shell_v2` bursts, and `AdbTransport` handles transient disconnects (`adb`
+exit 255 or `device offline` / `error: closed` / `protocol fault`) by checking
+that an owned emulator process is still running, waiting for
+`adb wait-for-device` plus `get-state == device` within a 20 second budget,
+retrying idempotent reads and cleanup commands (or re-running an interrupted
+shell launch in a fresh cwd after sweeping), and recording every recovery in
+`provenance["transport_resets"]` and stderr. Real program exits, signals,
+timeouts, wrong output bytes, preflight mismatches and supervisor kills are
+never retried, and a dead emulator process fails fast without waiting on adb.
+`AvdManager.diagnostics()` captures small queries (`getprop`, `service list`)
+before `logcat` and retries once after `wait-for-device` if a diagnostic hits
+a transient offline window while the emulator is still alive.
+
 The app writes `signal=0` on a normal exit before publishing its atomic exit
 marker. Missing status is an explicit pending result; failed reads and malformed
 status values are infrastructure errors. The host-shell regression demonstrates

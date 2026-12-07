@@ -4,23 +4,32 @@
  * the bundle's row and runs it once per program through `adb shell -T`, from
  * the run's fresh cwd:
  *
- *   supervisor -t SECONDS -i STDIN [-e NAME=VALUE]... -- PROGRAM [ARGUMENT]...
+ *   supervisor -t SECONDS -i STDIN [-o STDOUT -r STDERR [-s SPILL] [-m MAX]]
+ *              [-e NAME=VALUE]... -- PROGRAM [ARGUMENT]...
  *   supervisor --probe-loopback
  *
- * PROGRAM starts in a new session with STDIN as its standard input, the
- * supervisor's standard output (adb's stdout stream) as its own, and a pipe as
- * its standard error, which the supervisor relays byte for byte to its own
- * standard error (adb's stderr stream). The supervisor waits for PROGRAM and,
- * at the deadline, kills its process group. It then kills every remaining
- * descendant: on Linux it is a child subreaper, so a descendant that leaves the
- * process group is re-parented to it instead of escaping. When the relayed
- * pipe reaches end of file -- no process of the run holds it any more -- the
- * supervisor appends one status line to its standard error and exits 0:
+ * PROGRAM starts in a new session with STDIN as its standard input. Without
+ * -o/-r, PROGRAM inherits the supervisor's standard output and its standard
+ * error goes through a pipe relayed byte for byte to the supervisor's standard
+ * error. With -o STDOUT -r STDERR, both streams go through pipes captured by
+ * the supervisor: streams up to SPILL bytes (default 32768) stay in memory and
+ * are emitted inline once the program finishes; any stream past SPILL bytes is
+ * spilled to its staging file under the control directory so large outputs
+ * never saturate an adb shell_v2 pipe, and the status line names the staged
+ * byte count. The supervisor enforces a per-stream ceiling of MAX bytes
+ * (default 16 MiB), draining past the ceiling so the program never deadlocks.
+ * The supervisor waits for PROGRAM and, at the deadline, kills its process
+ * group. It then kills every remaining descendant: on Linux it is a child
+ * subreaper, so a descendant that leaves the process group is re-parented to
+ * it instead of escaping. When the relayed pipes reach end of file -- no
+ * process of the run holds them any more -- the supervisor appends one status
+ * line to its standard error and exits 0:
  *
- *   BTRC-ANDROID-SUPERVISOR/1 exit STATUS DURATION_US
- *   BTRC-ANDROID-SUPERVISOR/1 signal NUMBER DURATION_US
- *   BTRC-ANDROID-SUPERVISOR/1 timeout 0 DURATION_US
+ *   BTRC-ANDROID-SUPERVISOR/1 exit STATUS DURATION_US [staged-stdout=N] [staged-stderr=N]
+ *   BTRC-ANDROID-SUPERVISOR/1 signal NUMBER DURATION_US [staged-stdout=N] [staged-stderr=N]
+ *   BTRC-ANDROID-SUPERVISOR/1 timeout 0 DURATION_US [staged-stdout=N] [staged-stderr=N]
  *   BTRC-ANDROID-SUPERVISOR/1 launch-error ERRNO 0
+ *   BTRC-ANDROID-SUPERVISOR/1 output-limit STREAM DURATION_US
  *
  * The status comes from waitpid. PROGRAM cannot write that line: every byte it
  * writes to standard error precedes it, it never holds adb's stderr stream,
@@ -43,6 +52,7 @@
 #include <netinet/in.h>
 #include <poll.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -60,7 +70,24 @@
 #define STATUS_PREFIX "BTRC-ANDROID-SUPERVISOR/1"
 #define MAX_ENVIRONMENT 256
 #define CLEANUP_SECONDS 5.0
+#define DEFAULT_SPILL_BYTES (32u * 1024u)
+#define DEFAULT_MAX_BYTES (16u * 1024u * 1024u)
 #define FAILED 125
+
+struct stream_capture {
+    int pipe_fd;
+    int eof;
+    const char *path;
+    int file_fd;
+    unsigned char *buf;
+    size_t buf_len;
+    size_t spill_limit;
+    size_t max_bytes;
+    size_t total_bytes;
+    int spilled;
+    int overflowed;
+    int write_failed;
+};
 
 static int wake_write = -1;
 
@@ -142,6 +169,103 @@ static int relay(int from, int *broken) {
         *broken = 1;
     }
     return 0;
+}
+
+static int parse_size(const char *text, size_t *out) {
+    if (text == NULL || text[0] == '\0' || text[0] == '-' || text[0] == '+') {
+        return -1;
+    }
+    errno = 0;
+    char *end = NULL;
+    unsigned long long value = strtoull(text, &end, 10);
+    if (errno != 0 || end == text || *end != '\0' || value > (unsigned long long)SIZE_MAX) {
+        return -1;
+    }
+    *out = (size_t)value;
+    return 0;
+}
+
+static int capture_init(struct stream_capture *cap, int pipe_fd, const char *path, size_t spill_limit, size_t max_bytes) {
+    memset(cap, 0, sizeof *cap);
+    cap->pipe_fd = pipe_fd;
+    cap->path = path;
+    cap->file_fd = -1;
+    cap->spill_limit = spill_limit;
+    cap->max_bytes = max_bytes;
+    if (spill_limit > 0) {
+        cap->buf = malloc(spill_limit);
+        if (cap->buf == NULL) {
+            return -1;
+        }
+    }
+    return 0;
+}
+
+static int capture_read(struct stream_capture *cap) {
+    unsigned char chunk[65536];
+    ssize_t count = read(cap->pipe_fd, chunk, sizeof chunk);
+    if (count == 0) {
+        cap->eof = 1;
+        return 0;
+    }
+    if (count < 0) {
+        return (errno == EINTR || errno == EAGAIN) ? 0 : -1;
+    }
+    size_t size = (size_t)count;
+    if (cap->overflowed) {
+        /* Keep draining past the ceiling so the program never blocks on a full pipe. */
+        return 0;
+    }
+    if (size > cap->max_bytes - cap->total_bytes) {
+        cap->overflowed = 1;
+        return 0;
+    }
+    cap->total_bytes += size;
+    if (!cap->spilled) {
+        if (size <= cap->spill_limit - cap->buf_len) {
+            memcpy(cap->buf + cap->buf_len, chunk, size);
+            cap->buf_len += size;
+            return 0;
+        }
+        cap->file_fd = open(cap->path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+        if (cap->file_fd < 0) {
+            cap->write_failed = 1;
+            cap->spilled = 1;
+            return 0;
+        }
+        if (cap->buf_len > 0 && write_all(cap->file_fd, (const char *)cap->buf, cap->buf_len) != 0) {
+            cap->write_failed = 1;
+        }
+        if (!cap->write_failed && write_all(cap->file_fd, (const char *)chunk, size) != 0) {
+            cap->write_failed = 1;
+        }
+        cap->buf_len = 0;
+        cap->spilled = 1;
+        return 0;
+    }
+    if (!cap->write_failed && write_all(cap->file_fd, (const char *)chunk, size) != 0) {
+        cap->write_failed = 1;
+    }
+    return 0;
+}
+
+static void capture_close_file(struct stream_capture *cap) {
+    if (cap->pipe_fd >= 0) {
+        close(cap->pipe_fd);
+        cap->pipe_fd = -1;
+    }
+    if (cap->file_fd >= 0) {
+        if (close(cap->file_fd) != 0) {
+            cap->write_failed = 1;
+        }
+        cap->file_fd = -1;
+    }
+}
+
+static void capture_free(struct stream_capture *cap) {
+    capture_close_file(cap);
+    free(cap->buf);
+    cap->buf = NULL;
 }
 
 static void drain_wakeups(int fd) {
@@ -276,7 +400,7 @@ static int probe_loopback(void) {
 }
 
 static int usage(void) {
-    fputs("usage: supervisor -t SECONDS -i STDIN [-e NAME=VALUE]... -- PROGRAM [ARGUMENT]...\n"
+    fputs("usage: supervisor -t SECONDS -i STDIN [-o STDOUT -r STDERR [-s SPILL] [-m MAX]] [-e NAME=VALUE]... -- PROGRAM [ARGUMENT]...\n"
           "       supervisor --probe-loopback\n",
           stderr);
     return FAILED;
@@ -288,6 +412,10 @@ int main(int argc, char **argv) {
     }
     double seconds = 0;
     const char *stdin_path = NULL;
+    const char *stdout_path = NULL;
+    const char *stderr_path = NULL;
+    size_t spill_limit = DEFAULT_SPILL_BYTES;
+    size_t max_bytes = DEFAULT_MAX_BYTES;
     char *environment[MAX_ENVIRONMENT];
     size_t environment_count = 0;
     int index = 1;
@@ -307,6 +435,18 @@ int main(int argc, char **argv) {
             }
         } else if (strcmp(argv[index], "-i") == 0) {
             stdin_path = argv[++index];
+        } else if (strcmp(argv[index], "-o") == 0) {
+            stdout_path = argv[++index];
+        } else if (strcmp(argv[index], "-r") == 0) {
+            stderr_path = argv[++index];
+        } else if (strcmp(argv[index], "-s") == 0) {
+            if (parse_size(argv[++index], &spill_limit) != 0) {
+                return usage();
+            }
+        } else if (strcmp(argv[index], "-m") == 0) {
+            if (parse_size(argv[++index], &max_bytes) != 0 || max_bytes == 0) {
+                return usage();
+            }
         } else if (strcmp(argv[index], "-e") == 0) {
             char *pair = argv[++index];
             char *separator = strchr(pair, '=');
@@ -318,7 +458,9 @@ int main(int argc, char **argv) {
             return usage();
         }
     }
-    if (index >= argc || seconds <= 0 || stdin_path == NULL) {
+    int capture_mode = (stdout_path != NULL && stderr_path != NULL);
+    if (index >= argc || seconds <= 0 || stdin_path == NULL || (stdout_path != NULL) != (stderr_path != NULL) ||
+        spill_limit > max_bytes) {
         return usage();
     }
 
@@ -340,9 +482,11 @@ int main(int argc, char **argv) {
         return fail("SIGPIPE");
     }
     int wake[2];
+    int out_pipe[2] = {-1, -1};
     int error_pipe[2];
     int exec_pipe[2];
-    if (private_pipe(wake) != 0 || private_pipe(error_pipe) != 0 || private_pipe(exec_pipe) != 0) {
+    if (private_pipe(wake) != 0 || private_pipe(error_pipe) != 0 || private_pipe(exec_pipe) != 0 ||
+        (capture_mode && private_pipe(out_pipe) != 0)) {
         return fail("pipe");
     }
     if (set_status_flag(wake[0], O_NONBLOCK) != 0 || set_status_flag(wake[1], O_NONBLOCK) != 0) {
@@ -361,10 +505,27 @@ int main(int argc, char **argv) {
     if (input < 0) {
         return fail("stdin");
     }
+    struct stream_capture out_cap;
+    struct stream_capture err_cap;
+    memset(&out_cap, 0, sizeof out_cap);
+    memset(&err_cap, 0, sizeof err_cap);
+    out_cap.pipe_fd = -1;
+    out_cap.file_fd = -1;
+    err_cap.pipe_fd = -1;
+    err_cap.file_fd = -1;
+    if (capture_mode &&
+        (capture_init(&out_cap, out_pipe[0], stdout_path, spill_limit, max_bytes) != 0 ||
+         capture_init(&err_cap, error_pipe[0], stderr_path, spill_limit, max_bytes) != 0)) {
+        capture_free(&out_cap);
+        capture_free(&err_cap);
+        return fail("capture buffer");
+    }
 
     double started = now();
     pid_t child = fork();
     if (child < 0) {
+        capture_free(&out_cap);
+        capture_free(&err_cap);
         return fail("fork");
     }
     if (child == 0) {
@@ -377,7 +538,7 @@ int main(int argc, char **argv) {
         int failure = 0;
         if (setsid() < 0 || sigaction(SIGPIPE, &restore, NULL) != 0 || sigaction(SIGCHLD, &restore, NULL) != 0 ||
             sigprocmask(SIG_SETMASK, &none, NULL) != 0 || dup2(input, STDIN_FILENO) < 0 ||
-            dup2(error_pipe[1], STDERR_FILENO) < 0) {
+            (capture_mode && dup2(out_pipe[1], STDOUT_FILENO) < 0) || dup2(error_pipe[1], STDERR_FILENO) < 0) {
             failure = errno;
         }
         for (size_t entry = 0; failure == 0 && entry < environment_count; ++entry) {
@@ -397,6 +558,9 @@ int main(int argc, char **argv) {
         _exit(127);
     }
     close(input);
+    if (capture_mode) {
+        close(out_pipe[1]);
+    }
     close(error_pipe[1]);
     close(exec_pipe[1]);
     int launch_error = 0;
@@ -406,6 +570,8 @@ int main(int argc, char **argv) {
             continue;
         }
         if (count != 0 && count != (ssize_t)sizeof launch_error) {
+            capture_free(&out_cap);
+            capture_free(&err_cap);
             return fail("exec status");
         }
         if (count == 0) {
@@ -428,6 +594,8 @@ int main(int argc, char **argv) {
             break;
         }
         if (reaped < 0 && errno != EINTR) {
+            capture_free(&out_cap);
+            capture_free(&err_cap);
             return fail("waitpid");
         }
         double remaining = deadline - now();
@@ -437,69 +605,214 @@ int main(int argc, char **argv) {
             kill(child, SIGKILL);
             while (waitpid(child, &status, 0) < 0) {
                 if (errno != EINTR) {
+                    capture_free(&out_cap);
+                    capture_free(&err_cap);
                     return fail("waitpid");
                 }
             }
             break;
         }
-        struct pollfd watched[2] = {{wake[0], POLLIN, 0}, {error_pipe[0], POLLIN, 0}};
+        struct pollfd watched[3];
+        nfds_t count = 0;
+        int out_slot = -1;
+        int err_slot = -1;
+        watched[count].fd = wake[0];
+        watched[count].events = POLLIN;
+        watched[count].revents = 0;
+        ++count;
+        if (capture_mode && !out_cap.eof) {
+            out_slot = (int)count;
+            watched[count].fd = out_cap.pipe_fd;
+            watched[count].events = POLLIN;
+            watched[count].revents = 0;
+            ++count;
+        }
+        if (!(capture_mode ? err_cap.eof : end_of_file)) {
+            err_slot = (int)count;
+            watched[count].fd = capture_mode ? err_cap.pipe_fd : error_pipe[0];
+            watched[count].events = POLLIN;
+            watched[count].revents = 0;
+            ++count;
+        }
         int milliseconds = remaining > 1.0 ? 1000 : (int)(remaining * 1000.0) + 1;
-        int ready = poll(watched, end_of_file ? 1 : 2, milliseconds);
+        int ready = poll(watched, count, milliseconds);
         if (ready < 0 && errno != EINTR) {
+            capture_free(&out_cap);
+            capture_free(&err_cap);
             return fail("poll");
         }
         if (ready > 0 && watched[0].revents) {
             drain_wakeups(wake[0]);
         }
-        if (ready > 0 && !end_of_file && watched[1].revents) {
-            int relayed = relay(error_pipe[0], &broken);
-            if (relayed < 0) {
-                return fail("relay");
+        if (ready > 0 && out_slot >= 0 && watched[out_slot].revents) {
+            if (capture_read(&out_cap) < 0) {
+                capture_free(&out_cap);
+                capture_free(&err_cap);
+                return fail("capture stdout");
             }
-            end_of_file = relayed;
+        }
+        if (ready > 0 && err_slot >= 0 && watched[err_slot].revents) {
+            if (capture_mode) {
+                if (capture_read(&err_cap) < 0) {
+                    capture_free(&out_cap);
+                    capture_free(&err_cap);
+                    return fail("capture stderr");
+                }
+            } else {
+                int relayed = relay(error_pipe[0], &broken);
+                if (relayed < 0) {
+                    return fail("relay");
+                }
+                end_of_file = relayed;
+            }
         }
     }
     double duration = now() - started;
     if (kill_descendants(child) != 0) {
+        capture_free(&out_cap);
+        capture_free(&err_cap);
         fputs("btrc supervisor: a descendant of the program survived SIGKILL\n", stderr);
         return FAILED;
     }
     double give_up = now() + CLEANUP_SECONDS;
-    while (!end_of_file) {
+    while ((capture_mode && !out_cap.eof) || !(capture_mode ? err_cap.eof : end_of_file)) {
         double remaining = give_up - now();
         if (remaining <= 0) {
-            fputs("btrc supervisor: the program's stderr stayed open after its processes were killed\n", stderr);
+            capture_free(&out_cap);
+            capture_free(&err_cap);
+            fputs("btrc supervisor: the program's output stayed open after its processes were killed\n", stderr);
             return FAILED;
         }
-        struct pollfd watched = {error_pipe[0], POLLIN, 0};
-        int ready = poll(&watched, 1, (int)(remaining * 1000.0) + 1);
+        struct pollfd watched[2];
+        nfds_t count = 0;
+        int out_slot = -1;
+        int err_slot = -1;
+        if (capture_mode && !out_cap.eof) {
+            out_slot = (int)count;
+            watched[count].fd = out_cap.pipe_fd;
+            watched[count].events = POLLIN;
+            watched[count].revents = 0;
+            ++count;
+        }
+        if (!(capture_mode ? err_cap.eof : end_of_file)) {
+            err_slot = (int)count;
+            watched[count].fd = capture_mode ? err_cap.pipe_fd : error_pipe[0];
+            watched[count].events = POLLIN;
+            watched[count].revents = 0;
+            ++count;
+        }
+        int ready = poll(watched, count, (int)(remaining * 1000.0) + 1);
         if (ready < 0 && errno != EINTR) {
+            capture_free(&out_cap);
+            capture_free(&err_cap);
             return fail("poll");
         }
-        if (ready > 0) {
-            int relayed = relay(error_pipe[0], &broken);
-            if (relayed < 0) {
-                return fail("relay");
+        if (ready > 0 && out_slot >= 0 && watched[out_slot].revents) {
+            if (capture_read(&out_cap) < 0) {
+                capture_free(&out_cap);
+                capture_free(&err_cap);
+                return fail("capture stdout");
             }
-            end_of_file = relayed;
+        }
+        if (ready > 0 && err_slot >= 0 && watched[err_slot].revents) {
+            if (capture_mode) {
+                if (capture_read(&err_cap) < 0) {
+                    capture_free(&out_cap);
+                    capture_free(&err_cap);
+                    return fail("capture stderr");
+                }
+            } else {
+                int relayed = relay(error_pipe[0], &broken);
+                if (relayed < 0) {
+                    return fail("relay");
+                }
+                end_of_file = relayed;
+            }
+        }
+    }
+    if (capture_mode) {
+        capture_close_file(&out_cap);
+        capture_close_file(&err_cap);
+        if (out_cap.write_failed || err_cap.write_failed) {
+            capture_free(&out_cap);
+            capture_free(&err_cap);
+            fputs("btrc supervisor: failed to write staged output\n", stderr);
+            return FAILED;
         }
     }
     if (broken) {
         return FAILED;
     }
-    char line[160];
+    char line[256];
     long long microseconds = (long long)(duration * 1e6);
+    if (capture_mode && (out_cap.overflowed || err_cap.overflowed)) {
+        int stream_id = out_cap.overflowed ? 1 : 2;
+        capture_free(&out_cap);
+        capture_free(&err_cap);
+        snprintf(line, sizeof line, "%s output-limit %d %lld\n", STATUS_PREFIX, stream_id, microseconds);
+        return write_all(STDERR_FILENO, line, strlen(line)) == 0 ? 0 : FAILED;
+    }
+    if (capture_mode) {
+        if (!out_cap.spilled && out_cap.buf_len > 0 &&
+            write_all(STDOUT_FILENO, (const char *)out_cap.buf, out_cap.buf_len) != 0) {
+            capture_free(&out_cap);
+            capture_free(&err_cap);
+            return FAILED;
+        }
+        if (!err_cap.spilled && err_cap.buf_len > 0 &&
+            write_all(STDERR_FILENO, (const char *)err_cap.buf, err_cap.buf_len) != 0) {
+            capture_free(&out_cap);
+            capture_free(&err_cap);
+            return FAILED;
+        }
+    }
+    int written = 0;
     if (launch_error != 0) {
-        snprintf(line, sizeof line, "%s launch-error %d 0\n", STATUS_PREFIX, launch_error);
+        written = snprintf(line, sizeof line, "%s launch-error %d 0", STATUS_PREFIX, launch_error);
     } else if (timed_out) {
-        snprintf(line, sizeof line, "%s timeout 0 %lld\n", STATUS_PREFIX, microseconds);
+        written = snprintf(line, sizeof line, "%s timeout 0 %lld", STATUS_PREFIX, microseconds);
     } else if (WIFEXITED(status)) {
-        snprintf(line, sizeof line, "%s exit %d %lld\n", STATUS_PREFIX, WEXITSTATUS(status), microseconds);
+        written = snprintf(line, sizeof line, "%s exit %d %lld", STATUS_PREFIX, WEXITSTATUS(status), microseconds);
     } else if (WIFSIGNALED(status)) {
-        snprintf(line, sizeof line, "%s signal %d %lld\n", STATUS_PREFIX, WTERMSIG(status), microseconds);
+        written = snprintf(line, sizeof line, "%s signal %d %lld", STATUS_PREFIX, WTERMSIG(status), microseconds);
     } else {
+        capture_free(&out_cap);
+        capture_free(&err_cap);
         fputs("btrc supervisor: the program neither exited nor was signalled\n", stderr);
         return FAILED;
     }
-    return write_all(STDERR_FILENO, line, strlen(line)) == 0 ? 0 : FAILED;
+    if (written < 0 || (size_t)written >= sizeof line) {
+        capture_free(&out_cap);
+        capture_free(&err_cap);
+        return FAILED;
+    }
+    size_t pos = (size_t)written;
+    if (capture_mode && out_cap.spilled) {
+        int extra = snprintf(line + pos, sizeof line - pos, " staged-stdout=%zu", out_cap.total_bytes);
+        if (extra < 0 || (size_t)extra >= sizeof line - pos) {
+            capture_free(&out_cap);
+            capture_free(&err_cap);
+            return FAILED;
+        }
+        pos += (size_t)extra;
+    }
+    if (capture_mode && err_cap.spilled) {
+        int extra = snprintf(line + pos, sizeof line - pos, " staged-stderr=%zu", err_cap.total_bytes);
+        if (extra < 0 || (size_t)extra >= sizeof line - pos) {
+            capture_free(&out_cap);
+            capture_free(&err_cap);
+            return FAILED;
+        }
+        pos += (size_t)extra;
+    }
+    if (pos + 2 > sizeof line) {
+        capture_free(&out_cap);
+        capture_free(&err_cap);
+        return FAILED;
+    }
+    line[pos++] = '\n';
+    line[pos] = '\0';
+    capture_free(&out_cap);
+    capture_free(&err_cap);
+    return write_all(STDERR_FILENO, line, pos) == 0 ? 0 : FAILED;
 }

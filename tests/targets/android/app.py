@@ -18,28 +18,26 @@ import subprocess
 import time
 from pathlib import Path
 
-from tests.targets.android.executor import ExecutionResult
+from tests.targets.android.executor import CHUNK_BYTES, OUTPUT_LIMIT_BYTES, AdbTransport, ExecutionResult
 
 
 class NativeActivityExecutor:
-    def __init__(self, sdk, serial, *, transport=None, record_audio=False):
+    def __init__(self, sdk, serial, *, transport=None, record_audio=False, alive=None):
         self.adb_path = Path(sdk) / "platform-tools/adb"
         if not re.fullmatch(r"emulator-[0-9]+", serial):
             raise ValueError("select one emulator serial explicitly")
         self.serial = serial
         self.transport = transport or subprocess.run
+        self.adb_transport = AdbTransport(self.adb_path, serial, runner=self.transport, alive=alive)
         self.bundle = None
         self.programs = {}
         self.record_audio = record_audio
 
-    def adb(self, *arguments, timeout=30, check=True, input=b""):
-        completed = self.transport(
-            [str(self.adb_path), "-s", self.serial, *arguments],
-            input=input,
-            capture_output=True,
-            timeout=timeout,
-            check=False,
-        )
+    def adb(self, *arguments, timeout=30, check=True, input=b"", recover=True, reason=""):
+        if recover:
+            completed = self.adb_transport.call_with_recovery(*arguments, timeout=timeout, input=input, reason=reason)
+        else:
+            completed = self.adb_transport.call(*arguments, timeout=timeout, input=input)
         if check and completed.returncode:
             raise RuntimeError(
                 f"adb {' '.join(arguments[:3])} failed ({completed.returncode}): {completed.stderr.decode(errors='replace')}"
@@ -51,27 +49,88 @@ class NativeActivityExecutor:
         # Unlike exec-in/out, shell joins its arguments without escaping them.
         return self.adb("shell", "-T", shlex.join(arguments), **options)
 
-    def app_file(self, package, name, *, optional=False, timeout=30):
+    def app_file(self, package, name, *, optional=False, timeout=30, chunked=False):
         # A dedicated missing-file status distinguishes pending from a failed cat
         # or run-as. Raw exec-out cannot make that distinction (it returns 0).
         path = shlex.quote(f"files/{name}")
+        if not chunked:
+            completed = self.remote(
+                "run-as",
+                package,
+                "sh",
+                "-c",
+                f"if [ ! -e {path} ]; then exit 42; fi; cat {path}",
+                timeout=timeout,
+                check=False,
+                reason=f"read app file {name}",
+            )
+            if optional and completed.returncode == 42:
+                return None
+            if completed.returncode:
+                raise RuntimeError(
+                    f"adb app file transport failed for {name} ({completed.returncode}): "
+                    f"{completed.stderr.decode(errors='replace')}"
+                )
+            return completed.stdout
+        # Large files (> CHUNK_BYTES) are read back in bounded chunks so a single
+        # adb shell_v2 pipe never bursts hundreds of KiB at once on API 36.
+        probe_script = (
+            f"if [ ! -e {path} ]; then exit 42; fi; "
+            f"if [ ! -f {path} ]; then exit 43; fi; "
+            f'size=$(wc -c < {path}) || exit 44; set -- $size; [ -n "$1" ] || exit 44; '
+            f'if [ "$1" -le {CHUNK_BYTES} ]; then cat {path}; else printf "%s\\n" "$1" >&2; exit 45; fi'
+        )
         completed = self.remote(
             "run-as",
             package,
             "sh",
             "-c",
-            f"if [ ! -e {path} ]; then exit 42; fi; cat {path}",
+            probe_script,
             timeout=timeout,
             check=False,
+            reason=f"read app file {name}",
         )
         if optional and completed.returncode == 42:
             return None
-        if completed.returncode:
+        if completed.returncode == 0:
+            return completed.stdout
+        if completed.returncode != 45:
             raise RuntimeError(
                 f"adb app file transport failed for {name} ({completed.returncode}): "
                 f"{completed.stderr.decode(errors='replace')}"
             )
-        return completed.stdout
+        size_text = completed.stderr.decode(errors="replace").strip()
+        if not re.fullmatch(r"[0-9]{1,10}", size_text):
+            raise RuntimeError(f"adb app file transport reported invalid size for {name}: {size_text!r}")
+        total_bytes = int(size_text)
+        if total_bytes > OUTPUT_LIMIT_BYTES:
+            raise RuntimeError(f"the program's {name} exceeded {OUTPUT_LIMIT_BYTES} bytes")
+        chunks = bytearray()
+        total_chunks = math.ceil(total_bytes / CHUNK_BYTES)
+        for index in range(total_chunks):
+            expected_chunk = min(CHUNK_BYTES, total_bytes - len(chunks))
+            part = self.remote(
+                "run-as",
+                package,
+                "sh",
+                "-c",
+                f"dd if={path} bs={CHUNK_BYTES} skip={index} count=1",
+                timeout=timeout,
+                check=False,
+                reason=f"read app file {name} chunk {index + 1}/{total_chunks}",
+            )
+            if part.returncode != 0:
+                raise RuntimeError(
+                    f"adb app file transport failed for {name} chunk {index + 1}/{total_chunks} ({part.returncode}): "
+                    f"{part.stderr.decode(errors='replace')}"
+                )
+            if len(part.stdout) != expected_chunk:
+                raise RuntimeError(
+                    f"adb app file {name} chunk {index + 1}/{total_chunks} returned "
+                    f"{len(part.stdout)} bytes, expected {expected_chunk}"
+                )
+            chunks.extend(part.stdout)
+        return bytes(chunks)
 
     @staticmethod
     def status_number(payload, name, maximum):
@@ -127,9 +186,13 @@ class NativeActivityExecutor:
         program = self.programs[request.program_id]
         for key in ("install_s", "launch_s", "launch_command_s"):
             self.provenance.pop(key, None)
+        self.adb_transport.drain_resets()
         started = time.monotonic()
         result = self.app(request, program)
-        return ExecutionResult(*result, time.monotonic() - started, {**self.provenance, "mode": "app"})
+        resets = self.adb_transport.drain_resets()
+        return ExecutionResult(
+            *result, time.monotonic() - started, {**self.provenance, "mode": "app", "transport_resets": resets}
+        )
 
     @staticmethod
     def configuration(request):
@@ -203,8 +266,8 @@ class NativeActivityExecutor:
             timed_out = status is None
             if timed_out:
                 self.stop_app(package)
-            stdout = self.app_file(package, "stdout", optional=timed_out) or b""
-            stderr = self.app_file(package, "stderr", optional=timed_out) or b""
+            stdout = self.app_file(package, "stdout", optional=timed_out, chunked=True) or b""
+            stderr = self.app_file(package, "stderr", optional=timed_out, chunked=True) or b""
             signal = self.app_file(package, "signal", optional=timed_out)
             signum = self.status_number(signal, "signal", 64) if signal is not None else 0
             return (None if timed_out or signum else status, signum or None, stdout, stderr, timed_out)
@@ -213,12 +276,23 @@ class NativeActivityExecutor:
             raise
         finally:
             errors = []
-            for cleanup in (self.stop_app, self.uninstall_app):
-                try:
-                    cleanup(package)
-                except Exception as error:
-                    errors.append(error)
+            emulator_alive = self.adb_transport.alive is None or bool(self.adb_transport.alive())
+            if emulator_alive:
+                for cleanup in (self.stop_app, self.uninstall_app):
+                    try:
+                        cleanup(package)
+                    except Exception as error:
+                        errors.append(error)
+            elif primary_error is not None:
+                primary_error.add_note("Android app cleanup skipped: emulator process is no longer running")
+            else:
+                errors.append(RuntimeError(f"emulator {self.serial} exited before Android app cleanup"))
             if primary_error is not None:
+                resets = self.adb_transport.drain_resets()
+                if resets:
+                    primary_error.add_note(
+                        f"Android adb transport recovered {len(resets)} time(s) before failure: {resets}"
+                    )
                 for error in errors:
                     primary_error.add_note(f"Android cleanup also failed: {error!r}")
             elif errors:

@@ -24,12 +24,17 @@ overrides and arguments, enforces the deadline, and kills every descendant
 before it reports.
 
 Outcome. Only the supervisor's ``waitpid`` decides: its status line is the
-last line of adb's stderr, after every byte the program wrote there, and the
-adb command must exit 0. The program can write neither that line nor adb's
-streams' ends (see ``supervisor.c``); a missing line, or a supervisor killed
-from outside, is an infrastructure error, never an outcome. The request's
-stdin is staged in a control directory beside, never inside, the run's cwd,
-and nothing the program can write is read back.
+last line of adb's stderr, after any inline bytes the program wrote there, and
+the adb command must exit 0. Streams up to 32 KiB stay inline; larger streams
+spill to staging files under ``control/`` and are read back in 32 KiB chunks so
+a single ``adb shell -T`` burst cannot trip API 36 ``adbd``'s transport write
+failure. The program can write neither that status line nor adb's streams' ends
+(see ``supervisor.c``); a missing line, or a supervisor killed from outside, is
+an infrastructure error, never an outcome. Transient adb transport resets while
+the emulator process remains alive wait for ``adb wait-for-device`` and
+``get-state == device`` and record every recovery event in provenance. The
+request's stdin is staged in a control directory beside, never inside, the
+run's cwd, and nothing the program can write decides its outcome.
 """
 
 from __future__ import annotations
@@ -63,16 +68,41 @@ SHA256 = re.compile(r"[0-9a-f]{64}")
 ROWS = {"android-x86_64": "x86_64", "android-aarch64": "arm64-v8a"}
 SUPERVISOR_SOURCE = Path(__file__).resolve().with_name("supervisor.c")
 STATUS_PREFIX = b"BTRC-ANDROID-SUPERVISOR/1 "
-STATUS_LINE = re.compile(rb"BTRC-ANDROID-SUPERVISOR/1 (exit|signal|timeout|launch-error) ([0-9]{1,10}) ([0-9]{1,20})\n")
+STATUS_LINE = re.compile(
+    rb"BTRC-ANDROID-SUPERVISOR/1 (exit|signal|timeout|launch-error|output-limit) "
+    rb"([0-9]{1,10}) ([0-9]{1,20})"
+    rb"(?: staged-stdout=([0-9]{1,10}))?"
+    rb"(?: staged-stderr=([0-9]{1,10}))?\n"
+)
 # The supervisor's limit on -e pairs.
 ENVIRONMENT_LIMIT = 256
 # Retained per stream; more is an infrastructure error, never a truncated result.
 OUTPUT_LIMIT_BYTES = 16 * 1024 * 1024
+# Streams past this size spill to a control file and are read back in chunks of
+# this size so a single adb shell_v2 pipe never bursts hundreds of KiB at once.
+CHUNK_BYTES = 32 * 1024
 # Every adb call is bounded: an ordinary command, a bulk push, and the margin a
 # launch gets beyond the program's own deadline for transport and cleanup.
 ADB_TIMEOUT = 120
 PUSH_TIMEOUT = 1800
 LAUNCH_MARGIN = 30
+# Bounded recovery when adbd drops its emulator pipe and reconnects (~0.5s on API 36).
+RECOVERY_TIMEOUT = 20.0
+RECOVERY_SLICE = 2.0
+RECOVERY_POLL = 0.2
+TRANSPORT_RETRIES = 2
+ADB_TRANSPORT_ERROR = re.compile(
+    rb"(?i)(?:"
+    rb"(?:adb|error):\s*(?:device\s+(?:'.*?'\s+)?(?:offline|not found)|closed|protocol fault)"
+    rb"|protocol fault\b"
+    rb"|cannot connect to daemon"
+    rb"|adb server didn't ack"
+    rb"|connection reset by peer"
+    rb"|broken pipe"
+    rb"|failed to read copy response"
+    rb"|device offline"
+    rb")"
+)
 # The NDK's prebuilt toolchain directory for each build host (as src/runtime/link_plan/native_plan.py).
 NDK_HOSTS = {"darwin": "darwin-x86_64", "linux": "linux-x86_64", "win32": "windows-x86_64"}
 # A launch command's own exits, before the supervisor replaces its shell.
@@ -151,15 +181,139 @@ class BoundedOutput:
 class AdbTransport:
     """``adb -s SERIAL``: one command per call, each bounded in time and output."""
 
-    def __init__(self, adb, serial):
+    def __init__(
+        self,
+        adb,
+        serial,
+        *,
+        runner=subprocess.run,
+        alive=None,
+        recovery_timeout=RECOVERY_TIMEOUT,
+        recovery_poll=RECOVERY_POLL,
+    ):
         self.adb = Path(adb)
         self.serial = serial
+        self.runner = runner
+        self.alive = alive
+        self.recovery_timeout = recovery_timeout
+        self.recovery_poll = recovery_poll
+        self.resets: list[dict] = []
 
     def command(self, *arguments):
         return [str(self.adb), "-s", self.serial, *arguments]
 
     def call(self, *arguments, timeout=ADB_TIMEOUT, input=b""):
-        return subprocess.run(self.command(*arguments), input=input, capture_output=True, timeout=timeout, check=False)
+        return self.runner(self.command(*arguments), input=input, capture_output=True, timeout=timeout, check=False)
+
+    @staticmethod
+    def is_transport_error(returncode, stderr, stdout=b""):
+        """Whether an adb command failed because the adb transport dropped, not the remote program."""
+
+        if returncode == 0:
+            return False
+        if returncode == 255:
+            return True
+        combined = stderr or b""
+        if stdout and b"error: closed" in stdout:
+            combined = combined + b"\n" + stdout
+        return ADB_TRANSPORT_ERROR.search(combined) is not None
+
+    def ensure_alive(self, reason=""):
+        """Fail fast when an owned emulator process has exited instead of waiting for adb."""
+
+        if self.alive is not None and not self.alive():
+            suffix = f" ({reason})" if reason else ""
+            raise RuntimeError(f"emulator {self.serial} is no longer running{suffix}")
+
+    def drain_resets(self):
+        """Return and clear the transport-recovery events observed since the last drain."""
+
+        events = list(self.resets)
+        self.resets.clear()
+        return events
+
+    def wait_for_device(self, *, timeout=None, reason=""):
+        """Wait for adb to reconnect to a live emulator, recording transparent recovery telemetry."""
+
+        self.ensure_alive(reason)
+        budget = self.recovery_timeout if timeout is None else timeout
+        started = time.monotonic()
+        deadline = started + budget
+        attempts = 0
+        immediate_errors = 0
+        last_detail = ""
+        while True:
+            self.ensure_alive(reason)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 and attempts > 0:
+                break
+            attempts += 1
+            slice_timeout = min(RECOVERY_SLICE, max(0.1, remaining))
+            try:
+                waited = self.call("wait-for-device", timeout=slice_timeout)
+            except subprocess.TimeoutExpired:
+                last_detail = "wait-for-device timed out"
+                continue
+            if waited.returncode == 0:
+                state_timeout = min(5.0, max(0.5, deadline - time.monotonic()))
+                try:
+                    state = self.call("get-state", timeout=state_timeout)
+                except subprocess.TimeoutExpired:
+                    last_detail = "get-state timed out"
+                    continue
+                if state.returncode == 0 and state.stdout.strip() == b"device":
+                    event = {
+                        "serial": self.serial,
+                        "reason": reason,
+                        "recovery_s": round(max(0.0, time.monotonic() - started), 4),
+                        "attempts": attempts,
+                    }
+                    self.resets.append(event)
+                    print(
+                        f"[android-adb] recovered {self.serial} after transport reset "
+                        f"({reason or 'adb error'}) in {event['recovery_s']:.3f}s "
+                        f"(attempts={attempts})",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    return event
+                last_detail = (
+                    f"get-state exited {state.returncode}: "
+                    f"{(state.stderr or state.stdout).decode(errors='replace').strip()}"
+                )
+            else:
+                last_detail = (
+                    f"wait-for-device exited {waited.returncode}: "
+                    f"{(waited.stderr or waited.stdout).decode(errors='replace').strip()}"
+                )
+                immediate_errors += 1
+                if immediate_errors >= 3:
+                    break
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(self.recovery_poll, remaining))
+        self.ensure_alive(reason)
+        raise RuntimeError(
+            f"adb transport for {self.serial} did not recover within {budget:g}s "
+            f"({reason or 'adb error'}): {last_detail or 'device stayed offline'}"
+        )
+
+    def call_with_recovery(self, *arguments, timeout=ADB_TIMEOUT, input=b"", retries=TRANSPORT_RETRIES, reason=""):
+        """Run one idempotent adb command, recovering from transient transport disconnects."""
+
+        label = reason or " ".join(str(part) for part in arguments[:3])
+        completed = None
+        for attempt in range(retries + 1):
+            completed = self.call(*arguments, timeout=timeout, input=input)
+            if not self.is_transport_error(completed.returncode, completed.stderr, completed.stdout):
+                return completed
+            if attempt == retries:
+                return completed
+            detail = (completed.stderr or b"").decode(errors="replace").strip()[-200:]
+            why = f"{label} (adb exited {completed.returncode}{': ' + detail if detail else ''})"
+            self.wait_for_device(reason=why)
+        return completed
 
     def stream(self, *arguments, timeout, limit=OUTPUT_LIMIT_BYTES):
         """Run one command, returning (status, stdout, stderr); TimeoutExpired after killing adb."""
@@ -198,6 +352,8 @@ class AndroidEmulatorExecutor:
         transport=None,
         device_root="/data/local/tmp",
         supervisor=None,
+        alive=None,
+        spill_bytes=CHUNK_BYTES,
     ):
         if not re.fullmatch(r"emulator-[0-9]+", serial):
             raise ValueError("select one emulator serial explicitly")
@@ -205,11 +361,18 @@ class AndroidEmulatorExecutor:
         if transport is None and not sdk:
             raise ValueError("name the Android SDK: sdk=, ANDROID_SDK_ROOT or ANDROID_HOME")
         self.serial = serial
-        self.transport = transport or AdbTransport(Path(sdk) / "platform-tools" / "adb", serial)
         self.ndk = ndk
         # An AvdManager this executor boots on its first prepare and stops on close.
         self.avd = avd
         self.booted = None
+        self._external_alive = alive
+        self.spill_bytes = spill_bytes
+        if transport is None:
+            self.transport = AdbTransport(Path(sdk) / "platform-tools" / "adb", serial, alive=self._is_emulator_alive)
+        else:
+            self.transport = transport
+            if self.transport.alive is None and (alive is not None or avd is not None):
+                self.transport.alive = self._is_emulator_alive
         self.device_root = device_root.rstrip("/")
         # A supervisor already built for the row (the unit tests' host build); else the NDK builds one.
         self.prebuilt_supervisor = supervisor
@@ -218,6 +381,13 @@ class AndroidEmulatorExecutor:
         self.provenance = {}
         self.runs = 0
         self.failed = False
+
+    def _is_emulator_alive(self):
+        if self._external_alive is not None:
+            return bool(self._external_alive())
+        if self.avd is not None and self.booted is not None:
+            return self.avd.is_alive()
+        return True
 
     @classmethod
     def from_options(cls, options):
@@ -237,10 +407,12 @@ class AndroidEmulatorExecutor:
 
     # Device commands ---------------------------------------------------------
 
-    def device(self, command, *, timeout=ADB_TIMEOUT, check=True, input=b""):
+    def device(self, command, *, timeout=ADB_TIMEOUT, check=True, input=b"", reason=""):
         """One ``adb shell -T`` command (shell protocol v2: its exit status is the command's)."""
 
-        completed = self.transport.call("shell", "-T", command, timeout=timeout, input=input)
+        completed = self.transport.call_with_recovery(
+            "shell", "-T", command, timeout=timeout, input=input, reason=reason or command[:80]
+        )
         if check and completed.returncode != 0:
             raise RuntimeError(
                 f"adb shell failed ({completed.returncode}) running {command[:200]!r}: "
@@ -249,8 +421,22 @@ class AndroidEmulatorExecutor:
         return completed
 
     def push(self, local, remote, *, timeout=ADB_TIMEOUT):
-        completed = self.transport.call("push", str(local), remote, timeout=timeout)
-        if completed.returncode != 0:
+        local_path = Path(local)
+        for attempt in range(TRANSPORT_RETRIES + 1):
+            completed = self.transport.call("push", str(local), remote, timeout=timeout)
+            if completed.returncode == 0:
+                return
+            if attempt < TRANSPORT_RETRIES and self.transport.is_transport_error(
+                completed.returncode, completed.stderr, completed.stdout
+            ):
+                detail = completed.stderr.decode(errors="replace").strip()[-200:]
+                self.transport.wait_for_device(
+                    reason=f"adb push {remote} (adb exited {completed.returncode}{': ' + detail if detail else ''})"
+                )
+                if local_path.is_dir():
+                    # Remove any partially created directory so a retry does not nest it.
+                    self.remove(remote)
+                continue
             raise RuntimeError(
                 f"adb push to {remote} failed ({completed.returncode}): {completed.stderr.decode(errors='replace')}"
             )
@@ -349,7 +535,7 @@ class AndroidEmulatorExecutor:
                 f"{label} needs a {ROWS[label]} device, but {self.serial}'s primary ABI is {facts['abi'] or 'unknown'}; "
                 "a run there would be translated, and emulated runs are not evidence"
             )
-        features = self.transport.call("features", timeout=ADB_TIMEOUT)
+        features = self.transport.call_with_recovery("features", timeout=ADB_TIMEOUT, reason="adb features")
         listed = re.split(r"[\s,]+", features.stdout.decode(errors="replace"))
         if features.returncode != 0 or "shell_v2" not in listed:
             raise ValueError(f"{self.serial} lacks adb shell protocol v2, which carries the remote exit status")
@@ -418,7 +604,7 @@ class AndroidEmulatorExecutor:
                 if self.digest(programs / program_id) != expected:
                     raise ValueError(f"{program_id}: the staged copy does not match the bundle's SHA-256")
             quoted = shlex.quote(base)
-            self.device(f"mkdir -m 700 {quoted} && mkdir -m 700 {quoted}/bin {quoted}/control {quoted}/runs")
+            self.device(f"mkdir -p -m 700 {quoted} && mkdir -p -m 700 {quoted}/bin {quoted}/control {quoted}/runs")
             self.push(supervisor, f"{base}/bin/supervisor")
             if built:
                 # A directory pushed to a path that does not exist yet lands as that path.
@@ -496,12 +682,23 @@ class AndroidEmulatorExecutor:
         ):
             raise ValueError("env must map at most 256 names matching [A-Za-z_][A-Za-z0-9_]* to NUL-free values")
 
-    def launch(self, request, cwd, stdin):
+    def launch(self, request, cwd, stdin, staged_stdout=None, staged_stderr=None):
         """The device command for one run: fresh cwd, digest re-checks, then the supervisor."""
 
         supervisor = f"{self.base}/bin/supervisor"
         program = f"{self.base}/programs/{request.program_id}"
         arguments = [supervisor, "-t", repr(float(request.timeout_s)), "-i", stdin]
+        if staged_stdout is not None and staged_stderr is not None:
+            arguments += [
+                "-o",
+                staged_stdout,
+                "-r",
+                staged_stderr,
+                "-s",
+                str(self.spill_bytes),
+                "-m",
+                str(OUTPUT_LIMIT_BYTES),
+            ]
         for name, value in sorted(request.env.items()):
             arguments += ["-e", f"{name}={value}"]
         arguments += ["--", program, *request.argv]
@@ -516,9 +713,22 @@ class AndroidEmulatorExecutor:
             f"exec {shlex.join(arguments)}"
         )
 
+    @classmethod
+    def is_recoverable_launch_drop(cls, status, stdout, stderr):
+        """Whether a launch lost the adb transport before the supervisor could deliver an outcome."""
+
+        start = stderr.rfind(STATUS_PREFIX)
+        if start >= 0 and STATUS_LINE.fullmatch(stderr[start:]) is not None:
+            return False
+        if status in PREFLIGHT:
+            return False
+        if status == 125 and b"btrc supervisor:" in stderr:
+            return False
+        return AdbTransport.is_transport_error(status, stderr, stdout)
+
     @staticmethod
-    def outcome(status, stdout, stderr):
-        """(exit_status, signal, stdout, stderr, timed_out, duration_s) from one launch, or raise."""
+    def parse_outcome(status, stdout, stderr):
+        """Parse one launch into ((exit_status, signal, stdout, stderr, timed_out, duration_s), staged_sizes)."""
 
         start = stderr.rfind(STATUS_PREFIX)
         found = STATUS_LINE.fullmatch(stderr[start:]) if start >= 0 else None
@@ -530,56 +740,138 @@ class AndroidEmulatorExecutor:
         kind, value, microseconds = found[1].decode(), int(found[2]), int(found[3])
         if kind == "launch-error":
             raise RuntimeError(f"the supervisor could not start the program: {os.strerror(value)} (errno {value})")
+        if kind == "output-limit":
+            stream = {1: "stdout", 2: "stderr"}.get(value, f"stream {value}")
+            raise RuntimeError(f"the program's {stream} exceeded {OUTPUT_LIMIT_BYTES} bytes")
         if (kind == "exit" and value > 255) or (kind == "signal" and not 1 <= value <= 64):
             raise RuntimeError(f"the supervisor reported an impossible {kind} {value}")
+        staged = {}
+        if found[4] is not None:
+            if stdout:
+                raise RuntimeError("the supervisor reported staged stdout alongside inline stdout bytes")
+            staged["stdout"] = int(found[4])
+        if found[5] is not None:
+            if stderr[:start]:
+                raise RuntimeError("the supervisor reported staged stderr alongside inline stderr bytes")
+            staged["stderr"] = int(found[5])
         return (
-            value if kind == "exit" else None,
-            value if kind == "signal" else None,
-            stdout,
-            stderr[:start],
-            kind == "timeout",
-            microseconds / 1e6,
+            (
+                value if kind == "exit" else None,
+                value if kind == "signal" else None,
+                stdout,
+                stderr[:start],
+                kind == "timeout",
+                microseconds / 1e6,
+            ),
+            staged,
         )
+
+    @classmethod
+    def outcome(cls, status, stdout, stderr):
+        """(exit_status, signal, stdout, stderr, timed_out, duration_s) from one launch, or raise."""
+
+        parsed, staged = cls.parse_outcome(status, stdout, stderr)
+        if staged:
+            raise RuntimeError(f"outcome has staged output that must be read from device: {sorted(staged)}")
+        return parsed
+
+    def read_staged(self, remote_path, expected_bytes, stream_name):
+        """Read a supervisor-staged output file in bounded chunks so adb never bursts a large pipe."""
+
+        if expected_bytes > OUTPUT_LIMIT_BYTES:
+            raise RuntimeError(f"the program's {stream_name} exceeded {OUTPUT_LIMIT_BYTES} bytes")
+        if expected_bytes == 0:
+            return b""
+        chunks = bytearray()
+        total_chunks = math.ceil(expected_bytes / CHUNK_BYTES)
+        quoted = shlex.quote(remote_path)
+        for index in range(total_chunks):
+            expected_chunk = min(CHUNK_BYTES, expected_bytes - len(chunks))
+            completed = self.device(
+                f"dd if={quoted} bs={CHUNK_BYTES} skip={index} count=1",
+                reason=f"read staged {stream_name} chunk {index + 1}/{total_chunks}",
+            )
+            if len(completed.stdout) != expected_chunk:
+                raise RuntimeError(
+                    f"staged {stream_name} chunk {index + 1}/{total_chunks} returned "
+                    f"{len(completed.stdout)} bytes, expected {expected_chunk}"
+                )
+            chunks.extend(completed.stdout)
+        return bytes(chunks)
 
     def run(self, request):
         if self.base is None:
             raise RuntimeError("prepare a bundle before running")
         self.check_request(request)
-        self.runs += 1
-        cwd = f"{self.base}/runs/{self.runs}"
-        stdin = "/dev/null"
-        staged = []
+        self.transport.drain_resets()
         warnings = []
-        try:
-            if request.stdin:
-                stdin = f"{self.base}/control/{self.runs}.stdin"
-                with tempfile.TemporaryDirectory(prefix="btrc-android-stdin-") as directory:
-                    local = Path(directory) / "stdin"
-                    local.write_bytes(request.stdin)
-                    self.push(local, stdin)
-                staged.append(stdin)
+        for attempt in range(TRANSPORT_RETRIES + 1):
+            self.runs += 1
+            cwd = f"{self.base}/runs/{self.runs}"
+            staged_stdout = f"{self.base}/control/{self.runs}.stdout"
+            staged_stderr = f"{self.base}/control/{self.runs}.stderr"
+            stdin = "/dev/null"
+            staged = [staged_stdout, staged_stderr]
             try:
-                status, stdout, stderr = self.transport.stream(
-                    "shell", "-T", self.launch(request, cwd, stdin), timeout=request.timeout_s + LAUNCH_MARGIN
-                )
-            except subprocess.TimeoutExpired as error:
-                raise RuntimeError(
-                    f"adb shell outlived the supervisor's {request.timeout_s:g}s deadline by {LAUNCH_MARGIN}s"
-                ) from error
-            result = self.outcome(status, stdout, stderr)
-        except BaseException as error:
-            self.failed = True
-            for action, what in ((self.sweep, "process sweep"), (lambda: self.remove(cwd, *staged), "cleanup")):
+                if request.stdin:
+                    stdin = f"{self.base}/control/{self.runs}.stdin"
+                    with tempfile.TemporaryDirectory(prefix="btrc-android-stdin-") as directory:
+                        local = Path(directory) / "stdin"
+                        local.write_bytes(request.stdin)
+                        self.push(local, stdin)
+                    staged.append(stdin)
                 try:
-                    action()
-                except Exception as cleanup:
-                    error.add_note(f"Android {what} also failed: {cleanup}")
-            raise
-        try:
-            self.remove(cwd, *staged)
-        except Exception as cleanup:
-            warnings.append(f"removing the run's cwd failed: {cleanup}")
-        return ExecutionResult(*result, {**self.provenance, "cleanup_warnings": warnings})
+                    status, stdout, stderr = self.transport.stream(
+                        "shell",
+                        "-T",
+                        self.launch(request, cwd, stdin, staged_stdout, staged_stderr),
+                        timeout=request.timeout_s + LAUNCH_MARGIN,
+                    )
+                except subprocess.TimeoutExpired as error:
+                    raise RuntimeError(
+                        f"adb shell outlived the supervisor's {request.timeout_s:g}s deadline by {LAUNCH_MARGIN}s"
+                    ) from error
+                if self.is_recoverable_launch_drop(status, stdout, stderr) and attempt < TRANSPORT_RETRIES:
+                    detail = stderr[-200:].decode(errors="replace").strip()
+                    self.transport.wait_for_device(
+                        reason=f"run {request.program_id} (adb exited {status}{': ' + detail if detail else ''})"
+                    )
+                    self.sweep()
+                    self.remove(cwd, *staged)
+                    continue
+                parsed, staged_sizes = self.parse_outcome(status, stdout, stderr)
+                exit_status, signal, out_bytes, err_bytes, timed_out, duration_s = parsed
+                if "stdout" in staged_sizes:
+                    out_bytes = self.read_staged(staged_stdout, staged_sizes["stdout"], "stdout")
+                if "stderr" in staged_sizes:
+                    err_bytes = self.read_staged(staged_stderr, staged_sizes["stderr"], "stderr")
+                result = (exit_status, signal, out_bytes, err_bytes, timed_out, duration_s)
+            except BaseException as error:
+                self.failed = True
+                resets = self.transport.drain_resets()
+                if resets:
+                    error.add_note(f"Android adb transport recovered {len(resets)} time(s) before failure: {resets}")
+                if self._is_emulator_alive():
+                    for action, what in (
+                        (self.sweep, "process sweep"),
+                        (lambda cwd=cwd, staged=staged: self.remove(cwd, *staged), "cleanup"),
+                    ):
+                        try:
+                            action()
+                        except Exception as cleanup:
+                            error.add_note(f"Android {what} also failed: {cleanup}")
+                else:
+                    error.add_note("Android cleanup skipped: emulator process is no longer running")
+                raise
+            try:
+                self.remove(cwd, *staged)
+            except Exception as cleanup:
+                warnings.append(f"removing the run's cwd failed: {cleanup}")
+            resets = self.transport.drain_resets()
+            return ExecutionResult(
+                *result, {**self.provenance, "cleanup_warnings": warnings, "transport_resets": resets}
+            )
+        raise AssertionError("unreachable")
 
     # Release -----------------------------------------------------------------
 

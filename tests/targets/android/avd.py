@@ -115,6 +115,10 @@ class AvdManager:
             self.close()
             raise
 
+    def is_alive(self):
+        """Whether this manager owns an emulator process that is still running."""
+        return self.process is not None and self.process.poll() is None
+
     def close(self):
         if self.process is not None:
             # Only terminate the process this manager launched; never another AVD.
@@ -147,13 +151,19 @@ class AvdManager:
         }
         (self.state / f"{self.name}-process.json").write_text(json.dumps(snapshot, indent=2) + "\n")
         for name, arguments in (
-            ("logcat", ("logcat", "-d", "-b", "all", "-t", "10000")),
             ("properties", ("shell", "getprop")),
             ("services", ("shell", "service", "list")),
+            ("logcat", ("logcat", "-d", "-b", "all", "-t", "10000")),
         ):
             path = self.state / f"{self.name}-{name}.log"
             try:
                 result = self.adb(*arguments, timeout=15)
+                if (result.returncode == 255 or b"device offline" in result.stderr) and self.is_alive():
+                    try:
+                        self.adb("wait-for-device", timeout=5)
+                        result = self.adb(*arguments, timeout=15)
+                    except OSError, subprocess.TimeoutExpired:
+                        pass
                 path.write_bytes(f"exit_status={result.returncode}\n".encode() + result.stdout + result.stderr)
             except (OSError, subprocess.TimeoutExpired) as error:
                 path.write_text(f"diagnostic capture failed: {error}\n")

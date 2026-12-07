@@ -120,9 +120,10 @@ def main(argv=None):
         else None
     )
     host = None
-    executors = {"shell": (AndroidEmulatorExecutor(args.sdk, args.serial, ndk=args.ndk), "probe")}
+    alive = getattr(manager, "is_alive", None)
+    executors = {"shell": (AndroidEmulatorExecutor(args.sdk, args.serial, ndk=args.ndk, alive=alive), "probe")}
     if (args.bundle / "programs.json").is_file():
-        executors["app"] = (NativeActivityExecutor(args.sdk, args.serial), "app")
+        executors["app"] = (NativeActivityExecutor(args.sdk, args.serial, alive=alive), "app")
     checker = HostFixtureCheck(executors)
     failure = None
     stage = "boot"

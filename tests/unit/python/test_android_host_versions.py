@@ -339,6 +339,33 @@ class FakeAdb:
                             self.files.update(
                                 exit_status=f"{self.app_exit_status}\n".encode(), signal=f"{self.signum}\n".encode()
                             )
+            elif (
+                chunk_match := re.fullmatch(r"dd if=files/([a-z_]+) bs=([0-9]+) skip=([0-9]+) count=1", script)
+            ) is not None:
+                name, block_size, skip = chunk_match[1], int(chunk_match[2]), int(chunk_match[3])
+                assert self.launched
+                if name in self.files:
+                    offset = block_size * skip
+                    code, stdout = 0, self.files[name][offset : offset + block_size]
+                else:
+                    code, stderr = 1, b"dd: missing file\n"
+            elif (
+                probe_match := re.fullmatch(
+                    r"if \[ ! -e files/([a-z_]+) \]; then exit 42; fi; "
+                    r"if \[ ! -f files/\1 \]; then exit 43; fi; "
+                    r'size=\$\(wc -c < files/\1\) \|\| exit 44; set -- \$size; \[ -n "\$1" \] \|\| exit 44; '
+                    r'if \[ "\$1" -le ([0-9]+) \]; then cat files/\1; else printf "%s\\n" "\$1" >&2; exit 45; fi',
+                    script,
+                )
+            ) is not None:
+                name, threshold = probe_match[1], int(probe_match[2])
+                assert self.launched
+                if name not in self.files:
+                    code = 42
+                elif len(self.files[name]) <= threshold:
+                    code, stdout = 0, self.files[name]
+                else:
+                    code, stderr = 45, f"{len(self.files[name])}\n".encode()
             else:
                 match = re.fullmatch(r"if \[ ! -e files/([a-z_]+) \]; then exit 42; fi; cat files/\1", script)
                 assert match is not None, f"unknown remote script: {script}"
@@ -356,6 +383,10 @@ class FakeAdb:
                         self.pending_polls -= 1
                         return subprocess.CompletedProcess(command, 42, b"", b"")
                 code, stdout = (0, self.files[name]) if name in self.files else (42, b"")
+        elif arguments == ["wait-for-device"]:
+            code = 0
+        elif arguments == ["get-state"]:
+            stdout = b"device\n"
         elif arguments[0] == "install":
             assert not self.installed
             self.installed = True
@@ -960,3 +991,41 @@ def test_mismatched_fixture_retains_its_actual_result(tmp_path, monkeypatch):
     assert actual["exit_status"] == 3 and actual["timed_out"] is False
     assert actual["stdout"] == {"bytes": 8, "sha256": hashlib.sha256(b"partial\x00").hexdigest()}
     assert actual["stderr"] == {"bytes": 10, "sha256": hashlib.sha256(b"diagnostic").hexdigest()}
+
+
+def test_app_chunked_file_transfer_over_real_shell_boundaries(tmp_path):
+    transport = LocalAdbProtocol(tmp_path)
+    executor = NativeActivityExecutor(tmp_path, "emulator-5554", transport=transport)
+    assert executor.app_file("dev.btrc.testhost.fixture", "stdout", optional=True, chunked=True) is None
+    for size, name in ((0, "stdout"), (32768, "stdout"), (32769, "stdout"), (262144, "stderr")):
+        payload = (bytes(range(256)) * ((size // 256) + 1))[:size]
+        (tmp_path / "files" / name).write_bytes(payload)
+        assert executor.app_file("dev.btrc.testhost.fixture", name, chunked=True) == payload
+    (tmp_path / "files" / "stdout").unlink()
+    (tmp_path / "files" / "stdout").mkdir()
+    with pytest.raises(RuntimeError, match="transport failed for stdout"):
+        executor.app_file("dev.btrc.testhost.fixture", "stdout", optional=True, chunked=True)
+
+
+def test_owned_emulator_diagnostics_wait_and_retry_after_transient_offline(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    manager = AvdManager(tmp_path, tmp_path / "state")
+    manager.process = SimpleNamespace(pid=12345, poll=lambda: None)
+    calls = []
+    offline = [True]
+
+    def adb(*args, **kwargs):
+        calls.append(args)
+        if args == ("wait-for-device",):
+            offline[0] = False
+            return subprocess.CompletedProcess(args, 0, b"", b"")
+        if args == ("shell", "getprop") and offline[0]:
+            return subprocess.CompletedProcess(args, 1, b"", b"adb: device offline\n")
+        return subprocess.CompletedProcess(args, 0, b"recovered\n", b"")
+
+    monkeypatch.setattr(manager, "adb", adb)
+    manager.diagnostics()
+    assert ("wait-for-device",) in calls
+    assert b"recovered\n" in (manager.state / f"{manager.name}-properties.log").read_bytes()
+    assert b"recovered\n" in (manager.state / f"{manager.name}-logcat.log").read_bytes()
