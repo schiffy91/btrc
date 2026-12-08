@@ -177,6 +177,7 @@ class MacOSGridLayout implements IMacOSContainerLayout {
 	public void layout() { self.nativeView().layoutSubtreeIfNeeded(); }
 
 	public void close() {
+		if (self._grid == null && self._host == null) { return; }
 		if (!NSThread.isMainThread()) { throw "Native grids require the main thread"; }
 		self._grid = null;
 		self._host = null;

@@ -225,10 +225,10 @@ class MacOSView implements IMacOSView, IMacOSViewEligibility {
 
 	public void setHidden(bool hidden) { self._state.requireMutation(); var view = self.nativeView(); bool previous = !view.isHidden(); self._state.setVisible(!hidden); try { view.setHidden(hidden); } catch (string error) { self._state.setVisible(previous); throw error; } }
 
-	@RequireMainThread("Native views require the main thread")
 	public CallbackCancellation pollClose() {
 		var view = self._view;
 		if (view == null) { return CALLBACK_CANCELLATION_COMPLETE; }
+		if (!NSThread.isMainThread()) { throw "Native views require the main thread"; }
 		if (!self._closing) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
 		var semantic = self._state.pollClose();
 		if (semantic != CALLBACK_CANCELLATION_COMPLETE) { return semantic; }
@@ -240,9 +240,9 @@ class MacOSView implements IMacOSView, IMacOSViewEligibility {
 	}
 
 	public CallbackCancellation close() {
-		self.requireDetached();
 		var view = self._view;
 		if (view == null) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self.requireDetached();
 		if (!self._closing) {
 			self._closing = true;
 			try { self._state.close(); }

@@ -203,8 +203,8 @@ class MacOSButton implements IButton, IMacOSView {
 	}
 
 	public CallbackCancellation close() {
-		if (!NSThread.isMainThread()) { throw "Native buttons require the main thread"; }
 		var button = self._button; if (button == null) { return CALLBACK_CANCELLATION_COMPLETE; }
+		if (!NSThread.isMainThread()) { throw "Native buttons require the main thread"; }
 		self._view.requireDetached();
 		string failure = "";
 		if (!self._closing) {

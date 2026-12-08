@@ -2584,3 +2584,114 @@ def test_macos_host_uses_clang_for_objective_c_when_cc_is_gnu_gcc(tmp_path):
     assert objc[0] != gcc
     command = toolchain.compile_command(tmp_path / "Probe.m", tmp_path / "Probe.o", language="objective-c")
     assert command[0] == objc[0] and command[1:3] == ["-x", "objective-c"]
+
+
+def test_darwin_asan_environment_sanitizes_apple_clang_and_leaves_others_untouched():
+    from src.runtime.link_plan.native_plan import TargetToolchain
+
+    poisoned = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": "/Users/tester",
+        "DEVELOPER_DIR": "/nix/store/fake-apple-sdk/Developer",
+        "SDKROOT": "/nix/store/fake-apple-sdk/SDKs/MacOSX.sdk",
+        "NIX_LDFLAGS": "-L/nix/store/fake-compiler-rt/lib",
+        "LIBRARY_PATH": "/nix/store/fake-compiler-rt/lib",
+        "BTRC_TEST_KEEP": "preserved",
+    }
+
+    sanitized = TargetToolchain.darwin_asan_environment(
+        ["/usr/bin/clang", "-O1", "-fsanitize=address,undefined", "main.c", "-o", "out"],
+        poisoned,
+        platform="darwin",
+    )
+    assert sanitized is not None
+    assert "DEVELOPER_DIR" not in sanitized
+    assert "SDKROOT" not in sanitized
+    assert "NIX_LDFLAGS" not in sanitized
+    assert "LIBRARY_PATH" not in sanitized
+    assert sanitized["PATH"] == "/usr/bin:/bin"
+    assert sanitized["BTRC_TEST_KEEP"] == "preserved"
+
+    # Non-ASan, non-Darwin, and non-Apple-Clang invocations keep caller environment unchanged.
+    assert (
+        TargetToolchain.darwin_asan_environment(
+            ["/usr/bin/clang", "-O2", "main.c", "-o", "out"],
+            poisoned,
+            platform="darwin",
+        )
+        is None
+    )
+    assert (
+        TargetToolchain.darwin_asan_environment(
+            ["/nix/store/abc-clang/bin/clang", "-fsanitize=address", "main.c"],
+            poisoned,
+            platform="darwin",
+        )
+        is None
+    )
+    assert (
+        TargetToolchain.darwin_asan_environment(
+            ["/usr/bin/clang", "-fsanitize=address", "main.c"],
+            poisoned,
+            platform="linux",
+        )
+        is None
+    )
+
+
+def test_native_plan_builder_sanitizes_env_for_darwin_apple_clang_asan(tmp_path, monkeypatch):
+    if sys.platform != "darwin" or not Path("/usr/bin/clang").is_file():
+        pytest.skip("requires macOS with /usr/bin/clang")
+    monkeypatch.setenv("DEVELOPER_DIR", "/nix/store/00000000000000000000000000000000-fake-dev")
+    monkeypatch.setenv("SDKROOT", "/nix/store/00000000000000000000000000000000-fake-sdk")
+    monkeypatch.setenv("NIX_LDFLAGS", "-L/nix/store/00000000000000000000000000000000-fake-rt/lib")
+    monkeypatch.setenv("LIBRARY_PATH", "/nix/store/00000000000000000000000000000000-fake-rt/lib")
+    monkeypatch.setenv("BTRC_ASAN_ENV_SENTINEL", "ok")
+
+    primary = tmp_path / "main.c"
+    primary.write_text(
+        "#include <stdlib.h>\nint main(void) { int *p = malloc(sizeof(int)); *p = 7; int r = *p - 7; free(p); return r; }\n"
+    )
+    plan = _write_plan(tmp_path / "plan.json", NativeLinkPlan.empty(PackageTarget.parse(HOST_LABEL)).as_dict())
+    output = tmp_path / "asan_prog"
+
+    observed_envs: list[dict[str, str] | None] = []
+
+    def tracking_runner(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        observed_envs.append(kwargs.get("env"))  # type: ignore[arg-type]
+        return subprocess.run(command, **kwargs)
+
+    NativePlanBuilder(runner=tracking_runner).build(
+        plan_path=plan,
+        generated_c=primary,
+        output=output,
+        cc="/usr/bin/clang",
+        cxx="/usr/bin/clang++",
+        compile_flags=["-fsanitize=address"],
+        link_flags=["-fsanitize=address"],
+    )
+    assert observed_envs
+    for env in observed_envs:
+        assert env is not None
+        assert "DEVELOPER_DIR" not in env
+        assert "SDKROOT" not in env
+        assert "NIX_LDFLAGS" not in env
+        assert "LIBRARY_PATH" not in env
+        assert env.get("BTRC_ASAN_ENV_SENTINEL") == "ok"
+
+    clean_env = {
+        k: v for k, v in os.environ.items() if k not in ("DEVELOPER_DIR", "SDKROOT", "NIX_LDFLAGS", "LIBRARY_PATH")
+    }
+    otool = subprocess.run(
+        ["/usr/bin/otool", "-L", str(output)],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+        env=clean_env,
+    )
+    assert "@rpath/libclang_rt.asan_osx_dynamic.dylib" in otool.stdout, otool.stdout
+    assert "/nix/store/" not in otool.stdout, otool.stdout
+
+    ran = subprocess.run([str(output)], capture_output=True, text=True, timeout=30, env=clean_env)
+    assert ran.returncode == 0, ran.stderr

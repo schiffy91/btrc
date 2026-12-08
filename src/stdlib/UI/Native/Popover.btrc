@@ -356,6 +356,37 @@ class Popover {
 		}
 	}
 
+	/// Updates the floating card dimensions and re-clamps its position inside host bounds when visible.
+	///
+	/// @param width card width in logical points; must be finite and positive
+	/// @param height card height in logical points; must be finite and positive
+	/// @throws when `width` or `height` is not finite or not positive
+	/// @example Resize an open popover card
+	/// ```btrc no-run
+	/// import Library.Interop.Callback;
+	/// import Library.UI.Native;
+	/// import Library.UI.Native.Popover;
+	///
+	/// GUI.initialize();
+	/// var scope = CallbackScope();
+	/// var popover = Popover(scope, 240.0, 140.0);
+	/// popover.setHostSize(640.0, 480.0);
+	/// popover.showAt(480.0, 40.0, 60.0, 28.0);
+	/// popover.setSize(320.0, 200.0);
+	/// scope.cancel();
+	/// GUI.close();
+	/// ```
+	public void setSize(double width, double height) {
+		if (!Math.isFinite(width) || width <= 0.0 || !Math.isFinite(height) || height <= 0.0) { throw "Popover dimensions must be finite and positive"; }
+		self._width = width;
+		self._height = height;
+		if (self._visible) {
+			self.placeCard(self._lastAnchorX, self._lastAnchorY, self._lastAnchorW, self._lastAnchorH, self._preferredEdge, self._lastMargin);
+		} else {
+			self.layoutContent();
+		}
+	}
+
 	/// Shows the popover anchored to `(anchorX, anchorY, anchorWidth, anchorHeight)`, flipping and clamping to stay inside the host viewport.
 	///
 	/// @param anchorX anchor left edge in host logical points

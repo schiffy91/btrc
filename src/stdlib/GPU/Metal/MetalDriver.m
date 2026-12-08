@@ -21,6 +21,7 @@
 #import <Metal/Metal.h>
 #import <MetalPerformanceShaders/MetalPerformanceShaders.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import <QuartzCore/CATransaction.h>
 
 #include <TargetConditionals.h>
 #include <pthread.h>
@@ -96,6 +97,10 @@ struct BtrcGpuFence {
 };
 
 struct BtrcGpuSurface {
+	atomic_int references;
+	atomic_int inFlight;    /* committed batches presenting to this surface */
+	atomic_int unpresented; /* drawables handed to CoreAnimation awaiting presentation */
+	atomic_uint_least64_t lastPresentNs;
 	BtrcGpuDevice* device;
 	void* layer;    /* CAMetalLayer */
 	void* drawable; /* id<CAMetalDrawable>, the acquired frame */
@@ -113,6 +118,8 @@ struct BtrcGpuBatch {
 	void* indexBuffer; /* id<MTLBuffer>, borrowed for the pass */
 	MTLIndexType indexType;
 	uint64_t indexOffset;
+	BtrcGpuSurface* presentedSurface; /* retained while batch is uncommitted or executing */
+	void* presentedDrawable;          /* retained id<CAMetalDrawable> until commit/discard */
 };
 
 /* ------------------------------------------------------------------ */
@@ -186,6 +193,18 @@ static void btrcMetalFenceRelease(BtrcGpuFence* fence) {
 	pthread_cond_destroy(&fence->changed);
 	pthread_mutex_destroy(&fence->lock);
 	free(fence);
+}
+
+static void btrcMetalSurfaceDiscard(BtrcGpuSurface* surface);
+
+static void btrcMetalSurfaceRelease(BtrcGpuSurface* surface) {
+	if (atomic_fetch_sub(&surface->references, 1) != 1) { return; }
+	@autoreleasepool {
+		btrcMetalSurfaceDiscard(surface);
+		btrcMetalUnhold(surface->layer);
+		btrcMetalDeviceRelease(surface->device);
+		free(surface);
+	}
 }
 
 /* ------------------------------------------------------------------ */
@@ -920,6 +939,12 @@ static BtrcGpuBatch* btrcMetalBatchBegin(BtrcGpuDevice* device, BtrcGpuError* er
 }
 
 static void btrcMetalBatchFree(BtrcGpuBatch* batch) {
+	btrcMetalUnhold(batch->presentedDrawable);
+	if (batch->presentedSurface != NULL) {
+		atomic_fetch_sub(&batch->presentedSurface->inFlight, 1);
+		btrcMetalSurfaceRelease(batch->presentedSurface);
+		batch->presentedSurface = NULL;
+	}
 	btrcMetalUnhold(batch->commands);
 	btrcMetalDeviceRelease(batch->device);
 	free(batch);
@@ -948,11 +973,32 @@ static BtrcGpuFence* btrcMetalBatchSubmit(BtrcGpuBatch* batch, BtrcGpuError* err
 		pthread_cond_init(&fence->changed, NULL);
 		fence->state = BTRC_GPU_FENCE_PENDING;
 		BtrcGpuDevice* device = batch->device;
+		BtrcGpuSurface* presentedSurface = batch->presentedSurface;
+		batch->presentedSurface = NULL;
+		void* presentedDrawableRaw = batch->presentedDrawable;
+		batch->presentedDrawable = NULL;
 		atomic_fetch_add(&device->references, 1);
 		pthread_mutex_lock(&device->lock);
 		device->pending++;
 		pthread_mutex_unlock(&device->lock);
 		id<MTLCommandBuffer> commands = BTRC_METAL(id<MTLCommandBuffer>, batch->commands);
+		if (presentedSurface != NULL && presentedDrawableRaw != NULL) {
+			if (@available(macOS 10.15.4, iOS 10.3, *)) {
+				CAMetalLayer* layer = BTRC_METAL(CAMetalLayer*, presentedSurface->layer);
+				if (layer != nil && layer.superlayer != nil) {
+					atomic_fetch_add(&presentedSurface->references, 1);
+					atomic_fetch_add(&presentedSurface->unpresented, 1);
+					atomic_store(&presentedSurface->lastPresentNs, btrcMetalNow());
+					id<CAMetalDrawable> drawable = BTRC_METAL(id<CAMetalDrawable>, presentedDrawableRaw);
+					[drawable addPresentedHandler:^(id<MTLDrawable> presented) {
+						(void)presented;
+						atomic_fetch_sub(&presentedSurface->unpresented, 1);
+						btrcMetalSurfaceRelease(presentedSurface);
+					}];
+				}
+			}
+			btrcMetalUnhold(presentedDrawableRaw);
+		}
 		[commands addCompletedHandler:^(id<MTLCommandBuffer> completed) {
 			pthread_mutex_lock(&fence->lock);
 			if (completed.status == MTLCommandBufferStatusCompleted) {
@@ -974,6 +1020,10 @@ static BtrcGpuFence* btrcMetalBatchSubmit(BtrcGpuBatch* batch, BtrcGpuError* err
 			pthread_cond_broadcast(&fence->changed);
 			pthread_mutex_unlock(&fence->lock);
 			btrcMetalFenceRelease(fence);
+			if (presentedSurface != NULL) {
+				atomic_fetch_sub(&presentedSurface->inFlight, 1);
+				btrcMetalSurfaceRelease(presentedSurface);
+			}
 			pthread_mutex_lock(&device->lock);
 			device->pending--;
 			pthread_cond_broadcast(&device->idle);
@@ -1397,6 +1447,10 @@ static BtrcGpuSurface* btrcMetalSurfaceCreate(BtrcGpuDevice* device, const BtrcG
 		}
 		CAMetalLayer* layer = BTRC_METAL(CAMetalLayer*, source->first);
 		layer.device = BTRC_METAL(id<MTLDevice>, device->device);
+		atomic_init(&surface->references, 1);
+		atomic_init(&surface->inFlight, 0);
+		atomic_init(&surface->unpresented, 0);
+		atomic_init(&surface->lastPresentNs, 0);
 		atomic_fetch_add(&device->references, 1);
 		surface->device = device;
 		surface->layer = btrcMetalHold(layer);
@@ -1422,14 +1476,33 @@ static bool btrcMetalSurfaceConfigure(BtrcGpuSurface* surface, const BtrcGpuSurf
 			return false;
 		}
 		CAMetalLayer* layer = BTRC_METAL(CAMetalLayer*, surface->layer);
-		layer.pixelFormat = btrcMetalPixelFormat(format);
-		layer.drawableSize = CGSizeMake(configuration->width, configuration->height);
-		layer.framebufferOnly = !configuration->readable;
-		layer.allowsNextDrawableTimeout = YES;
+		MTLPixelFormat pixelFormat = btrcMetalPixelFormat(format);
+		CGSize nextSize = CGSizeMake(configuration->width, configuration->height);
+		BOOL fbOnly = !configuration->readable;
 #if TARGET_OS_OSX
-		layer.displaySyncEnabled = configuration->presentMode != BTRC_GPU_PRESENT_IMMEDIATE;
+		BOOL displaySync = configuration->presentMode != BTRC_GPU_PRESENT_IMMEDIATE;
 #endif
-		if (configuration->extendedRange && format == BTRC_GPU_FORMAT_RGBA16_FLOAT) {
+		BOOL wantEDR = configuration->extendedRange && format == BTRC_GPU_FORMAT_RGBA16_FLOAT;
+		[CATransaction begin];
+		[CATransaction setDisableActions:YES];
+		if (!surface->configured || layer.pixelFormat != pixelFormat) {
+			layer.pixelFormat = pixelFormat;
+		}
+		if (!surface->configured || layer.drawableSize.width != nextSize.width || layer.drawableSize.height != nextSize.height) {
+			layer.drawableSize = nextSize;
+		}
+		if (!surface->configured || layer.framebufferOnly != fbOnly) {
+			layer.framebufferOnly = fbOnly;
+		}
+		if (!surface->configured || !layer.allowsNextDrawableTimeout) {
+			layer.allowsNextDrawableTimeout = YES;
+		}
+#if TARGET_OS_OSX
+		if (!surface->configured || layer.displaySyncEnabled != displaySync) {
+			layer.displaySyncEnabled = displaySync;
+		}
+#endif
+		if (wantEDR && (!surface->configured || !surface->configuration.extendedRange || surface->configuration.format != format || layer.colorspace == NULL)) {
 			/* The extended-range space the UI layer's own EDR switch selects;
 			 * wantsExtendedDynamicRangeContent stays with the UI layer. */
 			CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceExtendedSRGB);
@@ -1438,6 +1511,7 @@ static bool btrcMetalSurfaceConfigure(BtrcGpuSurface* surface, const BtrcGpuSurf
 				CGColorSpaceRelease(space);
 			}
 		}
+		[CATransaction commit];
 		surface->configuration = *configuration;
 		surface->configuration.format = format;
 		surface->configured = true;
@@ -1458,8 +1532,30 @@ static bool btrcMetalSurfaceAcquire(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame
 			return false;
 		}
 		btrcMetalSurfaceDiscard(surface);
+		CAMetalLayer* layer = BTRC_METAL(CAMetalLayer*, surface->layer);
+		NSUInteger maxDrawables = layer.maximumDrawableCount;
+		int cap = maxDrawables > 1u ? (int)(maxDrawables - 1u) : 1;
+		/* Keep at least one drawable free in CAMetalLayer's pool so [layer nextDrawable]
+		 * does not stall the UI thread for up to 1 second while previous frames are still
+		 * executing on the GPU or awaiting WindowServer composition. */
+		int inFlight = atomic_load(&surface->inFlight);
+		int unpresented = atomic_load(&surface->unpresented);
+		uint64_t nowNs = btrcMetalNow();
+		uint64_t lastNs = atomic_load(&surface->lastPresentNs);
+		pthread_mutex_lock(&surface->device->lock);
+		uint64_t devicePending = surface->device->pending;
+		pthread_mutex_unlock(&surface->device->lock);
+		/* When compute work shares the device queue with an already in-flight present,
+		 * avoid acquiring a second drawable that would block in [layer nextDrawable]
+		 * until the compute backlog drains. */
+		bool computeBackedUp = inFlight >= 1 && devicePending > (uint64_t)inFlight;
+		bool windowServerBusy = unpresented >= cap && nowNs >= lastNs && (nowNs - lastNs) < 500000000ULL;
+		if (inFlight >= cap || computeBackedUp || windowServerBusy) {
+			btrcMetalFail(error, BTRC_GPU_TIMEOUT, "Metal: surface busy (%d in-flight, %d unpresented)", inFlight, unpresented);
+			return false;
+		}
 		/* Blocks for at most one second: allowsNextDrawableTimeout. */
-		id<CAMetalDrawable> drawable = [BTRC_METAL(CAMetalLayer*, surface->layer) nextDrawable];
+		id<CAMetalDrawable> drawable = [layer nextDrawable];
 		if (drawable == nil) {
 			btrcMetalFail(error, BTRC_GPU_TIMEOUT, "Metal: no drawable became available within one second");
 			return false;
@@ -1480,9 +1576,7 @@ static void btrcMetalSurfaceDestroy(BtrcGpuSurface* surface) {
 	if (surface == NULL) { return; }
 	@autoreleasepool {
 		btrcMetalSurfaceDiscard(surface);
-		btrcMetalUnhold(surface->layer);
-		btrcMetalDeviceRelease(surface->device);
-		free(surface);
+		btrcMetalSurfaceRelease(surface);
 	}
 }
 
@@ -1495,7 +1589,14 @@ static bool btrcMetalBatchPresent(BtrcGpuBatch* batch, BtrcGpuSurface* surface, 
 		/* The command buffer presents once its rendering is scheduled, and
 		 * keeps the drawable until then. */
 		btrcMetalEndEncoders(batch);
-		[BTRC_METAL(id<MTLCommandBuffer>, batch->commands) presentDrawable:BTRC_METAL(id<CAMetalDrawable>, surface->drawable)];
+		id<CAMetalDrawable> drawable = BTRC_METAL(id<CAMetalDrawable>, surface->drawable);
+		[BTRC_METAL(id<MTLCommandBuffer>, batch->commands) presentDrawable:drawable];
+		if (batch->presentedSurface == NULL) {
+			atomic_fetch_add(&surface->references, 1);
+			atomic_fetch_add(&surface->inFlight, 1);
+			batch->presentedSurface = surface;
+			batch->presentedDrawable = btrcMetalHold(drawable);
+		}
 		btrcMetalSurfaceDiscard(surface);
 		return true;
 	}

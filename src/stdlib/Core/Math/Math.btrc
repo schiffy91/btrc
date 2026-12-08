@@ -223,6 +223,34 @@ class Math {
 		return result;
 	}
 
+	/// Raises a `float` to a floating-point power.
+	///
+	/// Supports fractional and negative exponents via C11 `powf`.
+	///
+	/// @param base the number to raise
+	/// @param exp the floating-point exponent
+	/// @returns `base` to the power `exp`; NaN when `base` is finite and
+	/// negative and `exp` is finite and non-integral
+	/// @example
+	///     import Library.Core.Math;
+	///
+	///     if (Math.fabs(Math.pow(9.0f, 0.5f) - 3.0f) > 1e-6f) { return 1; }
+	class float pow(float base, float exp) { return powf(base, exp); }
+
+	/// Raises a `double` to a floating-point power.
+	///
+	/// Supports fractional and negative exponents via C11 `pow`.
+	///
+	/// @param base the number to raise
+	/// @param exp the floating-point exponent
+	/// @returns `base` to the power `exp`; NaN when `base` is finite and
+	/// negative and `exp` is finite and non-integral
+	/// @example
+	///     import Library.Core.Math;
+	///
+	///     if (Math.absDouble(Math.powDouble(2.0, 0.5) - Math.sqrtDouble(2.0)) > 1e-12) { return 1; }
+	class double powDouble(double base, double exp) { return pow(base, exp); }
+
 	/// The square root of a `float`.
 	///
 	/// @returns the non-negative root; NaN for a negative `x`

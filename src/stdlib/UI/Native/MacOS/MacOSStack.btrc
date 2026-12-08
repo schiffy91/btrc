@@ -114,6 +114,7 @@ class MacOSStackLayout implements IMacOSContainerLayout {
 	public void layout() { self.nativeView().layoutSubtreeIfNeeded(); }
 
 	public void close() {
+		if (self._stack == null && self._host == null) { return; }
 		if (!NSThread.isMainThread()) { throw "Native stacks require the main thread"; }
 		self._top = null; self._right = null; self._bottom = null; self._left = null;
 		self._stack = null; self._host = null;

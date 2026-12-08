@@ -110,6 +110,7 @@ class SplitView {
 	private IContainer _root;
 	private IContainer _primaryHost;
 	private IContainer _secondaryHost;
+	private IPanel _dividerLine;
 	private IPanel _divider;
 	private IView? _primaryView = null;
 	private IView? _secondaryView = null;
@@ -117,7 +118,10 @@ class SplitView {
 	private double _savedPrimarySize;
 	private double _secondarySize = 0.0;
 	private double _dividerOffset = 0.0;
+	private double _dividerHitOffset = 0.0;
+	private double _dividerHitThickness = 8.0;
 	private double _minPrimarySize;
+	private double _maxPrimarySize = 0.0;
 	private double _minSecondarySize;
 	private double _dividerThickness;
 	private double _width = 0.0;
@@ -154,6 +158,7 @@ class SplitView {
 		self._minPrimarySize = minPrimarySize;
 		self._minSecondarySize = minSecondarySize;
 		self._dividerThickness = dividerThickness;
+		self._dividerHitThickness = Math.maxDouble(8.0, dividerThickness);
 		double initial = initialPrimarySize < minPrimarySize ? minPrimarySize : initialPrimarySize;
 		self._primarySize = initial;
 		self._savedPrimarySize = initial;
@@ -162,11 +167,13 @@ class SplitView {
 		self._root = GUI.createContainer();
 		self._primaryHost = GUI.createContainer();
 		self._secondaryHost = GUI.createContainer();
-		self._divider = GUI.createPanel(self._dividerColor, 0.0);
+		self._dividerLine = GUI.createPanel(self._dividerColor, 0.0);
+		self._divider = GUI.createPanel(RGBA(0, 0, 0, 0), 0.0);
 		self._divider.setCursor(orientation == SPLIT_HORIZONTAL ? VIEW_CURSOR_RESIZE_EW : VIEW_CURSOR_RESIZE_NS);
 		self._divider.setAccessibilityLabel(orientation == SPLIT_HORIZONTAL ? "Resize horizontal split" : "Resize vertical split");
 		self._root.attach(self._primaryHost);
 		self._root.attach(self._secondaryHost);
+		self._root.attach(self._dividerLine);
 		self._root.attach(self._divider);
 		self._divider.onInteractionStateChanged(SplitViewAttachmentAdapter(self), owner);
 	}
@@ -182,28 +189,36 @@ class SplitView {
 		}
 	}
 
-	private void updateDividerFill() { self._divider.setFill(self._dragging || self._hovered ? self._dividerHoverColor : self._dividerColor); }
+	private void updateDividerFill() { self._dividerLine.setFill(self._dragging || self._hovered ? self._dividerHoverColor : self._dividerColor); }
 
 	private double totalAxisExtent() { return self._orientation == SPLIT_HORIZONTAL ? self._width : self._height; }
 
 	private double clampExpandedSize(double desired) {
 		double minP = self._minPrimarySize;
 		double minS = self._minSecondarySize;
+		double maxLimit = self._maxPrimarySize;
 		if (!self._hasLayout) {
-			return desired < minP ? minP : desired;
+			double clamped = desired < minP ? minP : desired;
+			if (maxLimit > 0.0 && clamped > maxLimit) { clamped = maxLimit; }
+			return clamped;
 		}
 		double total = self.totalAxisExtent();
 		double available = Math.maxDouble(0.0, total - self._dividerThickness);
 		if (available <= 0.0) { return 0.0; }
 		if (minP + minS <= available) {
 			double maxP = available - minS;
+			if (maxLimit > 0.0 && maxLimit < maxP) { maxP = maxLimit; }
+			if (maxP < minP) { maxP = minP; }
 			return Math.clampDouble(desired, minP, maxP);
 		}
 		double sumMin = minP + minS;
 		if (sumMin > 0.0) {
-			return available * (minP / sumMin);
+			double proportional = available * (minP / sumMin);
+			if (maxLimit > 0.0 && proportional > maxLimit) { proportional = maxLimit; }
+			return proportional;
 		}
-		return Math.clampDouble(desired, 0.0, available);
+		double upper = (maxLimit > 0.0 && maxLimit < available) ? maxLimit : available;
+		return Math.clampDouble(desired, 0.0, upper);
 	}
 
 	private void applyLayout(bool notify) {
@@ -211,8 +226,10 @@ class SplitView {
 		double nextVisible = previousVisible;
 		if (self._collapsed) {
 			self._primaryHost.setVisible(false);
+			self._dividerLine.setVisible(false);
 			self._divider.setVisible(false);
 			self._dividerOffset = 0.0;
+			self._dividerHitOffset = 0.0;
 			self._secondarySize = self._hasLayout ? self.totalAxisExtent() : 0.0;
 			nextVisible = 0.0;
 			if (self._hasLayout) {
@@ -226,16 +243,24 @@ class SplitView {
 			self._savedPrimarySize = clamped;
 			nextVisible = clamped;
 			self._primaryHost.setVisible(true);
+			self._dividerLine.setVisible(true);
 			self._divider.setVisible(true);
 			if (self._hasLayout) {
 				double total = self.totalAxisExtent();
 				double div = Math.minDouble(self._dividerThickness, total);
+				double hitThickness = Math.minDouble(Math.maxDouble(8.0, div), total);
+				double hitOrigin = clamped + div * 0.5 - hitThickness * 0.5;
+				double maxHitOrigin = Math.maxDouble(0.0, total - hitThickness);
+				hitOrigin = Math.clampDouble(hitOrigin, 0.0, maxHitOrigin);
 				double secondaryExtent = Math.maxDouble(0.0, total - clamped - div);
 				self._dividerOffset = clamped;
+				self._dividerHitOffset = hitOrigin;
+				self._dividerHitThickness = hitThickness;
 				self._secondarySize = secondaryExtent;
 				if (self._orientation == SPLIT_HORIZONTAL) {
 					self._primaryHost.arrange(0.0, 0.0, clamped, self._height);
-					self._divider.arrange(clamped, 0.0, div, self._height);
+					self._dividerLine.arrange(clamped, 0.0, div, self._height);
+					self._divider.arrange(hitOrigin, 0.0, hitThickness, self._height);
 					self._secondaryHost.arrange(clamped + div, 0.0, secondaryExtent, self._height);
 					var primary = self._primaryView;
 					if (primary != null) { primary.arrange(0.0, 0.0, clamped, self._height); }
@@ -243,7 +268,8 @@ class SplitView {
 					if (secondary != null) { secondary.arrange(0.0, 0.0, secondaryExtent, self._height); }
 				} else {
 					self._primaryHost.arrange(0.0, 0.0, self._width, clamped);
-					self._divider.arrange(0.0, clamped, self._width, div);
+					self._dividerLine.arrange(0.0, clamped, self._width, div);
+					self._divider.arrange(0.0, hitOrigin, self._width, hitThickness);
 					self._secondaryHost.arrange(0.0, clamped + div, self._width, secondaryExtent);
 					var primary = self._primaryView;
 					if (primary != null) { primary.arrange(0.0, 0.0, self._width, clamped); }
@@ -295,14 +321,15 @@ class SplitView {
 		if (event.action == APP_POINTER_PRESSED) {
 			if (event.button != APP_POINTER_BUTTON_PRIMARY || self._collapsed) { return false; }
 			self._dragging = true;
-			self._dragGrabOffset = self._orientation == SPLIT_HORIZONTAL ? event.logicalX : event.logicalY;
+			double localCoord = self._orientation == SPLIT_HORIZONTAL ? event.logicalX : event.logicalY;
+			self._dragGrabOffset = (self._dividerHitOffset - self._dividerOffset) + localCoord;
 			self.updateDividerFill();
 			return true;
 		}
 		if (event.action == APP_POINTER_DRAGGED) {
 			if (!self._dragging || self._collapsed) { return false; }
 			double localCoord = self._orientation == SPLIT_HORIZONTAL ? event.logicalX : event.logicalY;
-			double desired = self._dividerOffset + (localCoord - self._dragGrabOffset);
+			double desired = (self._dividerHitOffset + localCoord) - self._dragGrabOffset;
 			double before = self._primarySize;
 			self._primarySize = self.clampExpandedSize(desired);
 			self._savedPrimarySize = self._primarySize;
@@ -397,6 +424,62 @@ class SplitView {
 	/// @returns divider offset from the split root's leading edge
 	public double dividerPosition() { return self._dividerOffset; }
 
+	/// Returns the visual thickness of the divider line in logical points.
+	///
+	/// @returns visual divider line width or height
+	public double dividerThickness() { return self._dividerThickness; }
+
+	/// Returns the interactive hit-target thickness of the transparent drag strip in logical points.
+	///
+	/// Always at least 8 logical points (clamped to the host extent) even when
+	/// the visual divider line is a 1 px hairline.
+	///
+	/// @returns interactive drag hit-strip thickness
+	public double dividerHitThickness() { return self._dividerHitThickness; }
+
+	/// Returns the optional upper bound on primary pane extent in logical points, or 0 when unbounded.
+	///
+	/// @returns configured maximum primary pane extent, or 0 for no explicit cap
+	public double maxPrimarySize() { return self._maxPrimarySize; }
+
+	/// Sets an optional upper bound on the primary pane extent in logical points (0 removes the cap).
+	///
+	/// When visible and currently wider than `maxSize`, the split immediately
+	/// clamps and notifies `onPositionChanged` observers.
+	///
+	/// @param maxSize upper limit in logical points, or 0 to remove the explicit upper bound
+	/// @throws when `maxSize` is negative, not finite, or smaller than `minPrimarySize`
+	/// @example Cap sidebar width with a 1 px hairline divider and 8 px drag target
+	/// ```btrc no-run
+	/// import Library.Interop.Callback;
+	/// import Library.UI.Native;
+	/// import Library.UI.Native.SplitView;
+	///
+	/// GUI.initialize();
+	/// var scope = CallbackScope();
+	/// var split = SplitView(SPLIT_HORIZONTAL, scope, 240.0, 140.0, 200.0, 1.0);
+	/// split.setMaxPrimarySize(320.0);
+	/// split.layout(800.0, 600.0);
+	/// scope.cancel();
+	/// GUI.close();
+	/// ```
+	public void setMaxPrimarySize(double maxSize) {
+		if (!Math.isFinite(maxSize) || maxSize < 0.0) { throw "SplitView maxPrimarySize must be finite and non-negative"; }
+		if (maxSize > 0.0 && maxSize < self._minPrimarySize) { throw "SplitView maxPrimarySize must not be smaller than minPrimarySize"; }
+		self._maxPrimarySize = maxSize;
+		if (self._collapsed) {
+			if (maxSize > 0.0 && self._savedPrimarySize > maxSize) { self._savedPrimarySize = maxSize; }
+			return;
+		}
+		double before = self._primarySize;
+		self._primarySize = self.clampExpandedSize(self._primarySize);
+		self._savedPrimarySize = self._primarySize;
+		self.applyLayout(false);
+		if (Math.absDouble(self._primarySize - before) > 1e-6) {
+			self.deliverPositionChanged(self._primarySize);
+		}
+	}
+
 	/// Sets the primary pane extent in logical points, clamped to valid pane limits.
 	///
 	/// @param size requested primary pane extent
@@ -404,7 +487,9 @@ class SplitView {
 	public void setPrimarySize(double size) {
 		if (!Math.isFinite(size) || size < 0.0) { throw "SplitView primarySize must be finite and non-negative"; }
 		if (self._collapsed) {
-			self._savedPrimarySize = size < self._minPrimarySize ? self._minPrimarySize : size;
+			double saved = size < self._minPrimarySize ? self._minPrimarySize : size;
+			if (self._maxPrimarySize > 0.0 && saved > self._maxPrimarySize) { saved = self._maxPrimarySize; }
+			self._savedPrimarySize = saved;
 			return;
 		}
 		double before = self._primarySize;

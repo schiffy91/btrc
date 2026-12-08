@@ -47,31 +47,41 @@ class MacOSNativeFailure implements IMacOSRunLoopFailure {
 
 interface IMacOSNativeSettlement { void settleNative(); }
 
+/* Acyclic counter shared by MacOSViewContext and its settlements so idle turns
+ * skip scanning every control without creating a reference cycle. */
+class MacOSPendingSettlementCount {
+	public int count = 0;
+}
+
 /* One reserved native completion, owned by the context and the control's
  * scope. Repeated requests coalesce without allocating inside AppKit. */
 @RequireMainThread("Native settlement requires the main thread")
 class MacOSNativeSettlementRegistration implements ICallbackRegistration {
 	private IMacOSNativeSettlement? _receiver;
 	private IControlEventWake _wake;
-	private MacOSViewContext _context;
+	private MacOSNativeFailure _failure;
+	private MacOSPendingSettlementCount _pendingCounter;
 	private bool _open = true;
 	private bool _pending = false;
 	private bool _entered = false;
-	public MacOSNativeSettlementRegistration(IMacOSNativeSettlement receiver, IControlEventWake wake, MacOSViewContext context) { self._receiver = receiver; self._wake = wake; self._context = context; }
+	public MacOSNativeSettlementRegistration(IMacOSNativeSettlement receiver, IControlEventWake wake, MacOSNativeFailure failure, MacOSPendingSettlementCount pendingCounter) { self._receiver = receiver; self._wake = wake; self._failure = failure; self._pendingCounter = pendingCounter; }
 
 	public void request() {
-		self._context.checkNativeFailure(); if (!self._open) { throw "Native settlement is closed"; }
+		self._failure.check(); if (!self._open) { throw "Native settlement is closed"; }
 		if (self._pending) { return; }
 		self._pending = true;
+		self._pendingCounter.count++;
 		try { if (!self._wake.requestTurn()) { throw "Native settlement wake failed"; } }
-		catch (string error) { self._pending = false; throw error; }
+		catch (string error) { self._pending = false; self._pendingCounter.count--; throw error; }
 	}
 
 	public bool pending() { return self._open && self._pending; }
 
 	public bool dispatch() {
 		if (!self._open || !self._pending || self._entered) { return false; }
-		self._pending = false; self._entered = true;
+		self._pending = false;
+		if (self._pendingCounter.count > 0) { self._pendingCounter.count--; }
+		self._entered = true;
 		try { var receiver = self._receiver; if (receiver != null) { receiver.settleNative(); } }
 		finally { self._entered = false; if (!self._open) { self._receiver = null; } }
 		return true;
@@ -79,7 +89,14 @@ class MacOSNativeSettlementRegistration implements ICallbackRegistration {
 
 	public bool isOpen() { return self._open; }
 
-	public CallbackCancellation cancel() { self._open = false; self._pending = false; return self.pollCompletion(); }
+	public CallbackCancellation cancel() {
+		self._open = false;
+		if (self._pending) {
+			self._pending = false;
+			if (self._pendingCounter.count > 0) { self._pendingCounter.count--; }
+		}
+		return self.pollCompletion();
+	}
 
 	public CallbackCancellation pollCompletion() {
 		if (self._open) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
@@ -109,6 +126,7 @@ class MacOSViewContext {
 	private int _closeDecisionDepth = 0;
 	private bool _nativeQuitPending = false;
 	private Vector<MacOSNativeSettlementRegistration> _settlements = [];
+	private MacOSPendingSettlementCount _pendingSettlements = MacOSPendingSettlementCount();
 	private int _settlementCursor = 0;
 	private bool _nativeTurn = true;
 	private MacOSNativeFailure _failure;
@@ -140,7 +158,7 @@ class MacOSViewContext {
 		for (int index = self._settlements.length - 1; index >= 0; index--) {
 			if (self._settlements.get(index).pollCompletion() == CALLBACK_CANCELLATION_COMPLETE) { self._settlements.remove(index); if (index < self._settlementCursor) { self._settlementCursor--; } }
 		}
-		var registration = MacOSNativeSettlementRegistration(receiver, self.wake, self);
+		var registration = MacOSNativeSettlementRegistration(receiver, self.wake, self._failure, self._pendingSettlements);
 		try { owner.track(registration); self._settlements.push(registration); }
 		catch (string error) { registration.cancel(); throw error; }
 		return registration;
@@ -170,6 +188,7 @@ class MacOSViewContext {
 	public void checkNativeFailure() { self._failure.check(); }
 
 	private bool dispatchSettlement() {
+		if (self._pendingSettlements.count <= 0) { return false; }
 		for (int examined = 0; examined < self._settlements.length; examined++) {
 			if (self._settlementCursor >= self._settlements.length) { self._settlementCursor = 0; }
 			var registration = self._settlements.get(self._settlementCursor++);
@@ -186,9 +205,11 @@ class MacOSViewContext {
 		bool delivered = false;
 		try {
 			if (self._nativeTurn) { delivered = self.dispatchSettlement(); if (delivered) { self._nativeTurn = false; } }
-			for (int examined = 0; examined < self._queues.length && !delivered; examined++) {
-				if (self._cursor >= self._queues.length) { self._cursor = 0; }
-				delivered = self._queues.get(self._cursor++).dispatchOne(); if (delivered) { self._nativeTurn = true; }
+			if (!delivered && (self._pool.queuedRecords() > 0 || self._pool.hasQueueFailure())) {
+				for (int examined = 0; examined < self._queues.length && !delivered; examined++) {
+					if (self._cursor >= self._queues.length) { self._cursor = 0; }
+					delivered = self._queues.get(self._cursor++).dispatchOne(); if (delivered) { self._nativeTurn = true; }
+				}
 			}
 			if (!delivered) { delivered = self.dispatchSettlement(); if (delivered) { self._nativeTurn = false; } }
 		} finally { self._dispatching = false; }
@@ -222,7 +243,7 @@ class MacOSViewContext {
 
 	public void endActivation() { if (self._activationDepth <= 0) { throw "Native activation depth underflow"; } self._activationDepth--; }
 
-	public bool pending() { if (self._closed) { return false; } if (self._failure.failed()) { return true; } for registration in self._settlements { if (registration.pending()) { return true; } } for queue in self._queues { if (queue.pendingCount() > 0) { return true; } } return false; }
+	public bool pending() { if (self._closed) { return false; } if (self._failure.failed()) { return true; } return self._pendingSettlements.count > 0 || self._pool.queuedRecords() > 0 || self._pool.hasQueueFailure(); }
 
 	public bool nativeQuitPending() { return self._nativeQuitPending; }
 
@@ -594,26 +615,26 @@ class MacOSViewState implements IControlEventTarget {
 	}
 
 	public CallbackCancellation close() {
-		self.requireMainThread();
 		if (self._closed || self._state == null || self._callbacks == null || self._children == null || self._channels == null) {
 			self._closed = true; return CALLBACK_CANCELLATION_COMPLETE;
 		}
+		self.requireMainThread();
 		if (!self._closing) { self._closing = true; try { self.mark(false, self._state.exposure); self.settle(); } finally { self._callbacks.cancel(); } }
 		return self.pollClose();
 	}
 
 	public CallbackCancellation pollClose() {
-		self.requireMainThread();
 		if (self._closed || self._callbacks == null || self._channels == null) {
 			self._closed = true; return CALLBACK_CANCELLATION_COMPLETE;
 		}
+		self.requireMainThread();
 		if (!self._closing) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
 		var result = self._callbacks.pollCompletion(); if (result != CALLBACK_CANCELLATION_COMPLETE) { return result; }
 		self._closed = true; self._owner = null; self._observation = null; self._channels.clear(); return result;
 	}
 
 	public void __del__() {
-		if (!NSThread.isMainThread()) { return; }
+		if (self._closed || !NSThread.isMainThread()) { return; }
 		if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "View state destroyed before callback drain"; }
 	}
 }

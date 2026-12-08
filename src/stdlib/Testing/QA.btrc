@@ -319,16 +319,24 @@ class QABenchmarkLoopSpec {
 	public int frames;
 	/// Callback executed once per frame.
 	public IQAAction stepFrame;
+	/// Optional per-loop minimum sustained FPS override; negative inherits `QABudget.minSustainedFpsValue`, 0 disables.
+	public double minFps;
+	/// Optional per-loop maximum frame p95 latency override in milliseconds; negative inherits `QABudget.maxFrameP95Millis`, 0 disables.
+	public double maxP95Ms;
 
 	/// Creates a continuous benchmark loop specification.
 	///
 	/// @param name non-empty benchmark name
 	/// @param frames positive frame count
 	/// @param stepFrame per-frame callback
-	public QABenchmarkLoopSpec(string name, int frames, IQAAction stepFrame) {
+	/// @param minFps optional minimum sustained FPS override; negative inherits the suite budget, 0 disables
+	/// @param maxP95Ms optional maximum frame p95 override in milliseconds; negative inherits the suite budget, 0 disables
+	public QABenchmarkLoopSpec(string name, int frames, IQAAction stepFrame, double minFps = -1.0, double maxP95Ms = -1.0) {
 		self.name = name;
 		self.frames = frames;
 		self.stepFrame = stepFrame;
+		self.minFps = minFps;
+		self.maxP95Ms = maxP95Ms;
 	}
 }
 
@@ -500,6 +508,8 @@ class QAReport {
 	public Vector<string> failures;
 	/// Sliding window of up to the last 25 executed steps for instant triage.
 	public Vector<QAStepRecord> recentTrace;
+	/// Up to the 5 slowest timed steps observed across the suite, sorted descending by `durationMs`.
+	public Vector<QAStepRecord> slowestSteps;
 	/// Ordered minimal action sequence leading to the first observed failure.
 	public Vector<string> minimalRepro;
 
@@ -545,6 +555,7 @@ class QAReport {
 		self.passed = true;
 		self.failures = [];
 		self.recentTrace = [];
+		self.slowestSteps = [];
 		self.minimalRepro = [];
 	}
 
@@ -579,6 +590,36 @@ class QAReport {
 			self.recentTrace.remove(0);
 		}
 		self.recentTrace.push(record);
+	}
+
+	/// Considers `record` for `slowestSteps`, retaining up to the 5 slowest steps sorted descending by `durationMs`.
+	///
+	/// @param record step telemetry to rank by duration
+	/// @example Inspect slowest steps captured on a report
+	/// ```btrc
+	/// import Library.Testing.QA;
+	///
+	/// int main() {
+	/// 	var report = QAReport("Demo");
+	/// 	report.recordSlowStep(QAStepRecord(0, "explore", "a", "b", "fast", QA_ACTION_TRANSITION, 0.5));
+	/// 	report.recordSlowStep(QAStepRecord(1, "explore", "b", "a", "slow", QA_ACTION_TRANSITION, 4.2));
+	/// 	return (report.slowestSteps.length == 2 && report.slowestSteps.get(0).actionName == "slow") ? 0 : 1;
+	/// }
+	/// ```
+	public void recordSlowStep(QAStepRecord record) {
+		if (record == null) { return; }
+		int insertAt = self.slowestSteps.length;
+		for (int i = 0; i < self.slowestSteps.length; i++) {
+			if (record.durationMs > self.slowestSteps.get(i).durationMs) {
+				insertAt = i;
+				break;
+			}
+		}
+		if (insertAt >= 5) { return; }
+		self.slowestSteps.insert(insertAt, record);
+		while (self.slowestSteps.length > 5) {
+			self.slowestSteps.remove(self.slowestSteps.length - 1);
+		}
 	}
 
 	/// Serializes the full report as deterministic pretty-printed JSON using `Library.Core.Data.JSON`.
@@ -641,6 +682,10 @@ class QAReport {
 		var traceArr = JSONValue.makeArray();
 		for record in self.recentTrace { traceArr.push(record.toJsonValue()); }
 		root.set("recentTrace", traceArr);
+
+		var slowestArr = JSONValue.makeArray();
+		for record in self.slowestSteps { slowestArr.push(record.toJsonValue()); }
+		root.set("slowestSteps", slowestArr);
 
 		return root.stringifyPretty();
 	}
@@ -899,16 +944,36 @@ class QASuite {
 
 	/// Registers a continuous loop benchmark measuring frame p95, max stall, and achievable FPS.
 	///
+	/// Optional `minFps` and `maxP95Ms` override the suite `QABudget` for this
+	/// loop alone (negative values inherit the suite budget; 0 disables the check).
+	///
 	/// @param name non-empty benchmark name
 	/// @param frames positive number of consecutive frames to step
 	/// @param stepFrame callback invoked once per frame
+	/// @param minFps optional minimum sustained FPS override (default -1.0 inherits suite budget; 0 disables)
+	/// @param maxP95Ms optional maximum frame p95 latency override in ms (default -1.0 inherits suite budget; 0 disables)
 	/// @returns this suite for fluent chaining
-	/// @throws when `name` is empty, `frames` is not positive, or `stepFrame` is null
-	public QASuite benchmarkLoop(string name, int frames, IQAAction stepFrame) {
+	/// @throws when `name` is empty, `frames` is not positive, `stepFrame` is null, or overrides are not finite
+	/// @example Override FPS and p95 latency budgets for one benchmark loop
+	/// ```btrc
+	/// import Library.Testing.QA;
+	///
+	/// int main() {
+	/// 	@state int ticks = 0;
+	/// 	var report = QASuite("LoopBudget")
+	/// 		.budget(QABudget().requireFullEdgeCoverage(false))
+	/// 		.benchmarkLoop("fast_tick", 20, () => { ticks = ticks + 1; }, 30.0, 25.0)
+	/// 		.runNonBlocking();
+	/// 	return (report.passed && ticks == 20) ? 0 : 1;
+	/// }
+	/// ```
+	public QASuite benchmarkLoop(string name, int frames, IQAAction stepFrame, double minFps = -1.0, double maxP95Ms = -1.0) {
 		if (name == null || name.isEmpty()) { throw "QASuite.benchmarkLoop requires a non-empty name"; }
 		if (frames <= 0) { throw "QASuite.benchmarkLoop frames must be positive"; }
 		if (stepFrame == null) { throw "QASuite.benchmarkLoop requires a non-null stepFrame"; }
-		self._benchmarks.push(QABenchmarkLoopSpec(name, frames, stepFrame));
+		if (!Math.isFinite(minFps)) { throw "QASuite.benchmarkLoop minFps must be finite"; }
+		if (!Math.isFinite(maxP95Ms)) { throw "QASuite.benchmarkLoop maxP95Ms must be finite"; }
+		self._benchmarks.push(QABenchmarkLoopSpec(name, frames, stepFrame, minFps, maxP95Ms));
 		return self;
 	}
 
@@ -1153,6 +1218,7 @@ class QASuite {
 
 		var rec = QAStepRecord(stepIdx, phase, currentState, expectedState, edge.actionName, edge.kind, durationMs, threw, errMsg);
 		report.appendTrace(rec);
+		report.recordSlowStep(rec);
 
 		Vector<string> stepRepro = reproPath.copy();
 		stepRepro.push(edge.actionName);
@@ -1261,13 +1327,15 @@ class QASuite {
 			}
 			report.benchmarkFrames = report.benchmarkFrames + spec.frames;
 
-			if (self._budget.minSustainedFpsValue > 0.0 && fps < self._budget.minSustainedFpsValue) {
+			double effectiveMinFps = spec.minFps >= 0.0 ? spec.minFps : self._budget.minSustainedFpsValue;
+			double effectiveMaxP95Ms = spec.maxP95Ms >= 0.0 ? spec.maxP95Ms : self._budget.maxFrameP95Millis;
+			if (effectiveMinFps > 0.0 && fps < effectiveMinFps) {
 				double fpsRounded = Math.roundDouble(fps * 10.0) / 10.0;
-				report.recordFailure(f"benchmark '{spec.name}' FPS {fpsRounded} fell below budget {self._budget.minSustainedFpsValue}");
+				report.recordFailure(f"benchmark '{spec.name}' FPS {fpsRounded} fell below budget {effectiveMinFps}");
 			}
-			if (self._budget.maxFrameP95Millis > 0.0 && frameP95 > self._budget.maxFrameP95Millis) {
+			if (effectiveMaxP95Ms > 0.0 && frameP95 > effectiveMaxP95Ms) {
 				double p95Rounded = Math.roundDouble(frameP95 * 1000.0) / 1000.0;
-				report.recordFailure(f"benchmark '{spec.name}' frame p95 {p95Rounded} ms exceeded budget {self._budget.maxFrameP95Millis} ms");
+				report.recordFailure(f"benchmark '{spec.name}' frame p95 {p95Rounded} ms exceeded budget {effectiveMaxP95Ms} ms");
 			}
 			if (self._budget.maxStallMillis > 0.0 && frameMax > self._budget.maxStallMillis) {
 				double maxRounded = Math.roundDouble(frameMax * 1000.0) / 1000.0;

@@ -344,7 +344,38 @@ int main() {{
 	if (okReport.journeysPassed != 2 || okReport.totalJourneys != 2) {{ return 12; }}
 	if (okReport.monkeySteps != 80 || okReport.benchmarkFrames != 120 || okReport.benchmarkFps < 60.0) {{ return 13; }}
 	if (!okReport.idleChecked || okReport.startRssMb <= 0.0) {{ return 14; }}
+	if (okReport.slowestSteps.length != 5) {{ return 15; }}
+	for (int si = 1; si < okReport.slowestSteps.length; si++) {{
+		if (okReport.slowestSteps.get(si - 1).durationMs < okReport.slowestSteps.get(si).durationMs) {{ return 16; }}
+	}}
+	if (okReport.slowestSteps.get(0).durationMs < okReport.maxStallMs - 1e-6) {{ return 17; }}
 	okReport.writeJson("{qa_json_path.as_posix()}");
+
+	/* 1b. Per-benchmarkLoop minFps and maxP95Ms overrides take precedence over suite defaults. */
+	@state int overrideTicks = 0;
+	var overridePass = QASuite("LoopBudgetOverridePass")
+		.budget(QABudget().minSustainedFps(1000000000.0).maxFrameP95Ms(0.000001).requireFullEdgeCoverage(false))
+		.benchmarkLoop("relaxed_loop", 20, () => {{ overrideTicks = overrideTicks + 1; }}, 10.0, 50.0)
+		.runNonBlocking();
+	if (!overridePass.passed || overrideTicks != 20) {{ return 18; }}
+
+	var overrideFailFps = QASuite("LoopBudgetOverrideFailFps")
+		.budget(QABudget().minSustainedFps(0.0).maxFrameP95Ms(0.0).maxStallMs(0.0).requireFullEdgeCoverage(false))
+		.benchmarkLoop("strict_fps_loop", 4, () => {{
+			long long s0 = MonotonicClock.nanoseconds();
+			while (MonotonicClock.nanoseconds() - s0 < 10000000LL) {{}}
+		}}, 200.0, 0.0)
+		.runNonBlocking();
+	if (overrideFailFps.passed) {{ return 19; }}
+
+	var overrideFailP95 = QASuite("LoopBudgetOverrideFailP95")
+		.budget(QABudget().minSustainedFps(0.0).maxFrameP95Ms(100.0).maxStallMs(0.0).requireFullEdgeCoverage(false))
+		.benchmarkLoop("strict_p95_loop", 4, () => {{
+			long long s0 = MonotonicClock.nanoseconds();
+			while (MonotonicClock.nanoseconds() - s0 < 10000000LL) {{}}
+		}}, 0.0, 4.0)
+		.runNonBlocking();
+	if (overrideFailP95.passed) {{ return 51; }}
 
 	/* 2. Unreachable state + broken transition edge are caught cleanly without infinite loops. */
 	@state string brokenState = "home";
@@ -447,6 +478,10 @@ int main() {{
     assert data["startRssMb"] > 0.0
     assert data["exceptions"] == 0
     assert data["invariantFailures"] == 0
+    assert len(data["slowestSteps"]) == 5
+    durations = [step["durationMs"] for step in data["slowestSteps"]]
+    assert durations == sorted(durations, reverse=True)
+    assert durations[0] == pytest.approx(data["maxStallMs"], abs=1e-6)
 
 
 @pytest.mark.macos_gui

@@ -219,6 +219,7 @@ class MacOSContextMenu implements IApplicationWork {
  * application and Window menus. Cancelling puts back the menu bar that was
  * there before. */
 class MacOSMenuBar implements ICallbackRegistration {
+	class MacOSMenuBar? activeBar = null;
 	private MacOSMenuSession _session;
 	private NSMenu? _previous;
 	private NSMenu? _installed;
@@ -273,11 +274,19 @@ class MacOSMenuBar implements ICallbackRegistration {
 			if (primaryHelp == null) { primaryHelp = builtHelp; }
 			MacOSMenuBar.attach(main, builtHelp, help.title);
 		}
-		self._previous = app.mainMenu();
+		var prevBar = MacOSMenuBar.activeBar;
+		if (prevBar != null && prevBar._installed != null && app.mainMenu() == prevBar._installed) {
+			self._previous = prevBar._previous;
+			prevBar._installed = null;
+			prevBar._previous = null;
+		} else {
+			self._previous = app.mainMenu();
+		}
 		app.setMainMenu(main);
 		app.setWindowsMenu(window);
 		if (primaryHelp != null) { app.setHelpMenu(primaryHelp); }
 		self._installed = main;
+		MacOSMenuBar.activeBar = self;
 	}
 
 	/* An item AppKit's responder chain handles, with no BTRC target. */
@@ -299,6 +308,7 @@ class MacOSMenuBar implements ICallbackRegistration {
 
 	public CallbackCancellation cancel() {
 		MacOSMenuSession.requireMainThread();
+		if (MacOSMenuBar.activeBar == self) { MacOSMenuBar.activeBar = null; }
 		if (self._installed != null) {
 			var app = NSApplication.sharedApplication();
 			if (app.mainMenu() == self._installed) { app.setMainMenu(self._previous); }

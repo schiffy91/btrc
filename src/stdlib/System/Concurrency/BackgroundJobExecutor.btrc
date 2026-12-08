@@ -1514,6 +1514,7 @@ class BackgroundJobExecutor {
 	public BackgroundJobsClose close(BackgroundJobsCloseMode mode = BACKGROUND_JOBS_CANCEL_PENDING) {
 		if (!self.onOwner()) { return BackgroundJobsClose.NotOwner("background job close requires its owner thread"); }
 		if (self.closed) { return BackgroundJobsClose.AlreadyClosed(); }
+		if (self.queue == null) { self.closed = true; return BackgroundJobsClose.AlreadyClosed(); }
 		if ((mode != BACKGROUND_JOBS_DRAIN && mode != BACKGROUND_JOBS_CANCEL_PENDING) || (self.closingMode >= 0 && self.closingMode != (int)mode)) {
 			return BackgroundJobsClose.InvalidMode("background job close mode cannot change during retry");
 		}
@@ -1540,7 +1541,7 @@ class BackgroundJobExecutor {
 	}
 
 	public void __del__() {
-		if (self.closed) { return; }
+		if (self.closed || self.queue == null) { return; }
 		BackgroundJobsClose result = self.close(self.closingMode < 0 ? BACKGROUND_JOBS_CANCEL_PENDING : (BackgroundJobsCloseMode)self.closingMode);
 		if (result.kind != BACKGROUND_JOBS_CLOSED && result.kind != BACKGROUND_JOBS_CLOSE_WORKER_FAILED) {
 			throw "BackgroundJobExecutor destruction did not join workers";

@@ -985,6 +985,119 @@ class Image {
 		}
 	}
 
+	/// Strokes an inset rounded-rectangle border with analytical signed-distance
+	/// anti-aliasing strictly inside `[x, x + w) x [y, y + h)`.
+	///
+	/// Unlike `strokeRoundedRect`, which centers the stroke on the boundary,
+	/// this method keeps the outer edge flush with `(x, y, w, h)` and grows the
+	/// border inward by `thickness`, reducing the inner corner radius to
+	/// `max(0, radius - thickness)`. When `thickness` reaches half of the shorter
+	/// side, the rounded rectangle is filled solidly. Non-finite arguments,
+	/// non-positive sizes or thicknesses, zero alpha and rectangles outside the
+	/// image do nothing.
+	///
+	/// @param x the outer left edge in pixel coordinates
+	/// @param y the outer top edge in pixel coordinates
+	/// @param w the outer rectangle width in pixels
+	/// @param h the outer rectangle height in pixels
+	/// @param radius the outer corner radius in pixels; negative values act as 0
+	/// @param thickness the inward border thickness in pixels
+	/// @param color the straight-alpha border colour
+	/// @throws "Image.strokeRoundedRectInset: color is null" when `color` is null
+	/// and the clipped bounds are not empty
+	/// @example
+	///     import Library.Media.Image.Pixels;
+	///
+	///     Image canvas = Image(24, 24);
+	///     canvas.fill(RGBA(0, 0, 0, 255));
+	///     canvas.strokeRoundedRectInset(4.0, 4.0, 16.0, 16.0, 4.0, 2.0, RGBA(255, 0, 0, 255));
+	///     if (canvas.pixel(3, 12).red != 0 || canvas.pixel(4, 12).red != 255 || canvas.pixel(12, 12).red != 0) { return 1; }
+	public void strokeRoundedRectInset(double x, double y, double w, double h, double radius, double thickness, RGBA color) {
+		if (self.isEmpty() || self.data == null) { return; }
+		if (!Math.isFinite(x) || !Math.isFinite(y) || !Math.isFinite(w) || !Math.isFinite(h) || !Math.isFinite(radius) || !Math.isFinite(thickness)) { return; }
+		if (w <= 0.0 || h <= 0.0 || thickness <= 0.0) { return; }
+		int startX = Image.clampMinBound(x, self.width);
+		int endX = Image.clampMaxBound(x + w, self.width);
+		int startY = Image.clampMinBound(y, self.height);
+		int endY = Image.clampMaxBound(y + h, self.height);
+		if (endX <= startX || endY <= startY) { return; }
+		if (color == null) { throw "Image.strokeRoundedRectInset: color is null"; }
+		int alpha = RGBA.channel(color.alpha);
+		if (alpha == 0) { return; }
+		double hx = w * 0.5;
+		double hy = h * 0.5;
+		if (thickness >= hx || thickness >= hy) {
+			self.fillRoundedRect(x, y, w, h, radius, color);
+			return;
+		}
+		int red = RGBA.channel(color.red);
+		int green = RGBA.channel(color.green);
+		int blue = RGBA.channel(color.blue);
+		self.markDirty(startX, startY, endX - startX, endY - startY);
+		double cx = x + hx;
+		double cy = y + hy;
+		double r = radius < 0.0 ? 0.0 : radius;
+		if (r > hx) { r = hx; }
+		if (r > hy) { r = hy; }
+		double bx = hx - r;
+		double by = hy - r;
+		double ihx = hx - thickness;
+		double ihy = hy - thickness;
+		double ir = r - thickness;
+		if (ir < 0.0) { ir = 0.0; }
+		if (ir > ihx) { ir = ihx; }
+		if (ir > ihy) { ir = ihy; }
+		double ibx = ihx - ir;
+		double iby = ihy - ir;
+		double hollowDy = ihy - 0.5;
+		int hollowStartX = endX;
+		int hollowEndX = endX;
+		int hollowMidStartX = endX;
+		int hollowMidEndX = endX;
+		if (hollowDy > 0.0 && ihx > 0.5) {
+			hollowStartX = Image.clampCeilBound(x + thickness, startX, endX);
+			hollowEndX = Image.clampFloorBound(x + w - thickness, startX, endX);
+			hollowMidStartX = Image.clampCeilBound(x + thickness + ir, startX, endX);
+			hollowMidEndX = Image.clampFloorBound(x + w - thickness - ir, startX, endX);
+		}
+		for (int py = startY; py < endY; py++) {
+			double centerY = (double)py + 0.5;
+			double dy = Math.absDouble(centerY - cy);
+			int rowOffset = py * self.width * 4;
+			if (dy <= hollowDy) {
+				int skipStart = dy <= iby ? hollowStartX : hollowMidStartX;
+				int skipEnd = dy <= iby ? hollowEndX : hollowMidEndX;
+				if (skipStart < skipEnd) {
+					for (int px = startX; px < skipStart; px++) {
+						double centerX = (double)px + 0.5;
+						double outerSdf = Image.roundedRectSdf(centerX, centerY, cx, cy, bx, by, r);
+						double innerSdf = Image.roundedRectSdf(centerX, centerY, cx, cy, ibx, iby, ir);
+						double ringSdf = outerSdf > -innerSdf ? outerSdf : -innerSdf;
+						int eff = Image.sdfAlpha(ringSdf, alpha);
+						if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+					}
+					for (int px = skipEnd; px < endX; px++) {
+						double centerX = (double)px + 0.5;
+						double outerSdf = Image.roundedRectSdf(centerX, centerY, cx, cy, bx, by, r);
+						double innerSdf = Image.roundedRectSdf(centerX, centerY, cx, cy, ibx, iby, ir);
+						double ringSdf = outerSdf > -innerSdf ? outerSdf : -innerSdf;
+						int eff = Image.sdfAlpha(ringSdf, alpha);
+						if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+					}
+					continue;
+				}
+			}
+			for (int px = startX; px < endX; px++) {
+				double centerX = (double)px + 0.5;
+				double outerSdf = Image.roundedRectSdf(centerX, centerY, cx, cy, bx, by, r);
+				double innerSdf = Image.roundedRectSdf(centerX, centerY, cx, cy, ibx, iby, ir);
+				double ringSdf = outerSdf > -innerSdf ? outerSdf : -innerSdf;
+				int eff = Image.sdfAlpha(ringSdf, alpha);
+				if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+			}
+		}
+	}
+
 	/// Fills a circle with analytical signed-distance anti-aliasing, composited
 	/// with straight-alpha source-over blending and clipped to the image.
 	///

@@ -17,6 +17,7 @@ import Library.Media.Image;
 import Library.UI.Fonts.TextRun;
 import Library.UI.Native;
 import Library.UI.Native.App;
+import Library.UI.Native.BackgroundDispatch;
 import Library.UI.Native.Popover;
 import Library.UI.Native.SearchField;
 import Library.UI.Native.SplitView;
@@ -75,13 +76,16 @@ class LiveHarness {
 	public SearchField search;
 	public SearchRecorder searchRec;
 	public ICallbackRegistration searchReg;
+	public CallbackScope scope;
+	public bool bgCompleted = false;
 	public bool failed = false;
 	public string error = "";
 
-	public LiveHarness(SearchField search, SearchRecorder searchRec, ICallbackRegistration searchReg) {
+	public LiveHarness(SearchField search, SearchRecorder searchRec, ICallbackRegistration searchReg, CallbackScope scope) {
 		self.search = search;
 		self.searchRec = searchRec;
 		self.searchReg = searchReg;
+		self.scope = scope;
 	}
 
 	public void fail(string message) {
@@ -93,12 +97,42 @@ class LiveHarness {
 	}
 }
 
+class UiBackgroundWork implements IBackgroundWork {
+	public int value = 0;
+
+	public void run() { self.value = 42; }
+}
+
+class UiBackgroundDone implements IBackgroundCompletion {
+	private LiveHarness _h;
+	private UiBackgroundWork _work;
+
+	public UiBackgroundDone(LiveHarness h, UiBackgroundWork work) {
+		self._h = h;
+		self._work = work;
+	}
+
+	@ui
+	public void onComplete() {
+		if (self._work.value != 42) {
+			self._h.fail("background work result mismatch");
+			return;
+		}
+		self._h.bgCompleted = true;
+		GUI.requestQuit();
+	}
+
+	@ui
+	public void onError(string error) { self._h.fail("background work failed: " + error); }
+}
+
 class VerifyClearStep implements IApplicationWork {
 	private LiveHarness _h;
 
 	public VerifyClearStep(LiveHarness h) { self._h = h; }
 
-	public @ui void run() {
+	@ui
+	public void run() {
 		if (self._h.search.query() != "") { self._h.fail("clear button did not empty query"); return; }
 		if (self._h.search.isClearVisible()) { self._h.fail("clear button remained visible after clear"); return; }
 		if (self._h.searchRec.lastChanged != "" || self._h.searchRec.changedCount != 3) {
@@ -113,7 +147,9 @@ class VerifyClearStep implements IApplicationWork {
 			self._h.fail("cancelled search registration still received callbacks");
 			return;
 		}
-		GUI.requestQuit();
+		// Calling GUI.dispatchBackground from @ui requires zero @ui(allowBlocking) waiver.
+		var bgWork = UiBackgroundWork();
+		GUI.dispatchBackground(bgWork, UiBackgroundDone(self._h, bgWork), self._h.scope);
 	}
 }
 
@@ -176,16 +212,17 @@ class StartDebounceStep implements IApplicationWork {
 
 class CompositeSuite {
 	class int runHeadless() {
-		// 1. SymbolRasterizer: all 27 SymbolKind variants, AA pixels, stroke widths, circular & rounded-rect badges.
+		// 1. SymbolRasterizer: all 30 SymbolKind variants, AA pixels, stroke widths, circular & rounded-rect badges.
 		Vector<SymbolKind> allKinds = [
 			SYMBOL_SEARCH, SYMBOL_CLOSE, SYMBOL_PLUS, SYMBOL_MINUS, SYMBOL_CHECK,
 			SYMBOL_PLAY, SYMBOL_PAUSE, SYMBOL_STOP, SYMBOL_RECORD,
 			SYMBOL_CHEVRON_LEFT, SYMBOL_CHEVRON_RIGHT, SYMBOL_CHEVRON_UP, SYMBOL_CHEVRON_DOWN,
 			SYMBOL_FOLDER, SYMBOL_FILE, SYMBOL_GEAR, SYMBOL_LOCK, SYMBOL_SHIELD, SYMBOL_GLOBE,
 			SYMBOL_REFRESH, SYMBOL_VOLUME, SYMBOL_MUTE, SYMBOL_SLIDERS,
-			SYMBOL_SUN, SYMBOL_MOON, SYMBOL_INFO, SYMBOL_WARNING
+			SYMBOL_SUN, SYMBOL_MOON, SYMBOL_INFO, SYMBOL_WARNING,
+			SYMBOL_TERMINAL, SYMBOL_DISPLAY, SYMBOL_ELLIPSIS
 		];
-		if (allKinds.length != 27) { return 10; }
+		if (allKinds.length != 30) { return 10; }
 		var fg = RGBA(230, 240, 250, 255);
 		int prevSignature = -1;
 		int distinctCount = 0;
@@ -299,7 +336,7 @@ class CompositeSuite {
 		try { TextCache(0); } catch (string err) { threwBadCap = true; }
 		if (!threwBadCap) { return 43; }
 
-		print("PASS: headless SymbolRasterizer (27 symbols + badges) and TextCache LRU");
+		print("PASS: headless SymbolRasterizer (30 symbols + badges) and TextCache LRU");
 		return 0;
 	}
 
@@ -383,14 +420,48 @@ class CompositeSuite {
 		if (Math.absDouble(vSplit.primarySize() - 100.0) > 1e-6 || Math.absDouble(vSplit.secondarySize() - 292.0) > 1e-6) { return 118; }
 		vSplit.handleDividerPointer(AppPointerEvent(APP_POINTER_RELEASED, APP_POINTER_BUTTON_PRIMARY, 20.0, 4.0, noMods));
 
-		// 4. SearchField attached to host with borderless text field, appearance and icon layout.
+		// Hairline 1 px visual divider with decoupled >= 8 px invisible hit strip + setMaxPrimarySize cap.
+		var hairlineSplit = SplitView(SPLIT_HORIZONTAL, scope, 200.0, 100.0, 120.0, 1.0);
+		hairlineSplit.setPrimary(GUI.createPanel(RGBA(30, 32, 38, 255), 0.0));
+		hairlineSplit.setSecondary(GUI.createPanel(RGBA(22, 24, 28, 255), 0.0));
+		host.attach(hairlineSplit.root());
+		hairlineSplit.setFrame(0.0, 60.0, 800.0, 540.0);
+		if (Math.absDouble(hairlineSplit.dividerThickness() - 1.0) > 1e-6 || Math.absDouble(hairlineSplit.dividerHitThickness() - 8.0) > 1e-6) { return 141; }
+		if (Math.absDouble(hairlineSplit.primarySize() - 200.0) > 1e-6 || Math.absDouble(hairlineSplit.secondarySize() - 599.0) > 1e-6) { return 142; }
+		hairlineSplit.setMaxPrimarySize(300.0);
+		if (Math.absDouble(hairlineSplit.maxPrimarySize() - 300.0) > 1e-6) { return 143; }
+		hairlineSplit.setPrimarySize(450.0);
+		if (Math.absDouble(hairlineSplit.primarySize() - 300.0) > 1e-6 || Math.absDouble(hairlineSplit.secondarySize() - 499.0) > 1e-6) { return 144; }
+		hairlineSplit.handleDividerPointer(AppPointerEvent(APP_POINTER_PRESSED, APP_POINTER_BUTTON_PRIMARY, 4.0, 50.0, noMods));
+		hairlineSplit.handleDividerPointer(AppPointerEvent(APP_POINTER_DRAGGED, APP_POINTER_BUTTON_PRIMARY, 204.0, 50.0, noMods));
+		if (Math.absDouble(hairlineSplit.primarySize() - 300.0) > 1e-6) { return 145; }
+		hairlineSplit.handleDividerPointer(AppPointerEvent(APP_POINTER_DRAGGED, APP_POINTER_BUTTON_PRIMARY, -46.0, 50.0, noMods));
+		if (Math.absDouble(hairlineSplit.primarySize() - 250.0) > 1e-6) { return 146; }
+		hairlineSplit.handleDividerPointer(AppPointerEvent(APP_POINTER_RELEASED, APP_POINTER_BUTTON_PRIMARY, 4.0, 50.0, noMods));
+		hairlineSplit.setMaxPrimarySize(0.0);
+		hairlineSplit.setPrimarySize(420.0);
+		if (Math.absDouble(hairlineSplit.primarySize() - 420.0) > 1e-6) { return 147; }
+
+		// 4. SearchField attached to host with borderless text field, appearance icon caching, and setVisible.
 		var search = SearchField("Search tracks", scope, 0.05);
 		var searchRec = SearchRecorder();
 		var searchReg = search.onSearch(searchRec, scope);
+		int revAfterInit = search.iconRevision();
 		search.setAppearance(RGBA(36, 38, 46, 255), RGBA(76, 80, 92, 255), RGBA(242, 244, 248, 255), RGBA(156, 162, 176, 255), 8.0);
+		int revAfterFirstColor = search.iconRevision();
+		if (revAfterFirstColor != revAfterInit + 1) { return 148; }
+		// Repeated call with identical iconColor skips icon re-rasterization even if background changes.
+		search.setAppearance(RGBA(40, 42, 50, 255), RGBA(76, 80, 92, 255), RGBA(242, 244, 248, 255), RGBA(156, 162, 176, 255), 8.0);
+		if (search.iconRevision() != revAfterFirstColor) { return 149; }
+		// Changing iconColor triggers re-rasterization.
+		search.setAppearance(RGBA(36, 38, 46, 255), RGBA(76, 80, 92, 255), RGBA(242, 244, 248, 255), RGBA(180, 186, 200, 255), 8.0);
+		if (search.iconRevision() != revAfterFirstColor + 1) { return 150; }
 		host.attach(search.root());
 		search.setFrame(200.0, 10.0, 320.0, 32.0);
-		if (search.isClearVisible() || !search.textField().isOpen()) { return 119; }
+		search.setVisible(false);
+		if (search.root().isVisible()) { return 151; }
+		search.setVisible(true);
+		if (!search.root().isVisible() || search.isClearVisible() || !search.textField().isOpen()) { return 119; }
 
 		// 5. Popover placement, auto-flip & viewport clamping on all 4 edges, inside vs outside click, Escape, toggle.
 		var popover = Popover(scope, 260.0, 180.0);
@@ -415,6 +486,11 @@ class CompositeSuite {
 		if (popover.resolvedEdge() != POPOVER_TRAILING || Math.absDouble(popover.cardX() - 84.0) > 1e-6) { return 125; }
 		popover.showAt(750.0, 12.0, 40.0, 24.0, POPOVER_BOTTOM, 8.0);
 		if (Math.absDouble(popover.cardX() - 532.0) > 1e-6 || Math.absDouble(popover.cardY() - 44.0) > 1e-6) { return 126; }
+		// Popover.setSize while visible updates dimensions and re-clamps inside host bounds (800 x 600).
+		popover.setSize(320.0, 220.0);
+		if (Math.absDouble(popover.cardWidth() - 320.0) > 1e-6 || Math.absDouble(popover.cardHeight() - 220.0) > 1e-6 || Math.absDouble(popover.cardX() - 472.0) > 1e-6) { return 152; }
+		popover.setSize(260.0, 180.0);
+		if (Math.absDouble(popover.cardX() - 532.0) > 1e-6) { return 153; }
 
 		if (popover.handleOverlayPointer(AppPointerEvent(APP_POINTER_PRESSED, APP_POINTER_BUTTON_PRIMARY, popover.cardX() + 20.0, popover.cardY() + 20.0, noMods))) { return 127; }
 		if (!popover.isVisible() || popRec.dismissedCount != 0) { return 128; }
@@ -434,15 +510,36 @@ class CompositeSuite {
 		popover.dismiss();
 		if (popRec.dismissedCount != 3) { return 136; }
 
+		// 6. Verify closed MacOSWindow / MacOSView close & finalize safely off the main thread (no main-thread abort)
+		// and creating 300 views exercises amortized O(1) rememberView compaction.
+		var transientWin = GUI.createWindow("Transient", 200.0, 120.0);
+		var transientPanel = GUI.createPanel(RGBA(20, 20, 24, 255), 0.0);
+		transientWin.attachRoot(transientPanel);
+		transientWin.close();
+		Thread<int> dropWorker = spawn(() => {
+			if (transientWin.close() != CALLBACK_CANCELLATION_COMPLETE) { return 0; }
+			if (transientPanel.close() != CALLBACK_CANCELLATION_COMPLETE) { return 0; }
+			return 1;
+		});
+		if (dropWorker.join() != 1) { return 154; }
+		for (int i = 0; i < 300; i++) {
+			var lbl = GUI.createLabel("Item");
+			lbl.close();
+		}
+
 		// Show window in background mode (BTRC_GUI_BACKGROUND=1) so native controls are eligible for activation.
 		window.show();
-		var harness = LiveHarness(search, searchRec, searchReg);
+		var harness = LiveHarness(search, searchRec, searchReg, scope);
 		GUI.post(StartDebounceStep(harness));
 		GUI.run();
 		scope.cancel();
 		if (harness.failed) {
 			print(f"FAIL: {harness.error}");
 			return 140;
+		}
+		if (!harness.bgCompleted) {
+			print("FAIL: @ui GUI.dispatchBackground did not complete");
+			return 155;
 		}
 		print("PASS: live AppKit SymbolRasterizer, TextCache, SearchField, SplitView, and Popover");
 		return 0;
@@ -513,7 +610,7 @@ def test_ui_composites_headless_symbol_rasterizer_and_text_cache(
         [str(executable), "headless"], env=apple_environment(), capture_output=True, text=True, timeout=30
     )
     assert ran.returncode == 0, ran.stdout + ran.stderr
-    assert "PASS: headless SymbolRasterizer (27 symbols + badges) and TextCache LRU" in ran.stdout
+    assert "PASS: headless SymbolRasterizer (30 symbols + badges) and TextCache LRU" in ran.stdout
 
 
 @pytest.mark.macos_gui

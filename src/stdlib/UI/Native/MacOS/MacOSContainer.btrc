@@ -608,8 +608,8 @@ class MacOSContainer implements IContainer, IMacOSView {
 	}
 
 	public CallbackCancellation close() {
-		self.requireMainThread();
 		if (self._view == null) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self.requireMainThread();
 		if (self._mutating) { throw "Native container mutation is already active"; }
 		if (self._attached) { throw "Detach the view from its container before closing it"; }
 		if (!self._closing) {
@@ -622,10 +622,10 @@ class MacOSContainer implements IContainer, IMacOSView {
 	}
 
 	public CallbackCancellation pollClose() {
-		self.requireMainThread();
-		if (self._mutating) { throw "Native container mutation is already active"; }
 		var view = self._view;
 		if (view == null) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self.requireMainThread();
+		if (self._mutating) { throw "Native container mutation is already active"; }
 		if (!self._closing) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
 		var semantic = self._state.pollClose();
 		if (semantic != CALLBACK_CANCELLATION_COMPLETE) { return semantic; }
@@ -670,7 +670,7 @@ class MacOSContainer implements IContainer, IMacOSView {
 	}
 
 	public void __del__() {
-		if (!NSThread.isMainThread()) { return; }
+		if (self._view == null || !NSThread.isMainThread()) { return; }
 		if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native container destroyed before subtree cleanup completed"; }
 	}
 }

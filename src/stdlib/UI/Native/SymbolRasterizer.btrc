@@ -38,7 +38,13 @@ enum SymbolKind {
 	SYMBOL_SUN,
 	SYMBOL_MOON,
 	SYMBOL_INFO,
-	SYMBOL_WARNING
+	SYMBOL_WARNING,
+	/// Rounded console window with `>_` shell prompt glyph.
+	SYMBOL_TERMINAL,
+	/// Desktop monitor display with neck and base stand glyph.
+	SYMBOL_DISPLAY,
+	/// Three horizontally centered overflow-menu dots (`...`).
+	SYMBOL_ELLIPSIS
 };
 
 /// Stateless analytical SDF rasterizer for portable UI symbols and badges.
@@ -54,6 +60,10 @@ enum SymbolKind {
 ///
 /// var icon = SymbolRasterizer.rasterize(SYMBOL_SEARCH, 32, RGBA(240, 240, 245, 255));
 /// if (icon.width != 32 || icon.height != 32) { return 1; }
+/// var term = SymbolRasterizer.rasterize(SYMBOL_TERMINAL, 24, RGBA(220, 224, 232, 255));
+/// var disp = SymbolRasterizer.rasterize(SYMBOL_DISPLAY, 24, RGBA(220, 224, 232, 255));
+/// var more = SymbolRasterizer.rasterize(SYMBOL_ELLIPSIS, 24, RGBA(220, 224, 232, 255));
+/// if (term.width != 24 || disp.width != 24 || more.pixel(12, 12).alpha == 0) { return 1; }
 /// var pill = SymbolRasterizer.badge(SYMBOL_CHECK, 32, RGBA(40, 160, 80, 255), RGBA(255, 255, 255, 255));
 /// if (pill.pixel(16, 16).alpha != 255) { return 1; }
 /// ```
@@ -249,6 +259,20 @@ class SymbolRasterizer {
 			canvas.drawLine(ox + s * 0.16, oy + s * 0.80, cx, oy + s * 0.18, sw, color);
 			canvas.drawLine(cx, oy + s * 0.39, cx, oy + s * 0.58, sw, color);
 			canvas.fillCircle(cx, oy + s * 0.70, Math.maxDouble(1.0, sw * 0.58), color);
+		} else if (kind == SYMBOL_TERMINAL) {
+			canvas.strokeRoundedRect(ox + s * 0.14, oy + s * 0.20, s * 0.72, s * 0.60, s * 0.10, sw, color);
+			canvas.drawLine(ox + s * 0.28, oy + s * 0.38, ox + s * 0.44, oy + s * 0.50, sw, color);
+			canvas.drawLine(ox + s * 0.44, oy + s * 0.50, ox + s * 0.28, oy + s * 0.62, sw, color);
+			canvas.drawLine(ox + s * 0.50, oy + s * 0.62, ox + s * 0.70, oy + s * 0.62, sw, color);
+		} else if (kind == SYMBOL_DISPLAY) {
+			canvas.strokeRoundedRect(ox + s * 0.14, oy + s * 0.18, s * 0.72, s * 0.48, s * 0.08, sw, color);
+			canvas.drawLine(cx, oy + s * 0.66, cx, oy + s * 0.82, sw, color);
+			canvas.drawLine(ox + s * 0.32, oy + s * 0.82, ox + s * 0.68, oy + s * 0.82, sw, color);
+		} else if (kind == SYMBOL_ELLIPSIS) {
+			double dotR = Math.maxDouble(1.2, s * 0.085);
+			canvas.fillCircle(ox + s * 0.24, cy, dotR, color);
+			canvas.fillCircle(cx, cy, dotR, color);
+			canvas.fillCircle(ox + s * 0.76, cy, dotR, color);
 		}
 	}
 

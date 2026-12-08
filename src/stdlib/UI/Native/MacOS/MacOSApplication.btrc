@@ -122,12 +122,19 @@ class MacOSApplicationEvents implements IAppKitApplicationEvents, IAppKitNotific
 
 	public void dispatchWindowEvents() {
 		bool pending = false;
+		bool windowClosed = false;
 		for (int index = self._windows.length - 1; index >= 0; index--) {
 			var window = self._windows.get(index);
 			self._viewContext.checkNativeFailure(); window.dispatchPendingEvents(); self._viewContext.checkNativeFailure();
 			if (!window.isOpen()) {
-				if (window.pollClose() == CALLBACK_CANCELLATION_COMPLETE) { self._windows.remove(index); }
+				if (window.pollClose() == CALLBACK_CANCELLATION_COMPLETE) { self._windows.remove(index); windowClosed = true; }
 				else { pending = true; }
+			}
+		}
+		if (windowClosed && !self._viewsClosing) {
+			for (int index = self._views.length - 1; index >= 0; index--) {
+				var previous = self._views.get(index);
+				if (!previous.isOpen() && previous.pollClose() == CALLBACK_CANCELLATION_COMPLETE) { self._views.remove(index); }
 			}
 		}
 		if (pending && NSApplication.sharedApplication().isRunning()) { self.armShutdown(); }
@@ -358,6 +365,7 @@ class MacOSApplication implements IMacOSApplication {
 	private MacOSRunLoopSignal _signal;
 	private Vector<MacOSWindow> _windows = [];
 	private Vector<IView> _views = [];
+	private int _nextCompactThreshold = 256;
 	private bool _closing = false;
 	private bool _closed = false;
 	private bool _postedWork = false;
@@ -564,13 +572,21 @@ class MacOSApplication implements IMacOSApplication {
 		if (self._events.quitRequested) { throw "Application quit has been requested"; }
 	}
 
+	private void compactClosedViews() {
+		for (int index = self._views.length - 1; index >= 0; index--) {
+			var previous = self._views.get(index);
+			if (!previous.isOpen() && previous.pollClose() == CALLBACK_CANCELLATION_COMPLETE) { self._views.remove(index); }
+		}
+		int doubled = self._views.length >= 1073741823 ? 2147483647 : self._views.length * 2;
+		self._nextCompactThreshold = doubled > 256 ? doubled : 256;
+	}
+
 	private void rememberView(IView view) {
 		var native = (IMacOSView?)view;
 		if (native == null) { throw "GUI view belongs to another provider"; }
 		native.stateNode().configure(self._viewContext);
-		for (int index = self._views.length - 1; index >= 0; index--) {
-			var previous = self._views.get(index);
-			if (!previous.isOpen() && previous.pollClose() == CALLBACK_CANCELLATION_COMPLETE) { self._views.remove(index); }
+		if (self._views.length >= self._nextCompactThreshold) {
+			self.compactClosedViews();
 		}
 		self._views.push(view);
 	}
@@ -647,13 +663,14 @@ class MacOSApplication implements IMacOSApplication {
 	}
 
 	public CallbackCancellation pollClose() {
+		if (self._closed) { return CALLBACK_CANCELLATION_COMPLETE; }
 		self.requireMainThread();
-		return self._closed ? CALLBACK_CANCELLATION_COMPLETE : (self._closing ? self.close() : CALLBACK_CANCELLATION_NOT_REQUESTED);
+		return self._closing ? self.close() : CALLBACK_CANCELLATION_NOT_REQUESTED;
 	}
 
 	public CallbackCancellation close() {
-		self.requireMainThread();
 		if (self._closed) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self.requireMainThread();
 		if (self._closeFailure != "") { throw self._closeFailure; }
 		if (self._running) { throw "Request application quit before closing a running application"; }
 		if (!self._closing && !self._events.quitRequested && self._attachment == null && self._postedWork && self._events.pendingWork() > 0) {
@@ -679,5 +696,8 @@ class MacOSApplication implements IMacOSApplication {
 		return CALLBACK_CANCELLATION_COMPLETE;
 	}
 
-	public void __del__() { if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native application destroyed before subtree cleanup completed"; } }
+	public void __del__() {
+		if (self._closed) { return; }
+		if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native application destroyed before subtree cleanup completed"; }
+	}
 }

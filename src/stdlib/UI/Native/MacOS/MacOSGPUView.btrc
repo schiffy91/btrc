@@ -206,8 +206,8 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 
 	@skip(RequireGPUViewOpen)
 	public CallbackCancellation close() {
-		self.requireExecutor();
 		if (self._closed) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self.requireExecutor();
 		if (!self._closing) {
 			self._view.requireDetached();
 			self._closing = true;
@@ -236,8 +236,8 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 
 	@skip(RequireGPUViewOpen)
 	public CallbackCancellation pollClose() {
-		self.requireExecutor();
 		if (self._closed) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self.requireExecutor();
 		if (!self._closing) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
 		if (self._closeFailed) {
 			/* Still drain admitted work, so its callbacks do not outlive a failed close. */
@@ -263,6 +263,7 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 	}
 
 	public void __del__() {
+		if (self._closed) { return; }
 		if (self._view == null) { if (self._target != null) { self._target.close(); } return; }
 		if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "GPU view destroyed before native work drained"; }
 	}

@@ -436,43 +436,37 @@ static void btrcMacApplyViewCursor(NSView *view, NSCursor *cursor) {
 	if (pixelCount == 0u || pixelCount > 268435200u) { return nil; }
 	size_t rowBytes = (size_t)width * 4u;
 	size_t totalBytes = (size_t)pixelCount * 4u;
-	CFDataRef data = CFDataCreate(kCFAllocatorDefault, rgba, (CFIndex)totalBytes);
-	if (data == NULL) { return nil; }
-	CGDataProviderRef provider = CGDataProviderCreateWithCFData(data);
-	CFRelease(data);
-	if (provider == NULL) { return nil; }
-	CGColorSpaceRef colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-	if (colorSpace == NULL) {
-		CGDataProviderRelease(provider);
-		return nil;
+	NSImage *image = nil;
+	@autoreleasepool {
+		NSBitmapImageRep *rawRep = [[NSBitmapImageRep alloc]
+			initWithBitmapDataPlanes:NULL
+			pixelsWide:width
+			pixelsHigh:height
+			bitsPerSample:8
+			samplesPerPixel:4
+			hasAlpha:YES
+			isPlanar:NO
+			colorSpaceName:NSCalibratedRGBColorSpace
+			bitmapFormat:NSBitmapFormatAlphaNonpremultiplied
+			bytesPerRow:(NSInteger)rowBytes
+			bitsPerPixel:32];
+		if (rawRep == nil || [rawRep bitmapData] == NULL) {
+			BTRC_OBJC_RELEASE(rawRep);
+			return nil;
+		}
+		memcpy([rawRep bitmapData], rgba, totalBytes);
+		NSBitmapImageRep *rep = [rawRep bitmapImageRepByRetaggingWithColorSpace:[NSColorSpace sRGBColorSpace]];
+		if (rep == nil) {
+			BTRC_OBJC_RELEASE(rawRep);
+			return nil;
+		}
+		image = [[NSImage alloc] initWithSize:NSMakeSize((CGFloat)width, (CGFloat)height)];
+		if (image != nil) {
+			[image addRepresentation:rep];
+		}
+		BTRC_OBJC_RELEASE(rawRep);
 	}
-	CGBitmapInfo bitmapInfo = (CGBitmapInfo)kCGImageAlphaLast | (CGBitmapInfo)kCGBitmapByteOrder32Big;
-	CGImageRef cgImage = CGImageCreate(
-		(size_t)width,
-		(size_t)height,
-		8u,
-		32u,
-		rowBytes,
-		colorSpace,
-		bitmapInfo,
-		provider,
-		NULL,
-		false,
-		kCGRenderingIntentDefault
-	);
-	CGColorSpaceRelease(colorSpace);
-	CGDataProviderRelease(provider);
-	if (cgImage == NULL) { return nil; }
-	NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:cgImage];
-	CGImageRelease(cgImage);
-	if (rep == nil) { return nil; }
-	NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize((CGFloat)width, (CGFloat)height)];
-	if (image == nil) {
-		BTRC_OBJC_RELEASE(rep);
-		return nil;
-	}
-	[image addRepresentation:rep];
-	BTRC_OBJC_RELEASE(rep);
+	if (image == nil) { return nil; }
 	return BTRC_OBJC_AUTORELEASE(image);
 }
 @end

@@ -23,6 +23,8 @@ interface IControlEventWake { bool requestTurn(); }
 class ControlEventTerminalPool {
 	private int _capacity;
 	private int _used = 0;
+	private int _queuedRecords = 0;
+	private bool _anyQueueFailed = false;
 	private long long _nextRegistration = 1LL;
 	public ControlEventTerminalPool(int capacity) { if (capacity <= 0 || capacity > 65536) { throw "Invalid control terminal capacity"; } self._capacity = capacity; }
 
@@ -31,6 +33,16 @@ class ControlEventTerminalPool {
 	class bool unregister(ControlEventTerminalPool pool) { return true; }
 
 	public int available() { return self._capacity - self._used; }
+
+	public int queuedRecords() { return self._queuedRecords; }
+
+	public void recordQueued() { self._queuedRecords++; }
+
+	public void recordDequeued() { if (self._queuedRecords > 0) { self._queuedRecords--; } }
+
+	public bool hasQueueFailure() { return self._anyQueueFailed; }
+
+	public void markQueueFailed() { self._anyQueueFailed = true; }
 
 	public long long registrationIdentity() { if (self._nextRegistration == 9223372036854775807LL) { throw "Control registration identities exhausted"; } return self._nextRegistration++; }
 
@@ -594,7 +606,7 @@ class ControlEventQueue {
 	public int preparedCount() { return self._held.preparedCount(); }
 
 	/* Seal admission without discarding receipts owned by cancellation/close. */
-	public void sealNativeSource() { self._wakeFailed = true; if (self._capture != null) { self._capture.seal(); } }
+	public void sealNativeSource() { self._wakeFailed = true; self._pool.markQueueFailed(); if (self._capture != null) { self._capture.seal(); } }
 
 	private void fail(string error) { if (self._failure == "") { self._failure = error; } self.sealNativeSource(); }
 
@@ -678,7 +690,7 @@ class ControlEventQueue {
 				record.hold(preparation);
 			} else if (preparation != null) { preparation.retire(); }
 			try { record.admit(self); } catch (string error) { try { record.abandonHold(); } catch (string cleanup) {} throw error; } if (!record.terminal() && !record.held() && !record.captured()) { self._normal++; }
-			self._records.push(record); self.prunePreparations();
+			self._records.push(record); self._pool.recordQueued(); self.prunePreparations();
 		}
 		if (!self._wakeFailed) { self.wake(); } return true;
 	}
@@ -688,7 +700,7 @@ class ControlEventQueue {
 	public Vector<ControlEventRecord> takeRegistration(long long registration) {
 		for preparation in self._preparations { if (preparation.belongsTo(registration)) { preparation.retire(); } } self.prunePreparations();
 		Vector<ControlEventRecord> records = [];
-		for (int index = 0; index < self._records.length;) { var record = self._records.get(index); if (record.registration == registration) { records.push(record); self._records.remove(index); } else { index++; } }
+		for (int index = 0; index < self._records.length;) { var record = self._records.get(index); if (record.registration == registration) { records.push(record); self._records.remove(index); self._pool.recordDequeued(); } else { index++; } }
 		return records;
 	}
 
@@ -699,7 +711,7 @@ class ControlEventQueue {
 		self.prunePreparations();
 		for (int index = self._records.length - 1; index >= 0; index--) {
 			var record = self._records.get(index);
-			if (record.registration == registration) { self._records.remove(index); self.retireRecord(record, disposition); }
+			if (record.registration == registration) { self._records.remove(index); self._pool.recordDequeued(); self.retireRecord(record, disposition); }
 		}
 	}
 
@@ -715,6 +727,7 @@ class ControlEventQueue {
 		var record = self._records.get(index);
 		if (record.held()) { if (self._normal == self._capacity) { return false; } record.promote(); self._normal++; }
 		self._records.remove(index);
+		self._pool.recordDequeued();
 		self.invokeRecord(record);
 		return true;
 	}
@@ -745,7 +758,7 @@ class ControlEventQueue {
 	public void close() {
 		self._closed = true; self._wake = null; if (self._capture != null) { self._capture.seal(); }
 		for preparation in self._preparations { preparation.retire(); } self._preparations.clear();
-		while (!self._records.isEmpty()) { var record = self._records.get(0); self._records.remove(0); self.retireRecord(record, CONTROL_EVENT_CLOSED); }
+		while (!self._records.isEmpty()) { var record = self._records.get(0); self._records.remove(0); self._pool.recordDequeued(); self.retireRecord(record, CONTROL_EVENT_CLOSED); }
 	}
 }
 

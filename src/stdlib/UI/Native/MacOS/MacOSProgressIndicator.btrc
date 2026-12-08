@@ -94,8 +94,8 @@ class MacOSProgressIndicator implements IProgressIndicator, IMacOSView {
 	}
 
 	public CallbackCancellation close() {
-		if (!NSThread.isMainThread()) { throw "Native progress indicators require the main thread"; }
 		if (self._indicator == null) { return self._view.pollClose(); }
+		if (!NSThread.isMainThread()) { throw "Native progress indicators require the main thread"; }
 		self._view.requireDetached();
 		self.setRunning(false);
 		var state = self._view.close();

@@ -132,6 +132,30 @@ class ImageGalleryKeyAdapter implements IWindowKeyHandler {
 	public bool key(AppKeyboardEvent event) { return self._gallery.onKey(event); }
 }
 
+/// Low-frequency idle probe that watches for window close, resize or late streaming
+/// while the gallery is dormant at 0 Hz (zero Metal frames presented at rest).
+class ImageGalleryIdleProbe implements IApplicationWork {
+	private ImageGallery _gallery;
+
+	/// Binds the idle probe to its owning gallery.
+	public ImageGalleryIdleProbe(ImageGallery gallery) { self._gallery = gallery; }
+
+	/// Invokes the gallery's idle check on the application executor.
+	public void run() { self._gallery.onIdleProbe(); }
+}
+
+/// Coalesced delayed frame timer kept distinct from immediate wakes so input bursts
+/// never multiply scheduled timers in the application executor.
+class ImageGalleryFrameTimer implements IApplicationWork {
+	private ImageGallery _gallery;
+
+	/// Binds the delayed frame timer to its owning gallery.
+	public ImageGalleryFrameTimer(ImageGallery gallery) { self._gallery = gallery; }
+
+	/// Invokes the gallery's scheduled frame turn.
+	public void run() { self._gallery.onDelayedFrame(); }
+}
+
 /// Presents a scrollable thumbnail grid and a zoomable viewer using a GPU view and an image source.
 ///
 /// @example Display an image source in a gallery
@@ -236,6 +260,13 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	private bool _userPinchedGrid = false;
 	private bool _closed = false;
 	private bool _inRenderFrame = false;
+	private bool _started = false;
+	private bool _needsRender = true;
+	private bool _immediateWake = false;
+	private bool _delayedFrameScheduled = false;
+	private bool _idleProbeScheduled = false;
+	private ImageGalleryIdleProbe? _idleProbe = null;
+	private ImageGalleryFrameTimer? _frameTimerWork = null;
 
 	/// Attaches a gallery to the supplied window, GPU view and source. Streaming and capture verification can be configured independently.
 	public ImageGallery(IWindow window, IGPUView view, IImageGridSource source, ImageGridOptions? options = null, bool enableStreaming = true, bool verifyCapture = false) {
@@ -252,6 +283,8 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		self._scrubber = FilmstripScrubber();
 		self._clock = Timer();
 		self._clock.start();
+		self._idleProbe = ImageGalleryIdleProbe(self);
+		self._frameTimerWork = ImageGalleryFrameTimer(self);
 
 		int count = source.itemCount();
 		for (int i = 0; i < count; i++) {
@@ -329,6 +362,11 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	/// True while the viewer is pinched, panned or swiped, or animates a settle or a zoom.
 	/// Heavy GPU work (a full-resolution swap) waits until this is false so motion never stutters.
 	public bool isViewerInMotion() { return self.mode == GALLERY_MODE_VIEWER && self._pager.needsFrame(); }
+
+	/// Reports whether the thumbnail grid is actively scrolling or settling from a scroll gesture.
+	///
+	/// @returns true while the grid is scrolling or within its post-scroll settle window
+	public bool isGridScrolling() { return self.mode == GALLERY_MODE_GRID && self.nowMs() < self._scrollQuietUntilMs; }
 
 	/// The best tier the active viewer item can draw from now (an ImageTileTier), or -1.
 	public int activeViewerTier() {
@@ -501,9 +539,32 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 
 	private double nowMs() { return (double)self._clock.elapsedMillis(); }
 
+	private void wakeImmediate() {
+		if (self._started && !self._closed && !self._inRenderFrame && !self._immediateWake) {
+			self._immediateWake = true;
+			GUI.post(self);
+		}
+	}
+
+	private void armDelayedFrame(double delay) {
+		var timerWork = self._frameTimerWork;
+		if (self._closed || !self._started || self._delayedFrameScheduled || timerWork == null) { return; }
+		self._delayedFrameScheduled = true;
+		GUI.postAfter(delay, timerWork);
+	}
+
+	private void armIdleProbe() {
+		var probe = self._idleProbe;
+		if (self._closed || self._idleProbeScheduled || probe == null) { return; }
+		self._idleProbeScheduled = true;
+		GUI.postAfter(0.25, probe);
+	}
+
 	private void markInteractive(double durationMs = 250.0) {
 		double until = self.nowMs() + durationMs;
 		if (until > self._activeUntilMs) { self._activeUntilMs = until; }
+		self._needsRender = true;
+		self.wakeImmediate();
 	}
 
 	private void rebuildVisiblePosIndex() {
@@ -575,7 +636,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 			for (int i = 0; i < initBatch; i++) {
 				streamer.requestThumbnail(i, true);
 			}
-			int backfillEnd = totalItems < 512 ? totalItems : 512;
+			int backfillEnd = totalItems < 128 ? totalItems : 128;
 			for (int i = initBatch; i < backfillEnd; i++) {
 				streamer.requestMicro(i);
 			}
@@ -783,7 +844,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 					self._pendingHoverItem = hit;
 					self._pendingHoverSinceMs = now;
 					if (hit >= 0 && self._previewCache != null) { self._previewCache.noteHover(hit); }
-					self.markInteractive(100.0);
+					self.markInteractive(160.0);
 				}
 				return true;
 			}
@@ -958,8 +1019,8 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 			return true;
 		}
 
-		self._scrollQuietUntilMs = now + 200.0;
-		double mult = ev.precise ? 1.5 : 24.0;
+		self._scrollQuietUntilMs = now + 180.0;
+		double mult = ev.precise ? 1.5 : 44.0;
 		float nextY = g.scrollY - (float)(ev.deltaY * scale * mult);
 		float maxY = g.maxScrollYFor(self._source, self._visibleOrder, self._lastVw, self._lastVh);
 		if (nextY < 0.0f) { nextY = 0.0f; }
@@ -1066,7 +1127,10 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		if ((ev.modifiers.command || ev.modifiers.control) && (ev.key == APP_KEY_Q || ev.key == APP_KEY_W)) {
 			return false;
 		}
-		if (self._customKeyHandler != null && self._customKeyHandler.handleKey(self, ev)) { return true; }
+		if (self._customKeyHandler != null && self._customKeyHandler.handleKey(self, ev)) {
+			self.markInteractive(150.0);
+			return true;
+		}
 		if (ev.modifiers.command || ev.modifiers.control || ev.modifiers.alt) { return false; }
 		bool isDown = (ev.action == APP_KEY_PRESSED || ev.action == APP_KEY_REPEATED);
 		if (!isDown) { return false; }
@@ -1096,6 +1160,9 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	public void renderNow() {
 		if (self._closed || self._verifyCapture || self._inRenderFrame) { return; }
 		self.renderFrame(false);
+		if (self._started && !self._closed && (self._needsRender || self._pager.needsFrame() || self._zoomGrid.active || self.nowMs() < self._activeUntilMs)) {
+			self.wakeImmediate();
+		}
 	}
 
 	private void syncViewportSize(ImageGrid g, float vw, float vh) {
@@ -1124,7 +1191,50 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	}
 
 	/// Renders a frame and schedules the next gallery turn through the application executor.
-	public void run() { self.renderFrame(true); }
+	public void run() {
+		self._started = true;
+		self._immediateWake = false;
+		if (self._closed) { return; }
+		self.renderFrame(true);
+	}
+
+	/// Delayed frame callback invoked by `ImageGalleryFrameTimer`.
+	public void onDelayedFrame() {
+		self._started = true;
+		self._delayedFrameScheduled = false;
+		if (self._closed) { return; }
+		self.renderFrame(true);
+	}
+
+	/// Low-frequency idle check invoked when the gallery is dormant at 0 Hz.
+	public void onIdleProbe() {
+		self._idleProbeScheduled = false;
+		if (self._closed || !self._started) { return; }
+		if (!self._window.isOpen()) {
+			self.close();
+			GUI.requestQuit();
+			return;
+		}
+		if (self._immediateWake || self._delayedFrameScheduled || self._inRenderFrame) { return; }
+		double nowCheck = self.nowMs();
+		bool resized = false;
+		if (self._grid != null) {
+			float curVw = (float)self._view.pixelWidth();
+			float curVh = (float)self._view.pixelHeight();
+			if (curVw > 0.0f && curVh > 0.0f && (curVw != self._lastVw || curVh != self._lastVh)) {
+				resized = true;
+			}
+		}
+		var activeStreamer = self._streamer;
+		bool hasStreamingWork = activeStreamer != null && activeStreamer.pendingCount() > 0;
+		bool hoverPending = self.mode == GALLERY_MODE_GRID && self._pendingHoverItem >= 0;
+		bool needsWork = self._verifyCapture || self._grid == null || resized || self._needsRender || self._readback != null || self._pager.needsFrame() || self._zoomGrid.active || (self.mode == GALLERY_MODE_VIEWER && self._scrubber.needsFrame(nowCheck)) || hasStreamingWork || hoverPending || nowCheck < self._activeUntilMs;
+		if (needsWork) {
+			self.renderFrame(true);
+			return;
+		}
+		self.armIdleProbe();
+	}
 
 	private void renderFrame(bool scheduleNext) {
 		if (self._inRenderFrame) { return; }
@@ -1152,6 +1262,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		if (!self._view.error().isEmpty()) { throw self._view.error(); }
 
 		bool hasStreamingWork = false;
+		bool frameRetry = false;
 		if (ready) {
 			var surface = self._view.frameRenderer();
 			if (self._grid == null) { self.initializeGPU(surface); }
@@ -1167,14 +1278,28 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 			var activeStreamer = self._streamer;
 			if (activeStreamer != null) {
 				bool pagerMoving = self.mode == GALLERY_MODE_VIEWER && (self._pager.isGestureActive() || self._pager.animating || self._pager.closing);
-				float uploadBudget = pagerMoving ? 0.4f : (self.mode == GALLERY_MODE_VIEWER ? 4.0f : (scrollingNow ? 0.7f : 1.5f));
-				activeStreamer.drainUploads(uploadBudget, !pagerMoving && (!scrollingNow || self.mode == GALLERY_MODE_VIEWER));
+				float uploadBudget = pagerMoving ? 0.35f : (self.mode == GALLERY_MODE_VIEWER ? 4.0f : (scrollingNow ? 0.5f : 1.5f));
+				int uploadedNow = activeStreamer.drainUploads(uploadBudget, !pagerMoving && (!scrollingNow || self.mode == GALLERY_MODE_VIEWER));
+				if (uploadedNow > 0) { self._needsRender = true; }
 				if (activeStreamer.aspectRatiosUpdated && self._grid != null) {
 					self._grid.invalidateLayout();
+					self._needsRender = true;
 				}
 				activeStreamer.pumpDispatch();
 				hasStreamingWork = activeStreamer.outstanding() > 0 || activeStreamer.pendingUploadCount() > 0;
 			}
+
+			/* If a stale timer fired after an immediate wake already rendered and settled, skip presenting a redundant frame. */
+			bool hoverPending = self.mode == GALLERY_MODE_GRID && self._pendingHoverItem >= 0;
+			if (scheduleNext && !self._verifyCapture && self._readback == null && !self._needsRender && !self._pager.needsFrame() && !self._zoomGrid.active && !(self.mode == GALLERY_MODE_VIEWER && self._scrubber.needsFrame(now)) && !hasStreamingWork && !hoverPending && now >= self._activeUntilMs) {
+				float chkVw = (float)self._view.pixelWidth();
+				float chkVh = (float)self._view.pixelHeight();
+				if (self._grid != null && (chkVw <= 0.0f || chkVh <= 0.0f || (chkVw == self._lastVw && chkVh == self._lastVh))) {
+					self.armIdleProbe();
+					return;
+				}
+			}
+			self._needsRender = false;
 
 			var rb = self._readback;
 			if (rb != null) {
@@ -1316,6 +1441,9 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 						} else if (!surface.present()) {
 							throw surface.error();
 						}
+					} else if (frame == GPU_SURFACE_FRAME_RETRY) {
+						frameRetry = true;
+						self._needsRender = true;
 					} else if (frame == GPU_SURFACE_FRAME_UNAVAILABLE) {
 						throw self._view.error();
 					}
@@ -1323,14 +1451,31 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 			}
 		}
 
-		if (!scheduleNext) { return; }
+		if (!scheduleNext) {
+			if (frameRetry && self._started && !self._closed && !self._immediateWake) {
+				self.armDelayedFrame(0.012);
+			}
+			return;
+		}
+		var endStreamer = self._streamer;
+		if (endStreamer != null && endStreamer.pendingCount() > 0) { hasStreamingWork = true; }
 		double nowCheck = self.nowMs();
-		bool highRate = self._verifyCapture || self._pager.needsFrame() || self._zoomGrid.active || (self.mode == GALLERY_MODE_VIEWER && self._scrubber.needsFrame(nowCheck)) || hasStreamingWork || nowCheck < self._activeUntilMs;
-		double targetPeriod = highRate ? (1.0 / 120.0) : (1.0 / 60.0);
-		double elapsedSec = (double)frameTimer.elapsedMillis() / 1000.0;
-		double delay = targetPeriod - elapsedSec - 0.001;
-		if (delay < 0.001) { delay = 0.001; }
-		GUI.postAfter(delay, self);
+		bool hoverPendingEnd = self.mode == GALLERY_MODE_GRID && self._pendingHoverItem >= 0;
+		bool keepRunning = self._verifyCapture || !ready || self._needsRender || self._readback != null || self._pager.needsFrame() || self._zoomGrid.active || (self.mode == GALLERY_MODE_VIEWER && self._scrubber.needsFrame(nowCheck)) || hasStreamingWork || hoverPendingEnd || nowCheck < self._activeUntilMs;
+		if (!keepRunning) {
+			self.armIdleProbe();
+			return;
+		}
+		if (self._immediateWake || self._delayedFrameScheduled) { return; }
+		double delay = 0.012;
+		if (!frameRetry) {
+			bool highRate = self._verifyCapture || self._needsRender || self._pager.needsFrame() || self._zoomGrid.active || (self.mode == GALLERY_MODE_VIEWER && self._scrubber.needsFrame(nowCheck)) || nowCheck < self._activeUntilMs;
+			double targetPeriod = highRate ? (1.0 / 120.0) : (1.0 / 30.0);
+			double elapsedSec = (double)frameTimer.elapsedMillis() / 1000.0;
+			delay = targetPeriod - elapsedSec - 0.001;
+			if (delay < 0.001) { delay = 0.001; }
+		}
+		self.armDelayedFrame(delay);
 	}
 
 	/// Releases the gallery's native registrations, tile pipeline and GPU resources.
@@ -1342,6 +1487,11 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 			return;
 		}
 		self._closed = true;
+		self._idleProbe = null;
+		self._frameTimerWork = null;
+		self._immediateWake = false;
+		self._delayedFrameScheduled = false;
+		self._idleProbeScheduled = false;
 		if (scope != null) { try { scope.cancel(); } catch (string ignored) {} }
 		self._scope = null;
 		self._customKeyHandler = null;

@@ -942,7 +942,43 @@ class TargetToolchain:
     # shell's xcrun, developer directory and SDKROOT name only its macOS SDK.
     SYSTEM_XCRUN = Path("/usr/bin/xcrun")
     _APPLE_SHELL_VARIABLES = ("DEVELOPER_DIR", "SDKROOT")
+    # Variables Nix's Darwin shell sets that redirect Apple Clang ASan links
+    # toward Nix's compiler-rt-libc (which deadlocks before main() on macOS 27).
+    _DARWIN_ASAN_STRIP_VARIABLES = frozenset({"DEVELOPER_DIR", "SDKROOT", "NIX_LDFLAGS", "LIBRARY_PATH"})
     _UNRESOLVED: ClassVar[object] = object()
+
+    @classmethod
+    def _is_apple_clang_driver(cls, driver: str) -> bool:
+        path = Path(driver)
+        text = str(path)
+        if text in {"/usr/bin/clang", "/usr/bin/clang++", "/usr/bin/cc", "/usr/bin/c++"}:
+            return True
+        return path.name in {"clang", "clang++"} and (
+            ".app/Contents/Developer/" in text or text.startswith("/Library/Developer/")
+        )
+
+    @classmethod
+    def _uses_address_sanitizer(cls, command: Sequence[str]) -> bool:
+        for argument in command[1:]:
+            if argument.startswith("-fsanitize=") and "address" in argument.split("=", 1)[1].split(","):
+                return True
+        return False
+
+    @classmethod
+    def darwin_asan_environment(
+        cls,
+        command: Sequence[str],
+        environment: Mapping[str, str] | None = None,
+        *,
+        platform: str | None = None,
+    ) -> dict[str, str] | None:
+        """Sanitized subprocess environment for Apple Clang with ASan on Darwin, or None when unchanged."""
+        if (sys.platform if platform is None else platform) != "darwin" or not command:
+            return None
+        if not cls._is_apple_clang_driver(command[0]) or not cls._uses_address_sanitizer(command):
+            return None
+        source = os.environ if environment is None else environment
+        return {key: value for key, value in source.items() if key not in cls._DARWIN_ASAN_STRIP_VARIABLES}
 
     def __init__(
         self,
@@ -1474,13 +1510,12 @@ class _PreludeAccelerator:
         arguments = arguments[:-1]
         if arguments[:2] == ["-x", "c"]:
             arguments = arguments[2:]
-        built = self._runner(
-            [command[0], "-x", "c-header", *arguments, str(source), "-o", str(header)],
-            capture_output=True,
-            text=True,
-            check=False,
-            shell=False,
-        )
+        pch_command = [command[0], "-x", "c-header", *arguments, str(source), "-o", str(header)]
+        run_kwargs: dict[str, object] = {"capture_output": True, "text": True, "check": False, "shell": False}
+        env = TargetToolchain.darwin_asan_environment(pch_command)
+        if env is not None:
+            run_kwargs["env"] = env
+        built = self._runner(pch_command, **run_kwargs)
         return header if built.returncode == 0 else None
 
 
@@ -3026,14 +3061,22 @@ class NativePlanBuilder:
         if prelude:
             # Every compile command ends with `-c <source> -o <object>`.
             accelerated = [*command[:-4], *prelude, *command[-4:]]
-            completed = self._runner(accelerated, capture_output=True, text=True, check=False, shell=False)
+            run_kwargs: dict[str, object] = {"capture_output": True, "text": True, "check": False, "shell": False}
+            env = TargetToolchain.darwin_asan_environment(accelerated)
+            if env is not None:
+                run_kwargs["env"] = env
+            completed = self._runner(accelerated, **run_kwargs)
             if completed.returncode == 0:
                 return True
         self._run(command)
         return False
 
     def _run(self, command: list[str]) -> None:
-        completed = self._runner(command, capture_output=True, text=True, check=False, shell=False)
+        run_kwargs: dict[str, object] = {"capture_output": True, "text": True, "check": False, "shell": False}
+        env = TargetToolchain.darwin_asan_environment(command)
+        if env is not None:
+            run_kwargs["env"] = env
+        completed = self._runner(command, **run_kwargs)
         if completed.returncode != 0:
             rendered = " ".join(shlex.quote(part) for part in command)
             detail = completed.stderr.strip()
@@ -3105,9 +3148,13 @@ class _DarwinLinkReceipt:
             _DarwinLinkReceipt(Path("."), runner, command, [], Path("a.out"), {})._run([*command, "-###"])
 
     def _run(self, command: list[str]) -> subprocess.CompletedProcess[str]:
-        key = ("run", *command)
+        env = TargetToolchain.darwin_asan_environment(command)
+        key = ("run", *command) if env is None else ("run-sanitized", *command)
         if key not in self._queries:
-            self._queries[key] = self.runner(command, capture_output=True, text=True, check=False, shell=False)
+            run_kwargs: dict[str, object] = {"capture_output": True, "text": True, "check": False, "shell": False}
+            if env is not None:
+                run_kwargs["env"] = env
+            self._queries[key] = self.runner(command, **run_kwargs)
         return self._queries[key]
 
     def _file(self, path: str | Path) -> dict[str, object]:
@@ -3333,7 +3380,9 @@ class _DarwinLinkReceipt:
                 "cwd": str(Path.cwd()),
                 "host": list(os.uname()),
                 "environment": hashlib.sha256(
-                    _ObjectCache._encoded(NativeToolEnvironment.view(os.environ))
+                    _ObjectCache._encoded(
+                        NativeToolEnvironment.view(TargetToolchain.darwin_asan_environment(self.command) or os.environ)
+                    )
                 ).hexdigest(),
             }
         except OSError, ValueError, IndexError:
@@ -3881,25 +3930,24 @@ class _ObjectCache:
                     else []
                 )
                 started = time.perf_counter()
-                scanned = self._runner(
-                    [
-                        str(tool),
-                        *arguments,
-                        "-E",
-                        "-MD",
-                        "-MF",
-                        str(depfile),
-                        "-MT",
-                        "btrc-object",
-                        *header_arguments,
-                        "-o",
-                        str(preprocessed),
-                    ],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                    shell=False,
-                )
+                scan_command = [
+                    str(tool),
+                    *arguments,
+                    "-E",
+                    "-MD",
+                    "-MF",
+                    str(depfile),
+                    "-MT",
+                    "btrc-object",
+                    *header_arguments,
+                    "-o",
+                    str(preprocessed),
+                ]
+                scan_env = TargetToolchain.darwin_asan_environment(scan_command)
+                scan_kwargs: dict[str, object] = {"capture_output": True, "text": True, "check": False, "shell": False}
+                if scan_env is not None:
+                    scan_kwargs["env"] = scan_env
+                scanned = self._runner(scan_command, **scan_kwargs)
                 result.scan_s = time.perf_counter() - started
                 if scanned.returncode:
                     result.reason = "dependency-scan-failed"
@@ -3932,7 +3980,9 @@ class _ObjectCache:
                     # Compiler wrappers and drivers observe environment beyond
                     # CPATH and SDKROOT; hash every variable the tools can read
                     # (NativeToolEnvironment) without persisting their values.
-                    "environment": hashlib.sha256(self._encoded(NativeToolEnvironment.view(os.environ))).hexdigest(),
+                    "environment": hashlib.sha256(
+                        self._encoded(NativeToolEnvironment.view(scan_env if scan_env is not None else os.environ))
+                    ).hexdigest(),
                     "preprocessed": self._file_digest(preprocessed),
                     "dependencies": [{"path": str(path), "sha256": self._file_digest(path)} for path in dependencies],
                 }

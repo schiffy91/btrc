@@ -174,6 +174,7 @@ class SearchField {
 	private RGBA _textColor;
 	private RGBA _iconColor;
 	private double _cornerRadius = 7.0;
+	private int _iconRevision = 0;
 	private Vector<SearchFieldRegistration> _handlers = [];
 
 	/// Builds a search bar with the given placeholder text, callback scope and optional debounce interval.
@@ -221,6 +222,7 @@ class SearchField {
 	private void refreshIcons() {
 		self._searchIcon.setImageHandle(SymbolRasterizer.rasterizeHandle(SYMBOL_SEARCH, 32, self._iconColor));
 		self._clearIcon.setImageHandle(SymbolRasterizer.rasterizeHandle(SYMBOL_CLOSE, 32, self._iconColor));
+		self._iconRevision++;
 	}
 
 	private void syncClearVisibility() {
@@ -323,6 +325,51 @@ class SearchField {
 	/// @returns true when the query is non-empty
 	public bool isClearVisible() { return self._clearButton.isVisible(); }
 
+	/// Shows or hides the search bar root view.
+	///
+	/// @param visible true to show the search bar, false to hide it
+	/// @example Hide and show a search bar
+	/// ```btrc no-run
+	/// import Library.Interop.Callback;
+	/// import Library.UI.Native;
+	/// import Library.UI.Native.SearchField;
+	///
+	/// GUI.initialize();
+	/// var scope = CallbackScope();
+	/// var search = SearchField("Filter", scope);
+	/// search.setVisible(false);
+	/// search.setVisible(true);
+	/// scope.cancel();
+	/// GUI.close();
+	/// ```
+	public void setVisible(bool visible) { self._root.setVisible(visible); }
+
+	/// Returns how many times the search and clear vector icons have been rasterized.
+	///
+	/// Repeated `setAppearance` calls with an unchanged `iconColor` reuse the
+	/// cached icon handles and leave this counter unchanged.
+	///
+	/// @returns number of icon rasterization passes performed since construction
+	/// @example Check icon rasterization caching
+	/// ```btrc no-run
+	/// import Library.Interop.Callback;
+	/// import Library.Media.Image;
+	/// import Library.UI.Native;
+	/// import Library.UI.Native.SearchField;
+	///
+	/// GUI.initialize();
+	/// var scope = CallbackScope();
+	/// var search = SearchField("Filter", scope);
+	/// var c = RGBA(40, 42, 48, 255);
+	/// search.setAppearance(c, c, RGBA(240, 240, 240, 255), RGBA(150, 156, 170, 255));
+	/// int rev = search.iconRevision();
+	/// search.setAppearance(c, c, RGBA(240, 240, 240, 255), RGBA(150, 156, 170, 255));
+	/// if (search.iconRevision() != rev) { throw "Unexpected icon re-rasterization"; }
+	/// scope.cancel();
+	/// GUI.close();
+	/// ```
+	public int iconRevision() { return self._iconRevision; }
+
 	/// Arranges the search bar's children inside a `(width, height)` box in logical points.
 	///
 	/// @param width inner width in logical points
@@ -373,10 +420,12 @@ class SearchField {
 	public void setAppearance(RGBA background, RGBA border, RGBA textColor, RGBA iconColor, double cornerRadius = 7.0) {
 		if (background == null || border == null || textColor == null || iconColor == null) { throw "SearchField appearance color is missing"; }
 		if (!Math.isFinite(cornerRadius) || cornerRadius < 0.0) { throw "SearchField cornerRadius must be finite and non-negative"; }
-		self._background = background;
-		self._border = border;
-		self._textColor = textColor;
-		self._iconColor = iconColor;
+		var nextIconColor = RGBA(iconColor.red, iconColor.green, iconColor.blue, iconColor.alpha);
+		bool iconChanged = self._iconColor != nextIconColor;
+		self._background = RGBA(background.red, background.green, background.blue, background.alpha);
+		self._border = RGBA(border.red, border.green, border.blue, border.alpha);
+		self._textColor = RGBA(textColor.red, textColor.green, textColor.blue, textColor.alpha);
+		self._iconColor = nextIconColor;
 		self._cornerRadius = cornerRadius;
 		self._root.setFill(background);
 		self._root.setBorder(border, 1.0);
@@ -384,7 +433,9 @@ class SearchField {
 		double bgLum = 0.299 * (double)background.red + 0.587 * (double)background.green + 0.114 * (double)background.blue;
 		double textLum = 0.299 * (double)textColor.red + 0.587 * (double)textColor.green + 0.114 * (double)textColor.blue;
 		self._root.setDarkAppearance(bgLum < textLum);
-		self.refreshIcons();
+		if (iconChanged) {
+			self.refreshIcons();
+		}
 	}
 
 	/// Returns the current search query text.

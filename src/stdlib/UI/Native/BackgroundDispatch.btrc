@@ -247,13 +247,17 @@ class GUIBackgroundDispatcher implements IApplicationPublicationHandler, IGUIBac
 	private ConcurrentQueue<BackgroundDispatchJob> _readyQueue;
 	private long long _nextSequence = 0LL;
 
+	/* Opens the one-time background worker pool; rollback joins workers only on startup failure. */
+	@ui(allowBlocking)
+	private class BackgroundJobsOpen openWorkerPool() { return BackgroundJobExecutor.open(2, 256); }
+
 	/// Creates and attaches a background dispatcher for `application`.
 	public GUIBackgroundDispatcher(IApplication application) {
 		self._application = application;
 		self._scope = CallbackScope();
 		self._readyQueue = new ConcurrentQueue<BackgroundDispatchJob>(4096);
 		self._generation = BackgroundJobGeneration(1ULL);
-		BackgroundJobsOpen opened = BackgroundJobExecutor.open(2, 256);
+		BackgroundJobsOpen opened = GUIBackgroundDispatcher.openWorkerPool();
 		BackgroundJobExecutor? executor = opened.executor;
 		if (opened.kind != BACKGROUND_JOBS_OPENED || executor == null) {
 			throw "GUI.dispatchBackground failed to open worker pool: " + opened.error;

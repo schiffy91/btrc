@@ -241,12 +241,86 @@ void assertLinesAndTriangles() {
 	Expect.isTrue(!degen.hasDirty());
 }
 
+void assertStrokeRoundedRectInset() {
+	Image image = Image(40, 40);
+	image.fill(RGBA(0, 0, 0, 255));
+	image.trackDirty(true);
+	image.strokeRoundedRectInset(4.0, 4.0, 32.0, 32.0, 6.0, 2.0, RGBA(0, 255, 0, 255));
+	Expect.isTrue(image.hasDirty());
+	/* Dirty bounds stay strictly inside [4, 36) x [4, 36). */
+	Expect.isTrue(image.dirtyLeft() == 4 && image.dirtyTop() == 4 && image.dirtyWidth() == 32 && image.dirtyHeight() == 32);
+
+	/* Zero pixels written outside [4, 36) x [4, 36). */
+	for (int i = 0; i < 40; i++) {
+		Expect.isTrue(image.pixel(3, i) == RGBA(0, 0, 0, 255));
+		Expect.isTrue(image.pixel(36, i) == RGBA(0, 0, 0, 255));
+		Expect.isTrue(image.pixel(i, 3) == RGBA(0, 0, 0, 255));
+		Expect.isTrue(image.pixel(i, 36) == RGBA(0, 0, 0, 255));
+	}
+	/* Outer edge pixels are solid green; inner cavity and corner outside arc remain black. */
+	Expect.isTrue(image.pixel(20, 4) == RGBA(0, 255, 0, 255));
+	Expect.isTrue(image.pixel(20, 5) == RGBA(0, 255, 0, 255));
+	Expect.isTrue(image.pixel(20, 6) == RGBA(0, 0, 0, 255));
+	Expect.isTrue(image.pixel(4, 20) == RGBA(0, 255, 0, 255));
+	Expect.isTrue(image.pixel(35, 20) == RGBA(0, 255, 0, 255));
+	Expect.isTrue(image.pixel(20, 35) == RGBA(0, 255, 0, 255));
+	Expect.isTrue(image.pixel(20, 20) == RGBA(0, 0, 0, 255));
+	Expect.isTrue(image.pixel(4, 4) == RGBA(0, 0, 0, 255));
+
+	/* 4-corner symmetry and smooth anti-aliased rounded corners. */
+	int softened = 0;
+	for (int y = 4; y < 14; y++) {
+		for (int x = 4; x < 14; x++) {
+			RGBA tl = image.pixel(x, y);
+			Expect.isTrue(tl == image.pixel(39 - x, y));
+			Expect.isTrue(tl == image.pixel(x, 39 - y));
+			Expect.isTrue(tl == image.pixel(39 - x, 39 - y));
+			if (tl.green > 0 && tl.green < 255) { softened++; }
+		}
+	}
+	Expect.isTrue(softened >= 6);
+
+	/* Sharp inset border (radius == 0) keeps crisp 90-degree corners strictly inside. */
+	Image sharp = Image(20, 20);
+	sharp.fill(RGBA(0, 0, 0, 255));
+	sharp.strokeRoundedRectInset(4.0, 4.0, 12.0, 12.0, 0.0, 2.0, RGBA(255, 0, 0, 255));
+	Expect.isTrue(sharp.pixel(3, 4) == RGBA(0, 0, 0, 255));
+	Expect.isTrue(sharp.pixel(4, 3) == RGBA(0, 0, 0, 255));
+	Expect.isTrue(sharp.pixel(4, 4) == RGBA(255, 0, 0, 255));
+	Expect.isTrue(sharp.pixel(5, 5) == RGBA(255, 0, 0, 255));
+	Expect.isTrue(sharp.pixel(6, 6) == RGBA(0, 0, 0, 255));
+	Expect.isTrue(sharp.pixel(15, 15) == RGBA(255, 0, 0, 255));
+	Expect.isTrue(sharp.pixel(16, 15) == RGBA(0, 0, 0, 255));
+
+	/* When thickness >= half shorter side, strokeRoundedRectInset matches fillRoundedRect. */
+	Image thick = Image(24, 24);
+	Image filled = Image(24, 24);
+	thick.fill(RGBA(10, 20, 30, 255));
+	filled.fill(RGBA(10, 20, 30, 255));
+	thick.strokeRoundedRectInset(4.0, 4.0, 16.0, 16.0, 5.0, 10.0, RGBA(200, 120, 40, 255));
+	filled.fillRoundedRect(4.0, 4.0, 16.0, 16.0, 5.0, RGBA(200, 120, 40, 255));
+	Expect.isTrue(thick.diff(filled).exact());
+}
+
+void assertMathPow() {
+	Expect.isTrue(Math.fabs(Math.pow(9.0f, 0.5f) - 3.0f) < 1e-6f);
+	Expect.isTrue(Math.fabs(Math.pow(4.0f, 1.5f) - 8.0f) < 1e-5f);
+	Expect.isTrue(Math.fabs(Math.pow(4.0f, -0.5f) - 0.5f) < 1e-6f);
+	Expect.isTrue(Math.fabs(Math.pow(5.0f, 0.0f) - 1.0f) < 1e-6f);
+	Expect.isTrue(Math.absDouble(Math.powDouble(2.0, 0.5) - Math.sqrtDouble(2.0)) < 1e-12);
+	Expect.isTrue(Math.absDouble(Math.powDouble(8.0, 1.0 / 3.0) - 2.0) < 1e-12);
+	Expect.isTrue(Math.absDouble(Math.powDouble(16.0, -0.25) - 0.5) < 1e-12);
+	Expect.isTrue(Math.absDouble(Math.powDouble(2.5, 2.0) - 6.25) < 1e-12);
+}
+
 int main() {
 	assertRoundedRect();
 	assertStrokeRoundedRect();
+	assertStrokeRoundedRectInset();
 	assertCircles();
 	assertArcs();
 	assertLinesAndTriangles();
+	assertMathPow();
 	print("PASS: test_stdlib_image_vector_sdf");
 	return 0;
 }

@@ -105,9 +105,9 @@ class MacOSScrollLayout implements IMacOSContainerLayout {
 	}
 
 	public void close() {
-		self.requireMainThread();
 		var scroll = self._scroll;
 		if (scroll == null) { return; }
+		self.requireMainThread();
 		scroll.setDocumentView(null);
 		scroll.removeFromSuperview();
 		self._scroll = null;

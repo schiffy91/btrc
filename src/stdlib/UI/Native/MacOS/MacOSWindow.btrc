@@ -794,9 +794,9 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 	}
 
 	public CallbackCancellation close() {
-		self.requireMainThread();
 		var window = self._window;
 		if (window == null) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self.requireMainThread();
 		if (self._closeFailure != "") { throw self._closeFailure; }
 		if (self._mutating) { throw "Window root mutation is already active"; }
 		if (!self._closing) {
@@ -811,9 +811,9 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 	}
 
 	public CallbackCancellation pollClose() {
-		self.requireMainThread();
 		var window = self._window;
 		if (window == null) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self.requireMainThread();
 		if (!self._closing) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
 		if (self._closeFailure != "") { throw self._closeFailure; }
 		if (self._mutating) { throw "Window root mutation is already active"; }
@@ -853,7 +853,10 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 		return result;
 	}
 
-	public void __del__() { if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native window destroyed before subtree cleanup completed"; } }
+	public void __del__() {
+		if (self._window == null) { return; }
+		if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native window destroyed before subtree cleanup completed"; }
+	}
 }
 
 class MacOSWindowCloseTransaction implements IWindowCloseTransaction {
