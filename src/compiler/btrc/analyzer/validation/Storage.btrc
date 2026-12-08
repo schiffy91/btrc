@@ -377,7 +377,7 @@ class StorageValidator {
 				}
 			}
 		}
-		if (!self.state.owner.startsWith(owner + ".")) {
+		if (!self.types.canAccessPrivate(owner)) {
 			TypeValidator.fail("Cannot access private method '" + method.name + "' of class '" + owner + "'", site);
 		}
 	}

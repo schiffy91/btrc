@@ -101,7 +101,7 @@ class NameValidator {
 		if (owner == "") { return false; }
 		Node? declaration = self.declaredMember(owner, memberName, declarationKind, classAccess, self.state.analyzed);
 		if (declaration == null) { return false; }
-		if ((declaration.access == "private" || declaration.isPrivateStatic) && !self.state.owner.startsWith(owner + ".")) {
+		if ((declaration.access == "private" || declaration.isPrivateStatic) && !self.types.canAccessPrivate(owner)) {
 			TypeValidator.fail("Cannot access private " + memberKind + " '" + memberName + "' of class '" + owner + "'", site);
 		}
 		return true;

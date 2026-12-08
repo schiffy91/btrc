@@ -197,13 +197,13 @@ class CallValidator {
 
 	private void validateMethodAccess(string className, Node method, Node site) {
 		if (method.access != "private" && !method.isPrivateStatic) { return; }
-		if (!self.state.owner.startsWith(className + ".")) {
+		if (!self.types.canAccessPrivate(className)) {
 			TypeValidator.fail("Cannot access private method '" + method.name + "' of class '" + className + "'", site);
 		}
 	}
 
 	public void validateConstructorAccess(string className, Node constructor, Node site) {
-		if (constructor.access == "private" && !self.state.owner.startsWith(className + ".")) {
+		if (constructor.access == "private" && !self.types.canAccessPrivate(className)) {
 			TypeValidator.fail("Cannot call private constructor of class '" + className + "'", site);
 		}
 	}

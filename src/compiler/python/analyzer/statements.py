@@ -1058,14 +1058,20 @@ class StatementAnalyzer:
         """Only a nullable binding's accesses are checked, so only it needs a non-null fact."""
         return binding_type is not None and binding_type.is_nullable
 
-    def _stores_nonnull(self, expression) -> bool:
+    def _stores_nonnull(self, expression, facts=None) -> bool:
         """Whether a stored value cannot be null: a path the flow proved, or a non-nullable reference."""
         if expression is None or self.flow.is_null_literal(expression):
             return False
-        if self.flow.is_known_nonnull(expression):
+        active = self.session.nonnull_paths if facts is None else facts
+        path = self.flow.access_path(expression)
+        if path is not None and path in active:
             return True
         if isinstance(expression, TernaryExpr):
-            return self._stores_nonnull(expression.true_expr) and self._stores_nonnull(expression.false_expr)
+            true_facts = active | self.flow.nonnull_facts_for_outcome(expression.condition, True)
+            false_facts = active | self.flow.nonnull_facts_for_outcome(expression.condition, False)
+            return self._stores_nonnull(expression.true_expr, true_facts) and self._stores_nonnull(
+                expression.false_expr, false_facts
+            )
         if isinstance(expression, (ListLiteral, MapLiteral, BraceInitializer)):
             return True
         if isinstance(expression, FieldAccessExpr) and getattr(expression, "optional", False):

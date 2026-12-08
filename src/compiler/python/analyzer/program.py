@@ -384,6 +384,8 @@ class DeclarationIndex:
     class_table: dict[str, ClassInfo] = field(default_factory=dict)
     annotation_table: dict[str, AnnotationDecl] = field(default_factory=dict)
     aspect_table: dict[str, ClassDecl] = field(default_factory=dict)
+    # Synthetic SAM adapter class name -> enclosing owner class name.
+    synthetic_class_owners: dict[str, str] = field(default_factory=dict)
     native_lifetime_operations: set[str] = field(default_factory=set)
     # Lifetime operations a program may call directly, each with its declared
     # unmanaged handle typedefs (package-manifest.md, unmanaged-handles).
@@ -417,6 +419,19 @@ class DeclarationIndex:
                 self.typedef_table,
             )
         )
+
+    def can_access_private(self, current_class_name: str | None, owner: str) -> bool:
+        """Whether ``current_class_name`` may access private members declared on ``owner``."""
+        if not current_class_name or not owner:
+            return False
+        current: str | None = current_class_name
+        seen: set[str] = set()
+        while current is not None and current not in seen:
+            if current == owner:
+                return True
+            seen.add(current)
+            current = self.synthetic_class_owners.get(current)
+        return False
 
 
 @dataclass(frozen=True)

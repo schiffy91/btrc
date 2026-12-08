@@ -353,47 +353,74 @@ class IRNode {
 	}
 
 	/* The scalar operands, then the control parts, arguments and statements. */
-	private void appendChildren(Vector<IRNode> result) {
+	public void appendChildren(Vector<IRNode> result) {
+		if (self.left != null) { result.push(self.left); }
+		if (self.right != null) { result.push(self.right); }
 		int domain = self.payloadDomain();
-		IRNode? child = null;
-		child = self.left;
-		if (child != null) { result.push(child); }
-		child = self.right;
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_UNARY ? ((IRUnaryPayload)self.payload).operand : domain == IR_PAYLOAD_CONVERSION_AGGREGATE ? ((IRConversionPayload)self.payload).operand : null);
-		if (child != null) { result.push(child); }
-		child = self.expr;
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)self.payload).obj : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)self.payload).obj : null);
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)self.payload).index : null);
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).condition : null);
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).trueExpr : null);
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).falseExpr : null);
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)self.payload).arraySize : null);
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_DECLARATION ? ((IRDeclarationPayload)self.payload).init : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).init : null);
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_PROJECTION_DESIGNATION ? ((IRProjectionPayload)self.payload).value : domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).value : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)self.payload).value : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)self.payload).value : null);
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).target : domain == IR_PAYLOAD_VALUE_FLOW ? ((IRValuePayload)self.payload).target : null);
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).thenBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)self.payload).thenBlock : null);
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).elseBlock : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)self.payload).elseBlock : null);
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).body : domain == IR_PAYLOAD_NATIVE ? ((IRNativePayload)self.payload).body : null);
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).update : null);
-		if (child != null) { result.push(child); }
-		child = (domain == IR_PAYLOAD_CONTROL_SEQUENCE ? ((IRControlPayload)self.payload).result : null);
-		if (child != null) { result.push(child); }
-		for argument in self.args() { result.push(argument); }
-		for statement in self.stmts() { result.push(statement); }
+		if (domain == IR_PAYLOAD_UNARY) {
+			IRNode? opnd = ((IRUnaryPayload)self.payload).operand;
+			if (opnd != null) { result.push(opnd); }
+		} else if (domain == IR_PAYLOAD_CONVERSION_AGGREGATE) {
+			IRNode? opnd = ((IRConversionPayload)self.payload).operand;
+			if (opnd != null) { result.push(opnd); }
+		}
+		if (self.expr != null) { result.push(self.expr); }
+		switch (domain) {
+			case IR_PAYLOAD_PROJECTION_DESIGNATION: {
+				var proj = (IRProjectionPayload)self.payload;
+				if (proj.obj != null) { result.push(proj.obj); }
+				if (proj.index != null) { result.push(proj.index); }
+				if (proj.value != null) { result.push(proj.value); }
+				break;
+			}
+			case IR_PAYLOAD_DECLARATION: {
+				var decl = (IRDeclarationPayload)self.payload;
+				if (decl.arraySize != null) { result.push(decl.arraySize); }
+				if (decl.init != null) { result.push(decl.init); }
+				break;
+			}
+			case IR_PAYLOAD_VALUE_FLOW: {
+				var val = (IRValuePayload)self.payload;
+				if (val.value != null) { result.push(val.value); }
+				if (val.target != null) { result.push(val.target); }
+				break;
+			}
+			case IR_PAYLOAD_CONTROL_SEQUENCE: {
+				var ctrl = (IRControlPayload)self.payload;
+				if (ctrl.condition != null) { result.push(ctrl.condition); }
+				if (ctrl.trueExpr != null) { result.push(ctrl.trueExpr); }
+				if (ctrl.falseExpr != null) { result.push(ctrl.falseExpr); }
+				if (ctrl.init != null) { result.push(ctrl.init); }
+				if (ctrl.value != null) { result.push(ctrl.value); }
+				if (ctrl.target != null) { result.push(ctrl.target); }
+				if (ctrl.thenBlock != null) { result.push(ctrl.thenBlock); }
+				if (ctrl.elseBlock != null) { result.push(ctrl.elseBlock); }
+				if (ctrl.body != null) { result.push(ctrl.body); }
+				if (ctrl.update != null) { result.push(ctrl.update); }
+				if (ctrl.result != null) { result.push(ctrl.result); }
+				break;
+			}
+			case IR_PAYLOAD_NATIVE: {
+				var nat = (IRNativePayload)self.payload;
+				if (nat.obj != null) { result.push(nat.obj); }
+				if (nat.value != null) { result.push(nat.value); }
+				if (nat.thenBlock != null) { result.push(nat.thenBlock); }
+				if (nat.elseBlock != null) { result.push(nat.elseBlock); }
+				if (nat.body != null) { result.push(nat.body); }
+				break;
+			}
+			default: break;
+		}
+		Vector<IRNode>? args = self.argsStorage;
+		if (args != null) {
+			for argument in args { result.push(argument); }
+		}
+		if (domain == IR_PAYLOAD_CONTROL_SEQUENCE) {
+			Vector<IRNode>? stmts = ((IRControlPayload)self.payload).stmtsStorage;
+			if (stmts != null) {
+				for statement in stmts { result.push(statement); }
+			}
+		}
 	}
 
 	/* Native builders reuse cleanup and return templates across branches.

@@ -1544,7 +1544,10 @@ class CallAnalyzer:
         if (
             cls.constructor is not None
             and cls.constructor.access == "private"
-            and (self.session.current_class is None or self.session.current_class.name != cls.name)
+            and not self.index.can_access_private(
+                self.session.current_class.name if self.session.current_class is not None else None,
+                cls.name,
+            )
         ):
             self.session.error(f"Cannot call private constructor of class '{cls.name}'", line, col)
         if cls.constructor is None:
