@@ -680,7 +680,7 @@ class CallTargetResolver {
 			Node ownerType = self.bodyType(receiver.type);
 			if (self.analyzed.isAnyClass(ownerType.base)) {
 				Node? member = self.analyzed.isGenericClass(ownerType.base) ? SemanticTypeSystem.genericMember(self.analyzed, ownerType.base, callee.field) : self.analyzed.classMember(ownerType.base, callee.field);
-				if (member == null || (member.kind != NK_FIELD_DECL && member.kind != NK_PROPERTY_DECL)) {
+				if (member == null || !((member.kind == NK_FIELD_DECL || member.kind == NK_PROPERTY_DECL) && member.access == "class")) {
 					Node? method = self.analyzed.isGenericClass(ownerType.base) ? self.analyzed.genericClassMethod(ownerType.base, callee.field) : self.analyzed.classMethod(ownerType.base, callee.field);
 					if (method != null && method.kind == NK_METHOD_DECL) {
 						return self.methodTarget(call, receiver, ownerType, method, variableTypes, false);
@@ -706,7 +706,7 @@ class CallTargetResolver {
 			}
 			if (self.analyzed.isClass(receiver.name)) {
 				Node? member = self.analyzed.classMember(receiver.name, callee.field);
-				if (member == null || (member.kind != NK_FIELD_DECL && member.kind != NK_PROPERTY_DECL)) {
+				if (member == null || !((member.kind == NK_FIELD_DECL || member.kind == NK_PROPERTY_DECL) && member.access == "class")) {
 					Node? method = self.analyzed.classMethod(receiver.name, callee.field);
 					if (method != null && method.kind == NK_METHOD_DECL) {
 						Node receiverType = SemanticTypeSystem.namedClass(receiver.name);
@@ -716,7 +716,7 @@ class CallTargetResolver {
 			}
 			if (self.analyzed.isGenericClass(receiver.name)) {
 				Node? member = SemanticTypeSystem.genericMember(self.analyzed, receiver.name, callee.field);
-				if (member == null || (member.kind != NK_FIELD_DECL && member.kind != NK_PROPERTY_DECL)) {
+				if (member == null || !((member.kind == NK_FIELD_DECL || member.kind == NK_PROPERTY_DECL) && member.access == "class")) {
 					Node? method = self.analyzed.genericClassMethod(receiver.name, callee.field);
 					if (method != null && method.kind == NK_METHOD_DECL) {
 						Node receiverType = SemanticTypeSystem.namedClass(receiver.name);

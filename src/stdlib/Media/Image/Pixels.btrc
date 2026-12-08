@@ -14,6 +14,7 @@
 //! `ImageLoad` and do not throw. Decode untrusted files through an
 //! `IEncodedImageDecoder` from `Library.Media.Image.EncodedImage` instead.
 
+import Library.Core.Math;
 import Library.System.FileSystem.IO;
 
 /// One colour with 8-bit channels and straight alpha.
@@ -696,6 +697,658 @@ class Image {
 			self.data[offset + 3] = alpha;
 		}
 		for (int row = top + 1; row < endY; row++) { memcpy(self.data + (row * self.width + left) * 4, self.data + first, (size_t)rowBytes); }
+	}
+
+	private class int clampMinBound(double value, int limit) {
+		if (!(value > 0.0)) { return 0; }
+		if (value >= (double)limit) { return limit; }
+		return (int)Math.floorDouble(value);
+	}
+
+	private class int clampMaxBound(double value, int limit) {
+		if (!(value > 0.0)) { return 0; }
+		if (value >= (double)limit) { return limit; }
+		return (int)Math.ceilDouble(value);
+	}
+
+	private class int clampCeilBound(double value, int lo, int hi) {
+		if (value <= (double)lo) { return lo; }
+		if (value >= (double)hi) { return hi; }
+		return (int)Math.ceilDouble(value);
+	}
+
+	private class int clampFloorBound(double value, int lo, int hi) {
+		if (value <= (double)lo) { return lo; }
+		if (value >= (double)hi) { return hi; }
+		return (int)Math.floorDouble(value);
+	}
+
+	private class int sdfAlpha(double sdf, int baseAlpha) {
+		double coverage = 0.5 - sdf;
+		if (!(coverage > 0.0)) { return 0; }
+		if (coverage >= 1.0) { return baseAlpha; }
+		return (int)((double)baseAlpha * coverage + 0.5);
+	}
+
+	private class double roundedRectSdf(double px, double py, double cx, double cy, double bx, double by, double radius) {
+		double qx = Math.absDouble(px - cx) - bx;
+		double qy = Math.absDouble(py - cy) - by;
+		double ox = qx > 0.0 ? qx : 0.0;
+		double oy = qy > 0.0 ? qy : 0.0;
+		double inside = qx > qy ? qx : qy;
+		if (inside > 0.0) { inside = 0.0; }
+		return Math.sqrtDouble(ox * ox + oy * oy) + inside - radius;
+	}
+
+	/* Straight-alpha source-over composite at a validated byte offset. */
+	private void blendOffset(int offset, int red, int green, int blue, int alpha) {
+		if (alpha <= 0) { return; }
+		if (alpha >= 255) {
+			self.data[offset] = (unsigned char)red;
+			self.data[offset + 1] = (unsigned char)green;
+			self.data[offset + 2] = (unsigned char)blue;
+			self.data[offset + 3] = 255;
+			return;
+		}
+		int dstAlpha = (int)self.data[offset + 3];
+		if (dstAlpha == 255) {
+			int inv = 255 - alpha;
+			self.data[offset] = (unsigned char)((red * alpha + (int)self.data[offset] * inv + 127) / 255);
+			self.data[offset + 1] = (unsigned char)((green * alpha + (int)self.data[offset + 1] * inv + 127) / 255);
+			self.data[offset + 2] = (unsigned char)((blue * alpha + (int)self.data[offset + 2] * inv + 127) / 255);
+			self.data[offset + 3] = 255;
+			return;
+		}
+		if (dstAlpha == 0) {
+			self.data[offset] = (unsigned char)red;
+			self.data[offset + 1] = (unsigned char)green;
+			self.data[offset + 2] = (unsigned char)blue;
+			self.data[offset + 3] = (unsigned char)alpha;
+			return;
+		}
+		int sourceWeight = alpha * 255;
+		int destinationWeight = dstAlpha * (255 - alpha);
+		int weight = sourceWeight + destinationWeight;
+		int half = weight / 2;
+		self.data[offset] = (unsigned char)((red * sourceWeight + (int)self.data[offset] * destinationWeight + half) / weight);
+		self.data[offset + 1] = (unsigned char)((green * sourceWeight + (int)self.data[offset + 1] * destinationWeight + half) / weight);
+		self.data[offset + 2] = (unsigned char)((blue * sourceWeight + (int)self.data[offset + 2] * destinationWeight + half) / weight);
+		self.data[offset + 3] = (unsigned char)((weight + 127) / 255);
+	}
+
+	private void fillSpan(int rowOffset, int startX, int endX, int red, int green, int blue, int alpha) {
+		int offset = rowOffset + startX * 4;
+		int limit = rowOffset + endX * 4;
+		if (alpha >= 255) {
+			unsigned char r = (unsigned char)red;
+			unsigned char g = (unsigned char)green;
+			unsigned char b = (unsigned char)blue;
+			while (offset < limit) {
+				self.data[offset] = r;
+				self.data[offset + 1] = g;
+				self.data[offset + 2] = b;
+				self.data[offset + 3] = 255;
+				offset += 4;
+			}
+			return;
+		}
+		while (offset < limit) {
+			self.blendOffset(offset, red, green, blue, alpha);
+			offset += 4;
+		}
+	}
+
+	/// Fills a rounded rectangle with analytical signed-distance anti-aliasing,
+	/// composited with straight-alpha source-over blending and clipped to the image.
+	///
+	/// Non-finite arguments, non-positive sizes, zero alpha and rectangles outside
+	/// the image do nothing. Corner radii are clamped to half of the shorter side.
+	/// Interior spans away from anti-aliased edges and corners are written directly
+	/// without per-pixel distance evaluation.
+	///
+	/// @param x the left edge in pixel coordinates
+	/// @param y the top edge in pixel coordinates
+	/// @param width the rectangle width in pixels
+	/// @param height the rectangle height in pixels
+	/// @param radius the corner radius in pixels; negative values act as 0
+	/// @param color the straight-alpha fill colour
+	/// @throws "Image.fillRoundedRect: color is null" when `color` is null and the
+	/// clipped bounds are not empty
+	/// @example
+	///     import Library.Media.Image.Pixels;
+	///
+	///     Image canvas = Image(32, 32);
+	///     canvas.fill(RGBA(0, 0, 0, 255));
+	///     canvas.fillRoundedRect(2.0, 2.0, 28.0, 28.0, 6.0, RGBA(255, 255, 255, 255));
+	///     canvas.strokeRoundedRect(2.0, 2.0, 28.0, 28.0, 6.0, 2.0, RGBA(255, 0, 0, 255));
+	///     canvas.fillCircle(16.0, 16.0, 6.0, RGBA(0, 255, 0, 255));
+	///     canvas.strokeCircle(16.0, 16.0, 10.0, 2.0, RGBA(0, 0, 255, 255));
+	///     canvas.strokeArc(16.0, 16.0, 12.0, 0.0, 1.57079632679, 2.0, RGBA(255, 255, 0, 255));
+	///     canvas.drawLine(4.0, 4.0, 28.0, 28.0, 2.0, RGBA(255, 0, 255, 255));
+	///     canvas.fillTriangle(16.0, 6.0, 24.0, 22.0, 8.0, 22.0, RGBA(0, 255, 255, 255));
+	///     if (canvas.pixel(16, 16).green != 255) { return 1; }
+	public void fillRoundedRect(double x, double y, double width, double height, double radius, RGBA color) {
+		if (self.isEmpty() || self.data == null) { return; }
+		if (!Math.isFinite(x) || !Math.isFinite(y) || !Math.isFinite(width) || !Math.isFinite(height) || !Math.isFinite(radius)) { return; }
+		if (width <= 0.0 || height <= 0.0) { return; }
+		int startX = Image.clampMinBound(x, self.width);
+		int endX = Image.clampMaxBound(x + width, self.width);
+		int startY = Image.clampMinBound(y, self.height);
+		int endY = Image.clampMaxBound(y + height, self.height);
+		if (endX <= startX || endY <= startY) { return; }
+		if (color == null) { throw "Image.fillRoundedRect: color is null"; }
+		int alpha = RGBA.channel(color.alpha);
+		if (alpha == 0) { return; }
+		int red = RGBA.channel(color.red);
+		int green = RGBA.channel(color.green);
+		int blue = RGBA.channel(color.blue);
+		self.markDirty(startX, startY, endX - startX, endY - startY);
+		double hx = width * 0.5;
+		double hy = height * 0.5;
+		double cx = x + hx;
+		double cy = y + hy;
+		double r = radius < 0.0 ? 0.0 : radius;
+		if (r > hx) { r = hx; }
+		if (r > hy) { r = hy; }
+		double bx = hx - r;
+		double by = hy - r;
+		double fullDy = hy - 0.5;
+		int fullStartX = Image.clampCeilBound(x, startX, endX);
+		int fullEndX = Image.clampFloorBound(x + width, startX, endX);
+		int midStartX = fullEndX;
+		int midEndX = fullEndX;
+		if (fullStartX < fullEndX) {
+			midStartX = Image.clampCeilBound(x + r - 0.5, fullStartX, fullEndX);
+			midEndX = Image.clampFloorBound(x + width - r + 0.5, fullStartX, fullEndX);
+		}
+		int solidFirstRow = -1;
+		int solidRowBytes = fullEndX > fullStartX ? (fullEndX - fullStartX) * 4 : 0;
+		for (int py = startY; py < endY; py++) {
+			double centerY = (double)py + 0.5;
+			double dy = Math.absDouble(centerY - cy);
+			int rowOffset = py * self.width * 4;
+			if (dy <= fullDy) {
+				int spanStart = dy <= by ? fullStartX : midStartX;
+				int spanEnd = dy <= by ? fullEndX : midEndX;
+				if (spanStart < spanEnd) {
+					for (int px = startX; px < spanStart; px++) {
+						double sdf = Image.roundedRectSdf((double)px + 0.5, centerY, cx, cy, bx, by, r);
+						int eff = Image.sdfAlpha(sdf, alpha);
+						if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+					}
+					if (alpha == 255 && dy <= by && spanStart == fullStartX && spanEnd == fullEndX && solidRowBytes > 0) {
+						if (solidFirstRow < 0) {
+							self.fillSpan(rowOffset, spanStart, spanEnd, red, green, blue, 255);
+							solidFirstRow = rowOffset + spanStart * 4;
+						} else {
+							memcpy(self.data + rowOffset + spanStart * 4, self.data + solidFirstRow, (size_t)solidRowBytes);
+						}
+					} else {
+						self.fillSpan(rowOffset, spanStart, spanEnd, red, green, blue, alpha);
+					}
+					for (int px = spanEnd; px < endX; px++) {
+						double sdf = Image.roundedRectSdf((double)px + 0.5, centerY, cx, cy, bx, by, r);
+						int eff = Image.sdfAlpha(sdf, alpha);
+						if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+					}
+					continue;
+				}
+			}
+			for (int px = startX; px < endX; px++) {
+				double sdf = Image.roundedRectSdf((double)px + 0.5, centerY, cx, cy, bx, by, r);
+				int eff = Image.sdfAlpha(sdf, alpha);
+				if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+			}
+		}
+	}
+
+	/// Strokes a rounded rectangle outline with analytical signed-distance
+	/// anti-aliasing, centered on the rectangle's boundary and clipped to the image.
+	///
+	/// Non-finite arguments, non-positive sizes or stroke widths, zero alpha and
+	/// outlines outside the image do nothing. Corner radii are clamped to half of
+	/// the shorter side.
+	///
+	/// @param x the left edge in pixel coordinates
+	/// @param y the top edge in pixel coordinates
+	/// @param width the rectangle width in pixels
+	/// @param height the rectangle height in pixels
+	/// @param radius the corner radius in pixels; negative values act as 0
+	/// @param strokeWidth the outline width in pixels, centered on the boundary
+	/// @param color the straight-alpha stroke colour
+	/// @throws "Image.strokeRoundedRect: color is null" when `color` is null and
+	/// the clipped bounds are not empty
+	public void strokeRoundedRect(double x, double y, double width, double height, double radius, double strokeWidth, RGBA color) {
+		if (self.isEmpty() || self.data == null) { return; }
+		if (!Math.isFinite(x) || !Math.isFinite(y) || !Math.isFinite(width) || !Math.isFinite(height) || !Math.isFinite(radius) || !Math.isFinite(strokeWidth)) { return; }
+		if (width <= 0.0 || height <= 0.0 || strokeWidth <= 0.0) { return; }
+		double halfStroke = strokeWidth * 0.5;
+		int startX = Image.clampMinBound(x - halfStroke, self.width);
+		int endX = Image.clampMaxBound(x + width + halfStroke, self.width);
+		int startY = Image.clampMinBound(y - halfStroke, self.height);
+		int endY = Image.clampMaxBound(y + height + halfStroke, self.height);
+		if (endX <= startX || endY <= startY) { return; }
+		if (color == null) { throw "Image.strokeRoundedRect: color is null"; }
+		int alpha = RGBA.channel(color.alpha);
+		if (alpha == 0) { return; }
+		int red = RGBA.channel(color.red);
+		int green = RGBA.channel(color.green);
+		int blue = RGBA.channel(color.blue);
+		self.markDirty(startX, startY, endX - startX, endY - startY);
+		double hx = width * 0.5;
+		double hy = height * 0.5;
+		double cx = x + hx;
+		double cy = y + hy;
+		double r = radius < 0.0 ? 0.0 : radius;
+		if (r > hx) { r = hx; }
+		if (r > hy) { r = hy; }
+		double bx = hx - r;
+		double by = hy - r;
+		double hollowDy = hy - halfStroke - 0.5;
+		int hollowStartX = endX;
+		int hollowEndX = endX;
+		int hollowMidStartX = endX;
+		int hollowMidEndX = endX;
+		if (hollowDy > 0.0) {
+			hollowStartX = Image.clampCeilBound(x + halfStroke, startX, endX);
+			hollowEndX = Image.clampFloorBound(x + width - halfStroke, startX, endX);
+			double cornerMargin = r > halfStroke + 0.5 ? r : halfStroke + 0.5;
+			hollowMidStartX = Image.clampCeilBound(x + cornerMargin - 0.5, startX, endX);
+			hollowMidEndX = Image.clampFloorBound(x + width - cornerMargin + 0.5, startX, endX);
+		}
+		for (int py = startY; py < endY; py++) {
+			double centerY = (double)py + 0.5;
+			double dy = Math.absDouble(centerY - cy);
+			int rowOffset = py * self.width * 4;
+			if (dy <= hollowDy) {
+				int skipStart = dy <= by ? hollowStartX : hollowMidStartX;
+				int skipEnd = dy <= by ? hollowEndX : hollowMidEndX;
+				if (skipStart < skipEnd) {
+					for (int px = startX; px < skipStart; px++) {
+						double sdf = Math.absDouble(Image.roundedRectSdf((double)px + 0.5, centerY, cx, cy, bx, by, r)) - halfStroke;
+						int eff = Image.sdfAlpha(sdf, alpha);
+						if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+					}
+					for (int px = skipEnd; px < endX; px++) {
+						double sdf = Math.absDouble(Image.roundedRectSdf((double)px + 0.5, centerY, cx, cy, bx, by, r)) - halfStroke;
+						int eff = Image.sdfAlpha(sdf, alpha);
+						if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+					}
+					continue;
+				}
+			}
+			for (int px = startX; px < endX; px++) {
+				double sdf = Math.absDouble(Image.roundedRectSdf((double)px + 0.5, centerY, cx, cy, bx, by, r)) - halfStroke;
+				int eff = Image.sdfAlpha(sdf, alpha);
+				if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+			}
+		}
+	}
+
+	/// Fills a circle with analytical signed-distance anti-aliasing, composited
+	/// with straight-alpha source-over blending and clipped to the image.
+	///
+	/// Non-finite arguments, non-positive radii, zero alpha and circles outside
+	/// the image do nothing.
+	///
+	/// @param cx the centre column in pixel coordinates
+	/// @param cy the centre row in pixel coordinates
+	/// @param radius the radius in pixels
+	/// @param color the straight-alpha fill colour
+	/// @throws "Image.fillCircle: color is null" when `color` is null and the
+	/// clipped bounds are not empty
+	public void fillCircle(double cx, double cy, double radius, RGBA color) {
+		if (self.isEmpty() || self.data == null) { return; }
+		if (!Math.isFinite(cx) || !Math.isFinite(cy) || !Math.isFinite(radius)) { return; }
+		if (radius <= 0.0) { return; }
+		int startX = Image.clampMinBound(cx - radius, self.width);
+		int endX = Image.clampMaxBound(cx + radius, self.width);
+		int startY = Image.clampMinBound(cy - radius, self.height);
+		int endY = Image.clampMaxBound(cy + radius, self.height);
+		if (endX <= startX || endY <= startY) { return; }
+		if (color == null) { throw "Image.fillCircle: color is null"; }
+		int alpha = RGBA.channel(color.alpha);
+		if (alpha == 0) { return; }
+		int red = RGBA.channel(color.red);
+		int green = RGBA.channel(color.green);
+		int blue = RGBA.channel(color.blue);
+		self.markDirty(startX, startY, endX - startX, endY - startY);
+		double outer = radius + 0.5;
+		double outerSq = outer * outer;
+		double inner = radius - 0.5;
+		double innerSq = inner > 0.0 ? inner * inner : -1.0;
+		for (int py = startY; py < endY; py++) {
+			double dy = ((double)py + 0.5) - cy;
+			double dySq = dy * dy;
+			int rowOffset = py * self.width * 4;
+			for (int px = startX; px < endX; px++) {
+				double dx = ((double)px + 0.5) - cx;
+				double distSq = dx * dx + dySq;
+				if (distSq >= outerSq) { continue; }
+				if (distSq <= innerSq) {
+					self.blendOffset(rowOffset + px * 4, red, green, blue, alpha);
+					continue;
+				}
+				int eff = Image.sdfAlpha(Math.sqrtDouble(distSq) - radius, alpha);
+				if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+			}
+		}
+	}
+
+	/// Strokes a circle outline with analytical signed-distance anti-aliasing,
+	/// centered on `radius` and clipped to the image.
+	///
+	/// Non-finite arguments, non-positive radii or stroke widths, zero alpha and
+	/// rings outside the image do nothing.
+	///
+	/// @param cx the centre column in pixel coordinates
+	/// @param cy the centre row in pixel coordinates
+	/// @param radius the centreline radius in pixels
+	/// @param strokeWidth the ring thickness in pixels
+	/// @param color the straight-alpha stroke colour
+	/// @throws "Image.strokeCircle: color is null" when `color` is null and the
+	/// clipped bounds are not empty
+	public void strokeCircle(double cx, double cy, double radius, double strokeWidth, RGBA color) {
+		if (self.isEmpty() || self.data == null) { return; }
+		if (!Math.isFinite(cx) || !Math.isFinite(cy) || !Math.isFinite(radius) || !Math.isFinite(strokeWidth)) { return; }
+		if (radius <= 0.0 || strokeWidth <= 0.0) { return; }
+		double halfStroke = strokeWidth * 0.5;
+		double outerR = radius + halfStroke;
+		int startX = Image.clampMinBound(cx - outerR, self.width);
+		int endX = Image.clampMaxBound(cx + outerR, self.width);
+		int startY = Image.clampMinBound(cy - outerR, self.height);
+		int endY = Image.clampMaxBound(cy + outerR, self.height);
+		if (endX <= startX || endY <= startY) { return; }
+		if (color == null) { throw "Image.strokeCircle: color is null"; }
+		int alpha = RGBA.channel(color.alpha);
+		if (alpha == 0) { return; }
+		int red = RGBA.channel(color.red);
+		int green = RGBA.channel(color.green);
+		int blue = RGBA.channel(color.blue);
+		self.markDirty(startX, startY, endX - startX, endY - startY);
+		double maxDist = outerR + 0.5;
+		double maxDistSq = maxDist * maxDist;
+		double innerHole = radius - halfStroke - 0.5;
+		double minDistSq = innerHole > 0.0 ? innerHole * innerHole : -1.0;
+		for (int py = startY; py < endY; py++) {
+			double dy = ((double)py + 0.5) - cy;
+			double dySq = dy * dy;
+			int rowOffset = py * self.width * 4;
+			for (int px = startX; px < endX; px++) {
+				double dx = ((double)px + 0.5) - cx;
+				double distSq = dx * dx + dySq;
+				if (distSq >= maxDistSq || distSq <= minDistSq) { continue; }
+				double sdf = Math.absDouble(Math.sqrtDouble(distSq) - radius) - halfStroke;
+				int eff = Image.sdfAlpha(sdf, alpha);
+				if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+			}
+		}
+	}
+
+	/// Strokes a circular arc with analytical signed-distance anti-aliasing and
+	/// rounded endcaps, clipped to the image.
+	///
+	/// Angles are in radians using standard `atan2` semantics: 0 points right and
+	/// positive angles sweep toward positive y. The arc spans `endAngle - startAngle`;
+	/// sweeps of magnitude `2 * pi` or more draw a full circle, and a zero sweep
+	/// does nothing.
+	///
+	/// @param cx the centre column in pixel coordinates
+	/// @param cy the centre row in pixel coordinates
+	/// @param radius the centreline radius in pixels
+	/// @param startAngle the starting angle in radians
+	/// @param endAngle the ending angle in radians
+	/// @param strokeWidth the arc thickness in pixels
+	/// @param color the straight-alpha stroke colour
+	/// @throws "Image.strokeArc: color is null" when `color` is null and the
+	/// clipped bounds are not empty
+	public void strokeArc(double cx, double cy, double radius, double startAngle, double endAngle, double strokeWidth, RGBA color) {
+		if (self.isEmpty() || self.data == null) { return; }
+		if (!Math.isFinite(cx) || !Math.isFinite(cy) || !Math.isFinite(radius) || !Math.isFinite(startAngle) || !Math.isFinite(endAngle) || !Math.isFinite(strokeWidth)) { return; }
+		if (radius <= 0.0 || strokeWidth <= 0.0) { return; }
+		double sweep = endAngle - startAngle;
+		if (!Math.isFinite(sweep) || sweep == 0.0) { return; }
+		double tau = Math.TAUDouble();
+		if (Math.absDouble(sweep) >= tau) {
+			double halfStrokeFull = strokeWidth * 0.5;
+			double outerFull = radius + halfStrokeFull;
+			if (Image.clampMaxBound(cx + outerFull, self.width) <= Image.clampMinBound(cx - outerFull, self.width) || Image.clampMaxBound(cy + outerFull, self.height) <= Image.clampMinBound(cy - outerFull, self.height)) { return; }
+			if (color == null) { throw "Image.strokeArc: color is null"; }
+			self.strokeCircle(cx, cy, radius, strokeWidth, color);
+			return;
+		}
+		double a0 = sweep > 0.0 ? startAngle : endAngle;
+		double absSweep = sweep > 0.0 ? sweep : -sweep;
+		double halfSweep = absSweep * 0.5;
+		double midAngle = a0 + halfSweep;
+		double cosM = Math.cosDouble(midAngle);
+		double sinM = Math.sinDouble(midAngle);
+		double scX = Math.cosDouble(halfSweep);
+		double scY = Math.sinDouble(halfSweep);
+		double halfStroke = strokeWidth * 0.5;
+		double sx0 = cx + radius * Math.cosDouble(a0);
+		double sy0 = cy + radius * Math.sinDouble(a0);
+		double sx1 = cx + radius * Math.cosDouble(a0 + absSweep);
+		double sy1 = cy + radius * Math.sinDouble(a0 + absSweep);
+		double minX = sx0 < sx1 ? sx0 : sx1;
+		double maxX = sx0 > sx1 ? sx0 : sx1;
+		double minY = sy0 < sy1 ? sy0 : sy1;
+		double maxY = sy0 > sy1 ? sy0 : sy1;
+		if (scX * Math.absDouble(-sinM) < scY * cosM) { maxX = cx + radius; }
+		if (scX * Math.absDouble(sinM) < scY * (-cosM)) { minX = cx - radius; }
+		if (scX * Math.absDouble(cosM) < scY * sinM) { maxY = cy + radius; }
+		if (scX * Math.absDouble(-cosM) < scY * (-sinM)) { minY = cy - radius; }
+		int startX = Image.clampMinBound(minX - halfStroke, self.width);
+		int endX = Image.clampMaxBound(maxX + halfStroke, self.width);
+		int startY = Image.clampMinBound(minY - halfStroke, self.height);
+		int endY = Image.clampMaxBound(maxY + halfStroke, self.height);
+		if (endX <= startX || endY <= startY) { return; }
+		if (color == null) { throw "Image.strokeArc: color is null"; }
+		int alpha = RGBA.channel(color.alpha);
+		if (alpha == 0) { return; }
+		int red = RGBA.channel(color.red);
+		int green = RGBA.channel(color.green);
+		int blue = RGBA.channel(color.blue);
+		self.markDirty(startX, startY, endX - startX, endY - startY);
+		double endLocalX = radius * scX;
+		double endLocalY = radius * scY;
+		double maxDist = radius + halfStroke + 0.5;
+		double maxDistSq = maxDist * maxDist;
+		double innerHole = radius - halfStroke - 0.5;
+		double minDistSq = innerHole > 0.0 ? innerHole * innerHole : -1.0;
+		for (int py = startY; py < endY; py++) {
+			double dy = ((double)py + 0.5) - cy;
+			double dySq = dy * dy;
+			int rowOffset = py * self.width * 4;
+			for (int px = startX; px < endX; px++) {
+				double dx = ((double)px + 0.5) - cx;
+				double distSq = dx * dx + dySq;
+				if (distSq >= maxDistSq || distSq <= minDistSq) { continue; }
+				double lx = dx * cosM + dy * sinM;
+				double ly = Math.absDouble(-dx * sinM + dy * cosM);
+				double dist = 0.0;
+				if (scX * ly < scY * lx) {
+					dist = Math.absDouble(Math.sqrtDouble(distSq) - radius);
+				} else {
+					double ex = lx - endLocalX;
+					double ey = ly - endLocalY;
+					dist = Math.sqrtDouble(ex * ex + ey * ey);
+				}
+				int eff = Image.sdfAlpha(dist - halfStroke, alpha);
+				if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+			}
+		}
+	}
+
+	/// Draws an anti-aliased line segment with round endcaps using an analytical
+	/// capsule signed-distance field, clipped to the image.
+	///
+	/// When both endpoints coincide, a circle of radius `strokeWidth / 2` is drawn.
+	/// Non-finite arguments, non-positive stroke widths, zero alpha and segments
+	/// outside the image do nothing.
+	///
+	/// @param x0 the start column in pixel coordinates
+	/// @param y0 the start row in pixel coordinates
+	/// @param x1 the end column in pixel coordinates
+	/// @param y1 the end row in pixel coordinates
+	/// @param strokeWidth the line thickness in pixels
+	/// @param color the straight-alpha stroke colour
+	/// @throws "Image.drawLine: color is null" when `color` is null and the
+	/// clipped bounds are not empty
+	public void drawLine(double x0, double y0, double x1, double y1, double strokeWidth, RGBA color) {
+		if (self.isEmpty() || self.data == null) { return; }
+		if (!Math.isFinite(x0) || !Math.isFinite(y0) || !Math.isFinite(x1) || !Math.isFinite(y1) || !Math.isFinite(strokeWidth)) { return; }
+		if (strokeWidth <= 0.0) { return; }
+		double halfStroke = strokeWidth * 0.5;
+		double minX = x0 < x1 ? x0 : x1;
+		double maxX = x0 > x1 ? x0 : x1;
+		double minY = y0 < y1 ? y0 : y1;
+		double maxY = y0 > y1 ? y0 : y1;
+		int startX = Image.clampMinBound(minX - halfStroke, self.width);
+		int endX = Image.clampMaxBound(maxX + halfStroke, self.width);
+		int startY = Image.clampMinBound(minY - halfStroke, self.height);
+		int endY = Image.clampMaxBound(maxY + halfStroke, self.height);
+		if (endX <= startX || endY <= startY) { return; }
+		if (color == null) { throw "Image.drawLine: color is null"; }
+		int alpha = RGBA.channel(color.alpha);
+		if (alpha == 0) { return; }
+		double abx = x1 - x0;
+		double aby = y1 - y0;
+		double abLenSq = abx * abx + aby * aby;
+		if (!Math.isFinite(abLenSq)) { return; }
+		if (abLenSq == 0.0) {
+			self.fillCircle(x0, y0, halfStroke, color);
+			return;
+		}
+		int red = RGBA.channel(color.red);
+		int green = RGBA.channel(color.green);
+		int blue = RGBA.channel(color.blue);
+		self.markDirty(startX, startY, endX - startX, endY - startY);
+		double invLenSq = 1.0 / abLenSq;
+		double maxDist = halfStroke + 0.5;
+		double maxDistSq = maxDist * maxDist;
+		double inner = halfStroke - 0.5;
+		double innerSq = inner > 0.0 ? inner * inner : -1.0;
+		for (int py = startY; py < endY; py++) {
+			double apy = ((double)py + 0.5) - y0;
+			int rowOffset = py * self.width * 4;
+			for (int px = startX; px < endX; px++) {
+				double apx = ((double)px + 0.5) - x0;
+				double t = (apx * abx + apy * aby) * invLenSq;
+				if (t < 0.0) { t = 0.0; }
+				else if (t > 1.0) { t = 1.0; }
+				double dx = apx - abx * t;
+				double dy = apy - aby * t;
+				double distSq = dx * dx + dy * dy;
+				if (distSq >= maxDistSq) { continue; }
+				if (distSq <= innerSq) {
+					self.blendOffset(rowOffset + px * 4, red, green, blue, alpha);
+					continue;
+				}
+				int eff = Image.sdfAlpha(Math.sqrtDouble(distSq) - halfStroke, alpha);
+				if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+			}
+		}
+	}
+
+	/// Fills a triangle with analytical edge-distance anti-aliasing, composited
+	/// with straight-alpha source-over blending and clipped to the image.
+	///
+	/// Both clockwise and counter-clockwise vertex orders are accepted. Non-finite
+	/// coordinates, zero-area triangles, zero alpha and triangles outside the
+	/// image do nothing.
+	///
+	/// @param x0 the first vertex column in pixel coordinates
+	/// @param y0 the first vertex row in pixel coordinates
+	/// @param x1 the second vertex column in pixel coordinates
+	/// @param y1 the second vertex row in pixel coordinates
+	/// @param x2 the third vertex column in pixel coordinates
+	/// @param y2 the third vertex row in pixel coordinates
+	/// @param color the straight-alpha fill colour
+	/// @throws "Image.fillTriangle: color is null" when `color` is null and the
+	/// clipped bounds are not empty
+	public void fillTriangle(double x0, double y0, double x1, double y1, double x2, double y2, RGBA color) {
+		if (self.isEmpty() || self.data == null) { return; }
+		if (!Math.isFinite(x0) || !Math.isFinite(y0) || !Math.isFinite(x1) || !Math.isFinite(y1) || !Math.isFinite(x2) || !Math.isFinite(y2)) { return; }
+		double e0x = x1 - x0;
+		double e0y = y1 - y0;
+		double e1x = x2 - x1;
+		double e1y = y2 - y1;
+		double e2x = x0 - x2;
+		double e2y = y0 - y2;
+		double cross = e0x * (y2 - y0) - e0y * (x2 - x0);
+		double e0LenSq = e0x * e0x + e0y * e0y;
+		double e1LenSq = e1x * e1x + e1y * e1y;
+		double e2LenSq = e2x * e2x + e2y * e2y;
+		if (!Math.isFinite(cross) || cross == 0.0 || !Math.isFinite(e0LenSq) || !Math.isFinite(e1LenSq) || !Math.isFinite(e2LenSq) || e0LenSq <= 0.0 || e1LenSq <= 0.0 || e2LenSq <= 0.0) { return; }
+		double minX = x0 < x1 ? x0 : x1;
+		if (x2 < minX) { minX = x2; }
+		double maxX = x0 > x1 ? x0 : x1;
+		if (x2 > maxX) { maxX = x2; }
+		double minY = y0 < y1 ? y0 : y1;
+		if (y2 < minY) { minY = y2; }
+		double maxY = y0 > y1 ? y0 : y1;
+		if (y2 > maxY) { maxY = y2; }
+		int startX = Image.clampMinBound(minX, self.width);
+		int endX = Image.clampMaxBound(maxX, self.width);
+		int startY = Image.clampMinBound(minY, self.height);
+		int endY = Image.clampMaxBound(maxY, self.height);
+		if (endX <= startX || endY <= startY) { return; }
+		if (color == null) { throw "Image.fillTriangle: color is null"; }
+		int alpha = RGBA.channel(color.alpha);
+		if (alpha == 0) { return; }
+		int red = RGBA.channel(color.red);
+		int green = RGBA.channel(color.green);
+		int blue = RGBA.channel(color.blue);
+		self.markDirty(startX, startY, endX - startX, endY - startY);
+		double invE0 = 1.0 / e0LenSq;
+		double invE1 = 1.0 / e1LenSq;
+		double invE2 = 1.0 / e2LenSq;
+		double winding = cross > 0.0 ? 1.0 : -1.0;
+		for (int py = startY; py < endY; py++) {
+			double centerY = (double)py + 0.5;
+			double v0y = centerY - y0;
+			double v1y = centerY - y1;
+			double v2y = centerY - y2;
+			int rowOffset = py * self.width * 4;
+			for (int px = startX; px < endX; px++) {
+				double centerX = (double)px + 0.5;
+				double v0x = centerX - x0;
+				double v1x = centerX - x1;
+				double v2x = centerX - x2;
+				double s0 = winding * (e0x * v0y - e0y * v0x);
+				double s1 = winding * (e1x * v1y - e1y * v1x);
+				double s2 = winding * (e2x * v2y - e2y * v2x);
+				bool inside = s0 >= 0.0 && s1 >= 0.0 && s2 >= 0.0;
+				double t0 = (v0x * e0x + v0y * e0y) * invE0;
+				if (t0 < 0.0) { t0 = 0.0; }
+				else if (t0 > 1.0) { t0 = 1.0; }
+				double p0x = v0x - e0x * t0;
+				double p0y = v0y - e0y * t0;
+				double minDistSq = p0x * p0x + p0y * p0y;
+				double t1 = (v1x * e1x + v1y * e1y) * invE1;
+				if (t1 < 0.0) { t1 = 0.0; }
+				else if (t1 > 1.0) { t1 = 1.0; }
+				double p1x = v1x - e1x * t1;
+				double p1y = v1y - e1y * t1;
+				double d1Sq = p1x * p1x + p1y * p1y;
+				if (d1Sq < minDistSq) { minDistSq = d1Sq; }
+				double t2 = (v2x * e2x + v2y * e2y) * invE2;
+				if (t2 < 0.0) { t2 = 0.0; }
+				else if (t2 > 1.0) { t2 = 1.0; }
+				double p2x = v2x - e2x * t2;
+				double p2y = v2y - e2y * t2;
+				double d2Sq = p2x * p2x + p2y * p2y;
+				if (d2Sq < minDistSq) { minDistSq = d2Sq; }
+				if (minDistSq >= 0.25) {
+					if (inside) { self.blendOffset(rowOffset + px * 4, red, green, blue, alpha); }
+					continue;
+				}
+				double dist = Math.sqrtDouble(minDistSq);
+				int eff = Image.sdfAlpha(inside ? -dist : dist, alpha);
+				if (eff > 0) { self.blendOffset(rowOffset + px * 4, red, green, blue, eff); }
+			}
+		}
 	}
 
 	/// Replaces every pixel from a native buffer of tightly packed straight RGBA.

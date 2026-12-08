@@ -698,7 +698,7 @@ module = "MacOS.MacOSImageHandle"
 header = "MacOS/AppKit.h"
 language = "objective-c"
 standard = "c11"
-symbols = ["+[NSData dataWithBytes:length:]", "+[NSBitmapImageRep imageRepWithData:]", "+[NSImage new]", "-[NSImage addRepresentation:]"]
+symbols = ["+[NSImage btrcImageWithRGBA:width:height:]"]
 os = ["macos"]
 
 [[native.bindings]]
@@ -986,7 +986,7 @@ standard = "c11"
 os = ["macos"]
 
 [[native.sources]]
-modules = ["MacOS.MacOSWindow", "MacOS.MacOSView", "MacOS.MacOSViewCapture", "MacOS.MacOSContainer", "MacOS.MacOSGrid", "MacOS.MacOSButton", "MacOS.MacOSTextField", "MacOS.MacOSLabel", "MacOS.MacOSApplication"]
+modules = ["MacOS.MacOSWindow", "MacOS.MacOSView", "MacOS.MacOSViewCapture", "MacOS.MacOSContainer", "MacOS.MacOSGrid", "MacOS.MacOSButton", "MacOS.MacOSTextField", "MacOS.MacOSLabel", "MacOS.MacOSApplication", "MacOS.MacOSImageHandle"]
 path = "MacOS/AppKitDisplay.m"
 language = "objective-c"
 standard = "c11"
@@ -1019,12 +1019,12 @@ os = ["macos"]
 
 [[native.frameworks]]
 name = "CoreFoundation"
-modules = ["MacOS.CoreFoundation", "MacOS.MacOSSystemText", "MacOS.MacOSSharedFrameView", "MacOS.MetalLayer"]
+modules = ["MacOS.CoreFoundation", "MacOS.MacOSSystemText", "MacOS.MacOSSharedFrameView", "MacOS.MetalLayer", "MacOS.MacOSImageHandle"]
 os = ["macos"]
 
 [[native.frameworks]]
 name = "CoreGraphics"
-modules = ["MacOS.MacOSSystemText", "MacOS.MetalLayer", "MacOS.CoreFoundation"]
+modules = ["MacOS.MacOSSystemText", "MacOS.MetalLayer", "MacOS.CoreFoundation", "MacOS.MacOSImageHandle"]
 os = ["macos"]
 
 [[native.bindings]]

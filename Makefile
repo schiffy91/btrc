@@ -364,6 +364,8 @@ BTRCDOC := build/docs/bin/btrcdoc
 BTRCDOC_SOURCES := $(shell find src/devex/docgen -type f -name '*.btrc' -print | LC_ALL=C sort)
 BTRCDOC_STDLIB := --base src/stdlib --targets src/language/targets.toml
 BTRCDOC_CATALOG := src/devex/lsp/catalog/docs.toml
+BTRCDOC_COMPILER ?= $(BTRCC_NATIVE)
+BTRCDOC_COMPILER_DEP := $(if $(filter $(BTRCC_NATIVE),$(BTRCDOC_COMPILER)),$(BTRCC_NATIVE),$(if $(filter bin/btrcpy,$(BTRCDOC_COMPILER)),build,))
 BTRCDOC_COMPILER_ROOTS := src/compiler/btrc src/runtime src/devex
 
 # The link-plan builder as one executable, for btrcdoc's doctests to spawn.
@@ -378,8 +380,8 @@ $(BTRCDOC): $(BTRCDOC_SOURCES) $(BTRCC_STDLIB_SOURCES) $(BTRCC_BOOTSTRAP_SOURCES
 	$(NIX) python3 -m src.compiler.python.main --emit-link-plan $@.plan.json src/devex/docgen/BtrcdocMain.btrc -o $@.c
 	$(NIX) $(BTRCDOC_NATIVE_PLAN) --plan $@.plan.json --generated-c $@.c --output $@
 
-docs: build $(BTRCDOC) ## Check every stdlib package and build both wikis -> build/docs/
-	$(NIX) $(BTRCDOC) check $(BTRCDOC_STDLIB) --compiler bin/btrcpy --native-plan $(BTRCDOC_NATIVE_PLAN) --catalog $(BTRCDOC_CATALOG) src/stdlib
+docs: $(BTRCDOC_COMPILER_DEP) $(BTRCDOC) ## Check every stdlib package and build both wikis -> build/docs/
+	$(NIX) $(BTRCDOC) check $(BTRCDOC_STDLIB) --compiler $(BTRCDOC_COMPILER) --native-plan $(BTRCDOC_NATIVE_PLAN) --catalog $(BTRCDOC_CATALOG) src/stdlib
 	rm -rf build/docs/user build/docs/compiler
 	$(NIX) $(BTRCDOC) build --out build/docs/user $(BTRCDOC_STDLIB) src/stdlib
 	$(NIX) $(BTRCDOC) build --out build/docs/compiler --kind compiler $(BTRCDOC_COMPILER_ROOTS)

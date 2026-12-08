@@ -23,7 +23,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
@@ -39,7 +39,10 @@ jobs:
           use-flakehub: false
       # `make docs` runs btrcdoc check first, so a broken link, a failing
       # doctest or a drifted platform matrix stops the build before it is published.
-      - run: nix develop --command make NIX= docs
+      # Resolve the cached self-hosted btrcc from Nix so doctests run natively.
+      - run: |
+          btrcc_out="$(nix build .#btrcc --no-link --print-out-paths)"
+          nix develop --command make NIX= docs BTRCDOC_COMPILER="$btrcc_out/bin/btrcc"
       - name: Lay out the site
         run: |
           mkdir -p build/docs/site

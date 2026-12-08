@@ -322,7 +322,8 @@ against whichever compiler it is told to use:
 
 `--compiler` defaults to `$BTRCDOC_COMPILER`, then `btrcc`. `--native-plan`
 defaults to `$BTRCDOC_NATIVE_PLAN`, then `btrc-native-plan`. `make docs` passes
-`btrcpy`, the reference compiler. `--no-doctests` skips the step. Examples are
+`$(BTRCDOC_COMPILER)`, which defaults to `bin/btrcc`, the self-hosted compiler.
+`--no-doctests` skips the step. Examples are
 written to a temporary directory that is removed afterwards.
 
 ## The LSP catalog

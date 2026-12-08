@@ -1791,33 +1791,118 @@ class UIRaster {
 		image.data[offset + 3] = (unsigned char)255;
 	}
 
-	/// Fills a rectangular canvas region.
+	private class void pixelChannels(Image image, int x, int y, int red, int green, int blue, int alpha) {
+		if (x < 0 || y < 0 || x >= image.width || y >= image.height || alpha <= 0) {
+			return;
+		}
+		int offset = (y * image.width + x) * 4;
+		if (alpha >= 255) {
+			image.data[offset] = (unsigned char)red;
+			image.data[offset + 1] = (unsigned char)green;
+			image.data[offset + 2] = (unsigned char)blue;
+			image.data[offset + 3] = (unsigned char)255;
+			return;
+		}
+		int inverse = 255 - alpha;
+		image.data[offset] = (unsigned char)((red * alpha + (int)image.data[offset] * inverse) / 255);
+		image.data[offset + 1] = (unsigned char)((green * alpha + (int)image.data[offset + 1] * inverse) / 255);
+		image.data[offset + 2] = (unsigned char)((blue * alpha + (int)image.data[offset + 2] * inverse) / 255);
+		image.data[offset + 3] = (unsigned char)255;
+	}
+
+	private class UIColor combinedFillColor(UIColor base, UIColor? overlay) {
+		if (overlay == null || overlay.alpha <= 0) { return base; }
+		if (overlay.alpha >= 255 || base.alpha <= 0) { return overlay; }
+		int oa = overlay.alpha;
+		int ca = base.alpha;
+		if (ca >= 255) {
+			int inv = 255 - oa;
+			return UIColor((overlay.red * oa + base.red * inv) / 255, (overlay.green * oa + base.green * inv) / 255, (overlay.blue * oa + base.blue * inv) / 255, 255);
+		}
+		int srcWeight = oa * 255;
+		int dstWeight = ca * (255 - oa);
+		int total = srcWeight + dstWeight;
+		int half = total / 2;
+		return UIColor((overlay.red * srcWeight + base.red * dstWeight + half) / total, (overlay.green * srcWeight + base.green * dstWeight + half) / total, (overlay.blue * srcWeight + base.blue * dstWeight + half) / total, (total + 127) / 255);
+	}
+
+	private class void paintCornerPixel(Image image, int column, int row, UIColor base, UIColor? overlay, UIColor combined, double dx, double dySq, double radius) {
+		double distSq = dx * dx + dySq;
+		double outer = radius + 0.5;
+		if (distSq >= outer * outer) { return; }
+		double inner = radius - 0.5;
+		if (inner > 0.0 && distSq <= inner * inner) {
+			UIRaster.pixel(image, column, row, base);
+			if (overlay != null) { UIRaster.pixel(image, column, row, overlay); }
+			return;
+		}
+		double dist = Math.sqrtDouble(distSq) - radius;
+		double coverage = 0.5 - dist;
+		if (!(coverage > 0.0)) { return; }
+		if (coverage >= 1.0) {
+			UIRaster.pixel(image, column, row, base);
+			if (overlay != null) { UIRaster.pixel(image, column, row, overlay); }
+			return;
+		}
+		int alpha = (int)((double)combined.alpha * coverage + 0.5);
+		if (alpha > 0) { UIRaster.pixelChannels(image, column, row, combined.red, combined.green, combined.blue, alpha); }
+	}
+
+	/// Fills a rectangular canvas region, anti-aliasing rounded corners with an analytical signed-distance field.
 	class void fillRect(Image image, int x, int y, int width, int height, UIColor color, int radius = 0, UILinearGradient? gradient = null) {
+		if (width <= 0 || height <= 0) { return; }
 		int startX = x < 0 ? 0 : x;
 		int startY = y < 0 ? 0 : y;
 		int endX = x + width > image.width ? image.width : x + width;
 		int endY = y + height > image.height ? image.height : y + height;
-		int safeRadius = radius;
+		if (endX <= startX || endY <= startY) { return; }
+		int safeRadius = radius < 0 ? 0 : radius;
 		int halfWidth = width / 2;
 		int halfHeight = height / 2;
 		if (safeRadius > halfWidth) { safeRadius = halfWidth; }
 		if (safeRadius > halfHeight) { safeRadius = halfHeight; }
+		if (safeRadius == 0) {
+			for (int row = startY; row < endY; row++) {
+				UIColor? overlay = gradient == null ? null : gradient.sample(((double)(row - y) + 0.5) / (double)height);
+				for (int column = startX; column < endX; column++) {
+					UIRaster.pixel(image, column, row, color);
+					if (overlay != null) { UIRaster.pixel(image, column, row, overlay); }
+				}
+			}
+			return;
+		}
+		double cornerRadius = (double)safeRadius;
+		double rightCenter = (double)(width - safeRadius);
+		int leftEnd = x + safeRadius < endX ? x + safeRadius : endX;
+		int midStart = x + safeRadius > startX ? x + safeRadius : startX;
+		int midEnd = x + width - safeRadius < endX ? x + width - safeRadius : endX;
+		int rightStart = x + width - safeRadius > startX ? x + width - safeRadius : startX;
 		for (int row = startY; row < endY; row++) {
 			UIColor? overlay = gradient == null ? null : gradient.sample(((double)(row - y) + 0.5) / (double)height);
-			for (int column = startX; column < endX; column++) {
-				if (safeRadius > 0) {
-					int localX = column - x;
-					int localY = row - y;
-					int centerX = localX < safeRadius ? safeRadius : (localX >= width - safeRadius ? width - safeRadius - 1 : localX);
-					int centerY = localY < safeRadius ? safeRadius : (localY >= height - safeRadius ? height - safeRadius - 1 : localY);
-					int dx = localX - centerX;
-					int dy = localY - centerY;
-					if (dx * dx + dy * dy > safeRadius * safeRadius) {
-						continue;
-					}
+			int localY = row - y;
+			if (localY >= safeRadius && localY < height - safeRadius) {
+				for (int column = startX; column < endX; column++) {
+					UIRaster.pixel(image, column, row, color);
+					if (overlay != null) { UIRaster.pixel(image, column, row, overlay); }
 				}
+				continue;
+			}
+			double py = (double)localY + 0.5;
+			double centerY = localY < safeRadius ? cornerRadius : (double)(height - safeRadius);
+			double dy = py - centerY;
+			double dySq = dy * dy;
+			UIColor combined = UIRaster.combinedFillColor(color, overlay);
+			for (int column = startX; column < leftEnd; column++) {
+				double dx = ((double)(column - x) + 0.5) - cornerRadius;
+				UIRaster.paintCornerPixel(image, column, row, color, overlay, combined, dx, dySq, cornerRadius);
+			}
+			for (int column = midStart; column < midEnd; column++) {
 				UIRaster.pixel(image, column, row, color);
 				if (overlay != null) { UIRaster.pixel(image, column, row, overlay); }
+			}
+			for (int column = rightStart; column < endX; column++) {
+				double dx = ((double)(column - x) + 0.5) - rightCenter;
+				UIRaster.paintCornerPixel(image, column, row, color, overlay, combined, dx, dySq, cornerRadius);
 			}
 		}
 	}

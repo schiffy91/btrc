@@ -1000,7 +1000,43 @@ void assertTextUndoHistory() {
 	Expect.isTrue(renderer.undoText().eventCount() == 0);
 }
 
+void assertRoundedCornerAntiAliasing() {
+	UIElement card = UIElement.column("aa-card").style("padding: 0px; width: 40px; height: 40px; border-radius: 10px; background-color: #ffffff");
+	UIElement root = UIElement.column("aa-root").style("padding: 0px; width: 40px; height: 40px; background-color: #000000").child(card);
+	UIFrame frame = UIRenderer().render(root, 40, 40);
+	Expect.isTrue(frame.ok());
+	Expect.isTrue(frame.image.pixel(0, 0) == RGBA(0, 0, 0, 255));
+	Expect.isTrue(frame.image.pixel(20, 20) == RGBA(255, 255, 255, 255));
+	int softened = 0;
+	for (int y = 0; y < 10; y++) {
+		for (int x = 0; x < 10; x++) {
+			RGBA tl = frame.image.pixel(x, y);
+			Expect.isTrue(tl == frame.image.pixel(39 - x, y));
+			Expect.isTrue(tl == frame.image.pixel(x, 39 - y));
+			Expect.isTrue(tl == frame.image.pixel(39 - x, 39 - y));
+			if (tl.red > 0 && tl.red < 255) { softened++; }
+		}
+	}
+	Expect.isTrue(softened >= 6);
+
+	/* Gradient overlay over an opaque base blends cleanly at AA corners with zero base bleed. */
+	UIElement gradCard = UIElement.column("aa-grad").style("padding: 0px; width: 40px; height: 40px; border-radius: 10px; background-color: #0000ff; background-image: linear-gradient(#ff0000, #ff0000)");
+	UIElement gradRoot = UIElement.column("aa-grad-root").style("padding: 0px; width: 40px; height: 40px; background-color: #000000").child(gradCard);
+	UIFrame gradFrame = UIRenderer().render(gradRoot, 40, 40);
+	Expect.isTrue(gradFrame.ok());
+	int gradAa = 0;
+	for (int y = 0; y < 10; y++) {
+		for (int x = 0; x < 10; x++) {
+			RGBA p = gradFrame.image.pixel(x, y);
+			Expect.isTrue(p.blue == 0);
+			if (p.red > 0 && p.red < 255) { gradAa++; }
+		}
+	}
+	Expect.isTrue(gradAa >= 6);
+}
+
 int main() {
+	assertRoundedCornerAntiAliasing();
 	assertStyleDeclarationErrors();
 	assertTextUndoHistory();
 	assertLeadingInputIcon();

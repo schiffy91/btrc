@@ -31,3 +31,7 @@
 @interface NSApplication (BtrcAppName)
 - (void)btrcSetAppName:(NSString *)name;
 @end
+
+@interface NSImage (BtrcPixels)
++ (NSImage *)btrcImageWithRGBA:(const unsigned char *)rgba width:(int)width height:(int)height;
+@end

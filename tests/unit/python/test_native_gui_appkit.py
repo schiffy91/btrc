@@ -842,3 +842,149 @@ def test_macos_window_live_resize_sync_dispatch(native_project, native_compile, 
     assert "PASS: macOS live resize delivers synchronously with zero stale bounds and safe deferral" in completed.stdout
     assert "ERROR: AddressSanitizer" not in completed.stderr
     assert "runtime error:" not in completed.stderr
+
+
+@pytest.mark.parametrize("sanitize", [False, True])
+@pytest.mark.macos_gui
+def test_macos_image_handle_direct_rgba_fidelity_and_speed(native_project, native_compile, gui_provider_root, sanitize):
+    source, _sdk, _triple = native_project
+    root = source.parent.parent
+    source.write_text(
+        """import Library.Media.Image;
+import Library.Testing.Expect;
+import Library.UI.Native.MacOS.MacOSImageHandle;
+
+int main() {
+	Image pixels = Image(4, 1);
+	pixels.setRGBA(0, 0, 200, 100, 50, 255);
+	pixels.setRGBA(1, 0, 200, 100, 50, 128);
+	pixels.setRGBA(2, 0, 30, 180, 240, 64);
+	pixels.setRGBA(3, 0, 0, 0, 0, 0);
+	var handle = MacOSImageHandle.create(pixels);
+	Expect.isTrue(handle.width() == 4 && handle.height() == 1);
+	Expect.isTrue(ImageFidelityProbe.verifyFidelity(handle.nativeImage()));
+	handle.close();
+
+	/* Off-main-thread creation must also preserve exact RGBA fidelity. */
+	Thread<MacOSImageHandle> worker = spawn(() => {
+			Image bg = Image(4, 1);
+			bg.setRGBA(0, 0, 200, 100, 50, 255);
+			bg.setRGBA(1, 0, 200, 100, 50, 128);
+			bg.setRGBA(2, 0, 30, 180, 240, 64);
+			bg.setRGBA(3, 0, 0, 0, 0, 0);
+			return MacOSImageHandle.create(bg);
+		});
+	var bgHandle = worker.join();
+	Expect.isTrue(ImageFidelityProbe.verifyFidelity(bgHandle.nativeImage()));
+	bgHandle.close();
+
+	/* Benchmark 1024x1024 direct RGBA -> NSImage creation. */
+	Image large = Image(1024, 1024);
+	large.fill(RGBA(120, 180, 240, 200));
+	/* Warmup */
+	var warm = MacOSImageHandle.create(large);
+	warm.close();
+	double startMs = ImageFidelityProbe.monotonicMs();
+	for (int i = 0; i < 10; i++) {
+		var h = MacOSImageHandle.create(large);
+		Expect.isTrue(h.width() == 1024 && h.height() == 1024);
+		h.close();
+	}
+	double avgMs = (ImageFidelityProbe.monotonicMs() - startMs) / 10.0;
+	print(f"MACOS_IMAGE_1024_AVG_MS={avgMs}");
+	return 0;
+}
+"""
+    )
+    (root / "ImageFidelityProbe.h").write_text(
+        "#import <AppKit/AppKit.h>\n"
+        "@interface ImageFidelityProbe : NSObject\n"
+        "+ (BOOL)verifyFidelity:(NSImage *)image;\n"
+        "+ (double)monotonicMs;\n"
+        "@end\n"
+    )
+    (root / "ImageFidelityProbe.m").write_text(
+        '#import "ImageFidelityProbe.h"\n'
+        "#include <stdio.h>\n"
+        "#include <time.h>\n"
+        "@implementation ImageFidelityProbe\n"
+        "+ (BOOL)verifyFidelity:(NSImage *)image {\n"
+        "    if (image == nil || image.representations.count != 1) { return NO; }\n"
+        "    if (image.size.width != 4.0 || image.size.height != 1.0) { return NO; }\n"
+        "    NSImageRep *raw = image.representations.firstObject;\n"
+        "    if (![raw isKindOfClass:[NSBitmapImageRep class]]) { return NO; }\n"
+        "    NSBitmapImageRep *rep = (NSBitmapImageRep *)raw;\n"
+        "    if (rep.pixelsWide != 4 || rep.pixelsHigh != 1 || rep.samplesPerPixel != 4 || rep.bitsPerSample != 8) { return NO; }\n"
+        "    if ((rep.bitmapFormat & NSBitmapFormatAlphaNonpremultiplied) == 0) { return NO; }\n"
+        "    NSUInteger p0[4] = {0}, p1[4] = {0}, p2[4] = {0}, p3[4] = {0};\n"
+        "    [rep getPixel:p0 atX:0 y:0];\n"
+        "    [rep getPixel:p1 atX:1 y:0];\n"
+        "    [rep getPixel:p2 atX:2 y:0];\n"
+        "    [rep getPixel:p3 atX:3 y:0];\n"
+        "    if (p0[0] != 200 || p0[1] != 100 || p0[2] != 50 || p0[3] != 255) { return NO; }\n"
+        "    if (p1[0] != 200 || p1[1] != 100 || p1[2] != 50 || p1[3] != 128) { return NO; }\n"
+        "    if (p2[0] != 30 || p2[1] != 180 || p2[2] != 240 || p2[3] != 64) { return NO; }\n"
+        "    if (p3[0] != 0 || p3[1] != 0 || p3[2] != 0 || p3[3] != 0) { return NO; }\n"
+        "    NSBitmapImageRep *rawDst = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:4 pixelsHigh:1\n"
+        "        bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace\n"
+        "        bytesPerRow:16 bitsPerPixel:32];\n"
+        "    NSBitmapImageRep *dst = [rawDst bitmapImageRepByRetaggingWithColorSpace:[NSColorSpace sRGBColorSpace]];\n"
+        "    [rawDst release];\n"
+        "    if (dst == nil) { return NO; }\n"
+        "    unsigned char *dd = [dst bitmapData];\n"
+        "    for (int i = 0; i < 4; i++) { dd[i*4+0] = 20; dd[i*4+1] = 40; dd[i*4+2] = 60; dd[i*4+3] = 255; }\n"
+        "    NSGraphicsContext *ctx = [NSGraphicsContext graphicsContextWithBitmapImageRep:dst];\n"
+        "    [NSGraphicsContext saveGraphicsState];\n"
+        "    [NSGraphicsContext setCurrentContext:ctx];\n"
+        "    [image drawInRect:NSMakeRect(0, 0, 4, 1) fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1.0];\n"
+        "    [ctx flushGraphics];\n"
+        "    [NSGraphicsContext restoreGraphicsState];\n"
+        "    if (dd[0] != 200 || dd[1] != 100 || dd[2] != 50 || dd[3] != 255) { return NO; }\n"
+        "    if (dd[4] < 109 || dd[4] > 111 || dd[5] < 69 || dd[5] > 71 || dd[6] < 54 || dd[6] > 56) { return NO; }\n"
+        "    if (dd[12] != 20 || dd[13] != 40 || dd[14] != 60 || dd[15] != 255) { return NO; }\n"
+        "    return YES;\n"
+        "}\n"
+        "+ (double)monotonicMs {\n"
+        "    struct timespec ts;\n"
+        "    clock_gettime(CLOCK_MONOTONIC, &ts);\n"
+        "    return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6;\n"
+        "}\n"
+        "@end\n"
+    )
+    manifest = root / "btrc.toml"
+    manifest.write_text(
+        manifest.read_text() + '\n[[native.bindings]]\nmodule = "Main"\nheader = "ImageFidelityProbe.h"\n'
+        'language = "objective-c"\nstandard = "c11"\nos = ["macos"]\n'
+        'symbols = ["+[ImageFidelityProbe verifyFidelity:]", "+[ImageFidelityProbe monotonicMs]"]\n'
+        '[[native.sources]]\npath = "ImageFidelityProbe.m"\nlanguage = "objective-c"\nstandard = "c11"\n'
+    )
+    plan = root / "ImageFidelity.link.json"
+    compiled = native_compile(source, data_root=gui_provider_root, plan_path=plan)
+    assert compiled.successful, (compiled.failure, compiled.diagnostics)
+    generated = root / "ImageFidelity.c"
+    generated.write_text(compiled.c_source)
+    executable = root / "ImageFidelity"
+
+    def runner(command, **kwargs):
+        flags = ["-O2"] if Path(command[0]).name in {"clang", "clang++"} else []
+        if flags and sanitize:
+            flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+        return subprocess.run([command[0], *flags, *command[1:]], env=apple_environment(), **kwargs)
+
+    NativePlanBuilder(runner=runner).build(
+        plan_path=plan, generated_c=generated, output=executable, cc="/usr/bin/clang", cxx="/usr/bin/clang++"
+    )
+    completed = subprocess.run(
+        [str(executable)],
+        cwd=root,
+        env=apple_environment() | {"BTRC_GUI_BACKGROUND": "1"},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert completed.returncode == 0, (completed.stdout, completed.stderr)
+    assert "ERROR: AddressSanitizer" not in completed.stderr
+    assert "runtime error:" not in completed.stderr
+    line = next(row for row in completed.stdout.splitlines() if row.startswith("MACOS_IMAGE_1024_AVG_MS="))
+    avg_ms = float(line.split("=", 1)[1])
+    assert avg_ms < (25.0 if sanitize else 5.0), f"1024x1024 MacOSImageHandle took {avg_ms:.3f} ms"

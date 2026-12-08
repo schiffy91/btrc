@@ -11028,6 +11028,11 @@ doc = "The width of the box around every recorded change."
 
 [[members]]
 type = "Image"
+name = "drawLine"
+doc = "Draws an anti-aliased line segment with round endcaps using an analytical capsule signed-distance field, clipped to the image."
+
+[[members]]
+type = "Image"
 name = "empty"
 doc = "The empty image: 0 x 0, with no pixels."
 
@@ -11043,8 +11048,23 @@ doc = "Replaces every pixel with one colour, alpha included."
 
 [[members]]
 type = "Image"
+name = "fillCircle"
+doc = "Fills a circle with analytical signed-distance anti-aliasing, composited with straight-alpha source-over blending and clipped to the image."
+
+[[members]]
+type = "Image"
 name = "fillRect"
 doc = "Replaces every pixel of a rectangle with one colour, alpha included, clipped to the image."
+
+[[members]]
+type = "Image"
+name = "fillRoundedRect"
+doc = "Fills a rounded rectangle with analytical signed-distance anti-aliasing, composited with straight-alpha source-over blending and clipped to the image."
+
+[[members]]
+type = "Image"
+name = "fillTriangle"
+doc = "Fills a triangle with analytical edge-distance anti-aliasing, composited with straight-alpha source-over blending and clipped to the image."
 
 [[members]]
 type = "Image"
@@ -11110,6 +11130,21 @@ doc = "Replaces one pixel, alpha included."
 type = "Image"
 name = "setRGBA"
 doc = "Replaces one pixel with channel values, clamping each to 0..255."
+
+[[members]]
+type = "Image"
+name = "strokeArc"
+doc = "Strokes a circular arc with analytical signed-distance anti-aliasing and rounded endcaps, clipped to the image."
+
+[[members]]
+type = "Image"
+name = "strokeCircle"
+doc = "Strokes a circle outline with analytical signed-distance anti-aliasing, centered on `radius` and clipped to the image."
+
+[[members]]
+type = "Image"
+name = "strokeRoundedRect"
+doc = "Strokes a rounded rectangle outline with analytical signed-distance anti-aliasing, centered on the rectangle's boundary and clipped to the image."
 
 [[members]]
 type = "Image"
@@ -23229,7 +23264,7 @@ doc = "Paints the select indicator inside its bounds."
 [[members]]
 type = "UIRaster"
 name = "fillRect"
-doc = "Fills a rectangular canvas region."
+doc = "Fills a rectangular canvas region, anti-aliasing rounded corners with an analytical signed-distance field."
 
 [[members]]
 type = "UIRaster"

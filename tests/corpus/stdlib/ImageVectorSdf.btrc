@@ -1,0 +1,252 @@
+/* Analytical SDF anti-aliased 2D vector drawing on Image. */
+import Library.Core.Math;
+import Library.Media.Image;
+import Library.Testing.Expect;
+
+void assertRoundedRect() {
+	Image image = Image(40, 40);
+	image.fill(RGBA(0, 0, 0, 255));
+	image.trackDirty(true);
+	image.fillRoundedRect(4.0, 4.0, 32.0, 32.0, 8.0, RGBA(255, 255, 255, 255));
+	Expect.isTrue(image.hasDirty());
+	Expect.isTrue(image.dirtyLeft() == 4 && image.dirtyTop() == 4 && image.dirtyWidth() == 32 && image.dirtyHeight() == 32);
+
+	/* Outside corner untouched, interior center solid. */
+	Expect.isTrue(image.pixel(4, 4) == RGBA(0, 0, 0, 255));
+	Expect.isTrue(image.pixel(20, 20) == RGBA(255, 255, 255, 255));
+
+	/* 4-corner symmetry and smooth anti-aliased edge pixels. */
+	int softened = 0;
+	for (int y = 4; y < 12; y++) {
+		for (int x = 4; x < 12; x++) {
+			RGBA tl = image.pixel(x, y);
+			RGBA tr = image.pixel(39 - x, y);
+			RGBA bl = image.pixel(x, 39 - y);
+			RGBA br = image.pixel(39 - x, 39 - y);
+			Expect.isTrue(tl == tr && tl == bl && tl == br);
+			if (tl.red > 0 && tl.red < 255) { softened++; }
+		}
+	}
+	Expect.isTrue(softened >= 4);
+
+	/* Fast-path interior matches exact SDF with fractional coordinates and translucency. */
+	Image frac = Image(24, 24);
+	frac.fill(RGBA(20, 40, 60, 255));
+	frac.fillRoundedRect(3.5, 4.5, 16.0, 14.0, 4.0, RGBA(200, 100, 50, 128));
+	RGBA mid = frac.pixel(11, 11);
+	Expect.isTrue(mid.red == 110 && mid.green == 70 && mid.blue == 55 && mid.alpha == 255);
+	/* Left fractional edge (x = 3.5) has 50% coverage -> ~64 alpha over (20, 40, 60). */
+	RGBA edge = frac.pixel(3, 11);
+	Expect.isTrue(edge.red > 20 && edge.red < mid.red);
+
+	/* Radius clamping (> min/2) produces a pill/circle; negative radius acts as 0. */
+	Image sharp = Image(12, 12);
+	sharp.fill(RGBA(0, 0, 0, 255));
+	sharp.fillRoundedRect(2.0, 2.0, 8.0, 8.0, -5.0, RGBA(255, 0, 0, 255));
+	Expect.isTrue(sharp.pixel(2, 2) == RGBA(255, 0, 0, 255));
+	Expect.isTrue(sharp.pixel(1, 2) == RGBA(0, 0, 0, 255));
+
+	/* Transparent background preserves straight alpha without color darkening. */
+	Image clear = Image(16, 16);
+	clear.fillRoundedRect(2.0, 2.0, 12.0, 12.0, 4.0, RGBA(200, 100, 50, 128));
+	Expect.isTrue(clear.pixel(8, 8) == RGBA(200, 100, 50, 128));
+	bool sawAaAlpha = false;
+	for (int y = 2; y < 6; y++) {
+		for (int x = 2; x < 6; x++) {
+			RGBA p = clear.pixel(x, y);
+			if (p.alpha > 0 && p.alpha < 128) {
+				Expect.isTrue(p.red == 200 && p.green == 100 && p.blue == 50);
+				sawAaAlpha = true;
+			}
+		}
+	}
+	Expect.isTrue(sawAaAlpha);
+
+	/* No-ops do not dirty the image. */
+	clear.clearDirty();
+	clear.trackDirty(true);
+	clear.fillRoundedRect(2.0, 2.0, 0.0, 10.0, 2.0, RGBA(255, 0, 0, 255));
+	clear.fillRoundedRect(2.0, 2.0, 10.0, 10.0, 2.0, RGBA(255, 0, 0, 0));
+	clear.fillRoundedRect(100.0, 100.0, 10.0, 10.0, 2.0, RGBA(255, 0, 0, 255));
+	clear.fillRoundedRect(Math.INFDouble(), 2.0, 10.0, 10.0, 2.0, RGBA(255, 0, 0, 255));
+	Expect.isTrue(!clear.hasDirty());
+}
+
+void assertStrokeRoundedRect() {
+	Image image = Image(40, 40);
+	image.fill(RGBA(0, 0, 0, 255));
+	image.trackDirty(true);
+	image.strokeRoundedRect(6.0, 6.0, 28.0, 28.0, 6.0, 2.0, RGBA(0, 255, 0, 255));
+	Expect.isTrue(image.hasDirty());
+	Expect.isTrue(image.dirtyLeft() == 5 && image.dirtyTop() == 5 && image.dirtyWidth() == 30 && image.dirtyHeight() == 30);
+
+	/* Hollow interior and outer corner remain black; straight border is solid green. */
+	Expect.isTrue(image.pixel(20, 20) == RGBA(0, 0, 0, 255));
+	Expect.isTrue(image.pixel(5, 5) == RGBA(0, 0, 0, 255));
+	Expect.isTrue(image.pixel(20, 6) == RGBA(0, 255, 0, 255));
+	Expect.isTrue(image.pixel(6, 20) == RGBA(0, 255, 0, 255));
+
+	/* 4-corner symmetry and smooth AA on rounded border. */
+	int softened = 0;
+	for (int y = 5; y < 14; y++) {
+		for (int x = 5; x < 14; x++) {
+			RGBA tl = image.pixel(x, y);
+			Expect.isTrue(tl == image.pixel(39 - x, y));
+			Expect.isTrue(tl == image.pixel(x, 39 - y));
+			Expect.isTrue(tl == image.pixel(39 - x, 39 - y));
+			if (tl.green > 0 && tl.green < 255) { softened++; }
+		}
+	}
+	Expect.isTrue(softened >= 6);
+}
+
+void assertCircles() {
+	Image filled = Image(32, 32);
+	filled.fill(RGBA(0, 0, 0, 255));
+	filled.trackDirty(true);
+	filled.fillCircle(16.0, 16.0, 10.0, RGBA(255, 0, 0, 255));
+	Expect.isTrue(filled.dirtyLeft() == 6 && filled.dirtyTop() == 6 && filled.dirtyWidth() == 20 && filled.dirtyHeight() == 20);
+	Expect.isTrue(filled.pixel(16, 16) == RGBA(255, 0, 0, 255));
+	Expect.isTrue(filled.pixel(6, 6) == RGBA(0, 0, 0, 255));
+
+	int softened = 0;
+	for (int y = 6; y < 16; y++) {
+		for (int x = 6; x < 16; x++) {
+			RGBA p = filled.pixel(x, y);
+			Expect.isTrue(p == filled.pixel(31 - x, y));
+			Expect.isTrue(p == filled.pixel(x, 31 - y));
+			Expect.isTrue(p == filled.pixel(y, x));
+			if (p.red > 0 && p.red < 255) { softened++; }
+		}
+	}
+	Expect.isTrue(softened >= 4);
+
+	Image stroked = Image(32, 32);
+	stroked.fill(RGBA(0, 0, 0, 255));
+	stroked.strokeCircle(16.0, 16.0, 10.0, 2.0, RGBA(0, 0, 255, 255));
+	Expect.isTrue(stroked.pixel(16, 16) == RGBA(0, 0, 0, 255));
+	Expect.isTrue(stroked.pixel(26, 16).blue == 255 || stroked.pixel(25, 16).blue == 255);
+	int ringAa = 0;
+	for (int y = 0; y < 32; y++) {
+		for (int x = 0; x < 32; x++) {
+			int b = stroked.pixel(x, y).blue;
+			if (b > 0 && b < 255) { ringAa++; }
+		}
+	}
+	Expect.isTrue(ringAa >= 16);
+}
+
+void assertArcs() {
+	double pi = Math.PIDouble();
+	double tau = Math.TAUDouble();
+
+	/* Quarter arc from 0 to pi/2 (right to bottom). */
+	Image quarter = Image(40, 40);
+	quarter.fill(RGBA(0, 0, 0, 255));
+	quarter.strokeArc(20.0, 20.0, 12.0, 0.0, pi * 0.5, 3.0, RGBA(255, 255, 255, 255));
+	Expect.isTrue(quarter.pixel(32, 20).red == 255);
+	Expect.isTrue(quarter.pixel(20, 32).red == 255);
+	Expect.isTrue(quarter.pixel(28, 28).red == 255);
+	/* Opposite quadrant and center stay untouched. */
+	Expect.isTrue(quarter.pixel(8, 20).red == 0);
+	Expect.isTrue(quarter.pixel(20, 8).red == 0);
+	Expect.isTrue(quarter.pixel(20, 20).red == 0);
+	/* Round cap extends slightly past angle 0 toward negative y. */
+	Expect.isTrue(quarter.pixel(32, 19).red > 100);
+
+	/* Reverse sweep produces bit-identical pixels. */
+	Image reversed = Image(40, 40);
+	reversed.fill(RGBA(0, 0, 0, 255));
+	reversed.strokeArc(20.0, 20.0, 12.0, pi * 0.5, 0.0, 3.0, RGBA(255, 255, 255, 255));
+	Expect.isTrue(quarter.diff(reversed).exact());
+
+	/* 270-degree reflex arc crossing the pi/-pi wrap (DAW rotary knob). */
+	Image knob = Image(40, 40);
+	knob.fill(RGBA(0, 0, 0, 255));
+	knob.strokeArc(20.0, 20.0, 12.0, pi * 0.75, pi * 2.25, 3.0, RGBA(255, 255, 255, 255));
+	/* Left (pi), top (1.5*pi), right (2*pi) are covered; bottom (0.5*pi) is open. */
+	Expect.isTrue(knob.pixel(8, 20).red == 255);
+	Expect.isTrue(knob.pixel(20, 8).red == 255);
+	Expect.isTrue(knob.pixel(32, 20).red == 255);
+	Expect.isTrue(knob.pixel(20, 32).red == 0);
+
+	/* Full circle sweep matches strokeCircle exactly. */
+	Image arcFull = Image(32, 32);
+	Image circleFull = Image(32, 32);
+	arcFull.fill(RGBA(0, 0, 0, 255));
+	circleFull.fill(RGBA(0, 0, 0, 255));
+	arcFull.strokeArc(16.0, 16.0, 10.0, -pi, pi, 2.5, RGBA(100, 180, 240, 255));
+	circleFull.strokeCircle(16.0, 16.0, 10.0, 2.5, RGBA(100, 180, 240, 255));
+	Expect.isTrue(arcFull.diff(circleFull).exact());
+
+	/* Zero sweep is a no-op. */
+	Image noop = Image(16, 16);
+	noop.trackDirty(true);
+	noop.strokeArc(8.0, 8.0, 5.0, 1.0, 1.0, 2.0, RGBA(255, 255, 255, 255));
+	Expect.isTrue(!noop.hasDirty());
+	Expect.isTrue(tau > 6.28);
+}
+
+void assertLinesAndTriangles() {
+	/* Diagonal line with smooth AA and round endcaps. */
+	Image lineImg = Image(32, 32);
+	lineImg.fill(RGBA(0, 0, 0, 255));
+	lineImg.trackDirty(true);
+	lineImg.drawLine(6.0, 6.0, 26.0, 26.0, 3.0, RGBA(255, 255, 255, 255));
+	Expect.isTrue(lineImg.hasDirty());
+	Expect.isTrue(lineImg.pixel(16, 16).red == 255);
+	Expect.isTrue(lineImg.pixel(26, 6).red == 0);
+	/* Round endcap covers pixel just past (6, 6) at (5, 5) (distance ~0.71 < 1.5). */
+	Expect.isTrue(lineImg.pixel(5, 5).red > 200);
+	Expect.isTrue(lineImg.pixel(3, 3).red == 0);
+	int lineAa = 0;
+	for (int y = 0; y < 32; y++) {
+		for (int x = 0; x < 32; x++) {
+			int r = lineImg.pixel(x, y).red;
+			if (r > 0 && r < 255) { lineAa++; }
+		}
+	}
+	Expect.isTrue(lineAa >= 20);
+
+	/* Zero-length line matches fillCircle of half strokeWidth. */
+	Image dotLine = Image(16, 16);
+	Image dotCircle = Image(16, 16);
+	dotLine.drawLine(8.0, 8.0, 8.0, 8.0, 6.0, RGBA(120, 200, 80, 200));
+	dotCircle.fillCircle(8.0, 8.0, 3.0, RGBA(120, 200, 80, 200));
+	Expect.isTrue(dotLine.diff(dotCircle).exact());
+
+	/* Triangle CW vs CCW bit-identical, smooth slanted edges. */
+	Image triCw = Image(32, 32);
+	Image triCcw = Image(32, 32);
+	triCw.fill(RGBA(0, 0, 0, 255));
+	triCcw.fill(RGBA(0, 0, 0, 255));
+	triCw.fillTriangle(16.0, 4.0, 28.0, 26.0, 4.0, 26.0, RGBA(255, 255, 255, 255));
+	triCcw.fillTriangle(16.0, 4.0, 4.0, 26.0, 28.0, 26.0, RGBA(255, 255, 255, 255));
+	Expect.isTrue(triCw.diff(triCcw).exact());
+	Expect.isTrue(triCw.pixel(16, 18) == RGBA(255, 255, 255, 255));
+	Expect.isTrue(triCw.pixel(4, 4) == RGBA(0, 0, 0, 255));
+	int triAa = 0;
+	for (int y = 0; y < 32; y++) {
+		for (int x = 0; x < 32; x++) {
+			int r = triCw.pixel(x, y).red;
+			if (r > 0 && r < 255) { triAa++; }
+		}
+	}
+	Expect.isTrue(triAa >= 20);
+
+	/* Degenerate collinear triangle is a no-op. */
+	Image degen = Image(16, 16);
+	degen.trackDirty(true);
+	degen.fillTriangle(2.0, 2.0, 8.0, 8.0, 14.0, 14.0, RGBA(255, 255, 255, 255));
+	Expect.isTrue(!degen.hasDirty());
+}
+
+int main() {
+	assertRoundedRect();
+	assertStrokeRoundedRect();
+	assertCircles();
+	assertArcs();
+	assertLinesAndTriangles();
+	print("PASS: test_stdlib_image_vector_sdf");
+	return 0;
+}

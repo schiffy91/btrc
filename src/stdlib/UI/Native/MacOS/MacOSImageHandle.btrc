@@ -1,5 +1,4 @@
 import Library.Media.Image;
-import Library.Media.Realtime.OwnedBuffer;
 import Library.UI.Native.IImageHandle;
 
 /* Platform side of a handle: the image an AppKit image view can present.
@@ -44,19 +43,9 @@ class MacOSImageHandle implements IImageHandle, IMacOSImageHandle {
 	 * afterwards; the cost stays on the calling thread, never on the view that
 	 * presents the result. Callers own the pixel limits they enforce. */
 	class NSImage nativeImageOf(Image pixels) {
-		var encoded = ImageIO.encodeBmp(pixels);
-		if (encoded.isEmpty()) { throw "Cannot encode native image data"; }
-		var raw = new OwnedBuffer<unsigned char>((size_t)encoded.length);
-		if (!raw.opened()) { throw "Cannot allocate native image buffer"; }
-		var buf = raw.borrow();
-		for (int i = 0; i < encoded.length; i++) { buf[i] = (unsigned char)encoded.get(i); }
-		var data = NSData.dataWithBytes((const void*)buf, (unsigned long)encoded.length);
-		if (data == null) { throw "Cannot allocate native image data"; }
-		var representation = NSBitmapImageRep.imageRepWithData(data);
-		if (representation == null) { throw "Cannot decode native image"; }
-		var image = NSImage.new();
+		if (pixels == null || pixels.isEmpty() || pixels.data == null) { throw "Native image handle requires decoded pixels"; }
+		var image = NSImage.btrcImageWithRGBA(pixels.data, pixels.width, pixels.height);
 		if (image == null) { throw "Cannot allocate native image"; }
-		image.addRepresentation(representation);
 		return image;
 	}
 

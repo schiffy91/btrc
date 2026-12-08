@@ -1,0 +1,25 @@
+/* A static method with default arguments must not be shadowed by an instance field of the same name. */
+import Library.Testing.Expect;
+
+class Gate {
+	private bool open = false;
+	public string label;
+
+	public Gate(string label) {
+		self.label = label;
+		self.open = true;
+	}
+
+	class Gate open(string name, string suffix = "default") { return Gate(name + ":" + suffix); }
+
+	public bool isOpen() { return self.open; }
+}
+
+int main() {
+	Gate a = Gate.open("alpha");
+	Gate b = Gate.open("beta", "custom");
+	Expect.isTrue(a.isOpen() && a.label == "alpha:default");
+	Expect.isTrue(b.isOpen() && b.label == "beta:custom");
+	print("PASS: StaticMethodSameNameAsInstanceField");
+	return 0;
+}
