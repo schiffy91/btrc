@@ -9643,8 +9643,18 @@ doc = "Legacy nested loop: excluded from executor fairness and forbidden inside 
 
 [[members]]
 type = "GUI"
+name = "chooseDirectoryAsync"
+doc = "Presents a directory chooser without blocking the event loop and delivers the result to the handler under the callback scope."
+
+[[members]]
+type = "GUI"
 name = "chooseFile"
 doc = "Legacy nested loop: opens the target's native file or folder picker modally (single/multiple files, single/multiple directories, mixed on macOS, or save file). Excluded from executor fairness and forbidden inside close-decision handlers."
+
+[[members]]
+type = "GUI"
+name = "chooseFileAsync"
+doc = "Presents a file chooser without blocking the event loop and delivers the result to the handler under the callback scope."
 
 [[members]]
 type = "GUI"
@@ -14883,6 +14893,11 @@ doc = "Appends a separator between adjacent menu items."
 
 [[members]]
 type = "Menu"
+name = "addStandardEdit"
+doc = "Appends a built-in responder edit item with its platform-standard title and shortcut."
+
+[[members]]
+type = "Menu"
 name = "addSubmenu"
 doc = "A nested menu, titled with the submenu's title."
 
@@ -14955,6 +14970,11 @@ doc = "Keyboard equivalent displayed for the menu item."
 type = "MenuItem"
 name = "kind"
 doc = "Discriminator identifying which form of this record is active."
+
+[[members]]
+type = "MenuItem"
+name = "standardAction"
+doc = "Standard edit responder action code when kind is MENU_ITEM_STANDARD_EDIT, or 0 otherwise."
 
 [[members]]
 type = "MenuItem"
@@ -20175,6 +20195,11 @@ doc = "Uses an existing tray model as the configuration for a desktop tray."
 type = "SystemTray"
 name = "icon"
 doc = "Configures the file used as the normal tray icon."
+
+[[members]]
+type = "SystemTray"
+name = "isAvailable"
+doc = "Reports whether the compiled target platform supplies a desktop system tray provider."
 
 [[members]]
 type = "SystemTray"

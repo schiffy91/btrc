@@ -835,7 +835,7 @@ class RecordedMenus implements IMenuHandler {
 	public @ui void menuItemChosen(int id) { self.ids.push(id); }
 }
 
-class AsyncFileSink implements IWebFilePickerCallback {
+class AsyncFileSink implements IFilePickerHandler {
 	public Vector<string>? received = null;
 	public bool called = false;
 	public @ui void filePickerCompleted(Vector<string>? paths) {
@@ -844,7 +844,7 @@ class AsyncFileSink implements IWebFilePickerCallback {
 	}
 }
 
-class AsyncDirSink implements IWebDirectoryPickerCallback {
+class AsyncDirSink implements IDirectoryPickerHandler {
 	public string? received = null;
 	public bool called = false;
 	public @ui void directoryPickerCompleted(string? path) {
@@ -854,25 +854,28 @@ class AsyncDirSink implements IWebDirectoryPickerCallback {
 }
 
 int main() {
-	// Part A: Exercise the full GUI facade (menus, pickers, rasterizeText, capture, sheets).
+	// Part A: Exercise the full GUI facade (menus, pickers, rasterizeText, capture, sheets, styling).
 	GUI.initialize(64);
 	if (!GUI.hasSystemMenuBar() || !GUI.hasNativeContextMenus()) { return 2; }
 
 	var win = GUI.createWindow("Sin-Eater Web", 240.0, 160.0);
+	win.setDarkAppearance(true);
+	win.setDarkAppearance(false);
+	win.inheritAppearance();
 	var sheet = GUI.createWindow("Modal Sheet", 140.0, 100.0);
 	var panel = GUI.createPanel(RGBA(30, 50, 90), 4.0);
 	panel.arrange(0.0, 0.0, 240.0, 160.0);
 	var gpu = GUI.createGPUView(true);
 	gpu.arrange(20.0, 20.0, 40.0, 40.0);
-	var slider = WebSlider(0.0, 100.0, 0);
+	var slider = GUI.createSlider(0.0, 100.0, 0);
 	slider.setValue(50.0);
 	slider.arrange(10.0, 80.0, 100.0, 20.0);
 	slider.setAccentColor(RGBA(220, 40, 90));
 	slider.setTrackColor(RGBA(70, 75, 80));
-	var field = WebTextField("alpha", "Type");
+	var field = GUI.createTextField("alpha", "Type");
 	field.setAlignment(TEXT_ALIGN_CENTER);
 	field.setBorderless(true);
-	var spinner = WebProgressIndicator();
+	var spinner = GUI.createProgressIndicator();
 	spinner.setColor(RGBA(255, 160, 0));
 	spinner.setColor(null);
 
@@ -955,28 +958,51 @@ int main() {
 	var fileMenu = Menu("File")
 		.add(11, "Save", true, true, KeyChord(APP_KEY_S, AppKeyModifiers(false, true, false, false)))
 		.add(12, "Disabled", false, false, KeyChord(APP_KEY_D, AppKeyModifiers(false, true, false, false)));
-	webApp.setMenuBar(MenuBar("WebStudio", 10).add(fileMenu), menuSink, menuScope);
-	webApp.showContextMenu(directField, 8.0, 12.0, Menu().add(21, "Inspect"), menuSink, menuScope);
+	var editMenu = Menu("Edit")
+		.addStandardEdit(STANDARD_EDIT_CUT)
+		.addStandardEdit(STANDARD_EDIT_COPY)
+		.addStandardEdit(STANDARD_EDIT_PASTE)
+		.addStandardEdit(STANDARD_EDIT_SELECT_ALL);
+	webApp.setMenuBar(MenuBar("WebStudio", 10).add(fileMenu).add(editMenu), menuSink, menuScope);
+	webApp.showContextMenu(directField, 8.0, 12.0, Menu().add(21, "Inspect").addStandardEdit(STANDARD_EDIT_COPY), menuSink, menuScope);
 	WebFilePicker.testPushKeyDown(83, 2);
 	WebFilePicker.testPushKeyDown(68, 2);
 	webApp.serviceTurn();
 	webApp.serviceTurn();
 	if (menuSink.ids.length != 1 || menuSink.ids.get(0) != 11) { return 27; }
 
+	// Trigger standard edit Copy via menu shortcut (verifies item.standardAction wiring in WebMenuSession).
 	directField.focus();
-	if (!webApp.performStandardEdit(2)) { return 28; }
-	if (webApp.clipboardRead() != "beta") { return 29; }
+	int primaryMod = KeyChord.primaryIsCommand() ? 8 : 2;
+	WebFilePicker.testPushKeyDown(67, primaryMod);
+	webApp.serviceTurn();
+	if (webApp.clipboardRead() != "beta") { return 28; }
+	if (!webApp.performStandardEdit((int)STANDARD_EDIT_CUT)) { return 29; }
+	if (webApp.clipboardRead() != "beta") { return 33; }
 
 	var asyncScope = CallbackScope();
 	var asyncFileSink = AsyncFileSink();
 	var asyncDirSink = AsyncDirSink();
 	WebFilePicker.testSetMockPicker(1, "/tmp/btrc-uploads/3/doc.txt", "");
-	webApp.chooseFileAsyncWeb(FilePickerRequest.openFile("Async Open"), asyncFileSink, asyncScope);
+	webApp.chooseFileAsync(FilePickerRequest.openFile("Async Open"), asyncFileSink, asyncScope);
 	WebFilePicker.testSetMockPicker(1, "/tmp/btrc-uploads/4/proj", "");
-	webApp.chooseDirectoryAsyncWeb(DirectoryPickerRequest("Async Dir"), asyncDirSink, asyncScope);
+	webApp.chooseDirectoryAsync(DirectoryPickerRequest("Async Dir"), asyncDirSink, asyncScope);
 	webApp.serviceTurn();
 	if (!asyncFileSink.called || asyncFileSink.received == null || asyncFileSink.received.get(0) != "/tmp/btrc-uploads/3/doc.txt") { return 30; }
 	if (!asyncDirSink.called || asyncDirSink.received == null || asyncDirSink.received != "/tmp/btrc-uploads/4/proj") { return 31; }
+
+	// Also verify WebFilePicker / WebDirectoryPicker interface async delegation.
+	var pickerFileSink = AsyncFileSink();
+	var pickerDirSink = AsyncDirSink();
+	IFilePicker webFilePicker = WebFilePicker(webApp);
+	IDirectoryPicker webDirPicker = WebDirectoryPicker(webApp);
+	WebFilePicker.testSetMockPicker(1, "/tmp/btrc-uploads/5/via_iface.txt", "");
+	webFilePicker.chooseFileAsync(FilePickerRequest.openFile("Iface Open"), pickerFileSink, asyncScope);
+	WebFilePicker.testSetMockPicker(1, "/tmp/btrc-uploads/6/via_dir", "");
+	webDirPicker.chooseDirectoryAsync(DirectoryPickerRequest("Iface Dir"), pickerDirSink, asyncScope);
+	webApp.serviceTurn();
+	if (!pickerFileSink.called || pickerFileSink.received == null || pickerFileSink.received.get(0) != "/tmp/btrc-uploads/5/via_iface.txt") { return 34; }
+	if (!pickerDirSink.called || pickerDirSink.received == null || pickerDirSink.received != "/tmp/btrc-uploads/6/via_dir") { return 35; }
 
 	var winShot = directWin.capture();
 	if (winShot.width != 200 || winShot.height != 120) { return 32; }

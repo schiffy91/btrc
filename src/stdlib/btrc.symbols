@@ -1,4 +1,4 @@
-btrc-symbols 1 e5f72790-3797267-267
+btrc-symbols 1 2da0bf94-3801968-267
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -860,9 +860,11 @@ ICheckpointBlock	ML/Tape.btrc
 IContainer	UI/Native/IContainer.btrc
 IDBusDescriptors	Interop/DBus/DBusMessage.btrc
 IDirectoryPicker	UI/Native/IDirectoryPicker.btrc
+IDirectoryPickerHandler	UI/Native/IDirectoryPicker.btrc
 IEncodedImageDecoder	Media/Image/EncodedImage.btrc
 IEncodedImageFormatDecoder	Media/Image/EncodedImage.btrc
 IFilePicker	UI/Native/IFilePicker.btrc
+IFilePickerHandler	UI/Native/IFilePicker.btrc
 IFileWatchSession	System/FileSystem/FileWatcher.btrc
 IFontFace	UI/Fonts/IFontFace.btrc
 IGPUBuffer	GPU/GPUBuffer.btrc
@@ -1112,6 +1114,7 @@ LocalChannelSocket	Net/IPC/LocalApplicationChannel.btrc
 LocalPeerCredentials	Net/IPC/LocalPeerCredentials.btrc
 MENU_ITEM_ACTION	UI/Native/Menu.btrc
 MENU_ITEM_SEPARATOR	UI/Native/Menu.btrc
+MENU_ITEM_STANDARD_EDIT	UI/Native/Menu.btrc
 MENU_ITEM_SUBMENU	UI/Native/Menu.btrc
 MLFixedPoint	ML/KernelMath.btrc
 MLKahan	ML/KernelMath.btrc
@@ -1469,6 +1472,10 @@ SSHWire	Crypto/Keys/SigningKey.btrc
 STACK_ALIGN_CENTER	UI/Native/IStack.btrc
 STACK_ALIGN_END	UI/Native/IStack.btrc
 STACK_ALIGN_START	UI/Native/IStack.btrc
+STANDARD_EDIT_COPY	UI/Native/Menu.btrc
+STANDARD_EDIT_CUT	UI/Native/Menu.btrc
+STANDARD_EDIT_PASTE	UI/Native/Menu.btrc
+STANDARD_EDIT_SELECT_ALL	UI/Native/Menu.btrc
 SWIPE_DOWN	UI/Native/TouchGestures.btrc
 SWIPE_LEFT	UI/Native/TouchGestures.btrc
 SWIPE_RIGHT	UI/Native/TouchGestures.btrc
@@ -1536,6 +1543,7 @@ StagedFile	System/FileSystem/FileSystemHandles.btrc
 Stale	Net/IPC/LocalApplicationChannel.btrc
 StaleAttempt	UI/Native/IWindow.btrc
 StaleRevision	UI/Native/IWindow.btrc
+StandardEditAction	UI/Native/Menu.btrc
 StringBuilder	Core/Text/StringBuilder.btrc
 Strings	Core/Text/Strings.btrc
 Surface	UI/Fonts/Raster.btrc

@@ -10,6 +10,7 @@ import Library.UI.Native.App;
 import Library.UI.Native.ApplicationNativeWake;
 import Library.UI.Native.ApplicationPublisher;
 import Library.UI.Native.ApplicationScheduler;
+import Library.UI.Native.ApplicationSlot;
 import Library.UI.Native.GUICaptureLayer;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IButton;
@@ -81,20 +82,13 @@ class WebHostAttachment implements IApplicationHostAttachment {
 	public CallbackCancellation pollCompletion() { return self._closing ? CALLBACK_CANCELLATION_COMPLETE : CALLBACK_CANCELLATION_NOT_REQUESTED; }
 }
 
-/// Receives completion results from a non-blocking browser file picker request.
-interface IWebFilePickerCallback {
-	/// Called on the UI turn with selected MEMFS paths, or null when cancelled.
-	@ui void filePickerCompleted(Vector<string>? paths);
-}
-
-/// Receives completion results from a non-blocking browser directory picker request.
-interface IWebDirectoryPickerCallback {
-	/// Called on the UI turn with the chosen MEMFS directory path, or null when cancelled.
-	@ui void directoryPickerCompleted(string? path);
-}
-
-/// Synchronous Asyncify-backed browser file picker implementing `IFilePicker`.
+/// Browser file picker implementing `IFilePicker` (Asyncify synchronous and non-blocking async).
 class WebFilePicker implements IFilePicker {
+	private IApplication? _application;
+
+	/// Creates a browser file picker bound to an optional application instance.
+	public WebFilePicker(IApplication? application = null) { self._application = application; }
+
 	/// Presents the browser file picker (File System Access API or `<input type="file">`) and returns MEMFS paths or null on cancel.
 	public Vector<string>? chooseFile(FilePickerRequest request) {
 		if (request == null || !request.isValid()) { throw "Invalid file picker request"; }
@@ -105,6 +99,13 @@ class WebFilePicker implements IFilePicker {
 		} finally {
 			btrcWebDomPickerRelease(requestId);
 		}
+	}
+
+	/// Presents the browser file picker without blocking the event loop and delivers results on the UI turn.
+	public ICallbackRegistration chooseFileAsync(FilePickerRequest request, IFilePickerHandler handler, CallbackScope owner) {
+		var bound = self._application;
+		IApplication application = bound != null ? bound : GUIApplicationSlot.require();
+		return application.chooseFileAsync(request, handler, owner);
 	}
 
 	/// Decodes a completed browser picker request into selected MEMFS paths, null on cancel, or throws on failure.
@@ -136,8 +137,13 @@ class WebFilePicker implements IFilePicker {
 	}
 }
 
-/// Synchronous Asyncify-backed browser directory picker implementing `IDirectoryPicker`.
+/// Browser directory picker implementing `IDirectoryPicker` (Asyncify synchronous and non-blocking async).
 class WebDirectoryPicker implements IDirectoryPicker {
+	private IApplication? _application;
+
+	/// Creates a browser directory picker bound to an optional application instance.
+	public WebDirectoryPicker(IApplication? application = null) { self._application = application; }
+
 	/// Presents the browser directory picker (`showDirectoryPicker` or `webkitdirectory`) and returns the MEMFS root path or null on cancel.
 	public string? chooseDirectory(DirectoryPickerRequest request) {
 		if (request == null || !request.isValid()) { throw "Invalid directory picker request"; }
@@ -148,6 +154,13 @@ class WebDirectoryPicker implements IDirectoryPicker {
 		} finally {
 			btrcWebDomPickerRelease(requestId);
 		}
+	}
+
+	/// Presents the browser directory picker without blocking the event loop and delivers the chosen path on the UI turn.
+	public ICallbackRegistration chooseDirectoryAsync(DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner) {
+		var bound = self._application;
+		IApplication application = bound != null ? bound : GUIApplicationSlot.require();
+		return application.chooseDirectoryAsync(request, handler, owner);
 	}
 
 	/// Decodes a completed browser directory picker request into a MEMFS root path, null on cancel, or throws on failure.
@@ -161,11 +174,11 @@ class WebDirectoryPicker implements IDirectoryPicker {
 /// Scoped non-blocking browser file picker registration delivered on the UI turn.
 class WebFilePickerSession implements ICallbackRegistration {
 	private int _requestId;
-	private IWebFilePickerCallback? _handler;
+	private IFilePickerHandler? _handler;
 	private bool _open = true;
 
 	/// Tracks a pending async browser file picker request under `owner`.
-	public WebFilePickerSession(int requestId, IWebFilePickerCallback handler, CallbackScope owner) {
+	public WebFilePickerSession(int requestId, IFilePickerHandler handler, CallbackScope owner) {
 		if (owner == null) { throw "Async file picker requires a callback scope"; }
 		self._requestId = requestId;
 		self._handler = handler;
@@ -219,11 +232,11 @@ class WebFilePickerSession implements ICallbackRegistration {
 /// Scoped non-blocking browser directory picker registration delivered on the UI turn.
 class WebDirectoryPickerSession implements ICallbackRegistration {
 	private int _requestId;
-	private IWebDirectoryPickerCallback? _handler;
+	private IDirectoryPickerHandler? _handler;
 	private bool _open = true;
 
 	/// Tracks a pending async browser directory picker request under `owner`.
-	public WebDirectoryPickerSession(int requestId, IWebDirectoryPickerCallback handler, CallbackScope owner) {
+	public WebDirectoryPickerSession(int requestId, IDirectoryPickerHandler handler, CallbackScope owner) {
 		if (owner == null) { throw "Async directory picker requires a callback scope"; }
 		self._requestId = requestId;
 		self._handler = handler;
@@ -339,7 +352,7 @@ class WebMenuSession implements ICallbackRegistration {
 				if (chord.modifiers.alt) { modMask |= BTRC_WEB_DOM_MOD_ALT; }
 				if (chord.modifiers.command) { modMask |= BTRC_WEB_DOM_MOD_META; }
 			}
-			int row = btrcWebDomMenuAddItem(self._menuId, parentRow, (int)item.kind, item.id, item.title == null ? "" : item.title, item.enabled, item.checked, keyName, modMask, shortcut, 0);
+			int row = btrcWebDomMenuAddItem(self._menuId, parentRow, (int)item.kind, item.id, item.title == null ? "" : item.title, item.enabled, item.checked, keyName, modMask, shortcut, item.standardAction);
 			if (row <= 0) { throw "Cannot populate browser DOM menu item"; }
 			var submenu = item.submenu;
 			if (item.kind == MENU_ITEM_SUBMENU && submenu != null) {
@@ -708,7 +721,7 @@ class WebApplication implements IApplication {
 	}
 
 	/// Starts a non-blocking browser file picker and delivers its completion on a subsequent UI turn.
-	public ICallbackRegistration chooseFileAsyncWeb(FilePickerRequest request, IWebFilePickerCallback handler, CallbackScope owner) {
+	public ICallbackRegistration chooseFileAsync(FilePickerRequest request, IFilePickerHandler handler, CallbackScope owner) {
 		self.requireOpen();
 		if (request == null || !request.isValid()) { throw "Invalid file picker request"; }
 		if (handler == null || owner == null) { throw "Async file picker requires a handler and callback scope"; }
@@ -720,7 +733,7 @@ class WebApplication implements IApplication {
 	}
 
 	/// Starts a non-blocking browser directory picker and delivers its completion on a subsequent UI turn.
-	public ICallbackRegistration chooseDirectoryAsyncWeb(DirectoryPickerRequest request, IWebDirectoryPickerCallback handler, CallbackScope owner) {
+	public ICallbackRegistration chooseDirectoryAsync(DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner) {
 		self.requireOpen();
 		if (request == null || !request.isValid()) { throw "Invalid directory picker request"; }
 		if (handler == null || owner == null) { throw "Async directory picker requires a handler and callback scope"; }
@@ -985,13 +998,13 @@ class GUIProvider {
 	/// Opens the browser directory picker via Asyncify and returns the MEMFS directory path, or null on cancel.
 	class string? chooseDirectory(IApplication application, DirectoryPickerRequest request) {
 		if (application == null) { throw "Initialize GUI before opening pickers"; }
-		return WebDirectoryPicker().chooseDirectory(request);
+		return WebDirectoryPicker(application).chooseDirectory(request);
 	}
 
 	/// Opens the browser file picker via Asyncify and returns selected MEMFS paths, or null on cancel.
 	class Vector<string>? chooseFile(IApplication application, FilePickerRequest request) {
 		if (application == null) { throw "Initialize GUI before opening pickers"; }
-		return WebFilePicker().chooseFile(request);
+		return WebFilePicker(application).chooseFile(request);
 	}
 
 	/// Rasterizes a text run via an offscreen HTML5 2D `<canvas>` into white straight-alpha RGBA pixels.
