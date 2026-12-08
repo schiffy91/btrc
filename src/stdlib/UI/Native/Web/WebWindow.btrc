@@ -3,6 +3,7 @@
 import Library.Core.Collections.Vector;
 import Library.Core.Math;
 import Library.Interop.Callback;
+import Library.Media.Image;
 import Library.UI.Native.App;
 import Library.UI.Native.IView;
 import Library.UI.Native.IWindow;
@@ -82,6 +83,8 @@ class WebWindow implements IWebWindow {
 	private bool _open = true;
 	private bool _visible = false;
 	private bool _focused = true;
+	private bool _isSheet = false;
+	private int _appearance = 0;
 	private ApplicationActivity _activity = APPLICATION_ACTIVITY_ACTIVE;
 	private long long _stateRevision = 1LL;
 	private IWebDomView? _root = null;
@@ -335,7 +338,7 @@ class WebWindow implements IWebWindow {
 		self.publishState(false);
 	}
 
-	/// Presents this window as a modal dialog attached to an open parent window.
+	/// Presents this window as an HTML5 `<dialog>` modal sheet attached to an open parent window.
 	public void presentSheet(IWindow parent) {
 		self.requireOpen();
 		if (parent == null) { throw "Sheet parent window is missing"; }
@@ -343,12 +346,58 @@ class WebWindow implements IWebWindow {
 		if (owner == null) { throw "Parent window belongs to another GUI provider"; }
 		if (owner.elementId() == self._elementId) { throw "Window cannot present itself as a sheet"; }
 		if (!owner.isOpen()) { throw "Parent window is closed"; }
-		self.show();
+		if (!btrcWebDomWindowPresentSheet(self._elementId, owner.elementId())) {
+			throw "Cannot present browser modal sheet";
+		}
+		self._isSheet = true;
+		self._visible = true;
+		btrcWebDomElementSetVisible(self._elementId, true);
+		self.publishState(false);
 	}
 
-	/// Hides the window root while keeping its DOM tree alive.
+	/// Reports whether this window is currently presented as a modal sheet.
+	public bool isSheet() { return self._open && self._isSheet && btrcWebDomWindowIsSheet(self._elementId); }
+
+	/// Explicitly sets dark or light native window appearance.
+	public void setDarkAppearance(bool dark) {
+		self.requireOpen();
+		self._appearance = dark ? 2 : 1;
+		btrcWebDomWindowSetAppearance(self._elementId, self._appearance);
+	}
+
+	/// Restores the window appearance to follow the system theme.
+	public void inheritAppearance() {
+		self.requireOpen();
+		self._appearance = 0;
+		btrcWebDomWindowSetAppearance(self._elementId, 0);
+	}
+
+	/// Composites this window's DOM subtree and canvases into an owned RGBA image.
+	public Image capture() {
+		self.requireOpen();
+		int width = 0;
+		int height = 0;
+		unsigned char* pixels = btrcWebDomCaptureElement(self._elementId, &width, &height);
+		if (pixels == null || width <= 0 || height <= 0 || width > 4096 || height > 4096) {
+			if (pixels != null) { btrcWebDomFreePixels(pixels); }
+			throw "Browser window capture failed";
+		}
+		try {
+			var image = Image(width, height);
+			memcpy(image.data, pixels, (size_t)width * (size_t)height * (size_t)4);
+			return image;
+		} finally {
+			btrcWebDomFreePixels(pixels);
+		}
+	}
+
+	/// Hides the window root (dismissing any modal `<dialog>` sheet) while keeping its DOM tree alive.
 	public void hide() {
 		self.requireOpen();
+		if (self._isSheet) {
+			self._isSheet = false;
+			btrcWebDomWindowDismissSheet(self._elementId);
+		}
 		self._visible = false;
 		btrcWebDomElementSetVisible(self._elementId, false);
 		self.publishState(false);
@@ -388,6 +437,10 @@ class WebWindow implements IWebWindow {
 	/// Closes the window, its attached view subtree and its DOM root element.
 	public CallbackCancellation close() {
 		if (!self._open) { return CALLBACK_CANCELLATION_COMPLETE; }
+		if (self._isSheet && self._elementId > 0) {
+			self._isSheet = false;
+			btrcWebDomWindowDismissSheet(self._elementId);
+		}
 		self._open = false;
 		self._visible = false;
 		self._focused = false;

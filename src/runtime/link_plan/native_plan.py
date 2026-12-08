@@ -1105,12 +1105,14 @@ class TargetToolchain:
             return ["-lm"]
         return ["-lm"] if self.row.operating_system == "windows" else ["-lm", "-pthread"]
 
-    def link_arguments(self, *, gpu_linked: bool = False) -> list[str]:
+    def link_arguments(self, *, gpu_linked: bool = False, asyncify: bool = False) -> list[str]:
         """Target-specific link flags that belong to the link step only."""
         if self.row.sysroot_kind == "emscripten":
             flags = ["-sWASM=1", "-sALLOW_MEMORY_GROWTH=1"]
             if gpu_linked:
                 flags.append("-sUSE_WEBGPU=1")
+            if asyncify:
+                flags.append("-sASYNCIFY")
             return flags
         return []
 
@@ -2505,7 +2507,15 @@ class NativePlanBuilder:
                         gpu_linked = bool(gpu_include_dirs) or any(
                             unit.package == "btrc_stdlib_gpu" for unit in plan.units
                         )
-                        target_link_flags = toolchain.link_arguments(gpu_linked=gpu_linked)
+                        asyncify_linked = (
+                            plan.operating_system == "web"
+                            and output_kind != "shared"
+                            and any(
+                                unit.path.name == "WebDom.c" or unit.package == "btrc_stdlib_ui_native"
+                                for unit in plan.units
+                            )
+                        )
+                        target_link_flags = toolchain.link_arguments(gpu_linked=gpu_linked, asyncify=asyncify_linked)
                         shared_flags: list[str] = []
                         if output_kind == "shared":
                             if apple:

@@ -1683,7 +1683,9 @@ symbols = [
 	"btrcWebDomElementSetButtonRole", "btrcWebDomElementSetMonospacedDigits", "btrcWebDomElementSetTextColor",
 	"btrcWebDomElementSetAlignment", "btrcWebDomElementSetSelected", "btrcWebDomElementSetCentered",
 	"btrcWebDomElementSetWrapping", "btrcWebDomElementSetSecondary", "btrcWebDomElementSetBordered",
-	"btrcWebDomElementSetTransparent", "btrcWebDomElementSetFlexLayout", "btrcWebDomElementSetPadding",
+	"btrcWebDomElementSetTransparent", "btrcWebDomElementSetProgressColor",
+	"btrcWebDomElementSetSliderAccentColor", "btrcWebDomElementSetSliderTrackColor",
+	"btrcWebDomElementSetFlexLayout", "btrcWebDomElementSetPadding",
 	"btrcWebDomElementSetPanelStyle", "btrcWebDomElementSetPanelBorder", "btrcWebDomElementSetGridLayout",
 	"btrcWebDomElementSetScrollSize", "btrcWebDomElementSetScrollOffset", "btrcWebDomElementSetScrollBars",
 	"btrcWebDomElementSetRange", "btrcWebDomElementSetValue",
@@ -1720,7 +1722,9 @@ symbols = [
 	"BTRC_WEB_DOM_ELEMENT_WINDOW", "btrcWebDomDevicePixelRatio", "btrcWebDomSetDocumentTitle",
 	"btrcWebDomElementCreate", "btrcWebDomElementDestroy", "btrcWebDomElementMountRoot",
 	"btrcWebDomElementAppendChild", "btrcWebDomElementRemoveChild", "btrcWebDomElementSetRect",
-	"btrcWebDomElementSetVisible", "btrcWebDomElementSetText", "btrcWebDomAlert", "btrcWebDomConfirm"
+	"btrcWebDomElementSetVisible", "btrcWebDomElementSetText", "btrcWebDomAlert", "btrcWebDomConfirm",
+	"btrcWebDomWindowPresentSheet", "btrcWebDomWindowDismissSheet", "btrcWebDomWindowIsSheet",
+	"btrcWebDomWindowSetAppearance", "btrcWebDomCaptureElement", "btrcWebDomFreePixels"
 ]
 read-only-borrows = [
 	"btrcWebDomSetDocumentTitle.title", "btrcWebDomElementCreate.text", "btrcWebDomElementSetText.text",
@@ -1751,14 +1755,40 @@ symbols = [
 	"BTRC_WEB_DOM_EVENT_SLIDER_INPUT", "BTRC_WEB_DOM_EVENT_SLIDER_COMMIT", "BTRC_WEB_DOM_EVENT_SELECT_CHANGE",
 	"BTRC_WEB_DOM_EVENT_SCROLL", "BTRC_WEB_DOM_EVENT_WEB_MESSAGE", "BTRC_WEB_DOM_EVENT_WEB_NAVIGATION",
 	"BTRC_WEB_DOM_EVENT_FOCUS_GAINED", "BTRC_WEB_DOM_EVENT_FOCUS_LOST", "BTRC_WEB_DOM_EVENT_CLOSE_REQUESTED",
+	"BTRC_WEB_DOM_EVENT_MENU_CHOSEN", "BTRC_WEB_DOM_EVENT_MENU_DISMISSED",
+	"BTRC_WEB_DOM_EVENT_FILE_PICKER_DONE", "BTRC_WEB_DOM_EVENT_DIRECTORY_PICKER_DONE",
+	"BTRC_WEB_DOM_PICKER_PENDING", "BTRC_WEB_DOM_PICKER_SELECTED", "BTRC_WEB_DOM_PICKER_CANCELLED",
+	"BTRC_WEB_DOM_PICKER_FAILED", "BTRC_WEB_DOM_PICKER_UNAVAILABLE",
 	"btrcWebDomInit", "btrcWebDomShutdown", "btrcWebDomMonotonicNowNs", "btrcWebDomModifierState",
 	"btrcWebDomRequestWake", "btrcWebDomRequestQuit", "btrcWebDomQuitRequested",
 	"btrcWebDomClipboardWrite", "btrcWebDomClipboardRead", "btrcWebDomPollEvent",
 	"btrcWebDomEventTarget", "btrcWebDomEventX", "btrcWebDomEventY", "btrcWebDomEventDeltaX",
 	"btrcWebDomEventDeltaY", "btrcWebDomEventButton", "btrcWebDomEventKey", "btrcWebDomEventModifiers",
-	"btrcWebDomEventValue", "btrcWebDomEventIntData", "btrcWebDomEventText"
+	"btrcWebDomEventValue", "btrcWebDomEventIntData", "btrcWebDomEventText",
+	"btrcWebDomMenuCreate", "btrcWebDomMenuAddItem", "btrcWebDomMenuInstallBar",
+	"btrcWebDomMenuShowContext", "btrcWebDomMenuDestroy", "btrcWebDomMenuTriggerShortcut",
+	"btrcWebDomPerformStandardEdit",
+	"btrcWebDomChooseFileSync", "btrcWebDomChooseDirectorySync",
+	"btrcWebDomChooseFileAsync", "btrcWebDomChooseDirectoryAsync",
+	"btrcWebDomPickerState", "btrcWebDomPickerPathCount", "btrcWebDomPickerPathAt",
+	"btrcWebDomPickerError", "btrcWebDomPickerCancel", "btrcWebDomPickerRelease",
+	"btrcWebDomDownloadFile",
+	"btrcWebDomRasterizeText", "btrcWebDomCaptureSetLayerRGBA", "btrcWebDomCaptureClearLayers",
+	"btrcWebDomCaptureElement", "btrcWebDomFreePixels"
 ]
-read-only-borrows = ["btrcWebDomClipboardWrite.text"]
+read-only-borrows = [
+	"btrcWebDomClipboardWrite.text",
+	"btrcWebDomMenuAddItem.title", "btrcWebDomMenuAddItem.key", "btrcWebDomMenuAddItem.shortcut",
+	"btrcWebDomChooseFileSync.title", "btrcWebDomChooseFileSync.initialDirectory",
+	"btrcWebDomChooseFileSync.defaultName", "btrcWebDomChooseFileSync.filters",
+	"btrcWebDomChooseDirectorySync.title", "btrcWebDomChooseDirectorySync.initialDirectory",
+	"btrcWebDomChooseFileAsync.title", "btrcWebDomChooseFileAsync.initialDirectory",
+	"btrcWebDomChooseFileAsync.defaultName", "btrcWebDomChooseFileAsync.filters",
+	"btrcWebDomChooseDirectoryAsync.title", "btrcWebDomChooseDirectoryAsync.initialDirectory",
+	"btrcWebDomDownloadFile.path",
+	"btrcWebDomRasterizeText.text",
+	"btrcWebDomCaptureSetLayerRGBA.pixels"
+]
 os = ["web"]
 
 [[native.sources]]

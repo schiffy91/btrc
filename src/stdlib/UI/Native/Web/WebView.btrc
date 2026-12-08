@@ -63,6 +63,8 @@ interface IWebDomView extends IView {
 	bool isAttached();
 	/// Updates attachment ownership state when added to or detached from a parent.
 	void setAttached(bool attached);
+	/// Reports whether this view or any of its descendants owns the supplied DOM element identifier.
+	bool containsElement(int targetId);
 	/// Closes this view and its descendants during parent teardown.
 	void closeSubtree();
 }
@@ -153,6 +155,9 @@ class WebDomView implements IWebDomView {
 
 	/// Reports whether this view is currently attached to a parent container or window.
 	public bool isAttached() { return self._attached; }
+
+	/// Reports whether this view owns the supplied DOM element identifier.
+	public bool containsElement(int targetId) { return self.isOpen() && self._elementId == targetId; }
 
 	/// Updates attachment ownership state when added to or detached from a parent.
 	public void setAttached(bool attached) {
@@ -433,6 +438,16 @@ class WebContainer extends WebDomView implements IContainer {
 
 	/// Returns the attached child views in order.
 	public Vector<IWebDomView> children() { return self._children; }
+
+	/// Reports whether this container or any attached descendant owns the supplied DOM element identifier.
+	public bool containsElement(int targetId) {
+		if (!self.isOpen()) { return false; }
+		if (self.elementId() == targetId) { return true; }
+		for child in self._children {
+			if (child.containsElement(targetId)) { return true; }
+		}
+		return false;
+	}
 
 	private IWebDomView requireChild(IView child) {
 		var webChild = (IWebDomView?)child;
@@ -861,6 +876,16 @@ class WebGrid extends WebDomView implements IGrid {
 	/// Returns the number of rows in the grid.
 	public int rowCount() { self.requireOpen(); return self._rows; }
 
+	/// Reports whether this grid or any occupied cell descendant owns the supplied DOM element identifier.
+	public bool containsElement(int targetId) {
+		if (!self.isOpen()) { return false; }
+		if (self.elementId() == targetId) { return true; }
+		for child in self._cells {
+			if (child != null && child.containsElement(targetId)) { return true; }
+		}
+		return false;
+	}
+
 	/// Assigns a child view to a grid cell, or clears the cell with null.
 	public void setChild(int column, int row, IView? child) {
 		self.requireOpen();
@@ -1178,6 +1203,8 @@ class WebLabel extends WebDomView implements ILabel {
 class WebTextField extends WebDomView implements ITextField {
 	private string _text;
 	private string _baseline;
+	private TextAlignment _alignment = TEXT_ALIGN_LEADING;
+	private bool _borderless = false;
 	private long long _modelRevision = 1LL;
 	private long long _sequence = 0LL;
 	private ITextControlEventHandler? _draftHandler = null;
@@ -1286,6 +1313,23 @@ class WebTextField extends WebDomView implements ITextField {
 		self.requireOpen();
 		if (!self.localEnabled() || !self.isVisible()) { return; }
 		btrcWebDomElementFocus(self.elementId());
+	}
+
+	/// Sets horizontal text alignment within the text field.
+	public void setAlignment(TextAlignment alignment) {
+		self.requireOpen();
+		self._alignment = alignment;
+		int code = 0;
+		if (alignment == TEXT_ALIGN_CENTER) { code = 1; }
+		else if (alignment == TEXT_ALIGN_TRAILING) { code = 2; }
+		btrcWebDomElementSetAlignment(self.elementId(), code);
+	}
+
+	/// Removes or restores native border and background chrome on the text field.
+	public void setBorderless(bool borderless) {
+		self.requireOpen();
+		self._borderless = borderless;
+		btrcWebDomElementSetBordered(self.elementId(), !borderless);
 	}
 
 	/// Delivers a polled DOM input event as a draft text update.
@@ -1426,6 +1470,17 @@ class WebProgressIndicator extends WebDomView implements IProgressIndicator {
 		self.requireOpen();
 		self._running = running;
 		btrcWebDomElementSetVisible(self.elementId(), running && self.isVisible());
+	}
+
+	/// Tints the activity indicator with a custom color, or null to restore the platform default.
+	public void setColor(RGBA? color) {
+		self.requireOpen();
+		if (color == null) {
+			btrcWebDomElementSetProgressColor(self.elementId(), false, 0, 0, 0, 0);
+			return;
+		}
+		var resolved = (RGBA)color;
+		btrcWebDomElementSetProgressColor(self.elementId(), true, resolved.red, resolved.green, resolved.blue, resolved.alpha);
 	}
 }
 
@@ -1594,6 +1649,28 @@ class WebSlider extends WebDomView implements ISlider {
 
 	/// Returns the configured default reset value, or 0.0 when none is set.
 	public double defaultValue() { self.requireOpen(); return self._hasDefault ? self._defaultValue : 0.0; }
+
+	/// Sets the active fill accent color, or null to restore the platform default.
+	public void setAccentColor(RGBA? color) {
+		self.requireOpen();
+		if (color == null) {
+			btrcWebDomElementSetSliderAccentColor(self.elementId(), false, 0, 0, 0, 0);
+			return;
+		}
+		var resolved = (RGBA)color;
+		btrcWebDomElementSetSliderAccentColor(self.elementId(), true, resolved.red, resolved.green, resolved.blue, resolved.alpha);
+	}
+
+	/// Sets the inactive track color, or null to restore the platform default.
+	public void setTrackColor(RGBA? color) {
+		self.requireOpen();
+		if (color == null) {
+			btrcWebDomElementSetSliderTrackColor(self.elementId(), false, 0, 0, 0, 0);
+			return;
+		}
+		var resolved = (RGBA)color;
+		btrcWebDomElementSetSliderTrackColor(self.elementId(), true, resolved.red, resolved.green, resolved.blue, resolved.alpha);
+	}
 
 	/// Delivers a polled DOM slider input preview event.
 	public void dispatchSliderInput(double value) {
