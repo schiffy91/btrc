@@ -1,6 +1,7 @@
-//! Browser DOM application loop, event dispatch, clipboard and `GUIProvider` for `web-wasm32`.
+//! Browser DOM application loop, menus, file pickers, text rasterization, capture and `GUIProvider` for `web-wasm32`.
 
 import Library.Core.Collections.Vector;
+import Library.Core.Math;
 import Library.Core.Text.Strings;
 import Library.Interop.Callback;
 import Library.Media.Image;
@@ -30,6 +31,7 @@ import Library.UI.Native.IStack;
 import Library.UI.Native.ITextField;
 import Library.UI.Native.IView;
 import Library.UI.Native.IWindow;
+import Library.UI.Native.KeyChords;
 import Library.UI.Native.Menu;
 import Library.UI.Native.Web.WebGPUCanvas;
 import Library.UI.Native.Web.WebView;
@@ -79,12 +81,354 @@ class WebHostAttachment implements IApplicationHostAttachment {
 	public CallbackCancellation pollCompletion() { return self._closing ? CALLBACK_CANCELLATION_COMPLETE : CALLBACK_CANCELLATION_NOT_REQUESTED; }
 }
 
-/// Browser DOM application owning windows, views, event dispatch and scheduled UI work.
+/// Receives completion results from a non-blocking browser file picker request.
+interface IWebFilePickerCallback {
+	/// Called on the UI turn with selected MEMFS paths, or null when cancelled.
+	@ui void filePickerCompleted(Vector<string>? paths);
+}
+
+/// Receives completion results from a non-blocking browser directory picker request.
+interface IWebDirectoryPickerCallback {
+	/// Called on the UI turn with the chosen MEMFS directory path, or null when cancelled.
+	@ui void directoryPickerCompleted(string? path);
+}
+
+/// Synchronous Asyncify-backed browser file picker implementing `IFilePicker`.
+class WebFilePicker implements IFilePicker {
+	/// Presents the browser file picker (File System Access API or `<input type="file">`) and returns MEMFS paths or null on cancel.
+	public Vector<string>? chooseFile(FilePickerRequest request) {
+		if (request == null || !request.isValid()) { throw "Invalid file picker request"; }
+		int requestId = btrcWebDomChooseFileSync((int)request.mode, request.title, request.initialDirectory == null ? "" : request.initialDirectory, request.defaultName == null ? "" : request.defaultName, request.encodedFilters(), request.canCreateDirectories);
+		if (requestId <= 0) { throw "Browser file picker could not allocate request"; }
+		try {
+			return WebFilePicker.decodeResult(requestId);
+		} finally {
+			btrcWebDomPickerRelease(requestId);
+		}
+	}
+
+	/// Decodes a completed browser picker request into selected MEMFS paths, null on cancel, or throws on failure.
+	class Vector<string>? decodeResult(int requestId) {
+		int state = btrcWebDomPickerState(requestId);
+		if (state == BTRC_WEB_DOM_PICKER_SELECTED) {
+			int count = btrcWebDomPickerPathCount(requestId);
+			Vector<string> paths = [];
+			for (int index = 0; index < count; index++) {
+				string path = Strings.copy((char*)btrcWebDomPickerPathAt(requestId, index));
+				if (path.isEmpty()) { throw "Browser file picker returned an empty path"; }
+				paths.push(path);
+			}
+			if (paths.isEmpty()) { throw "Browser file picker selected no path"; }
+			return paths;
+		}
+		if (state == BTRC_WEB_DOM_PICKER_CANCELLED) { return null; }
+		string detail = Strings.copy((char*)btrcWebDomPickerError(requestId));
+		if (state == BTRC_WEB_DOM_PICKER_UNAVAILABLE) {
+			throw detail.isEmpty() ? "Browser file picker is unavailable" : detail;
+		}
+		throw detail.isEmpty() ? "Browser file picker failed" : detail;
+	}
+
+	/// Flushes a staged MEMFS file written after a save-file dialog to the browser download stream or writable handle.
+	class bool flushDownload(string path) {
+		if (path == null || path.isEmpty()) { return false; }
+		return btrcWebDomDownloadFile(path);
+	}
+}
+
+/// Synchronous Asyncify-backed browser directory picker implementing `IDirectoryPicker`.
+class WebDirectoryPicker implements IDirectoryPicker {
+	/// Presents the browser directory picker (`showDirectoryPicker` or `webkitdirectory`) and returns the MEMFS root path or null on cancel.
+	public string? chooseDirectory(DirectoryPickerRequest request) {
+		if (request == null || !request.isValid()) { throw "Invalid directory picker request"; }
+		int requestId = btrcWebDomChooseDirectorySync(request.title, request.initialDirectory == null ? "" : request.initialDirectory);
+		if (requestId <= 0) { throw "Browser directory picker could not allocate request"; }
+		try {
+			return WebDirectoryPicker.decodeResult(requestId);
+		} finally {
+			btrcWebDomPickerRelease(requestId);
+		}
+	}
+
+	/// Decodes a completed browser directory picker request into a MEMFS root path, null on cancel, or throws on failure.
+	class string? decodeResult(int requestId) {
+		var paths = WebFilePicker.decodeResult(requestId);
+		if (paths == null) { return null; }
+		return paths.get(0);
+	}
+}
+
+/// Scoped non-blocking browser file picker registration delivered on the UI turn.
+class WebFilePickerSession implements ICallbackRegistration {
+	private int _requestId;
+	private IWebFilePickerCallback? _handler;
+	private bool _open = true;
+
+	/// Tracks a pending async browser file picker request under `owner`.
+	public WebFilePickerSession(int requestId, IWebFilePickerCallback handler, CallbackScope owner) {
+		if (owner == null) { throw "Async file picker requires a callback scope"; }
+		self._requestId = requestId;
+		self._handler = handler;
+		owner.track(self);
+	}
+
+	/// Returns the native picker request identifier.
+	public int requestId() { return self._requestId; }
+
+	/// Reports whether this async picker session is still awaiting completion.
+	public bool isOpen() { return self._open && self._requestId > 0; }
+
+	/// Completes the session after the browser resolves the picker promise and delivers results to the callback.
+	public void complete() {
+		if (!self._open || self._requestId <= 0) { return; }
+		int id = self._requestId;
+		var handler = self._handler;
+		self._open = false;
+		self._requestId = 0;
+		self._handler = null;
+		Vector<string>? paths = null;
+		try {
+			int state = btrcWebDomPickerState(id);
+			if (state == BTRC_WEB_DOM_PICKER_SELECTED) {
+				paths = WebFilePicker.decodeResult(id);
+			}
+		} finally {
+			btrcWebDomPickerRelease(id);
+		}
+		if (handler != null) { handler.filePickerCompleted(paths); }
+	}
+
+	/// Cancels delivery for this picker request and releases its native slot.
+	public CallbackCancellation cancel() {
+		if (!self._open) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self._open = false;
+		self._handler = null;
+		int id = self._requestId;
+		self._requestId = 0;
+		if (id > 0) {
+			btrcWebDomPickerCancel(id);
+			btrcWebDomPickerRelease(id);
+		}
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports teardown progress for this picker registration.
+	public CallbackCancellation pollCompletion() { return self._open ? CALLBACK_CANCELLATION_NOT_REQUESTED : CALLBACK_CANCELLATION_COMPLETE; }
+}
+
+/// Scoped non-blocking browser directory picker registration delivered on the UI turn.
+class WebDirectoryPickerSession implements ICallbackRegistration {
+	private int _requestId;
+	private IWebDirectoryPickerCallback? _handler;
+	private bool _open = true;
+
+	/// Tracks a pending async browser directory picker request under `owner`.
+	public WebDirectoryPickerSession(int requestId, IWebDirectoryPickerCallback handler, CallbackScope owner) {
+		if (owner == null) { throw "Async directory picker requires a callback scope"; }
+		self._requestId = requestId;
+		self._handler = handler;
+		owner.track(self);
+	}
+
+	/// Returns the native picker request identifier.
+	public int requestId() { return self._requestId; }
+
+	/// Reports whether this async directory picker session is still awaiting completion.
+	public bool isOpen() { return self._open && self._requestId > 0; }
+
+	/// Completes the session after the browser resolves the picker promise and delivers the path to the callback.
+	public void complete() {
+		if (!self._open || self._requestId <= 0) { return; }
+		int id = self._requestId;
+		var handler = self._handler;
+		self._open = false;
+		self._requestId = 0;
+		self._handler = null;
+		string? chosen = null;
+		try {
+			int state = btrcWebDomPickerState(id);
+			if (state == BTRC_WEB_DOM_PICKER_SELECTED) {
+				chosen = WebDirectoryPicker.decodeResult(id);
+			}
+		} finally {
+			btrcWebDomPickerRelease(id);
+		}
+		if (handler != null) { handler.directoryPickerCompleted(chosen); }
+	}
+
+	/// Cancels delivery for this directory picker request and releases its native slot.
+	public CallbackCancellation cancel() {
+		if (!self._open) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self._open = false;
+		self._handler = null;
+		int id = self._requestId;
+		self._requestId = 0;
+		if (id > 0) {
+			btrcWebDomPickerCancel(id);
+			btrcWebDomPickerRelease(id);
+		}
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports teardown progress for this directory picker registration.
+	public CallbackCancellation pollCompletion() { return self._open ? CALLBACK_CANCELLATION_NOT_REQUESTED : CALLBACK_CANCELLATION_COMPLETE; }
+}
+
+/// Queued UI-turn delivery for a chosen browser DOM menu item.
+class WebMenuDelivery implements IApplicationWork {
+	private WebMenuSession _session;
+	private int _actionId;
+
+	/// Captures the owning menu session and chosen action identifier.
+	public WebMenuDelivery(WebMenuSession session, int actionId) {
+		self._session = session;
+		self._actionId = actionId;
+	}
+
+	/// Delivers the menu choice on the UI executor turn.
+	public void run() { self._session.deliver(self._actionId); }
+}
+
+/// Scoped browser DOM menu bar or context menu session backed by `WebDom`.
+class WebMenuSession implements ICallbackRegistration {
+	private int _token;
+	private bool _bar;
+	private int _menuId;
+	private MenuSelection? _selection;
+	private CallbackScope _deliveries = CallbackScope();
+	private bool _open = true;
+
+	/// Builds a validated DOM menu tree and binds its lifecycle to `owner`.
+	public WebMenuSession(int token, bool bar, Menu menu, IMenuHandler handler, CallbackScope owner) {
+		if (owner == null) { throw "Menu registration requires a callback scope"; }
+		if (menu == null || handler == null) { throw "Menu and handler are required"; }
+		self._token = token;
+		self._bar = bar;
+		self._selection = MenuSelection(menu, handler);
+		self._menuId = btrcWebDomMenuCreate(token, bar);
+		if (self._menuId <= 0) { throw "Cannot create browser DOM menu"; }
+		try {
+			self.appendItems(menu, 0);
+			owner.track(self);
+		} catch (string error) {
+			self.cancel();
+			throw error;
+		}
+	}
+
+	private string formatShortcutHint(KeyChord chord) {
+		string text = "";
+		if (chord.modifiers.control) { text = text + "Ctrl+"; }
+		if (chord.modifiers.alt) { text = text + "Alt+"; }
+		if (chord.modifiers.shift) { text = text + "Shift+"; }
+		if (chord.modifiers.command) { text = text + "⌘"; }
+		return text + KeyChord.keyName(chord.key);
+	}
+
+	private void appendItems(Menu menu, int parentRow) {
+		for item in menu.items {
+			string keyName = "";
+			string shortcut = "";
+			int modMask = 0;
+			var chord = item.keyEquivalent;
+			if (chord != null) {
+				keyName = KeyChord.keyName(chord.key);
+				shortcut = self.formatShortcutHint(chord);
+				if (chord.modifiers.shift) { modMask |= BTRC_WEB_DOM_MOD_SHIFT; }
+				if (chord.modifiers.control) { modMask |= BTRC_WEB_DOM_MOD_CTRL; }
+				if (chord.modifiers.alt) { modMask |= BTRC_WEB_DOM_MOD_ALT; }
+				if (chord.modifiers.command) { modMask |= BTRC_WEB_DOM_MOD_META; }
+			}
+			int row = btrcWebDomMenuAddItem(self._menuId, parentRow, (int)item.kind, item.id, item.title == null ? "" : item.title, item.enabled, item.checked, keyName, modMask, shortcut, 0);
+			if (row <= 0) { throw "Cannot populate browser DOM menu item"; }
+			var submenu = item.submenu;
+			if (item.kind == MENU_ITEM_SUBMENU && submenu != null) {
+				self.appendItems(submenu, row);
+			}
+		}
+	}
+
+	/// Returns the session token matching `BTRC_WEB_DOM_EVENT_MENU_*` events.
+	public int token() { return self._token; }
+
+	/// Reports whether this session represents a persistent top menu bar.
+	public bool isBar() { return self._bar; }
+
+	/// Returns the underlying `WebDom` menu identifier.
+	public int menuId() { return self._menuId; }
+
+	/// Installs this menu tree as the document's active `<nav role="menubar">`.
+	public void installBar() {
+		if (!self._open || !btrcWebDomMenuInstallBar(self._menuId)) {
+			throw "Cannot install browser DOM menu bar";
+		}
+	}
+
+	/// Presents this menu tree as a floating `<div role="menu">` anchored to `anchorElementId`.
+	public void showContext(int anchorElementId, double x, double y) {
+		if (!self._open || !btrcWebDomMenuShowContext(self._menuId, anchorElementId, x, y)) {
+			throw "Cannot present browser DOM context menu";
+		}
+	}
+
+	/// Schedules asynchronous delivery of a chosen menu action on the UI executor.
+	public void enqueue(WebApplication application, int actionId) {
+		if (!self._open) { return; }
+		self._deliveries.track(application.postAfter(0.0, WebMenuDelivery(self, actionId)));
+	}
+
+	/// Delivers an eligible menu choice to the registered `IMenuHandler`.
+	public void deliver(int actionId) {
+		var selection = self._selection;
+		if (!self._open || selection == null) { return; }
+		bool chosen = selection.choose(actionId);
+		if (chosen && !self._bar) {
+			self.cancel();
+		}
+	}
+
+	/// Reports whether this menu session remains active.
+	public bool isOpen() { return self._open && self._menuId > 0; }
+
+	/// Dismisses the DOM menu, drops queued deliveries and frees native menu state.
+	public CallbackCancellation cancel() {
+		if (!self._open) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self._open = false;
+		var selection = self._selection;
+		if (selection != null) {
+			selection.cancel();
+			self._selection = null;
+		}
+		self._deliveries.cancel();
+		int id = self._menuId;
+		self._menuId = 0;
+		if (id > 0) { btrcWebDomMenuDestroy(id); }
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports teardown progress for this menu registration.
+	public CallbackCancellation pollCompletion() { return self._open ? CALLBACK_CANCELLATION_NOT_REQUESTED : CALLBACK_CANCELLATION_COMPLETE; }
+
+	/// Ensures native DOM menu state is released when the session is collected.
+	public void __del__() {
+		if (self._menuId > 0) {
+			int id = self._menuId;
+			self._menuId = 0;
+			btrcWebDomMenuDestroy(id);
+		}
+	}
+}
+
+/// Browser DOM application owning windows, views, menus, pickers, event dispatch and scheduled UI work.
 class WebApplication implements IApplication {
 	private ApplicationScheduler _scheduler;
 	private WebNativeWake _wake = WebNativeWake();
 	private Vector<ApplicationPublisher> _publishers = [];
 	private Vector<WebWindow> _windows = [];
+	private Vector<WebMenuSession> _menuSessions = [];
+	private Vector<WebFilePickerSession> _filePickerSessions = [];
+	private Vector<WebDirectoryPickerSession> _dirPickerSessions = [];
+	private int _nextMenuToken = 1;
 	private IApplicationHost? _host = null;
 	private bool _running = false;
 	private bool _quitRequested = false;
@@ -124,16 +468,50 @@ class WebApplication implements IApplication {
 		if (keyCode == 35) { return APP_KEY_END; }
 		if (keyCode == 33) { return APP_KEY_PAGE_UP; }
 		if (keyCode == 34) { return APP_KEY_PAGE_DOWN; }
+		if (keyCode == 48) { return APP_KEY_0; }
+		if (keyCode == 49) { return APP_KEY_1; }
+		if (keyCode == 50) { return APP_KEY_2; }
+		if (keyCode == 51) { return APP_KEY_3; }
+		if (keyCode == 52) { return APP_KEY_4; }
+		if (keyCode == 53) { return APP_KEY_5; }
+		if (keyCode == 54) { return APP_KEY_6; }
+		if (keyCode == 55) { return APP_KEY_7; }
+		if (keyCode == 56) { return APP_KEY_8; }
+		if (keyCode == 57) { return APP_KEY_9; }
 		if (keyCode == 65) { return APP_KEY_A; }
+		if (keyCode == 66) { return APP_KEY_B; }
 		if (keyCode == 67) { return APP_KEY_C; }
 		if (keyCode == 68) { return APP_KEY_D; }
+		if (keyCode == 69) { return APP_KEY_E; }
+		if (keyCode == 70) { return APP_KEY_F; }
+		if (keyCode == 71) { return APP_KEY_G; }
+		if (keyCode == 72) { return APP_KEY_H; }
+		if (keyCode == 73) { return APP_KEY_I; }
+		if (keyCode == 74) { return APP_KEY_J; }
+		if (keyCode == 75) { return APP_KEY_K; }
+		if (keyCode == 76) { return APP_KEY_L; }
+		if (keyCode == 77) { return APP_KEY_M; }
+		if (keyCode == 78) { return APP_KEY_N; }
+		if (keyCode == 79) { return APP_KEY_O; }
+		if (keyCode == 80) { return APP_KEY_P; }
 		if (keyCode == 81) { return APP_KEY_Q; }
+		if (keyCode == 82) { return APP_KEY_R; }
 		if (keyCode == 83) { return APP_KEY_S; }
+		if (keyCode == 84) { return APP_KEY_T; }
+		if (keyCode == 85) { return APP_KEY_U; }
 		if (keyCode == 86) { return APP_KEY_V; }
 		if (keyCode == 87) { return APP_KEY_W; }
 		if (keyCode == 88) { return APP_KEY_X; }
+		if (keyCode == 89) { return APP_KEY_Y; }
 		if (keyCode == 90) { return APP_KEY_Z; }
+		if (keyCode == 187) { return APP_KEY_EQUAL; }
+		if (keyCode == 188) { return APP_KEY_COMMA; }
+		if (keyCode == 189) { return APP_KEY_MINUS; }
+		if (keyCode == 190) { return APP_KEY_PERIOD; }
+		if (keyCode == 191) { return APP_KEY_SLASH; }
+		if (keyCode == 219) { return APP_KEY_LEFT_BRACKET; }
 		if (keyCode == 220) { return APP_KEY_BACKSLASH; }
+		if (keyCode == 221) { return APP_KEY_RIGHT_BRACKET; }
 		return APP_KEY_UNKNOWN;
 	}
 
@@ -149,7 +527,49 @@ class WebApplication implements IApplication {
 		return null;
 	}
 
-	/// Polls queued DOM events from `WebDom` and delivers them to target windows and views.
+	private WebMenuSession? findMenuSession(int token) {
+		for (int index = self._menuSessions.length - 1; index >= 0; index--) {
+			var session = self._menuSessions.get(index);
+			if (!session.isOpen()) {
+				self._menuSessions.remove(index);
+				continue;
+			}
+			if (session.token() == token) { return session; }
+		}
+		return null;
+	}
+
+	private void completeFilePickerSession(int requestId) {
+		for (int index = self._filePickerSessions.length - 1; index >= 0; index--) {
+			var session = self._filePickerSessions.get(index);
+			if (!session.isOpen()) {
+				self._filePickerSessions.remove(index);
+				continue;
+			}
+			if (session.requestId() == requestId) {
+				self._filePickerSessions.remove(index);
+				session.complete();
+				return;
+			}
+		}
+	}
+
+	private void completeDirectoryPickerSession(int requestId) {
+		for (int index = self._dirPickerSessions.length - 1; index >= 0; index--) {
+			var session = self._dirPickerSessions.get(index);
+			if (!session.isOpen()) {
+				self._dirPickerSessions.remove(index);
+				continue;
+			}
+			if (session.requestId() == requestId) {
+				self._dirPickerSessions.remove(index);
+				session.complete();
+				return;
+			}
+		}
+	}
+
+	/// Polls queued DOM events from `WebDom` and delivers them to target windows, menus, pickers and views.
 	public void drainEvents() {
 		for (int limit = 0; limit < 128; limit++) {
 			int kind = btrcWebDomPollEvent();
@@ -159,6 +579,24 @@ class WebApplication implements IApplication {
 				break;
 			}
 			int targetId = btrcWebDomEventTarget();
+			if (kind == BTRC_WEB_DOM_EVENT_MENU_CHOSEN) {
+				var menuSession = self.findMenuSession(targetId);
+				if (menuSession != null) { menuSession.enqueue(self, btrcWebDomEventIntData()); }
+				continue;
+			}
+			if (kind == BTRC_WEB_DOM_EVENT_MENU_DISMISSED) {
+				var menuSession = self.findMenuSession(targetId);
+				if (menuSession != null && !menuSession.isBar()) { menuSession.cancel(); }
+				continue;
+			}
+			if (kind == BTRC_WEB_DOM_EVENT_FILE_PICKER_DONE) {
+				self.completeFilePickerSession(targetId);
+				continue;
+			}
+			if (kind == BTRC_WEB_DOM_EVENT_DIRECTORY_PICKER_DONE) {
+				self.completeDirectoryPickerSession(targetId);
+				continue;
+			}
 			if (kind == BTRC_WEB_DOM_EVENT_RESIZE) {
 				var window = self.findWindow(targetId);
 				if (window != null) { window.handleResize(btrcWebDomEventX(), btrcWebDomEventY()); }
@@ -175,10 +613,15 @@ class WebApplication implements IApplication {
 				continue;
 			}
 			if (kind == BTRC_WEB_DOM_EVENT_KEY_DOWN || kind == BTRC_WEB_DOM_EVENT_KEY_UP) {
+				int rawKey = btrcWebDomEventKey();
+				int rawMods = btrcWebDomEventModifiers();
+				if (kind == BTRC_WEB_DOM_EVENT_KEY_DOWN && btrcWebDomMenuTriggerShortcut(rawKey, rawMods)) {
+					continue;
+				}
 				var window = self.findWindow(targetId);
 				if (window != null) {
 					var action = kind == BTRC_WEB_DOM_EVENT_KEY_DOWN ? APP_KEY_PRESSED : APP_KEY_RELEASED;
-					var keyEvent = AppKeyboardEvent(action, self.decodeKeyCode(btrcWebDomEventKey()), self.decodeModifiers(btrcWebDomEventModifiers()));
+					var keyEvent = AppKeyboardEvent(action, self.decodeKeyCode(rawKey), self.decodeModifiers(rawMods));
 					window.handleKey(keyEvent);
 				}
 				continue;
@@ -256,6 +699,36 @@ class WebApplication implements IApplication {
 	public string clipboardRead() {
 		self.requireOpen();
 		return Strings.copy((char*)btrcWebDomClipboardRead());
+	}
+
+	/// Executes a standard edit responder action (`1=Cut, 2=Copy, 3=Paste, 4=SelectAll`) on the focused input.
+	public bool performStandardEdit(int action) {
+		self.requireOpen();
+		return btrcWebDomPerformStandardEdit(action);
+	}
+
+	/// Starts a non-blocking browser file picker and delivers its completion on a subsequent UI turn.
+	public ICallbackRegistration chooseFileAsyncWeb(FilePickerRequest request, IWebFilePickerCallback handler, CallbackScope owner) {
+		self.requireOpen();
+		if (request == null || !request.isValid()) { throw "Invalid file picker request"; }
+		if (handler == null || owner == null) { throw "Async file picker requires a handler and callback scope"; }
+		int requestId = btrcWebDomChooseFileAsync((int)request.mode, request.title, request.initialDirectory == null ? "" : request.initialDirectory, request.defaultName == null ? "" : request.defaultName, request.encodedFilters(), request.canCreateDirectories);
+		if (requestId <= 0) { throw "Browser file picker could not allocate async request"; }
+		var session = WebFilePickerSession(requestId, handler, owner);
+		self._filePickerSessions.push(session);
+		return session;
+	}
+
+	/// Starts a non-blocking browser directory picker and delivers its completion on a subsequent UI turn.
+	public ICallbackRegistration chooseDirectoryAsyncWeb(DirectoryPickerRequest request, IWebDirectoryPickerCallback handler, CallbackScope owner) {
+		self.requireOpen();
+		if (request == null || !request.isValid()) { throw "Invalid directory picker request"; }
+		if (handler == null || owner == null) { throw "Async directory picker requires a handler and callback scope"; }
+		int requestId = btrcWebDomChooseDirectoryAsync(request.title, request.initialDirectory == null ? "" : request.initialDirectory);
+		if (requestId <= 0) { throw "Browser directory picker could not allocate async request"; }
+		var session = WebDirectoryPickerSession(requestId, handler, owner);
+		self._dirPickerSessions.push(session);
+		return session;
 	}
 
 	/// Creates a bounded cross-thread snapshot publisher for the UI executor.
@@ -355,33 +828,65 @@ class WebApplication implements IApplication {
 		return self.decodeModifiers(btrcWebDomModifierState());
 	}
 
-	/// Sets the application display name used in document metadata.
+	/// Sets the application display name used in document metadata and the DOM menu bar.
 	public void setAppName(string name) {
 		self.requireOpen();
 		if (name == null) { throw "Application name is missing"; }
 		self._appName = name;
 	}
 
-	/// Reports that browsers do not provide an OS system menu bar.
-	public bool hasSystemMenuBar() { self.requireOpen(); return false; }
+	/// Reports that the browser DOM provider renders an accessible application menu bar.
+	public bool hasSystemMenuBar() { self.requireOpen(); return true; }
 
-	/// Reports that browsers do not expose native OS context menus directly.
-	public bool hasNativeContextMenus() { self.requireOpen(); return false; }
+	/// Reports that the browser DOM provider renders floating context menus.
+	public bool hasNativeContextMenus() { self.requireOpen(); return true; }
 
-	/// Validates a menu bar model and tracks its scoped registration.
+	/// Validates and installs an accessible DOM `<nav role="menubar">` with dropdowns and shortcut dispatch.
 	public ICallbackRegistration setMenuBar(MenuBar bar, IMenuHandler handler, CallbackScope owner) {
 		self.requireOpen();
-		if (bar == null || handler == null) { throw "Menu bar and handler are required"; }
+		if (bar == null || handler == null || owner == null) { throw "Menu bar, handler and callback scope are required"; }
 		bar.validate();
-		return WebCallbackRegistration(owner);
+		var combined = Menu();
+		if (bar.settingsId > 0) {
+			string appTitle = bar.applicationName != null && !bar.applicationName.isEmpty() ? bar.applicationName : (!self._appName.isEmpty() ? self._appName : "Application");
+			var appMenu = Menu(appTitle);
+			appMenu.add(bar.settingsId, "Settings...", true, false, KeyChord(APP_KEY_COMMA, AppKeyModifiers(false, !KeyChord.primaryIsCommand(), false, KeyChord.primaryIsCommand())));
+			combined.addSubmenu(appMenu);
+		}
+		for menu in bar.menus {
+			combined.addSubmenu(menu);
+		}
+		int token = self._nextMenuToken++;
+		var session = WebMenuSession(token, true, combined, handler, owner);
+		try {
+			session.installBar();
+		} catch (string error) {
+			session.cancel();
+			throw error;
+		}
+		self._menuSessions.push(session);
+		return session;
 	}
 
-	/// Validates a context menu model and tracks its scoped registration.
+	/// Validates and presents a floating DOM `<div role="menu">` anchored to `view` at `(x, y)`.
 	public ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner) {
 		self.requireOpen();
-		if (view == null || menu == null || handler == null) { throw "Context menu requires a view, menu and handler"; }
+		if (view == null || menu == null || handler == null || owner == null) { throw "Context menu requires a view, menu, handler and callback scope"; }
+		if (!Math.isFinite(x) || !Math.isFinite(y)) { throw "Context menu coordinates must be finite"; }
+		var webView = (IWebDomView?)view;
+		if (webView == null) { throw "Context menu view belongs to another GUI provider"; }
+		webView.requireOpen();
 		menu.validate();
-		return WebCallbackRegistration(owner);
+		int token = self._nextMenuToken++;
+		var session = WebMenuSession(token, false, menu, handler, owner);
+		try {
+			session.showContext(webView.elementId(), x, y);
+		} catch (string error) {
+			session.cancel();
+			throw error;
+		}
+		self._menuSessions.push(session);
+		return session;
 	}
 
 	/// Queues UI work for a subsequent application turn.
@@ -426,11 +931,23 @@ class WebApplication implements IApplication {
 		btrcWebDomRequestQuit();
 	}
 
-	/// Closes all windows, publishers, scheduler entries and browser DOM state.
+	/// Closes all windows, menus, pickers, publishers, scheduler entries and browser DOM state.
 	public CallbackCancellation close() {
 		if (self._closed) { return self.pollClose(); }
 		self._closed = true;
 		self._quitRequested = true;
+		for (int index = self._menuSessions.length - 1; index >= 0; index--) {
+			self._menuSessions.get(index).cancel();
+		}
+		self._menuSessions.clear();
+		for (int index = self._filePickerSessions.length - 1; index >= 0; index--) {
+			self._filePickerSessions.get(index).cancel();
+		}
+		self._filePickerSessions.clear();
+		for (int index = self._dirPickerSessions.length - 1; index >= 0; index--) {
+			self._dirPickerSessions.get(index).cancel();
+		}
+		self._dirPickerSessions.clear();
 		for (int index = self._windows.length - 1; index >= 0; index--) {
 			self._windows.get(index).close();
 		}
@@ -465,29 +982,82 @@ class GUIProvider {
 	/// Reports direct touch availability in the browser DOM.
 	class AppTouchCapability touchCapability() { return AppTouchCapability(false, true, "Browser DOM reports direct touch via Pointer Events"); }
 
-	/// Rejects synchronous modal directory pickers in the browser sandbox.
+	/// Opens the browser directory picker via Asyncify and returns the MEMFS directory path, or null on cancel.
 	class string? chooseDirectory(IApplication application, DirectoryPickerRequest request) {
-		if (request == null || !request.isValid()) { throw "Invalid directory picker request"; }
-		throw "Browser DOM does not support synchronous modal directory pickers";
+		if (application == null) { throw "Initialize GUI before opening pickers"; }
+		return WebDirectoryPicker().chooseDirectory(request);
 	}
 
-	/// Rejects synchronous modal file pickers in the browser sandbox.
+	/// Opens the browser file picker via Asyncify and returns selected MEMFS paths, or null on cancel.
 	class Vector<string>? chooseFile(IApplication application, FilePickerRequest request) {
-		if (request == null || !request.isValid()) { throw "Invalid file picker request"; }
-		throw "Browser DOM does not support synchronous modal file pickers";
+		if (application == null) { throw "Initialize GUI before opening pickers"; }
+		return WebFilePicker().chooseFile(request);
 	}
 
-	/// Completes empty text runs and reports unavailable native rasterization for non-empty runs.
+	/// Rasterizes a text run via an offscreen HTML5 2D `<canvas>` into white straight-alpha RGBA pixels.
 	class void rasterizeText(IApplication? application, TextRasterization request) {
 		if (application == null) { throw "Initialize GUI before creating views or running work"; }
 		if (request == null) { throw "Text rasterization request is missing"; }
-		if (request.run().text().isEmpty()) {
+		var run = request.run();
+		if (run.text().isEmpty()) {
 			request.complete(Image.empty());
 			return;
 		}
-		throw "Browser DOM text rasterization is unavailable";
+		int width = 0;
+		int height = 0;
+		unsigned char* pixels = btrcWebDomRasterizeText(run.text(), (double)run.fontSize(), run.weight(), run.lineHeight(), &width, &height);
+		if (pixels == null || width <= 0 || height <= 0 || width > 4096 || height > 4096) {
+			if (pixels != null) { btrcWebDomFreePixels(pixels); }
+			throw "Browser DOM text rasterization failed";
+		}
+		try {
+			var image = Image(width, height);
+			memcpy(image.data, pixels, (size_t)width * (size_t)height * (size_t)4);
+			request.complete(image);
+		} finally {
+			btrcWebDomFreePixels(pixels);
+		}
 	}
 
-	/// Reports that synchronous composed view capture is unavailable in the browser DOM.
-	class Image capture(IApplication application, IView root, Vector<GUICaptureLayer> layers) { throw "Browser DOM view capture is unavailable"; }
+	/// Composites a browser DOM view subtree and optional GPU readback layers onto a 2D `<canvas>` and returns RGBA pixels.
+	class Image capture(IApplication application, IView root, Vector<GUICaptureLayer> layers) {
+		if (application == null) { throw "Initialize GUI before capturing views"; }
+		var webRoot = (IWebDomView?)root;
+		if (webRoot == null) { throw "Capture root belongs to another GUI provider"; }
+		webRoot.requireOpen();
+		if (layers == null) { throw "Capture layers are missing"; }
+		for layer in layers {
+			if (layer == null) { throw "Capture layer is missing"; }
+			var gpu = (IWebDomView?)layer.view;
+			if (gpu == null) { throw "Capture layer belongs to another GPU provider"; }
+			gpu.requireOpen();
+			if (!webRoot.containsElement(gpu.elementId())) { throw "Capture layer is outside the capture root"; }
+		}
+		btrcWebDomCaptureClearLayers();
+		try {
+			for layer in layers {
+				var gpu = (IWebDomView?)layer.view;
+				var layerPixels = layer.pixels;
+				if (gpu != null && layerPixels != null && !layerPixels.isEmpty() && layerPixels.data != null) {
+					btrcWebDomCaptureSetLayerRGBA(gpu.elementId(), layerPixels.width, layerPixels.height, layerPixels.data);
+				}
+			}
+			int width = 0;
+			int height = 0;
+			unsigned char* pixels = btrcWebDomCaptureElement(webRoot.elementId(), &width, &height);
+			if (pixels == null || width <= 0 || height <= 0 || width > 4096 || height > 4096) {
+				if (pixels != null) { btrcWebDomFreePixels(pixels); }
+				throw "Browser DOM view capture failed";
+			}
+			try {
+				var image = Image(width, height);
+				memcpy(image.data, pixels, (size_t)width * (size_t)height * (size_t)4);
+				return image;
+			} finally {
+				btrcWebDomFreePixels(pixels);
+			}
+		} finally {
+			btrcWebDomCaptureClearLayers();
+		}
+	}
 }
