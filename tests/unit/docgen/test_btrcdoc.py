@@ -10,6 +10,8 @@ The rules are docs/design/doc-comments.md.
 
 from __future__ import annotations
 
+import os
+import re
 import shlex
 import subprocess
 import sys
@@ -40,9 +42,16 @@ def btrcdoc(reference_driver) -> Path:
     return reference_driver(REPO / "src/devex/docgen/BtrcdocMain.btrc")
 
 
-def _run(binary: Path, *arguments: object, timeout: int = 600) -> subprocess.CompletedProcess[str]:
+def _run(
+    binary: Path, *arguments: object, timeout: int = 600, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [str(binary), *map(str, arguments)], cwd=REPO, capture_output=True, text=True, timeout=timeout
+        [str(binary), *map(str, arguments)],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        env=env,
     )
 
 
@@ -331,6 +340,137 @@ def test_doctests_compile_and_run_through_the_compiler_they_are_given(
     assert "doctests: 2/4 passed" in result.stdout.splitlines()
 
 
+def test_doctests_run_in_parallel_with_deterministic_order_and_env_override(
+    btrcdoc: Path, tmp_path: Path, reference_tools: tuple[Path, Path]
+) -> None:
+    compiler, native_plan = reference_tools
+    source = (
+        "//! Sample.\n//!\n//! @example\n//!     return 0;\n\n"
+        "/// First failure.\n///\n/// @example\n///     return 3;\nint first() { return 1; }\n\n"
+        "/// Second passes.\n///\n/// @example\n///     import Library.Core.Text.Strings;\n"
+        '///     if (Strings.fromInt(7) != "7") { return 1; }\nint second() { return 2; }\n\n'
+        "/// Third does not compile.\n///\n/// @example\n///     int bad = ;\nint third() { return 3; }\n\n"
+        "/// Fourth no-run.\n///\n/// @example\n/// ```btrc no-run\n"
+        "/// int main() { return 9; }\n/// ```\nint fourth() { return 4; }\n\n"
+        "/// Fifth failure.\n///\n/// @example\n///     return 5;\nint fifth() { return 5; }\n"
+    )
+    root = _package(tmp_path / "root", source)
+    scratch_tmp = tmp_path / "tmpdir"
+    scratch_tmp.mkdir()
+    base_env = {**os.environ, "TMPDIR": str(scratch_tmp)}
+    base_env.pop("BTRCDOC_JOBS", None)
+
+    serial = _run(
+        btrcdoc,
+        *("check", "--base", root, "--compiler", compiler, "--native-plan", native_plan, "--jobs", "1", root),
+        env=base_env,
+    )
+    parallel = _run(
+        btrcdoc,
+        *("check", "--base", root, "--compiler", compiler, "--native-plan", native_plan, "--jobs", "4", root),
+        env=base_env,
+    )
+    from_env = _run(
+        btrcdoc,
+        *("check", "--base", root, "--compiler", compiler, "--native-plan", native_plan, root),
+        env={**base_env, "BTRCDOC_JOBS": "4"},
+    )
+
+    def normalize(text: str) -> str:
+        return re.sub(r"btrcdoc-[^/]+", "btrcdoc-TMP", text)
+
+    assert serial.returncode == 1
+    assert parallel.returncode == 1
+    assert from_env.returncode == 1
+    assert parallel.stdout == serial.stdout
+    assert normalize(parallel.stderr) == normalize(serial.stderr)
+    assert from_env.stdout == serial.stdout
+    assert normalize(from_env.stderr) == normalize(serial.stderr)
+    assert "doctests: 3/6 passed" in parallel.stdout.splitlines()
+    problems = parallel.stderr.splitlines()
+    assert len(problems) == 3
+    assert "the example of first exits with status 3" in problems[0]
+    assert "the example of third does not compile:" in problems[1]
+    assert "the example of fifth exits with status 5" in problems[2]
+    assert list(scratch_tmp.glob("btrcdoc-*")) == []
+
+    bad_env = _run(btrcdoc, "check", "--no-doctests", "--base", root, root, env={**base_env, "BTRCDOC_JOBS": "nope"})
+    assert bad_env.returncode == 2
+    assert bad_env.stderr.splitlines() == ["btrcdoc: BTRCDOC_JOBS must be a positive integer"]
+
+    cli_overrides_env = _run(
+        btrcdoc,
+        "check",
+        "--no-doctests",
+        "--jobs",
+        "2",
+        "--base",
+        root,
+        root,
+        env={**base_env, "BTRCDOC_JOBS": "nope"},
+    )
+    assert cli_overrides_env.returncode == 0, cli_overrides_env.stderr
+
+
+def test_doctests_pass_object_cache_and_native_plan_flags(btrcdoc: Path, tmp_path: Path) -> None:
+    log_file = tmp_path / "native-plan-calls.log"
+    fake_compiler = tmp_path / "fake-compiler"
+    fake_compiler.write_text(
+        "#!/bin/sh\n"
+        'plan=""\nout=""\n'
+        'while [ "$#" -gt 0 ]; do\n'
+        '  case "$1" in\n'
+        '    --emit-link-plan) plan="$2"; shift 2 ;;\n'
+        '    -o) out="$2"; shift 2 ;;\n'
+        '    *) src="$1"; shift ;;\n'
+        "  esac\n"
+        "done\n"
+        'if grep -q "HEAVY" "$src"; then\n'
+        '  printf \'{"generated-units":[{"name":"g"}],"units":[{"path":"a.c"},{"path":"b.c"}]}\\n\' > "$plan"\n'
+        "else\n"
+        '  printf \'{"units":[]}\\n\' > "$plan"\n'
+        "fi\n"
+        'printf "int main(void) { return 0; }\\n" > "$out"\n',
+        encoding="utf-8",
+    )
+    fake_compiler.chmod(0o755)
+    fake_plan = tmp_path / "fake-native-plan"
+    fake_plan.write_text(
+        f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {shlex.quote(str(log_file))}\n"
+        'out=""\n'
+        'while [ "$#" -gt 0 ]; do\n'
+        '  if [ "$1" = "--output" ]; then out="$2"; shift 2; else shift; fi\n'
+        "done\n"
+        'printf "#!/bin/sh\\nexit 0\\n" > "$out"\nchmod +x "$out"\n',
+        encoding="utf-8",
+    )
+    fake_plan.chmod(0o755)
+
+    source = (
+        "//! Sample.\n//!\n//! @example\n//!     // LIGHT\n//!     return 0;\n\n"
+        "/// Heavy one.\n///\n/// @example\n///     // HEAVY 1\n///     return 0;\nint one() { return 1; }\n\n"
+        "/// Heavy two.\n///\n/// @example\n///     // HEAVY 2\n///     return 0;\nint two() { return 2; }\n"
+    )
+    root = _package(tmp_path / "root", source)
+    result = _run(
+        btrcdoc,
+        *("check", "--base", root, "--compiler", fake_compiler, "--native-plan", fake_plan, "--jobs", "2", root),
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "doctests: 3/3 passed" in result.stdout.splitlines()
+    calls = log_file.read_text(encoding="utf-8").splitlines()
+    assert len(calls) == 3
+    assert all("--optimization 0" in call and "--jobs 1" in call for call in calls)
+    cached_calls = [call for call in calls if "--object-cache " in call]
+    uncached_calls = [call for call in calls if "--object-cache " not in call]
+    assert len(cached_calls) == 2
+    assert len(uncached_calls) == 1
+    assert all("/bin/example-" in call for call in cached_calls)
+    cache_dirs = {call.split("--object-cache ")[1].split()[0] for call in cached_calls}
+    assert len(cache_dirs) == 1
+
+
 def test_the_documented_stdlib_package_passes_every_rule_with_its_doctests(
     btrcdoc: Path, reference_tools: tuple[Path, Path]
 ) -> None:
@@ -461,6 +601,9 @@ def test_build_discovers_sibling_docs_guides_for_src_layout(btrcdoc: Path, tmp_p
     [
         ((), "btrcdoc: expected a command: build, check or catalog"),
         (("check", "--kind", "editor", "."), "btrcdoc: --kind is 'user' or 'compiler'"),
+        (("check", "--jobs", "0", "."), "btrcdoc: --jobs must be a positive integer"),
+        (("check", "--jobs", "abc", "."), "btrcdoc: --jobs must be a positive integer"),
+        (("check", "--jobs", "-2", "."), "btrcdoc: --jobs must be a positive integer"),
         (("check", "--targets", "no-such-file.toml", "."), "btrcdoc: cannot read the target table no-such-file.toml"),
         (
             ("build", "--out", "out", "--guides", "no-such-guides", "."),

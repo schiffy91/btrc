@@ -4,8 +4,13 @@
 //! builds each example through the native link plan and runs the result, so
 //! the examples are tested against whichever compiler the caller chooses.
 
+import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
 import Library.Core.Text.Strings;
+import Library.System.Concurrency.HostWorkerPools;
+import Library.System.Concurrency.Parallel;
+import Library.System.Concurrency.WorkerPools;
 import Library.System.FileSystem;
 import Library.System.Process;
 
@@ -14,12 +19,22 @@ import ./DocModel.btrc;
 
 /// One example and where it was written.
 class Doctest {
+	/// Source file that contains the example.
 	public string path;
+	/// 1-based line number of the `@example` tag.
 	public int line;
+	/// Human-readable symbol or module name owning the example.
 	public string subject;
+	/// Raw example code extracted from the doc comment.
 	public string code;
+	/// Whether the compiled example should be executed after linking.
 	public bool runnable;
 
+	/// Creates a doctest entry from its location, subject and parsed tag.
+	///
+	/// @param path source file holding the example
+	/// @param subject owning package, module or symbol name
+	/// @param tag parsed `@example` doc tag
 	public Doctest(string path, string subject, DocTag tag) {
 		self.path = path;
 		self.line = tag.line;
@@ -29,18 +44,217 @@ class Doctest {
 	}
 }
 
+/// Dispatch metadata for ordering a doctest in parallel runs without changing
+/// result order.
+class DoctestDispatchItem {
+	/// Original index of the example in `DoctestRunner.collect` order.
+	public int index;
+	/// Directory of the source file containing the example.
+	public string group;
+	/// Number of `import ` lines in the example source.
+	public int imports;
+	/// Byte length of the example source.
+	public int size;
+	/// Whether this item was selected as a first-wave package primer.
+	public bool primed;
+
+	/// Records scheduling metadata for one example.
+	///
+	/// @param index original example index
+	/// @param group package directory path
+	/// @param imports count of import lines
+	/// @param size example source length in bytes
+	public DoctestDispatchItem(int index, string group, int imports, int size) {
+		self.index = index;
+		self.group = group;
+		self.imports = imports;
+		self.size = size;
+		self.primed = false;
+	}
+
+	/// Orders heavier examples before lighter ones, breaking ties by original
+	/// index so dispatch stays deterministic.
+	///
+	/// @param other item to compare against
+	/// @returns true when this item should be dispatched before `other`
+	public bool before(DoctestDispatchItem other) {
+		if (self.imports != other.imports) { return self.imports > other.imports; }
+		if (self.size != other.size) { return self.size > other.size; }
+		return self.index < other.index;
+	}
+}
+
+/// Native and generated translation-unit counts read from a link-plan JSON file.
+class DoctestPlanSummary {
+	/// Number of entries in the plan's `units` array.
+	public int nativeUnits;
+	/// Number of entries in the plan's `generated-units` array.
+	public int generatedUnits;
+
+	/// Creates a plan summary from unit counts.
+	///
+	/// @param nativeUnits count of native source units
+	/// @param generatedUnits count of generated adapter units
+	public DoctestPlanSummary(int nativeUnits, int generatedUnits) {
+		self.nativeUnits = nativeUnits;
+		self.generatedUnits = generatedUnits;
+	}
+
+	/// Reads a link-plan JSON file and counts its native and generated units.
+	///
+	/// @param planPath path to the emitted `.plan.json` file
+	/// @returns unit counts, or zero counts when the file cannot be parsed
+	class DoctestPlanSummary read(string planPath) {
+		string text = FileSystem.readText(planPath);
+		if (text.isEmpty()) { return DoctestPlanSummary(0, 0); }
+		JSONValue parsed = JSONValue.parse(text);
+		if (parsed.isError() || !parsed.isObject()) { return DoctestPlanSummary(0, 0); }
+		JSONValue units = parsed.get("units");
+		JSONValue generated = parsed.get("generated-units");
+		int nativeCount = units.isArray() ? units.length : 0;
+		int generatedCount = generated.isArray() ? generated.length : 0;
+		return DoctestPlanSummary(nativeCount, generatedCount);
+	}
+
+	/// Total native and adapter compilation units eligible for object caching.
+	///
+	/// @returns `nativeUnits + generatedUnits`
+	public int reusableUnits() { return self.nativeUnits + self.generatedUnits; }
+}
+
+/// Worker-pool handler that compiles, links and optionally runs one doctest
+/// per request inside a forked worker process.
+class DoctestWorkerHandler implements IWorkerRequestHandler {
+	private DoctestRunner runner;
+	private Vector<Doctest> tests;
+	private string work;
+	private string objectCache;
+	private string sharedBinDir;
+	private int planJobs;
+
+	/// Creates a handler bound to a runner, collected examples and workspace.
+	///
+	/// @param runner owning runner carrying compiler and link-plan paths
+	/// @param tests collected examples indexed by request id
+	/// @param work temporary root directory holding per-example build dirs
+	/// @param objectCache shared native object-cache directory, or "" to disable
+	/// @param sharedBinDir shared output parent for examples with generated adapters, or ""
+	/// @param planJobs inner `--jobs` value passed to `btrc-native-plan`, or 0 for default
+	public DoctestWorkerHandler(DoctestRunner runner, Vector<Doctest> tests, string work, string objectCache, string sharedBinDir, int planJobs) {
+		self.runner = runner;
+		self.tests = tests;
+		self.work = work;
+		self.objectCache = objectCache;
+		self.sharedBinDir = sharedBinDir;
+		self.planJobs = planJobs;
+	}
+
+	/// Executes the example named by its decimal index and returns its failure
+	/// reason or "" on pass.
+	///
+	/// @param request decimal index into `tests`
+	/// @returns "" when the example passes, or the failure detail
+	public string handle(string request) {
+		int index = Strings.toInt(request);
+		if (index < 0 || index >= self.tests.length) { return f"has invalid doctest index {request}"; }
+		Doctest test = self.tests.get(index);
+		string sharedOutput = self.sharedBinDir.isEmpty() ? "" : PathTools.joinFor(self.sharedBinDir, f"example-{index}", false);
+		return self.runner.runOne(test, PathTools.joinFor(self.work, f"example-{index}", false), self.objectCache, self.planJobs, sharedOutput);
+	}
+}
+
 /// Builds and runs a model's examples and reports each failure to the model.
 class DoctestRunner {
 	private string compiler;
 	private string nativePlan;
+	private int jobs;
 	/// How many examples passed in the last `run`.
 	public int passed = 0;
 
 	/// @param compiler the compiler executable: `btrcc` or `btrcpy`
 	/// @param nativePlan the `btrc-native-plan` executable
-	public DoctestRunner(string compiler, string nativePlan) {
+	/// @param jobs worker count; 0 uses `DoctestRunner.defaultJobs()`, 1 runs serially
+	public DoctestRunner(string compiler, string nativePlan, int jobs = 0) {
 		self.compiler = compiler;
 		self.nativePlan = nativePlan;
+		self.jobs = jobs;
+	}
+
+	/// Default parallel worker count: the host's online CPU count, capped at 8.
+	///
+	/// @returns a positive worker count from 1 through 8
+	class int defaultJobs() {
+		int cores = Parallel.machineCores();
+		if (cores < 1) { return 1; }
+		return cores > 8 ? 8 : cores;
+	}
+
+	/// Parses a positive decimal worker count.
+	///
+	/// @param text raw option or environment variable text
+	/// @returns the parsed positive integer, or 0 when `text` is invalid
+	class int parseJobs(string text) {
+		if (text == null) { return 0; }
+		string trimmed = text.trim();
+		if (trimmed.isEmpty()) { return 0; }
+		long long value = 0LL;
+		for (int index = 0; index < trimmed.length; index++) {
+			char ch = trimmed[index];
+			if (!Strings.isDigit(ch)) { return 0; }
+			value = value * 10LL + (long long)(ch - '0');
+			if (value > 2147483647LL) { return 0; }
+		}
+		return value < 1LL ? 0 : (int)value;
+	}
+
+	/// Counts native translation units declared in a canonical link-plan JSON file.
+	///
+	/// @param planPath path to the emitted `.plan.json` file
+	/// @returns number of entries in the plan's `units` array, or 0 if unreadable
+	class int nativeUnitCount(string planPath) { return DoctestPlanSummary.read(planPath).nativeUnits; }
+
+	/// Counts `import ` lines in an example as a rough compile-weight signal.
+	///
+	/// @param code example source text
+	/// @returns number of trimmed lines starting with `import `
+	class int importCount(string code) {
+		int count = 0;
+		for line in Strings.split(code, "\n") {
+			if (line.trim().startsWith("import ")) { count = count + 1; }
+		}
+		return count;
+	}
+
+	/// Computes the worker dispatch order for parallel execution: primes up to
+	/// `workerCount` distinct package directories first, then dispatches heavier
+	/// examples ahead of lighter ones to minimize tail latency.
+	///
+	/// @param tests examples collected in canonical source order
+	/// @param workerCount number of active workers
+	/// @returns permutation of indices `0..tests.length-1`
+	class Vector<int> dispatchOrder(Vector<Doctest> tests, int workerCount) {
+		Vector<DoctestDispatchItem> items = [];
+		for (int index = 0; index < tests.length; index++) {
+			Doctest test = tests.get(index);
+			items.push(DoctestDispatchItem(index, PathTools.dirnameFor(test.path, false), DoctestRunner.importCount(test.code), test.code.length));
+		}
+		items.sortBy((DoctestDispatchItem left, DoctestDispatchItem right) => left.before(right));
+		Vector<int> order = [];
+		Map<string, bool> seenGroups = {};
+		int primers = 0;
+		for item in items {
+			if (primers >= workerCount) { break; }
+			if (!seenGroups.has(item.group)) {
+				seenGroups.put(item.group, true);
+				item.primed = true;
+				order.push(item.index);
+				primers = primers + 1;
+			}
+		}
+		for item in items {
+			if (!item.primed) { order.push(item.index); }
+		}
+		return order;
 	}
 
 	/// @param model a loaded model
@@ -108,8 +322,16 @@ class DoctestRunner {
 		}
 	}
 
+	private int effectiveJobs(int testCount) {
+		int requested = self.jobs > 0 ? self.jobs : DoctestRunner.defaultJobs();
+		if (requested < 1) { requested = 1; }
+		if (requested > testCount) { requested = testCount; }
+		if (requested > 64) { requested = 64; }
+		return requested;
+	}
+
 	/// Builds and runs every example of `model`; each failure becomes a
-	/// `doctest-failed` problem of the model.
+	/// `doctest-failed` problem of the model, reported in canonical source order.
 	///
 	/// @param model a loaded model
 	public void run(DocModel model) {
@@ -121,29 +343,125 @@ class DoctestRunner {
 			model.report(tests.first().path, tests.first().line, "doctest-failed", "cannot create a temporary directory for the examples");
 			return;
 		}
+		Vector<string> failures = [];
+		Vector<bool> completed = [];
 		for (int index = 0; index < tests.length; index++) {
-			Doctest test = tests.get(index);
-			string failure = self.failure(test, PathTools.joinFor(work, f"example-{index}", false));
-			if (failure.isEmpty()) {
+			failures.push("");
+			completed.push(false);
+		}
+		try {
+			string objectCache = "";
+			string sharedBinDir = "";
+			if (tests.length > 1) {
+				string cacheCandidate = PathTools.joinFor(work, "objcache", false);
+				if (FileSystem.mkdirp(cacheCandidate, 0o700) == 0) { objectCache = cacheCandidate; }
+				string binCandidate = PathTools.joinFor(work, "bin", false);
+				if (FileSystem.mkdirp(binCandidate, 0o700) == 0) { sharedBinDir = binCandidate; }
+			}
+			int workerCount = self.effectiveJobs(tests.length);
+			if (workerCount > 1) {
+				self.runParallel(tests, work, objectCache, sharedBinDir, workerCount, failures, completed);
+			}
+			/* Strict serial mode (workerCount == 1), host without fork, or any
+			 * unfinished example after an unexpected worker exit. */
+			for (int index = 0; index < tests.length; index++) {
+				if (completed.get(index)) { continue; }
+				string sharedOutput = sharedBinDir.isEmpty() ? "" : PathTools.joinFor(sharedBinDir, f"example-{index}", false);
+				string detail = self.runOne(tests.get(index), PathTools.joinFor(work, f"example-{index}", false), objectCache, 0, sharedOutput);
+				failures.set(index, detail);
+				completed.set(index, true);
+			}
+		} finally {
+			FileSystem.removeRecursive(work);
+		}
+		for (int index = 0; index < tests.length; index++) {
+			string detail = failures.get(index);
+			if (detail.isEmpty()) {
 				self.passed = self.passed + 1;
 			} else {
-				model.report(test.path, test.line, "doctest-failed", f"the example of {test.subject} {failure}");
+				Doctest test = tests.get(index);
+				model.report(test.path, test.line, "doctest-failed", f"the example of {test.subject} {detail}");
 			}
 		}
-		FileSystem.removeRecursive(work);
 	}
 
-	/* Why `test` fails, or "" when it passes. */
-	private string failure(Doctest test, string directory) {
+	private void runParallel(Vector<Doctest> tests, string work, string objectCache, string sharedBinDir, int workerCount, Vector<string> failures, Vector<bool> completed) {
+		IWorkerPool? pool = HostWorkerPools().open(workerCount, DoctestWorkerHandler(self, tests, work, objectCache, sharedBinDir, 1));
+		if (pool == null) { return; }
+		Vector<int> order = DoctestRunner.dispatchOrder(tests, workerCount);
+		Vector<int> active = [];
+		for (int worker = 0; worker < workerCount; worker++) { active.push(-1); }
+		int nextPos = 0;
+		int inFlight = 0;
+		try {
+			for (int worker = 0; worker < workerCount && nextPos < order.length; worker++) {
+				int testIndex = order.get(nextPos);
+				nextPos = nextPos + 1;
+				if (!pool.send(worker, Strings.fromInt(testIndex))) { break; }
+				active.set(worker, testIndex);
+				inFlight = inFlight + 1;
+			}
+			while (inFlight > 0) {
+				WorkerReply reply = pool.awaitReply(-1);
+				if (reply.kind == WorkerReplyKind.WORKER_REPLY_READY || reply.kind == WorkerReplyKind.WORKER_REPLY_RAISED) {
+					int worker = reply.worker;
+					int doneIndex = active.get(worker);
+					active.set(worker, -1);
+					inFlight = inFlight - 1;
+					if (doneIndex >= 0 && doneIndex < tests.length) {
+						string detail = reply.kind == WorkerReplyKind.WORKER_REPLY_READY ? reply.payload : f"failed unexpectedly: {reply.error}";
+						failures.set(doneIndex, detail);
+						completed.set(doneIndex, true);
+					}
+					if (nextPos < order.length) {
+						int nextIndex = order.get(nextPos);
+						nextPos = nextPos + 1;
+						if (pool.send(worker, Strings.fromInt(nextIndex))) {
+							active.set(worker, nextIndex);
+							inFlight = inFlight + 1;
+						} else {
+							break;
+						}
+					}
+				} else {
+					break;
+				}
+			}
+			pool.close();
+		} finally {
+			pool.terminate();
+		}
+	}
+
+	/// Compiles, links and optionally runs one example inside `directory`.
+	///
+	/// @param test the example to execute
+	/// @param directory isolated working directory for this example's artifacts
+	/// @param objectCache shared native object-cache directory, or "" to disable
+	/// @param planJobs inner `--jobs` value for `btrc-native-plan`, or 0 for its default
+	/// @param sharedExecutable shared-parent output path used when the plan has generated adapters, or ""
+	/// @returns "" when the example passes, or the failure detail
+	public string runOne(Doctest test, string directory, string objectCache = "", int planJobs = 0, string sharedExecutable = "") {
 		if (FileSystem.mkdirp(directory, 0o700) != 0) { return "has no working directory"; }
 		string source = PathTools.joinFor(directory, "Example.btrc", false);
 		string generated = PathTools.joinFor(directory, "example.c", false);
 		string plan = PathTools.joinFor(directory, "example.plan.json", false);
-		string executable = PathTools.joinFor(directory, "example", false);
 		if (!FileSystem.writeText(source, DoctestRunner.program(test.code))) { return "cannot be written to disk"; }
 		ExecResult compiled = self.launch(self.compiler, ["--emit-link-plan", plan, source, "-o", generated], 600000);
 		if (!compiled.ok()) { return f"does not compile: {DoctestRunner.excerpt(compiled)}"; }
-		ExecResult linked = self.launch(self.nativePlan, ["--plan", plan, "--generated-c", generated, "--output", executable], 600000);
+		DoctestPlanSummary summary = DoctestPlanSummary.read(plan);
+		bool useCache = !objectCache.isEmpty() && summary.reusableUnits() >= 2;
+		string executable = useCache && summary.generatedUnits > 0 && !sharedExecutable.isEmpty() ? sharedExecutable : PathTools.joinFor(directory, "example", false);
+		Vector<string> linkArgs = ["--plan", plan, "--generated-c", generated, "--output", executable, "--optimization", "0"];
+		if (planJobs > 0) {
+			linkArgs.push("--jobs");
+			linkArgs.push(Strings.fromInt(planJobs));
+		}
+		if (useCache) {
+			linkArgs.push("--object-cache");
+			linkArgs.push(objectCache);
+		}
+		ExecResult linked = self.launch(self.nativePlan, linkArgs, 600000);
 		if (!linked.ok()) { return f"does not link: {DoctestRunner.excerpt(linked)}"; }
 		if (!test.runnable) { return ""; }
 		ExecResult ran = self.launch(executable, [], 60000);

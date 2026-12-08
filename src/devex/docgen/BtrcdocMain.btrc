@@ -30,6 +30,7 @@ class BtrcdocCommand {
 		check.option("--catalog", "FILE", "Fail when FILE differs from what 'catalog' would write");
 		check.option("--compiler", "PATH", "Compiler that builds the examples (default: $BTRCDOC_COMPILER, then btrcc)");
 		check.option("--native-plan", "PATH", "Link-plan builder (default: $BTRCDOC_NATIVE_PLAN, then btrc-native-plan)");
+		check.option("--jobs", "N", "Parallel doctest workers (default: $BTRCDOC_JOBS, then min(8, CPUs))", "-j");
 		check.flag("--no-doctests", "Do not compile and run the examples");
 		BtrcdocCommand.shared(check);
 		CLISpec catalog = CLISpec("catalog", "Write the documentation strings the LSP catalog needs");
@@ -87,10 +88,26 @@ class BtrcdocCommand {
 				return 2;
 			}
 		}
+		int jobs = 0;
+		if (parsed.command == "check") {
+			if (command.has("jobs")) {
+				jobs = DoctestRunner.parseJobs(command.option("jobs"));
+				if (jobs < 1) {
+					Console.error("btrcdoc: --jobs must be a positive integer");
+					return 2;
+				}
+			} else if (Environment.has("BTRCDOC_JOBS")) {
+				jobs = DoctestRunner.parseJobs(Environment.get("BTRCDOC_JOBS", ""));
+				if (jobs < 1) {
+					Console.error("btrcdoc: BTRCDOC_JOBS must be a positive integer");
+					return 2;
+				}
+			}
+		}
 		DocModel model = DocModel.load(options, command.positionals);
 		if (parsed.command == "build") { return self.build(model, command); }
 		if (parsed.command == "catalog") { return self.catalog(model, command); }
-		return self.check(model, command);
+		return self.check(model, command, jobs);
 	}
 
 	private int build(DocModel model, CLIParsed command) {
@@ -118,7 +135,7 @@ class BtrcdocCommand {
 		return 0;
 	}
 
-	private int check(DocModel model, CLIParsed command) {
+	private int check(DocModel model, CLIParsed command, int jobs) {
 		string catalog = command.option("catalog");
 		if (!catalog.isEmpty() && FileSystem.readText(catalog) != LspCatalogEmitter(model).render()) {
 			model.report(catalog, 1, "catalog-drift", "the catalog strings are stale: run 'btrcdoc catalog' and regenerate the LSP catalog");
@@ -128,7 +145,7 @@ class BtrcdocCommand {
 		if (!command.flag("no-doctests")) {
 			string compiler = command.option("compiler", Environment.get("BTRCDOC_COMPILER", "btrcc"));
 			string nativePlan = command.option("native-plan", Environment.get("BTRCDOC_NATIVE_PLAN", "btrc-native-plan"));
-			DoctestRunner runner = DoctestRunner(compiler, nativePlan);
+			DoctestRunner runner = DoctestRunner(compiler, nativePlan, jobs);
 			examples = DoctestRunner.collect(model).length;
 			runner.run(model);
 			passed = runner.passed;
