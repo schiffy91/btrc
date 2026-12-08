@@ -1,0 +1,1391 @@
+//! Declarative view nodes that mount once onto `Library.UI.Native` controls and patch in O(1).
+
+import Library.Core.Collections.Vector;
+import Library.Core.Reactive.StateCell;
+import Library.Core.Text.Strings;
+import Library.Media.Image.Pixels;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Native;
+
+/// Common contract implemented by every declarative UI node.
+///
+/// Each node mounts its native `Library.UI.Native` control subtree once and
+/// attaches fine-grained reactive bindings to `context`.
+interface IUINode {
+	/// Mounts this node once into real OS controls owned by `context`.
+	IView mount(UIMountContext context);
+}
+
+/// Builds a declarative item subtree for one entry in a `UI.forEach` list.
+interface IUIStringItemBuilder {
+	/// Produces the declarative node for `item` at `index`.
+	IUINode build(string item, int index);
+}
+
+/// Common presentation modifiers shared across declarative widgets.
+///
+/// Stores optional size, padding, rounded background fill, static or reactive
+/// visibility, tooltip, accessibility label and lookup identifier.
+class UINodeStyle {
+	private string _id = "";
+	private bool _hasSize = false;
+	private double _width = 0.0;
+	private double _height = 0.0;
+	private double _pad = 0.0;
+	private RGBA? _background = null;
+	private double _cornerRadius = 0.0;
+	private IBoolProvider? _visibleFn = null;
+	private bool _hidden = false;
+	private string _toolTip = "";
+	private string _accessibilityLabel = "";
+
+	/// Creates a default empty modifier set.
+	public UINodeStyle() {}
+
+	/// Sets a lookup identifier retrievable from `MountedWindow.viewById`.
+	public void setId(string id) { self._id = id; }
+
+	/// Sets an explicit logical width and height applied at mount time.
+	public void setSize(double width, double height) {
+		self._hasSize = true;
+		self._width = width;
+		self._height = height;
+	}
+
+	/// Sets uniform logical padding around the mounted view.
+	public void setPad(double padding) { self._pad = padding; }
+
+	/// Sets a panel background fill and corner radius around the mounted view.
+	public void setBackground(RGBA color, double cornerRadius = 0.0) {
+		self._background = color;
+		self._cornerRadius = cornerRadius;
+	}
+
+	/// Sets a reactive visibility predicate evaluated inside `ReactiveScope`.
+	public void setVisibleFn(IBoolProvider visibleFn) { self._visibleFn = visibleFn; }
+
+	/// Sets static initial hidden state.
+	public void setHidden(bool hidden) { self._hidden = hidden; }
+
+	/// Sets hover tooltip text on the mounted native view.
+	public void setToolTip(string text) { self._toolTip = text; }
+
+	/// Sets the screen-reader accessibility label on the mounted native view.
+	public void setAccessibilityLabel(string label) { self._accessibilityLabel = label; }
+
+	/// Applies all configured modifiers, optional padding/background wrappers and reactive visibility.
+	public IView apply(IView inner, UIMountContext context, bool wrapPadding = true, bool wrapBackground = true) {
+		if (self._hasSize) {
+			context.deferArrange(inner, self._width, self._height);
+		}
+		if (!self._toolTip.isEmpty()) {
+			inner.setToolTip(self._toolTip);
+		}
+		if (!self._accessibilityLabel.isEmpty()) {
+			inner.setAccessibilityLabel(self._accessibilityLabel);
+		}
+		IView outer = inner;
+		if (wrapPadding && self._pad > 0.0) {
+			IStack padBox = GUI.createColumn(0.0);
+			context.stats().recordNativeControl();
+			padBox.setPadding(self._pad, self._pad, self._pad, self._pad);
+			padBox.attach(outer);
+			outer = padBox;
+		}
+		RGBA? bg = self._background;
+		if (wrapBackground && bg != null) {
+			IPanel bgPanel = GUI.createPanel(bg, self._cornerRadius);
+			context.stats().recordNativeControl();
+			bgPanel.attach(outer);
+			outer = bgPanel;
+		}
+		IBoolProvider? visFn = self._visibleFn;
+		if (visFn != null) {
+			var visEffect = UIVisibleEffect(outer, visFn, context.stats());
+			visEffect.applyInitial();
+			context.track(visEffect);
+		} else if (self._hidden) {
+			outer.setVisible(false);
+		}
+		if (!self._id.isEmpty()) {
+			context.registry().registerViewId(self._id, inner);
+		}
+		return outer;
+	}
+}
+
+/// Declarative text label with static text or O(1) reactive text evaluation.
+///
+/// @example Configure a reactive label
+/// ```btrc
+/// import Library.UI.Declarative;
+///
+/// @state double volume = 0.8;
+/// var label = UI.label(() => f"Volume: {(int)(volume * 100)}%").font(20, bold=true);
+/// if (label.fontSize() != 20.0 || !label.isBold()) { return 1; }
+/// ```
+class UILabel implements IUINode {
+	private IStringProvider? _textFn;
+	private string _text;
+	private bool _hasFont = false;
+	private double _fontSize = 13.0;
+	private bool _bold = false;
+	private bool _mono = false;
+	private bool _secondary = false;
+	private RGBA? _color = null;
+	private bool _hasAlign = false;
+	private TextAlignment _alignment = TEXT_ALIGN_LEADING;
+	private bool _wrap = false;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates a label driven by reactive provider `textFn` or static `text`.
+	public UILabel(IStringProvider? textFn = null, string text = "") {
+		self._textFn = textFn;
+		self._text = text;
+	}
+
+	/// Configures font size in points, bold weight and optional monospaced digits.
+	public UILabel font(double size, bool bold = false, bool mono = false) {
+		self._hasFont = true;
+		self._fontSize = size;
+		self._bold = bold;
+		self._mono = mono;
+		return self;
+	}
+
+	/// Selects secondary label styling.
+	public UILabel secondary(bool value = true) { self._secondary = value; return self; }
+
+	/// Sets an explicit RGBA text color.
+	public UILabel color(RGBA color) { self._color = color; return self; }
+
+	/// Sets horizontal text alignment.
+	public UILabel align(TextAlignment alignment) {
+		self._hasAlign = true;
+		self._alignment = alignment;
+		return self;
+	}
+
+	/// Enables or disables multiline wrapping.
+	public UILabel wrap(bool value = true) { self._wrap = value; return self; }
+
+	/// Binds reactive visibility evaluated inside `ReactiveScope`.
+	public UILabel visible(IBoolProvider visibleFn) { self._style.setVisibleFn(visibleFn); return self; }
+
+	/// Sets static hidden state.
+	public UILabel hidden(bool value = true) { self._style.setHidden(value); return self; }
+
+	/// Sets an explicit logical size.
+	public UILabel size(double width, double height) { self._style.setSize(width, height); return self; }
+
+	/// Adds uniform logical padding around the label.
+	public UILabel pad(double padding) { self._style.setPad(padding); return self; }
+
+	/// Wraps the label in a rounded background panel.
+	public UILabel background(RGBA color, double cornerRadius = 0.0) { self._style.setBackground(color, cornerRadius); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UILabel id(string value) { self._style.setId(value); return self; }
+
+	/// Sets hover tooltip text.
+	public UILabel toolTip(string value) { self._style.setToolTip(value); return self; }
+
+	/// Sets accessibility label text.
+	public UILabel accessibilityLabel(string value) { self._style.setAccessibilityLabel(value); return self; }
+
+	/// Configured font size in points.
+	public double fontSize() { return self._fontSize; }
+
+	/// Reports whether bold weight is requested.
+	public bool isBold() { return self._bold; }
+
+	/// Mounts one native `ILabel` and subscribes an O(1) reactive text observer when dynamic.
+	public IView mount(UIMountContext context) {
+		ILabel label = GUI.createLabel(self._text);
+		context.stats().recordNativeControl();
+		IStringProvider? provider = self._textFn;
+		if (provider != null) {
+			var effect = UILabelTextEffect(label, provider, context.stats());
+			string initialText = effect.evaluateInitial();
+			label.setText(initialText);
+			context.track(effect);
+		}
+		if (self._hasFont) {
+			label.setFont(self._fontSize, self._bold);
+		}
+		if (self._mono) {
+			label.setMonospacedDigits(true);
+		}
+		if (self._secondary) {
+			label.setSecondary(true);
+		}
+		RGBA? textColor = self._color;
+		if (textColor != null) {
+			label.setTextColor(textColor);
+		}
+		if (self._hasAlign) {
+			label.setAlignment(self._alignment);
+		}
+		if (self._wrap) {
+			label.setWrapping(true);
+		}
+		context.registry().registerLabel(label);
+		return self._style.apply(label, context);
+	}
+}
+
+/// Declarative push button wired to an `IUIAction` callback and optional reactive title/enabled state.
+///
+/// @example Configure a primary button
+/// ```btrc
+/// import Library.UI.Declarative;
+///
+/// var button = UI.button("Save").primary();
+/// if (button.buttonTitle() != "Save" || button.buttonRole() != BUTTON_ROLE_PRIMARY) { return 1; }
+/// ```
+class UIButton implements IUINode {
+	private string _title;
+	private IStringProvider? _titleFn = null;
+	private IUIAction? _onClick;
+	private ButtonRole _role = BUTTON_ROLE_DEFAULT;
+	private bool _hasRole = false;
+	private string _symbol = "";
+	private bool _hasFont = false;
+	private double _fontSize = 13.0;
+	private bool _hasBordered = false;
+	private bool _bordered = true;
+	private IBoolProvider? _enabledFn = null;
+	private bool _disabled = false;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates a button displaying `title` and invoking `onClick` when activated.
+	public UIButton(string title, IUIAction? onClick = null) {
+		self._title = title;
+		self._onClick = onClick;
+	}
+
+	/// Sets a reactive title provider updated in O(1).
+	public UIButton titleFn(IStringProvider provider) { self._titleFn = provider; return self; }
+
+	/// Styles the button with primary semantic prominence.
+	public UIButton primary() {
+		self._hasRole = true;
+		self._role = BUTTON_ROLE_PRIMARY;
+		return self;
+	}
+
+	/// Styles the button with destructive semantic prominence.
+	public UIButton destructive() {
+		self._hasRole = true;
+		self._role = BUTTON_ROLE_DESTRUCTIVE;
+		return self;
+	}
+
+	/// Styles the button with subtle semantic prominence.
+	public UIButton subtle() {
+		self._hasRole = true;
+		self._role = BUTTON_ROLE_SUBTLE;
+		return self;
+	}
+
+	/// Sets an explicit semantic button role.
+	public UIButton role(ButtonRole role) {
+		self._hasRole = true;
+		self._role = role;
+		return self;
+	}
+
+	/// Sets a portable system symbol name on the button.
+	public UIButton symbol(string name) { self._symbol = name; return self; }
+
+	/// Sets the button font size in points.
+	public UIButton font(double size) {
+		self._hasFont = true;
+		self._fontSize = size;
+		return self;
+	}
+
+	/// Controls whether the button renders a native border.
+	public UIButton bordered(bool value = true) {
+		self._hasBordered = true;
+		self._bordered = value;
+		return self;
+	}
+
+	/// Binds reactive enabled state evaluated inside `ReactiveScope`.
+	public UIButton enabled(IBoolProvider enabledFn) { self._enabledFn = enabledFn; return self; }
+
+	/// Sets static disabled state.
+	public UIButton disabled(bool value = true) { self._disabled = value; return self; }
+
+	/// Binds reactive visibility evaluated inside `ReactiveScope`.
+	public UIButton visible(IBoolProvider visibleFn) { self._style.setVisibleFn(visibleFn); return self; }
+
+	/// Sets static hidden state.
+	public UIButton hidden(bool value = true) { self._style.setHidden(value); return self; }
+
+	/// Sets an explicit logical size.
+	public UIButton size(double width, double height) { self._style.setSize(width, height); return self; }
+
+	/// Adds uniform logical padding around the button.
+	public UIButton pad(double padding) { self._style.setPad(padding); return self; }
+
+	/// Wraps the button in a rounded background panel.
+	public UIButton background(RGBA color, double cornerRadius = 0.0) { self._style.setBackground(color, cornerRadius); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIButton id(string value) { self._style.setId(value); return self; }
+
+	/// Sets hover tooltip text.
+	public UIButton toolTip(string value) { self._style.setToolTip(value); return self; }
+
+	/// Sets accessibility label text.
+	public UIButton accessibilityLabel(string value) { self._style.setAccessibilityLabel(value); return self; }
+
+	/// Configured static button title.
+	public string buttonTitle() { return self._title; }
+
+	/// Configured semantic button role.
+	public ButtonRole buttonRole() { return self._role; }
+
+	/// Mounts one native `IButton` and connects its scoped action callback.
+	public IView mount(UIMountContext context) {
+		IButton button = GUI.createButton(self._title);
+		context.stats().recordNativeControl();
+		IStringProvider? titleProvider = self._titleFn;
+		if (titleProvider != null) {
+			var titleEffect = UIButtonTitleEffect(button, titleProvider, context.stats());
+			button.setTitle(titleEffect.evaluateInitial());
+			context.track(titleEffect);
+		}
+		if (self._hasBordered) {
+			button.setBordered(self._bordered);
+		}
+		if (self._hasFont) {
+			button.setFont(self._fontSize);
+		}
+		if (!self._symbol.isEmpty()) {
+			button.setSystemSymbol(self._symbol);
+		}
+		if (self._hasRole) {
+			button.setRole(self._role);
+		}
+		IBoolProvider? enabledProvider = self._enabledFn;
+		if (enabledProvider != null) {
+			var enabledEffect = UIControlEnabledEffect.forButton(button, enabledProvider, context.stats());
+			enabledEffect.applyInitial();
+			context.track(enabledEffect);
+		} else if (self._disabled) {
+			button.setEnabled(false);
+		}
+		IUIAction? action = self._onClick;
+		if (action != null) {
+			button.onAction(UIButtonActionAdapter(action), context.scope());
+		}
+		context.registry().registerButton(button);
+		return self._style.apply(button, context);
+	}
+}
+
+/// Declarative numeric slider with O(1) two-way `StateCell<double>` binding.
+///
+/// @example Bind a slider to `@state`
+/// ```btrc
+/// import Library.UI.Declarative;
+///
+/// @state double gain = 0.5;
+/// var slider = UI.slider(0.0, 1.0, value=gain);
+/// if (slider.minimum() != 0.0 || slider.maximum() != 1.0) { return 1; }
+/// ```
+class UISlider implements IUINode {
+	private double _min;
+	private double _max;
+	private double _step;
+	private StateCell<double>? _valueCell;
+	private double _initialValue;
+	private bool _hasInitialValue;
+	private RGBA? _accent = null;
+	private RGBA? _track = null;
+	private bool _hasDefaultValue = false;
+	private double _defaultValue = 0.0;
+	private IBoolProvider? _enabledFn = null;
+	private bool _disabled = false;
+	private IDoubleHandler? _onChange = null;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates a slider over `[min, max]` optionally two-way bound to `value`.
+	public UISlider(double min, double max, StateCell<double>? value = null, double step = 0.0, double initialValue = 0.0, bool hasInitialValue = false) {
+		self._min = min;
+		self._max = max;
+		self._valueCell = value;
+		self._step = step;
+		self._initialValue = initialValue;
+		self._hasInitialValue = hasInitialValue;
+	}
+
+	/// Sets the active fill accent color.
+	public UISlider accent(RGBA color) { self._accent = color; return self; }
+
+	/// Sets the inactive track color.
+	public UISlider track(RGBA color) { self._track = color; return self; }
+
+	/// Sets the default reset value restored by double-click or Option-click.
+	public UISlider defaultValue(double value) {
+		self._hasDefaultValue = true;
+		self._defaultValue = value;
+		return self;
+	}
+
+	/// Attaches an additional callback notified when user interaction changes the slider.
+	public UISlider onChange(IDoubleHandler handler) { self._onChange = handler; return self; }
+
+	/// Binds reactive enabled state evaluated inside `ReactiveScope`.
+	public UISlider enabled(IBoolProvider enabledFn) { self._enabledFn = enabledFn; return self; }
+
+	/// Sets static disabled state.
+	public UISlider disabled(bool value = true) { self._disabled = value; return self; }
+
+	/// Binds reactive visibility evaluated inside `ReactiveScope`.
+	public UISlider visible(IBoolProvider visibleFn) { self._style.setVisibleFn(visibleFn); return self; }
+
+	/// Sets static hidden state.
+	public UISlider hidden(bool value = true) { self._style.setHidden(value); return self; }
+
+	/// Sets an explicit logical size.
+	public UISlider size(double width, double height) { self._style.setSize(width, height); return self; }
+
+	/// Adds uniform logical padding around the slider.
+	public UISlider pad(double padding) { self._style.setPad(padding); return self; }
+
+	/// Wraps the slider in a rounded background panel.
+	public UISlider background(RGBA color, double cornerRadius = 0.0) { self._style.setBackground(color, cornerRadius); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UISlider id(string value) { self._style.setId(value); return self; }
+
+	/// Sets hover tooltip text.
+	public UISlider toolTip(string value) { self._style.setToolTip(value); return self; }
+
+	/// Sets accessibility label text.
+	public UISlider accessibilityLabel(string value) { self._style.setAccessibilityLabel(value); return self; }
+
+	/// Lower bound of the slider range.
+	public double minimum() { return self._min; }
+
+	/// Upper bound of the slider range.
+	public double maximum() { return self._max; }
+
+	/// Mounts one native `ISlider` and connects two-way reactive synchronization.
+	public IView mount(UIMountContext context) {
+		ISlider slider = GUI.createSlider(self._min, self._max, 0);
+		context.stats().recordNativeControl();
+		if (self._step > 0.0) {
+			slider.setRange(self._min, self._max, self._step);
+		}
+		if (self._hasDefaultValue) {
+			slider.setDefaultValue(self._defaultValue);
+		}
+		RGBA? accentColor = self._accent;
+		if (accentColor != null) {
+			slider.setAccentColor(accentColor);
+		}
+		RGBA? trackColor = self._track;
+		if (trackColor != null) {
+			slider.setTrackColor(trackColor);
+		}
+		StateCell<double>? cell = self._valueCell;
+		if (cell != null) {
+			slider.setValue(cell.peek());
+		} else if (self._hasInitialValue) {
+			slider.setValue(self._initialValue);
+		} else if (self._min <= 0.0 && self._max >= 0.0) {
+			slider.setValue(0.0);
+		} else {
+			slider.setValue(self._min);
+		}
+		if (cell != null || self._onChange != null) {
+			var binding = UISliderBinding(slider, cell, self._onChange, context.stats());
+			slider.onPreview(binding, context.scope());
+			slider.onCommit(binding, context.scope());
+			context.track(binding);
+		}
+		IBoolProvider? enabledProvider = self._enabledFn;
+		if (enabledProvider != null) {
+			var enabledEffect = UIControlEnabledEffect.forSlider(slider, enabledProvider, context.stats());
+			enabledEffect.applyInitial();
+			context.track(enabledEffect);
+		} else if (self._disabled) {
+			slider.setEnabled(false);
+		}
+		context.registry().registerSlider(slider);
+		return self._style.apply(slider, context);
+	}
+}
+
+/// Declarative text input field with O(1) two-way `StateCell<string>` binding.
+///
+/// @example Bind a text field to `@state`
+/// ```btrc
+/// import Library.UI.Declarative;
+///
+/// @state string query = "";
+/// var field = UI.textField(query, placeholder="Search").borderless().align(TEXT_ALIGN_CENTER);
+/// if (field.placeholderText() != "Search" || !field.isBorderless()) { return 1; }
+/// ```
+class UITextField implements IUINode {
+	private StateCell<string>? _textCell;
+	private string _initialText;
+	private string _placeholder;
+	private bool _hasFont = false;
+	private double _fontSize = 13.0;
+	private bool _hasAlign = false;
+	private TextAlignment _alignment = TEXT_ALIGN_LEADING;
+	private bool _borderless = false;
+	private IBoolProvider? _enabledFn = null;
+	private bool _disabled = false;
+	private IStringHandler? _onChange = null;
+	private IStringHandler? _onCommit = null;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates a text field optionally two-way bound to `text`.
+	public UITextField(StateCell<string>? text = null, string placeholder = "", string initialText = "") {
+		self._textCell = text;
+		self._placeholder = placeholder;
+		self._initialText = initialText;
+	}
+
+	/// Sets placeholder hint text displayed when empty.
+	public UITextField placeholder(string value) { self._placeholder = value; return self; }
+
+	/// Sets the text field font size in points.
+	public UITextField font(double size) {
+		self._hasFont = true;
+		self._fontSize = size;
+		return self;
+	}
+
+	/// Sets horizontal text alignment inside the field.
+	public UITextField align(TextAlignment alignment) {
+		self._hasAlign = true;
+		self._alignment = alignment;
+		return self;
+	}
+
+	/// Removes or restores native border and background chrome.
+	public UITextField borderless(bool value = true) { self._borderless = value; return self; }
+
+	/// Registers a callback invoked on user draft text edits.
+	public UITextField onChange(IStringHandler handler) { self._onChange = handler; return self; }
+
+	/// Registers a callback invoked when the user commits text.
+	public UITextField onCommit(IStringHandler handler) { self._onCommit = handler; return self; }
+
+	/// Binds reactive enabled state evaluated inside `ReactiveScope`.
+	public UITextField enabled(IBoolProvider enabledFn) { self._enabledFn = enabledFn; return self; }
+
+	/// Sets static disabled state.
+	public UITextField disabled(bool value = true) { self._disabled = value; return self; }
+
+	/// Binds reactive visibility evaluated inside `ReactiveScope`.
+	public UITextField visible(IBoolProvider visibleFn) { self._style.setVisibleFn(visibleFn); return self; }
+
+	/// Sets static hidden state.
+	public UITextField hidden(bool value = true) { self._style.setHidden(value); return self; }
+
+	/// Sets an explicit logical size.
+	public UITextField size(double width, double height) { self._style.setSize(width, height); return self; }
+
+	/// Adds uniform logical padding around the field.
+	public UITextField pad(double padding) { self._style.setPad(padding); return self; }
+
+	/// Wraps the field in a rounded background panel.
+	public UITextField background(RGBA color, double cornerRadius = 0.0) { self._style.setBackground(color, cornerRadius); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UITextField id(string value) { self._style.setId(value); return self; }
+
+	/// Sets hover tooltip text.
+	public UITextField toolTip(string value) { self._style.setToolTip(value); return self; }
+
+	/// Sets accessibility label text.
+	public UITextField accessibilityLabel(string value) { self._style.setAccessibilityLabel(value); return self; }
+
+	/// Configured placeholder string.
+	public string placeholderText() { return self._placeholder; }
+
+	/// Reports whether borderless styling is enabled.
+	public bool isBorderless() { return self._borderless; }
+
+	/// Mounts one native `ITextField` and connects two-way reactive synchronization.
+	public IView mount(UIMountContext context) {
+		StateCell<string>? cell = self._textCell;
+		string startText = cell != null ? cell.peek() : self._initialText;
+		ITextField field = GUI.createTextField(startText, self._placeholder);
+		context.stats().recordNativeControl();
+		if (self._hasFont) {
+			field.setFont(self._fontSize);
+		}
+		if (self._hasAlign) {
+			field.setAlignment(self._alignment);
+		}
+		if (self._borderless) {
+			field.setBorderless(true);
+		}
+		if (cell != null || self._onChange != null || self._onCommit != null) {
+			var binding = UITextFieldBinding(field, cell, self._onChange, self._onCommit, context.stats());
+			field.onDraftChanged(binding, context.scope());
+			field.onCommit(binding, context.scope());
+			context.track(binding);
+		}
+		IBoolProvider? enabledProvider = self._enabledFn;
+		if (enabledProvider != null) {
+			var enabledEffect = UIControlEnabledEffect.forTextField(field, enabledProvider, context.stats());
+			enabledEffect.applyInitial();
+			context.track(enabledEffect);
+		} else if (self._disabled) {
+			field.setEnabled(false);
+		}
+		context.registry().registerTextField(field);
+		return self._style.apply(field, context);
+	}
+}
+
+/// Declarative activity indicator with reactive running state and optional tint color.
+class UIProgress implements IUINode {
+	private IBoolProvider? _runningFn;
+	private bool _running;
+	private RGBA? _color = null;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates an activity indicator driven by `runningFn` or static `running`.
+	public UIProgress(IBoolProvider? runningFn = null, bool running = true) {
+		self._runningFn = runningFn;
+		self._running = running;
+	}
+
+	/// Tints the progress indicator with a custom RGBA color.
+	public UIProgress color(RGBA color) { self._color = color; return self; }
+
+	/// Binds reactive visibility evaluated inside `ReactiveScope`.
+	public UIProgress visible(IBoolProvider visibleFn) { self._style.setVisibleFn(visibleFn); return self; }
+
+	/// Sets static hidden state.
+	public UIProgress hidden(bool value = true) { self._style.setHidden(value); return self; }
+
+	/// Sets an explicit logical size.
+	public UIProgress size(double width, double height) { self._style.setSize(width, height); return self; }
+
+	/// Adds uniform logical padding around the indicator.
+	public UIProgress pad(double padding) { self._style.setPad(padding); return self; }
+
+	/// Wraps the indicator in a rounded background panel.
+	public UIProgress background(RGBA color, double cornerRadius = 0.0) { self._style.setBackground(color, cornerRadius); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIProgress id(string value) { self._style.setId(value); return self; }
+
+	/// Sets hover tooltip text.
+	public UIProgress toolTip(string value) { self._style.setToolTip(value); return self; }
+
+	/// Sets accessibility label text.
+	public UIProgress accessibilityLabel(string value) { self._style.setAccessibilityLabel(value); return self; }
+
+	/// Mounts one native `IProgressIndicator` and subscribes to reactive running updates.
+	public IView mount(UIMountContext context) {
+		IProgressIndicator indicator = GUI.createProgressIndicator();
+		context.stats().recordNativeControl();
+		RGBA? tint = self._color;
+		if (tint != null) {
+			indicator.setColor(tint);
+		}
+		IBoolProvider? provider = self._runningFn;
+		if (provider != null) {
+			var effect = UIProgressRunningEffect(indicator, provider, context.stats());
+			effect.applyInitial();
+			context.track(effect);
+		} else {
+			indicator.setRunning(self._running);
+		}
+		context.registry().registerProgressIndicator(indicator);
+		return self._style.apply(indicator, context);
+	}
+}
+
+/// Declarative option selector with O(1) two-way `StateCell<int>` selection binding.
+class UISelectNode implements IUINode {
+	private Vector<string> _items;
+	private StateCell<int>? _selectedCell;
+	private int _initialIndex;
+	private bool _hasFont = false;
+	private double _fontSize = 13.0;
+	private IBoolProvider? _enabledFn = null;
+	private bool _disabled = false;
+	private IIntHandler? _onChange = null;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates a selector displaying `items` optionally two-way bound to `selected`.
+	public UISelectNode(Vector<string> items, StateCell<int>? selected = null, int initialIndex = 0) {
+		self._items = items;
+		self._selectedCell = selected;
+		self._initialIndex = initialIndex;
+	}
+
+	/// Sets the selector font size in points.
+	public UISelectNode font(double size) {
+		self._hasFont = true;
+		self._fontSize = size;
+		return self;
+	}
+
+	/// Registers a callback invoked when the user changes selection.
+	public UISelectNode onChange(IIntHandler handler) { self._onChange = handler; return self; }
+
+	/// Binds reactive enabled state evaluated inside `ReactiveScope`.
+	public UISelectNode enabled(IBoolProvider enabledFn) { self._enabledFn = enabledFn; return self; }
+
+	/// Sets static disabled state.
+	public UISelectNode disabled(bool value = true) { self._disabled = value; return self; }
+
+	/// Binds reactive visibility evaluated inside `ReactiveScope`.
+	public UISelectNode visible(IBoolProvider visibleFn) { self._style.setVisibleFn(visibleFn); return self; }
+
+	/// Sets static hidden state.
+	public UISelectNode hidden(bool value = true) { self._style.setHidden(value); return self; }
+
+	/// Sets an explicit logical size.
+	public UISelectNode size(double width, double height) { self._style.setSize(width, height); return self; }
+
+	/// Adds uniform logical padding around the selector.
+	public UISelectNode pad(double padding) { self._style.setPad(padding); return self; }
+
+	/// Wraps the selector in a rounded background panel.
+	public UISelectNode background(RGBA color, double cornerRadius = 0.0) { self._style.setBackground(color, cornerRadius); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UISelectNode id(string value) { self._style.setId(value); return self; }
+
+	/// Sets hover tooltip text.
+	public UISelectNode toolTip(string value) { self._style.setToolTip(value); return self; }
+
+	/// Sets accessibility label text.
+	public UISelectNode accessibilityLabel(string value) { self._style.setAccessibilityLabel(value); return self; }
+
+	/// Mounts one native `ISelect` and connects two-way selection synchronization.
+	public IView mount(UIMountContext context) {
+		ISelect select = GUI.createSelect();
+		context.stats().recordNativeControl();
+		StateCell<int>? cell = self._selectedCell;
+		int startIndex = cell != null ? cell.peek() : self._initialIndex;
+		Vector<SelectOption> options = [];
+		Vector<string> keys = [];
+		for (int i = 0; i < self._items.length; i++) {
+			string key = Strings.fromInt(i);
+			keys.push(key);
+			var option = SelectOption();
+			option.key = key;
+			option.title = self._items.get(i);
+			option.enabled = true;
+			options.push(option);
+		}
+		var model = SelectModel();
+		model.options = options;
+		if (startIndex >= 0 && startIndex < keys.length) {
+			model.selectedKey = keys.get(startIndex);
+		} else {
+			model.selectedKey = null;
+		}
+		model.availability = options.length > 0 ? SELECT_AVAILABILITY_READY : SELECT_AVAILABILITY_EMPTY;
+		model.statusText = "";
+		select.setOptions(model);
+		if (self._hasFont) {
+			select.setFont(self._fontSize);
+		}
+		if (cell != null || self._onChange != null) {
+			var binding = UISelectBinding(select, cell, self._onChange, keys, context.stats());
+			select.onChanged(binding, context.scope());
+			select.onCommit(binding, context.scope());
+			context.track(binding);
+		}
+		IBoolProvider? enabledProvider = self._enabledFn;
+		if (enabledProvider != null) {
+			var enabledEffect = UIControlEnabledEffect.forSelect(select, enabledProvider, context.stats());
+			enabledEffect.applyInitial();
+			context.track(enabledEffect);
+		} else if (self._disabled) {
+			select.setEnabled(false);
+		}
+		context.registry().registerSelect(select);
+		return self._style.apply(select, context);
+	}
+}
+
+/// Declarative image view presenting static or reactive `Image` pixels or `IImageHandle` values.
+class UIImageView implements IUINode {
+	private Image? _image;
+	private IImageHandle? _handle;
+	private IImageProvider? _imageFn;
+	private IImageHandleProvider? _handleFn;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates an image view from static or reactive pixels or a platform image handle.
+	public UIImageView(Image? image = null, IImageHandle? handle = null, IImageProvider? imageFn = null, IImageHandleProvider? handleFn = null) {
+		self._image = image;
+		self._handle = handle;
+		self._imageFn = imageFn;
+		self._handleFn = handleFn;
+	}
+
+	/// Binds reactive visibility evaluated inside `ReactiveScope`.
+	public UIImageView visible(IBoolProvider visibleFn) { self._style.setVisibleFn(visibleFn); return self; }
+
+	/// Sets static hidden state.
+	public UIImageView hidden(bool value = true) { self._style.setHidden(value); return self; }
+
+	/// Sets an explicit logical size.
+	public UIImageView size(double width, double height) { self._style.setSize(width, height); return self; }
+
+	/// Adds uniform logical padding around the image view.
+	public UIImageView pad(double padding) { self._style.setPad(padding); return self; }
+
+	/// Wraps the image view in a rounded background panel.
+	public UIImageView background(RGBA color, double cornerRadius = 0.0) { self._style.setBackground(color, cornerRadius); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIImageView id(string value) { self._style.setId(value); return self; }
+
+	/// Sets hover tooltip text.
+	public UIImageView toolTip(string value) { self._style.setToolTip(value); return self; }
+
+	/// Sets accessibility label text.
+	public UIImageView accessibilityLabel(string value) { self._style.setAccessibilityLabel(value); return self; }
+
+	/// Mounts one native `IImageView` and attaches optional reactive image updates.
+	public IView mount(UIMountContext context) {
+		IImageView view = GUI.createImageView();
+		context.stats().recordNativeControl();
+		IImageProvider? imgFn = self._imageFn;
+		IImageHandleProvider? hFn = self._handleFn;
+		if (imgFn != null) {
+			var effect = UIImageViewEffect.forImage(view, imgFn, context.stats());
+			effect.applyInitial();
+			context.track(effect);
+		} else if (hFn != null) {
+			var effect = UIImageViewEffect.forHandle(view, hFn, context.stats());
+			effect.applyInitial();
+			context.track(effect);
+		} else if (self._handle != null) {
+			view.setImageHandle(self._handle);
+		} else if (self._image != null) {
+			view.setImage(self._image);
+		}
+		context.registry().registerImageView(view);
+		return self._style.apply(view, context);
+	}
+}
+
+/// Declarative horizontal or vertical stack layout backed by a single native `IStack`.
+class UIStack implements IUINode {
+	private bool _vertical;
+	private double _gap;
+	private double _padTop;
+	private double _padRight;
+	private double _padBottom;
+	private double _padLeft;
+	private StackAlignment _alignment = STACK_ALIGN_START;
+	private Vector<IUINode> _children;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates a vertical or horizontal stack with spacing, uniform padding and initial children.
+	public UIStack(bool vertical, Vector<IUINode>? children = null, double gap = 0.0, double pad = 0.0) {
+		self._vertical = vertical;
+		self._gap = gap;
+		self._padTop = pad;
+		self._padRight = pad;
+		self._padBottom = pad;
+		self._padLeft = pad;
+		if (children != null) {
+			self._children = children;
+		} else {
+			self._children = [];
+		}
+	}
+
+	/// Sets logical spacing between adjacent children.
+	public UIStack gap(double spacing) { self._gap = spacing; return self; }
+
+	/// Sets uniform padding on all four edges of the stack.
+	public UIStack pad(double all) {
+		self._padTop = all;
+		self._padRight = all;
+		self._padBottom = all;
+		self._padLeft = all;
+		return self;
+	}
+
+	/// Sets individual top, right, bottom and left padding edges.
+	public UIStack padding(double top, double right, double bottom, double left) {
+		self._padTop = top;
+		self._padRight = right;
+		self._padBottom = bottom;
+		self._padLeft = left;
+		return self;
+	}
+
+	/// Sets cross-axis alignment for the stack's children.
+	public UIStack align(StackAlignment alignment) { self._alignment = alignment; return self; }
+
+	/// Replaces the stack's declarative child list.
+	public UIStack children(Vector<IUINode> nodes) { self._children = nodes; return self; }
+
+	/// Appends one child node to the stack.
+	public UIStack child(IUINode node) { self._children.push(node); return self; }
+
+	/// Binds reactive visibility evaluated inside `ReactiveScope`.
+	public UIStack visible(IBoolProvider visibleFn) { self._style.setVisibleFn(visibleFn); return self; }
+
+	/// Sets static hidden state.
+	public UIStack hidden(bool value = true) { self._style.setHidden(value); return self; }
+
+	/// Sets an explicit logical size.
+	public UIStack size(double width, double height) { self._style.setSize(width, height); return self; }
+
+	/// Wraps the stack in a rounded background panel.
+	public UIStack background(RGBA color, double cornerRadius = 0.0) { self._style.setBackground(color, cornerRadius); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIStack id(string value) { self._style.setId(value); return self; }
+
+	/// Sets hover tooltip text.
+	public UIStack toolTip(string value) { self._style.setToolTip(value); return self; }
+
+	/// Sets accessibility label text.
+	public UIStack accessibilityLabel(string value) { self._style.setAccessibilityLabel(value); return self; }
+
+	/// Number of child nodes currently configured in this stack.
+	public int childCount() { return self._children.length; }
+
+	/// Configured spacing between adjacent children.
+	public double spacing() { return self._gap; }
+
+	/// Mounts one native `IStack` and mounts each child once into it.
+	public IView mount(UIMountContext context) {
+		IStack stack = self._vertical ? GUI.createColumn(self._gap) : GUI.createRow(self._gap);
+		context.stats().recordNativeControl();
+		stack.setAlignment(self._alignment);
+		if (self._padTop > 0.0 || self._padRight > 0.0 || self._padBottom > 0.0 || self._padLeft > 0.0) {
+			stack.setPadding(self._padTop, self._padRight, self._padBottom, self._padLeft);
+		}
+		for (int i = 0; i < self._children.length; i++) {
+			IView childView = self._children.get(i).mount(context);
+			stack.attach(childView);
+		}
+		stack.layout();
+		return self._style.apply(stack, context, false, true);
+	}
+}
+
+/// Declarative styled background panel backed by a native `IPanel`.
+class UIPanel implements IUINode {
+	private Vector<IUINode> _children = [];
+	private RGBA _fill;
+	private double _cornerRadius;
+	private double _pad;
+	private RGBA? _borderColor = null;
+	private double _borderWidth = 0.0;
+	private int _appearance = 0;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates a panel with optional child, background fill, corner radius and inner padding.
+	public UIPanel(IUINode? child = null, RGBA? fill = null, double cornerRadius = 0.0, double pad = 0.0) {
+		if (child != null) { self._children.push(child); }
+		self._fill = fill != null ? fill : RGBA(32, 36, 42, 255);
+		self._cornerRadius = cornerRadius;
+		self._pad = pad;
+	}
+
+	/// Sets the panel background fill color.
+	public UIPanel fill(RGBA color) { self._fill = color; return self; }
+
+	/// Sets the panel corner radius in logical points.
+	public UIPanel cornerRadius(double radius) { self._cornerRadius = radius; return self; }
+
+	/// Sets the panel border color and stroke width.
+	public UIPanel border(RGBA color, double width) {
+		self._borderColor = color;
+		self._borderWidth = width;
+		return self;
+	}
+
+	/// Forces dark appearance on this panel.
+	public UIPanel dark() { self._appearance = 1; return self; }
+
+	/// Forces light appearance on this panel.
+	public UIPanel light() { self._appearance = 2; return self; }
+
+	/// Appends a child node inside the panel.
+	public UIPanel child(IUINode node) { self._children.push(node); return self; }
+
+	/// Replaces the panel's child nodes.
+	public UIPanel children(Vector<IUINode> nodes) { self._children = nodes; return self; }
+
+	/// Sets inner uniform padding around the panel's contents.
+	public UIPanel pad(double padding) { self._pad = padding; return self; }
+
+	/// Binds reactive visibility evaluated inside `ReactiveScope`.
+	public UIPanel visible(IBoolProvider visibleFn) { self._style.setVisibleFn(visibleFn); return self; }
+
+	/// Sets static hidden state.
+	public UIPanel hidden(bool value = true) { self._style.setHidden(value); return self; }
+
+	/// Sets an explicit logical size.
+	public UIPanel size(double width, double height) { self._style.setSize(width, height); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIPanel id(string value) { self._style.setId(value); return self; }
+
+	/// Sets hover tooltip text.
+	public UIPanel toolTip(string value) { self._style.setToolTip(value); return self; }
+
+	/// Sets accessibility label text.
+	public UIPanel accessibilityLabel(string value) { self._style.setAccessibilityLabel(value); return self; }
+
+	/// Mounts one native `IPanel` and attaches its content subtree.
+	public IView mount(UIMountContext context) {
+		IPanel panel = GUI.createPanel(self._fill, self._cornerRadius);
+		context.stats().recordNativeControl();
+		RGBA? bColor = self._borderColor;
+		if (bColor != null && self._borderWidth > 0.0) {
+			panel.setBorder(bColor, self._borderWidth);
+		}
+		if (self._appearance == 1) {
+			panel.setDarkAppearance(true);
+		} else if (self._appearance == 2) {
+			panel.setDarkAppearance(false);
+		}
+		if (self._children.length == 1 && self._pad <= 0.0) {
+			panel.attach(self._children.get(0).mount(context));
+		} else if (self._children.length > 0) {
+			IStack inner = GUI.createColumn(0.0);
+			context.stats().recordNativeControl();
+			if (self._pad > 0.0) {
+				inner.setPadding(self._pad, self._pad, self._pad, self._pad);
+			}
+			for (int i = 0; i < self._children.length; i++) {
+				inner.attach(self._children.get(i).mount(context));
+			}
+			inner.layout();
+			panel.attach(inner);
+		}
+		return self._style.apply(panel, context, false, false);
+	}
+}
+
+/// Declarative scrollable viewport backed by a native `IScrollView`.
+class UIScrollView implements IUINode {
+	private IUINode? _content;
+	private double _contentWidth;
+	private double _contentHeight;
+	private bool _hasScrollBars = false;
+	private bool _horizontalBar = false;
+	private bool _verticalBar = true;
+	private bool _hasAutoHide = false;
+	private bool _autoHide = true;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates a scroll view wrapping optional `content` with logical content extent.
+	public UIScrollView(IUINode? content = null, double contentWidth = 0.0, double contentHeight = 0.0) {
+		self._content = content;
+		self._contentWidth = contentWidth;
+		self._contentHeight = contentHeight;
+	}
+
+	/// Sets the scrollable document content node.
+	public UIScrollView child(IUINode content) { self._content = content; return self; }
+
+	/// Sets the logical scrollable content dimensions.
+	public UIScrollView contentSize(double width, double height) {
+		self._contentWidth = width;
+		self._contentHeight = height;
+		return self;
+	}
+
+	/// Configures horizontal and vertical scrollbar visibility.
+	public UIScrollView scrollBars(bool horizontal, bool vertical) {
+		self._hasScrollBars = true;
+		self._horizontalBar = horizontal;
+		self._verticalBar = vertical;
+		return self;
+	}
+
+	/// Controls whether overlay scrollbars auto-hide when idle.
+	public UIScrollView autoHideScrollBars(bool value = true) {
+		self._hasAutoHide = true;
+		self._autoHide = value;
+		return self;
+	}
+
+	/// Binds reactive visibility evaluated inside `ReactiveScope`.
+	public UIScrollView visible(IBoolProvider visibleFn) { self._style.setVisibleFn(visibleFn); return self; }
+
+	/// Sets static hidden state.
+	public UIScrollView hidden(bool value = true) { self._style.setHidden(value); return self; }
+
+	/// Sets an explicit logical viewport size.
+	public UIScrollView size(double width, double height) { self._style.setSize(width, height); return self; }
+
+	/// Adds uniform logical padding around the scroll view.
+	public UIScrollView pad(double padding) { self._style.setPad(padding); return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIScrollView id(string value) { self._style.setId(value); return self; }
+
+	/// Mounts one native `IScrollView` and attaches its content subtree.
+	public IView mount(UIMountContext context) {
+		IScrollView scroll = GUI.createScrollView();
+		context.stats().recordNativeControl();
+		if (self._contentWidth > 0.0 || self._contentHeight > 0.0) {
+			scroll.setContentSize(self._contentWidth, self._contentHeight);
+		}
+		if (self._hasScrollBars) {
+			scroll.setScrollBarsVisible(self._horizontalBar, self._verticalBar);
+		}
+		if (self._hasAutoHide) {
+			scroll.setAutoHideScrollBars(self._autoHide);
+		}
+		IUINode? content = self._content;
+		if (content != null) {
+			scroll.attach(content.mount(context));
+		}
+		return self._style.apply(scroll, context);
+	}
+}
+
+/// Declarative empty layout spacer backed by an `IContainer`.
+class UISpacer implements IUINode {
+	private double _width;
+	private double _height;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates an empty layout spacer with logical dimensions `(width, height)`.
+	public UISpacer(double width = 0.0, double height = 0.0) {
+		self._width = width;
+		self._height = height;
+	}
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UISpacer id(string value) { self._style.setId(value); return self; }
+
+	/// Mounts an empty container arranged to the spacer dimensions after attachment.
+	public IView mount(UIMountContext context) {
+		IContainer box = GUI.createContainer();
+		context.stats().recordNativeControl();
+		if (self._width > 0.0 || self._height > 0.0) {
+			context.deferArrange(box, self._width, self._height);
+		}
+		return self._style.apply(box, context);
+	}
+}
+
+/// Reactive conditional node that toggles `IView.setVisible` in O(1) without destroying controls.
+class UIWhen implements IUINode {
+	private IBoolProvider _condition;
+	private IUINode _child;
+
+	/// Mounts `child` once and keeps its visibility synchronized with `condition`.
+	public UIWhen(IBoolProvider condition, IUINode child) {
+		self._condition = condition;
+		self._child = child;
+	}
+
+	/// Mounts the child once and attaches an O(1) reactive visibility observer.
+	public IView mount(UIMountContext context) {
+		IView view = self._child.mount(context);
+		var effect = UIVisibleEffect(view, self._condition, context.stats());
+		effect.applyInitial();
+		context.track(effect);
+		return view;
+	}
+}
+
+/// One retained mounted entry owned by a `UIForEachReconciler`.
+class UIForEachSlot {
+	/// String key identifying this mounted item across updates.
+	public string key;
+	/// Native root view mounted for this item.
+	public IView view;
+	/// Scoped binding lifetime torn down when this item is removed.
+	public UIMountContext context;
+	/// Transient placement flag used during keyed reconciliation.
+	public bool placed = false;
+
+	/// Records a mounted keyed item slot.
+	public UIForEachSlot(string key, IView view, UIMountContext context) {
+		self.key = key;
+		self.view = view;
+		self.context = context;
+	}
+}
+
+/// Keyed retained reconciler backing `UI.forEach` without rebuilding unrelated siblings or retained items.
+class UIForEachReconciler implements IReactiveObserver, IUIDisposable {
+	private IStack? _stack;
+	private StateCell<Vector<string>>? _itemsCell;
+	private IUIStringItemBuilder? _builder;
+	private UIMountStats? _stats;
+	private UIMountRegistry? _registry;
+	private Vector<UIForEachSlot> _slots = [];
+	private int _subscriptionId = 0;
+	private bool _disposed = false;
+
+	/// Creates a keyed reconciler bound to `stack` and `itemsCell`.
+	public UIForEachReconciler(IStack stack, StateCell<Vector<string>> itemsCell, IUIStringItemBuilder builder, UIMountStats stats, UIMountRegistry registry) {
+		self._stack = stack;
+		self._itemsCell = itemsCell;
+		self._builder = builder;
+		self._stats = stats;
+		self._registry = registry;
+		self._subscriptionId = itemsCell.subscribe(self);
+	}
+
+	/// Mounts the initial list of items into the host stack.
+	public void mountInitial() {
+		IStack? stack = self._stack;
+		StateCell<Vector<string>>? cell = self._itemsCell;
+		IUIStringItemBuilder? builder = self._builder;
+		UIMountStats? stats = self._stats;
+		UIMountRegistry? registry = self._registry;
+		if (stack == null || cell == null || builder == null || stats == null || registry == null) { return; }
+		Vector<string> initialItems = cell.peek();
+		for (int i = 0; i < initialItems.length; i++) {
+			string key = initialItems.get(i);
+			var childCtx = UIMountContext.createChild(stats, registry);
+			IView view = builder.build(key, i).mount(childCtx);
+			stack.attach(view);
+			childCtx.flushPendingArranges();
+			self._slots.push(UIForEachSlot(key, view, childCtx));
+			stats.recordForEachCreated();
+		}
+		stack.layout();
+	}
+
+	/// Reconciles changes in `itemsCell`, recycling matching keys in place and mounting only new items.
+	public void onStateChanged() {
+		if (self._disposed) { return; }
+		IStack? stack = self._stack;
+		StateCell<Vector<string>>? cell = self._itemsCell;
+		IUIStringItemBuilder? builder = self._builder;
+		UIMountStats? stats = self._stats;
+		UIMountRegistry? registry = self._registry;
+		if (stack == null || cell == null || builder == null || stats == null || registry == null || !stack.isOpen()) { return; }
+		Vector<string> nextItems = cell.peek();
+		Vector<bool> keepOld = [];
+		for (int i = 0; i < self._slots.length; i++) {
+			keepOld.push(false);
+		}
+		for (int i = 0; i < nextItems.length; i++) {
+			string key = nextItems.get(i);
+			for (int j = 0; j < self._slots.length; j++) {
+				if (!keepOld.get(j) && self._slots.get(j).key == key) {
+					keepOld.set(j, true);
+					break;
+				}
+			}
+		}
+		for (int j = self._slots.length - 1; j >= 0; j--) {
+			if (!keepOld.get(j)) {
+				UIForEachSlot removed = self._slots.get(j);
+				removed.context.dispose();
+				stack.detach(removed.view);
+				removed.view.close();
+				self._slots.remove(j);
+			}
+		}
+		for (int targetIndex = 0; targetIndex < nextItems.length; targetIndex++) {
+			string key = nextItems.get(targetIndex);
+			int foundIndex = -1;
+			for (int cur = targetIndex; cur < self._slots.length; cur++) {
+				UIForEachSlot candidate = self._slots.get(cur);
+				if (!candidate.placed && candidate.key == key) {
+					foundIndex = cur;
+					break;
+				}
+			}
+			if (foundIndex >= 0) {
+				UIForEachSlot reused = self._slots.get(foundIndex);
+				reused.placed = true;
+				if (foundIndex != targetIndex) {
+					stack.move(reused.view, targetIndex);
+					self._slots.remove(foundIndex);
+					self._slots.insert(targetIndex, reused);
+				}
+				stats.recordForEachRecycled();
+			} else {
+				var childCtx = UIMountContext.createChild(stats, registry);
+				IView view = builder.build(key, targetIndex).mount(childCtx);
+				stack.insert(view, targetIndex);
+				childCtx.flushPendingArranges();
+				var created = UIForEachSlot(key, view, childCtx);
+				created.placed = true;
+				self._slots.insert(targetIndex, created);
+				stats.recordForEachCreated();
+			}
+		}
+		for (int i = 0; i < self._slots.length; i++) {
+			self._slots.get(i).placed = false;
+		}
+		stack.layout();
+		stats.recordPatch();
+	}
+
+	/// Unsubscribes from `itemsCell` and disposes every mounted child slot.
+	public void dispose() {
+		self._disposed = true;
+		StateCell<Vector<string>>? cell = self._itemsCell;
+		if (cell != null && self._subscriptionId > 0) {
+			cell.unsubscribe(self._subscriptionId);
+			self._subscriptionId = 0;
+		}
+		for (int i = self._slots.length - 1; i >= 0; i--) {
+			self._slots.get(i).context.dispose();
+		}
+		self._slots = [];
+		self._stack = null;
+		self._itemsCell = null;
+		self._builder = null;
+		self._stats = null;
+		self._registry = null;
+	}
+}
+
+/// Declarative keyed list container backed by an `IStack` and `UIForEachReconciler`.
+class UIForEach implements IUINode {
+	private StateCell<Vector<string>> _itemsCell;
+	private IUIStringItemBuilder _builder;
+	private double _gap;
+	private bool _horizontal;
+	private UINodeStyle _style = UINodeStyle();
+
+	/// Creates a keyed reactive list rendering `items` via `builder`.
+	public UIForEach(StateCell<Vector<string>> items, IUIStringItemBuilder builder, double gap = 0.0, bool horizontal = false) {
+		self._itemsCell = items;
+		self._builder = builder;
+		self._gap = gap;
+		self._horizontal = horizontal;
+	}
+
+	/// Sets logical spacing between rendered items.
+	public UIForEach gap(double spacing) { self._gap = spacing; return self; }
+
+	/// Assigns a lookup ID retrievable from `MountedWindow.viewById`.
+	public UIForEach id(string value) { self._style.setId(value); return self; }
+
+	/// Mounts the host stack once and binds keyed reactive reconciliation.
+	public IView mount(UIMountContext context) {
+		IStack stack = self._horizontal ? GUI.createRow(self._gap) : GUI.createColumn(self._gap);
+		context.stats().recordNativeControl();
+		var reconciler = UIForEachReconciler(stack, self._itemsCell, self._builder, context.stats(), context.registry());
+		reconciler.mountInitial();
+		context.track(reconciler);
+		return self._style.apply(stack, context);
+	}
+}

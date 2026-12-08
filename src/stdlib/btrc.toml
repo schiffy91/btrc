@@ -40,6 +40,7 @@ System_Process = { path = "System/Process" }
 System_Terminal = { path = "System/Terminal" }
 Testing = { path = "Testing" }
 UI_Canvas = { path = "UI/Canvas" }
+UI_Declarative = { path = "UI/Declarative" }
 UI_Fonts = { path = "UI/Fonts" }
 UI_Native = { path = "UI/Native" }
 UI_Native_Tray = { path = "UI/Native/Tray" }

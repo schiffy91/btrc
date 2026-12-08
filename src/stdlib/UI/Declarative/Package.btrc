@@ -1,0 +1,9 @@
+//! Retained, fine-grained reactive declarative UI built over `Library.UI.Native`.
+//!
+//! `UI` constructs declarative view trees that mount once onto real OS controls
+//! (`IWindow`, `IStack`, `IPanel`, `ILabel`, `ISlider`, `IButton`, `ITextField`,
+//! `IProgressIndicator`, `ISelect`, `IScrollView`, `IImageView`). `@state` cells
+//! and `ReactiveScope` patch only the changed native widget in O(1) without
+//! virtual-DOM diffing or view rebuilds. `UITemplate` and `UITemplateCache` load
+//! and cache declarative JSON UI definitions from disk with automatic
+//! modification-time invalidation.

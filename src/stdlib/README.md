@@ -17,7 +17,7 @@ The library has twelve top-level domains.
 | `GPU` | one package | Device, programs, buffers, textures, surface rendering, readback |
 | `ML` | one package | Tensors, autograd tape, GPU kernels, optimizers, Safetensors and GGUF model I/O |
 | `Scripting` | one package | Sandboxed bytecode VM, compiler, lexer, capability permissions and host value interop |
-| `UI` | `Canvas`, `Fonts`, `Native`, `Native/Tray`, `Native/WebView` | Native windows and controls, a declarative element tree, font loading and rasterization, tray, embedded web view |
+| `UI` | `Canvas`, `Declarative`, `Fonts`, `Native`, `Native/Tray`, `Native/WebView` | Native windows and controls, retained reactive declarative UI, a canvas element tree, font loading and rasterization, tray, embedded web view |
 | `Media` | `Audio`, `Image`, `Realtime`, `Transport` | Audio devices and realtime callbacks, PNG and JPEG codecs, DDS decoding, realtime buffers and queues, clip transport |
 | `Hardware` | `Bluetooth`, `HID`, `USB` | USB descriptors, hosts and gadgets, the HID contract, Bluetooth addresses, pairing and L2CAP |
 | `Testing` | one package | `Expect` assertions, `TestDir`, `TestCase` and `TestSuite` |
@@ -72,7 +72,7 @@ Crypto_Primitives = { path = "../../Crypto/Primitives" }
 ```
 
 `Core` has no dependencies. The root `btrc.toml` is the
-`btrc_stdlib_runtime` package: it exports nothing and depends on all 38
+`btrc_stdlib_runtime` package: it exports nothing and depends on all 39
 packages by path, so one root `btrc.lock` covers the graph and no package
 carries its own lock.
 

@@ -1,0 +1,139 @@
+//! Static entry point constructing retained declarative UI trees and mounting or running windows.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Reactive.StateCell;
+import Library.Media.Image.Pixels;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIWindow;
+import Library.UI.Native;
+
+/// Declarative UI facade that mounts trees once onto `Library.UI.Native` OS controls.
+///
+/// @example Mount and run a reactive mixer window
+/// ```btrc no-run
+/// import Library.UI.Declarative;
+///
+/// @state double volume = 0.8;
+///
+/// UI.run(UI.window("Mixer", 360, 180).dark().body(
+/// 	UI.column([
+/// 		UI.label(() => f"Volume: {(int)(volume * 100)}%").font(20, bold=true),
+/// 		UI.slider(0.0, 1.0, value=volume),
+/// 		UI.button("Reset", onClick=() => { volume = 0.8; }),
+/// 	], gap=12, pad=20)
+/// ));
+/// ```
+class UI {
+	/// Creates a declarative window specification with title and logical content dimensions.
+	class UIWindowSpec window(string title, double width, double height) { return UIWindowSpec(title, width, height); }
+
+	/// Creates a vertical stack layout with optional children, spacing and uniform padding.
+	class UIStack column(Vector<IUINode>? children = null, double gap = 0.0, double pad = 0.0) { return UIStack(true, children, gap, pad); }
+
+	/// Creates a horizontal stack layout with optional children, spacing and uniform padding.
+	class UIStack row(Vector<IUINode>? children = null, double gap = 0.0, double pad = 0.0) { return UIStack(false, children, gap, pad); }
+
+	/// Creates a styled panel container with optional child, background fill, corner radius and padding.
+	class UIPanel panel(IUINode? child = null, RGBA? fill = null, double cornerRadius = 0.0, double pad = 0.0) { return UIPanel(child, fill, cornerRadius, pad); }
+
+	/// Creates a scrollable viewport wrapping an optional content node.
+	class UIScrollView scrollView(IUINode? content = null, double contentWidth = 0.0, double contentHeight = 0.0) { return UIScrollView(content, contentWidth, contentHeight); }
+
+	/// Creates an empty layout spacer of logical dimensions `(width, height)`.
+	class UISpacer spacer(double width = 0.0, double height = 0.0) { return UISpacer(width, height); }
+
+	/// Creates a label driven by a reactive `IStringProvider` lambda or static `text`.
+	class UILabel label(IStringProvider? textFn = null, string text = "") { return UILabel(textFn, text); }
+
+	/// Creates a label displaying static string `value`.
+	class UILabel text(string value) { return UILabel(null, value); }
+
+	/// Creates a push button displaying `title` and invoking `onClick` on activation.
+	class UIButton button(string title, IUIAction? onClick = null) { return UIButton(title, onClick); }
+
+	/// Creates a numeric slider over `[min, max]` with optional two-way `StateCell<double>` binding.
+	class UISlider slider(double min, double max, StateCell<double>? value = null, double step = 0.0, double initialValue = 0.0) { return UISlider(min, max, value, step, initialValue, initialValue != 0.0); }
+
+	/// Creates an editable text field with optional two-way `StateCell<string>` binding.
+	class UITextField textField(StateCell<string>? text = null, string placeholder = "", string initialText = "") { return UITextField(text, placeholder, initialText); }
+
+	/// Creates an indeterminate progress indicator with optional reactive running predicate.
+	class UIProgress progress(IBoolProvider? runningFn = null, bool running = true) { return UIProgress(runningFn, running); }
+
+	/// Creates a native option selector with optional two-way `StateCell<int>` selection binding.
+	class UISelectNode select(Vector<string> items, StateCell<int>? selected = null, int initialIndex = 0) { return UISelectNode(items, selected, initialIndex); }
+
+	/// Creates an image view from static or reactive pixels or an `IImageHandle`.
+	class UIImageView imageView(Image? image = null, IImageHandle? handle = null, IImageProvider? imageFn = null, IImageHandleProvider? handleFn = null) { return UIImageView(image, handle, imageFn, handleFn); }
+
+	/// Conditionally displays `node` by toggling `IView.setVisible` in O(1) without rebuilding controls.
+	class UIWhen when(IBoolProvider condition, IUINode node) { return UIWhen(condition, node); }
+
+	/// Renders a keyed reactive list of string items, recycling retained child views across updates.
+	class UIForEach forEach(StateCell<Vector<string>> items, IUIStringItemBuilder itemBuilder, double gap = 0.0, bool horizontal = false) { return UIForEach(items, itemBuilder, gap, horizontal); }
+
+	private class MountedWindow mountInternal(UIWindowSpec spec, bool showWindow, bool quitOnClose) {
+		bool startedGUI = false;
+		try {
+			GUI.initialize();
+			startedGUI = true;
+		} catch (string error) {
+			if (error != "GUI is already initialized") { throw error; }
+		}
+		var context = UIMountContext();
+		IWindow? window = null;
+		try {
+			window = GUI.createWindow(spec.title(), spec.width(), spec.height());
+			if (spec.appearance() == UI_WINDOW_APPEARANCE_DARK) {
+				window.setDarkAppearance(true);
+			} else if (spec.appearance() == UI_WINDOW_APPEARANCE_LIGHT) {
+				window.setDarkAppearance(false);
+			}
+			if (spec.hasMinSize()) {
+				window.setMinimumContentSize(spec.minWidth(), spec.minHeight());
+			}
+			IUIAction? closeAction = spec.closeHandler();
+			if (closeAction != null || quitOnClose) {
+				window.onCloseRequested(UIWindowCloseAdapter(closeAction, quitOnClose), context.scope());
+			}
+			IView? rootView = null;
+			IUINode? body = spec.rootNode();
+			if (body != null) {
+				rootView = body.mount(context);
+				window.attachRoot(rootView);
+				context.flushPendingArranges();
+			}
+			context.stats().recordMount();
+			if (showWindow) {
+				window.show();
+			}
+			return MountedWindow(window, rootView, context, startedGUI);
+		} catch (string error) {
+			context.dispose();
+			if (window != null && window.isOpen()) {
+				try { window.close(); } catch (string ignored) {}
+			}
+			if (startedGUI) {
+				try { GUI.close(); } catch (string ignored) {}
+			}
+			throw error;
+		}
+	}
+
+	/// Mounts a declarative window once onto native controls without entering `GUI.run()`.
+	///
+	/// Initializes `GUI` automatically when no application is active yet and
+	/// releases it on `MountedWindow.close()`.
+	class MountedWindow mount(UIWindowSpec spec, bool showWindow = true) { return UI.mountInternal(spec, showWindow, false); }
+
+	/// Initializes `GUI`, mounts `spec` once, shows the window, runs the native event loop and cleans up on exit.
+	class void run(UIWindowSpec spec) {
+		MountedWindow mounted = UI.mountInternal(spec, true, true);
+		try {
+			GUI.run();
+		} finally {
+			mounted.disposeBindings();
+		}
+	}
+}
