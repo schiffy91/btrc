@@ -103,7 +103,8 @@ class SPSCQueues {
 	/// @param cursor a slot index below `slotCount`
 	/// @param slotCount the number of slots in the ring
 	/// @returns the next slot index
-	class @realtime uint nextCursor(uint cursor, uint slotCount) {
+	@realtime
+	class uint nextCursor(uint cursor, uint slotCount) {
 		cursor++;
 		return cursor == slotCount ? 0u : cursor;
 	}
@@ -116,7 +117,8 @@ class SPSCQueues {
 	/// @param destination where the bytes go
 	/// @param source the bytes to copy
 	/// @param count how many bytes
-	class @realtime void copyBytes(unsigned char* destination, const unsigned char* source, size_t count) {
+	@realtime
+	class void copyBytes(unsigned char* destination, const unsigned char* source, size_t count) {
 		for (size_t index = 0; index < count; index++) {
 			destination[index] = source[index];
 		}
@@ -173,7 +175,8 @@ class SPSCQueues {
 	/// @param queue the owner token
 	/// @param value the `valueSize` bytes to copy
 	/// @returns false when the queue is full or either argument is null
-	class @realtime bool tryPushBorrowed(struct SPSCQueueStorage* queue, const void* value) {
+	@realtime
+	class bool tryPushBorrowed(struct SPSCQueueStorage* queue, const void* value) {
 		if (queue == null || value == null) { return false; }
 		uint write = queue->cursors[SPSC_QUEUE_WRITE_CURSOR].load(MemoryOrder.RELAXED);
 		uint nextWrite = SPSCQueues.nextCursor(write, queue->slotCount);
@@ -192,7 +195,8 @@ class SPSCQueues {
 	/// @param output where the `valueSize` bytes go; left unchanged when
 	/// nothing is popped
 	/// @returns false when the queue is empty or either argument is null
-	class @realtime bool tryPopBorrowed(struct SPSCQueueStorage* queue, void* output) {
+	@realtime
+	class bool tryPopBorrowed(struct SPSCQueueStorage* queue, void* output) {
 		if (queue == null || output == null) { return false; }
 		uint read = queue->cursors[SPSC_QUEUE_READ_CURSOR].load(MemoryOrder.RELAXED);
 		uint write = queue->cursors[SPSC_QUEUE_WRITE_CURSOR].load(MemoryOrder.ACQUIRE);

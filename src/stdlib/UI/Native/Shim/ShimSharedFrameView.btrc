@@ -6,6 +6,7 @@ import Library.UI.Native.Shim.ShimContext;
 import Library.UI.Native.Shim.ShimPainter;
 import Library.UI.Native.Shim.ShimControls;
 
+@RequireNodeOpen(self.node())
 class ShimSharedFrameView extends ShimNodeView implements ISharedFrameView {
 	private BtrcShimControl* _picture;
 
@@ -16,7 +17,6 @@ class ShimSharedFrameView extends ShimNodeView implements ISharedFrameView {
 	}
 
 	public SharedFrameEndpoint listen(int producerPid) {
-		self.node().requireOpen();
 		var address = btrcShimFrameListen(self._picture, producerPid);
 		if (address == null) { throw "Cannot listen for shared frames from that process"; }
 		self.node().invalidate();
@@ -24,26 +24,27 @@ class ShimSharedFrameView extends ShimNodeView implements ISharedFrameView {
 	}
 
 	public void disconnect() {
-		self.node().requireOpen();
 		btrcShimFrameDisconnect(self._picture);
 		self.node().invalidate();
 	}
 
 	public bool presentPending() {
-		self.node().requireOpen();
 		if (!btrcShimFramePresent(self._picture)) { return false; }
 		self.node().invalidate();
 		return true;
 	}
 
-	public int frameWidth() { self.node().requireOpen(); return btrcShimFrameWidth(self._picture); }
+	public int frameWidth() { return btrcShimFrameWidth(self._picture); }
 
-	public int frameHeight() { self.node().requireOpen(); return btrcShimFrameHeight(self._picture); }
+	public int frameHeight() { return btrcShimFrameHeight(self._picture); }
 
+	@skip(RequireNodeOpen)
 	public double fittingWidth() { return (double)self.frameWidth(); }
 
+	@skip(RequireNodeOpen)
 	public double fittingHeight() { return (double)self.frameHeight(); }
 
+	@skip(RequireNodeOpen)
 	public void paint(ShimPlacer painter, double x, double y) { painter.place(self._picture, x, y, self.node().width, self.node().height); }
 
 	private void releaseNative() {
@@ -54,8 +55,10 @@ class ShimSharedFrameView extends ShimNodeView implements ISharedFrameView {
 		}
 	}
 
+	@skip(RequireNodeOpen)
 	public CallbackCancellation close() { var state = self.node().close(); if (state == CALLBACK_CANCELLATION_COMPLETE) { self.releaseNative(); } return state; }
 
+	@skip(RequireNodeOpen)
 	public CallbackCancellation pollClose() { var state = self.node().pollClose(); if (state == CALLBACK_CANCELLATION_COMPLETE) { self.releaseNative(); } return state; }
 
 	public void __del__() { self.releaseNative(); }

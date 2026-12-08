@@ -35,6 +35,9 @@ class MacOSDirectoryPicker implements IDirectoryPicker {
 
 	private NSString nativeText(string text) { return AppKitText.nativeValue(text); }
 
+	@AllowUIBlocking
+	private long runModalPanel(NSOpenPanel panel) { return panel.runModal(); }
+
 	private string? openPanel(DirectoryPickerRequest request) {
 		var title = self.nativeText(request.title);
 		var prompt = self.nativeText(self._prompt);
@@ -53,9 +56,7 @@ class MacOSDirectoryPicker implements IDirectoryPicker {
 			if (directory == null) { throw "initial directory could not be represented"; }
 			panel.setDirectoryURL(directory);
 		}
-		long response = 0L;
-		UIWatchdog.enterBlocking();
-		try { response = panel.runModal(); } finally { UIWatchdog.leaveBlocking(); }
+		long response = self.runModalPanel(panel);
 		if (response == NSModalResponseCancel || response == NSModalResponseAbort) { return null; }
 		if (response != NSModalResponseOK) { throw "directory picker returned an unknown response"; }
 		var selected = panel.URL();

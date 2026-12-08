@@ -520,7 +520,8 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		return 0;
 	}
 
-	private @ui(blocking) void initializeGPU(GPUSurfaceRenderer surface) {
+	@ui(allowBlocking)
+	private void initializeGPU(GPUSurfaceRenderer surface) {
 		GPUDevice device = surface.device();
 		int totalItems = self._source.itemCount();
 		int cap = totalItems > 256 ? totalItems : 256;
@@ -1333,7 +1334,8 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	}
 
 	/// Releases the gallery's native registrations, tile pipeline and GPU resources.
-	public @ui(blocking) void close() {
+	@ui(allowBlocking)
+	public void close() {
 		var scope = self._scope;
 		if (self._closed) {
 			if (scope != null) { try { scope.pollCompletion(); } catch (string ignored) {} }

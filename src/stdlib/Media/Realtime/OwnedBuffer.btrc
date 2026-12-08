@@ -119,7 +119,8 @@ class OwnedBuffers {
 	/// @param expectedValueSize the element size the caller reads
 	/// @returns the storage, or null for a null token or a different element
 	/// size
-	class @realtime void* borrow(struct OwnedBufferStorage* storage, size_t expectedValueSize) {
+	@realtime
+	class void* borrow(struct OwnedBufferStorage* storage, size_t expectedValueSize) {
 		if (storage == null || expectedValueSize == (size_t)0 || storage->valueSize != expectedValueSize) {
 			return null;
 		}

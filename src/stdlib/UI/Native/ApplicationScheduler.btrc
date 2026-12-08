@@ -94,6 +94,12 @@ class ApplicationScheduler {
 		self._round++;
 	}
 
+	@Watchdog("IApplicationWork.run")
+	private void runWorkEntry(ScheduledApplicationWork entry, IApplicationWork? work) {
+		try { if (work != null) { work.run(); } }
+		finally { entry.finish(); self._active = null; }
+	}
+
 	public bool runOne(unsigned long long now) {
 		if (self._active != null) { throw "Application work dispatch cannot re-enter"; }
 		if (self._closed || self._suspended) { return false; }
@@ -104,12 +110,7 @@ class ApplicationScheduler {
 			if (!entry.isOpen()) { self._entries.remove(self._cursor); continue; }
 			if (entry.round >= self._round || entry.deadline > now) { self._cursor++; continue; }
 			self._entries.remove(self._cursor); self._active = entry;
-			var work = entry.enter();
-			long long watchdogStart = UIWatchdog.enter("IApplicationWork.run");
-			bool watchdogCompleted = false;
-			try { if (work != null) { work.run(); } watchdogCompleted = true; }
-			finally { entry.finish(); self._active = null; if (!watchdogCompleted) { UIWatchdog.abort(); } }
-			UIWatchdog.leave("IApplicationWork.run", watchdogStart);
+			self.runWorkEntry(entry, entry.enter());
 			return true;
 		}
 		if (examined >= available || self._entries.isEmpty()) { self._cursor = 0; }

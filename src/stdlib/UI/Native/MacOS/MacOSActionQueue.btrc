@@ -1,3 +1,4 @@
+import Library.Core.AOP.CallSite;
 import Library.Interop.Callback;
 import Library.Core.Collections.Vector;
 import Library.UI.Native.IButton;
@@ -124,6 +125,12 @@ class MacOSAction implements IMacOSAction, IAppKitButtonAction, IAppKitButtonAdm
 		return true;
 	}
 
+	@Watchdog("IButtonAction.invoke")
+	private void invokeHandler(CallbackContext<IButtonAction, MacOSAction> handler, IButtonAction receiver) {
+		try { receiver.invoke(); }
+		finally { handler.leave(); handler.pollCompletion(); }
+	}
+
 	public void deliver() {
 		self._mailbox.requireMainThread();
 		if (!self._open) { return; }
@@ -132,11 +139,7 @@ class MacOSAction implements IMacOSAction, IAppKitButtonAction, IAppKitButtonAdm
 		if (handler == null) { return; }
 		var receiver = handler.enter();
 		if (receiver == null) { return; }
-		long long watchdogStart = UIWatchdog.enter("IButtonAction.invoke");
-		bool watchdogCompleted = false;
-		try { receiver.invoke(); watchdogCompleted = true; }
-		finally { handler.leave(); handler.pollCompletion(); if (!watchdogCompleted) { UIWatchdog.abort(); } }
-		UIWatchdog.leave("IButtonAction.invoke", watchdogStart);
+		self.invokeHandler(handler, receiver);
 	}
 
 	public void discard() {
@@ -168,61 +171,58 @@ class MacOSAction implements IMacOSAction, IAppKitButtonAction, IAppKitButtonAdm
  * wakeup is provider-specific; overflow stays latched in the ring for the
  * consumer to report after native dispatch, since throwing from an AppKit
  * callback would terminate the process. */
+@RequireMainThread("Native actions require the main thread")
 class MacOSActionMailbox {
 	private ActionMailbox _ring;
 	private MacOSRunLoopSignal? _signal;
 	private MacOSNativeFailure _failure = MacOSNativeFailure();
 	private int _activeActivations = 0;
 
+	@RequireMainThread("Native actions require the main thread")
 	public MacOSActionMailbox(int capacity, MacOSRunLoopSignal? signal) {
-		self.requireMainThread();
 		self._ring = ActionMailbox(capacity);
 		self._signal = signal;
 	}
 
-	public void requireMainThread() { if (!NSThread.isMainThread()) { throw "Native actions require the main thread"; } }
+	public void requireMainThread() {}
 
-	public bool automaticDispatch() { self.requireMainThread(); return self._signal != null; }
+	public bool automaticDispatch() { return self._signal != null; }
 
-	public bool activationActive() { self.requireMainThread(); return self._activeActivations > 0; }
+	public bool activationActive() { return self._activeActivations > 0; }
 
-	public void beginActivation() { self.requireMainThread(); self._activeActivations++; }
+	public void beginActivation() { self._activeActivations++; }
 
 	public void endActivation(bool nativeFailed) {
-		self.requireMainThread();
 		if (self._activeActivations <= 0) { throw "Native button activation ended without admission"; }
 		self._activeActivations--;
 		if (!nativeFailed && self._activeActivations == 0) { self.wake(); }
 	}
 
-	public void stopDispatch() { self.requireMainThread(); self._signal = null; }
+	public void stopDispatch() { self._signal = null; }
 
-	public int pendingCount() { self.requireMainThread(); return self._ring.pendingCount(); }
+	public int pendingCount() { return self._ring.pendingCount(); }
 
 	public void wake() {
-		self.requireMainThread();
 		var signal = self._signal;
 		if (signal != null && self._activeActivations == 0 && self._ring.hasPending()) { signal.wake(); }
 	}
 
-	public void prune() { self.requireMainThread(); self._ring.prune(); }
+	public void prune() { self._ring.prune(); }
 
-	public void recordFailure(string error) { self.requireMainThread(); self._failure.record(error); try { self.wake(); } catch (string ignored) {} }
+	public void recordFailure(string error) { self._failure.record(error); try { self.wake(); } catch (string ignored) {} }
 
-	public bool failed() { self.requireMainThread(); return self._failure.failed(); }
+	public bool failed() { return self._failure.failed(); }
 
-	public ActionMailboxReservation? reserve(MacOSAction action, int generation) { self.requireMainThread(); return self._failure.failed() ? null : self._ring.reserve(action, generation); }
+	public ActionMailboxReservation? reserve(MacOSAction action, int generation) { return self._failure.failed() ? null : self._ring.reserve(action, generation); }
 
-	public void enqueueReserved(ActionMailboxReservation reservation) { self.requireMainThread(); self._ring.enqueueReserved(reservation); }
+	public void enqueueReserved(ActionMailboxReservation reservation) { self._ring.enqueueReserved(reservation); }
 
 	public void enqueue(MacOSAction action, int generation) {
-		self.requireMainThread();
 		// Only the wakeup coalesces. Every ordered click stays in the ring.
 		if (self._ring.enqueue(action, generation)) { self.wake(); }
 	}
 
 	public IMacOSAction? take() {
-		self.requireMainThread();
 		self._failure.check(); var action = self._ring.take();
 		if (action == null) { return null; }
 		return (IMacOSAction?)action;
@@ -276,22 +276,29 @@ class MacOSActionBinding {
 	public void __del__() { if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native action binding destroyed before callback drain"; } }
 }
 
+/// Compile-time guard aspect verifying a `MacOSActionQueue` is open on entry.
+@aspect
+class RequireActionQueueOpen {
+	private bool closed;
+
+	/// Captures the queue's closed state for the open check.
+	public RequireActionQueueOpen(bool closed) { self.closed = closed; }
+
+	/// Throws when the queue has already been closed.
+	public void enter(CallSite call) {
+		if (self.closed) { throw "Native action queue is closed"; }
+	}
+}
+
+@RequireMainThread("Native actions require the main thread")
+@RequireActionQueueOpen(self._closed)
 class MacOSActionQueue {
 	private MacOSActionMailbox _mailbox;
 	private Vector<MacOSActionBinding> _bindings = [];
 	private bool _closed = false;
 
-	public MacOSActionQueue(int capacity = 256, MacOSRunLoopSignal? signal = null) {
-		self.requireMainThread();
-		self._mailbox = MacOSActionMailbox(capacity, signal);
-	}
-
-	private void requireMainThread() { if (!NSThread.isMainThread()) { throw "Native actions require the main thread"; } }
-
-	private void requireOpen() {
-		self.requireMainThread();
-		if (self._closed) { throw "Native action queue is closed"; }
-	}
+	@RequireMainThread("Native actions require the main thread")
+	public MacOSActionQueue(int capacity = 256, MacOSRunLoopSignal? signal = null) { self._mailbox = MacOSActionMailbox(capacity, signal); }
 
 	private int indexOf(NSButton control) {
 		for (int index = 0; index < self._bindings.length; index++) { if (self._bindings.get(index).matches(control)) { return index; } }
@@ -299,11 +306,10 @@ class MacOSActionQueue {
 	}
 
 	public MacOSActionBinding createButton() {
-		self.requireOpen(); var binding = MacOSActionBinding(null, self._mailbox, null); self._bindings.push(binding); return binding;
+		var binding = MacOSActionBinding(null, self._mailbox, null); self._bindings.push(binding); return binding;
 	}
 
 	public MacOSAction bind(NSButton control, MacOSViewState? state = null) {
-		self.requireOpen();
 		if (self.indexOf(control) >= 0) { throw "Native control is already bound"; }
 		var binding = MacOSActionBinding(control, self._mailbox, state);
 		self._bindings.push(binding);
@@ -311,27 +317,24 @@ class MacOSActionQueue {
 	}
 
 	public ICallbackRegistration onAction(NSButton control, IButtonAction receiver, CallbackScope scope) {
-		self.requireOpen();
 		if (!self._mailbox.automaticDispatch()) { throw "Button actions require native application dispatch"; }
 		int index = self.indexOf(control);
 		if (index < 0) { throw "Native control is not bound"; }
 		return self._bindings.get(index).action().onAction(receiver, scope);
 	}
 
-	public int pendingCount() { self.requireOpen(); return self._mailbox.pendingCount(); }
+	public int pendingCount() { return self._mailbox.pendingCount(); }
 
-	public bool activationActive() { self.requireOpen(); return self._mailbox.activationActive(); }
+	public bool activationActive() { return self._mailbox.activationActive(); }
 
-	public void wake() { self.requireOpen(); self._mailbox.wake(); }
+	public void wake() { self._mailbox.wake(); }
 
 	public void dispatchOne() {
-		self.requireOpen();
 		var action = self._mailbox.take();
 		if (action != null) { action.deliver(); }
 	}
 
 	public CallbackCancellation unbind(NSButton control) {
-		self.requireOpen();
 		int index = self.indexOf(control);
 		if (index < 0) { return CALLBACK_CANCELLATION_COMPLETE; }
 		var binding = self._bindings.get(index); CallbackCancellation result = CALLBACK_CANCELLATION_PENDING;
@@ -341,17 +344,16 @@ class MacOSActionQueue {
 		if (raised) { throw failure; } return result;
 	}
 
-	public IMacOSAction? take() { self.requireOpen(); return self._mailbox.take(); }
+	public IMacOSAction? take() { return self._mailbox.take(); }
 
 	public void discard(NSButton control) {
-		self.requireOpen();
 		int index = self.indexOf(control);
 		if (index < 0) { throw "Native control is not bound"; }
 		self._bindings.get(index).action().discard();
 	}
 
+	@skip(RequireActionQueueOpen)
 	public void close() {
-		self.requireMainThread();
 		if (self._closed) { return; }
 		if (self._bindings.length != 0) { throw "Close native controls before their action queue"; }
 		self._mailbox.stopDispatch();

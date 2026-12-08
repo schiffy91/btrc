@@ -79,7 +79,8 @@ class HostWorkerPools implements IWorkerPoolFactory {
 	/// another thread is running (a lock that thread held at the fork would
 	/// stay held forever in each worker), or when a socket pair or a fork
 	/// fails
-	public @blocking(process_spawn) IWorkerPool? open(int workers, IWorkerRequestHandler handler) { return WorkerPoolProvider.open(workers, handler); }
+	@blocking(spawn)
+	public IWorkerPool? open(int workers, IWorkerRequestHandler handler) { return WorkerPoolProvider.open(workers, handler); }
 
 	/// How many workers suit this host when the caller has no preference.
 	///

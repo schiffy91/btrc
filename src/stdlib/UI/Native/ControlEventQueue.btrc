@@ -703,17 +703,19 @@ class ControlEventQueue {
 		}
 	}
 
+	@Watchdog("ControlEvent.deliver")
+	private void invokeRecord(ControlEventRecord record) {
+		self._dispatching = true;
+		ControlEventDisposition disposition = CONTROL_EVENT_FAILED;
+		try { disposition = record.invoke(); }
+		finally { self._dispatching = false; self.retireRecord(record, disposition); }
+	}
+
 	private bool dispatchRecordAt(int index) {
 		var record = self._records.get(index);
 		if (record.held()) { if (self._normal == self._capacity) { return false; } record.promote(); self._normal++; }
 		self._records.remove(index);
-		self._dispatching = true;
-		ControlEventDisposition disposition = CONTROL_EVENT_FAILED;
-		long long watchdogStart = UIWatchdog.enter("ControlEvent.deliver");
-		bool watchdogCompleted = false;
-		try { disposition = record.invoke(); watchdogCompleted = true; }
-		finally { self._dispatching = false; self.retireRecord(record, disposition); if (!watchdogCompleted) { UIWatchdog.abort(); } }
-		UIWatchdog.leave("ControlEvent.deliver", watchdogStart);
+		self.invokeRecord(record);
 		return true;
 	}
 

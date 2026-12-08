@@ -235,7 +235,8 @@ class Timer {
 	///
 	/// @param seconds how long to sleep; NaN, an infinity, 0 or less, and
 	/// 2147483647 or more return at once without sleeping
-	class @blocking(thread_wait) void sleep(double seconds) {
+	@blocking(threadWait)
+	class void sleep(double seconds) {
 		BlockingGuard.check("Timer.sleep");
 		if (!(seconds > 0.0 && seconds < 2147483647.0)) {
 			return;
@@ -256,7 +257,8 @@ class Timer {
 	/// A sleep interrupted by a signal resumes for the time that is left.
 	///
 	/// @param ms how long to sleep; 0 or less returns at once
-	class @blocking(thread_wait) void sleepMillis(int ms) {
+	@blocking(threadWait)
+	class void sleepMillis(int ms) {
 		BlockingGuard.check("Timer.sleepMillis");
 		if (ms <= 0) {
 			return;

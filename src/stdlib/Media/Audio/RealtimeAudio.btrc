@@ -216,7 +216,8 @@ class RealtimeAudioProgram {
 ///     if (physical[1] != 0.0f) { return 1; }
 class RealtimeAudioSamples {
 	/// Writes 0 to every sample of `samples`.
-	class @realtime void silence(Span<float> samples) {
+	@realtime
+	class void silence(Span<float> samples) {
 		size_t count = samples.length;
 		for (size_t index = 0u; index < count; index++) { samples.trySet(index, 0.0f); }
 	}
@@ -234,7 +235,8 @@ class RealtimeAudioSamples {
 	/// @param physicalChannels the device block's channel count
 	/// @param channels the device channels to copy, in the order to copy them
 	/// @param selected receives `frames * channels.length` samples
-	class @realtime void gather(Span<const float> physical, int physicalChannels, Span<const int> channels, Span<float> selected, int frames) {
+	@realtime
+	class void gather(Span<const float> physical, int physicalChannels, Span<const int> channels, Span<float> selected, int frames) {
 		size_t selectedChannels = channels.length;
 		if (physicalChannels <= 0 || frames <= 0) { return; }
 		size_t stride = (size_t)physicalChannels;
@@ -261,7 +263,8 @@ class RealtimeAudioSamples {
 	/// @param channels the device channel each dense channel goes to
 	/// @param physical the device's block, `frames * physicalChannels` samples
 	/// @param physicalChannels the device block's channel count
-	class @realtime void scatter(Span<const float> selected, Span<const int> channels, Span<float> physical, int physicalChannels, int frames) {
+	@realtime
+	class void scatter(Span<const float> selected, Span<const int> channels, Span<float> physical, int physicalChannels, int frames) {
 		size_t selectedChannels = channels.length;
 		if (physicalChannels <= 0 || frames <= 0) { return; }
 		size_t stride = (size_t)physicalChannels;

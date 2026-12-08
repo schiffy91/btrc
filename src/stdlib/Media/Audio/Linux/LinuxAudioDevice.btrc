@@ -538,7 +538,8 @@ class AlsaStream implements IAudioSessionBackend, INativeWorkerBody {
 	}
 
 	/* One block: select input channels, run the program, scatter output channels. */
-	class @realtime void process(AlsaRenderState* state, int frames, unsigned long long host, uint flags) {
+	@realtime
+	class void process(AlsaRenderState* state, int frames, unsigned long long host, uint flags) {
 		int inputCount = state->inputCount;
 		int outputCount = state->outputCount;
 		size_t selectedInputSamples = (size_t)frames * (size_t)inputCount;

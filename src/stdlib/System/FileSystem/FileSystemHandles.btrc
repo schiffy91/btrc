@@ -760,7 +760,7 @@ class ExactFileSnapshot {
 ///     FileSystem.removeRecursive(directory);
 ///     if (!ok) { return 1; }
 /// @see FileSystem.readBytes
-@must_close(close)
+@resource
 class RegularFileSnapshot {
 	private FileHandle? _file;
 	private string _path;
@@ -1435,7 +1435,7 @@ class PrivateDirectory {
 /// own name cannot be used for data.
 ///
 /// @see PrivateDirectory
-@must_close(close)
+@resource
 class ExclusiveFileLease {
 	private PrivateDirectory _owner;
 	private int _generation;

@@ -1,3 +1,4 @@
+import Library.Core.AOP.CallSite;
 import Library.Interop.Callback;
 import Library.Core.Collections.Vector;
 import Library.UI.Native.ApplicationNativeWake;
@@ -12,27 +13,43 @@ class MacOSSemanticWake implements IControlEventWake {
 	public bool requestTurn() { return self._signal.requestTurn(); }
 }
 
+/// Compile-time guard aspect that asserts the calling thread is the AppKit main thread on entry.
+@aspect
+class RequireMainThread {
+	private string message;
+
+	/// Configures the exception message thrown when called off the AppKit main thread.
+	public RequireMainThread(string message = "AppKit requires the main thread") { self.message = message; }
+
+	/// Throws `self.message` when not executing on the AppKit main thread.
+	public void enter(CallSite call) {
+		if (!NSThread.isMainThread()) { throw self.message; }
+	}
+}
+
 /* Shared first-error state has no back-reference to either execution owner. */
+@RequireMainThread("Native failure state requires the main thread")
 class MacOSNativeFailure implements IMacOSRunLoopFailure {
 	private bool _failed = false;
 	private string _error = "";
-	private void requireMainThread() { if (!NSThread.isMainThread()) { throw "Native failure state requires the main thread"; } }
 
+	@skip(RequireMainThread)
 	public void failWork(string error) { self.record(error); }
 
-	public bool record(string error) { self.requireMainThread(); if (self._failed) { return false; } self._failed = true; self._error = error; return true; }
+	public bool record(string error) { if (self._failed) { return false; } self._failed = true; self._error = error; return true; }
 
-	public bool failed() { self.requireMainThread(); return self._failed; }
+	public bool failed() { return self._failed; }
 
-	public string error() { self.requireMainThread(); return self._error; }
+	public string error() { return self._error; }
 
-	public void check() { self.requireMainThread(); if (self._failed) { throw self._error; } }
+	public void check() { if (self._failed) { throw self._error; } }
 }
 
 interface IMacOSNativeSettlement { void settleNative(); }
 
 /* One reserved native completion, owned by the context and the control's
  * scope. Repeated requests coalesce without allocating inside AppKit. */
+@RequireMainThread("Native settlement requires the main thread")
 class MacOSNativeSettlementRegistration implements ICallbackRegistration {
 	private IMacOSNativeSettlement? _receiver;
 	private IControlEventWake _wake;
@@ -42,32 +59,30 @@ class MacOSNativeSettlementRegistration implements ICallbackRegistration {
 	private bool _entered = false;
 	public MacOSNativeSettlementRegistration(IMacOSNativeSettlement receiver, IControlEventWake wake, MacOSViewContext context) { self._receiver = receiver; self._wake = wake; self._context = context; }
 
-	private void requireMainThread() { if (!NSThread.isMainThread()) { throw "Native settlement requires the main thread"; } }
-
 	public void request() {
-		self.requireMainThread(); self._context.checkNativeFailure(); if (!self._open) { throw "Native settlement is closed"; }
+		self._context.checkNativeFailure(); if (!self._open) { throw "Native settlement is closed"; }
 		if (self._pending) { return; }
 		self._pending = true;
 		try { if (!self._wake.requestTurn()) { throw "Native settlement wake failed"; } }
 		catch (string error) { self._pending = false; throw error; }
 	}
 
-	public bool pending() { self.requireMainThread(); return self._open && self._pending; }
+	public bool pending() { return self._open && self._pending; }
 
 	public bool dispatch() {
-		self.requireMainThread(); if (!self._open || !self._pending || self._entered) { return false; }
+		if (!self._open || !self._pending || self._entered) { return false; }
 		self._pending = false; self._entered = true;
 		try { var receiver = self._receiver; if (receiver != null) { receiver.settleNative(); } }
 		finally { self._entered = false; if (!self._open) { self._receiver = null; } }
 		return true;
 	}
 
-	public bool isOpen() { self.requireMainThread(); return self._open; }
+	public bool isOpen() { return self._open; }
 
-	public CallbackCancellation cancel() { self.requireMainThread(); self._open = false; self._pending = false; return self.pollCompletion(); }
+	public CallbackCancellation cancel() { self._open = false; self._pending = false; return self.pollCompletion(); }
 
 	public CallbackCancellation pollCompletion() {
-		self.requireMainThread(); if (self._open) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
+		if (self._open) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
 		if (self._entered) { return CALLBACK_CANCELLATION_PENDING; }
 		self._receiver = null; return CALLBACK_CANCELLATION_COMPLETE;
 	}
@@ -75,6 +90,7 @@ class MacOSNativeSettlementRegistration implements ICallbackRegistration {
 
 /* Application-owned terminal credits and one semantic stream per window.
  * Detached controls use the same pool, so attachment never changes credits. */
+@RequireMainThread("Native view state requires the main thread")
 class MacOSViewContext {
 	public ControlEventQueue detachedEvents;
 	public IControlEventWake wake;
@@ -97,15 +113,15 @@ class MacOSViewContext {
 	private bool _nativeTurn = true;
 	private MacOSNativeFailure _failure;
 	private bool _failureSealed = false;
+
+	@RequireMainThread("Native view state requires the main thread")
 	public MacOSViewContext(IControlEventWake wake, int capacity = 256, MacOSNativeFailure? failure = null, int captureCapacity = 0) {
-		self.requireMainThread(); if (captureCapacity < 0 || captureCapacity > 65536) { throw "Invalid native capture capacity"; } self._captureCapacity = captureCapacity; self._failure = failure == null ? MacOSNativeFailure() : failure; self._capacity = capacity; self._pool = ControlEventTerminalPool(65536);
+		if (captureCapacity < 0 || captureCapacity > 65536) { throw "Invalid native capture capacity"; } self._captureCapacity = captureCapacity; self._failure = failure == null ? MacOSNativeFailure() : failure; self._capacity = capacity; self._pool = ControlEventTerminalPool(65536);
 		self.wake = wake; self.detachedEvents = self.createQueue();
 	}
 
-	private void requireMainThread() { if (!NSThread.isMainThread()) { throw "Native view state requires the main thread"; } }
-
 	public ControlEventQueue createQueue() {
-		self.requireMainThread(); self.checkNativeFailure(); if (self._closed) { throw "Native view context is closed"; }
+		self.checkNativeFailure(); if (self._closed) { throw "Native view context is closed"; }
 		// Zero keeps legacy providers disabled. Adoption uses an explicit 16,384
 		// credit policy independent of native work capacity, not a measured limit.
 		ControlEventCaptureOwner? capture = self._captureCapacity == 0 ? null : ControlEventCaptureOwner(self._captureCapacity, self._pool);
@@ -113,14 +129,14 @@ class MacOSViewContext {
 	}
 
 	public void retireQueue(ControlEventQueue queue) {
-		self.requireMainThread(); if (queue == self.detachedEvents) { throw "Detached semantic stream belongs to the application"; }
+		if (queue == self.detachedEvents) { throw "Detached semantic stream belongs to the application"; }
 		for (int index = 0; index < self._queues.length; index++) {
 			if (self._queues.get(index) == queue) { queue.close(); self._queues.remove(index); if (index < self._cursor) { self._cursor--; } return; }
 		}
 	}
 
 	public MacOSNativeSettlementRegistration registerNativeSettlement(IMacOSNativeSettlement receiver, CallbackScope owner) {
-		self.requireMainThread(); self.checkNativeFailure(); if (self._closed || receiver == null || owner == null) { throw "Native settlement owner is closed or missing"; }
+		self.checkNativeFailure(); if (self._closed || receiver == null || owner == null) { throw "Native settlement owner is closed or missing"; }
 		for (int index = self._settlements.length - 1; index >= 0; index--) {
 			if (self._settlements.get(index).pollCompletion() == CALLBACK_CANCELLATION_COMPLETE) { self._settlements.remove(index); if (index < self._settlementCursor) { self._settlementCursor--; } }
 		}
@@ -132,21 +148,25 @@ class MacOSViewContext {
 
 	/* Shared failure recording seals semantic admission without notifying a host. */
 	public void recordFailure(string error) {
-		self.requireMainThread(); self._failure.record(error);
+		self._failure.record(error);
 		if (!self._failureSealed) { self._failureSealed = true; for queue in self._queues { queue.sealNativeSource(); } }
 	}
 
+	@skip(RequireMainThread)
 	public string nativeFailure() { return self._failure.error(); }
 
 	/* Native callbacks catch their exception before calling this method. Wake
 	 * failure cannot replace the first error or escape back through the ABI. */
+	@skip(RequireMainThread)
 	public void recordNativeFailure(string error) {
 		self.recordFailure(error);
 		if (!self._closed) { try { self.wake.requestTurn(); } catch (string ignored) {} }
 	}
 
+	@skip(RequireMainThread)
 	public bool nativeFailed() { return self._failure.failed(); }
 
+	@skip(RequireMainThread)
 	public void checkNativeFailure() { self._failure.check(); }
 
 	private bool dispatchSettlement() {
@@ -160,7 +180,7 @@ class MacOSViewContext {
 	}
 
 	public bool dispatchOne() {
-		self.requireMainThread(); if (self._dispatching) { throw "Semantic delivery cannot re-enter"; } if (self._closed || self._treeMutation) { return false; }
+		if (self._dispatching) { throw "Semantic delivery cannot re-enter"; } if (self._closed || self._treeMutation) { return false; }
 		self.checkNativeFailure();
 		self._dispatching = true;
 		bool delivered = false;
@@ -176,7 +196,6 @@ class MacOSViewContext {
 	}
 
 	public bool dispatchRegistration(ControlEventQueue queue, long long registration) {
-		self.requireMainThread();
 		if (self._dispatching) { throw "Semantic delivery cannot re-enter"; }
 		if (self._closed || self._treeMutation || self._turnActive || self._quitRequested || self._nativeQuitPending || self._activationDepth != 0) { return false; }
 		self.checkNativeFailure();
@@ -187,48 +206,49 @@ class MacOSViewContext {
 		return delivered;
 	}
 
-	public bool dispatching() { self.requireMainThread(); return self._dispatching; }
+	public bool dispatching() { return self._dispatching; }
 
-	public bool turnActive() { self.requireMainThread(); return self._turnActive; }
+	public bool turnActive() { return self._turnActive; }
 
-	public void setTurnActive(bool active) { self.requireMainThread(); self._turnActive = active; }
+	public void setTurnActive(bool active) { self._turnActive = active; }
 
-	public bool quitRequested() { self.requireMainThread(); return self._quitRequested; }
+	public bool quitRequested() { return self._quitRequested; }
 
-	public void setQuitRequested(bool requested) { self.requireMainThread(); self._quitRequested = requested; }
+	public void setQuitRequested(bool requested) { self._quitRequested = requested; }
 
-	public bool activationActive() { self.requireMainThread(); return self._activationDepth > 0; }
+	public bool activationActive() { return self._activationDepth > 0; }
 
-	public void beginActivation() { self.requireMainThread(); self._activationDepth++; }
+	public void beginActivation() { self._activationDepth++; }
 
-	public void endActivation() { self.requireMainThread(); if (self._activationDepth <= 0) { throw "Native activation depth underflow"; } self._activationDepth--; }
+	public void endActivation() { if (self._activationDepth <= 0) { throw "Native activation depth underflow"; } self._activationDepth--; }
 
-	public bool pending() { self.requireMainThread(); if (self._closed) { return false; } if (self._failure.failed()) { return true; } for registration in self._settlements { if (registration.pending()) { return true; } } for queue in self._queues { if (queue.pendingCount() > 0) { return true; } } return false; }
+	public bool pending() { if (self._closed) { return false; } if (self._failure.failed()) { return true; } for registration in self._settlements { if (registration.pending()) { return true; } } for queue in self._queues { if (queue.pendingCount() > 0) { return true; } } return false; }
 
-	public bool nativeQuitPending() { self.requireMainThread(); return self._nativeQuitPending; }
+	public bool nativeQuitPending() { return self._nativeQuitPending; }
 
-	public void setNativeQuitPending(bool pending) { self.requireMainThread(); self._nativeQuitPending = pending; }
+	public void setNativeQuitPending(bool pending) { self._nativeQuitPending = pending; }
 
-	public void requireUI() { self.requireMainThread(); }
+	public void requireUI() {}
 
-	public void requireMutationAllowed() { self.requireMainThread(); self.checkNativeFailure(); if (self._treeMutation) { throw "Native tree mutation is already active"; } }
+	public void requireMutationAllowed() { self.checkNativeFailure(); if (self._treeMutation) { throw "Native tree mutation is already active"; } }
 
+	@skip(RequireMainThread)
 	public void requireSemanticRegistration() { self.requireMutationAllowed(); if (self._routePreparations != 0) { throw "Native route preparation excludes new semantic registrations"; } }
 
-	public void beginRoutePreparation() { self.requireMainThread(); if (self._routePreparations == 2147483647) { throw "Native route preparation depth exhausted"; } self._routePreparations++; }
+	public void beginRoutePreparation() { if (self._routePreparations == 2147483647) { throw "Native route preparation depth exhausted"; } self._routePreparations++; }
 
-	public void endRoutePreparation() { self.requireMainThread(); if (self._routePreparations <= 0) { throw "Native route preparation depth underflow"; } self._routePreparations--; }
+	public void endRoutePreparation() { if (self._routePreparations <= 0) { throw "Native route preparation depth underflow"; } self._routePreparations--; }
 
-	public void enterCloseDecision() { self.requireMainThread(); self._closeDecisionDepth++; }
+	public void enterCloseDecision() { self._closeDecisionDepth++; }
 
-	public void leaveCloseDecision() { self.requireMainThread(); if (self._closeDecisionDepth <= 0) { throw "Close decision entry underflow"; } self._closeDecisionDepth--; }
+	public void leaveCloseDecision() { if (self._closeDecisionDepth <= 0) { throw "Close decision entry underflow"; } self._closeDecisionDepth--; }
 
-	public void requireModalAllowed() { self.requireMainThread(); if (self._closeDecisionDepth != 0) { throw "Modal alerts are forbidden inside close decision handlers"; } }
+	public void requireModalAllowed() { if (self._closeDecisionDepth != 0) { throw "Modal alerts are forbidden inside close decision handlers"; } }
 
-	public bool treeMutationActive() { self.requireMainThread(); return self._treeMutation; }
+	public bool treeMutationActive() { return self._treeMutation; }
 
 	public void beginTreeMutation() {
-		self.requireMainThread(); self.checkNativeFailure();
+		self.checkNativeFailure();
 		if (self._closed) { throw "Native view context is closed"; }
 		if (self._treeMutation) { throw "Native tree mutation is already active"; }
 		self._treeMutation = true;
@@ -237,12 +257,12 @@ class MacOSViewContext {
 	/* A container releases delivery only after it has a coherent result. A wake
 	 * serviced during mutation may have consumed the original queue signal. */
 	public void endTreeMutation() {
-		self.requireMainThread(); if (!self._treeMutation) { throw "Native tree mutation is not active"; }
+		if (!self._treeMutation) { throw "Native tree mutation is not active"; }
 		self._treeMutation = false;
 		if (!self.wake.requestTurn()) { throw "Native tree mutation cannot resume delivery"; }
 	}
 
-	public void close() { self.requireMainThread(); if (self._treeMutation || self._routePreparations != 0) { throw "Native tree mutation is already active"; } if (self._closed) { return; } self._closed = true; for registration in self._settlements { registration.cancel(); } self._settlements.clear(); for queue in self._queues { queue.close(); } self._queues.clear(); }
+	public void close() { if (self._treeMutation || self._routePreparations != 0) { throw "Native tree mutation is already active"; } if (self._closed) { return; } self._closed = true; for registration in self._settlements { registration.cancel(); } self._settlements.clear(); for queue in self._queues { queue.close(); } self._queues.clear(); }
 }
 
 interface IMacOSViewEligibility { void eligibilityLost(); }

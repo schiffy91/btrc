@@ -53,7 +53,9 @@ class WindowsNativeMath {
 	}
 
 	/// Computes Windows HID precision-touchpad physical axis dimension in 96-DPI pixels.
-	class @nothrow @noalloc double hidAxisDimension(int physicalMin, int physicalMax, int logicalMin, int logicalMax, unsigned int units, unsigned int unitsExp) {
+	@noThrow
+	@alloc(none)
+	class double hidAxisDimension(int physicalMin, int physicalMax, int logicalMin, int logicalMax, unsigned int units, unsigned int unitsExp) {
 		double size = (double)physicalMax - (double)physicalMin;
 		unsigned int unit = units & 0xffu;
 		if (size <= 0.0 || (unit != 0x11u && unit != 0x13u)) {

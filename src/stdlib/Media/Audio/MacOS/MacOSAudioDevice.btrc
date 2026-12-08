@@ -85,7 +85,8 @@ class CoreAudioRenderContext implements ICoreAudioRender {
 		self._sliceNanoseconds = sliceNanoseconds;
 	}
 
-	public @realtime OSStatus invoke(CoreAudioRenderInvocation invocation, AudioUnitRenderActionFlags* flags, const AudioTimeStamp* timestamp, UInt32 bus, UInt32 frames, AudioBufferList? output) { return CoreAudioUnit.render(invocation, self._state, flags, timestamp, frames, output); }
+	@realtime
+	public OSStatus invoke(CoreAudioRenderInvocation invocation, AudioUnitRenderActionFlags* flags, const AudioTimeStamp* timestamp, UInt32 bus, UInt32 frames, AudioBufferList? output) { return CoreAudioUnit.render(invocation, self._state, flags, timestamp, frames, output); }
 }
 
 @realtime OSStatus coreAudioSilence(AudioUnitRenderActionFlags* flags, const AudioTimeStamp* timestamp, UInt32 bus, UInt32 frames, AudioBufferList? output) {
@@ -248,7 +249,8 @@ class CoreAudioUnit {
 		return status;
 	}
 
-	class @realtime void silence(AudioBufferList* data, AudioUnitRenderActionFlags* flags) {
+	@realtime
+	class void silence(AudioBufferList* data, AudioUnitRenderActionFlags* flags) {
 		if (data != null) {
 			int count = (int)data->mNumberBuffers;
 			AudioBuffer* buffers = &data->mBuffers[0];
@@ -261,7 +263,8 @@ class CoreAudioUnit {
 		if (flags != null) { *flags |= kAudioUnitRenderAction_OutputIsSilence; }
 	}
 
-	class @realtime OSStatus render(CoreAudioRenderInvocation invocation, CoreAudioRenderState* state, AudioUnitRenderActionFlags* flags, const AudioTimeStamp* timestamp, UInt32 frames, AudioBufferList* output) {
+	@realtime
+	class OSStatus render(CoreAudioRenderInvocation invocation, CoreAudioRenderState* state, AudioUnitRenderActionFlags* flags, const AudioTimeStamp* timestamp, UInt32 frames, AudioBufferList* output) {
 		CoreAudioUnit.silence(output, flags);
 		if (state == null || output == null || state->admission->load(MemoryOrder.ACQUIRE) == 0u) { return 0; }
 		if (frames > 0u && frames <= (UInt32)state->maximumFrames && state->blockFrames > 0 && state->sampleRate > 0 && output->mNumberBuffers == 1u && output->mBuffers[0].mData != null && output->mBuffers[0].mNumberChannels == (UInt32)state->physicalOutputCount && (size_t)output->mBuffers[0].mDataByteSize >= (size_t)frames * (size_t)state->physicalOutputCount * sizeof(float)) {
@@ -270,7 +273,8 @@ class CoreAudioUnit {
 		return 0;
 	}
 
-	class @realtime void process(CoreAudioRenderInvocation invocation, CoreAudioRenderState* state, AudioUnitRenderActionFlags* flags, const AudioTimeStamp* timestamp, int frames, AudioBufferList* output) {
+	@realtime
+	class void process(CoreAudioRenderInvocation invocation, CoreAudioRenderState* state, AudioUnitRenderActionFlags* flags, const AudioTimeStamp* timestamp, int frames, AudioBufferList* output) {
 		bool first = state->first->exchange(0u, MemoryOrder.ACQ_REL) != 0u;
 		bool validFrame = timestamp != null && (timestamp->mFlags & kAudioTimeStampSampleTimeValid) != 0u && timestamp->mSampleTime >= 0.0 && timestamp->mSampleTime < 9007199254740992.0;
 		unsigned long long frame = validFrame ? (unsigned long long)timestamp->mSampleTime : 0ULL;

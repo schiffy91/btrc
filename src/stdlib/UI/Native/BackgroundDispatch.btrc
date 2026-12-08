@@ -113,7 +113,8 @@ class BackgroundDispatchJob extends BackgroundJobWork {
 	public void runOnWorker() { self._action.runOnWorker(); }
 
 	/// Delivers the result or error on the UI executor.
-	public @ui void deliverOnUI() { self._action.deliverOnUI(); }
+	@ui
+	public void deliverOnUI() { self._action.deliverOnUI(); }
 }
 
 /// Internal worker action connecting `IBackgroundWork` to `IBackgroundCompletion`.
@@ -143,7 +144,8 @@ class GUIBackgroundWorkAction implements IBackgroundDispatchAction {
 	}
 
 	/// Invokes `completion.onComplete` or `completion.onError` on the UI executor.
-	public @ui void deliverOnUI() {
+	@ui
+	public void deliverOnUI() {
 		if (self._handle.isCancelled()) { return; }
 		self._handle.markCompleted();
 		if (self._failed) {
@@ -187,7 +189,8 @@ class GUIBackgroundValueAction<T> implements IBackgroundDispatchAction {
 	}
 
 	/// Delivers the computed value or error on the UI executor.
-	public @ui void deliverOnUI() {
+	@ui
+	public void deliverOnUI() {
 		if (self._handle.isCancelled()) { return; }
 		self._handle.markCompleted();
 		if (self._failed) {

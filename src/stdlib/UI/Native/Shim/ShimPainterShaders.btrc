@@ -39,7 +39,7 @@ struct ShimPainterVaryings {
 	@flat int mode;
 };
 
-@gpu(vertex) ShimPainterVaryings shimPainterVertex(@vertex_input ShimPainterVertex point, Float2 viewport) {
+@gpu(vertex) ShimPainterVaryings shimPainterVertex(@vertexInput ShimPainterVertex point, Float2 viewport) {
 	ShimPainterVaryings varyings;
 	varyings.position = Float4(point.position.x / viewport.x * 2.0f - 1.0f, 1.0f - point.position.y / viewport.y * 2.0f, 0.0f, 1.0f);
 	varyings.uv = point.uv;

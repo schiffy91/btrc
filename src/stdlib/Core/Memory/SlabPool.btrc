@@ -53,7 +53,9 @@ class SlabPool<T> {
 	/// @param slotsPerSlab number of inline slots per page (must be positive)
 	/// @param maxSlabs maximum number of slab pages, or 0 for unbounded
 	/// @throws "SlabPool slotsPerSlab must be positive" or "SlabPool maxSlabs must be non-negative"
-	public @requires(slotsPerSlab > 0 && maxSlabs >= 0) @ensures(self._liveCount == 0 && self._capacity == 0) SlabPool(int slotsPerSlab = 256, int maxSlabs = 0) {
+	@requires(slotsPerSlab > 0 && maxSlabs >= 0)
+	@ensures(self._liveCount == 0 && self._capacity == 0)
+	public SlabPool(int slotsPerSlab = 256, int maxSlabs = 0) {
 		if (slotsPerSlab <= 0) { throw "SlabPool slotsPerSlab must be positive"; }
 		if (maxSlabs < 0) { throw "SlabPool maxSlabs must be non-negative"; }
 		if ((size_t)slotsPerSlab > (size_t)(-1) / sizeof(T)) { throw "SlabPool slab size overflow"; }
@@ -96,7 +98,9 @@ class SlabPool<T> {
 	}
 
 	/// Allocates one slot initialized to `initial` and returns its generational handle.
-	public @requires(self._liveCount >= 0) @ensures(result.index >= 0 && result.generation > 0u && self._liveCount > 0) SlabHandle acquire(T initial) {
+	@requires(self._liveCount >= 0)
+	@ensures(result.index >= 0 && result.generation > 0u && self._liveCount > 0)
+	public SlabHandle acquire(T initial) {
 		if (self._freeCount == 0) {
 			self.growSlab();
 		}
@@ -185,7 +189,8 @@ class SlabPool<T> {
 	}
 
 	/// Invalidates every live slot and returns all slots to the free stack while keeping slabs allocated.
-	public @ensures(self._liveCount == 0 && self._freeCount == self._capacity) void clear() {
+	@ensures(self._liveCount == 0 && self._freeCount == self._capacity)
+	public void clear() {
 		self._freeCount = 0;
 		self._liveCount = 0;
 		for (int s = self._slabCount - 1; s >= 0; s--) {
@@ -202,7 +207,8 @@ class SlabPool<T> {
 	}
 
 	/// Frees all slab pages and internal tables. Idempotent.
-	public @ensures(self._slabCount == 0 && self._liveCount == 0 && self._capacity == 0) void free() {
+	@ensures(self._slabCount == 0 && self._liveCount == 0 && self._capacity == 0)
+	public void free() {
 		for (int s = 0; s < self._slabCount; s++) {
 			free(self._slabs[s].slots);
 			free(self._slabs[s].generations);

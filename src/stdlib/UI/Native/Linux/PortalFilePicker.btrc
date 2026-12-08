@@ -177,6 +177,9 @@ class PortalAsyncFileTask implements ICallbackRegistration, INativeWorkerBody, I
 		self._publisher = null;
 	}
 
+	@Watchdog("IFilePickerHandler.filePickerCompleted")
+	private void notifyHandler(IFilePickerHandler handler, Vector<string>? result) { handler.filePickerCompleted(result); }
+
 	public void deliver(ApplicationPublication publication) {
 		if (!self._finished.load(MemoryOrder.ACQUIRE)) { return; }
 		self.finishWorker();
@@ -187,13 +190,7 @@ class PortalAsyncFileTask implements ICallbackRegistration, INativeWorkerBody, I
 		self._handler = null;
 		if (cancelled) { return; }
 		if (self._failed) { throw self._error; }
-		if (handler != null) {
-			long long watchdogStart = UIWatchdog.enter("IFilePickerHandler.filePickerCompleted");
-			bool watchdogCompleted = false;
-			try { handler.filePickerCompleted(self._result); watchdogCompleted = true; }
-			finally { if (!watchdogCompleted) { UIWatchdog.abort(); } }
-			UIWatchdog.leave("IFilePickerHandler.filePickerCompleted", watchdogStart);
-		}
+		if (handler != null) { self.notifyHandler(handler, self._result); }
 	}
 
 	public bool isOpen() { return !self._delivered && !self.isCancelled(); }

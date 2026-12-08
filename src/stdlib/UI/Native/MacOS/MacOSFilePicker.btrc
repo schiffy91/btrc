@@ -86,14 +86,11 @@ class MacOSAsyncFilePicker implements ICallbackRegistration, IApplicationWork {
 		var handler = self._handler;
 		self._handler = null;
 		if (!failure.isEmpty()) { throw failure; }
-		if (handler != null) {
-			long long watchdogStart = UIWatchdog.enter("IFilePickerHandler.filePickerCompleted");
-			bool watchdogCompleted = false;
-			try { handler.filePickerCompleted(paths); watchdogCompleted = true; }
-			finally { if (!watchdogCompleted) { UIWatchdog.abort(); } }
-			UIWatchdog.leave("IFilePickerHandler.filePickerCompleted", watchdogStart);
-		}
+		if (handler != null) { self.notifyHandler(handler, paths); }
 	}
+
+	@Watchdog("IFilePickerHandler.filePickerCompleted")
+	private void notifyHandler(IFilePickerHandler handler, Vector<string>? paths) { handler.filePickerCompleted(paths); }
 
 	public bool isOpen() { return self._open; }
 
@@ -127,6 +124,9 @@ class MacOSFilePicker implements IFilePicker {
 		self._appScope = appScope;
 	}
 
+	@AllowUIBlocking
+	private BtrcMacFilePickerResult* runModalPicker(FilePickerRequest request, string prompt, string filters) { return btrcMacFilePickerRun((int)request.mode, request.title, prompt, request.initialDirectory == null ? "" : request.initialDirectory, request.defaultName == null ? "" : request.defaultName, filters, request.canCreateDirectories, self._maximumPathBytes); }
+
 	public Vector<string>? chooseFile(FilePickerRequest request) {
 		if (request == null || !request.isValid() || self._prompt == null || self._prompt.isEmpty() || self._maximumPathBytes <= 0) {
 			throw "invalid file picker request or configuration";
@@ -136,10 +136,7 @@ class MacOSFilePicker implements IFilePicker {
 		}
 		string prompt = request.isSave() && self._prompt == "Choose" ? "Save" : self._prompt;
 		string filters = request.encodedFilters();
-		BtrcMacFilePickerResult* result = null;
-		UIWatchdog.enterBlocking();
-		try { result = btrcMacFilePickerRun((int)request.mode, request.title, prompt, request.initialDirectory == null ? "" : request.initialDirectory, request.defaultName == null ? "" : request.defaultName, filters, request.canCreateDirectories, self._maximumPathBytes); }
-		finally { UIWatchdog.leaveBlocking(); }
+		BtrcMacFilePickerResult* result = self.runModalPicker(request, prompt, filters);
 		if (result == null) {
 			throw "file picker could not allocate result";
 		}

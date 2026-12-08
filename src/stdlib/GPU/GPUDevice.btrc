@@ -222,7 +222,8 @@ class GPUDevice {
 	}
 
 	/// Blocks until every submitted batch has completed.
-	public @blocking(gpu_wait) void waitIdle(long timeoutMilliseconds = 30000) {
+	@blocking(gpuWait)
+	public void waitIdle(long timeoutMilliseconds = 30000) {
 		BlockingGuard.check("GPUDevice.waitIdle");
 		GPUDriver.awaitIdle(self.driverDevice(), timeoutMilliseconds);
 	}

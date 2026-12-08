@@ -24,6 +24,7 @@
 //! }
 //! ```
 
+import Library.Core.AOP.CallSite;
 import Library.Core.Math;
 import Library.Core.Time.Timer;
 import Library.System.Platform;
@@ -70,7 +71,9 @@ class UIWatchdog {
 	///
 	/// @param millis positive stall threshold in milliseconds, or 0 to disable
 	/// @param failOnStall when true, exceeding the budget throws a stall error
-	class @nothrow @noalloc void setBudgetMillis(double millis, bool failOnStall = false) {
+	@noThrow
+	@alloc(none)
+	class void setBudgetMillis(double millis, bool failOnStall = false) {
 		UIWatchdog._initialized = true;
 		if (!Math.isFinite(millis) || millis <= 0.0) {
 			UIWatchdog._budgetNanos = 0LL;
@@ -117,14 +120,18 @@ class UIWatchdog {
 	}
 
 	/// Marks the end of an intentional blocking scope opened by `enterBlocking`.
-	class @nothrow @noalloc void leaveBlocking() {
+	@noThrow
+	@alloc(none)
+	class void leaveBlocking() {
 		if (UIWatchdog._allowBlockingDepth > 0) {
 			UIWatchdog._allowBlockingDepth = UIWatchdog._allowBlockingDepth - 1;
 		}
 	}
 
 	/// Returns the current nesting depth of intentional blocking scopes.
-	class @nothrow @noalloc int allowBlockingDepth() { return UIWatchdog._allowBlockingDepth; }
+	@noThrow
+	@alloc(none)
+	class int allowBlockingDepth() { return UIWatchdog._allowBlockingDepth; }
 
 	/// Dynamic blocking guard callback registered with `BlockingGuard`.
 	///
@@ -168,7 +175,9 @@ class UIWatchdog {
 	}
 
 	/// Decrements UI dispatch depth after a callback exits via an exception without masking it.
-	class @nothrow @noalloc void abort() {
+	@noThrow
+	@alloc(none)
+	class void abort() {
 		if (UIWatchdog._dispatchDepth > 0) {
 			UIWatchdog._dispatchDepth = UIWatchdog._dispatchDepth - 1;
 		}
@@ -209,25 +218,72 @@ class UIWatchdog {
 	}
 
 	/// Returns the current nested UI callback dispatch depth.
-	class @nothrow @noalloc int dispatchDepth() { return UIWatchdog._dispatchDepth; }
+	@noThrow
+	@alloc(none)
+	class int dispatchDepth() { return UIWatchdog._dispatchDepth; }
 
 	/// Returns the number of callbacks that exceeded the configured budget since the last reset.
-	class @nothrow @noalloc int stallCount() { return UIWatchdog._stallCount; }
+	@noThrow
+	@alloc(none)
+	class int stallCount() { return UIWatchdog._stallCount; }
 
 	/// Returns the number of forbidden blocking calls caught since the last reset.
-	class @nothrow @noalloc int blockingViolationCount() { return UIWatchdog._blockingViolationCount; }
+	@noThrow
+	@alloc(none)
+	class int blockingViolationCount() { return UIWatchdog._blockingViolationCount; }
 
 	/// Returns the longest observed callback duration in milliseconds since the last reset.
-	class @nothrow @noalloc double maxStallMillis() { return (double)UIWatchdog._maxElapsedNanos / 1000000.0; }
+	@noThrow
+	@alloc(none)
+	class double maxStallMillis() { return (double)UIWatchdog._maxElapsedNanos / 1000000.0; }
 
 	/// Returns the label of the most recent callback that exceeded the budget, or empty string.
-	class @nothrow @noalloc string lastStallLabel() { return UIWatchdog._lastStallLabel; }
+	@noThrow
+	@alloc(none)
+	class string lastStallLabel() { return UIWatchdog._lastStallLabel; }
 
 	/// Clears recorded stall counts, blocking violation counts, maximum duration, and last stall label.
-	class @nothrow @noalloc void resetMetrics() {
+	@noThrow
+	@alloc(none)
+	class void resetMetrics() {
 		UIWatchdog._stallCount = 0;
 		UIWatchdog._blockingViolationCount = 0;
 		UIWatchdog._maxElapsedNanos = 0LL;
 		UIWatchdog._lastStallLabel = "";
 	}
+}
+
+/// Compile-time watchdog aspect that brackets a UI callback with `UIWatchdog.enter`, `UIWatchdog.abort` on throw, and `UIWatchdog.leave` on normal return.
+@aspect
+class Watchdog {
+	private string label;
+	private long long startNanos = 0LL;
+	private bool completed = false;
+
+	/// Configures an explicit watchdog label; an empty string defaults to `call.qualifiedName`.
+	public Watchdog(string label = "") { self.label = label; }
+
+	/// Runs the target callable inside a timed `UIWatchdog` scope without masking thrown exceptions.
+	public void around(CallSite call) {
+		string activeLabel = self.label.isEmpty() ? call.qualifiedName : self.label;
+		self.startNanos = UIWatchdog.enter(activeLabel);
+		self.completed = false;
+		try {
+			call.proceed();
+			self.completed = true;
+		} finally {
+			if (!self.completed) { UIWatchdog.abort(); }
+		}
+		UIWatchdog.leave(activeLabel, self.startNanos);
+	}
+}
+
+/// Compile-time aspect that brackets an intentional blocking UI operation (such as a modal dialog) with `UIWatchdog.enterBlocking` and `UIWatchdog.leaveBlocking`.
+@aspect
+class AllowUIBlocking {
+	/// Enters an intentional blocking scope before the target callable runs.
+	public void enter(CallSite call) { UIWatchdog.enterBlocking(); }
+
+	/// Leaves the intentional blocking scope when the target callable exits or throws.
+	public void exit(CallSite call) { UIWatchdog.leaveBlocking(); }
 }

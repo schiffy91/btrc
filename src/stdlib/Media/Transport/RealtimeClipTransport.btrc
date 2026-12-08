@@ -1524,7 +1524,8 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 	/// @returns true when the transport rendered the block; false when it wrote
 	/// silence instead, because the block does not match the format or limits or
 	/// its spans, another render was inside, or `suspend` has closed admission
-	class @realtime bool render(struct RealtimeClipTransportRenderer renderer, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) { return RealtimeClipTransport.renderWithClock(renderer, block, inputs, outputs, null); }
+	@realtime
+	class bool render(struct RealtimeClipTransportRenderer renderer, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs) { return RealtimeClipTransport.renderWithClock(renderer, block, inputs, outputs, null); }
 
 	/* render(), also filling `clock` (when not null) with the playhead the
 	 * block was rendered at. When it returns false the transport was not
@@ -1539,7 +1540,8 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 	/// it reports no clip (token 0) with the block's device frame and epoch
 	/// @returns true when the transport rendered the block, false when it wrote
 	/// silence instead
-	class @realtime bool renderWithClock(struct RealtimeClipTransportRenderer renderer, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs, struct RealtimeClipTransportBlockClock* clock) {
+	@realtime
+	class bool renderWithClock(struct RealtimeClipTransportRenderer renderer, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs, struct RealtimeClipTransportBlockClock* clock) {
 		struct BtrcRealtimeClipTransportContext* context = (struct BtrcRealtimeClipTransportContext*)renderer.context;
 		if (btrcRealtimeClipTransportRenderRaw(context, block, inputs, outputs, clock) == 0) { return true; }
 		RealtimeAudioSamples.silence(outputs);
