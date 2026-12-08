@@ -31,13 +31,27 @@ def test_native_tray_lifecycle(native_project, native_compile, tmp_path, sanitiz
 
     def run(command, **kwargs):
         if sanitized and "-o" in command:
-            command = [*command, "-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
+            command = [
+                *command,
+                "-fsanitize=address,undefined",
+                "-fno-omit-frame-pointer",
+            ]
         return subprocess.run(command, env=apple_environment(), **kwargs)
 
     NativePlanBuilder(runner=run).build(
-        plan_path=plan, generated_c=generated, output=executable, cc="/usr/bin/clang", cxx="/usr/bin/clang++"
+        plan_path=plan,
+        generated_c=generated,
+        output=executable,
+        cc="/usr/bin/clang",
+        cxx="/usr/bin/clang++",
     )
-    result = subprocess.run([str(executable)], env=apple_environment(), capture_output=True, text=True, timeout=30)
+    result = subprocess.run(
+        [str(executable)],
+        env=apple_environment(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
     assert result.returncode == 0, result.stderr
     assert result.stdout == "PASS: test_tray_native\n"
 
@@ -59,7 +73,11 @@ def test_native_tray_lifecycle_linux(compiler, tmp_path, sanitized, request):
 
     def run(command, **kwargs):
         if sanitized and "-o" in command:
-            command = [*command, "-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
+            command = [
+                *command,
+                "-fsanitize=address,undefined",
+                "-fno-omit-frame-pointer",
+            ]
         return subprocess.run(command, **kwargs)
 
     NativePlanBuilder(runner=run).build(plan_path=plan, generated_c=generated, output=executable, cc="cc", cxx="c++")
@@ -69,8 +87,9 @@ def test_native_tray_lifecycle_linux(compiler, tmp_path, sanitized, request):
     assert result.stdout == "PASS: test_tray_native\n"
 
 
-@pytest.mark.parametrize("target", ["ios-aarch64", "android-aarch64"])
+@pytest.mark.parametrize("target", ["ios-aarch64", "android-aarch64", "web-wasm32"])
 def test_native_tray_unsupported_target(target, tmp_path):
+    output = tmp_path / "Tray.c"
     result = subprocess.run(
         [
             sys.executable,
@@ -81,7 +100,7 @@ def test_native_tray_unsupported_target(target, tmp_path):
             target,
             str(ROOT / "tests/native/tray/TrayNative.btrc"),
             "-o",
-            str(tmp_path / "Tray.c"),
+            str(output),
         ],
         cwd=ROOT,
         env={**os.environ, "BTRC_HOME": str(ROOT / "src")},
@@ -89,8 +108,10 @@ def test_native_tray_unsupported_target(target, tmp_path):
         text=True,
         timeout=30,
     )
-    assert result.returncode != 0
-    assert "provider" in result.stderr.lower()
+    assert result.returncode == 0, result.stderr
+    generated = output.read_text()
+    assert "System tray is unavailable on this platform" in generated
+    assert "return false;" in generated
 
 
 def test_linux_tray_nested_menu_protocol(tmp_path):
@@ -154,7 +175,8 @@ int main() {
                 None,
             ).unpack()[0]
             service = next(
-                (name for name in names if name.startswith(f"org.kde.StatusNotifierItem-{process.pid}-")), None
+                (name for name in names if name.startswith(f"org.kde.StatusNotifierItem-{process.pid}-")),
+                None,
             )
             if service:
                 break
@@ -176,7 +198,10 @@ int main() {
             ).unpack()[1]
 
         root = layout(0, -1)
-        assert [child[1]["label"] for child in root[2]] == ["Open", "Settings\u2003\u2003"]
+        assert [child[1]["label"] for child in root[2]] == [
+            "Open",
+            "Settings\u2003\u2003",
+        ]
         settings = root[2][1]
         assert settings[1]["children-display"] == "submenu"
         mode, reset = settings[2]
@@ -254,7 +279,15 @@ int main() {{
     try:
 
         def send(destination, path, member, *arguments):
-            command = [dbus_send, "--session", "--print-reply", f"--dest={destination}", path, member, *arguments]
+            command = [
+                dbus_send,
+                "--session",
+                "--print-reply",
+                f"--dest={destination}",
+                path,
+                member,
+                *arguments,
+            ]
             return subprocess.run(command, capture_output=True, text=True, timeout=30)
 
         prefix = f"org.kde.StatusNotifierItem-{process.pid}-"
@@ -262,8 +295,15 @@ int main() {{
         deadline = time.monotonic() + 10
         while service is None and time.monotonic() < deadline:
             assert process.poll() is None, process.communicate()
-            listed = send("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.ListNames").stdout
-            service = next((word.strip('"') for word in listed.split() if word.strip('"').startswith(prefix)), None)
+            listed = send(
+                "org.freedesktop.DBus",
+                "/org/freedesktop/DBus",
+                "org.freedesktop.DBus.ListNames",
+            ).stdout
+            service = next(
+                (word.strip('"') for word in listed.split() if word.strip('"').startswith(prefix)),
+                None,
+            )
             time.sleep(0.01)
         assert service is not None
 
@@ -299,7 +339,14 @@ int main() {{
         assert "variant uint32 3" in flat(version)
 
         layout = flat(
-            send(service, "/MenuBar", "com.canonical.dbusmenu.GetLayout", "int32:0", "int32:-1", "array:string:label")
+            send(
+                service,
+                "/MenuBar",
+                "com.canonical.dbusmenu.GetLayout",
+                "int32:0",
+                "int32:-1",
+                "array:string:label",
+            )
         )
         assert layout.count("variant struct { int32") == 2, layout  # the two items, each a (ia{sv}av) in a variant
         for expected in (
@@ -313,11 +360,20 @@ int main() {{
             assert expected in layout, (expected, layout)
 
         refused = send(
-            service, "/StatusNotifierItem", "org.freedesktop.DBus.Properties.Get", "string:any", "string:Missing"
+            service,
+            "/StatusNotifierItem",
+            "org.freedesktop.DBus.Properties.Get",
+            "string:any",
+            "string:Missing",
         )
         assert refused.returncode != 0 and "org.freedesktop.DBus.Error.UnknownProperty" in refused.stderr
         unknown = send(
-            service, "/MenuBar", "com.canonical.dbusmenu.GetLayout", "int32:99", "int32:-1", "array:string:x"
+            service,
+            "/MenuBar",
+            "com.canonical.dbusmenu.GetLayout",
+            "int32:99",
+            "int32:-1",
+            "array:string:x",
         )
         assert unknown.returncode != 0 and "com.canonical.dbusmenu.Error.InvalidMenuItem" in unknown.stderr
 
@@ -542,7 +598,15 @@ int main() {{
 
         def call(path, interface, member, arguments, service=None):
             return bus.call_sync(
-                service or tray, path, interface, member, arguments, None, Gio.DBusCallFlags.NONE, 5000, None
+                service or tray,
+                path,
+                interface,
+                member,
+                arguments,
+                None,
+                Gio.DBusCallFlags.NONE,
+                5000,
+                None,
             ).unpack()
 
         def eventually(condition):
@@ -556,20 +620,39 @@ int main() {{
             return False
 
         def registered():
-            names = call("/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames", None, "org.freedesktop.DBus")[0]
-            return next((name for name in names if name.startswith(f"org.kde.StatusNotifierItem-{process.pid}-")), None)
+            names = call(
+                "/org/freedesktop/DBus",
+                "org.freedesktop.DBus",
+                "ListNames",
+                None,
+                "org.freedesktop.DBus",
+            )[0]
+            return next(
+                (name for name in names if name.startswith(f"org.kde.StatusNotifierItem-{process.pid}-")),
+                None,
+            )
 
         assert eventually(lambda: registered() is not None)
         tray = registered()
 
         def layout(node=0):
-            return call("/MenuBar", "com.canonical.dbusmenu", "GetLayout", GLib.Variant("(iias)", (node, -1, [])))[1]
+            return call(
+                "/MenuBar",
+                "com.canonical.dbusmenu",
+                "GetLayout",
+                GLib.Variant("(iias)", (node, -1, [])),
+            )[1]
 
         def labels(node=0):
             return [child[1]["label"] for child in layout(node)[2]]
 
         def opens(node):
-            return call("/MenuBar", "com.canonical.dbusmenu", "AboutToShow", GLib.Variant("(i)", (node,)))
+            return call(
+                "/MenuBar",
+                "com.canonical.dbusmenu",
+                "AboutToShow",
+                GLib.Variant("(i)", (node,)),
+            )
 
         def status(name="Status"):
             return call(
@@ -771,7 +854,10 @@ int main() {
             assert process.poll() is None, process.communicate()
             time.sleep(0.01)
         assert replaced == [1, 1], replaced  # released, and owned again as primary
-        assert len(registrations) == 2 and items == [registrations[0]], (registrations, items)
+        assert len(registrations) == 2 and items == [registrations[0]], (
+            registrations,
+            items,
+        )
         assert items[0].startswith(expected)
     finally:
         if process is not None:

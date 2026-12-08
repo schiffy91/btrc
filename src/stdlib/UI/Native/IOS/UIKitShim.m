@@ -16,7 +16,9 @@
 
 #import <CoreText/CoreText.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import <QuartzCore/QuartzCore.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#include <math.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,7 +30,11 @@ enum { BTRC_UIKIT_QUEUE = 16384, BTRC_UIKIT_SCENE_SECONDS = 30 };
 static const CFTimeInterval BTRC_UIKIT_SCENE_ARRIVAL_SECONDS = 1.0;
 
 struct BtrcShimFolderDialog {
+	pthread_mutex_t lock;
 	int state;
+	char* path;
+	id delegate;
+	UIViewController* picker;
 };
 
 struct BtrcShimFileDialog {
@@ -37,7 +43,45 @@ struct BtrcShimFileDialog {
 	char** paths;
 	int pathCount;
 	id delegate;
+	UIViewController* picker;
 };
+
+static pthread_mutex_t btrcUIKitScopedLock = PTHREAD_MUTEX_INITIALIZER;
+static NSMutableArray<NSURL*>* btrcUIKitScopedURLs;
+static bool btrcUIKitScopedCleanupRegistered;
+
+static void btrcUIKitReleaseSecurityScopes(void) {
+	pthread_mutex_lock(&btrcUIKitScopedLock);
+	for (NSURL* url in btrcUIKitScopedURLs) {
+		[url stopAccessingSecurityScopedResource];
+	}
+	[btrcUIKitScopedURLs release];
+	btrcUIKitScopedURLs = nil;
+	pthread_mutex_unlock(&btrcUIKitScopedLock);
+}
+
+static void btrcUIKitAcquireSecurityScope(NSURL* url) {
+	if (url == nil) { return; }
+	pthread_mutex_lock(&btrcUIKitScopedLock);
+	if (btrcUIKitScopedURLs == nil) {
+		btrcUIKitScopedURLs = [[NSMutableArray alloc] init];
+	}
+	if (!btrcUIKitScopedCleanupRegistered) {
+		btrcUIKitScopedCleanupRegistered = true;
+		atexit(btrcUIKitReleaseSecurityScopes);
+	}
+	BOOL alreadyHeld = NO;
+	for (NSURL* held in btrcUIKitScopedURLs) {
+		if ([held.path isEqualToString:url.path]) {
+			alreadyHeld = YES;
+			break;
+		}
+	}
+	if (!alreadyHeld && [url startAccessingSecurityScopedResource]) {
+		[btrcUIKitScopedURLs addObject:url];
+	}
+	pthread_mutex_unlock(&btrcUIKitScopedLock);
+}
 
 static struct {
 	BtrcShimEvent events[BTRC_UIKIT_QUEUE];
@@ -66,6 +110,9 @@ static int btrcUIKitArgumentCount;
 static char** btrcUIKitArguments;
 static char btrcUIKitOutput[1024];
 static volatile unsigned int btrcUIKitModifiers;
+static BtrcShimLiveResizeFn btrcUIKitLiveResize;
+static int btrcUIKitCursorKind = BTRC_SHIM_CURSOR_DEFAULT;
+static BOOL btrcUIKitEdrEnabled = NO;
 
 /* The main thread's. */
 static UIWindowScene* btrcUIKitScene;
@@ -289,10 +336,93 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
  * after it. The layer is its own and no view's backing layer, because the
  * program's thread configures and presents it, and UIKit lets only the main
  * thread touch a layer a view answers for. */
+#if defined(__IPHONE_13_4)
+@interface BtrcUIKitPointerDelegate : NSObject <UIPointerInteractionDelegate>
+@end
+
+static UIBezierPath* btrcUIKitCrosshairPath(void) {
+	UIBezierPath* path = [UIBezierPath bezierPathWithRect:CGRectMake(-8.0, -1.0, 16.0, 2.0)];
+	[path appendPath:[UIBezierPath bezierPathWithRect:CGRectMake(-1.0, -8.0, 2.0, 16.0)]];
+	return path;
+}
+
+static UIBezierPath* btrcUIKitResizePath(BOOL horizontal, BOOL diagonal, BOOL flip) {
+	UIBezierPath* path = [UIBezierPath bezierPath];
+	if (diagonal) {
+		CGFloat s = flip ? -1.0 : 1.0;
+		[path moveToPoint:CGPointMake(-7.0, -7.0 * s)];
+		[path addLineToPoint:CGPointMake(7.0, 7.0 * s)];
+		[path addLineToPoint:CGPointMake(2.0, 7.0 * s)];
+		[path addLineToPoint:CGPointMake(7.0, 2.0 * s)];
+		[path moveToPoint:CGPointMake(-7.0, -7.0 * s)];
+		[path addLineToPoint:CGPointMake(-2.0, -7.0 * s)];
+		[path addLineToPoint:CGPointMake(-7.0, -2.0 * s)];
+	} else if (horizontal) {
+		[path moveToPoint:CGPointMake(-9.0, 0.0)];
+		[path addLineToPoint:CGPointMake(-5.0, -4.0)];
+		[path addLineToPoint:CGPointMake(-5.0, -1.5)];
+		[path addLineToPoint:CGPointMake(5.0, -1.5)];
+		[path addLineToPoint:CGPointMake(5.0, -4.0)];
+		[path addLineToPoint:CGPointMake(9.0, 0.0)];
+		[path addLineToPoint:CGPointMake(5.0, 4.0)];
+		[path addLineToPoint:CGPointMake(5.0, 1.5)];
+		[path addLineToPoint:CGPointMake(-5.0, 1.5)];
+		[path addLineToPoint:CGPointMake(-5.0, 4.0)];
+		[path closePath];
+	} else {
+		[path moveToPoint:CGPointMake(0.0, -9.0)];
+		[path addLineToPoint:CGPointMake(-4.0, -5.0)];
+		[path addLineToPoint:CGPointMake(-1.5, -5.0)];
+		[path addLineToPoint:CGPointMake(-1.5, 5.0)];
+		[path addLineToPoint:CGPointMake(-4.0, 5.0)];
+		[path addLineToPoint:CGPointMake(0.0, 9.0)];
+		[path addLineToPoint:CGPointMake(4.0, 5.0)];
+		[path addLineToPoint:CGPointMake(1.5, 5.0)];
+		[path addLineToPoint:CGPointMake(1.5, -5.0)];
+		[path addLineToPoint:CGPointMake(4.0, -5.0)];
+		[path closePath];
+	}
+	return path;
+}
+
+@implementation BtrcUIKitPointerDelegate
+- (UIPointerStyle *)pointerInteraction:(UIPointerInteraction *)interaction styleForRegion:(UIPointerRegion *)region API_AVAILABLE(ios(13.4)) {
+	(void)interaction;
+	(void)region;
+	switch (btrcUIKitCursorKind) {
+	case BTRC_SHIM_CURSOR_TEXT:
+		return [UIPointerStyle styleWithShape:[UIPointerShape beamWithPreferredLength:18.0 axis:UIAxisVertical] constrainedAxes:UIAxisNeither];
+	case BTRC_SHIM_CURSOR_POINTER:
+		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithRoundedRect:CGRectMake(-10.0, -10.0, 20.0, 20.0) cornerRadius:10.0] constrainedAxes:UIAxisNeither];
+	case BTRC_SHIM_CURSOR_CROSSHAIR:
+		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithPath:btrcUIKitCrosshairPath()] constrainedAxes:UIAxisNeither];
+	case BTRC_SHIM_CURSOR_RESIZE_EW:
+		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithPath:btrcUIKitResizePath(YES, NO, NO)] constrainedAxes:UIAxisNeither];
+	case BTRC_SHIM_CURSOR_RESIZE_NS:
+		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithPath:btrcUIKitResizePath(NO, NO, NO)] constrainedAxes:UIAxisNeither];
+	case BTRC_SHIM_CURSOR_OPEN_HAND:
+		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithRoundedRect:CGRectMake(-11.0, -11.0, 22.0, 22.0) cornerRadius:11.0] constrainedAxes:UIAxisNeither];
+	case BTRC_SHIM_CURSOR_CLOSED_HAND:
+		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithRoundedRect:CGRectMake(-7.0, -7.0, 14.0, 14.0) cornerRadius:7.0] constrainedAxes:UIAxisNeither];
+	case BTRC_SHIM_CURSOR_RESIZE_NWSE:
+		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithPath:btrcUIKitResizePath(NO, YES, NO)] constrainedAxes:UIAxisNeither];
+	case BTRC_SHIM_CURSOR_RESIZE_NESW:
+		return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithPath:btrcUIKitResizePath(NO, YES, YES)] constrainedAxes:UIAxisNeither];
+	default:
+		return [UIPointerStyle systemPointerStyle];
+	}
+}
+@end
+static BtrcUIKitPointerDelegate *btrcUIKitPointerDelegate = nil;
+#endif
+
 @interface BtrcUIKitContentView : UIView {
 @public
 	CAMetalLayer* metal;
 	UIView* surface;
+#if defined(__IPHONE_13_4)
+	UIPointerInteraction* pointerInteraction;
+#endif
 }
 @end
 
@@ -309,10 +439,25 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 	metal.actions = @{@"bounds" : NSNull.null, @"position" : NSNull.null, @"contents" : NSNull.null, @"contentsScale" : NSNull.null, @"hidden" : NSNull.null};
 	[surface.layer addSublayer:metal];
 	[self addSubview:surface];
+#if defined(__IPHONE_13_4)
+	if (@available(iOS 13.4, *)) {
+		if (btrcUIKitPointerDelegate == nil) {
+			btrcUIKitPointerDelegate = [[BtrcUIKitPointerDelegate alloc] init];
+		}
+		pointerInteraction = [[UIPointerInteraction alloc] initWithDelegate:btrcUIKitPointerDelegate];
+		[self addInteraction:pointerInteraction];
+	}
+#endif
 	return self;
 }
 
 - (void)dealloc {
+#if defined(__IPHONE_13_4)
+	if (pointerInteraction != nil) {
+		[self removeInteraction:pointerInteraction];
+		[pointerInteraction release];
+	}
+#endif
 	[metal removeFromSuperlayer];
 	[metal release];
 	[surface release];
@@ -329,6 +474,12 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 /* A window's root: it fills the scene, keeps the content inside the safe
  * area, and hears the keyboard's close request. */
 @interface BtrcUIKitRootController : UIViewController {
+@public
+	BtrcUIKitWindow* owner;
+}
+@end
+
+@interface BtrcUIKitSheetController : UIViewController <UIAdaptivePresentationControllerDelegate> {
 @public
 	BtrcUIKitWindow* owner;
 }
@@ -397,6 +548,7 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 - (void)dealloc {
 	[title release];
 	[placed release];
+	[sheetController release];
 	[content release];
 	[native release];
 	free(placing);
@@ -417,11 +569,11 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
  * shown; a new size is the program's to hear of. */
 - (void)settle {
 	if (!sized) { return; }
-	UIView* root = native.rootViewController.view;
+	UIView* root = sheetController != nil ? sheetController.view : native.rootViewController.view;
 	CGRect safe = root.safeAreaLayoutGuide.layoutFrame;
 	CGRect frame = CGRectMake(safe.origin.x, safe.origin.y, floor(safe.size.width), floor(safe.size.height));
 	if (frame.size.width <= 0.0 || frame.size.height <= 0.0) { return; }
-	CGFloat scale = native.traitCollection.displayScale;
+	CGFloat scale = (sheetController != nil ? sheetController.traitCollection.displayScale : native.traitCollection.displayScale);
 	CAMetalLayer* metal = ((BtrcUIKitContentView*)content)->metal;
 	BOOL changed = !CGSizeEqualToSize(content.frame.size, frame.size) || (scale > 0.0 && metal.contentsScale != scale);
 	if (scale > 0.0) { metal.contentsScale = scale; }
@@ -438,6 +590,31 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 }
 @end
 
+static UIColor* btrcUIKitWindowBackground(BtrcUIKitWindow* window, UITraitCollection* traits) {
+	BOOL dark = btrcUIKitDark;
+	if (window != nil) {
+		if (window->hasCustomAppearance) {
+			dark = window->customDark;
+		} else if (window->native.overrideUserInterfaceStyle == UIUserInterfaceStyleUnspecified) {
+			dark = traits.userInterfaceStyle == UIUserInterfaceStyleDark;
+		}
+	}
+	return dark ? [UIColor colorWithRed:0.118 green:0.118 blue:0.129 alpha:1.0] : [UIColor colorWithRed:0.933 green:0.933 blue:0.941 alpha:1.0];
+}
+
+static NSArray<UIKeyCommand*>* btrcUIKitBuildKeyCommands(void) {
+	NSMutableArray<UIKeyCommand*>* commands = [NSMutableArray array];
+	UIKeyCommand* close = [UIKeyCommand keyCommandWithInput:@"w" modifierFlags:UIKeyModifierCommand action:@selector(btrcCloseRequested:)];
+	close.wantsPriorityOverSystemBehavior = YES;
+	close.discoverabilityTitle = @"Close Window";
+	[commands addObject:close];
+	NSArray<UIKeyCommand*>* menuCommands = btrcUIKitMenuKeyCommands();
+	if (menuCommands.count > 0u) {
+		[commands addObjectsFromArray:menuCommands];
+	}
+	return commands;
+}
+
 @implementation BtrcUIKitRootController
 - (void)loadView {
 	UIView* view = [[UIView alloc] initWithFrame:CGRectZero];
@@ -447,7 +624,7 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 
 - (void)viewDidLayoutSubviews {
 	[super viewDidLayoutSubviews];
-	self.view.backgroundColor = btrcUIKitDark ? [UIColor colorWithRed:0.118 green:0.118 blue:0.129 alpha:1.0] : [UIColor colorWithRed:0.933 green:0.933 blue:0.941 alpha:1.0];
+	self.view.backgroundColor = btrcUIKitWindowBackground(owner, self.traitCollection);
 	[owner settle];
 }
 
@@ -456,19 +633,72 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 	[self.view setNeedsLayout];
 }
 
-/* Command-W is the keyboard's close request, on a phone as on a tablet. The
- * command is here for the system to list among the app's shortcuts; the key
- * itself is read with every other key (observePresses), which is what asks. */
+/* Command-W and menu bar shortcuts are listed here for hardware keyboards on
+ * iPhone and iPad alike. */
 - (NSArray<UIKeyCommand*>*)keyCommands {
-	UIKeyCommand* close = [UIKeyCommand keyCommandWithInput:@"w" modifierFlags:UIKeyModifierCommand action:@selector(btrcCloseRequested:)];
-	close.wantsPriorityOverSystemBehavior = YES;
-	close.discoverabilityTitle = @"Close Window";
-	return @[close];
+	return btrcUIKitBuildKeyCommands();
 }
 
 - (void)btrcCloseRequested:(id)sender {
 	(void)sender;
 	if (owner != nil) { [owner closeRequested]; }
+}
+
+- (void)btrcChooseMenuCommand:(UIKeyCommand*)command {
+	btrcUIKitMenuCommand(command);
+}
+@end
+
+@implementation BtrcUIKitSheetController
+- (void)loadView {
+	UIView* view = [[UIView alloc] initWithFrame:CGRectZero];
+	self.view = view;
+	[view release];
+}
+
+- (void)viewDidLayoutSubviews {
+	[super viewDidLayoutSubviews];
+	self.view.backgroundColor = btrcUIKitWindowBackground(owner, self.traitCollection);
+	[owner settle];
+}
+
+- (void)viewSafeAreaInsetsDidChange {
+	[super viewSafeAreaInsetsDidChange];
+	[self.view setNeedsLayout];
+}
+
+- (NSArray<UIKeyCommand*>*)keyCommands {
+	return btrcUIKitBuildKeyCommands();
+}
+
+- (void)btrcCloseRequested:(id)sender {
+	(void)sender;
+	if (owner != nil) { [owner closeRequested]; }
+}
+
+- (void)btrcChooseMenuCommand:(UIKeyCommand*)command {
+	btrcUIKitMenuCommand(command);
+}
+
+- (void)presentationControllerDidDismiss:(UIPresentationController*)presentationController {
+	(void)presentationController;
+	BtrcUIKitWindow* window = owner;
+	if (window == nil) { return; }
+	owner = nil;
+	BOOL top = btrcUIKitTop() == window;
+	btrcUIKitControlsLeave(window);
+	[window->content removeFromSuperview];
+	[window->native.rootViewController.view addSubview:window->content];
+	UIViewController* oldSheet = window->sheetController;
+	window->sheetController = nil;
+	window->sheetParent = nil;
+	[oldSheet release];
+	[btrcUIKitShown removeObject:window];
+	if (top) { btrcUIKitPushWindow(window, BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST); }
+	btrcUIKitPushWindow(window, BTRC_SHIM_EVENT_WINDOW_CLOSE_REQUESTED);
+	btrcUIKitPushWindow(window, BTRC_SHIM_EVENT_WINDOW_HIDDEN);
+	BtrcUIKitWindow* next = btrcUIKitTop();
+	if (top && next != nil && btrcUIKitActive) { btrcUIKitPushWindow(next, BTRC_SHIM_EVENT_WINDOW_FOCUS_GAINED); }
 }
 @end
 
@@ -689,7 +919,9 @@ static void btrcUIKitPushPointer(BtrcUIKitWindow* window, unsigned int type, CGP
 }
 @end
 
-UIViewController* btrcUIKitPresenter(BtrcUIKitWindow* window) { return window->native.rootViewController; }
+UIViewController* btrcUIKitPresenter(BtrcUIKitWindow* window) {
+	return window->sheetController != nil ? window->sheetController : window->native.rootViewController;
+}
 
 /* The layer the driver surface is made on (UIKitSurface.c). */
 void* btrcUIKitContentLayer(BtrcShimWindow* handle) {
@@ -702,10 +934,18 @@ void* btrcUIKitContentLayer(BtrcShimWindow* handle) {
 /* Put the windows on show in the scene, the last one shown in front. */
 static void btrcUIKitArrange(void) {
 	for (BtrcUIKitWindow* window in btrcUIKitWindows) {
-		if (![btrcUIKitShown containsObject:window]) { window->native.hidden = YES; }
+		if (![btrcUIKitShown containsObject:window] || window->sheetController != nil) { window->native.hidden = YES; }
 	}
 	BtrcUIKitWindow* top = btrcUIKitTop();
 	if (top == nil) { return; }
+	if (top->sheetController != nil) {
+		BtrcUIKitWindow* host = top->sheetParent;
+		while (host != nil && host->sheetParent != nil) { host = host->sheetParent; }
+		if (host != nil) { [host->native makeKeyAndVisible]; }
+		[top->sheetController.view setNeedsLayout];
+		[top->sheetController.view layoutIfNeeded];
+		return;
+	}
 	[top->native makeKeyAndVisible];
 	btrcUIKitScene.title = top->title;
 	[top->native.rootViewController.view setNeedsLayout];
@@ -911,15 +1151,55 @@ bool btrcShimIsMainThread(void) { return !btrcUIKitStarted || pthread_equal(btrc
 
 unsigned long long btrcShimTicksNS(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
 
+void btrcShimSetLiveResizeCallback(BtrcShimLiveResizeFn callback) {
+	btrcUIKitLiveResize = callback;
+}
+
 /* One setting for the whole application, live: UIKit redraws what is shown. */
 void btrcShimSetDarkAppearance(bool dark) {
 	if (!btrcUIKitRunning) { return; }
 	btrcUIKitOnMain(^{
 		btrcUIKitDark = dark ? YES : NO;
 		for (BtrcUIKitWindow* window in btrcUIKitWindows) {
-			window->native.overrideUserInterfaceStyle = btrcUIKitDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+			if (window->hasCustomAppearance) { continue; }
+			UIUserInterfaceStyle style = btrcUIKitDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+			window->native.overrideUserInterfaceStyle = style;
+			if (window->sheetController != nil) {
+				window->sheetController.overrideUserInterfaceStyle = style;
+				[window->sheetController.view setNeedsLayout];
+			}
 			[window->native.rootViewController.view setNeedsLayout];
 		}
+	});
+}
+
+void btrcShimWindowSetDarkAppearance(BtrcShimWindow* handle, bool dark) {
+	if (handle == NULL || !btrcUIKitRunning) { return; }
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	btrcUIKitOnMain(^{
+		window->hasCustomAppearance = YES;
+		window->customDark = dark ? YES : NO;
+		UIUserInterfaceStyle style = dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+		window->native.overrideUserInterfaceStyle = style;
+		if (window->sheetController != nil) {
+			window->sheetController.overrideUserInterfaceStyle = style;
+			[window->sheetController.view setNeedsLayout];
+		}
+		[window->native.rootViewController.view setNeedsLayout];
+	});
+}
+
+void btrcShimWindowInheritAppearance(BtrcShimWindow* handle) {
+	if (handle == NULL || !btrcUIKitRunning) { return; }
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	btrcUIKitOnMain(^{
+		window->hasCustomAppearance = NO;
+		window->native.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+		if (window->sheetController != nil) {
+			window->sheetController.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+			[window->sheetController.view setNeedsLayout];
+		}
+		[window->native.rootViewController.view setNeedsLayout];
 	});
 }
 
@@ -936,11 +1216,26 @@ BtrcShimWindow* btrcShimWindowCreate(const char* title, int width, int height) {
 	return (BtrcShimWindow*)(void*)made;
 }
 
+static void btrcUIKitDismissSheet(BtrcUIKitWindow* window, BOOL animated) {
+	if (window->sheetController == nil) { return; }
+	BtrcUIKitSheetController* sheet = (BtrcUIKitSheetController*)window->sheetController;
+	sheet->owner = nil;
+	window->sheetController = nil;
+	window->sheetParent = nil;
+	if (sheet.presentingViewController != nil && !sheet.beingDismissed) {
+		[sheet dismissViewControllerAnimated:animated completion:nil];
+	}
+	[window->content removeFromSuperview];
+	[window->native.rootViewController.view addSubview:window->content];
+	[sheet release];
+}
+
 void btrcShimWindowDestroy(BtrcShimWindow* handle) {
 	if (handle == NULL) { return; }
 	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
 	btrcUIKitOnMain(^{
 		btrcUIKitControlsLeave(window);
+		btrcUIKitDismissSheet(window, NO);
 		for (BtrcUIKitSlot* slot in window->placed) {
 			if (slot->owner != nil) { slot->owner->window = nil; }
 			[slot removeFromSuperview];
@@ -976,9 +1271,43 @@ bool btrcShimWindowShow(BtrcShimWindow* handle) {
 	return true;
 }
 
-bool btrcShimWindowPresentSheet(BtrcShimWindow* handle, BtrcShimWindow* parent) {
-	(void)parent;
-	return btrcShimWindowShow(handle);
+bool btrcShimWindowPresentSheet(BtrcShimWindow* handle, BtrcShimWindow* parentHandle) {
+	if (handle == NULL || parentHandle == NULL || handle == parentHandle) { return false; }
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	BtrcUIKitWindow* parent = btrcUIKitWindow(parentHandle);
+	__block bool fellBack = false;
+	btrcUIKitOnMain(^{
+		if ([btrcUIKitShown containsObject:window]) { return; }
+		if (![btrcUIKitShown containsObject:parent]) {
+			fellBack = true;
+			return;
+		}
+		UIViewController* presenter = btrcUIKitPresenter(parent);
+		while (presenter.presentedViewController != nil) { presenter = presenter.presentedViewController; }
+		BtrcUIKitWindow* before = btrcUIKitTop();
+		if (before != nil) { btrcUIKitPushWindow(before, BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST); }
+		BtrcUIKitSheetController* sheet = [[BtrcUIKitSheetController alloc] init];
+		sheet->owner = window;
+		sheet.modalPresentationStyle = UIModalPresentationFormSheet;
+		CGFloat sw = window->askedWidth > 0 ? (CGFloat)window->askedWidth : 540.0;
+		CGFloat sh = window->askedHeight > 0 ? (CGFloat)window->askedHeight : 420.0;
+		sheet.preferredContentSize = CGSizeMake(sw, sh);
+		sheet.overrideUserInterfaceStyle = window->native.overrideUserInterfaceStyle;
+		[window->content removeFromSuperview];
+		[sheet.view addSubview:window->content];
+		window->sheetParent = parent;
+		window->sheetController = sheet;
+		window->sized = YES;
+		window->announced = NO;
+		btrcUIKitShows++;
+		[btrcUIKitShown addObject:window];
+		sheet.presentationController.delegate = sheet;
+		[presenter presentViewController:sheet animated:YES completion:nil];
+		btrcUIKitPushWindow(window, BTRC_SHIM_EVENT_WINDOW_SHOWN);
+		if (btrcUIKitActive) { btrcUIKitPushWindow(window, BTRC_SHIM_EVENT_WINDOW_FOCUS_GAINED); }
+	});
+	if (fellBack) { return btrcShimWindowShow(handle); }
+	return true;
 }
 
 bool btrcShimWindowHide(BtrcShimWindow* handle) {
@@ -987,7 +1316,12 @@ bool btrcShimWindowHide(BtrcShimWindow* handle) {
 		if (![btrcUIKitShown containsObject:window]) { return; }
 		BOOL top = btrcUIKitTop() == window;
 		btrcUIKitControlsLeave(window);
-		[window->native endEditing:YES];
+		if (window->sheetController != nil) {
+			[window->sheetController.view endEditing:YES];
+			btrcUIKitDismissSheet(window, YES);
+		} else {
+			[window->native endEditing:YES];
+		}
 		[btrcUIKitShown removeObject:window];
 		btrcUIKitArrange();
 		if (top) { btrcUIKitPushWindow(window, BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST); }
@@ -1081,29 +1415,6 @@ double btrcShimWindowPixelDensity(BtrcShimWindow* window) {
 }
 
 
-#import <QuartzCore/QuartzCore.h>
-#include <math.h>
-
-static int btrcUIKitCursorKind = BTRC_SHIM_CURSOR_DEFAULT;
-static BOOL btrcUIKitEdrEnabled = NO;
-
-#if defined(__IPHONE_13_4)
-@interface BtrcUIKitPointerDelegate : NSObject <UIPointerInteractionDelegate>
-@end
-
-@implementation BtrcUIKitPointerDelegate
-- (UIPointerStyle *)pointerInteraction:(UIPointerInteraction *)interaction styleForRegion:(UIPointerRegion *)region API_AVAILABLE(ios(13.4)) {
-	(void)interaction;
-	(void)region;
-	if (btrcUIKitCursorKind == BTRC_SHIM_CURSOR_TEXT) {
-		return [UIPointerStyle styleWithShape:[UIPointerShape beamWithPreferredLength:18.0 axis:UIAxisVertical] constrainedAxes:UIAxisNeither];
-	}
-	return [UIPointerStyle systemPointerStyle];
-}
-@end
-static BtrcUIKitPointerDelegate *btrcUIKitPointerDelegate = nil;
-#endif
-
 static UIScreen *btrcUIKitWindowScreen(BtrcUIKitWindow *window) {
 	if (window != nil && window->native != nil && window->native.screen != nil) {
 		return window->native.screen;
@@ -1138,25 +1449,12 @@ void btrcShimWindowSetCursor(BtrcShimWindow* handle, int cursor) {
 	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
 	btrcUIKitOnMain(^{
 		btrcUIKitCursorKind = cursor;
+		if (window != nil) { window->cursorKind = cursor; }
 #if defined(__IPHONE_13_4)
 		if (@available(iOS 13.4, *)) {
-			UIView *target = window != nil ? window->content : nil;
-			if (target != nil) {
-				UIPointerInteraction *found = nil;
-				for (id<UIInteraction> inter in target.interactions) {
-					if ([inter isKindOfClass:[UIPointerInteraction class]]) {
-						found = (UIPointerInteraction *)inter;
-						break;
-					}
-				}
-				if (found == nil) {
-					if (btrcUIKitPointerDelegate == nil) {
-						btrcUIKitPointerDelegate = [[BtrcUIKitPointerDelegate alloc] init];
-					}
-					found = [[[UIPointerInteraction alloc] initWithDelegate:btrcUIKitPointerDelegate] autorelease];
-					[target addInteraction:found];
-				}
-				[found invalidate];
+			if (window != nil && [window->content isKindOfClass:[BtrcUIKitContentView class]]) {
+				BtrcUIKitContentView* view = (BtrcUIKitContentView*)window->content;
+				[view->pointerInteraction invalidate];
 			}
 		}
 #else
@@ -1397,26 +1695,136 @@ unsigned char* btrcShimRasterizeText(const char* text, double pixelSize, bool bo
 
 void btrcShimFreePixels(unsigned char* pixels) { free(pixels); }
 
-/* The system's folder picker lends a folder for as long as a program holds
- * its security scope, not a directory a program can open by path: there is
- * no folder chooser here. */
-BtrcShimFolderDialog* btrcShimFolderDialogOpen(BtrcShimWindow* window, const char* initialDirectory, const char* title) {
-	(void)window;
-	(void)initialDirectory;
-	(void)title;
-	btrcUIKitFail("iOS has no folder to choose by path");
-	return NULL;
+/* Directory and file pickers use UIDocumentPickerViewController. Folders are
+ * opened with UTTypeFolder and security-scoped access is retained for the
+ * lifetime of the process so callers can read the chosen folder by path. */
+@interface BtrcUIKitFolderPickerDelegate : NSObject <UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate> {
+@public
+	BtrcShimFolderDialog* dialog;
+}
+@end
+
+@implementation BtrcUIKitFolderPickerDelegate
+- (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentsAtURLs:(NSArray<NSURL*>*)urls {
+	(void)controller;
+	BtrcShimFolderDialog* target = self->dialog;
+	if (target == NULL) { return; }
+	pthread_mutex_lock(&target->lock);
+	NSURL* url = [urls firstObject];
+	if (url == nil) {
+		target->state = 3;
+		btrcUIKitFail("iOS folder picker returned no folder");
+	} else {
+		btrcUIKitAcquireSecurityScope(url);
+		const char* utf8 = [[url path] UTF8String];
+		if (utf8 == NULL || utf8[0] == '\0') {
+			target->state = 3;
+			btrcUIKitFail("iOS folder picker returned an invalid path");
+		} else {
+			free(target->path);
+			target->path = strdup(utf8);
+			target->state = target->path != NULL ? 1 : 3;
+			if (target->state != 1) { btrcUIKitFail("out of memory copying picked folder"); }
+		}
+	}
+	pthread_mutex_unlock(&target->lock);
+	btrcShimPushWake();
 }
 
-int btrcShimFolderDialogState(BtrcShimFolderDialog* dialog) { return dialog->state; }
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
+	(void)controller;
+	BtrcShimFolderDialog* target = self->dialog;
+	if (target == NULL) { return; }
+	pthread_mutex_lock(&target->lock);
+	if (target->state == 0) { target->state = 2; }
+	pthread_mutex_unlock(&target->lock);
+	btrcShimPushWake();
+}
 
-const char* btrcShimFolderDialogPath(const BtrcShimFolderDialog* dialog) { (void)dialog; return ""; }
+- (void)presentationControllerDidDismiss:(UIPresentationController*)presentationController {
+	(void)presentationController;
+	BtrcShimFolderDialog* target = self->dialog;
+	if (target == NULL) { return; }
+	pthread_mutex_lock(&target->lock);
+	if (target->state == 0) { target->state = 2; }
+	pthread_mutex_unlock(&target->lock);
+	btrcShimPushWake();
+}
+@end
 
-void btrcShimFolderDialogRelease(BtrcShimFolderDialog* dialog) { free(dialog); }
+BtrcShimFolderDialog* btrcShimFolderDialogOpen(BtrcShimWindow* handle, const char* initialDirectory, const char* title) {
+	(void)title;
+	BtrcShimFolderDialog* dialog = calloc(1, sizeof *dialog);
+	if (dialog == NULL) { return NULL; }
+	pthread_mutex_init(&dialog->lock, NULL);
+	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
+	NSString* initialPath = (initialDirectory != NULL && initialDirectory[0] != '\0') ? btrcUIKitString(initialDirectory) : nil;
+	BtrcUIKitFolderPickerDelegate* delegate = [[BtrcUIKitFolderPickerDelegate alloc] init];
+	delegate->dialog = dialog;
+	dialog->delegate = delegate;
+	btrcUIKitOnMain(^{
+		BtrcUIKitWindow* host = (window != nil && [btrcUIKitShown containsObject:window]) ? window : btrcUIKitTop();
+		if (host == nil) {
+			pthread_mutex_lock(&dialog->lock);
+			dialog->state = 3;
+			btrcUIKitFail("no active iOS window to present the folder picker");
+			pthread_mutex_unlock(&dialog->lock);
+			return;
+		}
+		UIViewController* presenter = btrcUIKitPresenter(host);
+		while (presenter.presentedViewController != nil) { presenter = presenter.presentedViewController; }
+		UIDocumentPickerViewController* picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeFolder]];
+		picker.allowsMultipleSelection = NO;
+		if (initialPath != nil && initialPath.length > 0u) {
+			picker.directoryURL = [NSURL fileURLWithPath:initialPath];
+		}
+		picker.delegate = delegate;
+		picker.presentationController.delegate = delegate;
+		dialog->picker = picker;
+		[presenter presentViewController:picker animated:YES completion:nil];
+	});
+	[initialPath release];
+	return dialog;
+}
 
-@interface BtrcUIKitFilePickerDelegate : NSObject <UIDocumentPickerDelegate> {
+int btrcShimFolderDialogState(BtrcShimFolderDialog* dialog) {
+	if (dialog == NULL) { return 3; }
+	pthread_mutex_lock(&dialog->lock);
+	int state = dialog->state;
+	pthread_mutex_unlock(&dialog->lock);
+	return state;
+}
+
+const char* btrcShimFolderDialogPath(const BtrcShimFolderDialog* dialog) {
+	if (dialog == NULL || dialog->path == NULL) { return ""; }
+	return dialog->path;
+}
+
+void btrcShimFolderDialogRelease(BtrcShimFolderDialog* dialog) {
+	if (dialog == NULL) { return; }
+	BtrcUIKitFolderPickerDelegate* delegate = (BtrcUIKitFolderPickerDelegate*)dialog->delegate;
+	UIViewController* picker = dialog->picker;
+	if (delegate != nil || picker != nil) {
+		btrcUIKitOnMain(^{
+			if (delegate != nil) { delegate->dialog = NULL; }
+			if (picker != nil) {
+				if (picker.presentingViewController != nil && !picker.beingDismissed) {
+					[picker dismissViewControllerAnimated:YES completion:nil];
+				}
+				[picker release];
+			}
+		});
+		[delegate release];
+	}
+	free(dialog->path);
+	pthread_mutex_destroy(&dialog->lock);
+	free(dialog);
+}
+
+@interface BtrcUIKitFilePickerDelegate : NSObject <UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate> {
 @public
 	BtrcShimFileDialog* dialog;
+	BOOL directoryScope;
 }
 @end
 
@@ -1439,6 +1847,7 @@ void btrcShimFolderDialogRelease(BtrcShimFolderDialog* dialog) { free(dialog); }
 			BOOL ok = YES;
 			for (NSUInteger i = 0; i < count; i++) {
 				NSURL* url = [urls objectAtIndex:i];
+				if (self->directoryScope) { btrcUIKitAcquireSecurityScope(url); }
 				const char* utf8 = [[url path] UTF8String];
 				if (utf8 == NULL || utf8[0] == '\0') { ok = NO; break; }
 				target->paths[target->pathCount++] = strdup(utf8);
@@ -1448,6 +1857,7 @@ void btrcShimFolderDialogRelease(BtrcShimFolderDialog* dialog) { free(dialog); }
 		}
 	}
 	pthread_mutex_unlock(&target->lock);
+	btrcShimPushWake();
 }
 
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
@@ -1455,8 +1865,19 @@ void btrcShimFolderDialogRelease(BtrcShimFolderDialog* dialog) { free(dialog); }
 	BtrcShimFileDialog* target = self->dialog;
 	if (target == NULL) { return; }
 	pthread_mutex_lock(&target->lock);
-	target->state = 2;
+	if (target->state == 0) { target->state = 2; }
 	pthread_mutex_unlock(&target->lock);
+	btrcShimPushWake();
+}
+
+- (void)presentationControllerDidDismiss:(UIPresentationController*)presentationController {
+	(void)presentationController;
+	BtrcShimFileDialog* target = self->dialog;
+	if (target == NULL) { return; }
+	pthread_mutex_lock(&target->lock);
+	if (target->state == 0) { target->state = 2; }
+	pthread_mutex_unlock(&target->lock);
+	btrcShimPushWake();
 }
 @end
 
@@ -1502,24 +1923,26 @@ static NSArray<UTType*>* btrcUIKitFileTypes(const char* filters) {
 
 BtrcShimFileDialog* btrcShimFileDialogOpen(BtrcShimWindow* handle, int mode, const char* title, const char* initialDirectory, const char* defaultName, const char* filters, bool canCreateDirectories) {
 	(void)title;
-	(void)initialDirectory;
 	(void)defaultName;
 	(void)canCreateDirectories;
 	BtrcShimFileDialog* dialog = calloc(1, sizeof *dialog);
 	if (dialog == NULL) { return NULL; }
 	pthread_mutex_init(&dialog->lock, NULL);
-	if (mode != 1 && mode != 2) {
-		btrcUIKitFail("iOS document picker only supports opening files as sandboxed local copies");
+	BOOL isFolder = (mode == 3 || mode == 4);
+	if (mode != 1 && mode != 2 && !isFolder) {
+		btrcUIKitFail("iOS document picker supports opening files and folders");
 		dialog->state = 4;
 		return dialog;
 	}
 	BtrcUIKitWindow* window = btrcUIKitWindow(handle);
-	NSArray<UTType*>* types = btrcUIKitFileTypes(filters);
+	NSString* initialPath = (initialDirectory != NULL && initialDirectory[0] != '\0') ? btrcUIKitString(initialDirectory) : nil;
+	NSArray<UTType*>* types = isFolder ? [[NSArray alloc] initWithObjects:UTTypeFolder, nil] : btrcUIKitFileTypes(filters);
 	BtrcUIKitFilePickerDelegate* delegate = [[BtrcUIKitFilePickerDelegate alloc] init];
 	delegate->dialog = dialog;
+	delegate->directoryScope = isFolder;
 	dialog->delegate = delegate;
 	btrcUIKitOnMain(^{
-		BtrcUIKitWindow* host = [btrcUIKitShown containsObject:window] ? window : btrcUIKitTop();
+		BtrcUIKitWindow* host = (window != nil && [btrcUIKitShown containsObject:window]) ? window : btrcUIKitTop();
 		if (host == nil) {
 			pthread_mutex_lock(&dialog->lock);
 			dialog->state = 4;
@@ -1529,12 +1952,19 @@ BtrcShimFileDialog* btrcShimFileDialogOpen(BtrcShimWindow* handle, int mode, con
 		}
 		UIViewController* presenter = btrcUIKitPresenter(host);
 		while (presenter.presentedViewController != nil) { presenter = presenter.presentedViewController; }
-		UIDocumentPickerViewController* picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:YES];
-		picker.allowsMultipleSelection = (mode == 2) ? YES : NO;
+		UIDocumentPickerViewController* picker = isFolder
+			? [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types]
+			: [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:YES];
+		picker.allowsMultipleSelection = (mode == 2 || mode == 4) ? YES : NO;
+		if (initialPath != nil && initialPath.length > 0u) {
+			picker.directoryURL = [NSURL fileURLWithPath:initialPath];
+		}
 		picker.delegate = delegate;
+		picker.presentationController.delegate = delegate;
+		dialog->picker = picker;
 		[presenter presentViewController:picker animated:YES completion:nil];
-		[picker release];
 	});
+	[initialPath release];
 	[types release];
 	return dialog;
 }
@@ -1560,8 +1990,17 @@ const char* btrcShimFileDialogPathAt(const BtrcShimFileDialog* dialog, int index
 void btrcShimFileDialogRelease(BtrcShimFileDialog* dialog) {
 	if (dialog == NULL) { return; }
 	BtrcUIKitFilePickerDelegate* delegate = (BtrcUIKitFilePickerDelegate*)dialog->delegate;
-	if (delegate != nil) {
-		btrcUIKitOnMain(^{ delegate->dialog = NULL; });
+	UIViewController* picker = dialog->picker;
+	if (delegate != nil || picker != nil) {
+		btrcUIKitOnMain(^{
+			if (delegate != nil) { delegate->dialog = NULL; }
+			if (picker != nil) {
+				if (picker.presentingViewController != nil && !picker.beingDismissed) {
+					[picker dismissViewControllerAnimated:YES completion:nil];
+				}
+				[picker release];
+			}
+		});
 		[delegate release];
 	}
 	for (int i = 0; i < dialog->pathCount; i++) { free(dialog->paths[i]); }

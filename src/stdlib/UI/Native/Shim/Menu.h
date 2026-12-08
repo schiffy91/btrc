@@ -5,7 +5,7 @@
 /* Nodes are in display order, depth first. Their one-based index names the
  * parent of a child; zero is the root. key is KeyChord.keyName (for example
  * "PageDown"), shortcut its display text and modifiers the BtrcShimModifier mask. */
-enum { BTRC_MENU_ACTION, BTRC_MENU_SEPARATOR, BTRC_MENU_SUBMENU };
+enum { BTRC_MENU_ACTION, BTRC_MENU_SEPARATOR, BTRC_MENU_SUBMENU, BTRC_MENU_STANDARD_EDIT };
 typedef struct BtrcShimMenuItem {
     int parent, kind, id;
     bool enabled, checked;

@@ -9,7 +9,6 @@
  * the control for the control. */
 #include "Win32ShimPrivate.h"
 
-#include <uxtheme.h>
 #include <windowsx.h>
 
 enum BtrcWinKind {
@@ -68,6 +67,13 @@ struct BtrcShimControl {
 	bool labelWrapping;
 	/* Accessibility. */
 	wchar_t* accessibleLabel;
+	/* A spinner. */
+	bool hasSpinnerColor;
+	COLORREF spinnerColor;
+	/* A text field. */
+	int textAlignment;
+	bool textBorderless;
+	wchar_t* textPlaceholder;
 	/* A level. */
 	double warning;
 	double critical;
@@ -77,6 +83,10 @@ struct BtrcShimControl {
 	double step;
 	double value;
 	bool dragging;
+	bool hasAccentColor;
+	COLORREF accentColor;
+	bool hasTrackColor;
+	COLORREF trackColor;
 	/* A select. */
 	int selected;
 	bool* enabledItems;
@@ -422,6 +432,15 @@ bool btrcWinControlMessage(BtrcShimWindow* window, HWND handle, UINT message, WP
 		*result = 0;
 		return true;
 	}
+	case WM_CTLCOLOREDIT: {
+		BtrcShimControl* control = btrcWinControlOf((HWND)value);
+		if (control == NULL || control->kind != BTRC_WIN_TEXT || !control->textBorderless) { return false; }
+		HDC drawing = (HDC)wide;
+		SetBkMode(drawing, TRANSPARENT);
+		SetTextColor(drawing, btrcWinTextColour());
+		*result = (LRESULT)btrcWinBackgroundBrush();
+		return true;
+	}
 	case WM_CTLCOLORSTATIC:
 	case WM_CTLCOLORBTN: {
 		BtrcShimControl* control = btrcWinControlOf((HWND)value);
@@ -436,8 +455,62 @@ bool btrcWinControlMessage(BtrcShimWindow* window, HWND handle, UINT message, WP
 	case WM_NOTIFY: {
 		const NMHDR* header = (const NMHDR*)value;
 		BtrcShimControl* control = btrcWinControlOf(header->hwndFrom);
-		if (control == NULL || control->kind != BTRC_WIN_BUTTON || header->code != NM_CUSTOMDRAW) { return false; }
+		if (control == NULL || header->code != NM_CUSTOMDRAW) { return false; }
 		const NMCUSTOMDRAW* draw = (const NMCUSTOMDRAW*)value;
+		if (control->kind == BTRC_WIN_SLIDER && (control->hasAccentColor || control->hasTrackColor)) {
+			if (draw->dwDrawStage == CDDS_PREPAINT) { *result = CDRF_NOTIFYITEMDRAW; return true; }
+			if (draw->dwDrawStage == CDDS_ITEMPREPAINT) {
+				if (draw->dwItemSpec == TBCD_CHANNEL) {
+					RECT track = draw->rc;
+					int midY = (track.top + track.bottom) / 2;
+					double s = btrcWinControlScale(control);
+					int h = (int)(4.0 * s + 0.5);
+					if (h < 2) { h = 2; }
+					track.top = midY - h / 2;
+					track.bottom = track.top + h;
+					COLORREF trackCol = control->hasTrackColor ? control->trackColor : (btrcWinIsDark() ? RGB(72, 72, 78) : RGB(204, 204, 210));
+					HBRUSH trackBrush = CreateSolidBrush(trackCol);
+					HPEN nullPen = (HPEN)GetStockObject(NULL_PEN);
+					HGDIOBJ prevBrush = SelectObject(draw->hdc, trackBrush);
+					HGDIOBJ prevPen = SelectObject(draw->hdc, nullPen);
+					RoundRect(draw->hdc, track.left, track.top, track.right + 1, track.bottom + 1, h, h);
+					RECT thumb;
+					SendMessageW(control->handle, TBM_GETTHUMBRECT, 0u, (LPARAM)&thumb);
+					int fillRight = (thumb.left + thumb.right) / 2;
+					if (fillRight > track.left) {
+						if (fillRight > track.right) { fillRight = track.right; }
+						COLORREF accentCol = control->hasAccentColor ? control->accentColor : RGB(45, 125, 222);
+						HBRUSH accentBrush = CreateSolidBrush(accentCol);
+						SelectObject(draw->hdc, accentBrush);
+						RoundRect(draw->hdc, track.left, track.top, fillRight + 1, track.bottom + 1, h, h);
+						SelectObject(draw->hdc, trackBrush);
+						DeleteObject(accentBrush);
+					}
+					SelectObject(draw->hdc, prevPen);
+					SelectObject(draw->hdc, prevBrush);
+					DeleteObject(trackBrush);
+					*result = CDRF_SKIPDEFAULT;
+					return true;
+				}
+				if (draw->dwItemSpec == TBCD_THUMB && control->hasAccentColor) {
+					RECT rc = draw->rc;
+					HBRUSH thumbBrush = CreateSolidBrush(control->accentColor);
+					HPEN borderPen = CreatePen(PS_SOLID, 1, btrcWinIsDark() ? RGB(230, 230, 235) : RGB(255, 255, 255));
+					HGDIOBJ prevBrush = SelectObject(draw->hdc, thumbBrush);
+					HGDIOBJ prevPen = SelectObject(draw->hdc, borderPen);
+					Ellipse(draw->hdc, rc.left, rc.top, rc.right, rc.bottom);
+					SelectObject(draw->hdc, prevPen);
+					SelectObject(draw->hdc, prevBrush);
+					DeleteObject(borderPen);
+					DeleteObject(thumbBrush);
+					*result = CDRF_SKIPDEFAULT;
+					return true;
+				}
+			}
+			*result = CDRF_DODEFAULT;
+			return true;
+		}
+		if (control->kind != BTRC_WIN_BUTTON) { return false; }
 		if (draw->dwDrawStage == CDDS_PREERASE && (control->transparent || !control->bordered || control->role != 0)) {
 			/* An unbordered button is its title and symbol alone; a
 			 * transparent one is nothing at all; semantic roles tint the fill. */
@@ -644,6 +717,7 @@ void btrcShimControlDestroy(BtrcShimControl* control) {
 	free(control->enabledItems);
 	free(control->pixels);
 	free(control->accessibleLabel);
+	free(control->textPlaceholder);
 	free(control);
 }
 
@@ -1079,6 +1153,37 @@ BtrcShimControl* btrcShimSpinnerCreate(unsigned int id) { return btrcWinControlN
 
 void btrcShimSpinnerSetRunning(BtrcShimControl* spinner, bool running) { SendMessageW(spinner->handle, PBM_SETMARQUEE, running ? TRUE : FALSE, 30); }
 
+typedef HRESULT(WINAPI* BtrcSetWindowThemeFn)(HWND, LPCWSTR, LPCWSTR);
+
+static void btrcWinSetTheme(HWND handle, LPCWSTR subApp, LPCWSTR subId) {
+	static bool lookedUp;
+	static BtrcSetWindowThemeFn fn;
+	if (!lookedUp) {
+		lookedUp = true;
+		HMODULE uxtheme = LoadLibraryW(L"uxtheme.dll");
+		if (uxtheme != NULL) {
+			FARPROC proc = GetProcAddress(uxtheme, "SetWindowTheme");
+			if (proc != NULL) { memcpy(&fn, &proc, sizeof fn); }
+		}
+	}
+	if (fn != NULL) { fn(handle, subApp, subId); }
+}
+
+void btrcShimSpinnerSetColor(BtrcShimControl* spinner, bool custom, int red, int green, int blue, int alpha) {
+	if (spinner == NULL) { return; }
+	(void)alpha;
+	spinner->hasSpinnerColor = custom;
+	spinner->spinnerColor = RGB(red, green, blue);
+	if (custom) {
+		btrcWinSetTheme(spinner->handle, L"", L"");
+		SendMessageW(spinner->handle, PBM_SETBARCOLOR, 0u, (LPARAM)spinner->spinnerColor);
+	} else {
+		btrcWinSetTheme(spinner->handle, NULL, NULL);
+		SendMessageW(spinner->handle, PBM_SETBARCOLOR, 0u, (LPARAM)CLR_DEFAULT);
+	}
+	InvalidateRect(spinner->handle, NULL, TRUE);
+}
+
 BtrcShimControl* btrcShimLevelCreate(unsigned int id, double warning, double critical) {
 	BtrcShimControl* control = btrcWinControlNew(id, BTRC_WIN_LEVEL, PROGRESS_CLASSW, L"", PBS_SMOOTH, 0u);
 	if (control == NULL) { return NULL; }
@@ -1111,6 +1216,22 @@ void btrcShimSliderSet(BtrcShimControl* slider, double minimum, double maximum, 
 	slider->step = step;
 	slider->value = value;
 	btrcWinSliderShow(slider);
+}
+
+void btrcShimSliderSetAccentColor(BtrcShimControl* slider, bool custom, int red, int green, int blue, int alpha) {
+	if (slider == NULL) { return; }
+	(void)alpha;
+	slider->hasAccentColor = custom;
+	slider->accentColor = RGB(red, green, blue);
+	InvalidateRect(slider->handle, NULL, TRUE);
+}
+
+void btrcShimSliderSetTrackColor(BtrcShimControl* slider, bool custom, int red, int green, int blue, int alpha) {
+	if (slider == NULL) { return; }
+	(void)alpha;
+	slider->hasTrackColor = custom;
+	slider->trackColor = RGB(red, green, blue);
+	InvalidateRect(slider->handle, NULL, TRUE);
 }
 
 BtrcShimControl* btrcShimSelectCreate(unsigned int id) { return btrcWinControlNew(id, BTRC_WIN_SELECT, WC_COMBOBOXW, L"", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST | CBS_HASSTRINGS, 0u); }
@@ -1181,8 +1302,62 @@ void btrcShimTextSet(BtrcShimControl* field, const char* text) {
 
 void btrcShimTextSetPlaceholder(BtrcShimControl* field, const char* placeholder) {
 	wchar_t* wide = btrcWinWide(placeholder);
+	free(field->textPlaceholder);
+	field->textPlaceholder = wide;
 	/* Shown while the field has the keyboard too, as other toolkits show theirs. */
-	if (wide != NULL) { SendMessageW(field->handle, EM_SETCUEBANNER, TRUE, (LPARAM)wide); free(wide); }
+	if (wide != NULL) { SendMessageW(field->handle, EM_SETCUEBANNER, TRUE, (LPARAM)wide); }
+}
+
+static void btrcWinRecreateTextHandle(BtrcShimControl* field) {
+	HWND old = field->handle;
+	HWND parent = GetParent(old);
+	bool visible = IsWindowVisible(old) != 0;
+	bool enabled = IsWindowEnabled(old) != 0;
+	bool focused = GetFocus() == old;
+	DWORD selStart = 0u, selEnd = 0u;
+	SendMessageW(old, EM_GETSEL, (WPARAM)&selStart, (LPARAM)&selEnd);
+	wchar_t* text = btrcWinControlText(old);
+	RECT rect = {0, 0, 0, 0};
+	GetWindowRect(old, &rect);
+	if (parent != NULL) { MapWindowPoints(NULL, parent, (POINT*)&rect, 2); }
+	DWORD alignStyle = field->textAlignment == 1 ? ES_CENTER : (field->textAlignment == 2 ? ES_RIGHT : ES_LEFT);
+	DWORD style = WS_CHILD | WS_CLIPSIBLINGS | WS_TABSTOP | ES_AUTOHSCROLL | alignStyle;
+	DWORD exStyle = field->textBorderless ? 0u : WS_EX_CLIENTEDGE;
+	HWND fresh = CreateWindowExW(exStyle, WC_EDITW, text != NULL ? text : L"", style, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, parent != NULL ? parent : btrcWinNursery, NULL, btrcWinModule(), NULL);
+	free(text);
+	if (fresh == NULL) { return; }
+	SetPropW(fresh, L"BtrcShimControl", field);
+	SendMessageW(fresh, WM_SETFONT, (WPARAM)btrcWinControlFont(field), FALSE);
+	if (field->textPlaceholder != NULL) { SendMessageW(fresh, EM_SETCUEBANNER, TRUE, (LPARAM)field->textPlaceholder); }
+	EnableWindow(fresh, enabled);
+	SetWindowSubclass(fresh, btrcWinControlProcedure, 1u, (DWORD_PTR)field);
+	field->handle = fresh;
+	field->shownOnce = false;
+	RemovePropW(old, L"BtrcShimControl");
+	RemoveWindowSubclass(old, btrcWinControlProcedure, 1u);
+	DestroyWindow(old);
+	if (visible) { ShowWindow(fresh, SW_SHOWNA); }
+	if (focused) { SetFocus(fresh); SendMessageW(fresh, EM_SETSEL, (WPARAM)selStart, (LPARAM)selEnd); }
+	InvalidateRect(fresh, NULL, TRUE);
+}
+
+void btrcShimTextSetAlignment(BtrcShimControl* field, int alignment) {
+	if (field == NULL) { return; }
+	int clamped = alignment == 1 ? 1 : (alignment == 2 ? 2 : 0);
+	if (field->textAlignment == clamped) { return; }
+	field->textAlignment = clamped;
+	btrcWinRecreateTextHandle(field);
+}
+
+void btrcShimTextSetBorderless(BtrcShimControl* field, bool borderless) {
+	if (field == NULL || field->textBorderless == borderless) { return; }
+	field->textBorderless = borderless;
+	LONG_PTR ex = GetWindowLongPtrW(field->handle, GWL_EXSTYLE);
+	if (borderless) { ex &= ~(LONG_PTR)WS_EX_CLIENTEDGE; }
+	else { ex |= (LONG_PTR)WS_EX_CLIENTEDGE; }
+	SetWindowLongPtrW(field->handle, GWL_EXSTYLE, ex);
+	SetWindowPos(field->handle, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+	InvalidateRect(field->handle, NULL, TRUE);
 }
 
 BtrcShimControl* btrcShimPictureCreate(unsigned int id) { return btrcWinControlNew(id, BTRC_WIN_PICTURE, L"BtrcShimDrawn", L"", 0u, 0u); }

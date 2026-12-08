@@ -202,6 +202,17 @@ int main() {
 	/* Verify IProgressIndicator inherits dark appearance from its ancestor dark IPanel. */
 	Expect.isTrue(ResizeProbe.isDarkEffectiveAppearance(nativeViewHandle(spinner)), "progress indicator inside dark panel inherits DarkAqua");
 
+	/* Verify IWindow explicit appearance overrides and system inheritance. */
+	var themeWindow = app.createWindow("Appearance override", 240.0, 160.0);
+	var themeRoot = app.createContainer();
+	themeWindow.attachRoot(themeRoot);
+	themeWindow.setDarkAppearance(true);
+	Expect.isTrue(ResizeProbe.isDarkEffectiveAppearance(nativeViewHandle(themeRoot)), "setDarkAppearance(true) switches window effective appearance to DarkAqua");
+	themeWindow.setDarkAppearance(false);
+	Expect.isFalse(ResizeProbe.isDarkEffectiveAppearance(nativeViewHandle(themeRoot)), "setDarkAppearance(false) switches window effective appearance to Aqua");
+	themeWindow.inheritAppearance();
+	Expect.isTrue(themeWindow.close() == CALLBACK_CANCELLATION_COMPLETE);
+
 	/* 1. Programmatic setContentSize keeps deferred UI2 semantics. */
 	window.setContentSize(520.0, 360.0);
 	Expect.intEq((long long)layout.calls, 0LL, "programmatic setContentSize must not synchronously re-enter onStateChanged");

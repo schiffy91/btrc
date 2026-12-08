@@ -1,11 +1,17 @@
 import Library.Core.Collections.Vector;
+import Library.Interop.Callback;
+import Library.UI.Native.IApplication;
 import Library.UI.Native.IDirectoryPicker;
 import Library.UI.Native.IFilePicker;
-import Library.UI.Native.Shim.ShimWindow;
 import Library.UI.Native.Shim.DialogPump;
+import Library.UI.Native.Shim.ShimWindow;
 
 class DirectoryPickerProvider {
 	class string? choose(ShimWindow? parent, IShimDialogPump pump, DirectoryPickerRequest request, IDirectoryPicker nativePicker) { return nativePicker.chooseDirectory(request); }
 
+	class ICallbackRegistration chooseAsync(ShimWindow? parent, IShimDialogPump pump, IApplication application, DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner, IDirectoryPicker nativePicker) { return nativePicker.chooseDirectoryAsync(request, handler, owner); }
+
 	class Vector<string>? chooseFile(ShimWindow? parent, IShimDialogPump pump, FilePickerRequest request, IFilePicker nativePicker) { return nativePicker.chooseFile(request); }
+
+	class ICallbackRegistration chooseFileAsync(ShimWindow? parent, IShimDialogPump pump, IApplication application, FilePickerRequest request, IFilePickerHandler handler, CallbackScope owner, IFilePicker nativePicker) { return nativePicker.chooseFileAsync(request, handler, owner); }
 }

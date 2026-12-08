@@ -163,6 +163,11 @@ module = "Tray"
 implementation = "Windows.TrayProvider"
 os = ["windows"]
 
+[[package.providers]]
+module = "Tray"
+implementation = "Unsupported.TrayProvider"
+os = ["ios", "android", "web"]
+
 [[native.bindings]]
 module = "Windows.WindowsTray"
 header = "Windows/Win32Tray.h"

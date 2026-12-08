@@ -3,6 +3,9 @@ import Library.Testing.Expect;
 import Library.UI.Native.Tray;
 
 int main() {
+	/* The compiled desktop target provides a native tray implementation. */
+	Expect.isTrue(SystemTray.isAvailable());
+
 	/* The quit sentinel is a stable, documented token. */
 	Expect.isTrue(TraySignal.quit() == "__quit__");
 

@@ -23,4 +23,6 @@ bool btrcWaylandFieldReplaceRange(BtrcWaylandTextField *field, BtrcShimWindow *w
 void btrcWaylandFieldPoint(BtrcWaylandTextField *field, double x, bool extend);
 bool btrcWaylandFieldEvent(BtrcWaylandTextField *field, BtrcShimWindow *window,
     unsigned id, const BtrcShimEvent *input, bool *handled);
+bool btrcWaylandFieldStandardEdit(BtrcWaylandTextField *field, BtrcShimWindow *window,
+    unsigned id, int action);
 #endif

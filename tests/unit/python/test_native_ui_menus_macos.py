@@ -26,7 +26,7 @@ def test_native_menus(native_project, native_compile, gui_provider_root, sanitiz
         '[[native.bindings]]\nmodule = "MenuProbe"\nheader = "NativeMenuProbe.h"\n'
         'language = "objective-c"\nstandard = "c11"\nos = ["macos"]\n'
         'symbols = ["+[NativeMenuProbe menuCount]", "+[NativeMenuProbe menuTitleAt:]", '
-        '"+[NativeMenuProbe keyOfMenu:item:]", "+[NativeMenuProbe performMenu:item:]", '
+        '"+[NativeMenuProbe keyOfMenu:item:]", "+[NativeMenuProbe responderActionOfMenu:item:]", "+[NativeMenuProbe performMenu:item:]", '
         '"+[NativeMenuProbe chooseInNextTrackedMenu:]", "+[NativeMenuProbe trackedMenus]"]\n'
         '[[native.sources]]\npath = "NativeMenuProbe.m"\nlanguage = "objective-c"\n'
         'standard = "c11"\nos = ["macos"]\n'

@@ -2,8 +2,15 @@ package dev.btrc.shim;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.os.Environment;
+import android.provider.DocumentsContract;
 import android.view.PointerIcon;
 import android.view.Display;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.content.pm.ActivityInfo;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -210,6 +217,9 @@ public final class Shim {
         boolean inside;
         float pointerX;
         float pointerY;
+        int appearanceMode; /* 0 = inherit, 1 = light, 2 = dark */
+        Dialog sheetDialog;
+        Window sheetParent;
 
         Window(Context context, int id, String title) {
             super(context);
@@ -284,6 +294,7 @@ public final class Shim {
         ListPopupWindow popup;
         Symbol symbol;
         double warning, critical;
+        Drawable defaultBackground;
     }
 
     /* The slider a person is dragging, and the one whose drag Escape ended. */
@@ -296,17 +307,75 @@ public final class Shim {
 
     private static final float OFF_SCREEN = 1.0e5f;
 
+    static View currentFocus() {
+        Window top = topWindow();
+        if (top != null) {
+            View focus = top.findFocus();
+            if (focus != null) { return focus; }
+            if (top.sheetDialog != null) {
+                View dialogFocus = top.sheetDialog.getCurrentFocus();
+                if (dialogFocus != null) { return dialogFocus; }
+            }
+        }
+        return activity != null ? activity.getCurrentFocus() : null;
+    }
+
+    private static boolean effectiveDark(Window window) {
+        if (window != null) {
+            if (window.appearanceMode == 1) { return false; }
+            if (window.appearanceMode == 2) { return true; }
+            if (activity != null) {
+                return (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            }
+        }
+        return dark;
+    }
+
+    private static void applyAppearance(Window window) {
+        if (window == null) { return; }
+        boolean isDark = effectiveDark(window);
+        int bg = isDark ? 0xFF1E1E21 : 0xFFEEEEF0;
+        window.setBackgroundColor(bg);
+        if (topWindow() == window && activity != null) {
+            activity.frame().setBackgroundColor(bg);
+            android.view.Window nativeWindow = window.sheetDialog != null ? window.sheetDialog.getWindow() : activity.getWindow();
+            if (nativeWindow != null && Build.VERSION.SDK_INT >= 30) {
+                WindowInsetsController controller = nativeWindow.getInsetsController();
+                if (controller != null) {
+                    int flags = isDark ? 0 : (WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+                    controller.setSystemBarsAppearance(flags, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+                }
+            }
+        }
+    }
+
+    static void windowSetAppearance(final int id, final int mode) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                Window window = windows.get(id);
+                if (window == null) { return; }
+                window.appearanceMode = mode;
+                applyAppearance(window);
+            }
+        });
+    }
+
     /* Put the window on show on the screen and every other window off it. */
     private static void arrange() {
         Window top = topWindow();
         for (int index = 0; index < windows.size(); index++) {
             Window window = windows.valueAt(index);
+            if (window.sheetDialog != null) { continue; }
             window.setTranslationX(window == top ? 0.0f : OFF_SCREEN);
         }
         if (top != null) {
-            top.bringToFront();
-            activity.setTitle(top.title);
-            top.requestFocus();
+            if (top.sheetDialog == null) {
+                top.bringToFront();
+                activity.setTitle(top.title);
+                top.requestFocus();
+            }
+            applyAppearance(top);
         }
     }
 
@@ -529,6 +598,21 @@ public final class Shim {
         });
     }
 
+    private static void detachSheet(Window window, boolean reattachToFrame) {
+        if (window.sheetDialog == null) { return; }
+        Dialog dialog = window.sheetDialog;
+        window.sheetDialog = null;
+        window.sheetParent = null;
+        dialog.setOnCancelListener(null);
+        ViewGroup parent = (ViewGroup) window.getParent();
+        if (parent != null) { parent.removeView(window); }
+        if (dialog.isShowing()) { dialog.dismiss(); }
+        if (reattachToFrame && activity != null) {
+            window.setTranslationX(OFF_SCREEN);
+            activity.frame().addView(window, 0, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        }
+    }
+
     static void windowDestroy(final int id) {
         onUi(new Runnable() {
             @Override
@@ -537,9 +621,11 @@ public final class Shim {
                 if (window == null) {
                     return;
                 }
+                detachSheet(window, false);
                 shown.remove(window);
                 windows.remove(id);
-                activity.frame().removeView(window);
+                ViewGroup parent = (ViewGroup) window.getParent();
+                if (parent != null) { parent.removeView(window); }
                 arrange();
             }
         });
@@ -567,6 +653,85 @@ public final class Shim {
         });
     }
 
+    static void windowPresentSheet(final int id, final int parentId, final int askedWidth, final int askedHeight) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                final Window window = windows.get(id);
+                final Window parent = windows.get(parentId);
+                if (window == null || shown.contains(window)) { return; }
+                if (parent == null || !shown.contains(parent)) {
+                    windowShow(id);
+                    return;
+                }
+                Window before = topWindow();
+                if (before != null) {
+                    pushWindow(before, WINDOW_FOCUS_LOST);
+                }
+                ViewGroup currentParent = (ViewGroup) window.getParent();
+                if (currentParent != null) { currentParent.removeView(window); }
+                window.setTranslationX(0.0f);
+                final Dialog dialog = new Dialog(themed()) {
+                    @Override
+                    public boolean dispatchKeyEvent(KeyEvent event) {
+                        Shim.observeKey(event);
+                        return ShimMenus.shortcut(event) || super.dispatchKeyEvent(event);
+                    }
+
+                    @Override
+                    public boolean dispatchTouchEvent(MotionEvent event) {
+                        Shim.observePointer(event);
+                        return super.dispatchTouchEvent(event);
+                    }
+
+                    @Override
+                    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+                        Shim.observePointer(event);
+                        return super.dispatchGenericMotionEvent(event);
+                    }
+                };
+                dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+                dialog.setCancelable(true);
+                dialog.setCanceledOnTouchOutside(true);
+                int maxW = Math.max(pixels(240), (int) (activity.frame().getWidth() * 0.92f));
+                int maxH = Math.max(pixels(180), (int) (activity.frame().getHeight() * 0.92f));
+                int sheetW = askedWidth > 0 ? Math.min(pixels(askedWidth), maxW) : maxW;
+                int sheetH = askedHeight > 0 ? Math.min(pixels(askedHeight), maxH) : maxH;
+                dialog.setContentView(window, new ViewGroup.LayoutParams(sheetW, sheetH));
+                android.view.Window dialogWindow = dialog.getWindow();
+                if (dialogWindow != null) {
+                    dialogWindow.setLayout(sheetW, sheetH);
+                    dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+                    WindowManager.LayoutParams lp = dialogWindow.getAttributes();
+                    lp.dimAmount = 0.45f;
+                    dialogWindow.setAttributes(lp);
+                }
+                window.sheetParent = parent;
+                window.sheetDialog = dialog;
+                dialog.setOnCancelListener(new DialogInterface.OnCancelListener() {
+                    @Override
+                    public void onCancel(DialogInterface d) {
+                        if (window.sheetDialog != dialog) { return; }
+                        boolean top = topWindow() == window;
+                        detachSheet(window, true);
+                        shown.remove(window);
+                        arrange();
+                        if (top) { pushWindow(window, WINDOW_FOCUS_LOST); }
+                        pushWindow(window, WINDOW_CLOSE_REQUESTED);
+                        pushWindow(window, WINDOW_HIDDEN);
+                        Window next = topWindow();
+                        if (top && next != null) { pushWindow(next, WINDOW_FOCUS_GAINED); }
+                    }
+                });
+                shown.add(window);
+                dialog.show();
+                applyAppearance(window);
+                pushWindow(window, WINDOW_SHOWN);
+                pushWindow(window, WINDOW_FOCUS_GAINED);
+            }
+        });
+    }
+
     static void windowHide(final int id) {
         onUi(new Runnable() {
             @Override
@@ -576,6 +741,7 @@ public final class Shim {
                     return;
                 }
                 boolean top = topWindow() == window;
+                detachSheet(window, true);
                 shown.remove(window);
                 window.clearFocus();
                 arrange();
@@ -883,6 +1049,7 @@ public final class Shim {
     }
 
     private static final int REQUEST_FILE_PICKER = 4097;
+    private static final int REQUEST_FOLDER_PICKER = 4098;
     private static final Object fileDialogLock = new Object();
     private static final SparseArray<FileDialogState> fileDialogs = new SparseArray<>();
     private static int nextFileDialogId = 1;
@@ -892,6 +1059,38 @@ public final class Shim {
         int state;
         final ArrayList<String> paths = new ArrayList<>();
         String error = "";
+    }
+
+    private static void wakeLoop() {
+        push(2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, null);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static String resolveTreeUri(Uri treeUri) {
+        if (treeUri == null) { return ""; }
+        try {
+            if ("com.android.externalstorage.documents".equals(treeUri.getAuthority())) {
+                String docId = DocumentsContract.getTreeDocumentId(treeUri);
+                if (docId != null) {
+                    int colon = docId.indexOf(':');
+                    String volume = colon >= 0 ? docId.substring(0, colon) : docId;
+                    String relative = colon >= 0 ? docId.substring(colon + 1) : "";
+                    if ("primary".equalsIgnoreCase(volume)) {
+                        File root = Environment.getExternalStorageDirectory();
+                        return relative.isEmpty() ? root.getAbsolutePath() : new File(root, relative).getAbsolutePath();
+                    }
+                    if (!volume.isEmpty()) {
+                        return relative.isEmpty() ? "/storage/" + volume : "/storage/" + volume + "/" + relative;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return treeUri.toString();
+    }
+
+    static int openFolderDialog(final String title) {
+        return openFileDialog(3, title, "");
     }
 
     private static String[] mimeTypesFromFilters(String filters) {
@@ -964,10 +1163,11 @@ public final class Shim {
             id = nextFileDialogId++;
             fileDialogs.put(id, entry);
         }
-        if (mode != 1 && mode != 2) {
+        final boolean isFolder = (mode == 3 || mode == 4);
+        if (mode != 1 && mode != 2 && !isFolder) {
             synchronized (fileDialogLock) {
                 entry.state = 4;
-                entry.error = "Android document picker only supports opening files as local copies";
+                entry.error = "Android document picker supports opening files and folders";
             }
             return id;
         }
@@ -984,27 +1184,35 @@ public final class Shim {
                     activeFileDialogId = id;
                 }
                 try {
-                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                    intent.addCategory(Intent.CATEGORY_OPENABLE);
-                    if (mode == 2) {
-                        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                    }
-                    String[] mimes = mimeTypesFromFilters(filters);
-                    if (mimes.length == 1) {
-                        intent.setType(mimes[0]);
+                    if (isFolder) {
+                        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+                        activity.startActivityForResult(intent, REQUEST_FOLDER_PICKER);
                     } else {
-                        intent.setType("*/*");
-                        if (mimes.length > 1) {
-                            intent.putExtra(Intent.EXTRA_MIME_TYPES, mimes);
+                        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        if (mode == 2) {
+                            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                         }
+                        String[] mimes = mimeTypesFromFilters(filters);
+                        if (mimes.length == 1) {
+                            intent.setType(mimes[0]);
+                        } else {
+                            intent.setType("*/*");
+                            if (mimes.length > 1) {
+                                intent.putExtra(Intent.EXTRA_MIME_TYPES, mimes);
+                            }
+                        }
+                        activity.startActivityForResult(intent, REQUEST_FILE_PICKER);
                     }
-                    activity.startActivityForResult(intent, REQUEST_FILE_PICKER);
                 } catch (Exception failure) {
                     synchronized (fileDialogLock) {
                         activeFileDialogId = 0;
                         entry.state = 4;
                         entry.error = failure.getMessage() == null ? "Android file picker is unavailable" : failure.getMessage();
                     }
+                    wakeLoop();
                 }
             }
         });
@@ -1012,7 +1220,7 @@ public final class Shim {
     }
 
     static boolean handleActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode != REQUEST_FILE_PICKER) {
+        if (requestCode != REQUEST_FILE_PICKER && requestCode != REQUEST_FOLDER_PICKER) {
             return false;
         }
         final FileDialogState entry;
@@ -1029,6 +1237,36 @@ public final class Shim {
             synchronized (fileDialogLock) {
                 entry.state = 2;
             }
+            wakeLoop();
+            return true;
+        }
+        if (requestCode == REQUEST_FOLDER_PICKER) {
+            Uri treeUri = data.getData();
+            if (treeUri == null) {
+                synchronized (fileDialogLock) {
+                    entry.state = 2;
+                }
+                wakeLoop();
+                return true;
+            }
+            int takeFlags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if (takeFlags != 0) {
+                try {
+                    activity.getContentResolver().takePersistableUriPermission(treeUri, takeFlags);
+                } catch (SecurityException ignored) {
+                }
+            }
+            String resolved = resolveTreeUri(treeUri);
+            synchronized (fileDialogLock) {
+                if (resolved.isEmpty()) {
+                    entry.state = 3;
+                    entry.error = "Android folder picker returned an empty location";
+                } else {
+                    entry.paths.add(resolved);
+                    entry.state = 1;
+                }
+            }
+            wakeLoop();
             return true;
         }
         final ArrayList<Uri> uris = new ArrayList<>();
@@ -1089,11 +1327,13 @@ public final class Shim {
                         entry.paths.addAll(copied);
                         entry.state = 1;
                     }
+                    wakeLoop();
                 } catch (Exception failure) {
                     synchronized (fileDialogLock) {
                         entry.state = 3;
                         entry.error = failure.getMessage() == null ? "cannot copy picked file" : failure.getMessage();
                     }
+                    wakeLoop();
                 }
             }
         }, "btrc-file-picker-copy").start();
@@ -1479,6 +1719,7 @@ public final class Shim {
         field.setSingleLine(true);
         field.setText(text);
         field.setHint(placeholder);
+        control.defaultBackground = field.getBackground();
         field.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence before, int start, int count, int after) {}
@@ -1900,6 +2141,16 @@ public final class Shim {
         });
     }
 
+    static void spinnerSetColor(final int handle, final boolean custom, final int red, final int green, final int blue, final int alpha) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                ProgressBar spinner = (ProgressBar) control(handle).view;
+                spinner.setIndeterminateTintList(custom ? ColorStateList.valueOf(Color.argb(alpha, red, green, blue)) : null);
+            }
+        });
+    }
+
     static void levelSet(final int handle, final double warning, final double critical, final double value) {
         onUi(new Runnable() {
             @Override
@@ -1922,6 +2173,28 @@ public final class Shim {
                 control.maximum = maximum;
                 control.value = value;
                 showSlider(control);
+            }
+        });
+    }
+
+    static void sliderSetAccentColor(final int handle, final boolean custom, final int red, final int green, final int blue, final int alpha) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                SeekBar bar = (SeekBar) control(handle).view;
+                ColorStateList tint = custom ? ColorStateList.valueOf(Color.argb(alpha, red, green, blue)) : null;
+                bar.setProgressTintList(tint);
+                bar.setThumbTintList(tint);
+            }
+        });
+    }
+
+    static void sliderSetTrackColor(final int handle, final boolean custom, final int red, final int green, final int blue, final int alpha) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                SeekBar bar = (SeekBar) control(handle).view;
+                bar.setProgressBackgroundTintList(custom ? ColorStateList.valueOf(Color.argb(alpha, red, green, blue)) : null);
             }
         });
     }
@@ -1989,6 +2262,32 @@ public final class Shim {
             @Override
             public void run() {
                 ((EditText) control(handle).view).setHint(placeholder);
+            }
+        });
+    }
+
+    static void textSetAlignment(final int handle, final int alignment) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                int horizontal = alignment == 1 ? Gravity.CENTER_HORIZONTAL : (alignment == 2 ? Gravity.END : Gravity.START);
+                ((EditText) control(handle).view).setGravity(horizontal | Gravity.CENTER_VERTICAL);
+            }
+        });
+    }
+
+    static void textSetBorderless(final int handle, final boolean borderless) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                Control control = control(handle);
+                EditText field = (EditText) control.view;
+                if (borderless) {
+                    field.setBackground(null);
+                    field.setPadding(pixels(4), 0, pixels(4), 0);
+                } else {
+                    field.setBackground(control.defaultBackground);
+                }
             }
         });
     }

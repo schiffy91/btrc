@@ -79,6 +79,7 @@ void btrcShimLabelSetAlignment(BtrcShimControl* label, int alignment);
 /* A spinner: work in progress with no known end. It takes no input. */
 BtrcShimControl* btrcShimSpinnerCreate(unsigned int id);
 void btrcShimSpinnerSetRunning(BtrcShimControl* spinner, bool running);
+void btrcShimSpinnerSetColor(BtrcShimControl* spinner, bool custom, int red, int green, int blue, int alpha);
 
 /* A capacity bar from zero to one: green below `warning`, amber from it,
  * red from `critical`. It takes no input. */
@@ -91,6 +92,8 @@ void btrcShimLevelSetValue(BtrcShimControl* level, double value);
  * _CANCELLED that Escape gave a drag up. */
 BtrcShimControl* btrcShimSliderCreate(unsigned int id);
 void btrcShimSliderSet(BtrcShimControl* slider, double minimum, double maximum, double step, double value);
+void btrcShimSliderSetAccentColor(BtrcShimControl* slider, bool custom, int red, int green, int blue, int alpha);
+void btrcShimSliderSetTrackColor(BtrcShimControl* slider, bool custom, int red, int green, int blue, int alpha);
 
 /* A select: a button showing one text that opens a list of items. It never
  * changes what it shows itself. BTRC_SHIM_EVENT_CONTROL_SELECT_OPENED says a
@@ -114,6 +117,9 @@ int btrcShimSelectNaturalWidth(BtrcShimControl* select);
 BtrcShimControl* btrcShimTextCreate(unsigned int id, const char* text, const char* placeholder);
 void btrcShimTextSet(BtrcShimControl* field, const char* text);
 void btrcShimTextSetPlaceholder(BtrcShimControl* field, const char* placeholder);
+/* Horizontal alignment: 0 leading, 1 center, 2 trailing. */
+void btrcShimTextSetAlignment(BtrcShimControl* field, int alignment);
+void btrcShimTextSetBorderless(BtrcShimControl* field, bool borderless);
 
 /* A picture, shown whole and undistorted in whatever frame it is given.
  * `pixels` is `width` by `height` RGBA, copied; NULL shows nothing. It takes

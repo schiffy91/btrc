@@ -11,7 +11,9 @@ struct BtrcWaylandTextField {
     BtrcEditBuffer edit;
     BtrcWaylandControlText display, placeholder;
     BtrcSystemTextFont *metricFont;
-    double size, scale, scroll;
+    double size, scale, scroll, lastWidth;
+    int alignment;
+    bool borderless;
     char *composition;
     size_t preeditCursor, preeditEnd;
     bool preeditCursorHidden;
@@ -80,6 +82,20 @@ void btrcShimTextSetPlaceholder(BtrcShimControl *control, const char *value) {
     if (field && value && btrcWaylandSetControlText(&field->placeholder, value)) { btrcWaylandControlChanged(control); }
 }
 
+void btrcShimTextSetAlignment(BtrcShimControl *control, int alignment) {
+    BtrcWaylandTextField *field = btrcWaylandFieldState(control);
+    if (!field || alignment < 0 || alignment > 2 || field->alignment == alignment) { return; }
+    field->alignment = alignment;
+    btrcWaylandControlChanged(control);
+}
+
+void btrcShimTextSetBorderless(BtrcShimControl *control, bool borderless) {
+    BtrcWaylandTextField *field = btrcWaylandFieldState(control);
+    if (!field || field->borderless == borderless) { return; }
+    field->borderless = borderless;
+    btrcWaylandControlChanged(control);
+}
+
 static double advance(BtrcWaylandTextField *field, BtrcSystemTextRun *run, char *text, size_t offset) {
     if (!offset) { return 0; }
     double position;
@@ -97,11 +113,19 @@ static double advance(BtrcWaylandTextField *field, BtrcSystemTextRun *run, char 
 void btrcWaylandFieldPoint(BtrcWaylandTextField *field, double x, bool extend) {
     BtrcEditBuffer *edit = &field->edit;
     size_t lo = 0, hi = edit->clusters.count;
-    x += field->scroll - PADDING;
     /* The editing buffer contains committed text; its offsets can be used
      * directly against the display run until a preedit intervenes. */
     BtrcSystemTextRun *run = field->composition ? NULL :
         btrcWaylandLayoutControlText(&field->display, field->size, false, field->scale, -1, BTRC_TEXT_UNBOUNDED);
+    double alignOffset = 0.0;
+    if (field->alignment != 0 && field->lastWidth > 2.0 * PADDING && run) {
+        double available = field->lastWidth - 2.0 * PADDING;
+        double textWidth = btrcSystemTextAdvance(run);
+        if (available > textWidth) {
+            alignOffset = field->alignment == 1 ? (available - textWidth) / 2.0 : (available - textWidth);
+        }
+    }
+    x += field->scroll - PADDING - alignOffset;
     int hit;
     if (btrcSystemTextHitTest(run, x, &hit) && hit >= 0 &&
         btrcGraphemeFloor(&edit->clusters, (size_t)hit) == (size_t)hit) {
@@ -134,11 +158,14 @@ static void fill(const BtrcWaylandControlCanvas *canvas, double x, double y, dou
 void btrcWaylandFieldPaint(BtrcWaylandTextField *field, const BtrcWaylandControlCanvas *canvas) {
     BtrcWaylandRect frame = canvas->frame;
     field->scale = canvas->scale;
+    field->lastWidth = frame.width;
     unsigned char paper = canvas->dark ? 47 : 255, ink = canvas->dark ? 245 : 32;
     const unsigned char border[] = {128,128,128,255}, focus[] = {65,138,223,255}, selection[] = {56,112,182,255};
     unsigned char background[] = {paper,paper,paper,255};
-    fill(canvas, frame.x, frame.y, frame.width, frame.height, canvas->focused ? focus : border);
-    fill(canvas, frame.x + 1, frame.y + 1, frame.width - 2, frame.height - 2, background);
+    if (!field->borderless) {
+        fill(canvas, frame.x, frame.y, frame.width, frame.height, canvas->focused ? focus : border);
+        fill(canvas, frame.x + 1, frame.y + 1, frame.width - 2, frame.height - 2, background);
+    }
     bool placeholder = !field->display.value;
     BtrcWaylandControlText *text = placeholder ? &field->placeholder : &field->display;
     BtrcSystemTextRun *run = btrcWaylandLayoutControlText(text, field->size, false, canvas->scale, -1, BTRC_TEXT_UNBOUNDED);
@@ -159,7 +186,14 @@ void btrcWaylandFieldPaint(BtrcWaylandTextField *field, const BtrcWaylandControl
     double available = fmax(0, frame.width - 2 * PADDING);
     if (caret < field->scroll) { field->scroll = caret; }
     if (caret > field->scroll + available) { field->scroll = caret - available; }
-    double x = frame.x + PADDING - field->scroll;
+    double alignOffset = 0.0;
+    if (field->alignment != 0 && run) {
+        double textWidth = btrcSystemTextAdvance(run);
+        if (available > textWidth) {
+            alignOffset = field->alignment == 1 ? (available - textWidth) / 2.0 : (available - textWidth);
+        }
+    }
+    double x = frame.x + PADDING + alignOffset - field->scroll;
     BtrcWaylandControlCanvas inner = *canvas;
     inner.frame.x += PADDING;
     inner.frame.width = available;
@@ -288,4 +322,34 @@ bool btrcWaylandFieldEvent(BtrcWaylandTextField *field, BtrcShimWindow *window,
         } else { *handled = false; return true; }
     }
     return publish(field, window, id, BTRC_SHIM_EVENT_CONTROL_TEXT_CHANGED);
+}
+
+bool btrcWaylandFieldStandardEdit(BtrcWaylandTextField *field, BtrcShimWindow *window,
+    unsigned id, int action) {
+    if (!field || !window || field->composition) { return true; }
+    BtrcEditBuffer *edit = &field->edit;
+    if (action == 4) {
+        btrcEditSelect(edit, 0, SIZE_MAX);
+        return publish(field, window, id, BTRC_SHIM_EVENT_CONTROL_TEXT_CHANGED);
+    }
+    if (action == 1 || action == 2) {
+        if (edit->anchor == edit->caret) { return true; }
+        char *selected = btrcEditSelection(edit);
+        if (!selected) { return false; }
+        bool copied = btrcShimSetClipboardText(selected);
+        free(selected);
+        if (action == 2) { return true; }
+        if (!copied || !btrcEditReplace(edit, "")) { return false; }
+        return publish(field, window, id, BTRC_SHIM_EVENT_CONTROL_TEXT_CHANGED);
+    }
+    if (action == 3) {
+        char *clipboard = btrcShimGetClipboardText();
+        if (!clipboard) { return true; }
+        clipboard[strcspn(clipboard, "\r\n")] = 0;
+        bool pasted = btrcEditReplace(edit, clipboard);
+        btrcShimFree(clipboard);
+        if (!pasted) { return false; }
+        return publish(field, window, id, BTRC_SHIM_EVENT_CONTROL_TEXT_CHANGED);
+    }
+    return true;
 }

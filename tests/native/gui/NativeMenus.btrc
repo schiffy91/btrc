@@ -47,7 +47,7 @@ class Steps implements IApplicationWork {
 		GUI.setAppName("StudioLive");
 		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.menuTitleAt(0L)), "StudioLive", "GUI.setAppName updates an installed menu bar live");
 		var more = Menu("More").add((int)MENU_CHECKED, "Checked", true, true);
-		var edit = Menu("Edit").add((int)MENU_UNDO, "Undo", true, false, KeyChord.parse("Cmd+Z")).addSeparator().add((int)MENU_DISABLED, "Disabled", false).addSubmenu(more);
+		var edit = Menu("Edit").add((int)MENU_UNDO, "Undo", true, false, KeyChord.parse("Cmd+Z")).addSeparator().addStandardEdit(STANDARD_EDIT_CUT).addStandardEdit(STANDARD_EDIT_COPY).addStandardEdit(STANDARD_EDIT_PASTE).addStandardEdit(STANDARD_EDIT_SELECT_ALL).addSeparator().add((int)MENU_DISABLED, "Disabled", false).addSubmenu(more);
 		var help = Menu("Help").add(10, "Shortcuts", true, false, KeyChord.parse("Cmd+Backslash"));
 		self.bar = GUI.setMenuBar(MenuBar("Menus", (int)MENU_SETTINGS).add(help).add(edit), self._log, self._scope);
 		Expect.intEq(NativeMenuProbe.menuCount(), 4L, "application, Edit, Window and trailing Help menus");
@@ -56,6 +56,14 @@ class Steps implements IApplicationWork {
 		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.menuTitleAt(2L)), "Window");
 		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.menuTitleAt(3L)), "Help");
 		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.keyOfMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Undo"))), "z:1048576", "Cmd+Z as AppKit's key equivalent");
+		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.keyOfMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Cut"))), "x:1048576", "Cmd+X standard edit shortcut");
+		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.keyOfMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Copy"))), "c:1048576", "Cmd+C standard edit shortcut");
+		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.keyOfMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Paste"))), "v:1048576", "Cmd+V standard edit shortcut");
+		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.keyOfMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Select All"))), "a:1048576", "Cmd+A standard edit shortcut");
+		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.responderActionOfMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Cut"))), "cut:", "Cut routes to AppKit First Responder");
+		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.responderActionOfMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Copy"))), "copy:", "Copy routes to AppKit First Responder");
+		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.responderActionOfMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Paste"))), "paste:", "Paste routes to AppKit First Responder");
+		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.responderActionOfMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Select All"))), "selectAll:", "Select All routes to AppKit First Responder");
 		Expect.strEq(AppKitText.ownedValue(NativeMenuProbe.keyOfMenu(AppKitText.nativeValue("Help"), AppKitText.nativeValue("Shortcuts"))), "\\:1048576", "Cmd+Backslash as AppKit's key equivalent");
 		Expect.isFalse(NativeMenuProbe.performMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Disabled")), "a disabled item stays disabled");
 		Expect.isTrue(NativeMenuProbe.performMenu(AppKitText.nativeValue("Edit"), AppKitText.nativeValue("Undo")));

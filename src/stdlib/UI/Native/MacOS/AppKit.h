@@ -31,3 +31,5 @@
 @interface NSApplication (BtrcAppName)
 - (void)btrcSetAppName:(NSString *)name;
 @end
+
+#import "AppKitControls.h"

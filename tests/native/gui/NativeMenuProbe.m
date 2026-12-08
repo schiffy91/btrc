@@ -27,6 +27,13 @@ static NSMenu *btrcProbeMenu(NSString *title) {
 	return [NSString stringWithFormat:@"%@:%lu", found.keyEquivalent, (unsigned long)found.keyEquivalentModifierMask];
 }
 
++ (NSString *)responderActionOfMenu:(NSString *)menu item:(NSString *)item {
+	NSMenuItem *found = [btrcProbeMenu(menu) itemWithTitle:item];
+	if (found == nil || found.action == NULL) { return @""; }
+	if (found.target != nil) { return @"has-target"; }
+	return NSStringFromSelector(found.action);
+}
+
 + (BOOL)performMenu:(NSString *)menu item:(NSString *)item {
 	NSMenu *owner = btrcProbeMenu(menu);
 	NSInteger index = [owner indexOfItemWithTitle:item];

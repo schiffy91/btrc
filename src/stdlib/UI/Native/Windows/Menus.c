@@ -15,6 +15,7 @@ typedef struct {
     HACCEL shortcuts;
     /* Native accelerator commands use 16-bit ids. Each slot maps to a full application id. */
     int *actions;
+    bool *actionIsStandard;
     unsigned *commandByRow;
     int shortcutCount;
     HMENU popup;
@@ -22,7 +23,18 @@ typedef struct {
     POINT point;
 } WinMenu;
 
+enum { BTRC_WIN_STD_EDIT_POPUP_BASE = 0x7FFF0000u };
+
 static BtrcShimMenu *bar, *popup;
+
+static void performStandardEdit(int action) {
+    HWND focused = GetFocus();
+    if (!focused) return;
+    if (action == 1) { SendMessageW(focused, WM_CUT, 0u, 0); }
+    else if (action == 2) { SendMessageW(focused, WM_COPY, 0u, 0); }
+    else if (action == 3) { SendMessageW(focused, WM_PASTE, 0u, 0); }
+    else if (action == 4) { SendMessageW(focused, EM_SETSEL, 0u, (LPARAM)-1); }
+}
 
 static wchar_t *displayText(const BtrcShimMenuItem *row) {
     wchar_t *title = btrcWinWide(row->title), *shortcut = btrcWinWide(row->shortcut), *result = NULL;
@@ -66,13 +78,15 @@ static HMENU build(BtrcShimMenu *tree, int parent, int *index) {
             submenu = build(tree, position, index);
             flags |= MF_POPUP;
         }
-        UINT command = tree->bar ? ((WinMenu *)tree->platform)->commandByRow[rowIndex] : (unsigned)row->id;
+        UINT command = tree->bar ? ((WinMenu *)tree->platform)->commandByRow[rowIndex] :
+            (row->kind == BTRC_MENU_STANDARD_EDIT ? (BTRC_WIN_STD_EDIT_POPUP_BASE + (unsigned)row->id) : (unsigned)row->id);
         BOOL ok = (row->kind != BTRC_MENU_SUBMENU || submenu) &&
             AppendMenuW(menu, flags, submenu ? (UINT_PTR)submenu : command, text);
         free(text);
         if (!ok) { if (submenu) DestroyMenu(submenu); goto failed; }
         if (tree->bar && !submenu) {
-            MENUITEMINFOW info = {.cbSize = sizeof info, .fMask = MIIM_DATA, .dwItemData = (ULONG_PTR)row->id};
+            intptr_t payload = row->kind == BTRC_MENU_STANDARD_EDIT ? -(intptr_t)row->id : (intptr_t)row->id;
+            MENUITEMINFOW info = {.cbSize = sizeof info, .fMask = MIIM_DATA, .dwItemData = (ULONG_PTR)payload};
             if (!SetMenuItemInfoW(menu, (UINT)(GetMenuItemCount(menu)-1), TRUE, &info)) goto failed;
         }
     }
@@ -106,19 +120,21 @@ static bool enabled(BtrcShimMenu *menu, int index) {
 static bool makeShortcuts(BtrcShimMenu *tree, WinMenu *native) {
     ACCEL *entries = tree->count ? calloc((size_t)tree->count, sizeof *entries) : NULL;
     native->actions = tree->count ? calloc((size_t)tree->count, sizeof *native->actions) : NULL;
+    native->actionIsStandard = tree->count ? calloc((size_t)tree->count, sizeof *native->actionIsStandard) : NULL;
     native->commandByRow = tree->count ? calloc((size_t)tree->count, sizeof *native->commandByRow) : NULL;
-    if (tree->count && (!entries || !native->actions || !native->commandByRow)) { free(entries); return false; }
+    if (tree->count && (!entries || !native->actions || !native->actionIsStandard || !native->commandByRow)) { free(entries); return false; }
     for (int i = 0; i < tree->count; i++) {
         BtrcShimMenuItem *row = &tree->items[i];
         native->commandByRow[i] = 65536u + (unsigned)i;
         int key = virtualKey(row->key);
-        if (!key || row->kind != BTRC_MENU_ACTION || (row->modifiers & BTRC_SHIM_MOD_GUI) || !enabled(tree,i)) continue;
+        if (!key || (row->kind != BTRC_MENU_ACTION && row->kind != BTRC_MENU_STANDARD_EDIT) || (row->modifiers & BTRC_SHIM_MOD_GUI) || !enabled(tree,i)) continue;
         int slot = native->shortcutCount++;
         if (slot >= USHRT_MAX) { free(entries); return false; }
         BYTE flags = FVIRTKEY | ((row->modifiers & BTRC_SHIM_MOD_SHIFT) ? FSHIFT : 0) |
             ((row->modifiers & BTRC_SHIM_MOD_CTRL) ? FCONTROL : 0) | ((row->modifiers & BTRC_SHIM_MOD_ALT) ? FALT : 0);
         entries[slot] = (ACCEL){flags, (WORD)key, (WORD)(slot+1)};
         native->actions[slot] = row->id;
+        native->actionIsStandard[slot] = (row->kind == BTRC_MENU_STANDARD_EDIT);
         native->commandByRow[i] = (unsigned)(slot+1);
     }
     if (native->shortcutCount) native->shortcuts = CreateAcceleratorTableW(entries, native->shortcutCount);
@@ -229,6 +245,7 @@ void btrcShimMenuDismiss(BtrcShimMenu *tree) {
     if (native->shortcuts) DestroyAcceleratorTable(native->shortcuts);
     if (native->popup) DestroyMenu(native->popup);
     free(native->actions);
+    free(native->actionIsStandard);
     free(native->commandByRow);
     free(native);
     tree->platform = NULL;
@@ -243,7 +260,11 @@ bool btrcWinMenuMessage(HWND window, UINT message, WPARAM w, LPARAM l) {
                                             native->point.x, native->point.y, window, NULL);
             if (popup == tree) {
                 popup = NULL;
-                if (id) push(tree, (int)id);
+                if (id >= BTRC_WIN_STD_EDIT_POPUP_BASE + 1u && id <= BTRC_WIN_STD_EDIT_POPUP_BASE + 4u) {
+                    performStandardEdit((int)(id - BTRC_WIN_STD_EDIT_POPUP_BASE));
+                } else if (id) {
+                    push(tree, (int)id);
+                }
                 push(tree, 0);
             }
         }
@@ -256,11 +277,18 @@ bool btrcWinMenuMessage(HWND window, UINT message, WPARAM w, LPARAM l) {
         MENUITEMINFOW info = {.cbSize = sizeof info, .fMask = MIIM_DATA | MIIM_STATE};
         if (GetMenuInfo((HMENU)l, &owner) && owner.dwMenuData == (ULONG_PTR)bar->token &&
             GetMenuItemInfoW((HMENU)l, (UINT)w, TRUE, &info) && info.dwItemData && !(info.fState & MFS_DISABLED)) {
-            push(bar, (int)info.dwItemData); return true;
+            intptr_t payload = (intptr_t)info.dwItemData;
+            if (payload < 0) { performStandardEdit((int)(-payload)); }
+            else { push(bar, (int)payload); }
+            return true;
         }
     } else if (message == WM_COMMAND && HIWORD(w) == 1 && !l) {
         unsigned slot = LOWORD(w);
-        if (slot && slot <= (unsigned)native->shortcutCount) { push(bar, native->actions[slot-1]); return true; }
+        if (slot && slot <= (unsigned)native->shortcutCount) {
+            if (native->actionIsStandard[slot-1]) { performStandardEdit(native->actions[slot-1]); }
+            else { push(bar, native->actions[slot-1]); }
+            return true;
+        }
     }
     return false;
 }
@@ -275,8 +303,12 @@ bool btrcWinMenuShortcut(MSG *message) {
     /* ACCEL has no Windows-key bit. Match that modifier explicitly. */
     for (int i = 0; i < bar->count; i++) {
         BtrcShimMenuItem *row = &bar->items[i];
-        if (row->kind == BTRC_MENU_ACTION && row->modifiers == modifiers &&
-            (WPARAM)virtualKey(row->key) == message->wParam && enabled(bar,i)) { push(bar,row->id); return true; }
+        if ((row->kind == BTRC_MENU_ACTION || row->kind == BTRC_MENU_STANDARD_EDIT) && row->modifiers == modifiers &&
+            (WPARAM)virtualKey(row->key) == message->wParam && enabled(bar,i)) {
+            if (row->kind == BTRC_MENU_STANDARD_EDIT) { performStandardEdit(row->id); }
+            else { push(bar, row->id); }
+            return true;
+        }
     }
     return false;
 }

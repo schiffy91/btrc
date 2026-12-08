@@ -1,14 +1,15 @@
-import Library.UI.Native.MacOS.MacOSViewState;
 import Library.Core.Math;
-import Library.UI.Native.SliderInteraction;
-import Library.UI.Native.MacOS.AppKitEvents;
-import Library.UI.Native.MacOS.MacOSViewInput;
+import Library.Interop.Callback;
+import Library.Media.Image;
 import Library.UI.Canvas.Element;
 import Library.UI.Native.ControlEvents;
-import Library.Interop.Callback;
 import Library.UI.Native.ISlider;
+import Library.UI.Native.MacOS.AppKitEvents;
 import Library.UI.Native.MacOS.AppKitText;
 import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSViewInput;
+import Library.UI.Native.MacOS.MacOSViewState;
+import Library.UI.Native.SliderInteraction;
 
 class MacOSSliderFocus implements IAppKitNotificationObserver {
 	private MacOSSlider _slider;
@@ -217,20 +218,7 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 		double fraction = Math.maxDouble(0.0, Math.minDouble(1.0, (old.doubleValue() - minValue) / span));
 		double expectedX = bar.origin.x + fraction * travel;
 		if (Math.absDouble(knob.origin.x - expectedX) <= 2.0) { return; }
-		var fresh = NSSliderCell.new();
-		if (fresh == null) { return; }
-		fresh.setSliderType(old.sliderType());
-		fresh.setControlSize(old.controlSize());
-		fresh.setMinValue(minValue);
-		fresh.setMaxValue(maxValue);
-		fresh.setNumberOfTickMarks(old.numberOfTickMarks());
-		fresh.setTickMarkPosition(old.tickMarkPosition());
-		fresh.setAllowsTickMarkValuesOnly(old.allowsTickMarkValuesOnly());
-		fresh.setContinuous(old.isContinuous());
-		fresh.setEnabled(old.isEnabled());
-		fresh.setDoubleValue(old.doubleValue());
-		slider.setCell(fresh);
-		view.setNeedsDisplay(true);
+		slider.btrcReplaceStaleCell();
 	}
 
 	public void setRange(double minimum, double maximum, double step) {
@@ -449,6 +437,24 @@ class MacOSSlider implements ISlider, IMacOSView, IMacOSViewEligibility, IAppKit
 	}
 
 	public bool isEnabled() { return self.control().isEnabled(); }
+
+	public void setAccentColor(RGBA? color) {
+		var control = self.control();
+		if (color == null) {
+			control.btrcSetAccentColorCustom(false, 0.0, 0.0, 0.0, 0.0);
+			return;
+		}
+		control.btrcSetAccentColorCustom(true, (double)color.red / 255.0, (double)color.green / 255.0, (double)color.blue / 255.0, (double)color.alpha / 255.0);
+	}
+
+	public void setTrackColor(RGBA? color) {
+		var control = self.control();
+		if (color == null) {
+			control.btrcSetTrackColorCustom(false, 0.0, 0.0, 0.0, 0.0);
+			return;
+		}
+		control.btrcSetTrackColorCustom(true, (double)color.red / 255.0, (double)color.green / 255.0, (double)color.blue / 255.0, (double)color.alpha / 255.0);
+	}
 
 	public CallbackCancellation close() {
 		self._view.requireDetached();

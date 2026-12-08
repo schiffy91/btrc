@@ -1,4 +1,6 @@
 import Library.Core.Collections.Vector;
+import Library.Interop.Callback;
+import Library.UI.Native.IApplication;
 import Library.UI.Native.Shim.ShimTextField;
 import Library.UI.Native.ITextField;
 import Library.UI.Native.ISelect;
@@ -34,5 +36,9 @@ class ShimFeatures {
 
 	class string? chooseDirectory(ShimWindow? window, IShimDialogPump pump, DirectoryPickerRequest request) { return DirectoryPickerProvider.choose(window, pump, request); }
 
+	class ICallbackRegistration chooseDirectoryAsync(ShimWindow? window, IShimDialogPump pump, IApplication application, DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner) { return DirectoryPickerProvider.chooseAsync(window, pump, application, request, handler, owner); }
+
 	class Vector<string>? chooseFile(ShimWindow? window, IShimDialogPump pump, FilePickerRequest request) { return DirectoryPickerProvider.chooseFile(window, pump, request); }
+
+	class ICallbackRegistration chooseFileAsync(ShimWindow? window, IShimDialogPump pump, IApplication application, FilePickerRequest request, IFilePickerHandler handler, CallbackScope owner) { return DirectoryPickerProvider.chooseFileAsync(window, pump, application, request, handler, owner); }
 }

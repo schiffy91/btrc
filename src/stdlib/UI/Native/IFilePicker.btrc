@@ -12,8 +12,9 @@
  * an unavailable or unsupported dialog mode, a native failure, or when
  * opened from inside native event dispatch on pumping platforms. */
 
-import Library.Core.Text.Strings;
 import Library.Core.Collections.Vector;
+import Library.Core.Text.Strings;
+import Library.Interop.Callback;
 
 /// Selects an open or save operation and the kinds of paths the dialog accepts.
 enum FilePickerMode {
@@ -164,8 +165,16 @@ class FilePickerRequest {
 	}
 }
 
+/// Receives the result of an asynchronous native file chooser on the UI executor.
+interface IFilePickerHandler {
+	/// Receives the selected paths, or null when the dialog was cancelled.
+	@ui void filePickerCompleted(Vector<string>? paths);
+}
+
 /// Presents a file or directory chooser through the selected native provider.
 interface IFilePicker {
 	/// Presents the request and returns the selected paths, or null when the user cancels.
 	Vector<string>? chooseFile(FilePickerRequest request);
+	/// Presents the request without blocking the event loop and delivers the result to the handler under the callback scope.
+	ICallbackRegistration chooseFileAsync(FilePickerRequest request, IFilePickerHandler handler, CallbackScope owner);
 }

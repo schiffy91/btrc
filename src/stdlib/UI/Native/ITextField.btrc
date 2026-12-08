@@ -2,6 +2,7 @@
 
 import Library.Interop.Callback;
 import Library.UI.Native.ControlEvents;
+import Library.UI.Native.ILabel;
 import Library.UI.Native.IView;
 
 /// The platform owns text editing, selection, input composition and undo.
@@ -39,6 +40,10 @@ interface ITextField extends IView {
 	void setEnabled(bool enabled);
 	/// Sets the control's font size in points, subject to the provider's supported range.
 	void setFont(double size);
+	/// Sets horizontal text alignment within the text field.
+	void setAlignment(TextAlignment alignment);
+	/// Removes or restores native border and background chrome on the text field.
+	void setBorderless(bool borderless);
 	/// Requests keyboard focus for this text field when attached to an open window.
 	void focus();
 }

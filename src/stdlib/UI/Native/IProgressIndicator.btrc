@@ -1,5 +1,6 @@
 //! Starts and stops a native activity indicator.
 
+import Library.Media.Image;
 import Library.UI.Native.IView;
 
 /// Activity indicator whose animation can be started or stopped.
@@ -19,5 +20,7 @@ interface IProgressIndicator extends IView {
 	bool isRunning();
 	/// Starts or stops the activity animation.
 	void setRunning(bool running);
+	/// Tints the activity indicator with a custom color, or null to restore the platform default.
+	void setColor(RGBA? color);
 }
 

@@ -1,11 +1,12 @@
-import Library.Interop.Callback;
 import Library.Core.Math;
-import Library.UI.Native.IProgressIndicator;
+import Library.Interop.Callback;
+import Library.Media.Image;
 import Library.UI.Native.ILevelIndicator;
-import Library.UI.Native.Shim.ShimView;
+import Library.UI.Native.IProgressIndicator;
 import Library.UI.Native.Shim.ShimContext;
-import Library.UI.Native.Shim.ShimPainter;
 import Library.UI.Native.Shim.ShimControls;
+import Library.UI.Native.Shim.ShimPainter;
+import Library.UI.Native.Shim.ShimView;
 
 /* An indeterminate spinner: GTK's, which turns while it is running. */
 class ShimProgressIndicator extends ShimNodeView implements IProgressIndicator {
@@ -29,6 +30,13 @@ class ShimProgressIndicator extends ShimNodeView implements IProgressIndicator {
 	public bool isRunning() { self.node().requireOpen(); return self._running; }
 
 	public void setRunning(bool running) { self.node().requireOpen(); if (running != self._running) { self._running = running; btrcShimSpinnerSetRunning(self.control(), running); } }
+
+	public void setColor(RGBA? color) {
+		self.node().requireOpen();
+		if (color == null) { btrcShimSpinnerSetColor(self.control(), false, 0, 0, 0, 0); }
+		else { btrcShimSpinnerSetColor(self.control(), true, color.red, color.green, color.blue, color.alpha); }
+		self.node().invalidate();
+	}
 
 	public void setToolTip(string text) { self.node().requireOpen(); self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
 

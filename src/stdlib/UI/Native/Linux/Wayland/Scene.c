@@ -41,6 +41,8 @@ struct BtrcShimControl {
     double warning, critical, value;
     BtrcWaylandSlider slider;
     bool running, vertical;
+    bool hasSpinnerColor;
+    unsigned char spinnerColor[4];
     double viewport, content;
     unsigned char *image;
     size_t stride;
@@ -327,10 +329,28 @@ void btrcShimControlSetFont(BtrcShimControl *control, double size, bool bold) {
 
 bool btrcWaylandSceneDark(void) { return darkTheme; }
 
+bool btrcWaylandWindowDark(const BtrcShimWindow *window) {
+    return window && window->hasCustomAppearance ? window->darkAppearance : darkTheme;
+}
+
 void btrcShimSetDarkAppearance(bool dark) {
     if (darkTheme == dark) { return; }
     darkTheme = dark;
     for (BtrcShimWindow *w = btrcWaylandPlatformWindows(); w; w = w->next) { w->sceneDirty = true; }
+}
+
+void btrcShimWindowSetDarkAppearance(BtrcShimWindow *window, bool dark) {
+    if (!window) { return; }
+    if (window->hasCustomAppearance && window->darkAppearance == dark) { return; }
+    window->hasCustomAppearance = true;
+    window->darkAppearance = dark;
+    window->sceneDirty = true;
+}
+
+void btrcShimWindowInheritAppearance(BtrcShimWindow *window) {
+    if (!window || !window->hasCustomAppearance) { return; }
+    window->hasCustomAppearance = false;
+    window->sceneDirty = true;
 }
 
 BtrcShimControl *btrcShimLevelCreate(unsigned id, double warning, double critical) {
@@ -349,6 +369,18 @@ BtrcShimControl *btrcShimSpinnerCreate(unsigned id) { return createControl(SPINN
 void btrcShimSpinnerSetRunning(BtrcShimControl *spinner, bool running) {
     if (spinner->running == running) { return; }
     spinner->running = running;
+    btrcWaylandControlChanged(spinner);
+}
+
+void btrcShimSpinnerSetColor(BtrcShimControl *spinner, bool custom, int red, int green, int blue, int alpha) {
+    if (!spinner || spinner->type != SPINNER) { return; }
+    spinner->hasSpinnerColor = custom;
+    if (custom) {
+        spinner->spinnerColor[0] = (unsigned char)red;
+        spinner->spinnerColor[1] = (unsigned char)green;
+        spinner->spinnerColor[2] = (unsigned char)blue;
+        spinner->spinnerColor[3] = (unsigned char)alpha;
+    }
     btrcWaylandControlChanged(spinner);
 }
 
@@ -390,7 +422,34 @@ BtrcShimControl *btrcShimSliderCreate(unsigned id) { return createControl(SLIDER
 void btrcShimSliderSet(BtrcShimControl *control, double minimum, double maximum, double step, double value) {
     BtrcWaylandSlider *slider = &control->slider;
     if (slider->minimum == minimum && slider->maximum == maximum && slider->step == step && slider->value == value) { return; }
-    *slider = (BtrcWaylandSlider){minimum, maximum, step, value};
+    slider->minimum = minimum;
+    slider->maximum = maximum;
+    slider->step = step;
+    slider->value = value;
+    btrcWaylandControlChanged(control);
+}
+
+void btrcShimSliderSetAccentColor(BtrcShimControl *control, bool custom, int red, int green, int blue, int alpha) {
+    if (!control || control->type != SLIDER) { return; }
+    control->slider.hasAccent = custom;
+    if (custom) {
+        control->slider.accent[0] = (unsigned char)red;
+        control->slider.accent[1] = (unsigned char)green;
+        control->slider.accent[2] = (unsigned char)blue;
+        control->slider.accent[3] = (unsigned char)alpha;
+    }
+    btrcWaylandControlChanged(control);
+}
+
+void btrcShimSliderSetTrackColor(BtrcShimControl *control, bool custom, int red, int green, int blue, int alpha) {
+    if (!control || control->type != SLIDER) { return; }
+    control->slider.hasTrack = custom;
+    if (custom) {
+        control->slider.track[0] = (unsigned char)red;
+        control->slider.track[1] = (unsigned char)green;
+        control->slider.track[2] = (unsigned char)blue;
+        control->slider.track[3] = (unsigned char)alpha;
+    }
     btrcWaylandControlChanged(control);
 }
 
@@ -613,9 +672,9 @@ static void sample(const BtrcShimControl *c, double x, double y, unsigned char p
     pixel[3] = (unsigned char)(alpha + 0.5);
 }
 
-static void levelPixel(const BtrcShimControl *c, BtrcWaylandRect frame, double px, double py, unsigned char color[4]) {
+static void levelPixel(const BtrcShimControl *c, BtrcWaylandRect frame, double px, double py, bool dark, unsigned char color[4]) {
     static const unsigned char normal[] = {80,190,110,255}, warning[] = {235,180,50,255}, critical[] = {220,70,70,255};
-    unsigned char rest = darkTheme ? 72 : 200;
+    unsigned char rest = dark ? 72 : 200;
     bool inside = py >= frame.y + 1 && py < frame.y + frame.height - 1 &&
                   px >= frame.x + 1 && px < frame.x + 1 + (frame.width - 2) * c->value;
     if (inside) { memcpy(color, c->value >= c->critical ? critical : c->value >= c->warning ? warning : normal, 4); }
@@ -717,6 +776,11 @@ bool btrcWaylandSceneDeleteAround(BtrcWaylandWindow *native, unsigned before, un
     return !w || btrcWaylandFieldDeleteAround(w->focused->field, w, w->focused->id, before, after);
 }
 
+bool btrcWaylandSceneStandardEdit(BtrcShimWindow *window, int action) {
+    if (!window || !window->focused || !window->focused->field) { return true; }
+    return btrcWaylandFieldStandardEdit(window->focused->field, window, window->focused->id, action);
+}
+
 static bool controlKey(BtrcShimWindow *w, const BtrcShimEvent *e, bool *handled) {
     if (w->menu) { *handled = true; return btrcWaylandSelectKey(w->menu, e); }
     if (e->key == BTRC_SHIM_KEY_TAB && e->down) {
@@ -738,7 +802,7 @@ static bool controlKey(BtrcShimWindow *w, const BtrcShimEvent *e, bool *handled)
         *handled = true;
         if (!e->down || e->repeat) { return true; }
         for (size_t i = 0; i < w->visible.count; i++) {
-            if (w->visible.items[i].control == button) { return btrcWaylandSelectOpen(button->select, w, w->visible.items[i].frame, darkTheme); }
+            if (w->visible.items[i].control == button) { return btrcWaylandSelectOpen(button->select, w, w->visible.items[i].frame, btrcWaylandWindowDark(w)); }
         }
         return true;
     }
@@ -835,7 +899,7 @@ bool btrcWaylandSceneInput(BtrcWaylandDisplay *display, const BtrcShimEvent *eve
     if (p && p->control->select && type == BTRC_SHIM_EVENT_MOUSE_BUTTON_DOWN && event->button == 1) {
         dismissTooltip(w);
         *handled = true;
-        return setFocus(w, p->control) && btrcWaylandSelectOpen(p->control->select, w, p->frame, darkTheme);
+        return setFocus(w, p->control) && btrcWaylandSelectOpen(p->control->select, w, p->frame, btrcWaylandWindowDark(w));
     }
     if (type == BTRC_SHIM_EVENT_MOUSE_MOTION || type == BTRC_SHIM_EVENT_WINDOW_MOUSE_ENTER) {
         hoverTooltip(w, p ? p->control : NULL, event->x, event->y);
@@ -941,26 +1005,34 @@ bool btrcWaylandSceneInput(BtrcWaylandDisplay *display, const BtrcShimEvent *eve
 }
 
 static void scrollPixel(const BtrcShimControl *bar, BtrcWaylandRect frame, const ScrollThumb *thumb,
-                        double px, double py, unsigned char color[4]) {
+                        double px, double py, bool dark, unsigned char color[4]) {
     BtrcWaylandRect knob = bar->vertical
         ? (BtrcWaylandRect){frame.x + 2, frame.y + thumb->start, fmax(0, frame.width - 4), thumb->length}
         : (BtrcWaylandRect){frame.x + thumb->start, frame.y + 2, thumb->length, fmax(0, frame.height - 4)};
-    unsigned char shade = darkTheme ? 52 : 230;
+    unsigned char shade = dark ? 52 : 230;
     double radius = fmin(knob.width, knob.height) / 2;
-    if (contains(knob, px, py) && rounded(knob, radius, px, py)) { shade = darkTheme ? 157 : 104; }
+    if (contains(knob, px, py) && rounded(knob, radius, px, py)) { shade = dark ? 157 : 104; }
     color[0] = color[1] = color[2] = shade;
     color[3] = 255;
 }
 
-static void spinnerPixel(BtrcWaylandRect frame, double px, double py, unsigned phase, unsigned char color[4]) {
+static void spinnerPixel(const BtrcShimControl *c, BtrcWaylandRect frame, double px, double py, unsigned phase, bool dark, unsigned char color[4]) {
     const double turn = 6.283185307179586;
     double dx = px - frame.x - frame.width / 2, dy = py - frame.y - frame.height / 2;
     double radius = frame.width / 2, distance = sqrt(dx*dx + dy*dy);
     double sector = (atan2(dy, dx) / turn + 1) * 12;
     unsigned index = (unsigned)floor(sector + 0.5);
     double shape = fmin(fmin(radius - distance, distance - radius * 0.47), 1 - fabs(sector - floor(sector + 0.5)) * 3);
-    color[0] = color[1] = color[2] = darkTheme ? 245 : 40;
-    color[3] = (unsigned char)(fmax(0, fmin(1, shape)) * (48 + 18 * ((index + 12 - phase) % 12)));
+    unsigned char spokeAlpha = (unsigned char)(fmax(0, fmin(1, shape)) * (48 + 18 * ((index + 12 - phase) % 12)));
+    if (c->hasSpinnerColor) {
+        color[0] = c->spinnerColor[0];
+        color[1] = c->spinnerColor[1];
+        color[2] = c->spinnerColor[2];
+        color[3] = (unsigned char)(((unsigned)spokeAlpha * c->spinnerColor[3] + 127u) / 255u);
+    } else {
+        color[0] = color[1] = color[2] = dark ? 245 : 40;
+        color[3] = spokeAlpha;
+    }
 }
 
 void btrcWaylandPaintPixel(const BtrcWaylandControlCanvas *canvas, int x, int y, const unsigned char color[4]) {
@@ -1009,7 +1081,7 @@ static void draw(BtrcShimWindow *window, const BtrcWaylandPlacement *p, unsigned
     }
     if (c && (c->button || c->field || c->label || c->select || c->type == SLIDER)) {
         BtrcWaylandControlCanvas canvas = {.rgba=pixels, .width=width, .height=height, .scale=scale,
-            .frame=frame, .clip=p->clip, .dark=darkTheme, .enabled=c->enabled, .focused=window->focused==c,
+            .frame=frame, .clip=p->clip, .dark=btrcWaylandWindowDark(window), .enabled=c->enabled, .focused=window->focused==c,
             .pressed=window->pressed==c && (window->pressKey || window->hovered==c), .hovered=window->hovered==c};
         if (c->button) { c->buttonMethods->paint(c->button, &canvas); }
         else if (c->field) { btrcWaylandFieldPaint(c->field, &canvas); }
@@ -1066,9 +1138,9 @@ static void draw(BtrcShimWindow *window, const BtrcWaylandPlacement *p, unsigned
                         over(color, bc);
                     }
                 }
-            } else if (c->type == LEVEL) { levelPixel(c, frame, px, py, color); }
-            else if (c->type == SCROLLBAR) { scrollPixel(c, frame, &thumb, px, py, color); }
-            else if (c->type == SPINNER) { spinnerPixel(frame, px, py, phase, color); }
+            } else if (c->type == LEVEL) { levelPixel(c, frame, px, py, btrcWaylandWindowDark(window), color); }
+            else if (c->type == SCROLLBAR) { scrollPixel(c, frame, &thumb, px, py, btrcWaylandWindowDark(window), color); }
+            else if (c->type == SPINNER) { spinnerPixel(c, frame, px, py, phase, btrcWaylandWindowDark(window), color); }
             else { sample(c, (px - frame.x) / fit - 0.5, (py - frame.y) / fit - 0.5, color); }
             over(dst, color);
         }
@@ -1123,7 +1195,7 @@ int btrcWaylandSceneAdvance(int timeout) {
             long long left = w->tooltipAt - now;
             if (left <= 0) {
                 w->tooltipAt = 0;
-                btrcWaylandShowTooltip(w->native, w->tooltipTarget->tooltip, (int)w->tooltipX, (int)w->tooltipY, darkTheme);
+                btrcWaylandShowTooltip(w->native, w->tooltipTarget->tooltip, (int)w->tooltipX, (int)w->tooltipY, btrcWaylandWindowDark(w));
             } else if (timeout < 0 || left < timeout) { timeout = (int)left; }
         }
         for (size_t i = 0; i < w->visible.count; i++) {

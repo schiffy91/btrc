@@ -21,6 +21,7 @@ struct BtrcWaylandDisplay {
     /* A D-Bus Set awaits the normal GUI dispatch of the marked control event. */
     bool accessibilityValuePending;
     bool (*routeInput)(BtrcWaylandDisplay *, const BtrcShimEvent *, bool *);
+    BtrcShimLiveResizeFn liveResize;
     bool (*modalFilter)(void *, const BtrcShimEvent *, bool *);
     void *modal;
     BtrcWaylandWindow *modalWindow;

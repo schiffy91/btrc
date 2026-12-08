@@ -7,10 +7,11 @@ import android.view.SubMenu;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.PopupMenu;
+import android.widget.TextView;
 
 /** The options menu belongs to the activity. A popup belongs to a point in a window. */
 final class ShimMenus {
-    private static final int ACTION = 0, SEPARATOR = 1, SUBMENU = 2;
+    private static final int ACTION = 0, SEPARATOR = 1, SUBMENU = 2, STANDARD_EDIT = 3;
     private static final int CHOSEN = 42, DISMISSED = 43;
     private static ShimMenus bar, context;
     private final int token;
@@ -37,6 +38,20 @@ final class ShimMenus {
              | ((flags & 8) != 0 ? KeyEvent.META_META_ON : 0);
     }
 
+    private static boolean dispatchStandardEdit(int action) {
+        View focused = Shim.currentFocus();
+        if (!(focused instanceof TextView)) return false;
+        int menuId;
+        switch (action) {
+            case 1: menuId = android.R.id.cut; break;
+            case 2: menuId = android.R.id.copy; break;
+            case 3: menuId = android.R.id.paste; break;
+            case 4: menuId = android.R.id.selectAll; break;
+            default: return false;
+        }
+        return ((TextView) focused).onTextContextMenuItem(menuId);
+    }
+
     private void populate(Menu root) {
         int count = fields.length / 6;
         Menu[] parents = new Menu[count + 1];
@@ -54,6 +69,13 @@ final class ShimMenus {
                 submenu.setGroupDividerEnabled(true);
                 parents[i + 1] = submenu;
                 item = submenu.getItem();
+            } else if (kind == STANDARD_EDIT) {
+                item = parents[parent].add(groups[parent], Menu.NONE, Menu.NONE, shortcut.isEmpty() ? title : title + "\t" + shortcut);
+                if (key.length() == 1) item.setAlphabeticShortcut(Character.toLowerCase(key.charAt(0)), androidModifiers(fields[index + 5]));
+                item.setOnMenuItemClickListener(selected -> {
+                    dispatchStandardEdit(id);
+                    return true;
+                });
             } else {
                 item = parents[parent].add(groups[parent], id, Menu.NONE, shortcut.isEmpty() ? title : title + "\t" + shortcut);
                 if (fields[index + 4] != 0) item.setCheckable(true).setChecked(true);
@@ -127,11 +149,19 @@ final class ShimMenus {
         }
         for (int i = 0; i < bar.fields.length / 6; i++) {
             int index = i * 6;
-            if (bar.fields[index+1] != ACTION || !bar.labels[i*3+1].equalsIgnoreCase(key)
+            int kind = bar.fields[index + 1];
+            if ((kind != ACTION && kind != STANDARD_EDIT) || !bar.labels[i*3+1].equalsIgnoreCase(key)
                     || !event.hasModifiers(androidModifiers(bar.fields[index+5]))) continue;
             int row = i+1;
             while (row > 0 && bar.fields[(row-1)*6+3] != 0) row = bar.fields[(row-1)*6];
-            if (row == 0) { bar.signal(CHOSEN, bar.fields[index+2]); return true; }
+            if (row == 0) {
+                if (kind == STANDARD_EDIT) {
+                    dispatchStandardEdit(bar.fields[index + 2]);
+                    return true;
+                }
+                bar.signal(CHOSEN, bar.fields[index+2]);
+                return true;
+            }
         }
         return false;
     }

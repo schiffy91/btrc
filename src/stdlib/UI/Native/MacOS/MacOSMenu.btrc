@@ -71,8 +71,34 @@ class MacOSMenuSession implements ICallbackRegistration {
 		if (menu == null) { throw "Cannot create native menu"; }
 		menu.setAutoenablesItems(false);
 		menu.setTitle(AppKitText.nativeValue(source.title == null ? "" : source.title));
-		for item in source.items { menu.addItem(self.buildItem(item)); }
+		for item in source.items {
+			if (item.kind == MENU_ITEM_STANDARD_EDIT) {
+				self.addStandardEditItem(menu, item);
+			} else {
+				menu.addItem(self.buildItem(item));
+			}
+		}
 		return menu;
+	}
+
+	private void addStandardEditItem(NSMenu menu, MenuItem source) {
+		string selector = "";
+		if (source.standardAction == (int)STANDARD_EDIT_CUT) { selector = "cut:"; }
+		else if (source.standardAction == (int)STANDARD_EDIT_COPY) { selector = "copy:"; }
+		else if (source.standardAction == (int)STANDARD_EDIT_PASTE) { selector = "paste:"; }
+		else if (source.standardAction == (int)STANDARD_EDIT_SELECT_ALL) { selector = "selectAll:"; }
+		else { throw f"Invalid standard edit action {source.standardAction}"; }
+		string key = "";
+		unsigned long mask = 0UL;
+		var chord = source.keyEquivalent;
+		if (chord != null) {
+			key = MacOSMenuSession.keyEquivalent(chord.key);
+			mask = MacOSMenuSession.modifierMask(chord.modifiers);
+		}
+		var item = menu.addItemWithTitle(AppKitText.nativeValue(source.title), sel_registerName(selector), AppKitText.nativeValue(key));
+		if (item == null) { throw f"Cannot create native menu item '{source.title}'"; }
+		item.setEnabled(source.enabled);
+		if (!key.isEmpty()) { item.setKeyEquivalentModifierMask(mask); }
 	}
 
 	private NSMenuItem buildItem(MenuItem source) {

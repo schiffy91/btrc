@@ -49,7 +49,8 @@ class ShimMenuSession implements ICallbackRegistration {
 				if (chord.modifiers.alt) { mask |= (unsigned int)BTRC_SHIM_MOD_ALT; }
 				if (chord.modifiers.command) { mask |= (unsigned int)BTRC_SHIM_MOD_GUI; }
 			}
-			int row = btrcShimMenuAdd(self.tree, parent, (int)item.kind, item.id, item.title, item.enabled, item.checked, key, mask, shortcut);
+			int itemId = item.kind == MENU_ITEM_STANDARD_EDIT ? item.standardAction : item.id;
+			int row = btrcShimMenuAdd(self.tree, parent, (int)item.kind, itemId, item.title, item.enabled, item.checked, key, mask, shortcut);
 			if (row == 0) { throw "Cannot copy native menu item"; }
 			var submenu = item.submenu;
 			if (submenu != null && item.kind == MENU_ITEM_SUBMENU) { self.append(submenu, row); }

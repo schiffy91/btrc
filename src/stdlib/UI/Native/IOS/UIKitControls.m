@@ -1110,6 +1110,15 @@ void btrcShimSpinnerSetRunning(BtrcShimControl* handle, bool running) {
 	});
 }
 
+void btrcShimSpinnerSetColor(BtrcShimControl* handle, bool custom, int red, int green, int blue, int alpha) {
+	BtrcUIKitControl* spinner = btrcUIKitControl(handle);
+	btrcUIKitOnMain(^{
+		((UIActivityIndicatorView*)spinner->view).color = custom
+			? [UIColor colorWithRed:(CGFloat)red / 255.0 green:(CGFloat)green / 255.0 blue:(CGFloat)blue / 255.0 alpha:(CGFloat)alpha / 255.0]
+			: nil;
+	});
+}
+
 BtrcShimControl* btrcShimLevelCreate(unsigned int id, double warning, double critical) {
 	BtrcShimControl* handle = btrcUIKitControlNew(BTRC_UIKIT_LEVEL, id, "", "", false);
 	if (handle != NULL) {
@@ -1139,6 +1148,24 @@ void btrcShimSliderSet(BtrcShimControl* handle, double minimum, double maximum, 
 		slider->maximum = maximum;
 		slider->value = value;
 		btrcUIKitShowSlider(slider);
+	});
+}
+
+void btrcShimSliderSetAccentColor(BtrcShimControl* handle, bool custom, int red, int green, int blue, int alpha) {
+	BtrcUIKitControl* slider = btrcUIKitControl(handle);
+	btrcUIKitOnMain(^{
+		((UISlider*)slider->view).minimumTrackTintColor = custom
+			? [UIColor colorWithRed:(CGFloat)red / 255.0 green:(CGFloat)green / 255.0 blue:(CGFloat)blue / 255.0 alpha:(CGFloat)alpha / 255.0]
+			: nil;
+	});
+}
+
+void btrcShimSliderSetTrackColor(BtrcShimControl* handle, bool custom, int red, int green, int blue, int alpha) {
+	BtrcUIKitControl* slider = btrcUIKitControl(handle);
+	btrcUIKitOnMain(^{
+		((UISlider*)slider->view).maximumTrackTintColor = custom
+			? [UIColor colorWithRed:(CGFloat)red / 255.0 green:(CGFloat)green / 255.0 blue:(CGFloat)blue / 255.0 alpha:(CGFloat)alpha / 255.0]
+			: nil;
 	});
 }
 
@@ -1202,6 +1229,22 @@ void btrcShimTextSetPlaceholder(BtrcShimControl* handle, const char* placeholder
 	NSString* string = btrcUIKitString(placeholder);
 	btrcUIKitOnMain(^{ ((UITextField*)field->view).placeholder = string; });
 	[string release];
+}
+
+void btrcShimTextSetAlignment(BtrcShimControl* handle, int alignment) {
+	BtrcUIKitControl* field = btrcUIKitControl(handle);
+	btrcUIKitOnMain(^{
+		((UITextField*)field->view).textAlignment = alignment == 1 ? NSTextAlignmentCenter : (alignment == 2 ? NSTextAlignmentRight : NSTextAlignmentNatural);
+	});
+}
+
+void btrcShimTextSetBorderless(BtrcShimControl* handle, bool borderless) {
+	BtrcUIKitControl* field = btrcUIKitControl(handle);
+	btrcUIKitOnMain(^{
+		UITextField* view = (UITextField*)field->view;
+		view.borderStyle = borderless ? UITextBorderStyleNone : UITextBorderStyleRoundedRect;
+		view.backgroundColor = borderless ? UIColor.clearColor : nil;
+	});
 }
 
 BtrcShimControl* btrcShimPictureCreate(unsigned int id) { return btrcUIKitControlNew(BTRC_UIKIT_PICTURE, id, "", "", false); }

@@ -1,6 +1,7 @@
 //! Edits a numeric range through a native control with separate preview, commit and cancellation callbacks.
 
 import Library.Interop.Callback;
+import Library.Media.Image;
 import Library.UI.Native.ControlEvents;
 import Library.UI.Native.IView;
 
@@ -48,6 +49,10 @@ interface ISlider extends IView {
 	void setEnabled(bool enabled);
 	/// Reports whether the control's model permits interaction.
 	bool isEnabled();
+	/// Sets the active fill accent color, or null to restore the platform default.
+	void setAccentColor(RGBA? color);
+	/// Sets the inactive track color, or null to restore the platform default.
+	void setTrackColor(RGBA? color);
 }
 
 /// Receives slider preview, commit or cancellation snapshots.

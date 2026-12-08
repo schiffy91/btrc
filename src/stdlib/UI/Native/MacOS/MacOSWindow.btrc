@@ -746,6 +746,17 @@ class MacOSWindow implements IMacOSWindow, IControlEventTarget, IMacOSNativeSett
 		finally { self._mutating = false; }
 	}
 
+	public void setDarkAppearance(bool dark) {
+		var window = self.mutationWindow();
+		var appearance = NSAppearance.appearanceNamed(dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua);
+		if (appearance != null) { window.setAppearance(appearance); }
+	}
+
+	public void inheritAppearance() {
+		var window = self.mutationWindow();
+		window.setAppearance(null);
+	}
+
 	public @blocking(thread_wait) void showAlert(string title, string message) {
 		self.nativeWindow();
 		if (self._viewContext != null) { self._viewContext.requireModalAllowed(); }

@@ -1,15 +1,16 @@
 import Library.Core.Math;
-import Library.UI.Native.App;
 import Library.Interop.Callback;
+import Library.Media.Image;
 import Library.UI.Canvas.Element;
+import Library.UI.Native.App;
 import Library.UI.Native.ControlEvents;
-import Library.UI.Native.SliderInteraction;
 import Library.UI.Native.ISlider;
-import Library.UI.Native.Shim.ShimView;
-import Library.UI.Native.Shim.ShimContext;
-import Library.UI.Native.Shim.ShimPainter;
 import Library.UI.Native.Shim;
+import Library.UI.Native.Shim.ShimContext;
 import Library.UI.Native.Shim.ShimControls;
+import Library.UI.Native.Shim.ShimPainter;
+import Library.UI.Native.Shim.ShimView;
+import Library.UI.Native.SliderInteraction;
 
 /* A GTK scale over the shared double model and interaction owner. The model
  * is the authority: the scale never changes its own value. What a person
@@ -153,6 +154,20 @@ class ShimSlider extends ShimNodeView implements ISlider {
 	public void __del__() { self.releaseNative(); }
 
 	public bool isEnabled() { self.node().requireOpen(); return self._enabled; }
+
+	public void setAccentColor(RGBA? color) {
+		self.node().requireOpen();
+		if (color == null) { btrcShimSliderSetAccentColor(self.control(), false, 0, 0, 0, 0); }
+		else { btrcShimSliderSetAccentColor(self.control(), true, color.red, color.green, color.blue, color.alpha); }
+		self.node().invalidate();
+	}
+
+	public void setTrackColor(RGBA? color) {
+		self.node().requireOpen();
+		if (color == null) { btrcShimSliderSetTrackColor(self.control(), false, 0, 0, 0, 0); }
+		else { btrcShimSliderSetTrackColor(self.control(), true, color.red, color.green, color.blue, color.alpha); }
+		self.node().invalidate();
+	}
 
 	public void setToolTip(string text) { self.node().requireOpen(); self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
 

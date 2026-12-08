@@ -130,6 +130,10 @@ interface IWindow {
 	void setContentSize(double width, double height);
 	/// Sets the smallest content width and height the window allows.
 	void setMinimumContentSize(double width, double height);
+	/// Explicitly sets dark or light native window appearance.
+	void setDarkAppearance(bool dark);
+	/// Restores the window appearance to follow the system theme.
+	void inheritAppearance();
 	/// Returns the window's attached root view, when present.
 	IView? root();
 	/// Installs the root view in the window's content area.

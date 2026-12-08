@@ -96,7 +96,7 @@ static double label(BtrcSystemTextFont *font, BtrcWaylandControlCanvas *canvas, 
     return advance;
 }
 
-static BtrcWaylandControlCanvas canvasFor(uint32_t *pixels, int width, int height, int scale) {
+static BtrcWaylandControlCanvas canvasFor(uint32_t *pixels, int width, int height, int scale, bool dark) {
     BtrcWaylandRect frame = {0, 0, (double)width / scale, (double)height / scale};
     return (BtrcWaylandControlCanvas){.rgba = (unsigned char *)pixels,
                                       .width = width,
@@ -104,7 +104,7 @@ static BtrcWaylandControlCanvas canvasFor(uint32_t *pixels, int width, int heigh
                                       .frame = frame,
                                       .clip = frame,
                                       .scale = scale,
-                                      .dark = btrcWaylandSceneDark()};
+                                      .dark = dark};
 }
 
 static void pack(BtrcWaylandControlCanvas *c) {
@@ -129,7 +129,7 @@ static bool render(Level *level, bool opening) {
         btrcSystemTextCloseFont(font);
         return false;
     }
-    BtrcWaylandControlCanvas c = canvasFor(pixels, width, height, scale);
+    BtrcWaylandControlCanvas c = canvasFor(pixels, width, height, scale, btrcWaylandWindowDark(level->window));
     fill(&c, 0, 0, level->width, level->height, c.dark ? 48 : 248);
     for (int i = 0; i < level->visible; i++) {
         int row = level->first + i;
@@ -256,6 +256,8 @@ static bool activate(Level *l, int row, bool keyboard) {
     const BtrcShimMenuItem *item = &l->menu->items[index];
     if (item->kind == BTRC_MENU_ACTION)
         return choose(l->window, l->menu, item->id);
+    if (item->kind == BTRC_MENU_STANDARD_EDIT)
+        return btrcWaylandSceneStandardEdit(l->window, item->id) && btrcWaylandDismissMenu(l->window, true);
     if (!openLevel(l->window, l->menu, index + 1, 0, MARGIN + (row - l->first) * ROW_HEIGHT, l->width, ROW_HEIGHT,
                    true))
         return false;
@@ -322,7 +324,14 @@ static int barLayout(BtrcWaylandWindow *w, BtrcWaylandControlCanvas *canvas, int
 }
 
 static bool paintBar(BtrcWaylandWindow *w, uint32_t *pixels, int width, int height, int scale) {
-    BtrcWaylandControlCanvas c = canvasFor(pixels, width, height, scale);
+    bool dark = btrcWaylandSceneDark();
+    for (BtrcShimWindow *sw = btrcWaylandPlatformWindows(); sw; sw = sw->next) {
+        if (sw->native == w) {
+            dark = btrcWaylandWindowDark(sw);
+            break;
+        }
+    }
+    BtrcWaylandControlCanvas c = canvasFor(pixels, width, height, scale, dark);
     fill(&c, 0, 0, w->width, BAR_HEIGHT, c.dark ? 53 : 244);
     fill(&c, 0, BAR_HEIGHT - 1, w->width, 1, c.dark ? 75 : 186);
     barLayout(w, &c, -1, NULL, NULL);
@@ -335,7 +344,7 @@ bool btrcWaylandAttachMenuBar(BtrcShimWindow *w) {
 }
 
 static bool shortcut(const BtrcShimMenu *tree, const BtrcShimMenuItem *item, const BtrcShimEvent *e) {
-    if (item->kind != BTRC_MENU_ACTION || !item->enabled || !item->key[0] || item->modifiers != e->modifiers)
+    if ((item->kind != BTRC_MENU_ACTION && item->kind != BTRC_MENU_STANDARD_EDIT) || !item->enabled || !item->key[0] || item->modifiers != e->modifiers)
         return false;
     for (int p = item->parent; p; p = tree->items[p - 1].parent)
         if (!tree->items[p - 1].enabled)
@@ -377,6 +386,8 @@ bool btrcWaylandApplicationMenuInput(BtrcShimWindow *w, const BtrcShimEvent *e, 
         for (int i = 0; i < applicationBar->count; i++)
             if (shortcut(applicationBar, &applicationBar->items[i], e)) {
                 *handled = true;
+                if (applicationBar->items[i].kind == BTRC_MENU_STANDARD_EDIT)
+                    return btrcWaylandSceneStandardEdit(w, applicationBar->items[i].id);
                 return queue(w, applicationBar, applicationBar->items[i].id);
             }
     }
@@ -393,6 +404,8 @@ bool btrcWaylandApplicationMenuInput(BtrcShimWindow *w, const BtrcShimEvent *e, 
             return btrcWaylandDismissMenu(w, true);
         if (applicationBar->items[i].kind == BTRC_MENU_ACTION)
             return choose(w, applicationBar, applicationBar->items[i].id);
+        if (applicationBar->items[i].kind == BTRC_MENU_STANDARD_EDIT)
+            return btrcWaylandSceneStandardEdit(w, applicationBar->items[i].id) && btrcWaylandDismissMenu(w, true);
         return openLevel(w, applicationBar, i + 1, x, -BAR_HEIGHT, width, BAR_HEIGHT, false);
     }
     if (l) {
