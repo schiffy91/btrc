@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_ui_native"
-exports = ["ActionMailbox", "App", "BackgroundDispatch", "ControlEvents", "FilmstripScrubber", "GUICaptureLayer", "IApplication", "IButton", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MediaPagerInteraction", "Menu", "Native", "Popover", "SearchField", "SharedFrameView", "SliderInteraction", "SliderValue", "SplitView", "SymbolRasterizer", "TextCache", "TouchGestures", "TouchRecording", "UIMonkey", "UIWatchdog", "WebView", "ZoomGridInteraction"]
+exports = ["ActionMailbox", "App", "BackgroundDispatch", "ControlEvents", "FilmstripScrubber", "GUICaptureLayer", "IApplication", "IButton", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MediaPagerInteraction", "Menu", "Native", "Popover", "SearchField", "SharedFrameView", "SliderInteraction", "SliderValue", "SplitView", "SymbolRasterizer", "TextCache", "TouchGestures", "TouchRecording", "UIAppDriver", "UIMonkey", "UITelemetry", "UIWatchdog", "WebView", "ZoomGridInteraction"]
 [dependencies]
 core = { path = "../../Core" }
 gpu = { path = "../../GPU" }
@@ -490,7 +490,7 @@ read-only-borrows = ["sel_registerName.str"]
 
 [[native.frameworks]]
 name = "AppKit"
-modules = ["MacOS.GUIProvider", "MacOS.MacOSGPUView", "MacOS.MacOSViewInput", "MacOS.MacOSSlider", "MacOS.AppKitEvents", "MacOS.MacOSDirectoryPicker", "MacOS.MacOSFilePicker", "MacOS.MacOSTextField", "MacOS.MacOSWindow", "MacOS.AppKitText", "MacOS.MacOSScrollView", "MacOS.MacOSApplication", "MacOS.MetalLayer", "MacOS.MacOSViewCapture", "MacOS.MacOSComposedCapture", "MacOS.MacOSView", "MacOS.MacOSLabel", "MacOS.MacOSImageView", "MacOS.MacOSImageHandle", "MacOS.MacOSPanel", "MacOS.MacOSProgressIndicator", "MacOS.MacOSActionQueue", "MacOS.MacOSButton", "MacOS.MacOSSelect", "MacOS.MacOSMenu", "MacOS.MacOSGrid", "MacOS.MacOSLevelIndicator", "MacOS.MacOSRunLoop", "MacOS.MacOSStack", "MacOS.MacOSContainer", "MacOS.AppKitWeb", "MacOS.MacOSWebView", "MacOS.MacOSSharedFrameView"]
+modules = ["UITelemetry", "UIAppDriver", "MacOS.GUIProvider", "MacOS.MacOSGPUView", "MacOS.MacOSViewInput", "MacOS.MacOSSlider", "MacOS.AppKitEvents", "MacOS.MacOSDirectoryPicker", "MacOS.MacOSFilePicker", "MacOS.MacOSTextField", "MacOS.MacOSWindow", "MacOS.AppKitText", "MacOS.MacOSScrollView", "MacOS.MacOSApplication", "MacOS.MetalLayer", "MacOS.MacOSViewCapture", "MacOS.MacOSComposedCapture", "MacOS.MacOSView", "MacOS.MacOSLabel", "MacOS.MacOSImageView", "MacOS.MacOSImageHandle", "MacOS.MacOSPanel", "MacOS.MacOSProgressIndicator", "MacOS.MacOSActionQueue", "MacOS.MacOSButton", "MacOS.MacOSSelect", "MacOS.MacOSMenu", "MacOS.MacOSGrid", "MacOS.MacOSLevelIndicator", "MacOS.MacOSRunLoop", "MacOS.MacOSStack", "MacOS.MacOSContainer", "MacOS.AppKitWeb", "MacOS.MacOSWebView", "MacOS.MacOSSharedFrameView"]
 os = ["macos"]
 
 [[native.bindings]]
@@ -948,7 +948,7 @@ read-only-borrows = ["sel_registerName.str"]
 
 [[native.frameworks]]
 name = "Foundation"
-modules = ["MacOS.MacOSDirectoryPicker", "MacOS.MacOSFilePicker"]
+modules = ["UITelemetry", "UIAppDriver", "MacOS.MacOSDirectoryPicker", "MacOS.MacOSFilePicker"]
 os = ["macos"]
 
 [[native.bindings]]
@@ -1029,7 +1029,7 @@ os = ["macos"]
 
 [[native.frameworks]]
 name = "QuartzCore"
-modules = ["MacOS.MetalLayer", "MacOS.MacOSPanel", "MacOS.MacOSWindow", "MacOS.CoreFoundation", "MacOS.MacOSSharedFrameView"]
+modules = ["UITelemetry", "UIAppDriver", "MacOS.MetalLayer", "MacOS.MacOSPanel", "MacOS.MacOSWindow", "MacOS.CoreFoundation", "MacOS.MacOSSharedFrameView"]
 os = ["macos"]
 
 [[native.frameworks]]
@@ -1039,7 +1039,7 @@ os = ["macos"]
 
 [[native.frameworks]]
 name = "CoreGraphics"
-modules = ["MacOS.MacOSSystemText", "MacOS.MetalLayer", "MacOS.CoreFoundation", "MacOS.MacOSImageHandle"]
+modules = ["UITelemetry", "UIAppDriver", "MacOS.MacOSSystemText", "MacOS.MetalLayer", "MacOS.CoreFoundation", "MacOS.MacOSImageHandle"]
 os = ["macos"]
 
 [[native.bindings]]
@@ -1755,6 +1755,57 @@ language = "c"
 standard = "c11"
 symbols = ["btrcUiCurrentThreadToken"]
 os = ["android", "ios", "linux", "macos", "windows", "web"]
+
+[[native.bindings]]
+module = "UITelemetry"
+header = "MacOS/AppKitTelemetry.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BtrcTelemetryBuffer",
+	"btrcTelemetryStart", "btrcTelemetryStop", "btrcTelemetryIsRunning", "btrcTelemetryReset",
+	"btrcTelemetryRecordInputEvent", "btrcTelemetryUpdateDisplayRefresh",
+	"btrcTelemetrySnapshotJson", "btrcTelemetryWriteSnapshot",
+	"btrcTelemetryBufferText", "btrcTelemetryBufferRelease",
+	"btrcTelemetryMaxHitchMs", "btrcTelemetryHitches16Ms", "btrcTelemetryHitches33Ms",
+	"btrcTelemetryHitches100Ms", "btrcTelemetryHitches500Ms",
+	"btrcTelemetryFrameCount", "btrcTelemetryGpuErrorCount", "btrcTelemetryInputEventsReceived",
+	"btrcTelemetryDisplayRefreshHz", "btrcTelemetryPhysFootprintMb", "btrcTelemetryGpuAllocatedMb",
+	"btrcTelemetryProcessId"
+]
+read-only-borrows = ["btrcTelemetryWriteSnapshot.path"]
+os = ["macos"]
+
+[[native.bindings]]
+module = "UIAppDriver"
+header = "MacOS/AppKitTelemetry.h"
+language = "c"
+standard = "c11"
+symbols = [
+	"BtrcTelemetryBuffer", "BtrcDriverWakeCallback",
+	"btrcTelemetryBufferText", "btrcTelemetryBufferRelease", "btrcTelemetryProcessId",
+	"btrcDriverStart", "btrcDriverStop", "btrcDriverIsRunning",
+	"btrcDriverTakePendingRequest", "btrcDriverCompleteResponse", "btrcDriverCompleteScreenshotResponse",
+	"btrcDriverInspectWindowsJson",
+	"btrcDriverInjectPointer", "btrcDriverInjectScroll", "btrcDriverInjectMagnify",
+	"btrcDriverInjectTwoFingerTouch", "btrcDriverInjectKey", "btrcDriverMonotonicSeconds"
+]
+read-only-borrows = [
+	"btrcDriverStart.socketPath",
+	"btrcDriverCompleteResponse.jsonResponse",
+	"btrcDriverCompleteScreenshotResponse.path",
+	"btrcDriverCompleteScreenshotResponse.rgba",
+	"btrcDriverInjectKey.keyName",
+	"btrcDriverInjectKey.text"
+]
+os = ["macos"]
+
+[[native.sources]]
+modules = ["UITelemetry", "UIAppDriver", "MacOS.MacOSApplication"]
+path = "MacOS/AppKitTelemetry.m"
+language = "objective-c"
+standard = "c11"
+os = ["macos"]
 
 [[native.bindings]]
 module = "Web.WebApplication"

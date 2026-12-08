@@ -148,6 +148,46 @@ static uint64_t btrcMetalNow(void) {
 	return (uint64_t)now.tv_sec * 1000000000ull + (uint64_t)now.tv_nsec;
 }
 
+/* Optional game-dev telemetry bridge (AppKitTelemetry.m). Discovered once via
+ * Objective-C class lookup so GPU-only programs carry no UI link dependency;
+ * when telemetry is inactive, every call site reduces to one relaxed load. */
+typedef struct BtrcMetalTelemetryHooks {
+	const atomic_int* active;
+	void (*recordNextDrawable)(uint64_t waitNs, int retried);
+	void (*recordPresent)(double presentedTimeSec);
+	void (*recordGpuExec)(double gpuExecMs, int hadError);
+	void (*recordAllocatedBytes)(uint64_t bytes);
+} BtrcMetalTelemetryHooks;
+
+@protocol BtrcMetalTelemetryBridgeProtocol
++ (NSValue*)btrcMetalHookTableValue;
+@end
+
+static const BtrcMetalTelemetryHooks* btrcMetalActiveTelemetry(void) {
+	static atomic_uintptr_t cached = 0u;
+	uintptr_t raw = atomic_load_explicit(&cached, memory_order_acquire);
+	if (raw == 0u) {
+		const BtrcMetalTelemetryHooks* resolved = NULL;
+		Class cls = NSClassFromString(@"BtrcTelemetryMetalBridge");
+		if (cls != Nil && [cls respondsToSelector:@selector(btrcMetalHookTableValue)]) {
+			NSValue* boxed = [(id<BtrcMetalTelemetryBridgeProtocol>)cls btrcMetalHookTableValue];
+			if (boxed != nil) {
+				resolved = (const BtrcMetalTelemetryHooks*)[boxed pointerValue];
+			}
+		}
+		raw = resolved != NULL ? (uintptr_t)resolved : (uintptr_t)1u;
+		atomic_store_explicit(&cached, raw, memory_order_release);
+	}
+	if (raw == (uintptr_t)1u) {
+		return NULL;
+	}
+	const BtrcMetalTelemetryHooks* hooks = (const BtrcMetalTelemetryHooks*)raw;
+	if (hooks->active == NULL || atomic_load_explicit(hooks->active, memory_order_relaxed) == 0) {
+		return NULL;
+	}
+	return hooks;
+}
+
 /* Waits on a condition whose mutex the caller holds, until it is signalled
  * or `deadline` (monotonic nanoseconds) passes. UINT64_MAX never expires.
  * Returns false once the deadline has passed. */
@@ -953,7 +993,19 @@ static BtrcGpuFence* btrcMetalBatchSubmit(BtrcGpuBatch* batch, BtrcGpuError* err
 		device->pending++;
 		pthread_mutex_unlock(&device->lock);
 		id<MTLCommandBuffer> commands = BTRC_METAL(id<MTLCommandBuffer>, batch->commands);
+		const BtrcMetalTelemetryHooks* telemetry = btrcMetalActiveTelemetry();
 		[commands addCompletedHandler:^(id<MTLCommandBuffer> completed) {
+			if (telemetry != NULL) {
+				int hadError = completed.status == MTLCommandBufferStatusError ? 1 : 0;
+				double gpuMs = 0.0;
+				if (@available(macOS 10.15, iOS 10.3, *)) {
+					double start = (double)completed.GPUStartTime;
+					double end = (double)completed.GPUEndTime;
+					if (end >= start && start > 0.0) { gpuMs = (end - start) * 1000.0; }
+				}
+				telemetry->recordGpuExec(gpuMs, hadError);
+				telemetry->recordAllocatedBytes((uint64_t)[BTRC_METAL(id<MTLDevice>, device->device) currentAllocatedSize]);
+			}
 			pthread_mutex_lock(&fence->lock);
 			if (completed.status == MTLCommandBufferStatusCompleted) {
 				fence->state = BTRC_GPU_FENCE_SIGNALED;
@@ -1453,13 +1505,21 @@ static void btrcMetalSurfaceDiscard(BtrcGpuSurface* surface) {
 
 static bool btrcMetalSurfaceAcquire(BtrcGpuSurface* surface, BtrcGpuSurfaceFrame* frame, BtrcGpuError* error) {
 	@autoreleasepool {
+		const BtrcMetalTelemetryHooks* telemetry = btrcMetalActiveTelemetry();
 		if (!surface->configured) {
+			if (telemetry != NULL) { telemetry->recordNextDrawable(0ull, 1); }
 			btrcMetalFail(error, BTRC_GPU_SURFACE_OUTDATED, "Metal: the surface is not configured");
 			return false;
 		}
 		btrcMetalSurfaceDiscard(surface);
 		/* Blocks for at most one second: allowsNextDrawableTimeout. */
+		uint64_t acquireStartNs = telemetry != NULL ? btrcMetalNow() : 0ull;
 		id<CAMetalDrawable> drawable = [BTRC_METAL(CAMetalLayer*, surface->layer) nextDrawable];
+		if (telemetry != NULL) {
+			uint64_t waitNs = btrcMetalNow() - acquireStartNs;
+			telemetry->recordNextDrawable(waitNs, drawable == nil ? 1 : 0);
+			telemetry->recordAllocatedBytes((uint64_t)[BTRC_METAL(id<MTLDevice>, surface->device->device) currentAllocatedSize]);
+		}
 		if (drawable == nil) {
 			btrcMetalFail(error, BTRC_GPU_TIMEOUT, "Metal: no drawable became available within one second");
 			return false;
@@ -1495,7 +1555,18 @@ static bool btrcMetalBatchPresent(BtrcGpuBatch* batch, BtrcGpuSurface* surface, 
 		/* The command buffer presents once its rendering is scheduled, and
 		 * keeps the drawable until then. */
 		btrcMetalEndEncoders(batch);
-		[BTRC_METAL(id<MTLCommandBuffer>, batch->commands) presentDrawable:BTRC_METAL(id<CAMetalDrawable>, surface->drawable)];
+		id<CAMetalDrawable> drawable = BTRC_METAL(id<CAMetalDrawable>, surface->drawable);
+		const BtrcMetalTelemetryHooks* telemetry = btrcMetalActiveTelemetry();
+		if (telemetry != NULL) {
+			if (@available(macOS 10.15.4, iOS 10.3, *)) {
+				[drawable addPresentedHandler:^(id<MTLDrawable> presented) {
+					telemetry->recordPresent((double)presented.presentedTime);
+				}];
+			} else {
+				telemetry->recordPresent(0.0);
+			}
+		}
+		[BTRC_METAL(id<MTLCommandBuffer>, batch->commands) presentDrawable:drawable];
 		btrcMetalSurfaceDiscard(surface);
 		return true;
 	}

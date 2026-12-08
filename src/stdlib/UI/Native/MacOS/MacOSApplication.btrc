@@ -47,7 +47,12 @@ import Library.UI.Native.IScrollView;
 import Library.UI.Native.MacOS.MacOSScrollView;
 import Library.UI.Native.IGrid;
 import Library.UI.Native.MacOS.MacOSGrid;
+import Library.UI.Native.GUICaptureLayer;
+import Library.UI.Native.UITelemetry;
+import Library.UI.Native.UIAppDriver;
+import Library.UI.Native.MacOS.MacOSComposedCapture;
 import Library.Media.Image;
+import Library.Media.Image.SystemImageDecoder;
 
 /* Native quit captures a reversible group. Returning Cancel keeps AppKit
  * from exiting before the ordinary UI turn resolves it and runs shutdown. */
@@ -160,6 +165,7 @@ class MacOSApplicationEvents implements IAppKitApplicationEvents, IAppKitNotific
 	public void requestQuit(NSApplication application) {
 		if (self.quitRequested) { return; }
 		self.quitRequested = true;
+		UITelemetry.finishApplicationSession();
 		self._viewContext.setQuitRequested(true);
 		self._executor.close();
 		// A modal caller may itself be admitted work. Unwind its native loop
@@ -341,6 +347,67 @@ interface IMacOSApplication extends IApplication {
 	void adopt(IView view);
 }
 
+/* Bridges opt-in UIAppDriver commands into MacOSApplication without creating an
+ * import cycle with the public GUI facade. Cleared before shutdown completes. */
+class MacOSDriverHost implements IUIAppDriverHost {
+	private MacOSApplication? _application;
+
+	public MacOSDriverHost(MacOSApplication application) { self._application = application; }
+
+	public void clear() { self._application = null; }
+
+	public Vector<IWindow> openWindows() {
+		var app = self._application;
+		return app == null ? [] : app.driverWindows();
+	}
+
+	public void post(IApplicationWork work) {
+		var app = self._application;
+		if (app == null) { throw "Application driver host is detached"; }
+		app.post(work);
+	}
+
+	public ICallbackRegistration postAfter(double delaySeconds, IApplicationWork work) {
+		var app = self._application;
+		if (app == null) { throw "Application driver host is detached"; }
+		return app.postAfter(delaySeconds, work);
+	}
+
+	public void requestQuit() {
+		var app = self._application;
+		if (app != null) { app.requestQuit(); }
+	}
+
+	public bool isQuitting() {
+		var app = self._application;
+		return app == null || app.quitRequested();
+	}
+
+	public Image? captureWindow(int windowIndex, Vector<GUICaptureLayer> layers) {
+		var app = self._application;
+		if (app == null) { return null; }
+		var windows = app.driverWindows();
+		if (windows.length == 0) { return null; }
+		int idx = windowIndex >= 0 && windowIndex < windows.length ? windowIndex : 0;
+		var win = windows.get(idx);
+		var root = win.root();
+		if (root == null) { return null; }
+		var native = (IMacOSView?)root;
+		if (native == null) { return null; }
+		Vector<MacOSCaptureLayer> nativeLayers = [];
+		for layer in layers {
+			var gpu = (IMacOSGPUView?)layer.view;
+			if (gpu != null) {
+				nativeLayers.push(MacOSCaptureLayer(gpu.captureSurface(), layer.pixels));
+			}
+		}
+		var encoded = MacOSComposedCapture.captureTiff(native.nativeView(), nativeLayers);
+		var decoded = SystemImageDecoder().decode(encoded, EncodedImageDecodeLimits(134217728, 16384, 16384, 16777216LL));
+		if (!decoded.succeeded()) { return null; }
+		return decoded.image();
+	}
+}
+
 /* One application owner on the main thread. Desktop run() configures AppKit;
  * attachHost() preserves the host's delegate and existing native loop. */
 class MacOSApplication implements IMacOSApplication {
@@ -363,6 +430,7 @@ class MacOSApplication implements IMacOSApplication {
 	private bool _postedWork = false;
 	private string _closeFailure = "";
 	private string _appName = "";
+	private MacOSDriverHost? _driverHost = null;
 
 	public MacOSApplication(int workCapacity = 256) {
 		self.requireMainThread();
@@ -377,8 +445,23 @@ class MacOSApplication implements IMacOSApplication {
 		self._callbacks = CallbackScope();
 		try {
 			self._signal.subscribe(self._events, self._callbacks, self._events);
-
+			if (Environment.has("BTRC_DRIVER_SOCK")) {
+				var driverHost = MacOSDriverHost(self);
+				if (UIAppDriver.configureFromEnvironment(driverHost)) {
+					self._driverHost = driverHost;
+				} else {
+					driverHost.clear();
+				}
+			}
 		} catch (string error) { self.close(); throw error; }
+	}
+
+	public Vector<IWindow> driverWindows() {
+		Vector<IWindow> out = [];
+		for window in self._windows {
+			if (window.isOpen()) { out.push(window); }
+		}
+		return out;
 	}
 
 	private void installDefaultMenuBar() {
@@ -457,6 +540,7 @@ class MacOSApplication implements IMacOSApplication {
 		if (self._running || self._attachment != null) { throw "Native application loop is already active or host-attached"; }
 		if (self._closed) { throw "Application shutdown has completed"; }
 		self.configureDesktop();
+		UITelemetry.configureFromEnvironment();
 		while (true) {
 			if (self._events.quitRequested && self._events.pendingWork() == 0) {
 				var result = self.close();
@@ -660,6 +744,13 @@ class MacOSApplication implements IMacOSApplication {
 			throw "Run the application to drain pending work before closing";
 		}
 		self._closing = true;
+		UITelemetry.finishApplicationSession();
+		var driverHost = self._driverHost;
+		if (driverHost != null) {
+			self._driverHost = null;
+			UIAppDriver.detachHost(driverHost);
+			driverHost.clear();
+		}
 		self._events.requestQuit(self._application);
 		if (self._running || self._events.eventsActive()) { return CALLBACK_CANCELLATION_PENDING; }
 		var work = self._executor.close();

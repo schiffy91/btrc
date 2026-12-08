@@ -1,0 +1,340 @@
+//! Real-time game-developer telemetry for native `btrc` applications.
+//!
+//! `UITelemetry` measures main-thread freeze/hitch duration from an independent
+//! 5 ms background `pthread` watchdog (catching AppKit, Metal `nextDrawable`,
+//! `CATransaction`, WindowServer, and disk stalls with symbolicated main-thread
+//! stack samples on hitches over 100 ms), records Metal frame-pacing and GPU
+//! execution metrics over a 2,048-frame ring buffer, computes dropped vsyncs
+//! against the live display refresh rate, tracks input-to-frame coalescing for
+//! high-polling-rate mice and trackpads, and reports Mach physical memory
+//! footprint and process CPU time.
+//!
+//! Telemetry is opt-in and carries zero overhead until started via
+//! `UITelemetry.start()` or by setting `BTRC_TELEMETRY=1` (with optional
+//! `BTRC_TELEMETRY_OUT=<path>` for automatic JSON dump on clean exit).
+//!
+//! @example Start telemetry, inspect JSON metrics, and stop cleanly
+//! ```btrc
+//! import Library.Core.Data.JSON;
+//! import Library.UI.Native.UITelemetry;
+//!
+//! int main() {
+//! 	UITelemetry.start();
+//! 	UITelemetry.reset();
+//! 	UITelemetry.recordInputEvent(4ULL);
+//! 	string text = UITelemetry.snapshotJson();
+//! 	var doc = JSONValue.parse(text);
+//! 	UITelemetry.stop();
+//! 	if (doc.isError() || !doc.isObject()) { return 1; }
+//! 	if (!doc.has("max_hitch_ms") || !doc.has("phys_footprint_mb") || !doc.has("display_refresh_hz")) { return 1; }
+//! 	return doc.get("input_events_received").asInt() >= 4 ? 0 : 1;
+//! }
+//! ```
+
+import Library.Core.Data.JSON;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem;
+import Library.System.Platform;
+
+/// Process-wide game-dev telemetry controller for main-thread hitches, Metal
+/// frame pacing, input coalescing, GPU memory, and OS memory/CPU pressure.
+class UITelemetry {
+	private class bool _autoStarted = false;
+	private class string _outputPath = "";
+	private class unsigned long long _fallbackInputEvents = 0ULL;
+
+	/// Starts the background 5 ms hitch watchdog and Metal telemetry hooks.
+	///
+	/// Calling `start` when telemetry is already running is a safe no-op.
+	///
+	/// @returns true when the telemetry engine is running
+	class bool start() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcTelemetryStart();
+#else
+		return true;
+#endif
+	}
+
+	/// Stops the background hitch watchdog and releases its resources cleanly.
+	///
+	/// If an output path was configured via `BTRC_TELEMETRY_OUT`, the final
+	/// JSON snapshot is flushed before stopping.
+	class void stop() {
+		UITelemetry.flushOutput();
+		UITelemetry._autoStarted = false;
+#if defined(__APPLE__) && TARGET_OS_OSX
+		btrcTelemetryStop();
+#endif
+	}
+
+	/// Reports whether the telemetry watchdog and GPU frame hooks are active.
+	///
+	/// @returns true while telemetry collection is active
+	class bool isRunning() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcTelemetryIsRunning();
+#else
+		return false;
+#endif
+	}
+
+	/// Reads `BTRC_TELEMETRY` and `BTRC_TELEMETRY_OUT` and starts telemetry when enabled.
+	///
+	/// Called automatically by `MacOSApplication` on initialization; does nothing
+	/// when neither environment variable is enabled.
+	///
+	/// @returns true when telemetry was enabled from the environment
+	class bool configureFromEnvironment() {
+		string rawOut = Environment.get("BTRC_TELEMETRY_OUT", "");
+		UITelemetry._outputPath = rawOut;
+		string rawEnabled = Environment.get("BTRC_TELEMETRY", "");
+		bool enabled = rawEnabled == "1" || rawEnabled == "true" || rawEnabled == "TRUE" || !rawOut.isEmpty();
+		if (!enabled) { return false; }
+		if (!UITelemetry.isRunning()) {
+			UITelemetry._autoStarted = UITelemetry.start();
+			return UITelemetry._autoStarted;
+		}
+		return true;
+	}
+
+	/// Flushes `BTRC_TELEMETRY_OUT` if configured and stops telemetry when it was auto-started by the environment.
+	class void finishApplicationSession() {
+		if (UITelemetry.isRunning()) {
+			UITelemetry.flushOutput();
+		}
+		if (UITelemetry._autoStarted) {
+			UITelemetry._autoStarted = false;
+#if defined(__APPLE__) && TARGET_OS_OSX
+			btrcTelemetryStop();
+#endif
+		}
+	}
+
+	/// Resets all hitch buckets, stack samples, frame pacing rings, and input counters.
+	class void reset() {
+		UITelemetry._fallbackInputEvents = 0ULL;
+#if defined(__APPLE__) && TARGET_OS_OSX
+		btrcTelemetryReset();
+#endif
+	}
+
+	/// Records `count` delivered pointer, scroll, touch, or keyboard input events for coalescing telemetry.
+	///
+	/// @param count number of input samples received
+	class void recordInputEvent(unsigned long long count = 1ULL) {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		btrcTelemetryRecordInputEvent((uint64_t)count);
+#else
+		UITelemetry._fallbackInputEvents = UITelemetry._fallbackInputEvents + count;
+#endif
+	}
+
+	/// Updates the live display refresh rate used for dynamic dropped-vsync classification.
+	///
+	/// @param hz positive refresh rate in Hertz (such as 60.0, 120.0, 144.0, or 240.0)
+	class void updateDisplayRefresh(double hz) {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		btrcTelemetryUpdateDisplayRefresh(hz);
+#endif
+	}
+
+	/// Captures a complete JSON snapshot of hitch counts, stack samples, Metal
+	/// frame pacing, input coalescing, memory pressure, and process CPU usage.
+	///
+	/// @returns JSON object string describing current telemetry
+	class string snapshotJson() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		var buffer = btrcTelemetrySnapshotJson();
+		if (buffer == null) { return "{}"; }
+		string out = "";
+		try {
+			out = Strings.copy((char*)btrcTelemetryBufferText(buffer));
+		} finally {
+			btrcTelemetryBufferRelease(buffer);
+		}
+		return out.isEmpty() ? "{}" : out;
+#else
+		var root = JSONValue.makeObject();
+		root.set("running", JSONValue.makeBool(false));
+		root.set("display_refresh_hz", JSONValue.makeFloat(60.0));
+		root.set("vsync_budget_ms", JSONValue.makeFloat(16.6667));
+		root.set("hitches_16ms", JSONValue.makeInt(0));
+		root.set("hitches_33ms", JSONValue.makeInt(0));
+		root.set("hitches_100ms", JSONValue.makeInt(0));
+		root.set("hitches_500ms", JSONValue.makeInt(0));
+		root.set("max_hitch_ms", JSONValue.makeFloat(0.0));
+		root.set("frame_count", JSONValue.makeInt(0));
+		root.set("frames_presented", JSONValue.makeInt(0));
+		root.set("present_p50_ms", JSONValue.makeFloat(0.0));
+		root.set("present_p95_ms", JSONValue.makeFloat(0.0));
+		root.set("present_p99_ms", JSONValue.makeFloat(0.0));
+		root.set("present_max_ms", JSONValue.makeFloat(0.0));
+		root.set("fps_avg", JSONValue.makeFloat(0.0));
+		root.set("fps_1pct_low", JSONValue.makeFloat(0.0));
+		root.set("fps_0_1pct_low", JSONValue.makeFloat(0.0));
+		root.set("dropped_vsyncs", JSONValue.makeInt(0));
+		root.set("gpu_exec_p95_ms", JSONValue.makeFloat(0.0));
+		root.set("gpu_exec_max_ms", JSONValue.makeFloat(0.0));
+		root.set("next_drawable_wait_max_ms", JSONValue.makeFloat(0.0));
+		root.set("drawable_retries", JSONValue.makeInt(0));
+		root.set("gpu_errors", JSONValue.makeInt(0));
+		root.set("input_events_received", JSONValue.makeIntegral((double)UITelemetry._fallbackInputEvents));
+		root.set("coalesce_ratio", JSONValue.makeFloat(0.0));
+		root.set("phys_footprint_mb", JSONValue.makeFloat(0.0));
+		root.set("internal_mb", JSONValue.makeFloat(0.0));
+		root.set("compressed_mb", JSONValue.makeFloat(0.0));
+		root.set("gpu_allocated_mb", JSONValue.makeFloat(0.0));
+		root.set("cpu_user_ms", JSONValue.makeFloat(0.0));
+		root.set("cpu_sys_ms", JSONValue.makeFloat(0.0));
+		root.set("hitch_samples", JSONValue.makeArray());
+		return root.stringify();
+#endif
+	}
+
+	/// Writes the current telemetry JSON snapshot to `path`.
+	///
+	/// @param path destination file path
+	/// @returns true when the snapshot file was written successfully
+	class bool writeSnapshot(string path) {
+		if (path == null || path.isEmpty()) { return false; }
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcTelemetryWriteSnapshot(path);
+#else
+		return FileSystem.writeText(path, UITelemetry.snapshotJson());
+#endif
+	}
+
+	/// Writes the current telemetry snapshot to `BTRC_TELEMETRY_OUT` when configured.
+	///
+	/// @returns true if an output path was configured and written successfully
+	class bool flushOutput() {
+		string path = UITelemetry._outputPath;
+		if (path.isEmpty()) {
+			path = Environment.get("BTRC_TELEMETRY_OUT", "");
+		}
+		if (path.isEmpty()) { return false; }
+		return UITelemetry.writeSnapshot(path);
+	}
+
+	/// Returns the longest main-thread hitch observed since start or reset, in milliseconds.
+	///
+	/// @returns maximum hitch duration in milliseconds
+	class double maxHitchMillis() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcTelemetryMaxHitchMs();
+#else
+		return 0.0;
+#endif
+	}
+
+	/// Returns the number of main-thread hitches exceeding 16.67 ms.
+	///
+	/// @returns count of 16 ms hitches
+	class unsigned long long hitches16ms() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return (unsigned long long)btrcTelemetryHitches16Ms();
+#else
+		return 0ULL;
+#endif
+	}
+
+	/// Returns the number of main-thread hitches exceeding 33.33 ms.
+	///
+	/// @returns count of 33 ms hitches
+	class unsigned long long hitches33ms() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return (unsigned long long)btrcTelemetryHitches33Ms();
+#else
+		return 0ULL;
+#endif
+	}
+
+	/// Returns the number of main-thread hitches exceeding 100 ms.
+	///
+	/// @returns count of 100 ms hitches
+	class unsigned long long hitches100ms() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return (unsigned long long)btrcTelemetryHitches100Ms();
+#else
+		return 0ULL;
+#endif
+	}
+
+	/// Returns the number of main-thread hitches exceeding 500 ms.
+	///
+	/// @returns count of 500 ms hitches
+	class unsigned long long hitches500ms() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return (unsigned long long)btrcTelemetryHitches500Ms();
+#else
+		return 0ULL;
+#endif
+	}
+
+	/// Returns the total number of Metal frames presented since start or reset.
+	///
+	/// @returns presented frame count
+	class unsigned long long frameCount() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return (unsigned long long)btrcTelemetryFrameCount();
+#else
+		return 0ULL;
+#endif
+	}
+
+	/// Returns the total number of Metal command buffer errors recorded since start or reset.
+	///
+	/// @returns GPU error count
+	class unsigned long long gpuErrorCount() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return (unsigned long long)btrcTelemetryGpuErrorCount();
+#else
+		return 0ULL;
+#endif
+	}
+
+	/// Returns the total number of input events observed since start or reset.
+	///
+	/// @returns received input event count
+	class unsigned long long inputEventsReceived() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return (unsigned long long)btrcTelemetryInputEventsReceived();
+#else
+		return UITelemetry._fallbackInputEvents;
+#endif
+	}
+
+	/// Returns the live display refresh rate in Hertz used for dynamic vsync budgeting.
+	///
+	/// @returns display refresh rate in Hertz
+	class double displayRefreshHz() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcTelemetryDisplayRefreshHz();
+#else
+		return 60.0;
+#endif
+	}
+
+	/// Returns the process physical memory footprint in megabytes (`phys_footprint` on macOS).
+	///
+	/// @returns physical footprint in megabytes
+	class double physicalFootprintMb() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcTelemetryPhysFootprintMb();
+#else
+		return 0.0;
+#endif
+	}
+
+	/// Returns the latest Metal device allocated memory in megabytes.
+	///
+	/// @returns GPU allocated memory in megabytes
+	class double gpuAllocatedMb() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcTelemetryGpuAllocatedMb();
+#else
+		return 0.0;
+#endif
+	}
+}
