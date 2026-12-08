@@ -175,7 +175,22 @@
       "patterns": [
         {
           "comment": "@alloc(...) and the words the grammar lets open its clause",
-          "match": "(@alloc)\\s*(\\()\\s*(arena)\\b",
+          "match": "(@alloc)\\s*(\\()\\s*(arena|none)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "punctuation.section.paren.begin.btrc"
+            },
+            "3": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
+          "comment": "@effect(...) and the words the grammar lets open its clause",
+          "match": "(@effect)\\s*(\\()\\s*(requiresCaller|forbids)\\b",
           "captures": {
             "1": {
               "name": "storage.modifier.annotation.btrc"
@@ -205,7 +220,22 @@
         },
         {
           "comment": "@ui(...) and the words the grammar lets open its clause",
-          "match": "(@ui)\\s*(\\()\\s*(blocking)\\b",
+          "match": "(@ui)\\s*(\\()\\s*(allowBlocking|blocking)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "punctuation.section.paren.begin.btrc"
+            },
+            "3": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
+          "comment": "@vertexInput(...) and the words the grammar lets open its clause",
+          "match": "(@vertexInput)\\s*(\\()\\s*(instance)\\b",
           "captures": {
             "1": {
               "name": "storage.modifier.annotation.btrc"
@@ -234,7 +264,7 @@
           }
         },
         {
-          "match": "@(?:vertex_input|must_close|specialize|blocking|position|realtime|requires|ensures|noalloc|nothrow|alloc|flat|gpu|ui)\\b",
+          "match": "@(?:vertex_input|vertexInput|must_close|specialize|blocking|position|realtime|requires|resource|ensures|noThrow|noalloc|nothrow|aspect|effect|alloc|state|flat|skip|gpu|ui)\\b",
           "name": "storage.modifier.annotation.btrc"
         }
       ]

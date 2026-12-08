@@ -420,6 +420,18 @@ OBJECTPOOL_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("drain", "void", "method", (), "Releases all retained instances back to ARC."),
 )
 
+# Generated from src/stdlib/statecell.btrc
+STATECELL_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
+    BuiltinMemberSpec("get", "T", "method", (), "get"),
+    BuiltinMemberSpec("peek", "T", "method", (), "peek"),
+    BuiltinMemberSpec("set", "T", "method", (("T", "nextValue"),), "set"),
+    BuiltinMemberSpec("subscribe", "int", "method", (("IReactiveObserver", "observer"),), "subscribe"),
+    BuiltinMemberSpec("subscribeWithId", "int", "method", (("int", "observerId"), ("IReactiveObserver", "observer"),), "subscribeWithId"),
+    BuiltinMemberSpec("unsubscribe", "void", "method", (("int", "subscriptionId"),), "unsubscribe"),
+    BuiltinMemberSpec("observerCount", "int", "method", (), "observerCount"),
+    BuiltinMemberSpec("notify", "void", "method", (), "notify"),
+)
+
 # Generated from src/stdlib/gpubuffer.btrc
 GPUBUFFER_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
     BuiltinMemberSpec("length", "int", "field", doc="Number of elements allocated, independent of the storage mode."),
@@ -583,6 +595,7 @@ MEMBER_TABLES: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("ArenaSlice", ARENASLICE_MEMBERS),
     ("SlabPool", SLABPOOL_MEMBERS),
     ("ObjectPool", OBJECTPOOL_MEMBERS),
+    ("StateCell", STATECELL_MEMBERS),
     ("GPUBuffer", GPUBUFFER_MEMBERS),
     ("OwnedClosure", OWNEDCLOSURE_MEMBERS),
     ("CallbackToken", CALLBACKTOKEN_MEMBERS),
@@ -748,6 +761,14 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("sign", "int", "method", (("int", "x"),), "The sign of an `int`."),
         BuiltinMemberSpec("fsign", "float", "method", (("float", "x"),), "The sign of a `float`."),
         BuiltinMemberSpec("signDouble", "double", "method", (("double", "x"),), "The sign of a `double`."),
+    )),
+    ("ReactiveScope", (
+        BuiltinMemberSpec("nextObserverId", "int", "method", (), "nextObserverId"),
+        BuiltinMemberSpec("hasActiveObserver", "bool", "method", (), "hasActiveObserver"),
+        BuiltinMemberSpec("push", "int", "method", (("IReactiveObserver", "observer"),), "push"),
+        BuiltinMemberSpec("pushWithId", "void", "method", (("int", "observerId"), ("IReactiveObserver", "observer"),), "pushWithId"),
+        BuiltinMemberSpec("pop", "void", "method", (), "pop"),
+        BuiltinMemberSpec("track", "void", "method", (("IReactiveSource", "source"),), "track"),
     )),
     ("Glob", (
         BuiltinMemberSpec("matches", "bool", "method", (("string", "pattern"), ("string", "text"),), "Whether `text` matches `pattern` from start to end."),
@@ -1149,6 +1170,10 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("tryPushBorrowed", "bool", "method", (("struct SPSCQueueStorage*", "queue"), ("void*", "value"),), "Copies one value into the queue, from the producer thread."),
         BuiltinMemberSpec("tryPopBorrowed", "bool", "method", (("struct SPSCQueueStorage*", "queue"), ("void*", "output"),), "Copies the oldest value out of the queue, from the consumer thread."),
         BuiltinMemberSpec("close", "void", "method", (("struct SPSCQueueStorage**", "owner"),), "Frees a queue and sets the caller's token to null."),
+    )),
+    ("HTTP", (
+        BuiltinMemberSpec("get", "HTTPClientResponse", "method", (("string", "url"), ("int", "timeoutSecs"),), "get"),
+        BuiltinMemberSpec("getAsync", "Thread<HTTPClientResponse>", "method", (("string", "url"), ("IHTTPResponseHandler", "callback"), ("int", "timeoutSecs"),), "getAsync"),
     )),
     ("HTTPExchangeResult", (
         BuiltinMemberSpec("failed", "HTTPExchangeResult", "method", (("string", "error"),), "A result with no response."),

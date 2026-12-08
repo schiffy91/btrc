@@ -192,8 +192,38 @@ class SourceView:
     _BODY_CONDITION_WORDS = frozenset({"if", "for", "while"})
     _BODY_KEYWORDS = frozenset({"else", "do"})
     # Annotations whose "(" opens their own clause rather than a tuple type.
-    _CLAUSE_ANNOTATIONS = frozenset({"gpu", "vertex_input", "blocking", "alloc", "must_close", "requires", "ensures"})
-    _UI_BLOCKING_WORD = "blocking"
+    _CLAUSE_ANNOTATIONS = frozenset(
+        {
+            "gpu",
+            "vertex_input",
+            "vertexInput",
+            "blocking",
+            "alloc",
+            "must_close",
+            "resource",
+            "requires",
+            "ensures",
+            "skip",
+            "effect",
+        }
+    )
+    _UI_BLOCKING_WORDS = frozenset({"blocking", "allowBlocking"})
+    _STACKED_DECL_KEYWORDS = frozenset(
+        {
+            "public",
+            "private",
+            "class",
+            "abstract",
+            "override",
+            "interface",
+            "struct",
+            "union",
+            "enum",
+            "annotation",
+        }
+    )
+    _ALWAYS_STACKED_ANNOTATIONS = frozenset({"aspect", "resource", "must_close", "effect", "skip"})
+    _FIELD_ANNOTATIONS = frozenset({"position", "flat"})
 
     def __init__(self, source: str) -> None:
         self.source = source
@@ -203,6 +233,7 @@ class SourceView:
         self.lines = self._physical_lines(source)
         self.pairs = self._delimiter_pairs()
         self.annotations = self._annotation_spans()
+        self._annotation_by_start = {span.start_index: span for span in self.annotations}
         self._annotation_tokens = frozenset(
             index for span in self.annotations for index in range(span.start_index, span.end_index + 1)
         )
@@ -251,35 +282,70 @@ class SourceView:
         return result
 
     def _annotation_spans(self) -> tuple[AnnotationSpan, ...]:
-        """Every annotation the grammar lists, as the parser reads its extent.
+        """Every built-in or user `@decorator` annotation, as the parser reads its extent.
 
-        After ``@gpu``, ``@vertex_input``, ``@blocking``, ``@alloc`` and
-        ``@must_close`` a ``(`` opens the annotation's clause. After ``@ui``
-        only ``(blocking)`` does; any other ``(`` starts the return type.
+        After clause annotations and custom decorators a ``(`` opens the
+        annotation's clause. After ``@ui`` only ``(blocking)`` or
+        ``(allowBlocking)`` does; any other ``(`` starts the return type.
         """
         if "@" not in self.source:
             return ()
-        names = TokenVocabulary.canonical().annotations
+        builtins = TokenVocabulary.canonical().annotations
         tokens = self.significant
         result: list[AnnotationSpan] = []
-        for index, lexeme in enumerate(tokens[:-1]):
+        index = 0
+        while index < len(tokens) - 1:
+            lexeme = tokens[index]
             name = tokens[index + 1]
             if lexeme.text != "@" or name.kind is not LexemeKind.WORD or name.start != lexeme.end:
+                index += 1
                 continue
-            if name.text not in names:
-                continue
+            # Do not re-scan `@name` references nested inside an `@effect(...)` clause.
             end_index = index + 1
             if name.text in self._CLAUSE_ANNOTATIONS and self._text_at(index + 2) == "(":
                 end_index = self.pairs.get(index + 2, end_index)
             elif (
                 name.text == "ui"
                 and self._text_at(index + 2) == "("
-                and self._word_at(index + 3) == self._UI_BLOCKING_WORD
+                and self._word_at(index + 3) in self._UI_BLOCKING_WORDS
                 and self._text_at(index + 4) == ")"
             ):
                 end_index = index + 4
+            elif name.text not in builtins and self._text_at(index + 2) == "(":
+                end_index = self.pairs.get(index + 2, end_index)
             result.append(AnnotationSpan(index, end_index))
+            index = end_index + 1
         return tuple(result)
+
+    def stacked_leading_decorators(self, start_index: int, limit_index: int) -> tuple[AnnotationSpan, ...]:
+        """Return leading decorators that should be stacked on lines above a declaration."""
+        spans: list[AnnotationSpan] = []
+        cursor = start_index
+        while cursor < limit_index and cursor in self._annotation_by_start:
+            span = self._annotation_by_start[cursor]
+            if span.end_index >= limit_index:
+                break
+            spans.append(span)
+            cursor = span.end_index + 1
+        if not spans or cursor >= limit_index:
+            return ()
+        builtins = TokenVocabulary.canonical().annotations
+        names = [self.significant[span.start_index + 1].text for span in spans]
+        if all(name in self._FIELD_ANNOTATIONS or name == "state" for name in names):
+            return ()
+        following = self.significant[cursor].text
+        if following in self._STACKED_DECL_KEYWORDS:
+            return tuple(spans)
+        if len(spans) >= 2:
+            return tuple(spans)
+        if any(name in self._ALWAYS_STACKED_ANNOTATIONS or name not in builtins for name in names):
+            return tuple(spans)
+        return ()
+
+    def stacked_decorator_end(self, start_index: int, limit_index: int) -> int:
+        """Index of the first declaration token after any stacked leading decorators."""
+        stacked = self.stacked_leading_decorators(start_index, limit_index)
+        return stacked[-1].end_index + 1 if stacked else start_index
 
     def _text_at(self, index: int) -> str:
         return self.significant[index].text if index < len(self.significant) else ""
@@ -310,7 +376,8 @@ class SourceView:
         """
         result: list[StatementSpan] = []
         for open_index in sorted(self.class_braces):
-            start_index = self._declaration_start(open_index)
+            raw_start = self._declaration_start(open_index)
+            start_index = self.stacked_decorator_end(raw_start, open_index)
             if not any(lexeme.text in {"=", "(", ")"} for lexeme in self.significant[start_index:open_index]):
                 result.append(StatementSpan(start_index, open_index))
         return tuple(result)
@@ -742,19 +809,30 @@ class BtrcFormatter:
         return formatted, accepted
 
     def _format_annotations(self, source: str) -> str:
-        """Write each annotation canonically, with one space after it.
+        """Write each annotation canonically, stacking leading decorators above declarations.
 
         ``@gpu(compute, workgroup = [8, 8, 1])`` and ``@vertex_input(instance)``
         take no space before or inside the clause's parentheses and one on each
-        side of its ``=``. An annotation prefixes what follows it on its line,
-        so that gap is one space. A line break after an annotation belongs to
-        the signature and statement passes, and a ``(`` after one opens a tuple
-        type those passes attach.
+        side of its ``=``. Stacked decorators before a declaration each take
+        their own line above it; inline annotations prefix what follows with one
+        space.
         """
         if "@" not in source:
             return source
         view = SourceView(source)
         tokens = view.significant
+        stacked_indices: set[int] = set()
+        for construct in view.constructs():
+            if construct.kind == "signature":
+                for span in view.stacked_leading_decorators(construct.start_index, construct.open_index):
+                    stacked_indices.add(span.start_index)
+        for open_index in view.class_braces:
+            raw_start = view._declaration_start(open_index)
+            for span in view.stacked_leading_decorators(raw_start, open_index):
+                stacked_indices.add(span.start_index)
+        for statement in view.statement_spans():
+            for span in view.stacked_leading_decorators(statement.start_index, statement.end_index):
+                stacked_indices.add(span.start_index)
         edits: list[tuple[int, int, str]] = []
         for annotation in view.annotations:
             first = tokens[annotation.start_index]
@@ -768,7 +846,10 @@ class BtrcFormatter:
                 continue
             following = tokens[annotation.end_index + 1]
             gap = source[last.end : following.start]
-            if following.text != "(" and gap != " " and not gap.strip(" \t"):
+            if annotation.start_index in stacked_indices:
+                if not gap.strip(" \t\r\n") and "\n" not in gap:
+                    edits.append((last.end, following.start, "\n"))
+            elif following.text not in {"(", ";", ",", "]", ")"} and gap != " " and not gap.strip(" \t"):
                 edits.append((last.end, following.start, " "))
         return self._apply_edits(source, edits)
 
@@ -788,14 +869,16 @@ class BtrcFormatter:
         view = SourceView(source)
         edits: list[tuple[int, int, str]] = []
         for statement in view.statement_spans():
-            first = view.significant[statement.start_index]
+            effective_start = view.stacked_decorator_end(statement.start_index, statement.end_index)
+            first = view.significant[effective_start]
             last = view.significant[statement.end_index]
             start = first.start
             end = last.end
+            effective_span = StatementSpan(effective_start, statement.end_index)
             lexemes = view.lexemes_between(start, end)
             if self._statement_has_protected_layout(lexemes):
                 continue
-            if not self.style.single_line_data and self._statement_has_structural_data(view, statement):
+            if not self.style.single_line_data and self._statement_has_structural_data(view, effective_span):
                 continue
             collapsed = self._collapse_lexemes(lexemes, "statement")
             line_prefix = source[source.rfind("\n", 0, start) + 1 : start]
@@ -805,7 +888,7 @@ class BtrcFormatter:
             )
             if first.line == last.line and not exceeds_width:
                 continue
-            replacement = self._render_statement_multiline(view, statement) if exceeds_width else collapsed
+            replacement = self._render_statement_multiline(view, effective_span) if exceeds_width else collapsed
             if replacement != source[start:end]:
                 edits.append((start, end, replacement))
         return self._apply_edits(source, edits)
@@ -1068,7 +1151,12 @@ class BtrcFormatter:
         view = SourceView(source)
         edits: list[tuple[int, int, str]] = []
         for construct in view.constructs():
-            start = view.significant[construct.start_index].start
+            effective_start = (
+                view.stacked_decorator_end(construct.start_index, construct.open_index)
+                if construct.kind == "signature"
+                else construct.start_index
+            )
+            start = view.significant[effective_start].start
             end = view.significant[construct.close_index].end
             lexemes = view.lexemes_between(start, end)
             if any(lexeme.kind is LexemeKind.LINE_COMMENT for lexeme in lexemes) or self._splits_adjacent_strings(
@@ -1213,7 +1301,7 @@ class BtrcFormatter:
             return False
         if current.text in {")", "]", ",", ";", ".", "?.", "->"}:
             return False
-        if previous.text in {"(", "[", ".", "?.", "->"}:
+        if previous.text in {"(", "[", ".", "?.", "->", "@"}:
             return False
         if current.text == "(":
             if previous.text in SourceView._CONTROL_WORDS or previous.text in {"return", "throw"}:
@@ -1299,7 +1387,8 @@ class BtrcFormatter:
             semicolons = sum(lexeme.text == ";" for lexeme in body_lexemes)
             if body_lexemes and semicolons != 1:
                 continue
-            start = view.significant[construct.start_index].start
+            effective_start = view.stacked_decorator_end(construct.start_index, construct.open_index)
+            start = view.significant[effective_start].start
             end = view.significant[span.body_close_index].end
             # Comments, directives and string pieces the author split across
             # lines keep the function's layout.

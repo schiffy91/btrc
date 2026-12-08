@@ -36,10 +36,12 @@ module Btrc {
                      type_expr* parent_generic_args,
                      identifier* interfaces, bool is_abstract,
                      bool must_close, string must_close_methods,
+                     bool is_aspect, decorator* decorators,
                      int name_line, int name_col)
          | InterfaceDecl(identifier name, method_sig* methods,
                          identifier? parent, identifier* generic_params,
                          generic_param* generic_value_params,
+                         decorator* decorators,
                          int name_line, int name_col)
          | FunctionDecl(type_expr return_type, identifier name,
                         param* params, block? body, gpu_stage? gpu,
@@ -47,19 +49,28 @@ module Btrc {
                         string ui_effect, bool is_nothrow, bool is_noalloc,
                         bool is_alloc_arena, expr* requires_clauses,
                         expr* ensures_clauses,
+                        decorator* decorators,
                         bool keep_return, int name_line, int name_col)
          -- `union U { ... };` and `union U;` share StructDecl; is_union
          -- selects the C keyword, the plain-member rule and first-member
          -- brace initialization.
          | StructDecl(identifier name, field_def* fields, bool is_forward,
-                      bool is_union, int name_line, int name_col)
+                      bool is_union, decorator* decorators, int name_line, int name_col)
          | EnumDecl(identifier name, enum_value* values,
+                    decorator* decorators,
                     int name_line, int name_col)
          | RichEnumDecl(identifier name, rich_enum_variant* variants,
+                        decorator* decorators,
                         int name_line, int name_col)
          | TypedefDecl(type_expr original, identifier alias,
                        int name_line, int name_col)
+         | AnnotationDecl(identifier name, identifier* forbids,
+                          identifier* requires_caller,
+                          int name_line, int name_col)
          attributes(int line, int col, string? source_file)
+
+    decorator = Decorator(identifier name, expr* args, identifier* arg_names)
+                attributes(int line, int col)
 
     -- kind is "compute", "vertex", "pixel" or "stage". workgroup holds the one
     -- to three extents of `@gpu(compute, workgroup = [...])`, empty otherwise.
@@ -119,6 +130,7 @@ module Btrc {
     class_member = FieldDecl(string access, bool is_private_static,
                              type_expr type,
                              identifier name, expr? initializer,
+                             bool is_state, decorator* decorators,
                              int name_line, int name_col)
                  | MethodDecl(string access, bool is_private_static,
                               type_expr return_type,
@@ -130,6 +142,7 @@ module Btrc {
                               bool is_ui, bool ui_blocking, string ui_effect,
                               bool is_nothrow, bool is_noalloc, bool is_alloc_arena,
                               expr* requires_clauses, expr* ensures_clauses,
+                              decorator* decorators,
                               bool is_abstract, bool is_override,
                               bool keep_return, int name_line, int name_col)
                  | PropertyDecl(string access, bool is_private_static,
@@ -137,12 +150,14 @@ module Btrc {
                                 identifier name, bool has_getter,
                                 bool has_setter, block? getter_body,
                                 block? setter_body,
+                                decorator* decorators,
                                 int name_line, int name_col)
                  attributes(int line, int col)
 
     -- Interface method signature (method with no body)
     method_sig = MethodSig(type_expr return_type, identifier name,
-                           param* params, bool is_ui, bool keep_return,
+                           param* params, bool is_ui, decorator* decorators,
+                           bool keep_return,
                            int name_line, int name_col)
                  attributes(int line, int col)
 
@@ -169,7 +184,7 @@ module Btrc {
             attributes(int line, int col)
 
     stmt = VarDeclStmt(type_expr? type, identifier name,
-                       expr? initializer, int name_line, int name_col)
+                       expr? initializer, bool is_state, int name_line, int name_col)
          | ReturnStmt(expr? value)
          | IfStmt(expr condition, block then_block,
                   if_else? else_block)

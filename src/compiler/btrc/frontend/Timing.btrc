@@ -79,3 +79,15 @@ class BtrccPhaseTimer {
 		for line in workers { fprintf(stderr, "btrcc worker timing: %s\n", line); }
 	}
 }
+
+/// Compile-time timing aspect recording a `BtrccPhaseTimer.mark(phase)` when a compiler stage exits.
+@aspect
+class TimedPhase {
+	private string phase;
+
+	public TimedPhase(string phase) { self.phase = phase; }
+
+	public void exit(CallSite call) {
+		if (call.methodName.length > 0) { BtrccPhaseTimer.mark(self.phase); }
+	}
+}

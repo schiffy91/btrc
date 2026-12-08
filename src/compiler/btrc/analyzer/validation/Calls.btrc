@@ -418,6 +418,9 @@ class CallValidator {
 				if (classDeclaration.isAbstract) {
 					TypeValidator.fail("Cannot instantiate abstract class '" + constructorName + "'", call);
 				}
+				if (classDeclaration.isAspect) {
+					TypeValidator.fail("@aspect class '" + constructorName + "' cannot be instantiated at runtime", call);
+				}
 				Node? constructor = self.state.analyzed.classConstructor(constructorName);
 				if (constructor == null) {
 					if (call.args().length > 0) {

@@ -11,7 +11,13 @@ from src.compiler.python.syntax.ast.generated import Program, RichEnumDecl, Type
 
 from .aggregates import AggregateAnalyzer
 from .calls import CallAnalyzer
-from .declarations import DeclarationRegistry, HierarchyValidator, SignatureTypePolicy
+from .declarations import (
+    AspectWeaver,
+    DeclarationRegistry,
+    HierarchyValidator,
+    SignatureTypePolicy,
+    StateAndLambdaLowerer,
+)
 from .expressions import ExpressionAnalyzer
 from .flow import ControlFlowAnalyzer
 from .generated_symbols import GeneratedSymbolRegistry
@@ -156,6 +162,8 @@ class SemanticAnalyzer:
         self.statements.begin()
         self.declarations.register(program)
         self.declarations.validate_void_and_unnamed_parameters(program)
+        AspectWeaver(self.session, self.index).weave_program(program)
+        StateAndLambdaLowerer(self.session, self.index, self.declarations).lower_program(program)
         self.generated_symbols.configure_unmodeled_includes(program)
         self.types.normalize_declarations(program)
         self.statements.validate_declarations(program)

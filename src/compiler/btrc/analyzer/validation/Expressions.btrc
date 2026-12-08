@@ -1503,6 +1503,9 @@ class ExpressionValidator implements ICallInitializerValidator {
 			if (self.state.analyzed.classTable.get(className).isAbstract) {
 				TypeValidator.fail("Cannot instantiate abstract class '" + className + "'", expression);
 			}
+			if (self.state.analyzed.classTable.get(className).isAspect) {
+				TypeValidator.fail("@aspect class '" + className + "' cannot be instantiated at runtime", expression);
+			}
 			constructor = self.state.analyzed.classConstructor(className);
 		} else if (self.state.analyzed.isGenericClass(className)) {
 			if (self.state.analyzed.genericClassTable.get(className).isAbstract) {

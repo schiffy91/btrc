@@ -201,6 +201,7 @@ GPU_RESOURCE_ROWS: tuple[GeneratedGpuResourceRow, ...] = (
         (('width', 'int'), ('height', 'int')),
         (
             GeneratedGpuMethodRow('load', ('int', 'int'), 'C', ()),
+            GeneratedGpuMethodRow('get', ('PixelCoordinate',), 'C', ()),
             GeneratedGpuMethodRow('sample', ('Sampler', 'Float2'), 'Float4', ('pixel',)),
             GeneratedGpuMethodRow('sampleLevel', ('Sampler', 'Float2', 'float'), 'Float4', ()),
         ),
@@ -218,6 +219,7 @@ GPU_RESOURCE_ROWS: tuple[GeneratedGpuResourceRow, ...] = (
         (('width', 'int'), ('height', 'int')),
         (
             GeneratedGpuMethodRow('store', ('int', 'int', 'Float4'), 'void', ()),
+            GeneratedGpuMethodRow('put', ('PixelCoordinate', 'Float4'), 'void', ()),
         ),
     ),
     GeneratedGpuResourceRow(
@@ -235,6 +237,7 @@ GPU_RESOURCE_ROWS: tuple[GeneratedGpuResourceRow, ...] = (
             GeneratedGpuMethodRow('sample', ('Float2',), 'Float4', ('pixel',)),
             GeneratedGpuMethodRow('sampleLevel', ('Float2', 'float'), 'Float4', ()),
             GeneratedGpuMethodRow('load', ('int', 'int'), 'Float4', ()),
+            GeneratedGpuMethodRow('get', ('PixelCoordinate',), 'Float4', ()),
         ),
     ),
     GeneratedGpuResourceRow(

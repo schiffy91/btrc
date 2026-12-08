@@ -175,6 +175,7 @@ class GpuParameter:
     format: int = 0
     length: int = 0
     per_instance: bool = False
+    uv_shorthand: bool = False
     # Assigned when the entry's body has been typed.
     slot: int = -1
     uniform_field: int = -1
@@ -562,6 +563,7 @@ class GpuAnalyzer:
         self._class_files: dict[str, str | None] = {}
         self._in_progress: list[str] = []
         self._function_names: set[str] = set()
+        self._pixel_uv_struct: GpuStructInfo | None = None
         self.typed_calls = GpuTypedCalls(self)
 
     # ---- discovery -----------------------------------------------------
@@ -1020,13 +1022,13 @@ class GpuAnalyzer:
             if len(arguments) > 1:
                 self.entry_error(entry.name, malformed, parameter)
                 return None
-            if arguments:
-                row = self.catalog.format(arguments[0].base)
-                if row is None:
-                    self.entry_error(entry.name, malformed, parameter)
-                    return None
-                result.format = row.value
-                result.sample = row.sample
+            format_name = arguments[0].base if arguments else "Rgba8Unorm"
+            row = self.catalog.format(format_name)
+            if row is None:
+                self.entry_error(entry.name, malformed, parameter)
+                return None
+            result.format = row.value
+            result.sample = row.sample
         else:
             if arguments:
                 self.entry_error(entry.name, malformed, parameter)
@@ -1142,10 +1144,46 @@ class GpuAnalyzer:
             )
             entry.valid = False
 
+    def _pixel_uv_interface_struct(self) -> GpuStructInfo:
+        if self._pixel_uv_struct is not None:
+            return self._pixel_uv_struct
+        name = self.catalog.safe_name("BtrcPixelUvInput")
+        while any(info.name == name for info in self.program.structs.values()):
+            name += "_"
+        info = GpuStructInfo(
+            name=name,
+            c_name=name,
+            fields=[
+                GpuFieldLayout(
+                    name="position",
+                    source_name="position",
+                    type=GpuType.vector_of("f32", 4),
+                    is_position=True,
+                ),
+                GpuFieldLayout(
+                    name="uv",
+                    source_name="uv",
+                    type=GpuType.vector_of("f32", 2),
+                ),
+            ],
+            compiler_made=True,
+        )
+        self.layout.place(info)
+        self.program.structs[name] = info
+        self._pixel_uv_struct = info
+        return info
+
     def _check_pixel(self, entry: GpuEntryInfo, declaration) -> None:
         first = declaration.params[0] if declaration.params else None
         info = self._interface_struct(first.type) if first is not None else None
-        if info is None or any(parameter.role == "context" for parameter in entry.params):
+        has_context = any(parameter.role == "context" for parameter in entry.params)
+        uv_shorthand = False
+        if info is None and first is not None and not has_context and entry.params:
+            first_type = self.value_type(first.type)
+            if first_type == GpuType.vector_of("f32", 2):
+                info = self._pixel_uv_interface_struct()
+                uv_shorthand = True
+        if info is None or has_context:
             self.entry_error(
                 entry.name,
                 "the first parameter of a pixel entry must be the struct its vertex stage returns",
@@ -1153,9 +1191,12 @@ class GpuAnalyzer:
             )
             entry.valid = False
             return
-        if not self._check_interface_fields(entry.name, info, declaration):
+        if not uv_shorthand and not self._check_interface_fields(entry.name, info, declaration):
             entry.valid = False
         entry.params[0].role = "input"
+        if uv_shorthand:
+            entry.params[0].type = GpuType.struct_of(info.name)
+            entry.params[0].uv_shorthand = True
         entry.interface_struct = info.c_name
         output = self.value_type(declaration.return_type)
         color = GpuType.vector_of("f32", 4)
@@ -1929,6 +1970,14 @@ class GpuBodyTyper:
                 return GpuNode("param", self.info.params[index][1], index=index, line=line)
             parameter = self.entry.params[index]
             if parameter.role == "input":
+                if parameter.uv_shorthand:
+                    return GpuNode(
+                        "field",
+                        GpuType.vector_of("f32", 2),
+                        [GpuNode("param", parameter.type, index=parameter.input_index, line=line)],
+                        index=1,
+                        line=line,
+                    )
                 return GpuNode("param", parameter.type, index=parameter.input_index, line=line)
             if parameter.role == "specialization":
                 return GpuNode("specialization", parameter.type, index=index, line=line)
@@ -2632,6 +2681,20 @@ class GpuBodyTyper:
                     return None
                 sampler = bound.index
                 continue
+            if expected_name == "PixelCoordinate":
+                bound = self.expression(argument)
+                is_pixel = (
+                    bound is not None
+                    and bound.op == "binding"
+                    and self.entry.params[bound.index].role == "context"
+                    and self.entry.params[bound.index].resource == "PixelCoordinate"
+                )
+                if not is_pixel:
+                    self.error(f"'{name}' takes a PixelCoordinate parameter of the entry point", argument)
+                    return None
+                values.append(GpuNode("context", GpuType.INT, text="column", line=argument.line))
+                values.append(GpuNode("context", GpuType.INT, text="row", line=argument.line))
+                continue
             expected = texel if expected_name == "C" else self.catalog.value_type(expected_name)
             value = self.value(argument)
             value = None if value is None else self.convert(value, expected, argument)
@@ -2641,10 +2704,11 @@ class GpuBodyTyper:
         returns = texel if method.returns == "C" else self.catalog.value_type(method.returns) or GpuType.VOID
         if method.returns == "void":
             returns = GpuType.VOID
+        op_name = "load" if name == "get" else ("store" if name == "put" else name)
         # op "texture": text is "load", "store", "sample" or "sampleLevel";
         # index is the texture's entry parameter and extra the entry
         # parameter that supplies the sampler; children are the arguments.
-        return GpuNode("texture", returns, values, index=receiver.index, text=name, extra=sampler, line=call.line)
+        return GpuNode("texture", returns, values, index=receiver.index, text=op_name, extra=sampler, line=call.line)
 
     def atomic_call(self, call: CallExpr, receiver: GpuNode, name: str) -> GpuNode | None:
         if name == "compareExchangeStrong":

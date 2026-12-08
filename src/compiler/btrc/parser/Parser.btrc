@@ -23,6 +23,48 @@ class RecordParseContext {
 	public RecordParseContext(string keyword) { self.keyword = keyword; }
 }
 
+/// Collected leading or inline annotations preceding a declaration, member, or variable.
+class AnnotationBundle {
+	public Node? gpu = null;
+	public bool isRealtime = false;
+	public bool isUi = false;
+	public bool uiBlocking = false;
+	public string uiEffect = "";
+	public bool isNothrow = false;
+	public bool isNoalloc = false;
+	public bool isAllocArena = false;
+	public Vector<Node> requiresClauses = [];
+	public Vector<Node> ensuresClauses = [];
+	public bool mustClose = false;
+	public string mustCloseMethods = "";
+	public bool isAspect = false;
+	public bool isState = false;
+	public bool hasEffectDecl = false;
+	public Vector<string> effectForbids = [];
+	public Vector<string> effectRequiresCaller = [];
+	public Vector<Node> decorators = [];
+
+	/// Creates an empty annotation bundle.
+	public AnnotationBundle() {}
+
+	/// Reports whether any function-only annotation is present in the bundle.
+	public bool hasFunctionAnnotations() { return self.gpu != null || self.isRealtime || self.isUi || !self.uiEffect.isEmpty() || self.isNothrow || self.isNoalloc || self.isAllocArena || self.requiresClauses.length > 0 || self.ensuresClauses.length > 0; }
+
+	/// Returns the spelling of the first function-only annotation in the bundle.
+	public string firstFunctionAnnotationName() {
+		if (self.gpu != null) { return "@gpu"; }
+		if (self.isRealtime) { return "@realtime"; }
+		if (self.isUi) { return "@ui"; }
+		if (!self.uiEffect.isEmpty()) { return "@blocking"; }
+		if (self.isNothrow) { return "@nothrow"; }
+		if (self.isNoalloc) { return "@noalloc"; }
+		if (self.isAllocArena) { return "@alloc"; }
+		if (self.requiresClauses.length > 0) { return "@requires"; }
+		if (self.ensuresClauses.length > 0) { return "@ensures"; }
+		return "";
+	}
+}
+
 const int EXPRESSION_FRAME_ROOT = 0;
 const int EXPRESSION_FRAME_PREFIX = 1;
 const int EXPRESSION_FRAME_CAST = 2;
@@ -355,99 +397,253 @@ class Parser {
 		return false;
 	}
 
-	private class bool isBlockingCategory(string value) { return value == "blocking_io" || value == "gpu_wait" || value == "thread_wait" || value == "heavy_compute" || value == "process_spawn"; }
-
-	private string parseUiAnnotation(bool* outIsUi, bool* outUiBlocking) {
-		*outIsUi = false;
-		*outUiBlocking = false;
-		if (self.matchTok("AT_UI")) {
-			if (self.check("LPAREN") && !self.lparenHasTopLevelComma()) {
-				self.advance();
-				Token arg = self.peek();
-				if (arg.type == "IDENT" && arg.value == "blocking" && self.peekAt(1).type == "RPAREN") {
-					self.advance();
-					self.advance();
-					*outIsUi = true;
-					*outUiBlocking = true;
-					return "";
-				}
-				self.failAt("'@ui' only accepts '(blocking)'", arg);
-			}
-			*outIsUi = true;
-			return "";
-		}
-		if (self.matchTok("AT_BLOCKING")) {
-			self.expect("LPAREN");
-			Token cat = self.peek();
-			if (cat.type != "IDENT" || !Parser.isBlockingCategory(cat.value)) {
-				self.failAt("'@blocking' requires one of: blocking_io, gpu_wait, thread_wait, heavy_compute, process_spawn", cat);
-			}
-			self.advance();
-			self.expect("RPAREN");
-			return cat.value;
-		}
+	private class string mapBlockingCategory(string value) {
+		if (value == "blocking_io" || value == "io") { return "blocking_io"; }
+		if (value == "gpu_wait" || value == "gpuWait") { return "gpu_wait"; }
+		if (value == "thread_wait" || value == "threadWait") { return "thread_wait"; }
+		if (value == "heavy_compute" || value == "compute") { return "heavy_compute"; }
+		if (value == "process_spawn" || value == "spawn") { return "process_spawn"; }
 		return "";
 	}
 
-	private void parseEffectAnnotations(bool* outNothrow, bool* outNoalloc, bool* outAllocArena) {
-		*outNothrow = false;
-		*outNoalloc = false;
-		*outAllocArena = false;
+	private class bool isBundleAnnotationToken(string tt) { return tt == "AT_GPU" || tt == "AT_REALTIME" || tt == "AT_UI" || tt == "AT_BLOCKING" || tt == "AT_NOTHROW" || tt == "AT_NOALLOC" || tt == "AT_ALLOC" || tt == "AT_REQUIRES" || tt == "AT_ENSURES" || tt == "AT_MUST_CLOSE" || tt == "AT_RESOURCE" || tt == "AT_ASPECT" || tt == "AT_SKIP" || tt == "AT_EFFECT" || tt == "AT_STATE" || tt == "AT_CUSTOM"; }
+
+	private void parseEffectNameListInto(Vector<string> target) {
+		self.expect("LBRACKET");
+		if (!self.check("RBRACKET")) {
+			while (true) {
+				Token tok = self.peek();
+				if (!tok.value.startsWith("@") || tok.value.length < 2) {
+					self.failAt(f"Expected '@annotation' name in @effect list, got '{tok.value}'", tok);
+					return;
+				}
+				self.advance();
+				string raw = tok.value.substring(1, tok.value.length - 1);
+				if (raw == "blocking" && self.matchTok("LPAREN")) {
+					Token cat = self.peek();
+					string mapped = (cat.type == "IDENT" || cat.type == "SPAWN") ? Parser.mapBlockingCategory(cat.value) : "";
+					if (mapped.isEmpty()) {
+						self.failAt("'@blocking' requires one of: blocking_io, gpu_wait, thread_wait, heavy_compute, process_spawn", cat);
+						return;
+					}
+					self.advance();
+					self.expect("RPAREN");
+					raw = "blocking:" + mapped;
+				}
+				target.push(raw);
+				if (!self.matchTok("COMMA")) { break; }
+			}
+		}
+		self.expect("RBRACKET");
+	}
+
+	private void parseEffectDeclClause(AnnotationBundle bundle) {
+		self.expect("LPAREN");
+		if (self.check("RPAREN")) {
+			self.failAt("@effect(...) requires at least one clause ('forbids' or 'requiresCaller')", self.peek());
+			return;
+		}
 		while (true) {
-			if (self.matchTok("AT_NOTHROW")) {
-				*outNothrow = true;
-			} else if (self.matchTok("AT_NOALLOC")) {
-				*outNoalloc = true;
-			} else if (self.matchTok("AT_ALLOC")) {
+			Token key = self.expect("IDENT");
+			self.expect("EQ");
+			if (key.value == "forbids") {
+				self.parseEffectNameListInto(bundle.effectForbids);
+			} else if (key.value == "requiresCaller") {
+				self.parseEffectNameListInto(bundle.effectRequiresCaller);
+			} else {
+				self.failAt(f"Unknown @effect clause '{key.value}'; expected 'forbids' or 'requiresCaller'", key);
+				return;
+			}
+			if (!self.matchTok("COMMA")) { break; }
+		}
+		self.expect("RPAREN");
+	}
+
+	private void validateUiBlockingCombo(AnnotationBundle bundle) {
+		if (bundle.isUi && !bundle.uiEffect.isEmpty()) {
+			if (bundle.uiBlocking && bundle.uiEffect == "thread_wait") { return; }
+			if (bundle.uiBlocking) {
+				self.failAt("@ui(allowBlocking) can only be combined with @blocking(threadWait)", self.peek());
+				return;
+			}
+			self.failAt("@ui cannot be combined with @blocking", self.peek());
+		}
+	}
+
+	private void validateAnnotationBundle(AnnotationBundle bundle) {
+		if (bundle.isNoalloc && bundle.isAllocArena) {
+			self.failAt("@noalloc and @alloc(arena) cannot be combined", self.peek());
+		}
+		if (bundle.gpu != null && bundle.isRealtime) {
+			self.failAt("@gpu and @realtime cannot be combined", self.peek());
+		}
+		if (bundle.gpu != null && (bundle.isUi || !bundle.uiEffect.isEmpty())) {
+			self.failAt("@gpu cannot be combined with @ui or @blocking", self.peek());
+		}
+		if (bundle.gpu != null && (bundle.isNothrow || bundle.isNoalloc || bundle.isAllocArena)) {
+			self.failAt("@gpu cannot be combined with @nothrow, @noalloc or @alloc", self.peek());
+		}
+		if (bundle.gpu != null && (bundle.requiresClauses.length > 0 || bundle.ensuresClauses.length > 0)) {
+			self.failAt("@gpu cannot be combined with @requires or @ensures", self.peek());
+		}
+		if (bundle.isRealtime && (bundle.uiBlocking || !bundle.uiEffect.isEmpty())) {
+			self.failAt("@realtime cannot be combined with @ui(blocking) or @blocking", self.peek());
+		}
+		self.validateUiBlockingCombo(bundle);
+	}
+
+	private AnnotationBundle parseAnnotationBundle(AnnotationBundle? existing = null) {
+		AnnotationBundle bundle = existing != null ? existing : AnnotationBundle();
+		while (Parser.isBundleAnnotationToken(self.peek().type)) {
+			Token tok = self.peek();
+			string tt = tok.type;
+			if (tt == "AT_GPU") {
+				if (bundle.gpu != null) { self.failAt("Duplicate @gpu annotation", tok); }
+				bundle.gpu = self.parseGpuStage();
+				if (bundle.isRealtime) { self.failAt("@gpu and @realtime cannot be combined", self.peek()); }
+			} else if (tt == "AT_REALTIME") {
+				self.advance();
+				bundle.isRealtime = true;
+				if (bundle.gpu != null) { self.failAt("@gpu and @realtime cannot be combined", self.peek()); }
+			} else if (tt == "AT_UI") {
+				self.advance();
+				if (self.check("LPAREN") && !self.lparenHasTopLevelComma()) {
+					self.advance();
+					Token arg = self.peek();
+					if (arg.type == "IDENT" && (arg.value == "blocking" || arg.value == "allowBlocking") && self.peekAt(1).type == "RPAREN") {
+						self.advance();
+						self.advance();
+						bundle.isUi = true;
+						bundle.uiBlocking = true;
+					} else {
+						self.failAt("'@ui' only accepts '(blocking)'", arg);
+					}
+				} else {
+					bundle.isUi = true;
+				}
+				self.validateUiBlockingCombo(bundle);
+			} else if (tt == "AT_BLOCKING") {
+				self.advance();
 				self.expect("LPAREN");
-				Token arg = self.peek();
-				if (arg.type != "IDENT" || arg.value != "arena") {
-					self.failAt("@alloc(...) only accepts 'arena'", arg);
+				Token cat = self.peek();
+				string mapped = (cat.type == "IDENT" || cat.type == "SPAWN") ? Parser.mapBlockingCategory(cat.value) : "";
+				if (mapped.isEmpty()) {
+					self.failAt("'@blocking' requires one of: blocking_io, gpu_wait, thread_wait, heavy_compute, process_spawn", cat);
 				}
 				self.advance();
 				self.expect("RPAREN");
-				*outAllocArena = true;
-			} else {
-				break;
+				bundle.uiEffect = mapped;
+				self.validateUiBlockingCombo(bundle);
+			} else if (tt == "AT_NOTHROW") {
+				self.advance();
+				bundle.isNothrow = true;
+			} else if (tt == "AT_NOALLOC") {
+				self.advance();
+				bundle.isNoalloc = true;
+			} else if (tt == "AT_ALLOC") {
+				self.advance();
+				self.expect("LPAREN");
+				Token arg = self.peek();
+				if (arg.type == "IDENT" && arg.value == "arena") {
+					self.advance();
+					self.expect("RPAREN");
+					bundle.isAllocArena = true;
+				} else if (arg.type == "IDENT" && arg.value == "none") {
+					self.advance();
+					self.expect("RPAREN");
+					bundle.isNoalloc = true;
+				} else {
+					self.failAt("@alloc(...) only accepts 'none' or 'arena'", arg);
+				}
+			} else if (tt == "AT_REQUIRES") {
+				self.advance();
+				self.expect("LPAREN");
+				bundle.requiresClauses.push(self.parseExpression());
+				self.expect("RPAREN");
+			} else if (tt == "AT_ENSURES") {
+				self.advance();
+				self.expect("LPAREN");
+				bundle.ensuresClauses.push(self.parseExpression());
+				self.expect("RPAREN");
+			} else if (tt == "AT_MUST_CLOSE" || tt == "AT_RESOURCE") {
+				self.advance();
+				bundle.mustClose = true;
+				string methods = "";
+				if (self.matchTok("LPAREN")) {
+					if (self.check("RPAREN")) {
+						self.failAt(tok.value + "(...) requires at least one method name", self.peek());
+					}
+					methods = self.expect("IDENT").value;
+					while (self.matchTok("COMMA")) {
+						methods = methods + "," + self.expect("IDENT").value;
+					}
+					self.expect("RPAREN");
+				}
+				bundle.mustCloseMethods = methods;
+			} else if (tt == "AT_ASPECT") {
+				self.advance();
+				bundle.isAspect = true;
+			} else if (tt == "AT_STATE") {
+				self.advance();
+				bundle.isState = true;
+			} else if (tt == "AT_SKIP") {
+				self.advance();
+				self.expect("LPAREN");
+				if (self.check("RPAREN")) {
+					self.failAt("@skip(...) requires at least one aspect name", self.peek());
+				}
+				Node dec = Node();
+				dec.kind = NK_DECORATOR;
+				dec.name = "skip";
+				dec.line = tok.line;
+				dec.col = tok.col;
+				Token firstId = self.expect("IDENT");
+				Node id0 = Node();
+				id0.kind = NK_IDENTIFIER;
+				id0.name = firstId.value;
+				id0.line = firstId.line;
+				id0.col = firstId.col;
+				dec.argsMut().push(id0);
+				dec.argNamesMut().push("");
+				while (self.matchTok("COMMA")) {
+					Token nextId = self.expect("IDENT");
+					Node idN = Node();
+					idN.kind = NK_IDENTIFIER;
+					idN.name = nextId.value;
+					idN.line = nextId.line;
+					idN.col = nextId.col;
+					dec.argsMut().push(idN);
+					dec.argNamesMut().push("");
+				}
+				self.expect("RPAREN");
+				bundle.decorators.push(dec);
+			} else if (tt == "AT_EFFECT") {
+				self.advance();
+				bundle.hasEffectDecl = true;
+				self.parseEffectDeclClause(bundle);
+			} else if (tt == "AT_CUSTOM") {
+				self.advance();
+				Node dec = Node();
+				dec.kind = NK_DECORATOR;
+				dec.name = tok.value.substring(1, tok.value.length - 1);
+				dec.line = tok.line;
+				dec.col = tok.col;
+				if (self.matchTok("LPAREN")) {
+					self.parseArgListInto(dec);
+					self.expect("RPAREN");
+				}
+				bundle.decorators.push(dec);
 			}
 		}
-		if (*outNoalloc && *outAllocArena) {
-			self.failAt("@noalloc and @alloc(arena) cannot be combined", self.peek());
-		}
+		self.validateAnnotationBundle(bundle);
+		return bundle;
 	}
 
-	private void parseContractAnnotations(Vector<Node> outRequires, Vector<Node> outEnsures) {
-		while (true) {
-			if (self.matchTok("AT_REQUIRES")) {
-				self.expect("LPAREN");
-				outRequires.push(self.parseExpression());
-				self.expect("RPAREN");
-			} else if (self.matchTok("AT_ENSURES")) {
-				self.expect("LPAREN");
-				outEnsures.push(self.parseExpression());
-				self.expect("RPAREN");
-			} else {
-				break;
-			}
+	private class void attachDecorators(Node target, Vector<Node> decorators) {
+		if (decorators.length > 0) {
+			Vector<Node> dst = target.decoratorsMut();
+			for d in decorators { dst.push(d); }
 		}
-	}
-
-	private string parseMustCloseAnnotation(bool* outMustClose) {
-		*outMustClose = false;
-		if (!self.matchTok("AT_MUST_CLOSE")) { return ""; }
-		*outMustClose = true;
-		string methods = "";
-		if (self.matchTok("LPAREN")) {
-			if (self.check("RPAREN")) {
-				self.failAt("@must_close(...) requires at least one method name", self.peek());
-			}
-			methods = self.expect("IDENT").value;
-			while (self.matchTok("COMMA")) {
-				methods = methods + "," + self.expect("IDENT").value;
-			}
-			self.expect("RPAREN");
-		}
-		return methods;
 	}
 
 	/* One top-level item; a declaration contributes one node per declarator. */
@@ -466,77 +662,84 @@ class Parser {
 		}
 
 		self.refuseFieldAnnotation();
-		bool mustClose = false;
-		string mustCloseMethods = self.parseMustCloseAnnotation(&mustClose);
-		if (mustClose) {
-			tok = self.peek();
-			if (tok.type == "ABSTRACT" && self.peekAt(1).type == "CLASS") {
-				Node cls = self.parseClassDecl(true);
-				cls.mustClose = true;
-				cls.mustCloseMethods = mustCloseMethods;
-				declarations.push(cls);
-				return;
+		AnnotationBundle bundle = self.parseAnnotationBundle();
+		tok = self.peek();
+
+		if (tok.type == "IDENT" && tok.value == "annotation" && self.peekAt(1).type == "AT_CUSTOM") {
+			if (bundle.hasFunctionAnnotations() || bundle.mustClose || bundle.isAspect || bundle.isState || bundle.decorators.length > 0) {
+				self.failAt("Only @effect(...) can be applied to 'annotation' declarations", tok);
 			}
-			if (tok.type == "CLASS" && self.peekAt(1).type == "IDENT") {
-				Node cls = self.parseClassDecl(false);
-				cls.mustClose = true;
-				cls.mustCloseMethods = mustCloseMethods;
-				declarations.push(cls);
-				return;
+			Token annTok = self.advance();
+			Token nameTok = self.advance();
+			self.expect("SEMICOLON");
+			Node ad = Node();
+			ad.kind = NK_ANNOTATION_DECL;
+			ad.name = nameTok.value.substring(1, nameTok.value.length - 1);
+			if (bundle.effectForbids.length > 0) {
+				Vector<string> fb = ad.forbidsMut();
+				for item in bundle.effectForbids { fb.push(item); }
 			}
-			self.failAt("@must_close can only be applied to class declarations", tok);
+			if (bundle.effectRequiresCaller.length > 0) {
+				Vector<string> rc = ad.requiresCallerMut();
+				for item in bundle.effectRequiresCaller { rc.push(item); }
+			}
+			ad.line = annTok.line;
+			ad.col = annTok.col;
+			declarations.push(ad);
+			return;
 		}
-		bool isRealtime = false;
+
+		if (bundle.hasEffectDecl) {
+			self.failAt("@effect can only be applied to 'annotation @name;' declarations", tok);
+		}
+
 		bool keepReturn = false;
-		Node? gpu = self.parseGpuStage();
-		bool isGpu = gpu != null;
-		tok = self.peek();
-		if (tok.type == "AT_REALTIME") {
-			isRealtime = true;
-			self.advance();
-			tok = self.peek();
-		}
-		if (isGpu && isRealtime) {
-			self.failAt("@gpu and @realtime cannot be combined", tok);
-		}
-		bool isUi = false;
-		bool uiBlocking = false;
-		string uiEffect = self.parseUiAnnotation(&isUi, &uiBlocking);
-		bool isNothrow = false;
-		bool isNoalloc = false;
-		bool isAllocArena = false;
-		self.parseEffectAnnotations(&isNothrow, &isNoalloc, &isAllocArena);
-		Vector<Node> requiresClauses = [];
-		Vector<Node> ensuresClauses = [];
-		self.parseContractAnnotations(requiresClauses, ensuresClauses);
-		tok = self.peek();
-		if (isGpu && (isUi || !uiEffect.isEmpty())) {
-			self.failAt("@gpu cannot be combined with @ui or @blocking", tok);
-		}
-		if (isGpu && (isNothrow || isNoalloc || isAllocArena)) {
-			self.failAt("@gpu cannot be combined with @nothrow, @noalloc or @alloc", tok);
-		}
-		if (isGpu && (requiresClauses.length > 0 || ensuresClauses.length > 0)) {
-			self.failAt("@gpu cannot be combined with @requires or @ensures", tok);
-		}
-		if (isRealtime && (uiBlocking || !uiEffect.isEmpty())) {
-			self.failAt("@realtime cannot be combined with @ui(blocking) or @blocking", tok);
-		}
 		if (tok.type == "KEEP") {
 			keepReturn = true;
 			self.advance();
 			tok = self.peek();
 		}
 
-		bool noFnAnn = !isGpu && !isRealtime && !isUi && uiEffect.isEmpty() && !isNothrow && !isNoalloc && !isAllocArena && requiresClauses.length == 0 && ensuresClauses.length == 0 && !keepReturn;
+		bool noFnAnn = !bundle.hasFunctionAnnotations() && !keepReturn && !bundle.isState;
+		if (bundle.mustClose || bundle.isAspect) {
+			if (!noFnAnn) {
+				string ann = bundle.mustClose ? "@must_close" : "@aspect";
+				self.failAt(ann + " cannot be combined with function annotations", tok);
+			}
+			if (tok.type == "ABSTRACT" && self.peekAt(1).type == "CLASS") {
+				Node cls = self.parseClassDecl(true);
+				cls.mustClose = bundle.mustClose;
+				cls.mustCloseMethods = bundle.mustCloseMethods;
+				cls.isAspect = bundle.isAspect;
+				Parser.attachDecorators(cls, bundle.decorators);
+				declarations.push(cls);
+				return;
+			}
+			if (tok.type == "CLASS" && self.peekAt(1).type == "IDENT") {
+				Node cls = self.parseClassDecl(false);
+				cls.mustClose = bundle.mustClose;
+				cls.mustCloseMethods = bundle.mustCloseMethods;
+				cls.isAspect = bundle.isAspect;
+				Parser.attachDecorators(cls, bundle.decorators);
+				declarations.push(cls);
+				return;
+			}
+			string ann = bundle.mustClose ? "@must_close" : "@aspect";
+			self.failAt(ann + " can only be applied to class declarations", tok);
+		}
+
 		if (tok.type == "INTERFACE" && noFnAnn) {
-			declarations.push(self.parseInterfaceDecl());
+			Node iface = self.parseInterfaceDecl();
+			Parser.attachDecorators(iface, bundle.decorators);
+			declarations.push(iface);
 			return;
 		}
 
 		if (tok.type == "ABSTRACT" && noFnAnn) {
 			if (self.peekAt(1).type == "CLASS") {
-				declarations.push(self.parseClassDecl(true));
+				Node cls = self.parseClassDecl(true);
+				Parser.attachDecorators(cls, bundle.decorators);
+				declarations.push(cls);
 				return;
 			}
 		}
@@ -545,7 +748,9 @@ class Parser {
 			if (self.peekAt(1).type == "IDENT") {
 				string after = self.peekAt(2).type;
 				if (after == "LBRACE" || after == "LT" || after == "EXTENDS" || after == "IMPLEMENTS") {
-					declarations.push(self.parseClassDecl(false));
+					Node cls = self.parseClassDecl(false);
+					Parser.attachDecorators(cls, bundle.decorators);
+					declarations.push(cls);
 					return;
 				}
 			}
@@ -556,33 +761,41 @@ class Parser {
 			if (nt == "IDENT") {
 				string after2 = self.peekAt(2).type;
 				if (after2 == "LBRACE" || after2 == "SEMICOLON") {
+					int before = declarations.length;
 					self.parseStructDeclsInto(declarations);
+					if (declarations.length > before) { Parser.attachDecorators(declarations.get(before), bundle.decorators); }
 					return;
 				}
 			} else if (nt == "LBRACE") {
+				int before = declarations.length;
 				self.parseStructDeclsInto(declarations);
+				if (declarations.length > before) { Parser.attachDecorators(declarations.get(before), bundle.decorators); }
 				return;
 			}
 		}
 
 		if (tok.type == "ENUM" && noFnAnn) {
 			if (self.peekAt(1).type == "CLASS") {
-				declarations.push(self.parseRichEnumDecl());
+				Node re = self.parseRichEnumDecl();
+				Parser.attachDecorators(re, bundle.decorators);
+				declarations.push(re);
 				return;
 			}
 			if (self.peekAt(1).type != "IDENT" || self.peekAt(2).type == "LBRACE" || self.peekAt(2).type == "SEMICOLON") {
-				declarations.push(self.parseEnumDecl());
+				Node en = self.parseEnumDecl();
+				Parser.attachDecorators(en, bundle.decorators);
+				declarations.push(en);
 				return;
 			}
 		}
 
-		if (tok.type == "TYPEDEF" && noFnAnn) {
+		if (tok.type == "TYPEDEF" && noFnAnn && bundle.decorators.length == 0) {
 			self.parseTypedefDeclsInto(declarations);
 			return;
 		}
 
 		if (self.isTypeStartTok(tok)) {
-			self.parseFunctionOrVarDeclInto(declarations, gpu, isRealtime, isUi, uiBlocking, uiEffect, isNothrow, isNoalloc, isAllocArena, requiresClauses, ensuresClauses, keepReturn);
+			self.parseFunctionOrVarDeclInto(declarations, bundle, keepReturn);
 			return;
 		}
 
@@ -728,6 +941,11 @@ class Parser {
 	/* One class member declaration; a field declaration adds one per declarator. */
 	/// Parses one class member (field, method, constructor, property, or inline record) into `members`.
 	public void parseClassMemberInto(Vector<Node> members, bool allowAbstract) {
+		AnnotationBundle leading = self.parseAnnotationBundle();
+		if (leading.mustClose || leading.isAspect || leading.hasEffectDecl) {
+			string ann = leading.mustClose ? "@must_close" : (leading.isAspect ? "@aspect" : "@effect");
+			self.failAt(ann + " cannot be applied to class members", self.peek());
+		}
 		Token tok = self.peek();
 		if (self.startsRecordBody()) {
 			self.failAt("Anonymous struct and union members are only allowed in struct and union declarations", tok);
@@ -755,7 +973,7 @@ class Parser {
 			self.advance();
 		}
 		int first = members.length;
-		self.parseClassMemberBodyInto(members, tok, access, allowAbstract);
+		self.parseClassMemberBodyInto(members, tok, access, allowAbstract, leading);
 		int index = first;
 		while (index < members.length) {
 			Node member = members.get(index);
@@ -765,7 +983,7 @@ class Parser {
 	}
 
 	/* A class member after its access specifier. */
-	private void parseClassMemberBodyInto(Vector<Node> members, Token tok, string access, bool allowAbstract) {
+	private void parseClassMemberBodyInto(Vector<Node> members, Token tok, string access, bool allowAbstract, AnnotationBundle leading) {
 		if (self.startsRecordBody()) {
 			self.failAt("Anonymous struct and union members are only allowed in struct and union declarations", self.peek());
 			return;
@@ -778,38 +996,10 @@ class Parser {
 
 		bool isOverride = self.matchTok("OVERRIDE");
 		self.refuseFieldAnnotation();
-		Node? gpu = self.parseGpuStage();
-		bool isGpu = gpu != null;
-
-		bool isRealtime = false;
-		if (self.check("AT_REALTIME")) {
-			isRealtime = true;
-			self.advance();
-		}
-		if (isGpu && isRealtime) {
-			self.failAt("@gpu and @realtime cannot be combined", self.peek());
-		}
-		bool isUi = false;
-		bool uiBlocking = false;
-		string uiEffect = self.parseUiAnnotation(&isUi, &uiBlocking);
-		bool isNothrow = false;
-		bool isNoalloc = false;
-		bool isAllocArena = false;
-		self.parseEffectAnnotations(&isNothrow, &isNoalloc, &isAllocArena);
-		Vector<Node> requiresClauses = [];
-		Vector<Node> ensuresClauses = [];
-		self.parseContractAnnotations(requiresClauses, ensuresClauses);
-		if (isGpu && (isUi || !uiEffect.isEmpty())) {
-			self.failAt("@gpu cannot be combined with @ui or @blocking", self.peek());
-		}
-		if (isGpu && (isNothrow || isNoalloc || isAllocArena)) {
-			self.failAt("@gpu cannot be combined with @nothrow, @noalloc or @alloc", self.peek());
-		}
-		if (isGpu && (requiresClauses.length > 0 || ensuresClauses.length > 0)) {
-			self.failAt("@gpu cannot be combined with @requires or @ensures", self.peek());
-		}
-		if (isRealtime && (uiBlocking || !uiEffect.isEmpty())) {
-			self.failAt("@realtime cannot be combined with @ui(blocking) or @blocking", self.peek());
+		AnnotationBundle bundle = self.parseAnnotationBundle(leading);
+		if (bundle.mustClose || bundle.isAspect || bundle.hasEffectDecl) {
+			string ann = bundle.mustClose ? "@must_close" : (bundle.isAspect ? "@aspect" : "@effect");
+			self.failAt(ann + " cannot be applied to class members", self.peek());
 		}
 
 		bool keepReturn = false;
@@ -822,30 +1012,27 @@ class Parser {
 
 		if (self.isFunctionPointerDeclarator(self.pos)) {
 			if (isOverride) { self.failAt("override can only be applied to non-constructor methods", self.peek()); }
-			if (isRealtime) {
-				self.failAt("@realtime cannot be applied to fields or properties", self.peek());
-			}
-			if (isUi || !uiEffect.isEmpty()) {
-				self.failAt((isUi ? "@ui" : "@blocking") + " cannot be applied to fields or properties", self.peek());
-			}
-			if (isNothrow || isNoalloc || isAllocArena) {
-				string ann = isNothrow ? "@nothrow" : (isNoalloc ? "@noalloc" : "@alloc");
-				self.failAt(ann + " cannot be applied to fields or properties", self.peek());
-			}
-			if (requiresClauses.length > 0 || ensuresClauses.length > 0) {
-				string ann = requiresClauses.length > 0 ? "@requires" : "@ensures";
-				self.failAt(ann + " cannot be applied to fields or properties", self.peek());
+			if (bundle.hasFunctionAnnotations()) {
+				self.failAt(bundle.firstFunctionAnnotationName() + " cannot be applied to fields or properties", self.peek());
 			}
 			Node fieldSpecifier = Parser.declaratorSpecifier(typeExpr);
 			Node declarator = self.parseFunctionPointerDeclarator(typeExpr, 1);
+			int before = members.length;
 			self.parseFieldDeclsInto(members, access, declarator.type, Parser.declaratorNameToken(declarator), tok, fieldSpecifier);
+			for (int i = before; i < members.length; i++) {
+				Node f = members.get(i);
+				f.isState = bundle.isState;
+				Parser.attachDecorators(f, bundle.decorators);
+			}
 			return;
 		}
 		// Constructor: next is '(' -> the "type" is the name.
 		if (self.check("LPAREN")) {
 			if (isOverride) { self.failAt("override can only be applied to non-constructor methods", self.peek()); }
-			Node constructor = self.parseMethodRest(access, typeExpr, typeExpr.base, gpu, isRealtime, isUi, uiBlocking, uiEffect, isNothrow, isNoalloc, isAllocArena, requiresClauses, ensuresClauses, tok.line, tok.col, typeExpr.line, typeExpr.col, isAbstractMethod, isOverride, keepReturn);
+			if (bundle.isState) { self.failAt("@state can only be applied to variables or fields", self.peek()); }
+			Node constructor = self.parseMethodRest(access, typeExpr, typeExpr.base, bundle.gpu, bundle.isRealtime, bundle.isUi, bundle.uiBlocking, bundle.uiEffect, bundle.isNothrow, bundle.isNoalloc, bundle.isAllocArena, bundle.requiresClauses, bundle.ensuresClauses, tok.line, tok.col, typeExpr.line, typeExpr.col, isAbstractMethod, isOverride, keepReturn);
 			constructor.isConstructor = true;
+			Parser.attachDecorators(constructor, bundle.decorators);
 			members.push(constructor);
 			return;
 		}
@@ -854,31 +1041,32 @@ class Parser {
 		string name = nameTok.value;
 
 		if (self.check("LT") || self.check("LPAREN")) {
-			members.push(self.parseMethodRest(access, typeExpr, name, gpu, isRealtime, isUi, uiBlocking, uiEffect, isNothrow, isNoalloc, isAllocArena, requiresClauses, ensuresClauses, tok.line, tok.col, nameTok.line, nameTok.col, isAbstractMethod, isOverride, keepReturn));
+			if (bundle.isState) { self.failAt("@state can only be applied to variables or fields", nameTok); }
+			Node method = self.parseMethodRest(access, typeExpr, name, bundle.gpu, bundle.isRealtime, bundle.isUi, bundle.uiBlocking, bundle.uiEffect, bundle.isNothrow, bundle.isNoalloc, bundle.isAllocArena, bundle.requiresClauses, bundle.ensuresClauses, tok.line, tok.col, nameTok.line, nameTok.col, isAbstractMethod, isOverride, keepReturn);
+			Parser.attachDecorators(method, bundle.decorators);
+			members.push(method);
 			return;
 		}
 		if (isOverride) { self.failAt("override can only be applied to non-constructor methods", nameTok); }
-		if (isRealtime) {
-			self.failAt("@realtime cannot be applied to fields or properties", nameTok);
-		}
-		if (isUi || !uiEffect.isEmpty()) {
-			self.failAt((isUi ? "@ui" : "@blocking") + " cannot be applied to fields or properties", nameTok);
-		}
-		if (isNothrow || isNoalloc || isAllocArena) {
-			string ann = isNothrow ? "@nothrow" : (isNoalloc ? "@noalloc" : "@alloc");
-			self.failAt(ann + " cannot be applied to fields or properties", nameTok);
-		}
-		if (requiresClauses.length > 0 || ensuresClauses.length > 0) {
-			string ann = requiresClauses.length > 0 ? "@requires" : "@ensures";
-			self.failAt(ann + " cannot be applied to fields or properties", nameTok);
+		if (bundle.hasFunctionAnnotations()) {
+			self.failAt(bundle.firstFunctionAnnotationName() + " cannot be applied to fields or properties", nameTok);
 		}
 		Node specifier = Parser.declaratorSpecifier(typeExpr);
 		self.parseDeclaratorArraySuffix(typeExpr);
 		if (self.check("LBRACE") && self.isPropertyStart()) {
-			members.push(self.parseProperty(access, typeExpr, name, tok.line, tok.col, nameTok.line, nameTok.col));
+			if (bundle.isState) { self.failAt("@state can only be applied to variables or fields", nameTok); }
+			Node prop = self.parseProperty(access, typeExpr, name, tok.line, tok.col, nameTok.line, nameTok.col);
+			Parser.attachDecorators(prop, bundle.decorators);
+			members.push(prop);
 			return;
 		}
+		int before = members.length;
 		self.parseFieldDeclsInto(members, access, typeExpr, nameTok, tok, specifier);
+		for (int i = before; i < members.length; i++) {
+			Node f = members.get(i);
+			f.isState = bundle.isState;
+			Parser.attachDecorators(f, bundle.decorators);
+		}
 	}
 
 	/* `public int x, y;` declares one field per declarator, each with its own
@@ -1318,11 +1506,22 @@ class Parser {
 	/// Parses one method signature inside an `interface` body.
 	public Node parseMethodSig() {
 		bool sigUi = false;
-		if (self.matchTok("AT_UI")) {
-			if (self.check("LPAREN") && !self.lparenHasTopLevelComma()) {
-				self.failAt("'@ui(blocking)' is not allowed on interface method signatures; write '@ui'", self.peek());
+		Vector<Node> sigDecorators = [];
+		while (self.check("AT_UI") || self.check("AT_CUSTOM") || self.check("AT_SKIP")) {
+			if (self.matchTok("AT_UI")) {
+				if (self.check("LPAREN") && !self.lparenHasTopLevelComma()) {
+					self.failAt("'@ui(blocking)' is not allowed on interface method signatures; write '@ui'", self.peek());
+				}
+				sigUi = true;
+			} else {
+				AnnotationBundle sub = self.parseAnnotationBundle();
+				if (sub.uiBlocking) {
+					self.failAt("'@ui(blocking)' is not allowed on interface method signatures; write '@ui'", self.peek());
+				}
+				if (sub.isUi) { sigUi = true; }
+				for d in sub.decorators { sigDecorators.push(d); }
+				break;
 			}
-			sigUi = true;
 		}
 		bool sigKeep = false;
 		if (self.check("KEEP")) {
@@ -1342,6 +1541,7 @@ class Parser {
 		n.paramsStorage = params;
 		n.isUi = sigUi;
 		n.keepReturn = sigKeep;
+		Parser.attachDecorators(n, sigDecorators);
 		n.line = retType.line;
 		n.col = retType.col;
 		n.nameLine = mnameTok.line;
@@ -1508,15 +1708,13 @@ class Parser {
 	}
 
 	/// Parses a top-level function declaration/definition or global variable declaration(s).
-	public void parseFunctionOrVarDeclInto(Vector<Node> declarations, Node? gpu, bool isRealtime, bool isUi, bool uiBlocking, string uiEffect, bool isNothrow, bool isNoalloc, bool isAllocArena, Vector<Node> requiresClauses, Vector<Node> ensuresClauses, bool keepReturn) {
+	public void parseFunctionOrVarDeclInto(Vector<Node> declarations, AnnotationBundle bundle, bool keepReturn) {
 		Token start = self.peek();
-		bool isGpu = gpu != null;
-		bool hasEffect = isNothrow || isNoalloc || isAllocArena;
-		bool hasContract = requiresClauses.length > 0 || ensuresClauses.length > 0;
+		Node? gpu = bundle.gpu;
 
 		if (self.check("VAR")) {
-			if (isGpu || isRealtime || isUi || !uiEffect.isEmpty() || hasEffect || hasContract) {
-				string ann = isGpu ? "@gpu" : (isRealtime ? "@realtime" : (isUi ? "@ui" : (!uiEffect.isEmpty() ? "@blocking" : (isNothrow ? "@nothrow" : (isNoalloc ? "@noalloc" : (isAllocArena ? "@alloc" : (requiresClauses.length > 0 ? "@requires" : "@ensures")))))));
+			if (bundle.hasFunctionAnnotations() || bundle.decorators.length > 0) {
+				string ann = bundle.hasFunctionAnnotations() ? bundle.firstFunctionAnnotationName() : ("@" + bundle.decorators.get(0).name);
 				self.failAt(ann + " cannot be applied to variables", start);
 			}
 			self.advance();
@@ -1529,6 +1727,7 @@ class Parser {
 			vd.kind = NK_VAR_DECL_STMT;
 			vd.name = nameTok.value;
 			vd.initializer = init;
+			vd.isState = bundle.isState;
 			vd.line = start.line;
 			vd.col = start.col;
 			vd.nameLine = nameTok.line;
@@ -1546,6 +1745,7 @@ class Parser {
 		Token nameTok = Parser.declaratorNameToken(declarator);
 
 		if (self.check("LPAREN") && !functionPointer) {
+			if (bundle.isState) { self.failAt("@state can only be applied to variables or fields", start); }
 			self.expect("LPAREN");
 			Vector<Node> params = self.parseParamList(true);
 			self.expect("RPAREN");
@@ -1559,16 +1759,17 @@ class Parser {
 			fn.name = name;
 			fn.paramsStorage = params;
 			if (gpu != null) { fn.gpu = gpu; }
-			fn.isRealtime = isRealtime;
-			fn.isUi = isUi;
-			fn.uiBlocking = uiBlocking;
-			fn.uiEffect = uiEffect;
-			fn.isNothrow = isNothrow;
-			fn.isNoalloc = isNoalloc;
-			fn.isAllocArena = isAllocArena;
-			if (requiresClauses.length > 0) { fn.requiresClausesStorage = requiresClauses; }
-			if (ensuresClauses.length > 0) { fn.ensuresClausesStorage = ensuresClauses; }
+			fn.isRealtime = bundle.isRealtime;
+			fn.isUi = bundle.isUi;
+			fn.uiBlocking = bundle.uiBlocking;
+			fn.uiEffect = bundle.uiEffect;
+			fn.isNothrow = bundle.isNothrow;
+			fn.isNoalloc = bundle.isNoalloc;
+			fn.isAllocArena = bundle.isAllocArena;
+			if (bundle.requiresClauses.length > 0) { fn.requiresClausesStorage = bundle.requiresClauses; }
+			if (bundle.ensuresClauses.length > 0) { fn.ensuresClausesStorage = bundle.ensuresClauses; }
 			fn.keepReturn = keepReturn;
+			Parser.attachDecorators(fn, bundle.decorators);
 			fn.line = start.line;
 			fn.col = start.col;
 			fn.nameLine = nameTok.line;
@@ -1583,12 +1784,18 @@ class Parser {
 			fn.bodyNode = body;
 			return;
 		}
-		if (isGpu || isRealtime || isUi || !uiEffect.isEmpty() || hasEffect || hasContract) {
+		if (bundle.hasFunctionAnnotations() || bundle.decorators.length > 0) {
 			// As in the reference, reported where the declarator's name ends.
-			string ann = isGpu ? "@gpu" : (isRealtime ? "@realtime" : (isUi ? "@ui" : (!uiEffect.isEmpty() ? "@blocking" : (isNothrow ? "@nothrow" : (isNoalloc ? "@noalloc" : (isAllocArena ? "@alloc" : (requiresClauses.length > 0 ? "@requires" : "@ensures")))))));
+			string ann = bundle.hasFunctionAnnotations() ? bundle.firstFunctionAnnotationName() : ("@" + bundle.decorators.get(0).name);
 			self.failAt(ann + " cannot be applied to variables", self.peek());
 		}
+		int before = declarations.length;
 		self.parseDeclarators(declarations, typeExpr, nameTok, start, specifier, true, true);
+		if (bundle.isState) {
+			for (int i = before; i < declarations.length; i++) {
+				declarations.get(i).isState = true;
+			}
+		}
 		self.expect("SEMICOLON");
 	}
 
@@ -2578,7 +2785,7 @@ class Parser {
 		self.refuseFieldAnnotation();
 		string vertexInput = "";
 		bool specialize = self.matchTok("AT_SPECIALIZE");
-		if (!specialize && self.matchTok("AT_VERTEX_INPUT")) {
+		if (!specialize && (self.matchTok("AT_VERTEX_INPUT") || self.matchTok("AT_VERTEXINPUT"))) {
 			vertexInput = "vertex";
 			if (self.matchTok("LPAREN")) {
 				self.expectInstanceWord();
@@ -2871,7 +3078,7 @@ class Parser {
 
 	/// Reports whether lookahead begins a local variable declaration.
 	public bool isVarDeclStart(bool allowCommaExpr = false) {
-		if (self.check("VAR")) { return true; }
+		if (self.check("VAR") || self.check("AT_STATE")) { return true; }
 		return self.lookaheadIsVarDecl(allowCommaExpr);
 	}
 
@@ -2902,6 +3109,7 @@ class Parser {
 	/// Parses a local or `for`-header variable declaration into one or more `VarDeclStmt` nodes.
 	public void parseVarDeclStmtsInto(Vector<Node> statements) {
 		Token tok = self.peek();
+		bool isState = self.matchTok("AT_STATE");
 
 		if (self.check("VAR")) {
 			self.advance();
@@ -2913,6 +3121,7 @@ class Parser {
 			vd.kind = NK_VAR_DECL_STMT;
 			vd.name = nameTok.value;
 			vd.initializer = init;
+			vd.isState = isState;
 			vd.line = tok.line;
 			vd.col = tok.col;
 			vd.nameLine = nameTok.line;
@@ -2924,7 +3133,13 @@ class Parser {
 		Node typeExpr = self.parseType();
 		Node specifier = Parser.declaratorSpecifier(typeExpr);
 		Node declarator = self.parseDeclaratorName(typeExpr);
+		int before = statements.length;
 		self.parseDeclarators(statements, declarator.type, Parser.declaratorNameToken(declarator), tok, specifier, true, true);
+		if (isState) {
+			for (int i = before; i < statements.length; i++) {
+				statements.get(i).isState = true;
+			}
+		}
 	}
 
 	/* ---- Control flow ---- */
@@ -4008,7 +4223,7 @@ class Parser {
 	private Node openArrowLambda() {
 		Token tok = self.peek();
 		self.expect("LPAREN");
-		Vector<Node> params = self.parseParamList();
+		Vector<Node> params = self.parseLambdaParamList();
 		self.expect("RPAREN");
 		self.expect("FAT_ARROW");
 		Node n = Node();
@@ -4261,11 +4476,45 @@ class Parser {
 		for unmatched in groups { self.groupArrows.put(unmatched, false); }
 	}
 
+	private Vector<Node> parseLambdaParamList() {
+		Vector<Node> params = [];
+		if (self.check("RPAREN")) { return params; }
+		if (self.check("VOID") && self.peekAt(1).type == "RPAREN") {
+			self.advance();
+			return params;
+		}
+		while (true) {
+			Token tok = self.peek();
+			string nextType = self.peekAt(1).type;
+			if (tok.type == "IDENT" && (nextType == "COMMA" || nextType == "RPAREN")) {
+				self.advance();
+				Node inferredType = Node();
+				inferredType.kind = NK_TYPE_EXPR;
+				inferredType.base = "__infer";
+				inferredType.line = tok.line;
+				inferredType.col = tok.col;
+				Node p = Node();
+				p.kind = NK_PARAM;
+				p.type = inferredType;
+				p.name = tok.value;
+				p.line = tok.line;
+				p.col = tok.col;
+				p.nameLine = tok.line;
+				p.nameCol = tok.col;
+				params.push(p);
+			} else {
+				params.push(self.parseParam(false));
+			}
+			if (!self.matchTok("COMMA")) { break; }
+		}
+		return params;
+	}
+
 	/// Parses an arrow lambda `(params) => body`.
 	public Node parseArrowLambda() {
 		Token tok = self.peek();
 		self.expect("LPAREN");
-		Vector<Node> params = self.parseParamList();
+		Vector<Node> params = self.parseLambdaParamList();
 		self.expect("RPAREN");
 		self.expect("FAT_ARROW");
 		Node n = Node();

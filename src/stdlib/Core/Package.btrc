@@ -12,6 +12,7 @@
 //! pseudo-random generator. `Time` holds dates and timers. `Compression`
 //! decodes gzip, zlib and Brotli.
 //!
-//! The collections, `Bytes`, `StringBuilder`, `Strings`, `Math`, `JSON`,
-//! `DateTime` and `Timer` modules are the Core prelude: a program can use them
-//! without an import. Every other Core module needs its `import`.
+//! The collections, `AOP.CallSite`, `Reactive.StateCell`, `Bytes`,
+//! `StringBuilder`, `Strings`, `Math`, `JSON`, `DateTime` and `Timer` modules
+//! are the Core prelude: a program can use them without an import. Every other
+//! Core module needs its `import`.

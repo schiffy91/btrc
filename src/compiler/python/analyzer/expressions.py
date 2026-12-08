@@ -2925,6 +2925,10 @@ class ExpressionAnalyzer:
                 cls = self.index.class_table[expr.type.base]
                 if cls.is_abstract:
                     self.session.error(f"Cannot instantiate abstract class '{cls.name}'", expr.line, expr.col)
+                if cls.is_aspect:
+                    self.session.error(
+                        f"@aspect class '{cls.name}' cannot be instantiated at runtime", expr.line, expr.col
+                    )
                 substitutions = dict(zip(cls.generic_params, expr.type.generic_args))
                 self.calls.validate_constructor_args(cls, expr.args, expr.arg_names, expr.line, expr.col, substitutions)
                 if cls.name == "CallbackRegistration":

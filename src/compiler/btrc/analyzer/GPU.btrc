@@ -140,6 +140,7 @@ class GpuParameter {
 	public int format;
 	public int length;
 	public bool perInstance;
+	public bool uvShorthand;
 	/* Assigned when the entry's body has been typed. */
 	public int slot;
 	public int uniformField;
@@ -169,6 +170,7 @@ class GpuParameter {
 		self.format = 0;
 		self.length = 0;
 		self.perInstance = false;
+		self.uvShorthand = false;
 		self.slot = -1;
 		self.uniformField = -1;
 		self.lengthField = -1;
@@ -781,6 +783,7 @@ class GpuAnalyzer {
 	private Map<string, Node> entryDecls = {};
 	private Vector<string> inProgress = [];
 	private Map<string, bool> functionNames = {};
+	private GpuStructInfo? pixelUvStruct = null;
 	/* The program's functions and globals as the reference declaration index
 	 * keeps them: a definition supersedes a prototype, and a global's first
 	 * definition supersedes its declarations. */
@@ -1302,15 +1305,14 @@ class GpuAnalyzer {
 				self.entryError(entry.name, malformed, parameter);
 				return null;
 			}
-			if (arguments.length > 0) {
-				GeneratedGpuFormatRow? row = self.catalog.format(arguments.get(0).base);
-				if (row == null) {
-					self.entryError(entry.name, malformed, parameter);
-					return null;
-				}
-				result.format = row.value;
-				result.sample = row.sample;
+			string formatName = arguments.length > 0 ? arguments.get(0).base : "Rgba8Unorm";
+			GeneratedGpuFormatRow? row = self.catalog.format(formatName);
+			if (row == null) {
+				self.entryError(entry.name, malformed, parameter);
+				return null;
 			}
+			result.format = row.value;
+			result.sample = row.sample;
 		} else {
 			if (arguments.length > 0) {
 				self.entryError(entry.name, malformed, parameter);
@@ -1445,19 +1447,48 @@ class GpuAnalyzer {
 		}
 	}
 
+	private GpuStructInfo pixelUvInterfaceStruct() {
+		GpuStructInfo? cached = self.pixelUvStruct;
+		if (cached != null) { return cached; }
+		string name = self.catalog.safeName("BtrcPixelUvInput");
+		while (self.program.structNamed(name) != null) { name = name + "_"; }
+		GpuStructInfo info = GpuStructInfo(name, name);
+		info.compilerMade = true;
+		GpuFieldLayout posField = GpuFieldLayout("position", "position", GpuType.vectorOf("f32", 4));
+		posField.isPosition = true;
+		info.fields.push(posField);
+		info.fields.push(GpuFieldLayout("uv", "uv", GpuType.vectorOf("f32", 2)));
+		self.layout.place(info, 1);
+		self.program.addStruct(name, info);
+		self.pixelUvStruct = info;
+		return info;
+	}
+
 	private void checkPixel(GpuEntryInfo entry, Node declaration) {
 		GpuStructInfo? info = declaration.params().length > 0 ? self.interfaceStruct(declaration.params().get(0).type) : null;
 		bool context = false;
 		for parameter in entry.params {
 			if (parameter.role == "context") { context = true; }
 		}
+		bool uvShorthand = false;
+		if (info == null && declaration.params().length > 0 && !context && entry.params.length > 0) {
+			GpuType? firstType = self.plainValueType(declaration.params().get(0).type);
+			if (firstType != null && firstType == GpuType.vectorOf("f32", 2)) {
+				info = self.pixelUvInterfaceStruct();
+				uvShorthand = true;
+			}
+		}
 		if (info == null || context) {
 			self.entryError(entry.name, "the first parameter of a pixel entry must be the struct its vertex stage returns", declaration);
 			entry.valid = false;
 			return;
 		}
-		if (!self.checkInterfaceFields(entry.name, info, declaration)) { entry.valid = false; }
+		if (!uvShorthand && !self.checkInterfaceFields(entry.name, info, declaration)) { entry.valid = false; }
 		entry.params.get(0).role = "input";
+		if (uvShorthand) {
+			entry.params.get(0).type = GpuType.structOf(info.name);
+			entry.params.get(0).uvShorthand = true;
+		}
 		entry.interfaceStruct = info.cName;
 		GpuType? output = self.plainValueType(declaration.returnType);
 		bool legal = output != null && output == GpuType.vectorOf("f32", 4);
@@ -2300,6 +2331,11 @@ class GpuBodyTyper {
 			if (parameter.role == "input") {
 				GpuNode input = GpuNode("param", parameter.type, line);
 				input.index = parameter.inputIndex;
+				if (parameter.uvShorthand) {
+					GpuNode uvField = GpuNode.unary("field", GpuType.vectorOf("f32", 2), input, line);
+					uvField.index = 1;
+					return uvField;
+				}
 				return input;
 			}
 			if (parameter.role == "specialization") { var value = GpuNode("specialization", parameter.type, line); value.index = index; return value; }
@@ -3163,6 +3199,21 @@ class GpuBodyTyper {
 				sampler = bound.index;
 				continue;
 			}
+			if (expectedName == "PixelCoordinate") {
+				GpuNode? bound = self.expression(argument);
+				bool isPixel = bound != null && bound.op == "binding" && self.entry.params.get(bound.index).role == "context" && self.entry.params.get(bound.index).resource == "PixelCoordinate";
+				if (!isPixel) {
+					self.error(f"'{name}' takes a PixelCoordinate parameter of the entry point", argument);
+					return null;
+				}
+				GpuNode colNode = GpuNode("context", GpuType.intType(), argument.line);
+				colNode.text = "column";
+				GpuNode rowNode = GpuNode("context", GpuType.intType(), argument.line);
+				rowNode.text = "row";
+				values.push(colNode);
+				values.push(rowNode);
+				continue;
+			}
 			GpuType? expected = expectedName == "C" ? texel : self.catalog.valueType(expectedName);
 			GpuNode? read = self.value(argument);
 			if (read == null || expected == null) { return null; }
@@ -3177,13 +3228,14 @@ class GpuBodyTyper {
 			if (named != null) { returns = named; }
 		}
 		if (method.returns == "void") { returns = GpuType.voidType(); }
+		string opName = name == "get" ? "load" : (name == "put" ? "store" : name);
 		/* op "texture": text is "load", "store", "sample" or "sampleLevel";
 		 * index is the texture's entry parameter and extra the entry parameter
 		 * that supplies the sampler; children are the arguments. */
 		GpuNode node = GpuNode("texture", returns, call.line);
 		node.children.extend(values);
 		node.index = receiver.index;
-		node.text = name;
+		node.text = opName;
 		node.extra = sampler;
 		return node;
 	}

@@ -86,7 +86,7 @@ INVALID_INPUTS = [
     ('f"line\n"', "Unterminated f-string literal at 1:1"),
     ('f"raw\rcarriage"', "Unterminated f-string literal at 1:1"),
     (r'f"\q"', r"Invalid escape sequence '\q' in f-string literal at 1:1"),
-    ("@mystery", "Unknown annotation '@mystery' at 1:1"),
+    ("@123", "Unknown annotation '@123' at 1:1"),
     ("$", "Unexpected character '$' at 1:1"),
     ("é", "Unexpected non-ASCII character at 1:1"),
     ("nameé", "Unexpected non-ASCII character at 1:5"),

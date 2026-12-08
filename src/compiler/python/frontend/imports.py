@@ -538,6 +538,7 @@ class ImportResolver:
 
 
 _NAMED_DECLS = (
+    ast.AnnotationDecl,
     ast.ClassDecl,
     ast.InterfaceDecl,
     ast.FunctionDecl,
@@ -768,7 +769,15 @@ class ImportReferenceCollector:
             name = TypeIdentity.ordinary_identifier(node.type)
             if name is not None and self._bound(name):
                 return
+        if isinstance(node, ast.Decorator):
+            if node.name != "skip":
+                self.add(node.name, node.line, node.col, typename=False)
+            self.visit(node.args)
+            return
+        if isinstance(node, ast.AnnotationDecl):
+            return
         if isinstance(node, ast.ClassDecl):
+            self.visit(node.decorators)
             outer = self.generic_params
             self.generic_params = outer | set(node.generic_params)
             self.add(node.parent or "", node.line, node.col, typename=True)
@@ -780,6 +789,7 @@ class ImportReferenceCollector:
             self.generic_params = outer
             return
         if isinstance(node, ast.InterfaceDecl):
+            self.visit(node.decorators)
             outer = self.generic_params
             self.generic_params = outer | set(node.generic_params)
             self.add(node.parent or "", node.line, node.col, typename=True)
@@ -787,22 +797,27 @@ class ImportReferenceCollector:
             self.generic_params = outer
             return
         if isinstance(node, ast.FunctionDecl):
+            self.visit(node.decorators)
             self._visit_callable(node)
             return
         if isinstance(node, ast.MethodDecl):
+            self.visit(node.decorators)
             implicit = () if node.access == "class" else ("self",)
             self._visit_callable(node, implicit=implicit)
             return
         if isinstance(node, ast.MethodSig):
+            self.visit(node.decorators)
             self._visit_callable(node)
             return
         if isinstance(node, ast.PropertyDecl):
+            self.visit(node.decorators)
             self.visit(node.type)
             implicit = () if node.access == "class" else ("self",)
             self._in_frame(implicit, node.getter_body)
             self._in_frame((*implicit, "value"), node.setter_body)
             return
         if isinstance(node, ast.RichEnumDecl):
+            self.visit(node.decorators)
             for variant in node.variants:
                 self.scope.append(set())
                 for parameter in variant.params:

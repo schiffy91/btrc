@@ -65,8 +65,7 @@ class SemanticAnalyzer {
 		self.generics.useRecords(self.validationRecords);
 		self.managedValues = ManagedValueSemantics(self.analysis);
 		self.cycles = CycleSemantics(self.analysis, self.managedValues);
-		self.declarations.registerProgram(program);
-		BtrccPhaseTimer.mark("a-register");
+		self.registerAndWeave(program);
 		self.expressions.inferGlobals(program);
 		self.selectReachedBodies(program, true);
 		self.generics.discover(program);
@@ -114,6 +113,13 @@ class SemanticAnalyzer {
 		keep realtime;
 		keep uiEffects;
 		return self.analysis;
+	}
+
+	@TimedPhase("a-register")
+	private void registerAndWeave(Node program) {
+		self.declarations.registerProgram(program);
+		AspectWeaver(self.analysis).weaveProgram(program);
+		StateAndLambdaLowerer(self.analysis, self.declarations).lowerProgram(program);
 	}
 
 	public void configureStdlibBodies(Map<string, bool> keys) { self.stdlibKeys = keys; }

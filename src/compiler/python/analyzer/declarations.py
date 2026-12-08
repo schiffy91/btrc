@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import copy
 import sys
-from dataclasses import fields, replace
+from dataclasses import fields, is_dataclass, replace
+from types import MappingProxyType
 
 from src.compiler.python.abi.declarations import AbiType
 from src.compiler.python.abi.hosted import HOSTED_ABI
@@ -22,37 +24,64 @@ from src.compiler.python.analyzer.types import TypeIdentity, TypeShapeError, Typ
 from src.compiler.python.frontend.sources import CompilerStdlibSource, SourceMacroRules
 from src.compiler.python.gpu.catalog import GpuCatalog
 from src.compiler.python.syntax.ast.generated import (
+    AnnotationDecl,
+    AssignExpr,
     BinaryExpr,
     Block,
+    BoolLiteral,
+    BraceInitializer,
     CallExpr,
+    CastExpr,
     CForStmt,
+    CharLiteral,
     ClassDecl,
+    Decorator,
     DoWhileStmt,
     ElseBlock,
     ElseIf,
     EnumDecl,
     ExprStmt,
+    FieldAccessExpr,
     FieldDecl,
+    FloatLiteral,
     ForInitExpr,
     ForInitVar,
     ForInStmt,
+    FStringExpr,
+    FStringLiteral,
     FunctionDecl,
+    GenericTypeRef,
+    GotoStmt,
     Identifier,
     IfStmt,
     IndexExpr,
     InterfaceDecl,
+    IntLiteral,
+    LabelStmt,
     LambdaBlock,
     LambdaExpr,
     LambdaExprBody,
+    ListLiteral,
+    MapLiteral,
     MethodDecl,
+    MethodSig,
+    NewExpr,
+    NullLiteral,
     ParallelForStmt,
+    Param,
     PreprocessorDirective,
     Program,
     PropertyDecl,
+    ReturnStmt,
     RichEnumDecl,
+    SelfExpr,
+    StringLiteral,
     StructDecl,
     SwitchStmt,
+    TernaryExpr,
+    ThrowStmt,
     TryCatchStmt,
+    TupleLiteral,
     TypedefDecl,
     TypeExpr,
     UnaryExpr,
@@ -1458,6 +1487,8 @@ class DeclarationRegistry:
         self.index.global_declarations = {}
         self.index.global_definitions = {}
         self.index.struct_definitions = {}
+        self.index.annotation_table = {}
+        self.index.aspect_table = {}
         self.normalize_record_tags(program)
         records = {
             declaration.name: declaration
@@ -1506,8 +1537,40 @@ class DeclarationRegistry:
                     self.index.native_unmanaged_releases.setdefault(release, set()).add(declaration.alias)
             elif isinstance(declaration, VarDeclStmt):
                 top_level.register_global(declaration)
+            elif isinstance(declaration, AnnotationDecl):
+                top_level.claim_name(
+                    declaration.name,
+                    "annotation",
+                    declaration.line,
+                    declaration.col,
+                )
+                self.index.annotation_table[declaration.name] = declaration
+        if self.index.aspect_table and "CallSite" not in self.index.class_table:
+            self._register_builtin_callsite()
         inheritance.resolve(pre_resolved_classes)
         self._disambiguate_function_pointer_statements(program)
+
+    def _register_builtin_callsite(self) -> None:
+        """Synthesize CallSite metadata when --no-stdlib disables the Core prelude."""
+        str_type = TypeExpr(base="string")
+        void_type = TypeExpr(base="void")
+        info = ClassInfo(name="CallSite")
+        for fname in ("className", "methodName", "qualifiedName"):
+            fdecl = FieldDecl(access="public", type=copy.deepcopy(str_type), name=fname)
+            info.fields[fname] = fdecl
+            info.field_owners[fname] = "CallSite"
+            info.instance_storage.append((fname, fdecl))
+        proceed = MethodDecl(
+            access="public",
+            return_type=void_type,
+            name="proceed",
+            params=[],
+            body=Block(statements=[]),
+        )
+        info.methods["proceed"] = proceed
+        info.method_owners["proceed"] = "CallSite"
+        self.index.class_table["CallSite"] = info
+        self.index.declared_type_names.add("CallSite")
 
     def _is_known_type_for_fn_ptr(self, name: str, active_type_params: frozenset[str]) -> bool:
         if not name:
@@ -2294,6 +2357,7 @@ class DeclarationRegistry:
             parent_generic_args=list(declaration.parent_generic_args),
             interfaces=declaration.interfaces,
             is_abstract=declaration.is_abstract,
+            is_aspect=declaration.is_aspect,
         )
         fields: set[str] = set()
         methods: set[str] = set()
@@ -2381,17 +2445,3021 @@ class DeclarationRegistry:
                     storage_names.add(storage_name)
                     info.instance_storage.append((storage_name, member))
         self.index.class_table[declaration.name] = info
+        if declaration.is_aspect:
+            self.index.aspect_table[declaration.name] = declaration
         if isinstance(declaration.source_file, NativeHeaderSource) and declaration.source_file.resource is not None:
             resource = declaration.source_file.resource
             self.index.native_lifetime_operations.update((resource.retain, resource.release))
 
+    def register_synthetic_class(self, declaration: ClassDecl) -> None:
+        """Register a compiler-synthesized class (e.g. SAM lambda adapter) after initial registration."""
+        top_level = TopLevelRegistrar(self, self.session, self.index)
+        inheritance = InheritanceResolver(self, self.session, self.index)
+        self._register_class(declaration, top_level, inheritance)
+        self.index.declared_type_names.add(declaration.name)
+
+    def register_synthetic_function(self, declaration: FunctionDecl) -> None:
+        """Register a compiler-synthesized function (e.g. global @state cell accessor)."""
+        top_level = TopLevelRegistrar(self, self.session, self.index)
+        top_level.register_function(declaration)
+
+
+class AspectWeaver:
+    """Validate @aspect classes and weave compile-time advice directly into target AST bodies."""
+
+    _HOOK_NAMES = frozenset({"enter", "exit", "onThrow", "around"})
+
+    def __init__(self, session: AnalysisSession, index: DeclarationIndex) -> None:
+        self.session = session
+        self.index = index
+        self._next_id = 0
+
+    def weave_program(self, program: Program) -> None:
+        for aspect in self.index.aspect_table.values():
+            with self.session.source(getattr(aspect, "source_file", None)):
+                self._validate_aspect_class(aspect)
+        for decl in self.session.declarations(program):
+            self._validate_declaration_decorators(decl)
+        if not self.index.aspect_table:
+            return
+        for decl in self.session.declarations(program):
+            if isinstance(decl, FunctionDecl):
+                self._weave_callable(decl, None)
+            elif isinstance(decl, ClassDecl) and not decl.is_aspect:
+                for member in decl.members:
+                    if isinstance(member, MethodDecl):
+                        self._weave_callable(member, decl)
+
+    @staticmethod
+    def _is_type_name(type_expr: TypeExpr | None, name: str, *, allow_class_ptr: bool = False) -> bool:
+        if type_expr is None or type_expr.base != name or type_expr.is_array or type_expr.generic_args:
+            return False
+        if type_expr.is_nullable:
+            return False
+        return type_expr.pointer_depth in (0, 1) if allow_class_ptr else type_expr.pointer_depth == 0
+
+    def _validate_aspect_class(self, aspect: ClassDecl) -> None:
+        if aspect.generic_params:
+            self.session.error(f"@aspect class '{aspect.name}' cannot be generic", aspect.line, aspect.col)
+        if aspect.parent:
+            self.session.error(f"@aspect class '{aspect.name}' cannot extend another class", aspect.line, aspect.col)
+        for member in aspect.members:
+            if not isinstance(member, MethodDecl) or member.is_constructor:
+                continue
+            if member.name not in self._HOOK_NAMES:
+                continue
+            if member.access != "public":
+                self.session.error(
+                    f"@aspect hook '{aspect.name}.{member.name}' must be public", member.line, member.col
+                )
+            if not self._is_type_name(member.return_type, "void"):
+                self.session.error(
+                    f"@aspect hook '{aspect.name}.{member.name}' must return void", member.line, member.col
+                )
+            if member.name == "onThrow":
+                if (
+                    len(member.params) != 2
+                    or not self._is_type_name(member.params[0].type, "CallSite", allow_class_ptr=True)
+                    or not self._is_type_name(member.params[1].type, "string")
+                ):
+                    self.session.error(
+                        f"@aspect hook '{aspect.name}.onThrow' must have signature (CallSite call, string error)",
+                        member.line,
+                        member.col,
+                    )
+            else:
+                if len(member.params) != 1 or not self._is_type_name(
+                    member.params[0].type, "CallSite", allow_class_ptr=True
+                ):
+                    self.session.error(
+                        f"@aspect hook '{aspect.name}.{member.name}' must have signature (CallSite call)",
+                        member.line,
+                        member.col,
+                    )
+            if member.name != "around" and member.params and member.body is not None:
+                self._forbid_proceed(member.body, member.params[0].name)
+
+    def _forbid_proceed(self, node, call_param: str) -> None:
+        if node is None or isinstance(node, (str, int, float, bool, TypeExpr)):
+            return
+        if isinstance(node, list):
+            for item in node:
+                self._forbid_proceed(item, call_param)
+            return
+        if (
+            isinstance(node, CallExpr)
+            and isinstance(node.callee, FieldAccessExpr)
+            and isinstance(node.callee.obj, Identifier)
+            and node.callee.obj.name == call_param
+            and node.callee.field == "proceed"
+        ):
+            self.session.error("CallSite.proceed() is only valid inside an @aspect 'around' hook", node.line, node.col)
+        if is_dataclass(node):
+            for f in fields(node):
+                if f.name not in {"line", "col", "source_file", "name_line", "name_col"}:
+                    self._forbid_proceed(getattr(node, f.name), call_param)
+
+    def _validate_decorator_list(
+        self, decorators: list[Decorator], *, allow_aspect: bool, is_gpu: bool = False
+    ) -> None:
+        for dec in decorators:
+            if dec.name == "skip":
+                for arg in dec.args:
+                    if not isinstance(arg, Identifier) or arg.name not in self.index.aspect_table:
+                        target = arg.name if isinstance(arg, Identifier) else "<expr>"
+                        self.session.error(f"@skip target '{target}' is not a declared @aspect", dec.line, dec.col)
+                continue
+            if dec.name in self.index.aspect_table:
+                if not allow_aspect:
+                    self.session.error(
+                        f"@aspect '@{dec.name}' can only be applied to classes, methods, or functions",
+                        dec.line,
+                        dec.col,
+                    )
+                    continue
+                if is_gpu:
+                    self.session.error(f"@aspect '@{dec.name}' cannot be applied to @gpu functions", dec.line, dec.col)
+                    continue
+                aspect = self.index.aspect_table[dec.name]
+                ctor = next((m for m in aspect.members if isinstance(m, MethodDecl) and m.is_constructor), None)
+                if ctor is None:
+                    if dec.args:
+                        self.session.error(f"@aspect '@{dec.name}' takes no arguments", dec.line, dec.col)
+                else:
+                    max_args = len(ctor.params)
+                    min_args = sum(1 for p in ctor.params if p.default is None)
+                    if not (min_args <= len(dec.args) <= max_args):
+                        self.session.error(
+                            f"@aspect '@{dec.name}' expects {min_args} to {max_args} argument(s), got {len(dec.args)}",
+                            dec.line,
+                            dec.col,
+                        )
+                continue
+            if dec.name in self.index.annotation_table:
+                if dec.args:
+                    self.session.error(f"Custom annotation '@{dec.name}' does not take arguments", dec.line, dec.col)
+                continue
+            self.session.error(f"Unknown annotation '@{dec.name}'", dec.line, dec.col)
+
+    def _validate_declaration_decorators(self, decl) -> None:
+        if isinstance(decl, ClassDecl):
+            self._validate_decorator_list(decl.decorators, allow_aspect=not decl.is_aspect)
+            for member in decl.members:
+                if isinstance(member, MethodDecl):
+                    self._validate_decorator_list(
+                        member.decorators,
+                        allow_aspect=not decl.is_aspect,
+                        is_gpu=member.gpu is not None,
+                    )
+                elif isinstance(member, (FieldDecl, PropertyDecl)):
+                    self._validate_decorator_list(member.decorators, allow_aspect=False)
+        elif isinstance(decl, FunctionDecl):
+            self._validate_decorator_list(decl.decorators, allow_aspect=True, is_gpu=decl.gpu is not None)
+        elif isinstance(decl, InterfaceDecl):
+            self._validate_decorator_list(decl.decorators, allow_aspect=False)
+            for sig in decl.methods:
+                self._validate_decorator_list(sig.decorators, allow_aspect=False)
+        elif isinstance(decl, (StructDecl, EnumDecl, RichEnumDecl)):
+            self._validate_decorator_list(decl.decorators, allow_aspect=False)
+
+    def _weave_callable(self, target: FunctionDecl | MethodDecl, owner: ClassDecl | None) -> None:
+        if target.body is None or target.gpu is not None:
+            return
+        skipped: set[str] = set()
+        for dec in target.decorators:
+            if dec.name == "skip":
+                for arg in dec.args:
+                    if isinstance(arg, Identifier):
+                        skipped.add(arg.name)
+        applied: list[Decorator] = []
+        if (
+            owner is not None
+            and isinstance(target, MethodDecl)
+            and target.access == "public"
+            and not target.is_constructor
+            and target.name != "__del__"
+            and not target.is_abstract
+        ):
+            for dec in owner.decorators:
+                if dec.name in self.index.aspect_table and dec.name not in skipped:
+                    applied.append(dec)
+        for dec in target.decorators:
+            if dec.name in self.index.aspect_table and dec.name not in skipped:
+                applied.append(dec)
+        if not applied:
+            return
+
+        class_name = owner.name if owner is not None else ""
+        method_name = target.name
+        qualified_name = f"{class_name}.{method_name}" if class_name else method_name
+        is_void = self._is_type_name(target.return_type, "void")
+        is_realtime = bool(getattr(target, "is_realtime", False))
+        stmts = list(target.body.statements)
+
+        for dec in reversed(applied):
+            aspect = self.index.aspect_table[dec.name]
+            stmts = self._apply_one_aspect(
+                stmts,
+                dec,
+                aspect,
+                class_name=class_name,
+                method_name=method_name,
+                qualified_name=qualified_name,
+                return_type=target.return_type,
+                is_void=is_void,
+                is_realtime=is_realtime,
+            )
+        target.body = Block(statements=stmts, line=target.body.line, col=target.body.col)
+
+    def _apply_one_aspect(
+        self,
+        inner_stmts: list,
+        dec: Decorator,
+        aspect: ClassDecl,
+        *,
+        class_name: str,
+        method_name: str,
+        qualified_name: str,
+        return_type: TypeExpr,
+        is_void: bool,
+        is_realtime: bool,
+    ) -> list:
+        wid = self._next_id
+        self._next_id += 1
+        pfx = f"_asp_{wid}_"
+        line, col = dec.line, dec.col
+
+        field_map: dict[str, str] = {}
+        preamble: list = []
+        for member in aspect.members:
+            if isinstance(member, FieldDecl) and member.access != "class":
+                local_name = pfx + member.name
+                field_map[member.name] = local_name
+                init = (
+                    self._rewrite_expr(
+                        copy.deepcopy(member.initializer), "", {}, field_map, class_name, method_name, qualified_name
+                    )
+                    if member.initializer is not None
+                    else None
+                )
+                preamble.append(
+                    VarDeclStmt(
+                        type=copy.deepcopy(member.type),
+                        name=local_name,
+                        initializer=init,
+                        line=line,
+                        col=col,
+                        name_line=line,
+                        name_col=col,
+                    )
+                )
+
+        ctor = next((m for m in aspect.members if isinstance(m, MethodDecl) and m.is_constructor), None)
+        if ctor is not None:
+            param_map: dict[str, str] = {}
+            named_args: dict[str, object] = {}
+            positional: list = []
+            for idx, arg in enumerate(dec.args):
+                aname = dec.arg_names[idx] if idx < len(dec.arg_names) else ""
+                if aname:
+                    named_args[aname] = arg
+                else:
+                    positional.append(arg)
+            pos_idx = 0
+            for param in ctor.params:
+                arg_local = pfx + "arg_" + param.name
+                param_map[param.name] = arg_local
+                if param.name in named_args:
+                    arg_val = copy.deepcopy(named_args[param.name])
+                elif pos_idx < len(positional):
+                    arg_val = copy.deepcopy(positional[pos_idx])
+                    pos_idx += 1
+                elif param.default is not None:
+                    arg_val = copy.deepcopy(param.default)
+                else:
+                    arg_val = None
+                preamble.append(
+                    VarDeclStmt(
+                        type=copy.deepcopy(param.type),
+                        name=arg_local,
+                        initializer=arg_val,
+                        line=line,
+                        col=col,
+                        name_line=line,
+                        name_col=col,
+                    )
+                )
+            if ctor.body is not None:
+                ctor_stmts = self._instantiate_hook_stmts(
+                    ctor.body.statements,
+                    call_param="",
+                    param_map=param_map,
+                    field_map=field_map,
+                    local_pfx=pfx + "ctor_",
+                    class_name=class_name,
+                    method_name=method_name,
+                    qualified_name=qualified_name,
+                    end_label=pfx + "ctor_end",
+                )
+                preamble.extend(ctor_stmts)
+
+        hooks: dict[str, MethodDecl] = {}
+        for member in aspect.members:
+            if isinstance(member, MethodDecl) and not member.is_constructor and member.name in self._HOOK_NAMES:
+                hooks[member.name] = member
+
+        core = inner_stmts
+        if "around" in hooks and hooks["around"].body is not None:
+            around_hook = hooks["around"]
+            call_param = around_hook.params[0].name if around_hook.params else ""
+            proceed_label = pfx + "proceed"
+            ret_var = pfx + "ret"
+            rewritten_core, used_proceed_label = self._rewrite_returns_to_goto(
+                core, is_void=is_void, ret_var=ret_var, label=proceed_label
+            )
+            proceed_body = list(rewritten_core)
+            if used_proceed_label:
+                proceed_body.append(LabelStmt(name=proceed_label, line=line, col=col))
+            proceed_block = Block(statements=proceed_body, line=line, col=col)
+            around_stmts = self._instantiate_hook_stmts(
+                around_hook.body.statements,
+                call_param=call_param,
+                param_map={},
+                field_map=field_map,
+                local_pfx=pfx + "around_",
+                class_name=class_name,
+                method_name=method_name,
+                qualified_name=qualified_name,
+                end_label=pfx + "around_end",
+                proceed_block=proceed_block,
+            )
+            if is_void:
+                core = around_stmts
+            else:
+                core = [
+                    VarDeclStmt(
+                        type=copy.deepcopy(return_type),
+                        name=ret_var,
+                        initializer=None,
+                        line=line,
+                        col=col,
+                        name_line=line,
+                        name_col=col,
+                    ),
+                    *around_stmts,
+                    ReturnStmt(value=Identifier(name=ret_var, line=line, col=col), line=line, col=col),
+                ]
+
+        enter_stmts: list = []
+        if "enter" in hooks and hooks["enter"].body is not None:
+            enter_hook = hooks["enter"]
+            enter_stmts = self._instantiate_hook_stmts(
+                enter_hook.body.statements,
+                call_param=enter_hook.params[0].name if enter_hook.params else "",
+                param_map={},
+                field_map=field_map,
+                local_pfx=pfx + "enter_",
+                class_name=class_name,
+                method_name=method_name,
+                qualified_name=qualified_name,
+                end_label=pfx + "enter_end",
+            )
+
+        has_on_throw = "onThrow" in hooks and hooks["onThrow"].body is not None
+        has_exit = "exit" in hooks and hooks["exit"].body is not None
+
+        exit_stmts: list = []
+        if has_exit:
+            exit_hook = hooks["exit"]
+            exit_stmts = self._instantiate_hook_stmts(
+                exit_hook.body.statements,
+                call_param=exit_hook.params[0].name if exit_hook.params else "",
+                param_map={},
+                field_map=field_map,
+                local_pfx=pfx + "exit_",
+                class_name=class_name,
+                method_name=method_name,
+                qualified_name=qualified_name,
+                end_label=pfx + "exit_end",
+            )
+
+        if has_on_throw or has_exit:
+            if is_realtime and has_exit and not has_on_throw:
+                exit_label = pfx + "exit"
+                ret_var = pfx + "ret"
+                rewritten_core, used_label = self._rewrite_returns_to_goto(
+                    core, is_void=is_void, ret_var=ret_var, label=exit_label
+                )
+                wrapped: list = []
+                if not is_void:
+                    wrapped.append(
+                        VarDeclStmt(
+                            type=copy.deepcopy(return_type),
+                            name=ret_var,
+                            initializer=None,
+                            line=line,
+                            col=col,
+                            name_line=line,
+                            name_col=col,
+                        )
+                    )
+                wrapped.append(Block(statements=rewritten_core, line=line, col=col))
+                if used_label:
+                    wrapped.append(LabelStmt(name=exit_label, line=line, col=col))
+                wrapped.extend(exit_stmts)
+                if not is_void:
+                    wrapped.append(ReturnStmt(value=Identifier(name=ret_var, line=line, col=col), line=line, col=col))
+            else:
+                catch_var = ""
+                catch_type = None
+                catch_block = None
+                if has_on_throw:
+                    ot_hook = hooks["onThrow"]
+                    catch_var = pfx + "err"
+                    catch_type = TypeExpr(base="string", line=line, col=col)
+                    err_param = ot_hook.params[1].name if len(ot_hook.params) >= 2 else ""
+                    ot_stmts = self._instantiate_hook_stmts(
+                        ot_hook.body.statements,
+                        call_param=ot_hook.params[0].name if ot_hook.params else "",
+                        param_map={err_param: catch_var} if err_param else {},
+                        field_map=field_map,
+                        local_pfx=pfx + "throw_",
+                        class_name=class_name,
+                        method_name=method_name,
+                        qualified_name=qualified_name,
+                        end_label=pfx + "throw_end",
+                    )
+                    ot_stmts.append(ThrowStmt(expr=Identifier(name=catch_var, line=line, col=col), line=line, col=col))
+                    catch_block = Block(statements=ot_stmts, line=line, col=col)
+                finally_block = Block(statements=exit_stmts, line=line, col=col) if has_exit else None
+                wrapped = [
+                    TryCatchStmt(
+                        try_block=Block(statements=core, line=line, col=col),
+                        catch_var=catch_var,
+                        catch_type=catch_type,
+                        catch_block=catch_block,
+                        finally_block=finally_block,
+                        line=line,
+                        col=col,
+                    )
+                ]
+        else:
+            wrapped = core
+
+        return preamble + enter_stmts + wrapped
+
+    def _instantiate_hook_stmts(
+        self,
+        raw_stmts: list,
+        *,
+        call_param: str,
+        param_map: dict[str, str],
+        field_map: dict[str, str],
+        local_pfx: str,
+        class_name: str,
+        method_name: str,
+        qualified_name: str,
+        end_label: str,
+        proceed_block: Block | None = None,
+    ) -> list:
+        cloned = [copy.deepcopy(s) for s in raw_stmts]
+        env = dict(param_map)
+        out, used_end = self._rewrite_stmt_list(
+            cloned,
+            call_param=call_param,
+            env=env,
+            field_map=field_map,
+            local_pfx=local_pfx,
+            class_name=class_name,
+            method_name=method_name,
+            qualified_name=qualified_name,
+            end_label=end_label,
+            proceed_block=proceed_block,
+        )
+        if used_end:
+            out.append(LabelStmt(name=end_label))
+        return out
+
+    def _rewrite_stmt_list(
+        self,
+        stmts: list,
+        *,
+        call_param: str,
+        env: dict[str, str],
+        field_map: dict[str, str],
+        local_pfx: str,
+        class_name: str,
+        method_name: str,
+        qualified_name: str,
+        end_label: str,
+        proceed_block: Block | None,
+    ) -> tuple[list, bool]:
+        local_env = dict(env)
+        used_end = False
+        result: list = []
+        for stmt in stmts:
+            if (
+                proceed_block is not None
+                and isinstance(stmt, ExprStmt)
+                and isinstance(stmt.expr, CallExpr)
+                and isinstance(stmt.expr.callee, FieldAccessExpr)
+                and isinstance(stmt.expr.callee.obj, Identifier)
+                and stmt.expr.callee.obj.name == call_param
+                and stmt.expr.callee.field == "proceed"
+            ):
+                result.append(copy.deepcopy(proceed_block))
+                continue
+            if isinstance(stmt, ReturnStmt):
+                used_end = True
+                result.append(GotoStmt(name=end_label, line=stmt.line, col=stmt.col))
+                continue
+            if isinstance(stmt, VarDeclStmt):
+                if stmt.initializer is not None:
+                    stmt.initializer = self._rewrite_expr(
+                        stmt.initializer, call_param, local_env, field_map, class_name, method_name, qualified_name
+                    )
+                new_name = local_pfx + stmt.name
+                local_env[stmt.name] = new_name
+                stmt.name = new_name
+                result.append(stmt)
+                continue
+            if isinstance(stmt, Block):
+                sub, sub_end = self._rewrite_stmt_list(
+                    stmt.statements,
+                    call_param=call_param,
+                    env=local_env,
+                    field_map=field_map,
+                    local_pfx=local_pfx,
+                    class_name=class_name,
+                    method_name=method_name,
+                    qualified_name=qualified_name,
+                    end_label=end_label,
+                    proceed_block=proceed_block,
+                )
+                stmt.statements = sub
+                used_end = used_end or sub_end
+                result.append(stmt)
+                continue
+            if isinstance(stmt, IfStmt):
+                stmt.condition = self._rewrite_expr(
+                    stmt.condition, call_param, local_env, field_map, class_name, method_name, qualified_name
+                )
+                sub, sub_end = self._rewrite_stmt_list(
+                    stmt.then_block.statements,
+                    call_param=call_param,
+                    env=local_env,
+                    field_map=field_map,
+                    local_pfx=local_pfx,
+                    class_name=class_name,
+                    method_name=method_name,
+                    qualified_name=qualified_name,
+                    end_label=end_label,
+                    proceed_block=proceed_block,
+                )
+                stmt.then_block.statements = sub
+                used_end = used_end or sub_end
+                eb = stmt.else_block
+                while eb is not None:
+                    if isinstance(eb, ElseBlock):
+                        sub2, sub2_end = self._rewrite_stmt_list(
+                            eb.body.statements,
+                            call_param=call_param,
+                            env=local_env,
+                            field_map=field_map,
+                            local_pfx=local_pfx,
+                            class_name=class_name,
+                            method_name=method_name,
+                            qualified_name=qualified_name,
+                            end_label=end_label,
+                            proceed_block=proceed_block,
+                        )
+                        eb.body.statements = sub2
+                        used_end = used_end or sub2_end
+                        break
+                    if isinstance(eb, ElseIf):
+                        eb.if_stmt.condition = self._rewrite_expr(
+                            eb.if_stmt.condition,
+                            call_param,
+                            local_env,
+                            field_map,
+                            class_name,
+                            method_name,
+                            qualified_name,
+                        )
+                        sub2, sub2_end = self._rewrite_stmt_list(
+                            eb.if_stmt.then_block.statements,
+                            call_param=call_param,
+                            env=local_env,
+                            field_map=field_map,
+                            local_pfx=local_pfx,
+                            class_name=class_name,
+                            method_name=method_name,
+                            qualified_name=qualified_name,
+                            end_label=end_label,
+                            proceed_block=proceed_block,
+                        )
+                        eb.if_stmt.then_block.statements = sub2
+                        used_end = used_end or sub2_end
+                        eb = eb.if_stmt.else_block
+                    else:
+                        break
+                result.append(stmt)
+                continue
+            if isinstance(stmt, WhileStmt):
+                stmt.condition = self._rewrite_expr(
+                    stmt.condition, call_param, local_env, field_map, class_name, method_name, qualified_name
+                )
+                sub, sub_end = self._rewrite_stmt_list(
+                    stmt.body.statements,
+                    call_param=call_param,
+                    env=local_env,
+                    field_map=field_map,
+                    local_pfx=local_pfx,
+                    class_name=class_name,
+                    method_name=method_name,
+                    qualified_name=qualified_name,
+                    end_label=end_label,
+                    proceed_block=proceed_block,
+                )
+                stmt.body.statements = sub
+                used_end = used_end or sub_end
+                result.append(stmt)
+                continue
+            if isinstance(stmt, DoWhileStmt):
+                sub, sub_end = self._rewrite_stmt_list(
+                    stmt.body.statements,
+                    call_param=call_param,
+                    env=local_env,
+                    field_map=field_map,
+                    local_pfx=local_pfx,
+                    class_name=class_name,
+                    method_name=method_name,
+                    qualified_name=qualified_name,
+                    end_label=end_label,
+                    proceed_block=proceed_block,
+                )
+                stmt.body.statements = sub
+                used_end = used_end or sub_end
+                stmt.condition = self._rewrite_expr(
+                    stmt.condition, call_param, local_env, field_map, class_name, method_name, qualified_name
+                )
+                result.append(stmt)
+                continue
+            if isinstance(stmt, CForStmt):
+                loop_env = dict(local_env)
+                if isinstance(stmt.init, ForInitVar):
+                    for vd in stmt.init.declarations:
+                        if vd.initializer is not None:
+                            vd.initializer = self._rewrite_expr(
+                                vd.initializer, call_param, loop_env, field_map, class_name, method_name, qualified_name
+                            )
+                        new_name = local_pfx + vd.name
+                        loop_env[vd.name] = new_name
+                        vd.name = new_name
+                elif isinstance(stmt.init, ForInitExpr):
+                    stmt.init.expression = self._rewrite_expr(
+                        stmt.init.expression, call_param, loop_env, field_map, class_name, method_name, qualified_name
+                    )
+                if stmt.condition is not None:
+                    stmt.condition = self._rewrite_expr(
+                        stmt.condition, call_param, loop_env, field_map, class_name, method_name, qualified_name
+                    )
+                if stmt.update is not None:
+                    stmt.update = self._rewrite_expr(
+                        stmt.update, call_param, loop_env, field_map, class_name, method_name, qualified_name
+                    )
+                sub, sub_end = self._rewrite_stmt_list(
+                    stmt.body.statements,
+                    call_param=call_param,
+                    env=loop_env,
+                    field_map=field_map,
+                    local_pfx=local_pfx,
+                    class_name=class_name,
+                    method_name=method_name,
+                    qualified_name=qualified_name,
+                    end_label=end_label,
+                    proceed_block=proceed_block,
+                )
+                stmt.body.statements = sub
+                used_end = used_end or sub_end
+                result.append(stmt)
+                continue
+            if isinstance(stmt, (ForInStmt, ParallelForStmt)):
+                stmt.iterable = self._rewrite_expr(
+                    stmt.iterable, call_param, local_env, field_map, class_name, method_name, qualified_name
+                )
+                loop_env = dict(local_env)
+                new_v1 = local_pfx + stmt.var_name
+                loop_env[stmt.var_name] = new_v1
+                stmt.var_name = new_v1
+                if getattr(stmt, "var_name2", None):
+                    new_v2 = local_pfx + stmt.var_name2
+                    loop_env[stmt.var_name2] = new_v2
+                    stmt.var_name2 = new_v2
+                sub, sub_end = self._rewrite_stmt_list(
+                    stmt.body.statements,
+                    call_param=call_param,
+                    env=loop_env,
+                    field_map=field_map,
+                    local_pfx=local_pfx,
+                    class_name=class_name,
+                    method_name=method_name,
+                    qualified_name=qualified_name,
+                    end_label=end_label,
+                    proceed_block=proceed_block,
+                )
+                stmt.body.statements = sub
+                used_end = used_end or sub_end
+                result.append(stmt)
+                continue
+            if isinstance(stmt, TryCatchStmt):
+                sub, sub_end = self._rewrite_stmt_list(
+                    stmt.try_block.statements,
+                    call_param=call_param,
+                    env=local_env,
+                    field_map=field_map,
+                    local_pfx=local_pfx,
+                    class_name=class_name,
+                    method_name=method_name,
+                    qualified_name=qualified_name,
+                    end_label=end_label,
+                    proceed_block=proceed_block,
+                )
+                stmt.try_block.statements = sub
+                used_end = used_end or sub_end
+                if stmt.catch_block is not None:
+                    catch_env = dict(local_env)
+                    if stmt.catch_var:
+                        new_cv = local_pfx + stmt.catch_var
+                        catch_env[stmt.catch_var] = new_cv
+                        stmt.catch_var = new_cv
+                    csub, csub_end = self._rewrite_stmt_list(
+                        stmt.catch_block.statements,
+                        call_param=call_param,
+                        env=catch_env,
+                        field_map=field_map,
+                        local_pfx=local_pfx,
+                        class_name=class_name,
+                        method_name=method_name,
+                        qualified_name=qualified_name,
+                        end_label=end_label,
+                        proceed_block=proceed_block,
+                    )
+                    stmt.catch_block.statements = csub
+                    used_end = used_end or csub_end
+                if stmt.finally_block is not None:
+                    fsub, fsub_end = self._rewrite_stmt_list(
+                        stmt.finally_block.statements,
+                        call_param=call_param,
+                        env=local_env,
+                        field_map=field_map,
+                        local_pfx=local_pfx,
+                        class_name=class_name,
+                        method_name=method_name,
+                        qualified_name=qualified_name,
+                        end_label=end_label,
+                        proceed_block=proceed_block,
+                    )
+                    stmt.finally_block.statements = fsub
+                    used_end = used_end or fsub_end
+                result.append(stmt)
+                continue
+            if isinstance(stmt, SwitchStmt):
+                stmt.value = self._rewrite_expr(
+                    stmt.value, call_param, local_env, field_map, class_name, method_name, qualified_name
+                )
+                for case in stmt.cases:
+                    if case.value is not None:
+                        case.value = self._rewrite_expr(
+                            case.value, call_param, local_env, field_map, class_name, method_name, qualified_name
+                        )
+                    csub, csub_end = self._rewrite_stmt_list(
+                        case.body,
+                        call_param=call_param,
+                        env=local_env,
+                        field_map=field_map,
+                        local_pfx=local_pfx,
+                        class_name=class_name,
+                        method_name=method_name,
+                        qualified_name=qualified_name,
+                        end_label=end_label,
+                        proceed_block=proceed_block,
+                    )
+                    case.body = csub
+                    used_end = used_end or csub_end
+                result.append(stmt)
+                continue
+            if isinstance(stmt, ExprStmt):
+                stmt.expr = self._rewrite_expr(
+                    stmt.expr, call_param, local_env, field_map, class_name, method_name, qualified_name
+                )
+                result.append(stmt)
+                continue
+            if isinstance(stmt, ThrowStmt):
+                stmt.expr = self._rewrite_expr(
+                    stmt.expr, call_param, local_env, field_map, class_name, method_name, qualified_name
+                )
+                result.append(stmt)
+                continue
+            result.append(stmt)
+        return result, used_end
+
+    def _rewrite_expr(
+        self,
+        node,
+        call_param: str,
+        env: dict[str, str],
+        field_map: dict[str, str],
+        class_name: str,
+        method_name: str,
+        qualified_name: str,
+    ):
+        if node is None or isinstance(node, (str, int, float, bool, TypeExpr)):
+            return node
+        if isinstance(node, list):
+            return [
+                self._rewrite_expr(item, call_param, env, field_map, class_name, method_name, qualified_name)
+                for item in node
+            ]
+        if isinstance(node, FieldAccessExpr):
+            if call_param and isinstance(node.obj, Identifier) and node.obj.name == call_param:
+                if node.field == "className":
+                    return StringLiteral(value=f'"{class_name}"', line=node.line, col=node.col)
+                if node.field == "methodName":
+                    return StringLiteral(value=f'"{method_name}"', line=node.line, col=node.col)
+                if node.field == "qualifiedName":
+                    return StringLiteral(value=f'"{qualified_name}"', line=node.line, col=node.col)
+            if isinstance(node.obj, SelfExpr) and node.field in field_map:
+                return Identifier(name=field_map[node.field], line=node.line, col=node.col)
+            node.obj = self._rewrite_expr(node.obj, call_param, env, field_map, class_name, method_name, qualified_name)
+            return node
+        if isinstance(node, Identifier):
+            if node.name in env:
+                node.name = env[node.name]
+            return node
+        if isinstance(node, FStringLiteral):
+            for part in node.parts:
+                if isinstance(part, FStringExpr):
+                    part.expression = self._rewrite_expr(
+                        part.expression, call_param, env, field_map, class_name, method_name, qualified_name
+                    )
+            return node
+        if isinstance(node, LambdaExpr):
+            inner_env = {k: v for k, v in env.items() if all(p.name != k for p in node.params)}
+            if isinstance(node.body, LambdaExprBody):
+                node.body.expression = self._rewrite_expr(
+                    node.body.expression, call_param, inner_env, field_map, class_name, method_name, qualified_name
+                )
+            elif isinstance(node.body, LambdaBlock):
+                sub, _ = self._rewrite_stmt_list(
+                    node.body.body.statements,
+                    call_param=call_param,
+                    env=inner_env,
+                    field_map=field_map,
+                    local_pfx="_aspl_",
+                    class_name=class_name,
+                    method_name=method_name,
+                    qualified_name=qualified_name,
+                    end_label="",
+                    proceed_block=None,
+                )
+                node.body.body.statements = sub
+            return node
+        if is_dataclass(node):
+            for f in fields(node):
+                if f.name in {"line", "col", "source_file", "name_line", "name_col"}:
+                    continue
+                val = getattr(node, f.name)
+                rewritten = self._rewrite_expr(val, call_param, env, field_map, class_name, method_name, qualified_name)
+                if rewritten is not val:
+                    setattr(node, f.name, rewritten)
+        return node
+
+    def _rewrite_returns_to_goto(self, stmts: list, *, is_void: bool, ret_var: str, label: str) -> tuple[list, bool]:
+        used = False
+        out: list = []
+        for stmt in stmts:
+            if isinstance(stmt, ReturnStmt):
+                used = True
+                if is_void or stmt.value is None:
+                    out.append(GotoStmt(name=label, line=stmt.line, col=stmt.col))
+                else:
+                    out.append(
+                        Block(
+                            statements=[
+                                ExprStmt(
+                                    expr=AssignExpr(
+                                        target=Identifier(name=ret_var, line=stmt.line, col=stmt.col),
+                                        op="=",
+                                        value=stmt.value,
+                                        line=stmt.line,
+                                        col=stmt.col,
+                                    ),
+                                    line=stmt.line,
+                                    col=stmt.col,
+                                ),
+                                GotoStmt(name=label, line=stmt.line, col=stmt.col),
+                            ],
+                            line=stmt.line,
+                            col=stmt.col,
+                        )
+                    )
+                continue
+            if isinstance(stmt, Block):
+                sub, u = self._rewrite_returns_to_goto(stmt.statements, is_void=is_void, ret_var=ret_var, label=label)
+                stmt.statements = sub
+                used = used or u
+            elif isinstance(stmt, IfStmt):
+                sub, u = self._rewrite_returns_to_goto(
+                    stmt.then_block.statements, is_void=is_void, ret_var=ret_var, label=label
+                )
+                stmt.then_block.statements = sub
+                used = used or u
+                eb = stmt.else_block
+                while eb is not None:
+                    if isinstance(eb, ElseBlock):
+                        sub2, u2 = self._rewrite_returns_to_goto(
+                            eb.body.statements, is_void=is_void, ret_var=ret_var, label=label
+                        )
+                        eb.body.statements = sub2
+                        used = used or u2
+                        break
+                    if isinstance(eb, ElseIf):
+                        sub2, u2 = self._rewrite_returns_to_goto(
+                            eb.if_stmt.then_block.statements, is_void=is_void, ret_var=ret_var, label=label
+                        )
+                        eb.if_stmt.then_block.statements = sub2
+                        used = used or u2
+                        eb = eb.if_stmt.else_block
+                    else:
+                        break
+            elif isinstance(stmt, (WhileStmt, DoWhileStmt, CForStmt, ForInStmt, ParallelForStmt)):
+                sub, u = self._rewrite_returns_to_goto(
+                    stmt.body.statements, is_void=is_void, ret_var=ret_var, label=label
+                )
+                stmt.body.statements = sub
+                used = used or u
+            elif isinstance(stmt, TryCatchStmt):
+                sub, u = self._rewrite_returns_to_goto(
+                    stmt.try_block.statements, is_void=is_void, ret_var=ret_var, label=label
+                )
+                stmt.try_block.statements = sub
+                used = used or u
+                if stmt.catch_block is not None:
+                    csub, cu = self._rewrite_returns_to_goto(
+                        stmt.catch_block.statements, is_void=is_void, ret_var=ret_var, label=label
+                    )
+                    stmt.catch_block.statements = csub
+                    used = used or cu
+                if stmt.finally_block is not None:
+                    fsub, fu = self._rewrite_returns_to_goto(
+                        stmt.finally_block.statements, is_void=is_void, ret_var=ret_var, label=label
+                    )
+                    stmt.finally_block.statements = fsub
+                    used = used or fu
+            elif isinstance(stmt, SwitchStmt):
+                for case in stmt.cases:
+                    csub, cu = self._rewrite_returns_to_goto(case.body, is_void=is_void, ret_var=ret_var, label=label)
+                    case.body = csub
+                    used = used or cu
+            out.append(stmt)
+        return out, used
+
+
+class StateAndLambdaLowerer:
+    """Lower @state reactive declarations and target-typed/SAM arrow lambdas in Stage 3."""
+
+    _STATE_CELL_METHODS = frozenset(
+        {"get", "set", "peek", "subscribe", "subscribeWithId", "unsubscribe", "observerCount", "notify"}
+    )
+    _COMPOUND_ASSIGN_OPS = MappingProxyType(
+        {
+            "+=": "+",
+            "-=": "-",
+            "*=": "*",
+            "/=": "/",
+            "%=": "%",
+            "&=": "&",
+            "|=": "|",
+            "^=": "^",
+            "<<=": "<<",
+            ">>=": ">>",
+        }
+    )
+    _FN_PTR_BASES = frozenset({"__fn_ptr", "__realtime_fn_ptr"})
+
+    def __init__(
+        self,
+        session: AnalysisSession,
+        index: DeclarationIndex,
+        declarations: DeclarationRegistry,
+    ) -> None:
+        self.session = session
+        self.index = index
+        self.declarations = declarations
+        self._sam_counter = 0
+        self._state_fields: dict[tuple[str, str], TypeExpr] = {}
+        self._state_globals: dict[str, tuple[TypeExpr, str]] = {}
+        self._synthetic_decls: list = []
+
+    def lower_program(self, program: Program) -> None:
+        self._collect_and_rewrite_state_globals(program)
+        self._collect_and_rewrite_state_fields(program)
+        has_state_decls = bool(self._state_fields or self._state_globals)
+        for decl in list(program.declarations):
+            if isinstance(decl, ClassDecl) and decl.is_aspect:
+                continue
+            with self.session.source(getattr(decl, "source_file", None)):
+                if isinstance(decl, FunctionDecl) and decl.body is not None:
+                    self._lower_callable_body(decl, None, has_state_decls)
+                elif isinstance(decl, ClassDecl):
+                    for member in decl.members:
+                        if isinstance(member, MethodDecl) and member.body is not None:
+                            self._lower_callable_body(member, decl, has_state_decls)
+                        elif isinstance(member, PropertyDecl):
+                            if member.getter_body is not None:
+                                self._lower_property_body(member, decl, is_setter=False)
+                            if member.setter_body is not None:
+                                self._lower_property_body(member, decl, is_setter=True)
+        for synth in self._synthetic_decls:
+            program.declarations.append(synth)
+            if isinstance(synth, ClassDecl):
+                self.declarations.register_synthetic_class(synth)
+            elif isinstance(synth, FunctionDecl):
+                self.declarations.register_synthetic_function(synth)
+
+    @staticmethod
+    def _infer_literal_type(expr) -> TypeExpr | None:
+        if isinstance(expr, IntLiteral):
+            return TypeExpr(base="int", line=expr.line, col=expr.col)
+        if isinstance(expr, FloatLiteral):
+            base = "float" if expr.raw.endswith(("f", "F")) else "double"
+            return TypeExpr(base=base, line=expr.line, col=expr.col)
+        if isinstance(expr, BoolLiteral):
+            return TypeExpr(base="bool", line=expr.line, col=expr.col)
+        if isinstance(expr, (StringLiteral, FStringLiteral)):
+            return TypeExpr(base="string", line=expr.line, col=expr.col)
+        if isinstance(expr, CharLiteral):
+            return TypeExpr(base="char", line=expr.line, col=expr.col)
+        return None
+
+    @staticmethod
+    def _state_cell_type(inner: TypeExpr, line: int = 0, col: int = 0, *, nullable: bool = False) -> TypeExpr:
+        return TypeExpr(
+            base="StateCell",
+            generic_args=[copy.deepcopy(inner)],
+            pointer_depth=1 if nullable else 0,
+            is_nullable=nullable,
+            line=line,
+            col=col,
+        )
+
+    @staticmethod
+    def _is_state_cell_target(expected: TypeExpr | None) -> bool:
+        return expected is not None and expected.base in {"StateCell", "IReactiveSource"}
+
+    def _collect_and_rewrite_state_globals(self, program: Program) -> None:
+        for decl in program.declarations:
+            if not isinstance(decl, VarDeclStmt) or not decl.is_state:
+                continue
+            with self.session.source(getattr(decl, "source_file", None)):
+                inner_type = decl.type if decl.type is not None else self._infer_literal_type(decl.initializer)
+                if inner_type is None:
+                    self.session.error(f"@state variable '{decl.name}' requires an explicit type", decl.line, decl.col)
+                    continue
+                if decl.initializer is None:
+                    self.session.error(f"@state variable '{decl.name}' requires an initializer", decl.line, decl.col)
+                    continue
+                getter_name = f"btrcStateCell_{decl.name}"
+                init_expr = decl.initializer
+                cell_type = self._state_cell_type(inner_type, decl.line, decl.col)
+                nullable_cell_type = self._state_cell_type(inner_type, decl.line, decl.col, nullable=True)
+                decl.type = nullable_cell_type
+                decl.initializer = NullLiteral(line=decl.line, col=decl.col)
+                decl.is_state = False
+                self._state_globals[decl.name] = (copy.deepcopy(inner_type), getter_name)
+                if decl.name in self.index.global_declarations:
+                    self.index.global_declarations[decl.name] = decl
+                # Synthesize: StateCell<T> _state_cell_x() { StateCell<T>? cur = x; if (cur == null) { cur = new StateCell<T>(init); x = cur; } return cur; }
+                ln, cl = decl.line, decl.col
+                cur_id = Identifier(name="_cur", line=ln, col=cl)
+                g_id = Identifier(name=decl.name, line=ln, col=cl)
+                getter_fn = FunctionDecl(
+                    return_type=copy.deepcopy(cell_type),
+                    name=getter_name,
+                    params=[],
+                    body=Block(
+                        statements=[
+                            VarDeclStmt(
+                                type=copy.deepcopy(nullable_cell_type),
+                                name="_cur",
+                                initializer=copy.deepcopy(g_id),
+                                line=ln,
+                                col=cl,
+                                name_line=ln,
+                                name_col=cl,
+                            ),
+                            IfStmt(
+                                condition=BinaryExpr(
+                                    left=copy.deepcopy(cur_id),
+                                    op="==",
+                                    right=NullLiteral(line=ln, col=cl),
+                                    line=ln,
+                                    col=cl,
+                                ),
+                                then_block=Block(
+                                    statements=[
+                                        VarDeclStmt(
+                                            type=copy.deepcopy(cell_type),
+                                            name="_fresh",
+                                            initializer=NewExpr(
+                                                type=copy.deepcopy(cell_type),
+                                                args=[init_expr],
+                                                arg_names=[""],
+                                                line=ln,
+                                                col=cl,
+                                            ),
+                                            line=ln,
+                                            col=cl,
+                                            name_line=ln,
+                                            name_col=cl,
+                                        ),
+                                        ExprStmt(
+                                            expr=AssignExpr(
+                                                target=copy.deepcopy(g_id),
+                                                op="=",
+                                                value=Identifier(name="_fresh", line=ln, col=cl),
+                                                line=ln,
+                                                col=cl,
+                                            ),
+                                            line=ln,
+                                            col=cl,
+                                        ),
+                                        ReturnStmt(value=Identifier(name="_fresh", line=ln, col=cl), line=ln, col=cl),
+                                    ],
+                                    line=ln,
+                                    col=cl,
+                                ),
+                                else_block=None,
+                                line=ln,
+                                col=cl,
+                            ),
+                            ReturnStmt(value=copy.deepcopy(cur_id), line=ln, col=cl),
+                        ],
+                        line=ln,
+                        col=cl,
+                    ),
+                    line=ln,
+                    col=cl,
+                    name_line=ln,
+                    name_col=cl,
+                )
+                getter_fn.source_file = getattr(decl, "source_file", None)
+                self._synthetic_decls.append(getter_fn)
+
+    def _collect_and_rewrite_state_fields(self, program: Program) -> None:
+        for decl in program.declarations:
+            if not isinstance(decl, ClassDecl) or decl.is_aspect:
+                continue
+            with self.session.source(getattr(decl, "source_file", None)):
+                for member in decl.members:
+                    if not isinstance(member, FieldDecl) or not member.is_state:
+                        continue
+                    inner_type = copy.deepcopy(member.type)
+                    cell_type = self._state_cell_type(inner_type, member.line, member.col)
+                    self._state_fields[(decl.name, member.name)] = inner_type
+                    member.type = cell_type
+                    if member.initializer is not None:
+                        member.initializer = NewExpr(
+                            type=copy.deepcopy(cell_type),
+                            args=[member.initializer],
+                            arg_names=[""],
+                            line=member.line,
+                            col=member.col,
+                        )
+                    member.is_state = False
+
+    @staticmethod
+    def _scan_body_needs(body: Block, *, already_has_state: bool) -> tuple[bool, bool]:
+        has_state = already_has_state
+        has_lambda = False
+        stack: list = list(body.statements)
+        while stack:
+            node = stack.pop()
+            if node is None:
+                continue
+            if isinstance(node, LambdaExpr):
+                has_lambda = True
+                if has_state:
+                    return True, True
+            elif isinstance(node, VarDeclStmt) and node.is_state:
+                has_state = True
+                if has_lambda:
+                    return True, True
+            if isinstance(node, Block):
+                stack.extend(node.statements)
+            elif isinstance(node, VarDeclStmt):
+                if node.initializer is not None:
+                    stack.append(node.initializer)
+            elif isinstance(node, ExprStmt):
+                stack.append(node.expr)
+            elif isinstance(node, ReturnStmt):
+                if node.value is not None:
+                    stack.append(node.value)
+            elif isinstance(node, IfStmt):
+                stack.append(node.condition)
+                stack.append(node.then_block)
+                if node.else_block is not None:
+                    stack.append(node.else_block)
+            elif isinstance(node, ElseBlock):
+                stack.append(node.body)
+            elif isinstance(node, ElseIf):
+                stack.append(node.if_stmt)
+            elif isinstance(node, (WhileStmt, DoWhileStmt)):
+                stack.append(node.condition)
+                stack.append(node.body)
+            elif isinstance(node, CForStmt):
+                if isinstance(node.init, ForInitVar):
+                    stack.extend(node.init.declarations)
+                elif isinstance(node.init, ForInitExpr):
+                    stack.append(node.init.expression)
+                if node.condition is not None:
+                    stack.append(node.condition)
+                if node.update is not None:
+                    stack.append(node.update)
+                stack.append(node.body)
+            elif isinstance(node, (ForInStmt, ParallelForStmt)):
+                stack.append(node.iterable)
+                stack.append(node.body)
+            elif isinstance(node, TryCatchStmt):
+                stack.append(node.try_block)
+                if node.catch_block is not None:
+                    stack.append(node.catch_block)
+                if node.finally_block is not None:
+                    stack.append(node.finally_block)
+            elif isinstance(node, SwitchStmt):
+                stack.append(node.value)
+                for case in node.cases:
+                    if case.value is not None:
+                        stack.append(case.value)
+                    stack.extend(case.body)
+            elif isinstance(node, ThrowStmt):
+                stack.append(node.expr)
+            elif isinstance(node, CallExpr):
+                stack.append(node.callee)
+                stack.extend(node.args)
+            elif isinstance(node, NewExpr):
+                stack.extend(node.args)
+            elif isinstance(node, AssignExpr):
+                stack.append(node.target)
+                stack.append(node.value)
+            elif isinstance(node, BinaryExpr):
+                stack.append(node.left)
+                stack.append(node.right)
+            elif isinstance(node, UnaryExpr):
+                stack.append(node.operand)
+            elif isinstance(node, TernaryExpr):
+                stack.append(node.condition)
+                stack.append(node.true_expr)
+                stack.append(node.false_expr)
+            elif isinstance(node, FieldAccessExpr):
+                stack.append(node.obj)
+            elif isinstance(node, IndexExpr):
+                stack.append(node.obj)
+                stack.append(node.index)
+            elif isinstance(node, CastExpr):
+                stack.append(node.expr)
+            elif isinstance(node, ListLiteral):
+                stack.extend(node.elements)
+            elif isinstance(node, MapLiteral):
+                for ent in node.entries:
+                    stack.append(ent.key)
+                    stack.append(ent.value)
+            elif isinstance(node, TupleLiteral):
+                stack.extend(node.elements)
+            elif isinstance(node, FStringLiteral):
+                for part in node.parts:
+                    if isinstance(part, FStringExpr):
+                        stack.append(part.expression)
+            elif isinstance(node, BraceInitializer):
+                stack.extend(node.elements)
+            elif isinstance(node, LambdaExprBody):
+                stack.append(node.expression)
+            elif isinstance(node, LambdaBlock):
+                stack.append(node.body)
+        return has_state, has_lambda
+
+    def _lower_callable_body(
+        self, callable_: FunctionDecl | MethodDecl, owner: ClassDecl | None, has_state_decls: bool
+    ) -> None:
+        assert callable_.body is not None
+        need_state, need_lambda = self._scan_body_needs(callable_.body, already_has_state=has_state_decls)
+        if not need_state and not need_lambda:
+            return
+        scope_types: dict[str, TypeExpr] = {}
+        for param in callable_.params:
+            if param.name and param.type is not None:
+                scope_types[param.name] = param.type
+        owner_type = self._class_type_expr(owner) if owner is not None else None
+        is_instance = owner is not None and isinstance(callable_, MethodDecl) and callable_.access != "class"
+        if is_instance and owner_type is not None:
+            scope_types["self"] = owner_type
+        ret_type = callable_.return_type
+        if need_state:
+            state_vars: dict[str, TypeExpr] = {}
+            callable_.body.statements = self._rewrite_state_stmts(
+                callable_.body.statements,
+                state_vars=state_vars,
+                scope_types=dict(scope_types),
+                owner=owner,
+                expected_return=ret_type,
+            )
+        if need_lambda:
+            enclosing_gparams = list(owner.generic_params) if owner is not None else []
+            if isinstance(callable_, MethodDecl) and callable_.generic_params:
+                for gp in callable_.generic_params:
+                    if gp not in enclosing_gparams:
+                        enclosing_gparams.append(gp)
+            callable_.body.statements = self._lower_lambda_stmts(
+                callable_.body.statements,
+                scope_types=dict(scope_types),
+                local_names=set(scope_types.keys()),
+                owner=owner,
+                is_instance=is_instance,
+                expected_return=ret_type,
+                enclosing_gparams=enclosing_gparams,
+                source_file=getattr(owner if owner is not None else callable_, "source_file", None),
+            )
+
+    def _lower_property_body(self, prop: PropertyDecl, owner: ClassDecl, *, is_setter: bool) -> None:
+        body = prop.setter_body if is_setter else prop.getter_body
+        if body is None:
+            return
+        need_state, need_lambda = self._scan_body_needs(
+            body, already_has_state=bool(self._state_fields or self._state_globals)
+        )
+        if not need_state and not need_lambda:
+            return
+        scope_types: dict[str, TypeExpr] = {}
+        is_instance = prop.access != "class"
+        if is_instance:
+            scope_types["self"] = self._class_type_expr(owner)
+        if is_setter:
+            scope_types["value"] = prop.type
+        ret_type = TypeExpr(base="void") if is_setter else prop.type
+        if need_state:
+            body.statements = self._rewrite_state_stmts(
+                body.statements,
+                state_vars={},
+                scope_types=dict(scope_types),
+                owner=owner,
+                expected_return=ret_type,
+            )
+        if need_lambda:
+            body.statements = self._lower_lambda_stmts(
+                body.statements,
+                scope_types=dict(scope_types),
+                local_names=set(scope_types.keys()),
+                owner=owner,
+                is_instance=is_instance,
+                expected_return=ret_type,
+                enclosing_gparams=list(owner.generic_params),
+                source_file=getattr(owner, "source_file", None),
+            )
+
+    @staticmethod
+    def _class_type_expr(cls: ClassDecl) -> TypeExpr:
+        return TypeExpr(
+            base=cls.name,
+            generic_args=[TypeExpr(base=gp) for gp in cls.generic_params],
+            line=cls.line,
+            col=cls.col,
+        )
+
+    # ---- Type resolution helpers (shared by @state pass-through and SAM inference) ----
+
+    def _lookup_class_field_type(
+        self, class_name: str, field_name: str, generic_args: list[TypeExpr]
+    ) -> TypeExpr | None:
+        visited: set[str] = set()
+        cur: str | None = class_name
+        cur_args = generic_args
+        while cur and cur not in visited:
+            visited.add(cur)
+            info = self.index.class_table.get(cur)
+            if info is None:
+                break
+            subs = {gp: cur_args[i] for i, gp in enumerate(info.generic_params) if i < len(cur_args)}
+            fdecl = info.fields.get(field_name) or info.static_fields.get(field_name)
+            if fdecl is not None:
+                return self._subst_type(fdecl.type, subs)
+            pdecl = info.properties.get(field_name) or info.static_properties.get(field_name)
+            if pdecl is not None:
+                return self._subst_type(pdecl.type, subs)
+            if info.parent:
+                cur_args = [self._subst_type(a, subs) for a in info.parent_generic_args]
+            cur = info.parent
+        return None
+
+    def _lookup_method_sig_or_decl(
+        self, type_name: str, method_name: str, generic_args: list[TypeExpr]
+    ) -> tuple[list[Param], TypeExpr] | None:
+        if type_name in self.index.class_table:
+            visited: set[str] = set()
+            cur: str | None = type_name
+            cur_args = generic_args
+            while cur and cur not in visited:
+                visited.add(cur)
+                info = self.index.class_table.get(cur)
+                if info is None:
+                    break
+                subs = {gp: cur_args[i] for i, gp in enumerate(info.generic_params) if i < len(cur_args)}
+                m = info.methods.get(method_name)
+                if m is not None:
+                    if not subs:
+                        return m.params, m.return_type
+                    params = [
+                        Param(
+                            type=self._subst_type(p.type, subs) if p.type is not None else None,
+                            name=p.name,
+                            default=p.default,
+                            keep=p.keep,
+                            line=p.line,
+                            col=p.col,
+                        )
+                        for p in m.params
+                    ]
+                    return params, self._subst_type(m.return_type, subs)
+                if info.parent:
+                    cur_args = [self._subst_type(a, subs) for a in info.parent_generic_args]
+                cur = info.parent
+        if type_name in self.index.interface_table:
+            visited_i: set[str] = set()
+            cur_i: str | None = type_name
+            while cur_i and cur_i not in visited_i:
+                visited_i.add(cur_i)
+                iinfo = self.index.interface_table.get(cur_i)
+                if iinfo is None:
+                    break
+                sig = iinfo.methods.get(method_name)
+                if sig is not None:
+                    return list(sig.params), sig.return_type
+                cur_i = iinfo.parent
+        return None
+
+    def _subst_type(self, t: TypeExpr, subs: dict[str, TypeExpr]) -> TypeExpr:
+        if not subs:
+            return t
+        if t.base in subs and not t.generic_args:
+            rep = copy.deepcopy(subs[t.base])
+            rep.pointer_depth += t.pointer_depth
+            rep.is_nullable = rep.is_nullable or t.is_nullable
+            rep.is_array = rep.is_array or t.is_array
+            return rep
+        return TypeExpr(
+            base=t.base,
+            generic_args=[self._subst_type(a, subs) for a in t.generic_args],
+            pointer_depth=t.pointer_depth,
+            is_array=t.is_array,
+            array_size=t.array_size,
+            is_const=t.is_const,
+            is_nullable=t.is_nullable,
+            is_static=t.is_static,
+            is_extern=t.is_extern,
+            is_volatile=t.is_volatile,
+            line=t.line,
+            col=t.col,
+        )
+
+    def _resolve_typedef(self, t: TypeExpr | None) -> TypeExpr | None:
+        seen: set[str] = set()
+        cur = t
+        while cur is not None and cur.base in self.index.typedef_table and cur.base not in seen:
+            seen.add(cur.base)
+            target = self.index.typedef_table[cur.base]
+            cur = TypeExpr(
+                base=target.base,
+                generic_args=list(target.generic_args),
+                pointer_depth=target.pointer_depth + cur.pointer_depth,
+                is_array=target.is_array or cur.is_array,
+                is_nullable=target.is_nullable or cur.is_nullable,
+                line=cur.line,
+                col=cur.col,
+            )
+        return cur
+
+    def _infer_expr_type(self, expr, scope_types: dict[str, TypeExpr], owner: ClassDecl | None) -> TypeExpr | None:
+        if expr is None:
+            return None
+        lit = self._infer_literal_type(expr)
+        if lit is not None:
+            return lit
+        if isinstance(expr, SelfExpr) and owner is not None:
+            return self._class_type_expr(owner)
+        if isinstance(expr, Identifier):
+            if expr.name in scope_types:
+                return scope_types[expr.name]
+            g = self.index.global_declarations.get(expr.name)
+            if g is not None and getattr(g, "type", None) is not None:
+                return g.type
+            return None
+        if isinstance(expr, NewExpr):
+            return expr.type
+        if isinstance(expr, CastExpr):
+            return expr.target_type
+        if isinstance(expr, FieldAccessExpr):
+            if isinstance(expr.obj, Identifier) and expr.obj.name in self.index.class_table:
+                return self._lookup_class_field_type(expr.obj.name, expr.field, [])
+            if isinstance(expr.obj, GenericTypeRef) and expr.obj.type.base in self.index.class_table:
+                return self._lookup_class_field_type(expr.obj.type.base, expr.field, expr.obj.type.generic_args)
+            recv = self._resolve_typedef(self._infer_expr_type(expr.obj, scope_types, owner))
+            if recv is not None and recv.base in self.index.class_table:
+                return self._lookup_class_field_type(recv.base, expr.field, recv.generic_args)
+            if recv is not None and recv.base in self.index.struct_table:
+                sdecl = self.index.struct_table[recv.base]
+                for f in sdecl.fields:
+                    if getattr(f, "name", "") == expr.field:
+                        return f.type
+            return None
+        if isinstance(expr, CallExpr):
+            resolved = self._resolve_call_signature(expr.callee, scope_types, owner)
+            if resolved is not None:
+                return resolved[1]
+            return None
+        if isinstance(expr, IndexExpr):
+            base_t = self._resolve_typedef(self._infer_expr_type(expr.obj, scope_types, owner))
+            if base_t is not None:
+                if base_t.generic_args and base_t.base in {"Vector", "List", "Array", "Span"}:
+                    return base_t.generic_args[0]
+                if base_t.is_array:
+                    return TypeExpr(
+                        base=base_t.base, generic_args=list(base_t.generic_args), pointer_depth=base_t.pointer_depth
+                    )
+            return None
+        if isinstance(expr, TernaryExpr):
+            return self._infer_expr_type(expr.true_expr, scope_types, owner) or self._infer_expr_type(
+                expr.false_expr, scope_types, owner
+            )
+        if isinstance(expr, ListLiteral) and expr.elements:
+            elem_t = self._infer_expr_type(expr.elements[0], scope_types, owner)
+            if elem_t is not None:
+                return TypeExpr(base="Vector", generic_args=[copy.deepcopy(elem_t)], line=expr.line, col=expr.col)
+        return None
+
+    def _resolve_call_signature(
+        self, callee, scope_types: dict[str, TypeExpr], owner: ClassDecl | None
+    ) -> tuple[list[Param], TypeExpr] | None:
+        if isinstance(callee, Identifier):
+            if callee.name in scope_types:
+                t = self._resolve_typedef(scope_types[callee.name])
+                if t is not None and t.base in self._FN_PTR_BASES and t.generic_args:
+                    params = [Param(type=copy.deepcopy(pt), name=f"_p{i}") for i, pt in enumerate(t.generic_args[1:])]
+                    return params, copy.deepcopy(t.generic_args[0])
+            fn = self.index.function_table.get(callee.name)
+            if fn is not None:
+                return list(fn.params), fn.return_type
+            info = self.index.class_table.get(callee.name)
+            if info is not None:
+                ctor = info.constructor
+                params = list(ctor.params) if ctor is not None else []
+                return params, TypeExpr(base=callee.name, line=callee.line, col=callee.col)
+            return None
+        if isinstance(callee, FieldAccessExpr):
+            if isinstance(callee.obj, Identifier) and callee.obj.name in self.index.class_table:
+                return self._lookup_method_sig_or_decl(callee.obj.name, callee.field, [])
+            if isinstance(callee.obj, GenericTypeRef) and callee.obj.type.base in self.index.class_table:
+                return self._lookup_method_sig_or_decl(callee.obj.type.base, callee.field, callee.obj.type.generic_args)
+            recv = self._resolve_typedef(self._infer_expr_type(callee.obj, scope_types, owner))
+            if recv is not None:
+                return self._lookup_method_sig_or_decl(recv.base, callee.field, recv.generic_args)
+        return None
+
+    @staticmethod
+    def _param_for_arg(params: list[Param], arg_index: int, arg_names: list[str]) -> Param | None:
+        aname = arg_names[arg_index] if arg_index < len(arg_names) else ""
+        if aname:
+            for p in params:
+                if p.name == aname:
+                    return p
+            return None
+        named_used = {arg_names[i] for i in range(min(arg_index, len(arg_names))) if arg_names[i]}
+        pos_count = sum(1 for i in range(arg_index) if i >= len(arg_names) or not arg_names[i])
+        seen = 0
+        for p in params:
+            if p.name in named_used:
+                continue
+            if seen == pos_count:
+                return p
+            seen += 1
+        return None
+
+    def _sam_method_of(self, expected: TypeExpr | None) -> tuple[str, MethodSig] | None:
+        resolved = self._resolve_typedef(expected)
+        if resolved is None or resolved.is_array:
+            return None
+        if resolved.pointer_depth > (1 if resolved.is_nullable else 0):
+            return None
+        info = self.index.interface_table.get(resolved.base)
+        if info is None or info.generic_params:
+            return None
+        methods: dict[str, MethodSig] = {}
+        visited: set[str] = set()
+        cur: str | None = resolved.base
+        while cur and cur not in visited:
+            visited.add(cur)
+            cur_info = self.index.interface_table.get(cur)
+            if cur_info is None:
+                break
+            for mname, sig in cur_info.methods.items():
+                methods.setdefault(mname, sig)
+            cur = cur_info.parent
+        if len(methods) != 1:
+            return None
+        return resolved.base, next(iter(methods.values()))
+
+    # ---- Pass 1: @state AST rewriting ----
+
+    def _is_state_field_access(self, expr, scope_types: dict[str, TypeExpr], owner: ClassDecl | None) -> bool:
+        if not isinstance(expr, FieldAccessExpr):
+            return False
+        recv = self._resolve_typedef(self._infer_expr_type(expr.obj, scope_types, owner))
+        if recv is None:
+            return False
+        visited: set[str] = set()
+        cur: str | None = recv.base
+        while cur and cur not in visited:
+            visited.add(cur)
+            if (cur, expr.field) in self._state_fields:
+                return True
+            info = self.index.class_table.get(cur)
+            cur = info.parent if info is not None else None
+        return False
+
+    def _state_cell_expr_for_target(
+        self, target, state_vars: dict[str, TypeExpr], scope_types: dict[str, TypeExpr], owner: ClassDecl | None
+    ):
+        """If `target` refers to a @state binding/global/field, return its backing StateCell expression; else None."""
+        if isinstance(target, Identifier):
+            if target.name in state_vars:
+                return Identifier(name=target.name, line=target.line, col=target.col)
+            if target.name not in scope_types and target.name in self._state_globals:
+                getter_name = self._state_globals[target.name][1]
+                return CallExpr(
+                    callee=Identifier(name=getter_name, line=target.line, col=target.col),
+                    args=[],
+                    arg_names=[],
+                    line=target.line,
+                    col=target.col,
+                )
+            return None
+        if isinstance(target, FieldAccessExpr) and self._is_state_field_access(target, scope_types, owner):
+            obj_rewritten = self._rewrite_state_expr(target.obj, state_vars, scope_types, owner, expected=None)
+            return FieldAccessExpr(
+                obj=obj_rewritten,
+                field=target.field,
+                arrow=target.arrow,
+                optional=target.optional,
+                line=target.line,
+                col=target.col,
+            )
+        return None
+
+    @staticmethod
+    def _make_cell_call(cell_expr, method: str, args: list, line: int, col: int) -> CallExpr:
+        return CallExpr(
+            callee=FieldAccessExpr(obj=cell_expr, field=method, arrow=False, line=line, col=col),
+            args=args,
+            arg_names=["" for _ in args],
+            line=line,
+            col=col,
+        )
+
+    def _rewrite_state_stmts(
+        self,
+        stmts: list,
+        *,
+        state_vars: dict[str, TypeExpr],
+        scope_types: dict[str, TypeExpr],
+        owner: ClassDecl | None,
+        expected_return: TypeExpr | None,
+    ) -> list:
+        local_state = dict(state_vars)
+        local_types = dict(scope_types)
+        for stmt in stmts:
+            if isinstance(stmt, VarDeclStmt):
+                if stmt.is_state:
+                    inner_type = stmt.type if stmt.type is not None else self._infer_literal_type(stmt.initializer)
+                    if inner_type is None:
+                        self.session.error(
+                            f"@state variable '{stmt.name}' requires an explicit type", stmt.line, stmt.col
+                        )
+                        stmt.is_state = False
+                        continue
+                    if stmt.initializer is None:
+                        self.session.error(
+                            f"@state variable '{stmt.name}' requires an initializer", stmt.line, stmt.col
+                        )
+                        stmt.is_state = False
+                        continue
+                    rewritten_init = self._rewrite_state_expr(
+                        stmt.initializer, local_state, local_types, owner, expected=inner_type
+                    )
+                    cell_type = self._state_cell_type(inner_type, stmt.line, stmt.col)
+                    stmt.type = cell_type
+                    stmt.initializer = NewExpr(
+                        type=copy.deepcopy(cell_type),
+                        args=[rewritten_init],
+                        arg_names=[""],
+                        line=stmt.line,
+                        col=stmt.col,
+                    )
+                    stmt.is_state = False
+                    local_state[stmt.name] = copy.deepcopy(inner_type)
+                    local_types[stmt.name] = copy.deepcopy(cell_type)
+                else:
+                    if stmt.initializer is not None:
+                        stmt.initializer = self._rewrite_state_expr(
+                            stmt.initializer, local_state, local_types, owner, expected=stmt.type
+                        )
+                    local_state.pop(stmt.name, None)
+                    inferred = (
+                        stmt.type
+                        if stmt.type is not None
+                        else self._infer_expr_type(stmt.initializer, local_types, owner)
+                    )
+                    if inferred is not None:
+                        local_types[stmt.name] = inferred
+            elif isinstance(stmt, ExprStmt):
+                stmt.expr = self._rewrite_state_expr(
+                    stmt.expr, local_state, local_types, owner, expected=None, statement_pos=True
+                )
+            elif isinstance(stmt, ReturnStmt):
+                if stmt.value is not None:
+                    stmt.value = self._rewrite_state_expr(
+                        stmt.value, local_state, local_types, owner, expected=expected_return
+                    )
+            elif isinstance(stmt, Block):
+                stmt.statements = self._rewrite_state_stmts(
+                    stmt.statements,
+                    state_vars=local_state,
+                    scope_types=local_types,
+                    owner=owner,
+                    expected_return=expected_return,
+                )
+            elif isinstance(stmt, IfStmt):
+                stmt.condition = self._rewrite_state_expr(
+                    stmt.condition, local_state, local_types, owner, expected=None
+                )
+                stmt.then_block.statements = self._rewrite_state_stmts(
+                    stmt.then_block.statements,
+                    state_vars=local_state,
+                    scope_types=local_types,
+                    owner=owner,
+                    expected_return=expected_return,
+                )
+                eb = stmt.else_block
+                while eb is not None:
+                    if isinstance(eb, ElseBlock):
+                        eb.body.statements = self._rewrite_state_stmts(
+                            eb.body.statements,
+                            state_vars=local_state,
+                            scope_types=local_types,
+                            owner=owner,
+                            expected_return=expected_return,
+                        )
+                        break
+                    if isinstance(eb, ElseIf):
+                        eb.if_stmt.condition = self._rewrite_state_expr(
+                            eb.if_stmt.condition, local_state, local_types, owner, expected=None
+                        )
+                        eb.if_stmt.then_block.statements = self._rewrite_state_stmts(
+                            eb.if_stmt.then_block.statements,
+                            state_vars=local_state,
+                            scope_types=local_types,
+                            owner=owner,
+                            expected_return=expected_return,
+                        )
+                        eb = eb.if_stmt.else_block
+                    else:
+                        break
+            elif isinstance(stmt, WhileStmt):
+                stmt.condition = self._rewrite_state_expr(
+                    stmt.condition, local_state, local_types, owner, expected=None
+                )
+                stmt.body.statements = self._rewrite_state_stmts(
+                    stmt.body.statements,
+                    state_vars=local_state,
+                    scope_types=local_types,
+                    owner=owner,
+                    expected_return=expected_return,
+                )
+            elif isinstance(stmt, DoWhileStmt):
+                stmt.body.statements = self._rewrite_state_stmts(
+                    stmt.body.statements,
+                    state_vars=local_state,
+                    scope_types=local_types,
+                    owner=owner,
+                    expected_return=expected_return,
+                )
+                stmt.condition = self._rewrite_state_expr(
+                    stmt.condition, local_state, local_types, owner, expected=None
+                )
+            elif isinstance(stmt, CForStmt):
+                loop_state = dict(local_state)
+                loop_types = dict(local_types)
+                if isinstance(stmt.init, ForInitVar):
+                    stmt.init.declarations = self._rewrite_state_stmts(
+                        stmt.init.declarations,
+                        state_vars=loop_state,
+                        scope_types=loop_types,
+                        owner=owner,
+                        expected_return=expected_return,
+                    )
+                    for vd in stmt.init.declarations:
+                        loop_state.pop(vd.name, None)
+                        if vd.type is not None:
+                            loop_types[vd.name] = vd.type
+                elif isinstance(stmt.init, ForInitExpr):
+                    stmt.init.expression = self._rewrite_state_expr(
+                        stmt.init.expression, loop_state, loop_types, owner, expected=None, statement_pos=True
+                    )
+                if stmt.condition is not None:
+                    stmt.condition = self._rewrite_state_expr(
+                        stmt.condition, loop_state, loop_types, owner, expected=None
+                    )
+                if stmt.update is not None:
+                    stmt.update = self._rewrite_state_expr(
+                        stmt.update, loop_state, loop_types, owner, expected=None, statement_pos=True
+                    )
+                stmt.body.statements = self._rewrite_state_stmts(
+                    stmt.body.statements,
+                    state_vars=loop_state,
+                    scope_types=loop_types,
+                    owner=owner,
+                    expected_return=expected_return,
+                )
+            elif isinstance(stmt, (ForInStmt, ParallelForStmt)):
+                stmt.iterable = self._rewrite_state_expr(stmt.iterable, local_state, local_types, owner, expected=None)
+                loop_state = dict(local_state)
+                loop_types = dict(local_types)
+                loop_state.pop(stmt.var_name, None)
+                loop_types.pop(stmt.var_name, None)
+                if getattr(stmt, "var_name2", None):
+                    loop_state.pop(stmt.var_name2, None)
+                    loop_types.pop(stmt.var_name2, None)
+                stmt.body.statements = self._rewrite_state_stmts(
+                    stmt.body.statements,
+                    state_vars=loop_state,
+                    scope_types=loop_types,
+                    owner=owner,
+                    expected_return=expected_return,
+                )
+            elif isinstance(stmt, TryCatchStmt):
+                stmt.try_block.statements = self._rewrite_state_stmts(
+                    stmt.try_block.statements,
+                    state_vars=local_state,
+                    scope_types=local_types,
+                    owner=owner,
+                    expected_return=expected_return,
+                )
+                if stmt.catch_block is not None:
+                    c_state = dict(local_state)
+                    c_types = dict(local_types)
+                    if stmt.catch_var:
+                        c_state.pop(stmt.catch_var, None)
+                        c_types[stmt.catch_var] = stmt.catch_type or TypeExpr(base="string")
+                    stmt.catch_block.statements = self._rewrite_state_stmts(
+                        stmt.catch_block.statements,
+                        state_vars=c_state,
+                        scope_types=c_types,
+                        owner=owner,
+                        expected_return=expected_return,
+                    )
+                if stmt.finally_block is not None:
+                    stmt.finally_block.statements = self._rewrite_state_stmts(
+                        stmt.finally_block.statements,
+                        state_vars=local_state,
+                        scope_types=local_types,
+                        owner=owner,
+                        expected_return=expected_return,
+                    )
+            elif isinstance(stmt, SwitchStmt):
+                stmt.value = self._rewrite_state_expr(stmt.value, local_state, local_types, owner, expected=None)
+                for case in stmt.cases:
+                    if case.value is not None:
+                        case.value = self._rewrite_state_expr(
+                            case.value, local_state, local_types, owner, expected=None
+                        )
+                    case.body = self._rewrite_state_stmts(
+                        case.body,
+                        state_vars=local_state,
+                        scope_types=local_types,
+                        owner=owner,
+                        expected_return=expected_return,
+                    )
+            elif isinstance(stmt, ThrowStmt):
+                stmt.expr = self._rewrite_state_expr(stmt.expr, local_state, local_types, owner, expected=None)
+        return stmts
+
+    def _rewrite_state_expr(
+        self,
+        expr,
+        state_vars: dict[str, TypeExpr],
+        scope_types: dict[str, TypeExpr],
+        owner: ClassDecl | None,
+        *,
+        expected: TypeExpr | None,
+        statement_pos: bool = False,
+    ):
+        if expr is None or isinstance(expr, (str, int, float, bool, TypeExpr)):
+            return expr
+        if isinstance(expr, AssignExpr):
+            cell_expr = self._state_cell_expr_for_target(expr.target, state_vars, scope_types, owner)
+            if cell_expr is not None:
+                rhs = self._rewrite_state_expr(expr.value, state_vars, scope_types, owner, expected=None)
+                if expr.op == "=":
+                    return self._make_cell_call(cell_expr, "set", [rhs], expr.line, expr.col)
+                bin_op = self._COMPOUND_ASSIGN_OPS.get(expr.op)
+                if bin_op is not None:
+                    cur_get = self._make_cell_call(copy.deepcopy(cell_expr), "get", [], expr.line, expr.col)
+                    computed = BinaryExpr(left=cur_get, op=bin_op, right=rhs, line=expr.line, col=expr.col)
+                    return self._make_cell_call(cell_expr, "set", [computed], expr.line, expr.col)
+            target_type = self._infer_expr_type(expr.target, scope_types, owner)
+            expr.target = self._rewrite_state_expr(expr.target, state_vars, scope_types, owner, expected=None)
+            expr.value = self._rewrite_state_expr(expr.value, state_vars, scope_types, owner, expected=target_type)
+            return expr
+        if isinstance(expr, UnaryExpr) and expr.op in ("++", "--"):
+            cell_expr = self._state_cell_expr_for_target(expr.operand, state_vars, scope_types, owner)
+            if cell_expr is not None:
+                arith_op = "+" if expr.op == "++" else "-"
+                inv_op = "-" if expr.op == "++" else "+"
+                one = IntLiteral(value=1, raw="1", line=expr.line, col=expr.col)
+                cur_get = self._make_cell_call(copy.deepcopy(cell_expr), "get", [], expr.line, expr.col)
+                set_call = self._make_cell_call(
+                    cell_expr,
+                    "set",
+                    [BinaryExpr(left=cur_get, op=arith_op, right=one, line=expr.line, col=expr.col)],
+                    expr.line,
+                    expr.col,
+                )
+                if expr.prefix or statement_pos:
+                    return set_call
+                return BinaryExpr(
+                    left=set_call,
+                    op=inv_op,
+                    right=IntLiteral(value=1, raw="1", line=expr.line, col=expr.col),
+                    line=expr.line,
+                    col=expr.col,
+                )
+        if isinstance(expr, FieldAccessExpr):
+            # Direct StateCell method call on a @state variable/global/field keeps the cell handle!
+            if expr.field in self._STATE_CELL_METHODS:
+                cell_expr = self._state_cell_expr_for_target(expr.obj, state_vars, scope_types, owner)
+                if cell_expr is not None:
+                    expr.obj = cell_expr
+                    return expr
+            # Reading a @state field on an object (e.g. self.volume)
+            if self._is_state_field_access(expr, scope_types, owner):
+                expr.obj = self._rewrite_state_expr(expr.obj, state_vars, scope_types, owner, expected=None)
+                if self._is_state_cell_target(expected):
+                    return expr
+                return self._make_cell_call(expr, "get", [], expr.line, expr.col)
+            expr.obj = self._rewrite_state_expr(expr.obj, state_vars, scope_types, owner, expected=None)
+            return expr
+        if isinstance(expr, Identifier):
+            cell_expr = self._state_cell_expr_for_target(expr, state_vars, scope_types, owner)
+            if cell_expr is not None:
+                if self._is_state_cell_target(expected):
+                    return cell_expr
+                return self._make_cell_call(cell_expr, "get", [], expr.line, expr.col)
+            return expr
+        if isinstance(expr, CallExpr):
+            sig = self._resolve_call_signature(expr.callee, scope_types, owner)
+            params = sig[0] if sig is not None else []
+            expr.callee = self._rewrite_state_expr(expr.callee, state_vars, scope_types, owner, expected=None)
+            for idx, arg in enumerate(expr.args):
+                param = self._param_for_arg(params, idx, expr.arg_names) if params else None
+                expr.args[idx] = self._rewrite_state_expr(
+                    arg, state_vars, scope_types, owner, expected=param.type if param is not None else None
+                )
+            return expr
+        if isinstance(expr, NewExpr):
+            info = self.index.class_table.get(expr.type.base)
+            ctor_params = list(info.constructor.params) if info is not None and info.constructor is not None else []
+            if info is not None and info.generic_params and expr.type.generic_args:
+                subs = {
+                    gp: expr.type.generic_args[i]
+                    for i, gp in enumerate(info.generic_params)
+                    if i < len(expr.type.generic_args)
+                }
+                ctor_params = [
+                    Param(type=self._subst_type(p.type, subs) if p.type is not None else None, name=p.name)
+                    for p in ctor_params
+                ]
+            for idx, arg in enumerate(expr.args):
+                param = self._param_for_arg(ctor_params, idx, expr.arg_names) if ctor_params else None
+                expr.args[idx] = self._rewrite_state_expr(
+                    arg, state_vars, scope_types, owner, expected=param.type if param is not None else None
+                )
+            return expr
+        if isinstance(expr, LambdaExpr):
+            lam_state = {k: v for k, v in state_vars.items() if all(p.name != k for p in expr.params)}
+            lam_types = {k: v for k, v in scope_types.items() if all(p.name != k for p in expr.params)}
+            for p in expr.params:
+                if p.name and p.type is not None and p.type.base != "__infer":
+                    lam_types[p.name] = p.type
+            if isinstance(expr.body, LambdaExprBody):
+                expr.body.expression = self._rewrite_state_expr(
+                    expr.body.expression, lam_state, lam_types, owner, expected=expr.return_type
+                )
+            elif isinstance(expr.body, LambdaBlock):
+                expr.body.body.statements = self._rewrite_state_stmts(
+                    expr.body.body.statements,
+                    state_vars=lam_state,
+                    scope_types=lam_types,
+                    owner=owner,
+                    expected_return=expr.return_type,
+                )
+            return expr
+        if isinstance(expr, FStringLiteral):
+            for part in expr.parts:
+                if isinstance(part, FStringExpr):
+                    part.expression = self._rewrite_state_expr(
+                        part.expression, state_vars, scope_types, owner, expected=None
+                    )
+            return expr
+        if isinstance(expr, ListLiteral):
+            elem_expected = None
+            if expected is not None and expected.base in {"Vector", "List", "Array"} and expected.generic_args:
+                elem_expected = expected.generic_args[0]
+            expr.elements = [
+                self._rewrite_state_expr(el, state_vars, scope_types, owner, expected=elem_expected)
+                for el in expr.elements
+            ]
+            return expr
+        if is_dataclass(expr):
+            for f in fields(expr):
+                if f.name in {"line", "col", "source_file", "name_line", "name_col", "type", "target_type"}:
+                    continue
+                val = getattr(expr, f.name)
+                if isinstance(val, list):
+                    setattr(
+                        expr,
+                        f.name,
+                        [self._rewrite_state_expr(item, state_vars, scope_types, owner, expected=None) for item in val],
+                    )
+                elif is_dataclass(val):
+                    setattr(
+                        expr,
+                        f.name,
+                        self._rewrite_state_expr(val, state_vars, scope_types, owner, expected=None),
+                    )
+        return expr
+
+    # ---- Pass 2: Untyped arrow lambdas + SAM interface conversion ----
+
+    def _lower_lambda_stmts(
+        self,
+        stmts: list,
+        *,
+        scope_types: dict[str, TypeExpr],
+        local_names: set[str],
+        owner: ClassDecl | None,
+        is_instance: bool,
+        expected_return: TypeExpr | None,
+        enclosing_gparams: list[str],
+        source_file,
+    ) -> list:
+        cur_types = dict(scope_types)
+        cur_locals = set(local_names)
+        for stmt in stmts:
+            if isinstance(stmt, VarDeclStmt):
+                if stmt.initializer is not None:
+                    stmt.initializer = self._lower_lambda_expr(
+                        stmt.initializer,
+                        expected=stmt.type,
+                        scope_types=cur_types,
+                        local_names=cur_locals,
+                        owner=owner,
+                        is_instance=is_instance,
+                        enclosing_gparams=enclosing_gparams,
+                        source_file=source_file,
+                    )
+                cur_locals.add(stmt.name)
+                inferred = (
+                    stmt.type if stmt.type is not None else self._infer_expr_type(stmt.initializer, cur_types, owner)
+                )
+                if inferred is not None:
+                    cur_types[stmt.name] = inferred
+            elif isinstance(stmt, ExprStmt):
+                stmt.expr = self._lower_lambda_expr(
+                    stmt.expr,
+                    expected=None,
+                    scope_types=cur_types,
+                    local_names=cur_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+            elif isinstance(stmt, ReturnStmt):
+                if stmt.value is not None:
+                    stmt.value = self._lower_lambda_expr(
+                        stmt.value,
+                        expected=expected_return,
+                        scope_types=cur_types,
+                        local_names=cur_locals,
+                        owner=owner,
+                        is_instance=is_instance,
+                        enclosing_gparams=enclosing_gparams,
+                        source_file=source_file,
+                    )
+            elif isinstance(stmt, Block):
+                stmt.statements = self._lower_lambda_stmts(
+                    stmt.statements,
+                    scope_types=cur_types,
+                    local_names=cur_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    expected_return=expected_return,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+            elif isinstance(stmt, IfStmt):
+                stmt.condition = self._lower_lambda_expr(
+                    stmt.condition,
+                    expected=None,
+                    scope_types=cur_types,
+                    local_names=cur_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+                stmt.then_block.statements = self._lower_lambda_stmts(
+                    stmt.then_block.statements,
+                    scope_types=cur_types,
+                    local_names=cur_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    expected_return=expected_return,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+                eb = stmt.else_block
+                while eb is not None:
+                    if isinstance(eb, ElseBlock):
+                        eb.body.statements = self._lower_lambda_stmts(
+                            eb.body.statements,
+                            scope_types=cur_types,
+                            local_names=cur_locals,
+                            owner=owner,
+                            is_instance=is_instance,
+                            expected_return=expected_return,
+                            enclosing_gparams=enclosing_gparams,
+                            source_file=source_file,
+                        )
+                        break
+                    if isinstance(eb, ElseIf):
+                        eb.if_stmt.condition = self._lower_lambda_expr(
+                            eb.if_stmt.condition,
+                            expected=None,
+                            scope_types=cur_types,
+                            local_names=cur_locals,
+                            owner=owner,
+                            is_instance=is_instance,
+                            enclosing_gparams=enclosing_gparams,
+                            source_file=source_file,
+                        )
+                        eb.if_stmt.then_block.statements = self._lower_lambda_stmts(
+                            eb.if_stmt.then_block.statements,
+                            scope_types=cur_types,
+                            local_names=cur_locals,
+                            owner=owner,
+                            is_instance=is_instance,
+                            expected_return=expected_return,
+                            enclosing_gparams=enclosing_gparams,
+                            source_file=source_file,
+                        )
+                        eb = eb.if_stmt.else_block
+                    else:
+                        break
+            elif isinstance(stmt, (WhileStmt, DoWhileStmt)):
+                stmt.condition = self._lower_lambda_expr(
+                    stmt.condition,
+                    expected=None,
+                    scope_types=cur_types,
+                    local_names=cur_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+                stmt.body.statements = self._lower_lambda_stmts(
+                    stmt.body.statements,
+                    scope_types=cur_types,
+                    local_names=cur_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    expected_return=expected_return,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+            elif isinstance(stmt, CForStmt):
+                l_types = dict(cur_types)
+                l_locals = set(cur_locals)
+                if isinstance(stmt.init, ForInitVar):
+                    stmt.init.declarations = self._lower_lambda_stmts(
+                        stmt.init.declarations,
+                        scope_types=l_types,
+                        local_names=l_locals,
+                        owner=owner,
+                        is_instance=is_instance,
+                        expected_return=expected_return,
+                        enclosing_gparams=enclosing_gparams,
+                        source_file=source_file,
+                    )
+                    for vd in stmt.init.declarations:
+                        l_locals.add(vd.name)
+                        if vd.type is not None:
+                            l_types[vd.name] = vd.type
+                elif isinstance(stmt.init, ForInitExpr):
+                    stmt.init.expression = self._lower_lambda_expr(
+                        stmt.init.expression,
+                        expected=None,
+                        scope_types=l_types,
+                        local_names=l_locals,
+                        owner=owner,
+                        is_instance=is_instance,
+                        enclosing_gparams=enclosing_gparams,
+                        source_file=source_file,
+                    )
+                if stmt.condition is not None:
+                    stmt.condition = self._lower_lambda_expr(
+                        stmt.condition,
+                        expected=None,
+                        scope_types=l_types,
+                        local_names=l_locals,
+                        owner=owner,
+                        is_instance=is_instance,
+                        enclosing_gparams=enclosing_gparams,
+                        source_file=source_file,
+                    )
+                if stmt.update is not None:
+                    stmt.update = self._lower_lambda_expr(
+                        stmt.update,
+                        expected=None,
+                        scope_types=l_types,
+                        local_names=l_locals,
+                        owner=owner,
+                        is_instance=is_instance,
+                        enclosing_gparams=enclosing_gparams,
+                        source_file=source_file,
+                    )
+                stmt.body.statements = self._lower_lambda_stmts(
+                    stmt.body.statements,
+                    scope_types=l_types,
+                    local_names=l_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    expected_return=expected_return,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+            elif isinstance(stmt, (ForInStmt, ParallelForStmt)):
+                stmt.iterable = self._lower_lambda_expr(
+                    stmt.iterable,
+                    expected=None,
+                    scope_types=cur_types,
+                    local_names=cur_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+                l_types = dict(cur_types)
+                l_locals = set(cur_locals) | {stmt.var_name}
+                if getattr(stmt, "var_name2", None):
+                    l_locals.add(stmt.var_name2)
+                iter_t = self._resolve_typedef(self._infer_expr_type(stmt.iterable, cur_types, owner))
+                if iter_t is not None and iter_t.generic_args and iter_t.base in {"Vector", "List", "Array", "Set"}:
+                    l_types[stmt.var_name] = iter_t.generic_args[0]
+                stmt.body.statements = self._lower_lambda_stmts(
+                    stmt.body.statements,
+                    scope_types=l_types,
+                    local_names=l_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    expected_return=expected_return,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+            elif isinstance(stmt, TryCatchStmt):
+                stmt.try_block.statements = self._lower_lambda_stmts(
+                    stmt.try_block.statements,
+                    scope_types=cur_types,
+                    local_names=cur_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    expected_return=expected_return,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+                if stmt.catch_block is not None:
+                    c_types = dict(cur_types)
+                    c_locals = set(cur_locals)
+                    if stmt.catch_var:
+                        c_locals.add(stmt.catch_var)
+                        c_types[stmt.catch_var] = stmt.catch_type or TypeExpr(base="string")
+                    stmt.catch_block.statements = self._lower_lambda_stmts(
+                        stmt.catch_block.statements,
+                        scope_types=c_types,
+                        local_names=c_locals,
+                        owner=owner,
+                        is_instance=is_instance,
+                        expected_return=expected_return,
+                        enclosing_gparams=enclosing_gparams,
+                        source_file=source_file,
+                    )
+                if stmt.finally_block is not None:
+                    stmt.finally_block.statements = self._lower_lambda_stmts(
+                        stmt.finally_block.statements,
+                        scope_types=cur_types,
+                        local_names=cur_locals,
+                        owner=owner,
+                        is_instance=is_instance,
+                        expected_return=expected_return,
+                        enclosing_gparams=enclosing_gparams,
+                        source_file=source_file,
+                    )
+            elif isinstance(stmt, SwitchStmt):
+                stmt.value = self._lower_lambda_expr(
+                    stmt.value,
+                    expected=None,
+                    scope_types=cur_types,
+                    local_names=cur_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+                for case in stmt.cases:
+                    case.body = self._lower_lambda_stmts(
+                        case.body,
+                        scope_types=cur_types,
+                        local_names=cur_locals,
+                        owner=owner,
+                        is_instance=is_instance,
+                        expected_return=expected_return,
+                        enclosing_gparams=enclosing_gparams,
+                        source_file=source_file,
+                    )
+            elif isinstance(stmt, ThrowStmt):
+                stmt.expr = self._lower_lambda_expr(
+                    stmt.expr,
+                    expected=None,
+                    scope_types=cur_types,
+                    local_names=cur_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+        return stmts
+
+    def _lower_lambda_expr(
+        self,
+        expr,
+        *,
+        expected: TypeExpr | None,
+        scope_types: dict[str, TypeExpr],
+        local_names: set[str],
+        owner: ClassDecl | None,
+        is_instance: bool,
+        enclosing_gparams: list[str],
+        source_file,
+    ):
+        if expr is None or isinstance(expr, (str, int, float, bool, TypeExpr)):
+            return expr
+        if isinstance(expr, LambdaExpr):
+            return self._convert_lambda(
+                expr,
+                expected=expected,
+                scope_types=scope_types,
+                local_names=local_names,
+                owner=owner,
+                is_instance=is_instance,
+                enclosing_gparams=enclosing_gparams,
+                source_file=source_file,
+            )
+        if isinstance(expr, CallExpr):
+            sig = self._resolve_call_signature(expr.callee, scope_types, owner)
+            params = sig[0] if sig is not None else []
+            expr.callee = self._lower_lambda_expr(
+                expr.callee,
+                expected=None,
+                scope_types=scope_types,
+                local_names=local_names,
+                owner=owner,
+                is_instance=is_instance,
+                enclosing_gparams=enclosing_gparams,
+                source_file=source_file,
+            )
+            for idx, arg in enumerate(expr.args):
+                param = self._param_for_arg(params, idx, expr.arg_names) if params else None
+                expr.args[idx] = self._lower_lambda_expr(
+                    arg,
+                    expected=param.type if param is not None else None,
+                    scope_types=scope_types,
+                    local_names=local_names,
+                    owner=owner,
+                    is_instance=is_instance,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+            return expr
+        if isinstance(expr, NewExpr):
+            info = self.index.class_table.get(expr.type.base)
+            ctor_params = list(info.constructor.params) if info is not None and info.constructor is not None else []
+            if info is not None and info.generic_params and expr.type.generic_args:
+                subs = {
+                    gp: expr.type.generic_args[i]
+                    for i, gp in enumerate(info.generic_params)
+                    if i < len(expr.type.generic_args)
+                }
+                ctor_params = [
+                    Param(type=self._subst_type(p.type, subs) if p.type is not None else None, name=p.name)
+                    for p in ctor_params
+                ]
+            for idx, arg in enumerate(expr.args):
+                param = self._param_for_arg(ctor_params, idx, expr.arg_names) if ctor_params else None
+                expr.args[idx] = self._lower_lambda_expr(
+                    arg,
+                    expected=param.type if param is not None else None,
+                    scope_types=scope_types,
+                    local_names=local_names,
+                    owner=owner,
+                    is_instance=is_instance,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+            return expr
+        if isinstance(expr, AssignExpr):
+            target_t = self._infer_expr_type(expr.target, scope_types, owner)
+            expr.target = self._lower_lambda_expr(
+                expr.target,
+                expected=None,
+                scope_types=scope_types,
+                local_names=local_names,
+                owner=owner,
+                is_instance=is_instance,
+                enclosing_gparams=enclosing_gparams,
+                source_file=source_file,
+            )
+            expr.value = self._lower_lambda_expr(
+                expr.value,
+                expected=target_t,
+                scope_types=scope_types,
+                local_names=local_names,
+                owner=owner,
+                is_instance=is_instance,
+                enclosing_gparams=enclosing_gparams,
+                source_file=source_file,
+            )
+            return expr
+        if isinstance(expr, ListLiteral):
+            elem_expected = None
+            resolved = self._resolve_typedef(expected)
+            if resolved is not None and resolved.base in {"Vector", "List", "Array"} and resolved.generic_args:
+                elem_expected = resolved.generic_args[0]
+            expr.elements = [
+                self._lower_lambda_expr(
+                    el,
+                    expected=elem_expected,
+                    scope_types=scope_types,
+                    local_names=local_names,
+                    owner=owner,
+                    is_instance=is_instance,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+                for el in expr.elements
+            ]
+            return expr
+        if isinstance(expr, FStringLiteral):
+            for part in expr.parts:
+                if isinstance(part, FStringExpr):
+                    part.expression = self._lower_lambda_expr(
+                        part.expression,
+                        expected=None,
+                        scope_types=scope_types,
+                        local_names=local_names,
+                        owner=owner,
+                        is_instance=is_instance,
+                        enclosing_gparams=enclosing_gparams,
+                        source_file=source_file,
+                    )
+            return expr
+        if is_dataclass(expr):
+            for f in fields(expr):
+                if f.name in {"line", "col", "source_file", "name_line", "name_col", "type", "target_type"}:
+                    continue
+                val = getattr(expr, f.name)
+                if isinstance(val, list):
+                    setattr(
+                        expr,
+                        f.name,
+                        [
+                            self._lower_lambda_expr(
+                                item,
+                                expected=None,
+                                scope_types=scope_types,
+                                local_names=local_names,
+                                owner=owner,
+                                is_instance=is_instance,
+                                enclosing_gparams=enclosing_gparams,
+                                source_file=source_file,
+                            )
+                            for item in val
+                        ],
+                    )
+                elif is_dataclass(val):
+                    setattr(
+                        expr,
+                        f.name,
+                        self._lower_lambda_expr(
+                            val,
+                            expected=None,
+                            scope_types=scope_types,
+                            local_names=local_names,
+                            owner=owner,
+                            is_instance=is_instance,
+                            enclosing_gparams=enclosing_gparams,
+                            source_file=source_file,
+                        ),
+                    )
+        return expr
+
+    def _convert_lambda(
+        self,
+        lam: LambdaExpr,
+        *,
+        expected: TypeExpr | None,
+        scope_types: dict[str, TypeExpr],
+        local_names: set[str],
+        owner: ClassDecl | None,
+        is_instance: bool,
+        enclosing_gparams: list[str],
+        source_file,
+    ):
+        resolved_expected = self._resolve_typedef(expected)
+        sam = self._sam_method_of(resolved_expected)
+        # 1. Target is a function pointer (__fn_ptr / __realtime_fn_ptr): fill untyped params and keep LambdaExpr.
+        if (
+            resolved_expected is not None
+            and resolved_expected.base in self._FN_PTR_BASES
+            and resolved_expected.generic_args
+        ):
+            expected_params = resolved_expected.generic_args[1:]
+            if len(lam.params) == len(expected_params):
+                for i, p in enumerate(lam.params):
+                    if p.type is not None and p.type.base == "__infer":
+                        p.type = copy.deepcopy(expected_params[i])
+            self._lower_nested_lambda_body(
+                lam, scope_types, local_names, owner, is_instance, enclosing_gparams, source_file
+            )
+            self._check_unresolved_lambda_params(lam)
+            return lam
+
+        # 2. Target is a concrete SAM interface: infer untyped params and synthesize adapter class!
+        if sam is not None:
+            iface_name, sig = sam
+            if len(lam.params) != len(sig.params):
+                self.session.error(
+                    f"Lambda has {len(lam.params)} parameter(s), but '{iface_name}.{sig.name}' expects {len(sig.params)}",
+                    lam.line,
+                    lam.col,
+                )
+                return lam
+            for i, p in enumerate(lam.params):
+                if p.type is not None and p.type.base == "__infer":
+                    p.type = copy.deepcopy(sig.params[i].type)
+            # Lower any nested lambdas inside this SAM lambda's body first!
+            inner_types = dict(scope_types)
+            inner_locals = set(local_names)
+            for p in lam.params:
+                if p.name:
+                    inner_locals.add(p.name)
+                    if p.type is not None:
+                        inner_types[p.name] = p.type
+            if isinstance(lam.body, LambdaExprBody):
+                lam.body.expression = self._lower_lambda_expr(
+                    lam.body.expression,
+                    expected=sig.return_type,
+                    scope_types=inner_types,
+                    local_names=inner_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+            elif isinstance(lam.body, LambdaBlock):
+                lam.body.body.statements = self._lower_lambda_stmts(
+                    lam.body.body.statements,
+                    scope_types=inner_types,
+                    local_names=inner_locals,
+                    owner=owner,
+                    is_instance=is_instance,
+                    expected_return=sig.return_type,
+                    enclosing_gparams=enclosing_gparams,
+                    source_file=source_file,
+                )
+            return self._synthesize_sam_class(
+                lam,
+                iface_name=iface_name,
+                sig=sig,
+                scope_types=scope_types,
+                local_names=local_names,
+                owner=owner,
+                is_instance=is_instance,
+                enclosing_gparams=enclosing_gparams,
+                source_file=source_file,
+            )
+
+        # 3. Non-SAM lambda: still walk its body for nested SAM/untyped lambdas, and reject unresolved untyped params.
+        self._lower_nested_lambda_body(
+            lam, scope_types, local_names, owner, is_instance, enclosing_gparams, source_file
+        )
+        self._check_unresolved_lambda_params(lam)
+        return lam
+
+    def _lower_nested_lambda_body(
+        self,
+        lam: LambdaExpr,
+        scope_types: dict[str, TypeExpr],
+        local_names: set[str],
+        owner: ClassDecl | None,
+        is_instance: bool,
+        enclosing_gparams: list[str],
+        source_file,
+    ) -> None:
+        inner_types = dict(scope_types)
+        inner_locals = set(local_names)
+        for p in lam.params:
+            if p.name:
+                inner_locals.add(p.name)
+                if p.type is not None and p.type.base != "__infer":
+                    inner_types[p.name] = p.type
+        if isinstance(lam.body, LambdaExprBody):
+            lam.body.expression = self._lower_lambda_expr(
+                lam.body.expression,
+                expected=lam.return_type,
+                scope_types=inner_types,
+                local_names=inner_locals,
+                owner=owner,
+                is_instance=is_instance,
+                enclosing_gparams=enclosing_gparams,
+                source_file=source_file,
+            )
+        elif isinstance(lam.body, LambdaBlock):
+            lam.body.body.statements = self._lower_lambda_stmts(
+                lam.body.body.statements,
+                scope_types=inner_types,
+                local_names=inner_locals,
+                owner=owner,
+                is_instance=is_instance,
+                expected_return=lam.return_type,
+                enclosing_gparams=enclosing_gparams,
+                source_file=source_file,
+            )
+
+    def _check_unresolved_lambda_params(self, lam: LambdaExpr) -> None:
+        for p in lam.params:
+            if p.type is not None and p.type.base == "__infer":
+                self.session.error(
+                    f"Cannot infer type for lambda parameter '{p.name}'; specify an explicit type or pass the lambda where a function or interface type is expected",
+                    p.line,
+                    p.col,
+                )
+
+    def _collect_free_captures(
+        self,
+        lam: LambdaExpr,
+        local_names: set[str],
+        is_instance: bool,
+    ) -> list[str]:
+        bound = {p.name for p in lam.params if p.name}
+        captures: list[str] = []
+        seen: set[str] = set()
+
+        def visit(node, current_bound: set[str]) -> None:
+            if node is None or isinstance(node, (str, int, float, bool, TypeExpr)):
+                return
+            if isinstance(node, list):
+                for item in node:
+                    visit(item, current_bound)
+                return
+            if isinstance(node, SelfExpr):
+                if is_instance and "self" not in seen:
+                    seen.add("self")
+                    captures.append("self")
+                return
+            if isinstance(node, Identifier):
+                if node.name not in current_bound and node.name in local_names and node.name not in seen:
+                    seen.add(node.name)
+                    captures.append(node.name)
+                return
+            if isinstance(node, VarDeclStmt):
+                visit(node.initializer, current_bound)
+                current_bound.add(node.name)
+                return
+            if isinstance(node, Block):
+                inner = set(current_bound)
+                for s in node.statements:
+                    visit(s, inner)
+                return
+            if isinstance(node, (ForInStmt, ParallelForStmt)):
+                visit(node.iterable, current_bound)
+                inner = set(current_bound) | {node.var_name}
+                if getattr(node, "var_name2", None):
+                    inner.add(node.var_name2)
+                visit(node.body, inner)
+                return
+            if isinstance(node, CForStmt):
+                inner = set(current_bound)
+                if isinstance(node.init, ForInitVar):
+                    for vd in node.init.declarations:
+                        visit(vd.initializer, inner)
+                        inner.add(vd.name)
+                elif isinstance(node.init, ForInitExpr):
+                    visit(node.init.expression, inner)
+                visit(node.condition, inner)
+                visit(node.update, inner)
+                visit(node.body, inner)
+                return
+            if isinstance(node, TryCatchStmt):
+                visit(node.try_block, current_bound)
+                if node.catch_block is not None:
+                    inner = set(current_bound)
+                    if node.catch_var:
+                        inner.add(node.catch_var)
+                    visit(node.catch_block, inner)
+                visit(node.finally_block, current_bound)
+                return
+            if isinstance(node, LambdaExpr):
+                inner = set(current_bound) | {p.name for p in node.params if p.name}
+                visit(node.body, inner)
+                return
+            if is_dataclass(node):
+                for f in fields(node):
+                    if f.name not in {"line", "col", "source_file", "name_line", "name_col", "type", "target_type"}:
+                        visit(getattr(node, f.name), current_bound)
+
+        visit(lam.body, set(bound))
+        return captures
+
+    def _rewrite_captured_refs(self, node, capture_map: dict[str, str], bound: set[str]):
+        if node is None or isinstance(node, (str, int, float, bool, TypeExpr)):
+            return node
+        if isinstance(node, list):
+            return [self._rewrite_captured_refs(item, capture_map, bound) for item in node]
+        if isinstance(node, SelfExpr) and "self" in capture_map:
+            return FieldAccessExpr(
+                obj=SelfExpr(line=node.line, col=node.col),
+                field=capture_map["self"],
+                arrow=False,
+                line=node.line,
+                col=node.col,
+            )
+        if isinstance(node, Identifier) and node.name not in bound and node.name in capture_map:
+            return FieldAccessExpr(
+                obj=SelfExpr(line=node.line, col=node.col),
+                field=capture_map[node.name],
+                arrow=False,
+                line=node.line,
+                col=node.col,
+            )
+        if isinstance(node, VarDeclStmt):
+            node.initializer = self._rewrite_captured_refs(node.initializer, capture_map, bound)
+            bound.add(node.name)
+            return node
+        if isinstance(node, Block):
+            inner = set(bound)
+            node.statements = [self._rewrite_captured_refs(s, capture_map, inner) for s in node.statements]
+            return node
+        if isinstance(node, (ForInStmt, ParallelForStmt)):
+            node.iterable = self._rewrite_captured_refs(node.iterable, capture_map, bound)
+            inner = set(bound) | {node.var_name}
+            if getattr(node, "var_name2", None):
+                inner.add(node.var_name2)
+            node.body = self._rewrite_captured_refs(node.body, capture_map, inner)
+            return node
+        if isinstance(node, CForStmt):
+            inner = set(bound)
+            if isinstance(node.init, ForInitVar):
+                for vd in node.init.declarations:
+                    vd.initializer = self._rewrite_captured_refs(vd.initializer, capture_map, inner)
+                    inner.add(vd.name)
+            elif isinstance(node.init, ForInitExpr):
+                node.init.expression = self._rewrite_captured_refs(node.init.expression, capture_map, inner)
+            node.condition = self._rewrite_captured_refs(node.condition, capture_map, inner)
+            node.update = self._rewrite_captured_refs(node.update, capture_map, inner)
+            node.body = self._rewrite_captured_refs(node.body, capture_map, inner)
+            return node
+        if isinstance(node, TryCatchStmt):
+            node.try_block = self._rewrite_captured_refs(node.try_block, capture_map, bound)
+            if node.catch_block is not None:
+                inner = set(bound)
+                if node.catch_var:
+                    inner.add(node.catch_var)
+                node.catch_block = self._rewrite_captured_refs(node.catch_block, capture_map, inner)
+            node.finally_block = self._rewrite_captured_refs(node.finally_block, capture_map, bound)
+            return node
+        if isinstance(node, LambdaExpr):
+            inner = set(bound) | {p.name for p in node.params if p.name}
+            node.body = self._rewrite_captured_refs(node.body, capture_map, inner)
+            return node
+        if is_dataclass(node):
+            for f in fields(node):
+                if f.name in {"line", "col", "source_file", "name_line", "name_col", "type", "target_type"}:
+                    continue
+                val = getattr(node, f.name)
+                rewritten = self._rewrite_captured_refs(val, capture_map, bound)
+                if rewritten is not val:
+                    setattr(node, f.name, rewritten)
+        return node
+
+    def _synthesize_sam_class(
+        self,
+        lam: LambdaExpr,
+        *,
+        iface_name: str,
+        sig: MethodSig,
+        scope_types: dict[str, TypeExpr],
+        local_names: set[str],
+        owner: ClassDecl | None,
+        is_instance: bool,
+        enclosing_gparams: list[str],
+        source_file,
+    ) -> NewExpr:
+        sam_id = self._sam_counter
+        self._sam_counter += 1
+        sam_name = f"BtrcSam_{sam_id}"
+        ln, cl = lam.line, lam.col
+
+        captured_names = self._collect_free_captures(lam, local_names, is_instance)
+        capture_map: dict[str, str] = {}
+        fields_decls: list[FieldDecl] = []
+        ctor_params: list[Param] = []
+        ctor_stmts: list = []
+        new_args: list = []
+
+        for cap in captured_names:
+            cap_type = scope_types.get(cap)
+            if cap_type is None:
+                self.session.error(
+                    f"Cannot determine type of captured variable '{cap}' in callback for '{iface_name}'",
+                    ln,
+                    cl,
+                )
+                cap_type = TypeExpr(base="int", line=ln, col=cl)
+            field_name = f"cap_{cap}"
+            capture_map[cap] = field_name
+            fields_decls.append(
+                FieldDecl(
+                    access="private",
+                    type=copy.deepcopy(cap_type),
+                    name=field_name,
+                    initializer=None,
+                    line=ln,
+                    col=cl,
+                    name_line=ln,
+                    name_col=cl,
+                )
+            )
+            ctor_params.append(
+                Param(
+                    type=copy.deepcopy(cap_type),
+                    name=field_name,
+                    default=None,
+                    keep=False,
+                    line=ln,
+                    col=cl,
+                    name_line=ln,
+                    name_col=cl,
+                )
+            )
+            ctor_stmts.append(
+                ExprStmt(
+                    expr=AssignExpr(
+                        target=FieldAccessExpr(
+                            obj=SelfExpr(line=ln, col=cl), field=field_name, arrow=False, line=ln, col=cl
+                        ),
+                        op="=",
+                        value=Identifier(name=field_name, line=ln, col=cl),
+                        line=ln,
+                        col=cl,
+                    ),
+                    line=ln,
+                    col=cl,
+                )
+            )
+            if cap == "self":
+                new_args.append(SelfExpr(line=ln, col=cl))
+            else:
+                new_args.append(Identifier(name=cap, line=ln, col=cl))
+
+        ctor = MethodDecl(
+            access="public",
+            return_type=TypeExpr(base=sam_name, line=ln, col=cl),
+            name=sam_name,
+            is_constructor=True,
+            params=ctor_params,
+            body=Block(statements=ctor_stmts, line=ln, col=cl),
+            line=ln,
+            col=cl,
+            name_line=ln,
+            name_col=cl,
+        )
+
+        is_void_ret = (
+            sig.return_type.base == "void" and sig.return_type.pointer_depth == 0 and not sig.return_type.generic_args
+        )
+        if isinstance(lam.body, LambdaExprBody):
+            if is_void_ret:
+                method_stmts = [ExprStmt(expr=lam.body.expression, line=ln, col=cl)]
+            else:
+                method_stmts = [ReturnStmt(value=lam.body.expression, line=ln, col=cl)]
+        else:
+            assert isinstance(lam.body, LambdaBlock)
+            method_stmts = list(lam.body.body.statements)
+
+        param_bound = {p.name for p in lam.params if p.name}
+        if capture_map:
+            method_stmts = self._rewrite_captured_refs(method_stmts, capture_map, set(param_bound))
+
+        sam_method = MethodDecl(
+            access="public",
+            return_type=copy.deepcopy(sig.return_type),
+            name=sig.name,
+            params=list(lam.params),
+            body=Block(statements=method_stmts, line=ln, col=cl),
+            is_ui=sig.is_ui,
+            keep_return=sig.keep_return,
+            line=ln,
+            col=cl,
+            name_line=ln,
+            name_col=cl,
+        )
+
+        used_gparams = [gp for gp in enclosing_gparams if self._fields_mention_gparam(fields_decls, gp)]
+        sam_class = ClassDecl(
+            name=sam_name,
+            generic_params=used_gparams,
+            members=[*fields_decls, ctor, sam_method],
+            interfaces=[iface_name],
+            line=ln,
+            col=cl,
+            name_line=ln,
+            name_col=cl,
+        )
+        sam_class.source_file = source_file
+        self._synthetic_decls.append(sam_class)
+
+        sam_type = TypeExpr(
+            base=sam_name,
+            generic_args=[TypeExpr(base=gp, line=ln, col=cl) for gp in used_gparams],
+            line=ln,
+            col=cl,
+        )
+        return NewExpr(
+            type=sam_type,
+            args=new_args,
+            arg_names=["" for _ in new_args],
+            line=ln,
+            col=cl,
+        )
+
+    @staticmethod
+    def _fields_mention_gparam(field_decls: list[FieldDecl], gp: str) -> bool:
+        def mentions(t: TypeExpr | None) -> bool:
+            if t is None:
+                return False
+            if t.base == gp:
+                return True
+            return any(mentions(a) for a in t.generic_args)
+
+        return any(mentions(f.type) for f in field_decls)
+
 
 __all__ = [
+    "AspectWeaver",
     "DeclarationRegistry",
     "EnumRegistrar",
     "HierarchyValidator",
     "InheritanceResolver",
     "SignatureTypePolicy",
     "SourceMacroDeclarations",
+    "StateAndLambdaLowerer",
     "TopLevelRegistrar",
 ]

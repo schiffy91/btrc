@@ -327,6 +327,7 @@ class GeneratedGpuData {
 		{
 			Vector<GeneratedGpuMethodRow> methods = [];
 			methods.push(GeneratedGpuMethodRow("load", ["int", "int"], "C", []));
+			methods.push(GeneratedGpuMethodRow("get", ["PixelCoordinate"], "C", []));
 			methods.push(GeneratedGpuMethodRow("sample", ["Sampler", "Float2"], "Float4", ["pixel"]));
 			methods.push(GeneratedGpuMethodRow("sampleLevel", ["Sampler", "Float2", "float"], "Float4", []));
 			self.resourceTypes.push(GeneratedGpuResourceRow("ReadTexture2D", "texture", "read", ["compute", "vertex", "pixel", "stage"], 1, 1, "texel", "GPUTexture2D", "driverTexture", ["width", "height"], ["int", "int"], methods));
@@ -334,6 +335,7 @@ class GeneratedGpuData {
 		{
 			Vector<GeneratedGpuMethodRow> methods = [];
 			methods.push(GeneratedGpuMethodRow("store", ["int", "int", "Float4"], "void", []));
+			methods.push(GeneratedGpuMethodRow("put", ["PixelCoordinate", "Float4"], "void", []));
 			self.resourceTypes.push(GeneratedGpuResourceRow("WriteTexture2D", "storage", "write", ["compute"], 1, 1, "format", "GPUTexture2D", "driverTexture", ["width", "height"], ["int", "int"], methods));
 		}
 		{
@@ -341,6 +343,7 @@ class GeneratedGpuData {
 			methods.push(GeneratedGpuMethodRow("sample", ["Float2"], "Float4", ["pixel"]));
 			methods.push(GeneratedGpuMethodRow("sampleLevel", ["Float2", "float"], "Float4", []));
 			methods.push(GeneratedGpuMethodRow("load", ["int", "int"], "Float4", []));
+			methods.push(GeneratedGpuMethodRow("get", ["PixelCoordinate"], "Float4", []));
 			self.resourceTypes.push(GeneratedGpuResourceRow("SampledTexture2D", "sampled", "read", ["compute", "vertex", "pixel", "stage"], 2, 1, "", "GPUTexture2D", "driverTexture", ["width", "height"], ["int", "int"], methods));
 		}
 		{

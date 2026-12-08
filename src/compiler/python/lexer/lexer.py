@@ -973,6 +973,8 @@ class Lexer:
         token_type = self._vocabulary.annotations.get(name)
         if token_type is not None:
             self._emit(token_type, f"@{name}", line, col)
+        elif name and (self._literal_scanner.is_ascii_alpha(name[0]) or name[0] == "_"):
+            self._emit(TokenKind.AT_CUSTOM, f"@{name}", line, col)
         else:
             raise LexerError(f"Unknown annotation '@{name}'", line, col)
 

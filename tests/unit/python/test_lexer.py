@@ -345,9 +345,13 @@ class TestAnnotations:
         t = types("@gpu void foo")
         assert t == [TokenKind.AT_GPU, TokenKind.VOID, TokenKind.IDENT, TokenKind.EOF]
 
-    def test_at_unknown(self):
+    def test_at_custom(self):
+        assert types("@Log") == [TokenKind.AT_CUSTOM, TokenKind.EOF]
+        assert values("@Log")[0] == "@Log"
+
+    def test_at_invalid_digit_start(self):
         with pytest.raises(LexerError):
-            lex("@foo")
+            lex("@123")
 
 
 # --- Delimiters ---
@@ -615,9 +619,9 @@ class TestErrors:
         with pytest.raises(LexerError):
             lex("`")
 
-    def test_unknown_annotation(self):
+    def test_invalid_annotation(self):
         with pytest.raises(LexerError):
-            lex("@unknown")
+            lex("@123")
 
 
 # --- F-strings ---

@@ -541,6 +541,10 @@ class Analyzed {
 	public bool warnNullable = false;
 	/* Inferred transitive blocking effect categories keyed by callable label. */
 	public Map<string, string> inferredBlockingEffects = {};
+	/* User-declared custom annotations (`annotation @name;`). */
+	public Map<string, Node> annotationTable = {};
+	/* Compile-time `@aspect` classes keyed by class name. */
+	public Map<string, Node> aspectTable = {};
 
 	public Analyzed() {
 		self.nativeDeclarations = [];
