@@ -1,4 +1,4 @@
-btrc-symbols 1 019d3c9b-4161866-282
+btrc-symbols 1 4959ca56-4187083-282
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -1011,6 +1011,8 @@ ImageDiff	Media/Image/Pixels.btrc
 ImageExportFormat	Media/Image/ImageCodec.btrc
 ImageFileRead	Media/Image/Pixels.btrc
 ImageGallery	UI/Native/ImageGallery.btrc
+ImageGalleryFrameTimer	UI/Native/ImageGallery.btrc
+ImageGalleryIdleProbe	UI/Native/ImageGallery.btrc
 ImageGalleryKeyAdapter	UI/Native/ImageGallery.btrc
 ImageGalleryMagnifyAdapter	UI/Native/ImageGallery.btrc
 ImageGalleryMode	UI/Native/ImageGallery.btrc
@@ -1559,6 +1561,8 @@ SYMBOL_CHEVRON_LEFT	UI/Native/SymbolRasterizer.btrc
 SYMBOL_CHEVRON_RIGHT	UI/Native/SymbolRasterizer.btrc
 SYMBOL_CHEVRON_UP	UI/Native/SymbolRasterizer.btrc
 SYMBOL_CLOSE	UI/Native/SymbolRasterizer.btrc
+SYMBOL_DISPLAY	UI/Native/SymbolRasterizer.btrc
+SYMBOL_ELLIPSIS	UI/Native/SymbolRasterizer.btrc
 SYMBOL_FILE	UI/Native/SymbolRasterizer.btrc
 SYMBOL_FOLDER	UI/Native/SymbolRasterizer.btrc
 SYMBOL_GEAR	UI/Native/SymbolRasterizer.btrc
@@ -1578,6 +1582,7 @@ SYMBOL_SHIELD	UI/Native/SymbolRasterizer.btrc
 SYMBOL_SLIDERS	UI/Native/SymbolRasterizer.btrc
 SYMBOL_STOP	UI/Native/SymbolRasterizer.btrc
 SYMBOL_SUN	UI/Native/SymbolRasterizer.btrc
+SYMBOL_TERMINAL	UI/Native/SymbolRasterizer.btrc
 SYMBOL_VOLUME	UI/Native/SymbolRasterizer.btrc
 SYMBOL_WARNING	UI/Native/SymbolRasterizer.btrc
 SafetensorsEntry	ML/SafetensorsHeader.btrc

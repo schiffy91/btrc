@@ -711,6 +711,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("clampDouble", "double", "method", (("double", "x"), ("double", "lo"), ("double", "hi"),), "Limits a `double` to the range from `lo` to `hi`."),
         BuiltinMemberSpec("power", "float", "method", (("float", "base"), ("int", "exp"),), "Raises a `float` to an integer power by repeated squaring."),
         BuiltinMemberSpec("powerDouble", "double", "method", (("double", "base"), ("int", "exp"),), "Raises a `double` to an integer power by repeated squaring."),
+        BuiltinMemberSpec("pow", "float", "method", (("float", "base"), ("float", "exp"),), "Raises a `float` to a floating-point power."),
+        BuiltinMemberSpec("powDouble", "double", "method", (("double", "base"), ("double", "exp"),), "Raises a `double` to a floating-point power."),
         BuiltinMemberSpec("sqrt", "float", "method", (("float", "x"),), "The square root of a `float`."),
         BuiltinMemberSpec("sqrtDouble", "double", "method", (("double", "x"),), "The square root of a `double`."),
         BuiltinMemberSpec("factorial", "int", "method", (("int", "n"),), "The factorial of `n`, the product of 1 through `n`."),

@@ -11218,6 +11218,11 @@ doc = "Strokes a rounded rectangle outline with analytical signed-distance anti-
 
 [[members]]
 type = "Image"
+name = "strokeRoundedRectInset"
+doc = "Strokes an inset rounded-rectangle border with analytical signed-distance anti-aliasing strictly inside `[x, x + w) x [y, y + h)`."
+
+[[members]]
+type = "Image"
 name = "tintCoverage"
 doc = "Turns a coverage mask, such as a rendered glyph, into colour in place."
 
@@ -11518,6 +11523,11 @@ doc = "Discards cached image state for a changed item and schedules fresh conten
 
 [[members]]
 type = "ImageGallery"
+name = "isGridScrolling"
+doc = "Reports whether the thumbnail grid is actively scrolling or settling from a scroll gesture."
+
+[[members]]
+type = "ImageGallery"
 name = "isViewerInMotion"
 doc = "True while the viewer is pinched, panned or swiped, or animates a settle or a zoom. Heavy GPU work (a full-resolution swap) waits until this is false so motion never stutters."
 
@@ -11545,6 +11555,16 @@ doc = "Number of micro-thumbnail uploads recorded by the tile pipeline."
 type = "ImageGallery"
 name = "mode"
 doc = "Mode selected for this operation."
+
+[[members]]
+type = "ImageGallery"
+name = "onDelayedFrame"
+doc = "Delayed frame callback invoked by `ImageGalleryFrameTimer`."
+
+[[members]]
+type = "ImageGallery"
+name = "onIdleProbe"
+doc = "Low-frequency idle check invoked when the gallery is dormant at 0 Hz."
 
 [[members]]
 type = "ImageGallery"
@@ -11735,6 +11755,16 @@ doc = "Returns the gallery's native GPU presentation view."
 type = "ImageGallery"
 name = "viewerZoom"
 doc = "Returns the zoom factor of the current viewer image."
+
+[[members]]
+type = "ImageGalleryFrameTimer"
+name = "run"
+doc = "Invokes the gallery's scheduled frame turn."
+
+[[members]]
+type = "ImageGalleryIdleProbe"
+name = "run"
+doc = "Invokes the gallery's idle check on the application executor."
 
 [[members]]
 type = "ImageGalleryKeyAdapter"
@@ -14588,6 +14618,16 @@ doc = "The smaller of two `double` values."
 
 [[members]]
 type = "Math"
+name = "pow"
+doc = "Raises a `float` to a floating-point power."
+
+[[members]]
+type = "Math"
+name = "powDouble"
+doc = "Raises a `double` to a floating-point power."
+
+[[members]]
+type = "Math"
 name = "power"
 doc = "Raises a `float` to an integer power by repeated squaring."
 
@@ -16233,6 +16273,11 @@ doc = "Updates the host viewport bounds used to size the backdrop and clamp card
 
 [[members]]
 type = "Popover"
+name = "setSize"
+doc = "Updates the floating card dimensions and re-clamps its position inside host bounds when visible."
+
+[[members]]
+type = "Popover"
 name = "setStyle"
 doc = "Sets the floating card's fill colour, border colour and corner radius."
 
@@ -16548,6 +16593,16 @@ doc = "Positive number of consecutive frames to execute."
 
 [[members]]
 type = "QABenchmarkLoopSpec"
+name = "maxP95Ms"
+doc = "Optional per-loop maximum frame p95 latency override in milliseconds; negative inherits `QABudget.maxFrameP95Millis`, 0 disables."
+
+[[members]]
+type = "QABenchmarkLoopSpec"
+name = "minFps"
+doc = "Optional per-loop minimum sustained FPS override; negative inherits `QABudget.minSustainedFpsValue`, 0 disables."
+
+[[members]]
+type = "QABenchmarkLoopSpec"
 name = "name"
 doc = "Descriptive name of the benchmark loop."
 
@@ -16843,6 +16898,11 @@ doc = "Records a failure reason and marks the report as failed."
 
 [[members]]
 type = "QAReport"
+name = "recordSlowStep"
+doc = "Considers `record` for `slowestSteps`, retaining up to the 5 slowest steps sorted descending by `durationMs`."
+
+[[members]]
+type = "QAReport"
 name = "rssGrowthMb"
 doc = "Net peak RSS growth in MiB (`peakRssMb - startRssMb`, clamped >= 0)."
 
@@ -16850,6 +16910,11 @@ doc = "Net peak RSS growth in MiB (`peakRssMb - startRssMb`, clamped >= 0)."
 type = "QAReport"
 name = "seed"
 doc = "Deterministic 64-bit seed used for monkey fuzzing."
+
+[[members]]
+type = "QAReport"
+name = "slowestSteps"
+doc = "Up to the 5 slowest timed steps observed across the suite, sorted descending by `durationMs`."
 
 [[members]]
 type = "QAReport"
@@ -19963,6 +20028,11 @@ doc = "Processes a live text draft update, syncing clear-button visibility and s
 
 [[members]]
 type = "SearchField"
+name = "iconRevision"
+doc = "Returns how many times the search and clear vector icons have been rasterized."
+
+[[members]]
+type = "SearchField"
 name = "isClearVisible"
 doc = "Reports whether the clear button is currently visible."
 
@@ -20010,6 +20080,11 @@ doc = "Positions the root panel at `(x, y, width, height)` in its parent and lay
 type = "SearchField"
 name = "setQuery"
 doc = "Replaces the displayed query text and updates clear-button visibility."
+
+[[members]]
+type = "SearchField"
+name = "setVisible"
+doc = "Shows or hides the search bar root view."
 
 [[members]]
 type = "SearchField"
@@ -20873,8 +20948,18 @@ doc = "Returns the interactive divider panel view."
 
 [[members]]
 type = "SplitView"
+name = "dividerHitThickness"
+doc = "Returns the interactive hit-target thickness of the transparent drag strip in logical points."
+
+[[members]]
+type = "SplitView"
 name = "dividerPosition"
 doc = "Returns the divider handle's origin along the split axis in logical points."
+
+[[members]]
+type = "SplitView"
+name = "dividerThickness"
+doc = "Returns the visual thickness of the divider line in logical points."
 
 [[members]]
 type = "SplitView"
@@ -20895,6 +20980,11 @@ doc = "Reports whether the primary pane is currently collapsed."
 type = "SplitView"
 name = "layout"
 doc = "Arranges both panes and the divider inside a `(width, height)` box, clamping the split position to fit."
+
+[[members]]
+type = "SplitView"
+name = "maxPrimarySize"
+doc = "Returns the optional upper bound on primary pane extent in logical points, or 0 when unbounded."
 
 [[members]]
 type = "SplitView"
@@ -20935,6 +21025,11 @@ doc = "Sets the resting and hover/active fill colours of the resize divider hand
 type = "SplitView"
 name = "setFrame"
 doc = "Positions the split root at `(x, y, width, height)` inside its parent container and lays out both panes."
+
+[[members]]
+type = "SplitView"
+name = "setMaxPrimarySize"
+doc = "Sets an optional upper bound on the primary pane extent in logical points (0 removes the cap)."
 
 [[members]]
 type = "SplitView"

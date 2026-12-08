@@ -1268,17 +1268,50 @@ class UiEffectAnalyzer:
             tags.add(f"blocking:{decl.ui_effect}")
         return tags
 
+    def _match_forbidden_effect(
+        self,
+        cur_key: str,
+        cur: RealtimeCallable,
+        *,
+        blocking_category: str | None = None,
+        forbidden_tag: str | None = None,
+        callable_tags: dict[str, set[str]] | None = None,
+    ) -> RealtimeEffect | None:
+        if blocking_category is not None:
+            return next(
+                (e for e in cur.events if isinstance(e, RealtimeEffect) and e.category == blocking_category),
+                None,
+            )
+        if forbidden_tag is not None and callable_tags is not None and forbidden_tag in callable_tags.get(cur_key, ()):
+            return RealtimeEffect(
+                forbidden_tag,
+                cur.label,
+                cur.declaration.line,
+                cur.declaration.col,
+                cur.source_file,
+            )
+        return None
+
     def _find_effect_path(
         self,
         root_key: str,
-        predicate,
-    ) -> tuple[RealtimeCallable, list[str], RealtimeEffect | None] | None:
+        *,
+        blocking_category: str | None = None,
+        forbidden_tag: str | None = None,
+        callable_tags: dict[str, set[str]] | None = None,
+    ) -> tuple[RealtimeCallable, list[str], RealtimeEffect] | None:
         queue: list[tuple[str, list[str]]] = [(root_key, [self.callables[root_key].label])]
         visited: set[str] = {root_key}
         while queue:
             cur_key, path = queue.pop(0)
             cur = self.callables[cur_key]
-            matched_effect = predicate(cur_key, cur)
+            matched_effect = self._match_forbidden_effect(
+                cur_key,
+                cur,
+                blocking_category=blocking_category,
+                forbidden_tag=forbidden_tag,
+                callable_tags=callable_tags,
+            )
             if matched_effect is not None:
                 return cur, path, matched_effect
             for event in cur.events:
@@ -1324,15 +1357,9 @@ class UiEffectAnalyzer:
                                 )
                     elif forbidden.startswith("blocking:"):
                         want_cat = forbidden.split(":", 1)[1]
-                        hit = self._find_effect_path(
-                            key,
-                            lambda _k, c, cat=want_cat: next(
-                                (e for e in c.events if isinstance(e, RealtimeEffect) and e.category == cat), None
-                            ),
-                        )
+                        hit = self._find_effect_path(key, blocking_category=want_cat)
                         if hit is not None:
                             _target, path, eff = hit
-                            assert eff is not None
                             with self.session.source(callable_.source_file):
                                 self.session.error(
                                     f"@{ann.name} callable '{callable_.label}' reaches forbidden @blocking({want_cat}) "
@@ -1343,11 +1370,8 @@ class UiEffectAnalyzer:
                     else:
                         hit = self._find_effect_path(
                             key,
-                            lambda k, c, want=forbidden: (
-                                RealtimeEffect(want, c.label, c.declaration.line, c.declaration.col, c.source_file)
-                                if want in callable_tags.get(k, ())
-                                else None
-                            ),
+                            forbidden_tag=forbidden,
+                            callable_tags=callable_tags,
                         )
                         if hit is not None:
                             target, path, _eff = hit
