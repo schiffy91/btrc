@@ -1,0 +1,22 @@
+//! Imports the retained declarative UI builders, reactive bindings, window lifecycle and JSON template loader.
+//!
+//! @example Build a declarative mixer tree
+//! ```btrc
+//! import Library.UI.Declarative;
+//!
+//! @state double volume = 0.8;
+//! var spec = UI.window("Mixer", 360, 180).dark().body(
+//! 	UI.column([
+//! 		UI.label(() => f"Volume: {(int)(volume * 100)}%").font(20, bold=true),
+//! 		UI.slider(0.0, 1.0, value=volume),
+//! 		UI.button("Reset", onClick=() => { volume = 0.8; }),
+//! 	], gap=12, pad=20)
+//! );
+//! if (spec.title() != "Mixer" || !spec.isDark()) { return 1; }
+//! ```
+
+import Library.UI.Declarative.UI;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UITemplate;
+import Library.UI.Declarative.UIWindow;

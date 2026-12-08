@@ -1,0 +1,849 @@
+//! JSON declarative UI template parser, reactive bindings and modification-time file cache.
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
+import Library.Core.Reactive.StateCell;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Text.Strings;
+import Library.Media.Image.Pixels;
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
+import Library.UI.Declarative.UI;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Declarative.UIWindow;
+import Library.UI.Native;
+
+/// Registry of named reactive `StateCell` bindings and action callbacks resolved by `UITemplate.build`.
+///
+/// @example Bind reactive state and an action to a JSON template
+/// ```btrc
+/// import Library.UI.Declarative;
+///
+/// @state double volume = 0.8;
+/// var bindings = UITemplateBindings()
+/// 	.bindDouble("volume", volume)
+/// 	.onAction("reset", () => { volume = 0.8; });
+/// var tpl = UITemplate.parse("{\"type\":\"window\",\"title\":\"Mixer\",\"width\":360,\"height\":180,\"dark\":true,\"body\":{\"type\":\"column\",\"gap\":12,\"pad\":20,\"children\":[{\"type\":\"label\",\"text\":\"Volume: {volume:%}\",\"fontSize\":20,\"bold\":true},{\"type\":\"slider\",\"min\":0,\"max\":1,\"bind\":\"volume\"},{\"type\":\"button\",\"title\":\"Reset\",\"onClick\":\"reset\"}]}}");
+/// var spec = tpl.build(bindings);
+/// if (spec.title() != "Mixer" || !spec.isDark()) { return 1; }
+/// ```
+class UITemplateBindings {
+	private Map<string, StateCell<double>> _doubles = {};
+	private Map<string, StateCell<string>> _strings = {};
+	private Map<string, StateCell<bool>> _bools = {};
+	private Map<string, StateCell<int>> _ints = {};
+	private Map<string, IUIAction> _actions = {};
+
+	/// Creates an empty template binding registry.
+	public UITemplateBindings() {}
+
+	/// Registers a named `StateCell<double>` for slider bindings and text interpolation.
+	public UITemplateBindings bindDouble(string name, StateCell<double> cell) {
+		self._doubles.put(name, cell);
+		return self;
+	}
+
+	/// Registers a named `StateCell<string>` for text-field bindings and text interpolation.
+	public UITemplateBindings bindString(string name, StateCell<string> cell) {
+		self._strings.put(name, cell);
+		return self;
+	}
+
+	/// Registers a named `StateCell<bool>` for progress, visibility, enabled and text interpolation.
+	public UITemplateBindings bindBool(string name, StateCell<bool> cell) {
+		self._bools.put(name, cell);
+		return self;
+	}
+
+	/// Registers a named `StateCell<int>` for selection bindings and text interpolation.
+	public UITemplateBindings bindInt(string name, StateCell<int> cell) {
+		self._ints.put(name, cell);
+		return self;
+	}
+
+	/// Registers a named `IUIAction` callback for `onClick` and `onClose` bindings.
+	public UITemplateBindings onAction(string name, IUIAction action) {
+		self._actions.put(name, action);
+		return self;
+	}
+
+	/// Looks up a registered `StateCell<double>`, or null when absent.
+	public StateCell<double>? doubleCell(string name) {
+		if (!self._doubles.has(name)) { return null; }
+		return self._doubles.get(name);
+	}
+
+	/// Looks up a registered `StateCell<string>`, or null when absent.
+	public StateCell<string>? stringCell(string name) {
+		if (!self._strings.has(name)) { return null; }
+		return self._strings.get(name);
+	}
+
+	/// Looks up a registered `StateCell<bool>`, or null when absent.
+	public StateCell<bool>? boolCell(string name) {
+		if (!self._bools.has(name)) { return null; }
+		return self._bools.get(name);
+	}
+
+	/// Looks up a registered `StateCell<int>`, or null when absent.
+	public StateCell<int>? intCell(string name) {
+		if (!self._ints.has(name)) { return null; }
+		return self._ints.get(name);
+	}
+
+	/// Looks up a registered `IUIAction`, or null when absent.
+	public IUIAction? action(string name) {
+		if (!self._actions.has(name)) { return null; }
+		return self._actions.get(name);
+	}
+}
+
+/// One pre-parsed segment of a template text string: either literal text or a `{name}` binding.
+class UITemplateTextSegment {
+	/// True when this segment resolves a named state cell rather than literal text.
+	public bool isBinding;
+	/// Literal text or state cell binding name.
+	public string value;
+	/// Optional format modifier (`""` or `"%"` for percentage formatting of doubles).
+	public string format;
+
+	/// Creates a literal or binding text segment.
+	public UITemplateTextSegment(bool isBinding, string value, string format = "") {
+		self.isBinding = isBinding;
+		self.value = value;
+		self.format = format;
+	}
+}
+
+/// Evaluates pre-parsed template text segments inside `ReactiveScope` so bound cells patch in O(1).
+class UITemplateTextProvider implements IStringProvider {
+	private Vector<UITemplateTextSegment> _segments;
+	private UITemplateBindings _bindings;
+
+	/// Creates a reactive text provider over pre-parsed template segments.
+	public UITemplateTextProvider(Vector<UITemplateTextSegment> segments, UITemplateBindings bindings) {
+		self._segments = segments;
+		self._bindings = bindings;
+	}
+
+	/// Evaluates every literal and bound cell segment and returns the formatted string.
+	public string get() {
+		var sb = StringBuilder();
+		for (int i = 0; i < self._segments.length; i++) {
+			UITemplateTextSegment seg = self._segments.get(i);
+			if (!seg.isBinding) {
+				sb.append(seg.value);
+				continue;
+			}
+			StateCell<string>? strCell = self._bindings.stringCell(seg.value);
+			if (strCell != null) {
+				sb.append(strCell.get());
+				continue;
+			}
+			StateCell<double>? dblCell = self._bindings.doubleCell(seg.value);
+			if (dblCell != null) {
+				double val = dblCell.get();
+				if (seg.format == "%") {
+					sb.append(f"{(int)(val * 100.0)}%");
+				} else {
+					sb.append(f"{val}");
+				}
+				continue;
+			}
+			StateCell<int>? intCell = self._bindings.intCell(seg.value);
+			if (intCell != null) {
+				sb.append(Strings.fromInt(intCell.get()));
+				continue;
+			}
+			StateCell<bool>? boolCell = self._bindings.boolCell(seg.value);
+			if (boolCell != null) {
+				sb.append(boolCell.get() ? "true" : "false");
+				continue;
+			}
+			sb.append(f"{{{seg.value}}}");
+		}
+		return sb.toString();
+	}
+}
+
+/// Reads a bound `StateCell<bool>` inside `ReactiveScope` for template visibility, progress or enabled flags.
+class UITemplateBoolCellProvider implements IBoolProvider {
+	private StateCell<bool> _cell;
+	private bool _invert;
+
+	/// Creates a boolean provider tracking `cell`, optionally negated.
+	public UITemplateBoolCellProvider(StateCell<bool> cell, bool invert = false) {
+		self._cell = cell;
+		self._invert = invert;
+	}
+
+	/// Reads the bound boolean cell and tracks it in any active `ReactiveScope`.
+	public bool get() {
+		bool value = self._cell.get();
+		return self._invert ? !value : value;
+	}
+}
+
+/// Typed AST node produced once by parsing a JSON declarative UI template.
+class UITemplateNode {
+	/// Widget kind (`window`, `column`, `row`, `panel`, `scrollView`, `label`, `button`, `slider`, `textField`, `progress`, `select`, `spacer`).
+	public string kind;
+	/// Optional lookup identifier.
+	public string id = "";
+	/// Title for `window` or `button`.
+	public string title = "";
+	/// Raw text for `label` or `textField`.
+	public string text = "";
+	/// Placeholder text for `textField`.
+	public string placeholder = "";
+	/// State cell binding name for `slider`, `textField`, `progress`, `select` or `label`.
+	public string bind = "";
+	/// Action callback name for `button` (`onClick`) or `window` (`onClose`).
+	public string actionName = "";
+	/// Optional system symbol name for `button`.
+	public string symbol = "";
+	/// Button semantic role (`default`, `primary`, `destructive`, `subtle`).
+	public string role = "";
+	/// Alignment keyword (`leading`, `center`, `trailing`, `start`, `end`).
+	public string align = "";
+	/// Tooltip text.
+	public string toolTip = "";
+	/// Accessibility label text.
+	public string accessibilityLabel = "";
+	/// Optional visibility cell binding name.
+	public string visibleBind = "";
+	/// Optional enabled cell binding name.
+	public string enabledBind = "";
+	/// Pre-parsed text interpolation segments for `label`.
+	public Vector<UITemplateTextSegment> textSegments = [];
+	/// Whether `textSegments` contains at least one `{name}` binding.
+	public bool hasTextBindings = false;
+	/// Static option titles for `select`.
+	public Vector<string> items = [];
+	/// Logical width (window, spacer or explicit node width).
+	public double width = 0.0;
+	/// Logical height (window, spacer or explicit node height).
+	public double height = 0.0;
+	/// Whether explicit `width`/`height` was provided.
+	public bool hasSize = false;
+	/// Minimum logical width for `window`.
+	public double minWidth = 0.0;
+	/// Minimum logical height for `window`.
+	public double minHeight = 0.0;
+	/// Whether `minWidth`/`minHeight` was provided.
+	public bool hasMinSize = false;
+	/// Stack spacing (`gap`).
+	public double gap = 0.0;
+	/// Uniform padding (`pad`).
+	public double pad = 0.0;
+	/// Panel or background corner radius.
+	public double cornerRadius = 0.0;
+	/// Panel border stroke width.
+	public double borderWidth = 0.0;
+	/// Slider minimum value.
+	public double minValue = 0.0;
+	/// Slider maximum value.
+	public double maxValue = 1.0;
+	/// Slider step increment.
+	public double step = 0.0;
+	/// Static slider initial value.
+	public double initialNumber = 0.0;
+	/// Whether static slider value was explicitly provided.
+	public bool hasInitialNumber = false;
+	/// Static initial selection index for `select`.
+	public int selectedIndex = 0;
+	/// Font size in points.
+	public double fontSize = 0.0;
+	/// Whether font size was explicitly provided.
+	public bool hasFont = false;
+	/// Bold font flag for `label`.
+	public bool bold = false;
+	/// Monospaced digits flag for `label`.
+	public bool mono = false;
+	/// Secondary text style flag for `label`.
+	public bool secondary = false;
+	/// Multiline wrapping flag for `label`.
+	public bool wrap = false;
+	/// Dark appearance flag for `window` or `panel`.
+	public bool dark = false;
+	/// Light appearance flag for `window` or `panel`.
+	public bool light = false;
+	/// Primary button shortcut flag.
+	public bool primary = false;
+	/// Borderless flag for `textField`.
+	public bool borderless = false;
+	/// Static running flag for `progress`.
+	public bool running = true;
+	/// Static hidden flag when `"visible": false`.
+	public bool hidden = false;
+	/// Static disabled flag when `"enabled": false`.
+	public bool disabled = false;
+	/// Scroll view logical content width.
+	public double contentWidth = 0.0;
+	/// Scroll view logical content height.
+	public double contentHeight = 0.0;
+	/// Foreground/text/indicator RGBA color.
+	public RGBA? color = null;
+	/// Background or panel fill RGBA color.
+	public RGBA? fill = null;
+	/// Panel border RGBA color.
+	public RGBA? borderColor = null;
+	/// Slider accent RGBA color.
+	public RGBA? accentColor = null;
+	/// Slider track RGBA color.
+	public RGBA? trackColor = null;
+	/// Optional single child node (`window.body`, `panel.child`, `scrollView.child`).
+	public UITemplateNode? child = null;
+	/// Ordered child nodes (`column`, `row`, `panel`, `window`).
+	public Vector<UITemplateNode> children = [];
+
+	/// Creates a template AST node of the given widget kind.
+	public UITemplateNode(string kind) { self.kind = kind; }
+}
+
+/// Parsed declarative UI template that builds `UIWindowSpec` or `IUINode` trees without reparsing JSON.
+class UITemplate {
+	private UITemplateNode _root;
+
+	private UITemplate(UITemplateNode root) { self._root = root; }
+
+	/// Parses a JSON declarative UI template string into a reusable `UITemplate` AST.
+	///
+	/// @throws when the JSON is malformed, not an object or contains an unsupported node type
+	class UITemplate parse(string jsonText) {
+		JSONValue doc = JSONValue.parse(jsonText);
+		if (doc.isError() || !doc.isObject()) {
+			throw "UITemplate.parse: invalid JSON template object";
+		}
+		UITemplateNode root = UITemplate.parseNode(doc);
+		return UITemplate(root);
+	}
+
+	/// Root AST node of this parsed template.
+	public UITemplateNode root() { return self._root; }
+
+	/// Reports whether the template root describes a top-level `window`.
+	public bool isWindow() { return self._root.kind == "window"; }
+
+	/// Builds a ready-to-mount `UIWindowSpec` from this template and `bindings`.
+	///
+	/// When the template root is a view node rather than a `window`, wraps it in
+	/// a default 480x320 window specification.
+	public UIWindowSpec build(UITemplateBindings bindings) {
+		if (self._root.kind == "window") {
+			return self.buildWindowNode(self._root, bindings);
+		}
+		return UI.window("", 480.0, 320.0).body(self.buildViewNode(self._root, bindings));
+	}
+
+	/// Builds a `UIWindowSpec` from a `window`-rooted template.
+	///
+	/// @throws when the template root is not a `window`
+	public UIWindowSpec buildWindow(UITemplateBindings bindings) {
+		if (self._root.kind != "window") {
+			throw f"UITemplate.buildWindow: expected 'window' root but got '{self._root.kind}'";
+		}
+		return self.buildWindowNode(self._root, bindings);
+	}
+
+	/// Builds a declarative `IUINode` subtree from this template and `bindings`.
+	///
+	/// When the root is a `window`, returns its body node.
+	public IUINode buildNode(UITemplateBindings bindings) {
+		if (self._root.kind == "window") {
+			UITemplateNode? body = self._root.child;
+			if (body != null) { return self.buildViewNode(body, bindings); }
+			if (self._root.children.length > 0) {
+				Vector<IUINode> kids = [];
+				for (int i = 0; i < self._root.children.length; i++) {
+					kids.push(self.buildViewNode(self._root.children.get(i), bindings));
+				}
+				return UI.column(kids);
+			}
+			return UI.spacer();
+		}
+		return self.buildViewNode(self._root, bindings);
+	}
+
+	private UIWindowSpec buildWindowNode(UITemplateNode node, UITemplateBindings bindings) {
+		double width = node.width > 0.0 ? node.width : 480.0;
+		double height = node.height > 0.0 ? node.height : 320.0;
+		UIWindowSpec spec = UI.window(node.title, width, height);
+		if (node.dark) { spec.dark(); }
+		else if (node.light) { spec.light(); }
+		if (node.hasMinSize) { spec.minSize(node.minWidth, node.minHeight); }
+		if (!node.actionName.isEmpty()) {
+			IUIAction? onClose = bindings.action(node.actionName);
+			if (onClose != null) { spec.onClose(onClose); }
+		}
+		UITemplateNode? body = node.child;
+		if (body != null) {
+			spec.body(self.buildViewNode(body, bindings));
+		} else if (node.children.length > 0) {
+			Vector<IUINode> kids = [];
+			for (int i = 0; i < node.children.length; i++) {
+				kids.push(self.buildViewNode(node.children.get(i), bindings));
+			}
+			spec.body(UI.column(kids, node.gap, node.pad));
+		}
+		return spec;
+	}
+
+	private IBoolProvider? resolveBoolBinding(string name, UITemplateBindings bindings) {
+		if (name.isEmpty()) { return null; }
+		bool invert = false;
+		string lookup = name;
+		if (name.startsWith("!")) {
+			invert = true;
+			lookup = name.substring(1, name.length - 1);
+		}
+		StateCell<bool>? cell = bindings.boolCell(lookup);
+		if (cell == null) { return null; }
+		return UITemplateBoolCellProvider(cell, invert);
+	}
+
+	private IUINode buildViewNode(UITemplateNode node, UITemplateBindings bindings) {
+		if (node.kind == "column" || node.kind == "row") {
+			Vector<IUINode> kids = [];
+			for (int i = 0; i < node.children.length; i++) {
+				kids.push(self.buildViewNode(node.children.get(i), bindings));
+			}
+			UIStack stack = node.kind == "column" ? UI.column(kids, node.gap, node.pad) : UI.row(kids, node.gap, node.pad);
+			if (node.align == "center") { stack.align(STACK_ALIGN_CENTER); }
+			else if (node.align == "end") { stack.align(STACK_ALIGN_END); }
+			if (!node.id.isEmpty()) { stack.id(node.id); }
+			if (node.hasSize) { stack.size(node.width, node.height); }
+			RGBA? bg = node.fill;
+			if (bg != null) { stack.background(bg, node.cornerRadius); }
+			IBoolProvider? vis = self.resolveBoolBinding(node.visibleBind, bindings);
+			if (vis != null) { stack.visible(vis); }
+			else if (node.hidden) { stack.hidden(true); }
+			if (!node.toolTip.isEmpty()) { stack.toolTip(node.toolTip); }
+			if (!node.accessibilityLabel.isEmpty()) { stack.accessibilityLabel(node.accessibilityLabel); }
+			return stack;
+		}
+		if (node.kind == "panel") {
+			UIPanel panel = UI.panel(null, node.fill, node.cornerRadius, node.pad);
+			if (node.dark) { panel.dark(); }
+			else if (node.light) { panel.light(); }
+			RGBA? bColor = node.borderColor;
+			if (bColor != null && node.borderWidth > 0.0) { panel.border(bColor, node.borderWidth); }
+			UITemplateNode? single = node.child;
+			if (single != null) { panel.child(self.buildViewNode(single, bindings)); }
+			for (int i = 0; i < node.children.length; i++) {
+				panel.child(self.buildViewNode(node.children.get(i), bindings));
+			}
+			if (!node.id.isEmpty()) { panel.id(node.id); }
+			if (node.hasSize) { panel.size(node.width, node.height); }
+			IBoolProvider? vis = self.resolveBoolBinding(node.visibleBind, bindings);
+			if (vis != null) { panel.visible(vis); }
+			else if (node.hidden) { panel.hidden(true); }
+			if (!node.toolTip.isEmpty()) { panel.toolTip(node.toolTip); }
+			if (!node.accessibilityLabel.isEmpty()) { panel.accessibilityLabel(node.accessibilityLabel); }
+			return panel;
+		}
+		if (node.kind == "scrollView") {
+			UITemplateNode? content = node.child;
+			IUINode? mountedChild = content != null ? self.buildViewNode(content, bindings) : null;
+			UIScrollView scroll = UI.scrollView(mountedChild, node.contentWidth, node.contentHeight);
+			if (!node.id.isEmpty()) { scroll.id(node.id); }
+			if (node.hasSize) { scroll.size(node.width, node.height); }
+			if (node.pad > 0.0) { scroll.pad(node.pad); }
+			IBoolProvider? vis = self.resolveBoolBinding(node.visibleBind, bindings);
+			if (vis != null) { scroll.visible(vis); }
+			else if (node.hidden) { scroll.hidden(true); }
+			return scroll;
+		}
+		if (node.kind == "label") {
+			UILabel label = UI.text(node.text);
+			if (node.hasTextBindings) {
+				label = UI.label(UITemplateTextProvider(node.textSegments, bindings));
+			} else if (!node.bind.isEmpty()) {
+				Vector<UITemplateTextSegment> singleSeg = [UITemplateTextSegment(true, node.bind, "")];
+				label = UI.label(UITemplateTextProvider(singleSeg, bindings));
+			}
+			if (node.hasFont) { label.font(node.fontSize, node.bold, node.mono); }
+			if (node.secondary) { label.secondary(true); }
+			if (node.wrap) { label.wrap(true); }
+			RGBA? textColor = node.color;
+			if (textColor != null) { label.color(textColor); }
+			if (node.align == "center") { label.align(TEXT_ALIGN_CENTER); }
+			else if (node.align == "trailing" || node.align == "right") { label.align(TEXT_ALIGN_TRAILING); }
+			else if (node.align == "leading" || node.align == "left") { label.align(TEXT_ALIGN_LEADING); }
+			if (!node.id.isEmpty()) { label.id(node.id); }
+			if (node.hasSize) { label.size(node.width, node.height); }
+			if (node.pad > 0.0) { label.pad(node.pad); }
+			RGBA? bg = node.fill;
+			if (bg != null) { label.background(bg, node.cornerRadius); }
+			IBoolProvider? vis = self.resolveBoolBinding(node.visibleBind, bindings);
+			if (vis != null) { label.visible(vis); }
+			else if (node.hidden) { label.hidden(true); }
+			if (!node.toolTip.isEmpty()) { label.toolTip(node.toolTip); }
+			if (!node.accessibilityLabel.isEmpty()) { label.accessibilityLabel(node.accessibilityLabel); }
+			return label;
+		}
+		if (node.kind == "button") {
+			IUIAction? click = node.actionName.isEmpty() ? null : bindings.action(node.actionName);
+			UIButton button = UI.button(node.title, click);
+			if (node.primary || node.role == "primary") { button.primary(); }
+			else if (node.role == "destructive") { button.destructive(); }
+			else if (node.role == "subtle") { button.subtle(); }
+			if (!node.symbol.isEmpty()) { button.symbol(node.symbol); }
+			if (node.hasFont) { button.font(node.fontSize); }
+			IBoolProvider? en = self.resolveBoolBinding(node.enabledBind, bindings);
+			if (en != null) { button.enabled(en); }
+			else if (node.disabled) { button.disabled(true); }
+			if (!node.id.isEmpty()) { button.id(node.id); }
+			if (node.hasSize) { button.size(node.width, node.height); }
+			if (node.pad > 0.0) { button.pad(node.pad); }
+			IBoolProvider? vis = self.resolveBoolBinding(node.visibleBind, bindings);
+			if (vis != null) { button.visible(vis); }
+			else if (node.hidden) { button.hidden(true); }
+			if (!node.toolTip.isEmpty()) { button.toolTip(node.toolTip); }
+			if (!node.accessibilityLabel.isEmpty()) { button.accessibilityLabel(node.accessibilityLabel); }
+			return button;
+		}
+		if (node.kind == "slider") {
+			StateCell<double>? cell = node.bind.isEmpty() ? null : bindings.doubleCell(node.bind);
+			UISlider slider = UISlider(node.minValue, node.maxValue, cell, node.step, node.initialNumber, node.hasInitialNumber);
+			RGBA? accent = node.accentColor;
+			if (accent != null) { slider.accent(accent); }
+			RGBA? track = node.trackColor;
+			if (track != null) { slider.track(track); }
+			IBoolProvider? en = self.resolveBoolBinding(node.enabledBind, bindings);
+			if (en != null) { slider.enabled(en); }
+			else if (node.disabled) { slider.disabled(true); }
+			if (!node.id.isEmpty()) { slider.id(node.id); }
+			if (node.hasSize) { slider.size(node.width, node.height); }
+			if (node.pad > 0.0) { slider.pad(node.pad); }
+			IBoolProvider? vis = self.resolveBoolBinding(node.visibleBind, bindings);
+			if (vis != null) { slider.visible(vis); }
+			else if (node.hidden) { slider.hidden(true); }
+			if (!node.toolTip.isEmpty()) { slider.toolTip(node.toolTip); }
+			if (!node.accessibilityLabel.isEmpty()) { slider.accessibilityLabel(node.accessibilityLabel); }
+			return slider;
+		}
+		if (node.kind == "textField") {
+			StateCell<string>? cell = node.bind.isEmpty() ? null : bindings.stringCell(node.bind);
+			UITextField field = UI.textField(cell, node.placeholder, node.text);
+			if (node.hasFont) { field.font(node.fontSize); }
+			if (node.borderless) { field.borderless(true); }
+			if (node.align == "center") { field.align(TEXT_ALIGN_CENTER); }
+			else if (node.align == "trailing" || node.align == "right") { field.align(TEXT_ALIGN_TRAILING); }
+			else if (node.align == "leading" || node.align == "left") { field.align(TEXT_ALIGN_LEADING); }
+			IBoolProvider? en = self.resolveBoolBinding(node.enabledBind, bindings);
+			if (en != null) { field.enabled(en); }
+			else if (node.disabled) { field.disabled(true); }
+			if (!node.id.isEmpty()) { field.id(node.id); }
+			if (node.hasSize) { field.size(node.width, node.height); }
+			if (node.pad > 0.0) { field.pad(node.pad); }
+			IBoolProvider? vis = self.resolveBoolBinding(node.visibleBind, bindings);
+			if (vis != null) { field.visible(vis); }
+			else if (node.hidden) { field.hidden(true); }
+			if (!node.toolTip.isEmpty()) { field.toolTip(node.toolTip); }
+			if (!node.accessibilityLabel.isEmpty()) { field.accessibilityLabel(node.accessibilityLabel); }
+			return field;
+		}
+		if (node.kind == "progress") {
+			IBoolProvider? runFn = self.resolveBoolBinding(node.bind, bindings);
+			UIProgress progress = UI.progress(runFn, node.running);
+			RGBA? tint = node.color;
+			if (tint != null) { progress.color(tint); }
+			if (!node.id.isEmpty()) { progress.id(node.id); }
+			if (node.hasSize) { progress.size(node.width, node.height); }
+			if (node.pad > 0.0) { progress.pad(node.pad); }
+			IBoolProvider? vis = self.resolveBoolBinding(node.visibleBind, bindings);
+			if (vis != null) { progress.visible(vis); }
+			else if (node.hidden) { progress.hidden(true); }
+			if (!node.toolTip.isEmpty()) { progress.toolTip(node.toolTip); }
+			if (!node.accessibilityLabel.isEmpty()) { progress.accessibilityLabel(node.accessibilityLabel); }
+			return progress;
+		}
+		if (node.kind == "select") {
+			StateCell<int>? cell = node.bind.isEmpty() ? null : bindings.intCell(node.bind);
+			UISelectNode select = UI.select(node.items, cell, node.selectedIndex);
+			if (node.hasFont) { select.font(node.fontSize); }
+			IBoolProvider? en = self.resolveBoolBinding(node.enabledBind, bindings);
+			if (en != null) { select.enabled(en); }
+			else if (node.disabled) { select.disabled(true); }
+			if (!node.id.isEmpty()) { select.id(node.id); }
+			if (node.hasSize) { select.size(node.width, node.height); }
+			if (node.pad > 0.0) { select.pad(node.pad); }
+			IBoolProvider? vis = self.resolveBoolBinding(node.visibleBind, bindings);
+			if (vis != null) { select.visible(vis); }
+			else if (node.hidden) { select.hidden(true); }
+			if (!node.toolTip.isEmpty()) { select.toolTip(node.toolTip); }
+			if (!node.accessibilityLabel.isEmpty()) { select.accessibilityLabel(node.accessibilityLabel); }
+			return select;
+		}
+		if (node.kind == "spacer") {
+			UISpacer spacer = UI.spacer(node.width, node.height);
+			if (!node.id.isEmpty()) { spacer.id(node.id); }
+			return spacer;
+		}
+		throw f"UITemplate: unsupported node type '{node.kind}'";
+	}
+
+	private class bool isKnownKind(string kind) { return kind == "window" || kind == "column" || kind == "row" || kind == "panel" || kind == "scrollView" || kind == "label" || kind == "button" || kind == "slider" || kind == "textField" || kind == "progress" || kind == "select" || kind == "spacer"; }
+
+	private class int hexNibble(char ch) {
+		if (ch >= '0' && ch <= '9') { return (int)(ch - '0'); }
+		if (ch >= 'a' && ch <= 'f') { return 10 + (int)(ch - 'a'); }
+		if (ch >= 'A' && ch <= 'F') { return 10 + (int)(ch - 'A'); }
+		return -1;
+	}
+
+	private class int hexByte(string s, int offset) {
+		int hi = UITemplate.hexNibble(s[offset]);
+		int lo = UITemplate.hexNibble(s[offset + 1]);
+		if (hi < 0 || lo < 0) { throw f"UITemplate: invalid hex color '{s}'"; }
+		return hi * 16 + lo;
+	}
+
+	private class RGBA? parseColor(JSONValue value) {
+		if (value.isNull()) { return null; }
+		if (value.isString()) {
+			string raw = value.asString().trim();
+			if (raw.startsWith("#")) { raw = raw.substring(1, raw.length - 1); }
+			if (raw.length == 6) {
+				return RGBA(UITemplate.hexByte(raw, 0), UITemplate.hexByte(raw, 2), UITemplate.hexByte(raw, 4), 255);
+			}
+			if (raw.length == 8) {
+				return RGBA(UITemplate.hexByte(raw, 0), UITemplate.hexByte(raw, 2), UITemplate.hexByte(raw, 4), UITemplate.hexByte(raw, 6));
+			}
+			throw f"UITemplate: expected #RRGGBB or #RRGGBBAA color, got '{value.asString()}'";
+		}
+		if (value.isArray() && (value.length == 3 || value.length == 4)) {
+			int r = value.at(0).asInt();
+			int g = value.at(1).asInt();
+			int b = value.at(2).asInt();
+			int a = value.length == 4 ? value.at(3).asInt() : 255;
+			return RGBA(r, g, b, a);
+		}
+		throw "UITemplate: invalid color value";
+	}
+
+	private class void parseTextSegments(string raw, UITemplateNode target) {
+		int len = raw.length;
+		int pos = 0;
+		var literal = StringBuilder();
+		while (pos < len) {
+			if (raw[pos] == '{') {
+				int close = pos + 1;
+				while (close < len && raw[close] != '}') { close++; }
+				if (close < len && close > pos + 1) {
+					if (literal.length > 0) {
+						target.textSegments.push(UITemplateTextSegment(false, literal.toString(), ""));
+						literal = StringBuilder();
+					}
+					string token = raw.substring(pos + 1, close - pos - 1);
+					int colon = token.indexOf(":");
+					if (colon > 0) {
+						string name = token.substring(0, colon).trim();
+						string fmt = token.substring(colon + 1, token.length - colon - 1).trim();
+						target.textSegments.push(UITemplateTextSegment(true, name, fmt));
+					} else {
+						target.textSegments.push(UITemplateTextSegment(true, token.trim(), ""));
+					}
+					target.hasTextBindings = true;
+					pos = close + 1;
+					continue;
+				}
+			}
+			literal.appendChar(raw[pos]);
+			pos++;
+		}
+		if (literal.length > 0) {
+			target.textSegments.push(UITemplateTextSegment(false, literal.toString(), ""));
+		}
+	}
+
+	private class UITemplateNode parseNode(JSONValue obj) {
+		if (!obj.isObject()) {
+			throw "UITemplate.parse: node must be a JSON object";
+		}
+		JSONValue typeVal = obj.get("type");
+		if (!typeVal.isString()) {
+			throw "UITemplate.parse: node missing string 'type'";
+		}
+		string kind = typeVal.asString();
+		if (!UITemplate.isKnownKind(kind)) {
+			throw f"UITemplate.parse: unknown node type '{kind}'";
+		}
+		var node = UITemplateNode(kind);
+		if (obj.get("id").isString()) { node.id = obj.get("id").asString(); }
+		if (obj.get("title").isString()) { node.title = obj.get("title").asString(); }
+		if (obj.get("text").isString()) {
+			node.text = obj.get("text").asString();
+			if (kind == "label") {
+				UITemplate.parseTextSegments(node.text, node);
+			}
+		}
+		if (obj.get("placeholder").isString()) { node.placeholder = obj.get("placeholder").asString(); }
+		if (obj.get("bind").isString()) { node.bind = obj.get("bind").asString(); }
+		if (obj.get("onClick").isString()) { node.actionName = obj.get("onClick").asString(); }
+		if (obj.get("onClose").isString()) { node.actionName = obj.get("onClose").asString(); }
+		if (obj.get("symbol").isString()) { node.symbol = obj.get("symbol").asString(); }
+		if (obj.get("role").isString()) { node.role = obj.get("role").asString().toLower(); }
+		if (obj.get("align").isString()) { node.align = obj.get("align").asString().toLower(); }
+		if (obj.get("toolTip").isString()) { node.toolTip = obj.get("toolTip").asString(); }
+		if (obj.get("accessibilityLabel").isString()) { node.accessibilityLabel = obj.get("accessibilityLabel").asString(); }
+		if (obj.get("width").isNumber()) { node.width = obj.get("width").asFloat(); node.hasSize = true; }
+		if (obj.get("height").isNumber()) { node.height = obj.get("height").asFloat(); node.hasSize = true; }
+		if (obj.get("minWidth").isNumber() || obj.get("minHeight").isNumber()) {
+			node.minWidth = obj.get("minWidth").asFloat();
+			node.minHeight = obj.get("minHeight").asFloat();
+			node.hasMinSize = true;
+		}
+		if (obj.get("gap").isNumber()) { node.gap = obj.get("gap").asFloat(); }
+		if (obj.get("pad").isNumber()) { node.pad = obj.get("pad").asFloat(); }
+		if (obj.get("cornerRadius").isNumber()) { node.cornerRadius = obj.get("cornerRadius").asFloat(); }
+		if (obj.get("borderWidth").isNumber()) { node.borderWidth = obj.get("borderWidth").asFloat(); }
+		if (obj.get("min").isNumber()) { node.minValue = obj.get("min").asFloat(); }
+		if (obj.get("max").isNumber()) { node.maxValue = obj.get("max").asFloat(); }
+		if (obj.get("step").isNumber()) { node.step = obj.get("step").asFloat(); }
+		if (obj.get("value").isNumber()) { node.initialNumber = obj.get("value").asFloat(); node.hasInitialNumber = true; }
+		if (obj.get("selected").isNumber()) { node.selectedIndex = obj.get("selected").asInt(); }
+		if (obj.get("fontSize").isNumber()) { node.fontSize = obj.get("fontSize").asFloat(); node.hasFont = true; }
+		if (obj.get("bold").isBool()) { node.bold = obj.get("bold").asBool(); }
+		if (obj.get("mono").isBool()) { node.mono = obj.get("mono").asBool(); }
+		if (obj.get("secondary").isBool()) { node.secondary = obj.get("secondary").asBool(); }
+		if (obj.get("wrap").isBool()) { node.wrap = obj.get("wrap").asBool(); }
+		if (obj.get("dark").isBool()) { node.dark = obj.get("dark").asBool(); }
+		if (obj.get("light").isBool()) { node.light = obj.get("light").asBool(); }
+		if (obj.get("primary").isBool()) { node.primary = obj.get("primary").asBool(); }
+		if (obj.get("borderless").isBool()) { node.borderless = obj.get("borderless").asBool(); }
+		if (obj.get("running").isBool()) { node.running = obj.get("running").asBool(); }
+		if (obj.get("contentWidth").isNumber()) { node.contentWidth = obj.get("contentWidth").asFloat(); }
+		if (obj.get("contentHeight").isNumber()) { node.contentHeight = obj.get("contentHeight").asFloat(); }
+		JSONValue visVal = obj.get("visible");
+		if (visVal.isString()) { node.visibleBind = visVal.asString(); }
+		else if (visVal.isBool()) { node.hidden = !visVal.asBool(); }
+		JSONValue enVal = obj.get("enabled");
+		if (enVal.isString()) { node.enabledBind = enVal.asString(); }
+		else if (enVal.isBool()) { node.disabled = !enVal.asBool(); }
+		if (!obj.get("color").isNull()) { node.color = UITemplate.parseColor(obj.get("color")); }
+		if (!obj.get("fill").isNull()) { node.fill = UITemplate.parseColor(obj.get("fill")); }
+		if (!obj.get("background").isNull()) { node.fill = UITemplate.parseColor(obj.get("background")); }
+		if (!obj.get("borderColor").isNull()) { node.borderColor = UITemplate.parseColor(obj.get("borderColor")); }
+		if (!obj.get("accent").isNull()) { node.accentColor = UITemplate.parseColor(obj.get("accent")); }
+		if (!obj.get("track").isNull()) { node.trackColor = UITemplate.parseColor(obj.get("track")); }
+		JSONValue itemsVal = obj.get("items");
+		if (itemsVal.isArray()) {
+			for (int i = 0; i < itemsVal.length; i++) {
+				if (itemsVal.at(i).isString()) { node.items.push(itemsVal.at(i).asString()); }
+			}
+		}
+		JSONValue bodyVal = obj.get("body");
+		if (bodyVal.isObject()) { node.child = UITemplate.parseNode(bodyVal); }
+		JSONValue childVal = obj.get("child");
+		if (childVal.isObject()) { node.child = UITemplate.parseNode(childVal); }
+		JSONValue childrenVal = obj.get("children");
+		if (childrenVal.isArray()) {
+			for (int i = 0; i < childrenVal.length; i++) {
+				node.children.push(UITemplate.parseNode(childrenVal.at(i)));
+			}
+		}
+		return node;
+	}
+}
+
+/// Cached template record paired with the file snapshot active when it was parsed.
+class UITemplateCacheEntry {
+	/// Parsed template AST.
+	public UITemplate template;
+	/// File metadata snapshot (size, device, inode, mtime/ctime nanoseconds) used to detect changes.
+	public FileSnapshot snapshot;
+
+	/// Pairs a parsed template with its inspected file snapshot.
+	public UITemplateCacheEntry(UITemplate template, FileSnapshot snapshot) {
+		self.template = template;
+		self.snapshot = snapshot;
+	}
+}
+
+/// Runtime file cache that parses JSON templates once per file version and auto-invalidates on change.
+///
+/// @example Cache a template file and invalidate on change
+/// ```btrc
+/// import Library.System.FileSystem;
+/// import Library.UI.Declarative;
+///
+/// string dir = FileSystem.tempDir("ui-tpl-doc-");
+/// if (dir.isEmpty()) { return 1; }
+/// string path = PathTools.join(dir, "view.json");
+/// FileSystem.writeText(path, "{\"type\":\"label\",\"text\":\"One\"}");
+/// var cache = UITemplateCache();
+/// var first = cache.load(path);
+/// var second = cache.load(path);
+/// bool ok = first.root().text == "One" && second.root().text == "One" && cache.hitCount() == 1 && cache.parseCount() == 1;
+/// cache.invalidate(path);
+/// ok = ok && !cache.contains(path);
+/// FileSystem.removeRecursive(dir);
+/// if (!ok) { return 1; }
+/// ```
+class UITemplateCache {
+	private Map<string, UITemplateCacheEntry> _entries = {};
+	private int _hits = 0;
+	private int _misses = 0;
+	private int _parses = 0;
+
+	/// Creates an empty template cache.
+	public UITemplateCache() {}
+
+	/// Loads and parses `path`, returning the cached AST when the file snapshot is unchanged.
+	///
+	/// @throws when `path` is missing, unreadable or contains invalid template JSON
+	public UITemplate load(string path) {
+		if (path == null || path.isEmpty()) {
+			throw "UITemplateCache.load: path is empty";
+		}
+		FileSnapshot? current = FileSystem.inspect(path, true);
+		if (current == null || current.kind() != FILE_REGULAR) {
+			throw f"UITemplateCache.load: template file not found: {path}";
+		}
+		if (self._entries.has(path)) {
+			UITemplateCacheEntry existing = self._entries.get(path);
+			if (existing.snapshot.sameVersion(current)) {
+				self._hits++;
+				return existing.template;
+			}
+		}
+		self._misses++;
+		string raw = FileSystem.readText(path);
+		if (raw.isEmpty()) {
+			throw f"UITemplateCache.load: template file is empty or unreadable: {path}";
+		}
+		UITemplate parsed = UITemplate.parse(raw);
+		self._parses++;
+		self._entries.put(path, UITemplateCacheEntry(parsed, current));
+		return parsed;
+	}
+
+	/// Reports whether `path` is currently cached.
+	public bool contains(string path) { return self._entries.has(path); }
+
+	/// Removes a single cached path so the next `load` re-reads and re-parses from disk.
+	public void invalidate(string path) {
+		if (self._entries.has(path)) {
+			self._entries.remove(path);
+		}
+	}
+
+	/// Evicts all cached templates.
+	public void clear() { self._entries.clear(); }
+
+	/// Number of cached template entries currently stored.
+	public int size() { return self._entries.length; }
+
+	/// Number of `load` calls satisfied directly from cache without reparsing.
+	public int hitCount() { return self._hits; }
+
+	/// Number of `load` calls that missed or invalidated stale entries.
+	public int missCount() { return self._misses; }
+
+	/// Total number of JSON template parses executed by this cache.
+	public int parseCount() { return self._parses; }
+}

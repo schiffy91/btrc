@@ -1,0 +1,224 @@
+//! Declarative window specification and mounted window lifecycle handle.
+
+import Library.Core.Collections.Vector;
+import Library.Interop.Callback;
+import Library.UI.Declarative.UIBindings;
+import Library.UI.Declarative.UINode;
+import Library.UI.Native;
+
+/// Appearance override requested for a declarative window.
+enum UIWindowAppearance {
+	/// Follow the host operating system theme.
+	UI_WINDOW_APPEARANCE_SYSTEM = 0,
+	/// Force dark native window chrome and controls.
+	UI_WINDOW_APPEARANCE_DARK = 1,
+	/// Force light native window chrome and controls.
+	UI_WINDOW_APPEARANCE_LIGHT = 2
+};
+
+/// Close-request bridge invoking optional user cleanup and optionally quitting the app loop.
+class UIWindowCloseAdapter implements IWindowCloseRequestHandler {
+	private IUIAction? _onClose;
+	private bool _quitOnClose;
+
+	/// Creates a close handler forwarding to `onClose` and optionally calling `GUI.requestQuit`.
+	public UIWindowCloseAdapter(IUIAction? onClose, bool quitOnClose) {
+		self._onClose = onClose;
+		self._quitOnClose = quitOnClose;
+	}
+
+	/// Runs cleanup, authorizes native window close and quits the event loop when requested.
+	public @ui void closeRequested(IWindowCloseTransaction transaction) {
+		IUIAction? handler = self._onClose;
+		if (handler != null) {
+			handler.invoke();
+		}
+		transaction.decide(WINDOW_CLOSE_DECISION_DISCARD, 0LL);
+		if (self._quitOnClose) {
+			GUI.requestQuit();
+		}
+	}
+}
+
+/// Declarative window builder describing title, size, appearance, close handler and root body.
+///
+/// @example Configure a dark declarative window
+/// ```btrc
+/// import Library.UI.Declarative;
+///
+/// var spec = UI.window("Mixer", 360, 180).dark().minSize(280, 140).body(UI.text("Ready"));
+/// if (spec.title() != "Mixer" || spec.width() != 360.0 || !spec.isDark()) { return 1; }
+/// ```
+class UIWindowSpec {
+	private string _title;
+	private double _width;
+	private double _height;
+	private UIWindowAppearance _appearance = UI_WINDOW_APPEARANCE_SYSTEM;
+	private bool _hasMinSize = false;
+	private double _minWidth = 0.0;
+	private double _minHeight = 0.0;
+	private IUIAction? _onClose = null;
+	private IUINode? _body = null;
+
+	/// Creates a window specification with logical dimensions `(width, height)`.
+	public UIWindowSpec(string title, double width, double height) {
+		self._title = title;
+		self._width = width;
+		self._height = height;
+	}
+
+	/// Requests dark native window appearance on mount.
+	public UIWindowSpec dark() {
+		self._appearance = UI_WINDOW_APPEARANCE_DARK;
+		return self;
+	}
+
+	/// Requests light native window appearance on mount.
+	public UIWindowSpec light() {
+		self._appearance = UI_WINDOW_APPEARANCE_LIGHT;
+		return self;
+	}
+
+	/// Restores system-inherited native window appearance.
+	public UIWindowSpec systemAppearance() {
+		self._appearance = UI_WINDOW_APPEARANCE_SYSTEM;
+		return self;
+	}
+
+	/// Sets the smallest logical content width and height permitted by the window.
+	public UIWindowSpec minSize(double width, double height) {
+		self._hasMinSize = true;
+		self._minWidth = width;
+		self._minHeight = height;
+		return self;
+	}
+
+	/// Registers a callback invoked when the user requests closing the window.
+	public UIWindowSpec onClose(IUIAction handler) {
+		self._onClose = handler;
+		return self;
+	}
+
+	/// Sets the declarative root subtree mounted into the window's content area.
+	public UIWindowSpec body(IUINode root) {
+		self._body = root;
+		return self;
+	}
+
+	/// Window title configured on this specification.
+	public string title() { return self._title; }
+
+	/// Logical content width configured on this specification.
+	public double width() { return self._width; }
+
+	/// Logical content height configured on this specification.
+	public double height() { return self._height; }
+
+	/// Reports whether dark appearance is requested.
+	public bool isDark() { return self._appearance == UI_WINDOW_APPEARANCE_DARK; }
+
+	/// Reports whether light appearance is requested.
+	public bool isLight() { return self._appearance == UI_WINDOW_APPEARANCE_LIGHT; }
+
+	/// Appearance mode configured on this specification.
+	public UIWindowAppearance appearance() { return self._appearance; }
+
+	/// Reports whether an explicit minimum content size was configured.
+	public bool hasMinSize() { return self._hasMinSize; }
+
+	/// Configured minimum logical content width.
+	public double minWidth() { return self._minWidth; }
+
+	/// Configured minimum logical content height.
+	public double minHeight() { return self._minHeight; }
+
+	/// Optional close callback configured on this specification.
+	public IUIAction? closeHandler() { return self._onClose; }
+
+	/// Optional declarative root body configured on this specification.
+	public IUINode? rootNode() { return self._body; }
+}
+
+/// Live native window mounted once from a `UIWindowSpec`, owning its reactive bindings and instrumentation.
+class MountedWindow {
+	private IWindow _window;
+	private IView? _rootView;
+	private UIMountContext _context;
+	private bool _ownsGUI;
+	private bool _closed = false;
+
+	/// Creates a live handle wrapping an already-mounted native window and its binding context.
+	public MountedWindow(IWindow window, IView? rootView, UIMountContext context, bool ownsGUI) {
+		self._window = window;
+		self._rootView = rootView;
+		self._context = context;
+		self._ownsGUI = ownsGUI;
+	}
+
+	/// Underlying native `IWindow` handle.
+	public IWindow window() { return self._window; }
+
+	/// Mounted root `IView` attached to the window, or null when the spec had no body.
+	public IView? rootView() { return self._rootView; }
+
+	/// Callback scope owning native event subscriptions for this window.
+	public CallbackScope scope() { return self._context.scope(); }
+
+	/// Number of times this window tree was mounted (always 1 while mounted; zero view rebuilds).
+	public int mountCount() { return self._context.stats().mountCount(); }
+
+	/// Number of O(1) reactive control patches applied since initial mount.
+	public int patchCount() { return self._context.stats().patchCount(); }
+
+	/// Total native views created across mount and keyed dynamic insertions.
+	public int nativeControlCount() { return self._context.stats().nativeControlCount(); }
+
+	/// Number of `UI.forEach` item subtrees newly created.
+	public int forEachCreatedCount() { return self._context.stats().forEachCreatedCount(); }
+
+	/// Number of `UI.forEach` item subtrees recycled across list updates without rebuilding.
+	public int forEachRecycledCount() { return self._context.stats().forEachRecycledCount(); }
+
+	/// Mounted native labels in mount order.
+	public Vector<ILabel> labels() { return self._context.registry().labels(); }
+
+	/// Mounted native sliders in mount order.
+	public Vector<ISlider> sliders() { return self._context.registry().sliders(); }
+
+	/// Mounted native buttons in mount order.
+	public Vector<IButton> buttons() { return self._context.registry().buttons(); }
+
+	/// Mounted native text fields in mount order.
+	public Vector<ITextField> textFields() { return self._context.registry().textFields(); }
+
+	/// Mounted native progress indicators in mount order.
+	public Vector<IProgressIndicator> progressIndicators() { return self._context.registry().progressIndicators(); }
+
+	/// Mounted native selection controls in mount order.
+	public Vector<ISelect> selects() { return self._context.registry().selects(); }
+
+	/// Mounted native image views in mount order.
+	public Vector<IImageView> imageViews() { return self._context.registry().imageViews(); }
+
+	/// Looks up a mounted native control by its `.id(...)` name, or null when absent.
+	public IView? viewById(string id) { return self._context.registry().viewById(id); }
+
+	/// Reports whether this mounted window has been closed.
+	public bool isClosed() { return self._closed; }
+
+	/// Disposes reactive bindings and cancels native callbacks without closing the GUI application.
+	public void disposeBindings() { self._context.dispose(); }
+
+	/// Disposes all reactive bindings, closes the native window and closes `GUI` if owned by this mount.
+	public void close() {
+		if (self._closed) { return; }
+		self._closed = true;
+		self._context.dispose();
+		if (self._window.isOpen()) {
+			self._window.close();
+		}
+		if (self._ownsGUI) {
+			GUI.close();
+		}
+	}
+}

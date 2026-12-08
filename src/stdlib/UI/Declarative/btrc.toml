@@ -1,0 +1,12 @@
+manifest-version = 1
+
+[package]
+name = "btrc_stdlib_ui_declarative"
+exports = ["Declarative", "UI", "UIBindings", "UINode", "UITemplate", "UIWindow"]
+
+[dependencies]
+core = { path = "../../Core" }
+interop_callback = { path = "../../Interop/Callback" }
+media_image = { path = "../../Media/Image" }
+system_filesystem = { path = "../../System/FileSystem" }
+ui_native = { path = "../Native" }

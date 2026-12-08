@@ -1,0 +1,978 @@
+//! Reactive SAM callback contracts, mount instrumentation and O(1) native control bindings.
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Vector;
+import Library.Core.Reactive.StateCell;
+import Library.Interop.Callback;
+import Library.Media.Image.Pixels;
+import Library.UI.Native;
+
+/// Supplies reactive text evaluated inside a `ReactiveScope`.
+interface IStringProvider {
+	/// Evaluates and returns the current string value.
+	string get();
+}
+
+/// Supplies a reactive boolean condition evaluated inside a `ReactiveScope`.
+interface IBoolProvider {
+	/// Evaluates and returns the current boolean value.
+	bool get();
+}
+
+/// Supplies a reactive floating-point value evaluated inside a `ReactiveScope`.
+interface IDoubleProvider {
+	/// Evaluates and returns the current floating-point value.
+	double get();
+}
+
+/// Supplies a reactive integer value evaluated inside a `ReactiveScope`.
+interface IIntProvider {
+	/// Evaluates and returns the current integer value.
+	int get();
+}
+
+/// Supplies a reactive decoded `Image` evaluated inside a `ReactiveScope`.
+interface IImageProvider {
+	/// Evaluates and returns the current image, or null to clear.
+	Image? get();
+}
+
+/// Supplies a reactive platform `IImageHandle` evaluated inside a `ReactiveScope`.
+interface IImageHandleProvider {
+	/// Evaluates and returns the current image handle, or null to clear.
+	IImageHandle? get();
+}
+
+/// Handles a zero-argument declarative UI action on the UI thread.
+interface IUIAction {
+	/// Invokes the UI action callback.
+	@ui void invoke();
+}
+
+/// Receives a floating-point value change from a declarative control.
+interface IDoubleHandler {
+	/// Handles the updated floating-point value on the UI thread.
+	@ui void accept(double value);
+}
+
+/// Receives a string value change or commit from a declarative control.
+interface IStringHandler {
+	/// Handles the updated string value on the UI thread.
+	@ui void accept(string value);
+}
+
+/// Receives an integer selection index from a declarative control.
+interface IIntHandler {
+	/// Handles the updated integer index on the UI thread.
+	@ui void accept(int value);
+}
+
+/// Unsubscribes reactive observers and releases native references during unmount.
+interface IUIDisposable {
+	/// Tears down the binding so no future state change touches a closed control.
+	void dispose();
+}
+
+/// Counters proving a declarative window mounts once and patches controls in O(1).
+///
+/// @example Inspect mount and patch counters
+/// ```btrc
+/// import Library.UI.Declarative.UIBindings;
+///
+/// var stats = UIMountStats();
+/// stats.recordMount();
+/// stats.recordPatch();
+/// if (stats.mountCount() != 1 || stats.patchCount() != 1) { return 1; }
+/// ```
+class UIMountStats {
+	private int _mountCount = 0;
+	private int _patchCount = 0;
+	private int _nativeControlCount = 0;
+	private int _forEachCreatedCount = 0;
+	private int _forEachRecycledCount = 0;
+
+	/// Creates a zero-initialized counter set.
+	public UIMountStats() {}
+
+	/// Records one full window tree mount.
+	public void recordMount() { self._mountCount++; }
+
+	/// Records one O(1) reactive control patch.
+	public void recordPatch() { self._patchCount++; }
+
+	/// Records creation of one native `Library.UI.Native` view.
+	public void recordNativeControl() { self._nativeControlCount++; }
+
+	/// Records creation of a keyed `UI.forEach` item view.
+	public void recordForEachCreated() { self._forEachCreatedCount++; }
+
+	/// Records reuse of an existing keyed `UI.forEach` item view without rebuilding.
+	public void recordForEachRecycled() { self._forEachRecycledCount++; }
+
+	/// Number of times the declarative window tree has been mounted.
+	public int mountCount() { return self._mountCount; }
+
+	/// Number of O(1) reactive native setter updates applied since mount.
+	public int patchCount() { return self._patchCount; }
+
+	/// Total native views allocated during mount and dynamic list inserts.
+	public int nativeControlCount() { return self._nativeControlCount; }
+
+	/// Number of `UI.forEach` item subtrees newly mounted.
+	public int forEachCreatedCount() { return self._forEachCreatedCount; }
+
+	/// Number of `UI.forEach` item subtrees reused across list updates.
+	public int forEachRecycledCount() { return self._forEachRecycledCount; }
+}
+
+/// Flat registry of mounted native controls for inspection and lookup by ID.
+class UIMountRegistry {
+	private Vector<ILabel> _labels = [];
+	private Vector<ISlider> _sliders = [];
+	private Vector<IButton> _buttons = [];
+	private Vector<ITextField> _textFields = [];
+	private Vector<IProgressIndicator> _progressIndicators = [];
+	private Vector<ISelect> _selects = [];
+	private Vector<IImageView> _imageViews = [];
+	private Map<string, IView> _viewsById = {};
+
+	/// Creates an empty mounted-control registry.
+	public UIMountRegistry() {}
+
+	/// Records a mounted native label.
+	public void registerLabel(ILabel label) { self._labels.push(label); }
+
+	/// Records a mounted native slider.
+	public void registerSlider(ISlider slider) { self._sliders.push(slider); }
+
+	/// Records a mounted native button.
+	public void registerButton(IButton button) { self._buttons.push(button); }
+
+	/// Records a mounted native text field.
+	public void registerTextField(ITextField field) { self._textFields.push(field); }
+
+	/// Records a mounted native progress indicator.
+	public void registerProgressIndicator(IProgressIndicator indicator) { self._progressIndicators.push(indicator); }
+
+	/// Records a mounted native selection control.
+	public void registerSelect(ISelect select) { self._selects.push(select); }
+
+	/// Records a mounted native image view.
+	public void registerImageView(IImageView imageView) { self._imageViews.push(imageView); }
+
+	/// Registers a mounted view under an explicit string identifier.
+	public void registerViewId(string id, IView view) {
+		if (!id.isEmpty()) { self._viewsById.put(id, view); }
+	}
+
+	/// Mounted native labels in mount order.
+	public Vector<ILabel> labels() { return self._labels; }
+
+	/// Mounted native sliders in mount order.
+	public Vector<ISlider> sliders() { return self._sliders; }
+
+	/// Mounted native buttons in mount order.
+	public Vector<IButton> buttons() { return self._buttons; }
+
+	/// Mounted native text fields in mount order.
+	public Vector<ITextField> textFields() { return self._textFields; }
+
+	/// Mounted native progress indicators in mount order.
+	public Vector<IProgressIndicator> progressIndicators() { return self._progressIndicators; }
+
+	/// Mounted native selection controls in mount order.
+	public Vector<ISelect> selects() { return self._selects; }
+
+	/// Mounted native image views in mount order.
+	public Vector<IImageView> imageViews() { return self._imageViews; }
+
+	/// Looks up a mounted native view by its `.id(...)` name, or null when absent.
+	public IView? viewById(string id) {
+		if (!self._viewsById.has(id)) { return null; }
+		return self._viewsById.get(id);
+	}
+
+	/// Releases all retained references to mounted controls.
+	public void clear() {
+		self._labels = [];
+		self._sliders = [];
+		self._buttons = [];
+		self._textFields = [];
+		self._progressIndicators = [];
+		self._selects = [];
+		self._imageViews = [];
+		self._viewsById = {};
+	}
+}
+
+/// Deferred logical size arrangement flushed after a mounted view attaches to its parent.
+class UIPendingArrange {
+	/// Mounted native view awaiting attachment before `arrange`.
+	public IView view;
+	/// Requested logical width.
+	public double width;
+	/// Requested logical height.
+	public double height;
+
+	/// Records a pending logical size arrangement for `view`.
+	public UIPendingArrange(IView view, double width, double height) {
+		self.view = view;
+		self.width = width;
+		self.height = height;
+	}
+}
+
+/// Owns callback scopes and reactive binding lifetimes for a mounted declarative subtree.
+class UIMountContext implements IUIDisposable {
+	private CallbackScope _scope;
+	private UIMountStats _stats;
+	private UIMountRegistry _registry;
+	private Vector<IUIDisposable> _disposables = [];
+	private Vector<UIPendingArrange> _pendingArranges = [];
+	private bool _disposed = false;
+	private bool _isRoot = true;
+
+	/// Creates a root mount context with fresh statistics, registry and callback scope.
+	public UIMountContext() {
+		self._scope = CallbackScope();
+		self._stats = UIMountStats();
+		self._registry = UIMountRegistry();
+	}
+
+	/// Creates a child mount context sharing stats and registry with an independent callback scope.
+	class UIMountContext createChild(UIMountStats stats, UIMountRegistry registry) {
+		var child = UIMountContext();
+		child._stats = stats;
+		child._registry = registry;
+		child._isRoot = false;
+		return child;
+	}
+
+	/// Callback scope owning native control event registrations in this subtree.
+	public CallbackScope scope() { return self._scope; }
+
+	/// Shared mount and patch instrumentation counters.
+	public UIMountStats stats() { return self._stats; }
+
+	/// Shared registry of mounted native controls.
+	public UIMountRegistry registry() { return self._registry; }
+
+	/// Registers a reactive binding or sub-scope to tear down when this context disposes.
+	public void track(IUIDisposable disposable) {
+		if (self._disposed) {
+			disposable.dispose();
+			return;
+		}
+		self._disposables.push(disposable);
+	}
+
+	/// Schedules a logical size arrangement to run once the view tree is attached to its parent.
+	public void deferArrange(IView view, double width, double height) {
+		if (self._disposed) { return; }
+		self._pendingArranges.push(UIPendingArrange(view, width, height));
+	}
+
+	/// Applies all deferred logical size arrangements and clears the queue.
+	public void flushPendingArranges() {
+		if (self._disposed || self._pendingArranges.length == 0) { return; }
+		for (int i = 0; i < self._pendingArranges.length; i++) {
+			UIPendingArrange item = self._pendingArranges.get(i);
+			if (item.view.isOpen()) { item.view.arrange(0.0, 0.0, item.width, item.height); }
+		}
+		self._pendingArranges = [];
+	}
+
+	/// Creates a disposable child context for keyed dynamic items such as `UI.forEach`.
+	public UIMountContext childContext() { return UIMountContext.createChild(self._stats, self._registry); }
+
+	/// Reports whether this context has already been disposed.
+	public bool isDisposed() { return self._disposed; }
+
+	/// Disposes every tracked reactive binding and cancels the native callback scope.
+	public void dispose() {
+		if (self._disposed) { return; }
+		self._disposed = true;
+		self._pendingArranges = [];
+		for (int i = self._disposables.length - 1; i >= 0; i--) {
+			self._disposables.get(i).dispose();
+		}
+		self._disposables = [];
+		if (self._isRoot) {
+			self._registry.clear();
+		}
+		self._scope.cancel();
+	}
+}
+
+/// Reactive binding that patches an `ILabel`'s text in O(1) when tracked `@state` changes.
+class UILabelTextEffect implements IReactiveObserver, IUIDisposable {
+	private ILabel? _label;
+	private IStringProvider? _provider;
+	private UIMountStats? _stats;
+	private int _observerId;
+	private bool _disposed = false;
+
+	/// Creates a reactive text binding for `label` driven by `provider`.
+	public UILabelTextEffect(ILabel label, IStringProvider provider, UIMountStats stats) {
+		self._label = label;
+		self._provider = provider;
+		self._stats = stats;
+		self._observerId = ReactiveScope.nextObserverId();
+	}
+
+	/// Evaluates the provider once inside `ReactiveScope` to capture dependencies and return initial text.
+	public string evaluateInitial() {
+		IStringProvider? provider = self._provider;
+		if (provider == null) { return ""; }
+		ReactiveScope.pushWithId(self._observerId, self);
+		string value = "";
+		try {
+			value = provider.get();
+		} finally {
+			ReactiveScope.pop();
+		}
+		return value;
+	}
+
+	/// Re-evaluates the provider and patches `ILabel.setText` in O(1).
+	public void onStateChanged() {
+		if (self._disposed) { return; }
+		ILabel? label = self._label;
+		IStringProvider? provider = self._provider;
+		if (label == null || provider == null || !label.isOpen()) { return; }
+		ReactiveScope.pushWithId(self._observerId, self);
+		string nextText = "";
+		try {
+			nextText = provider.get();
+		} finally {
+			ReactiveScope.pop();
+		}
+		if (self._disposed || !label.isOpen()) { return; }
+		label.setText(nextText);
+		UIMountStats? stats = self._stats;
+		if (stats != null) { stats.recordPatch(); }
+	}
+
+	/// Disables future updates and releases native references.
+	public void dispose() {
+		self._disposed = true;
+		self._label = null;
+		self._provider = null;
+		self._stats = null;
+	}
+}
+
+/// Reactive binding that patches an `IButton`'s title in O(1) when tracked `@state` changes.
+class UIButtonTitleEffect implements IReactiveObserver, IUIDisposable {
+	private IButton? _button;
+	private IStringProvider? _provider;
+	private UIMountStats? _stats;
+	private int _observerId;
+	private bool _disposed = false;
+
+	/// Creates a reactive title binding for `button` driven by `provider`.
+	public UIButtonTitleEffect(IButton button, IStringProvider provider, UIMountStats stats) {
+		self._button = button;
+		self._provider = provider;
+		self._stats = stats;
+		self._observerId = ReactiveScope.nextObserverId();
+	}
+
+	/// Evaluates the initial title and registers reactive dependencies.
+	public string evaluateInitial() {
+		IStringProvider? provider = self._provider;
+		if (provider == null) { return ""; }
+		ReactiveScope.pushWithId(self._observerId, self);
+		string value = "";
+		try {
+			value = provider.get();
+		} finally {
+			ReactiveScope.pop();
+		}
+		return value;
+	}
+
+	/// Re-evaluates the provider and patches `IButton.setTitle` in O(1).
+	public void onStateChanged() {
+		if (self._disposed) { return; }
+		IButton? button = self._button;
+		IStringProvider? provider = self._provider;
+		if (button == null || provider == null || !button.isOpen()) { return; }
+		ReactiveScope.pushWithId(self._observerId, self);
+		string nextTitle = "";
+		try {
+			nextTitle = provider.get();
+		} finally {
+			ReactiveScope.pop();
+		}
+		if (self._disposed || !button.isOpen()) { return; }
+		button.setTitle(nextTitle);
+		UIMountStats? stats = self._stats;
+		if (stats != null) { stats.recordPatch(); }
+	}
+
+	/// Disables future updates and releases native references.
+	public void dispose() {
+		self._disposed = true;
+		self._button = null;
+		self._provider = null;
+		self._stats = null;
+	}
+}
+
+/// Reactive binding that toggles `IView.setVisible` in O(1) without rebuilding controls.
+class UIVisibleEffect implements IReactiveObserver, IUIDisposable {
+	private IView? _view;
+	private IBoolProvider? _provider;
+	private UIMountStats? _stats;
+	private int _observerId;
+	private bool _disposed = false;
+
+	/// Creates a reactive visibility binding for `view` driven by `provider`.
+	public UIVisibleEffect(IView view, IBoolProvider provider, UIMountStats stats) {
+		self._view = view;
+		self._provider = provider;
+		self._stats = stats;
+		self._observerId = ReactiveScope.nextObserverId();
+	}
+
+	/// Evaluates and applies initial visibility while tracking reactive dependencies.
+	public void applyInitial() {
+		IView? view = self._view;
+		IBoolProvider? provider = self._provider;
+		if (view == null || provider == null || !view.isOpen()) { return; }
+		ReactiveScope.pushWithId(self._observerId, self);
+		bool visible = true;
+		try {
+			visible = provider.get();
+		} finally {
+			ReactiveScope.pop();
+		}
+		view.setVisible(visible);
+	}
+
+	/// Re-evaluates visibility and patches `IView.setVisible` in O(1).
+	public void onStateChanged() {
+		if (self._disposed) { return; }
+		IView? view = self._view;
+		IBoolProvider? provider = self._provider;
+		if (view == null || provider == null || !view.isOpen()) { return; }
+		ReactiveScope.pushWithId(self._observerId, self);
+		bool visible = true;
+		try {
+			visible = provider.get();
+		} finally {
+			ReactiveScope.pop();
+		}
+		if (self._disposed || !view.isOpen()) { return; }
+		view.setVisible(visible);
+		UIMountStats? stats = self._stats;
+		if (stats != null) { stats.recordPatch(); }
+	}
+
+	/// Disables future updates and releases native references.
+	public void dispose() {
+		self._disposed = true;
+		self._view = null;
+		self._provider = null;
+		self._stats = null;
+	}
+}
+
+/// Reactive binding that patches `IProgressIndicator.setRunning` in O(1).
+class UIProgressRunningEffect implements IReactiveObserver, IUIDisposable {
+	private IProgressIndicator? _indicator;
+	private IBoolProvider? _provider;
+	private UIMountStats? _stats;
+	private int _observerId;
+	private bool _disposed = false;
+
+	/// Creates a reactive running-state binding for `indicator` driven by `provider`.
+	public UIProgressRunningEffect(IProgressIndicator indicator, IBoolProvider provider, UIMountStats stats) {
+		self._indicator = indicator;
+		self._provider = provider;
+		self._stats = stats;
+		self._observerId = ReactiveScope.nextObserverId();
+	}
+
+	/// Evaluates and applies initial running state while tracking reactive dependencies.
+	public void applyInitial() {
+		IProgressIndicator? indicator = self._indicator;
+		IBoolProvider? provider = self._provider;
+		if (indicator == null || provider == null || !indicator.isOpen()) { return; }
+		ReactiveScope.pushWithId(self._observerId, self);
+		bool running = false;
+		try {
+			running = provider.get();
+		} finally {
+			ReactiveScope.pop();
+		}
+		indicator.setRunning(running);
+	}
+
+	/// Re-evaluates running state and patches `IProgressIndicator.setRunning` in O(1).
+	public void onStateChanged() {
+		if (self._disposed) { return; }
+		IProgressIndicator? indicator = self._indicator;
+		IBoolProvider? provider = self._provider;
+		if (indicator == null || provider == null || !indicator.isOpen()) { return; }
+		ReactiveScope.pushWithId(self._observerId, self);
+		bool running = false;
+		try {
+			running = provider.get();
+		} finally {
+			ReactiveScope.pop();
+		}
+		if (self._disposed || !indicator.isOpen()) { return; }
+		indicator.setRunning(running);
+		UIMountStats? stats = self._stats;
+		if (stats != null) { stats.recordPatch(); }
+	}
+
+	/// Disables future updates and releases native references.
+	public void dispose() {
+		self._disposed = true;
+		self._indicator = null;
+		self._provider = null;
+		self._stats = null;
+	}
+}
+
+/// Reactive binding that patches an `IButton`, `ISlider`, `ITextField` or `ISelect` enabled state in O(1).
+class UIControlEnabledEffect implements IReactiveObserver, IUIDisposable {
+	private IButton? _button;
+	private ISlider? _slider;
+	private ITextField? _textField;
+	private ISelect? _select;
+	private IBoolProvider? _provider;
+	private UIMountStats? _stats;
+	private int _observerId;
+	private bool _disposed = false;
+
+	private UIControlEnabledEffect(IButton? button, ISlider? slider, ITextField? textField, ISelect? select, IBoolProvider provider, UIMountStats stats) {
+		self._button = button;
+		self._slider = slider;
+		self._textField = textField;
+		self._select = select;
+		self._provider = provider;
+		self._stats = stats;
+		self._observerId = ReactiveScope.nextObserverId();
+	}
+
+	/// Creates a reactive enabled binding for a native button.
+	class UIControlEnabledEffect forButton(IButton button, IBoolProvider provider, UIMountStats stats) { return UIControlEnabledEffect(button, null, null, null, provider, stats); }
+
+	/// Creates a reactive enabled binding for a native slider.
+	class UIControlEnabledEffect forSlider(ISlider slider, IBoolProvider provider, UIMountStats stats) { return UIControlEnabledEffect(null, slider, null, null, provider, stats); }
+
+	/// Creates a reactive enabled binding for a native text field.
+	class UIControlEnabledEffect forTextField(ITextField field, IBoolProvider provider, UIMountStats stats) { return UIControlEnabledEffect(null, null, field, null, provider, stats); }
+
+	/// Creates a reactive enabled binding for a native selection control.
+	class UIControlEnabledEffect forSelect(ISelect select, IBoolProvider provider, UIMountStats stats) { return UIControlEnabledEffect(null, null, null, select, provider, stats); }
+
+	private void apply(bool enabled) {
+		IButton? button = self._button;
+		if (button != null && button.isOpen()) { button.setEnabled(enabled); return; }
+		ISlider? slider = self._slider;
+		if (slider != null && slider.isOpen()) { slider.setEnabled(enabled); return; }
+		ITextField? field = self._textField;
+		if (field != null && field.isOpen()) { field.setEnabled(enabled); return; }
+		ISelect? select = self._select;
+		if (select != null && select.isOpen()) { select.setEnabled(enabled); }
+	}
+
+	/// Evaluates and applies initial enabled state while tracking reactive dependencies.
+	public void applyInitial() {
+		IBoolProvider? provider = self._provider;
+		if (provider == null) { return; }
+		ReactiveScope.pushWithId(self._observerId, self);
+		bool enabled = true;
+		try {
+			enabled = provider.get();
+		} finally {
+			ReactiveScope.pop();
+		}
+		self.apply(enabled);
+	}
+
+	/// Re-evaluates enabled state and patches the bound native control in O(1).
+	public void onStateChanged() {
+		if (self._disposed) { return; }
+		IBoolProvider? provider = self._provider;
+		if (provider == null) { return; }
+		ReactiveScope.pushWithId(self._observerId, self);
+		bool enabled = true;
+		try {
+			enabled = provider.get();
+		} finally {
+			ReactiveScope.pop();
+		}
+		if (self._disposed) { return; }
+		self.apply(enabled);
+		UIMountStats? stats = self._stats;
+		if (stats != null) { stats.recordPatch(); }
+	}
+
+	/// Disables future updates and releases native references.
+	public void dispose() {
+		self._disposed = true;
+		self._button = null;
+		self._slider = null;
+		self._textField = null;
+		self._select = null;
+		self._provider = null;
+		self._stats = null;
+	}
+}
+
+/// Reactive binding that patches `IImageView` pixels or image handles in O(1).
+class UIImageViewEffect implements IReactiveObserver, IUIDisposable {
+	private IImageView? _imageView;
+	private IImageProvider? _imageProvider;
+	private IImageHandleProvider? _handleProvider;
+	private UIMountStats? _stats;
+	private int _observerId;
+	private bool _disposed = false;
+
+	/// Creates a reactive pixel-image binding for `imageView`.
+	class UIImageViewEffect forImage(IImageView imageView, IImageProvider provider, UIMountStats stats) {
+		var effect = UIImageViewEffect();
+		effect._imageView = imageView;
+		effect._imageProvider = provider;
+		effect._stats = stats;
+		return effect;
+	}
+
+	/// Creates a reactive image-handle binding for `imageView`.
+	class UIImageViewEffect forHandle(IImageView imageView, IImageHandleProvider provider, UIMountStats stats) {
+		var effect = UIImageViewEffect();
+		effect._imageView = imageView;
+		effect._handleProvider = provider;
+		effect._stats = stats;
+		return effect;
+	}
+
+	private UIImageViewEffect() { self._observerId = ReactiveScope.nextObserverId(); }
+
+	/// Evaluates and publishes the initial image while tracking reactive dependencies.
+	public void applyInitial() {
+		IImageView? view = self._imageView;
+		if (view == null || !view.isOpen()) { return; }
+		IImageProvider? imageProvider = self._imageProvider;
+		if (imageProvider != null) {
+			ReactiveScope.pushWithId(self._observerId, self);
+			Image? image = null;
+			try {
+				image = imageProvider.get();
+			} finally {
+				ReactiveScope.pop();
+			}
+			view.setImage(image);
+			return;
+		}
+		IImageHandleProvider? handleProvider = self._handleProvider;
+		if (handleProvider != null) {
+			ReactiveScope.pushWithId(self._observerId, self);
+			IImageHandle? handle = null;
+			try {
+				handle = handleProvider.get();
+			} finally {
+				ReactiveScope.pop();
+			}
+			view.setImageHandle(handle);
+		}
+	}
+
+	/// Re-evaluates the image source and patches `IImageView` in O(1).
+	public void onStateChanged() {
+		if (self._disposed) { return; }
+		IImageView? view = self._imageView;
+		if (view == null || !view.isOpen()) { return; }
+		IImageProvider? imageProvider = self._imageProvider;
+		if (imageProvider != null) {
+			ReactiveScope.pushWithId(self._observerId, self);
+			Image? image = null;
+			try {
+				image = imageProvider.get();
+			} finally {
+				ReactiveScope.pop();
+			}
+			if (self._disposed || !view.isOpen()) { return; }
+			view.setImage(image);
+			UIMountStats? stats = self._stats;
+			if (stats != null) { stats.recordPatch(); }
+			return;
+		}
+		IImageHandleProvider? handleProvider = self._handleProvider;
+		if (handleProvider != null) {
+			ReactiveScope.pushWithId(self._observerId, self);
+			IImageHandle? handle = null;
+			try {
+				handle = handleProvider.get();
+			} finally {
+				ReactiveScope.pop();
+			}
+			if (self._disposed || !view.isOpen()) { return; }
+			view.setImageHandle(handle);
+			UIMountStats? stats = self._stats;
+			if (stats != null) { stats.recordPatch(); }
+		}
+	}
+
+	/// Disables future updates and releases native references.
+	public void dispose() {
+		self._disposed = true;
+		self._imageView = null;
+		self._imageProvider = null;
+		self._handleProvider = null;
+		self._stats = null;
+	}
+}
+
+/// Bridges `IButtonAction` activations onto a declarative `IUIAction`.
+class UIButtonActionAdapter implements IButtonAction {
+	private IUIAction _action;
+
+	/// Creates an adapter invoking `action` on native button activation.
+	public UIButtonActionAdapter(IUIAction action) { self._action = action; }
+
+	/// Forwards button activation on the UI thread.
+	public @ui void invoke() { self._action.invoke(); }
+}
+
+/// Two-way binding between an `ISlider` and a `StateCell<double>` with a re-entrancy guard.
+class UISliderBinding implements IReactiveObserver, ISliderControlEventHandler, IUIDisposable {
+	private ISlider? _slider;
+	private StateCell<double>? _cell;
+	private IDoubleHandler? _onChange;
+	private UIMountStats? _stats;
+	private int _subscriptionId = 0;
+	private bool _syncing = false;
+	private bool _disposed = false;
+
+	/// Creates a two-way slider binding and subscribes to `cell` when provided.
+	public UISliderBinding(ISlider slider, StateCell<double>? cell, IDoubleHandler? onChange, UIMountStats stats) {
+		self._slider = slider;
+		self._cell = cell;
+		self._onChange = onChange;
+		self._stats = stats;
+		if (cell != null) {
+			self._subscriptionId = cell.subscribe(self);
+		}
+	}
+
+	/// Propagates programmatic `@state` updates into `ISlider.setValue` in O(1).
+	public void onStateChanged() {
+		if (self._disposed || self._syncing) { return; }
+		ISlider? slider = self._slider;
+		StateCell<double>? cell = self._cell;
+		if (slider == null || cell == null || !slider.isOpen()) { return; }
+		double nextValue = cell.peek();
+		self._syncing = true;
+		try {
+			slider.setValue(nextValue);
+			UIMountStats? stats = self._stats;
+			if (stats != null) { stats.recordPatch(); }
+		} finally {
+			self._syncing = false;
+		}
+	}
+
+	/// Propagates user slider drags and commits into the bound `StateCell<double>`.
+	public @ui void sliderEvent(SliderControlEvent event) {
+		if (self._disposed || self._syncing) { return; }
+		if (event.context.origin != CONTROL_ORIGIN_USER) { return; }
+		if (event.phase != CONTROL_PHASE_PREVIEW && event.phase != CONTROL_PHASE_COMMIT) { return; }
+		StateCell<double>? cell = self._cell;
+		if (cell != null) {
+			self._syncing = true;
+			try {
+				cell.set(event.value);
+			} finally {
+				self._syncing = false;
+			}
+		}
+		IDoubleHandler? handler = self._onChange;
+		if (handler != null) {
+			handler.accept(event.value);
+		}
+	}
+
+	/// Unsubscribes from the bound `StateCell<double>` and releases references.
+	public void dispose() {
+		self._disposed = true;
+		StateCell<double>? cell = self._cell;
+		if (cell != null && self._subscriptionId > 0) {
+			cell.unsubscribe(self._subscriptionId);
+			self._subscriptionId = 0;
+		}
+		self._slider = null;
+		self._cell = null;
+		self._onChange = null;
+		self._stats = null;
+	}
+}
+
+/// Two-way binding between an `ITextField` and a `StateCell<string>` with a re-entrancy guard.
+class UITextFieldBinding implements IReactiveObserver, ITextControlEventHandler, IUIDisposable {
+	private ITextField? _field;
+	private StateCell<string>? _cell;
+	private IStringHandler? _onChange;
+	private IStringHandler? _onCommit;
+	private UIMountStats? _stats;
+	private int _subscriptionId = 0;
+	private bool _syncing = false;
+	private bool _disposed = false;
+
+	/// Creates a two-way text-field binding and subscribes to `cell` when provided.
+	public UITextFieldBinding(ITextField field, StateCell<string>? cell, IStringHandler? onChange, IStringHandler? onCommit, UIMountStats stats) {
+		self._field = field;
+		self._cell = cell;
+		self._onChange = onChange;
+		self._onCommit = onCommit;
+		self._stats = stats;
+		if (cell != null) {
+			self._subscriptionId = cell.subscribe(self);
+		}
+	}
+
+	/// Propagates programmatic `@state` updates into `ITextField.setText` in O(1).
+	public void onStateChanged() {
+		if (self._disposed || self._syncing) { return; }
+		ITextField? field = self._field;
+		StateCell<string>? cell = self._cell;
+		if (field == null || cell == null || !field.isOpen()) { return; }
+		string nextText = cell.peek();
+		self._syncing = true;
+		try {
+			field.setText(nextText);
+			UIMountStats? stats = self._stats;
+			if (stats != null) { stats.recordPatch(); }
+		} finally {
+			self._syncing = false;
+		}
+	}
+
+	/// Propagates user text drafts and commits into the bound `StateCell<string>`.
+	public @ui void textEvent(TextControlEvent event) {
+		if (self._disposed || self._syncing) { return; }
+		if (event.context.origin != CONTROL_ORIGIN_USER) { return; }
+		if (event.phase != CONTROL_PHASE_DRAFT && event.phase != CONTROL_PHASE_COMMIT) { return; }
+		StateCell<string>? cell = self._cell;
+		if (cell != null) {
+			self._syncing = true;
+			try {
+				cell.set(event.text);
+			} finally {
+				self._syncing = false;
+			}
+		}
+		if (event.phase == CONTROL_PHASE_DRAFT) {
+			IStringHandler? changeHandler = self._onChange;
+			if (changeHandler != null) { changeHandler.accept(event.text); }
+		} else if (event.phase == CONTROL_PHASE_COMMIT) {
+			IStringHandler? commitHandler = self._onCommit;
+			if (commitHandler != null) { commitHandler.accept(event.text); }
+		}
+	}
+
+	/// Unsubscribes from the bound `StateCell<string>` and releases references.
+	public void dispose() {
+		self._disposed = true;
+		StateCell<string>? cell = self._cell;
+		if (cell != null && self._subscriptionId > 0) {
+			cell.unsubscribe(self._subscriptionId);
+			self._subscriptionId = 0;
+		}
+		self._field = null;
+		self._cell = null;
+		self._onChange = null;
+		self._onCommit = null;
+		self._stats = null;
+	}
+}
+
+/// Two-way binding between an `ISelect` control and a `StateCell<int>` selection index.
+class UISelectBinding implements IReactiveObserver, ISelectionControlEventHandler, IUIDisposable {
+	private ISelect? _select;
+	private StateCell<int>? _cell;
+	private IIntHandler? _onChange;
+	private UIMountStats? _stats;
+	private Vector<string> _keys;
+	private int _subscriptionId = 0;
+	private bool _syncing = false;
+	private bool _disposed = false;
+
+	/// Creates a two-way selection binding backed by indexed keys `keys`.
+	public UISelectBinding(ISelect select, StateCell<int>? cell, IIntHandler? onChange, Vector<string> keys, UIMountStats stats) {
+		self._select = select;
+		self._cell = cell;
+		self._onChange = onChange;
+		self._keys = keys;
+		self._stats = stats;
+		if (cell != null) {
+			self._subscriptionId = cell.subscribe(self);
+		}
+	}
+
+	private int indexForKey(string? key) {
+		if (key == null) { return -1; }
+		for (int i = 0; i < self._keys.length; i++) {
+			if (self._keys.get(i) == key) { return i; }
+		}
+		return -1;
+	}
+
+	/// Propagates programmatic `@state` index updates into `ISelect.setSelectedIndex` in O(1).
+	public void onStateChanged() {
+		if (self._disposed || self._syncing) { return; }
+		ISelect? select = self._select;
+		StateCell<int>? cell = self._cell;
+		if (select == null || cell == null || !select.isOpen()) { return; }
+		int nextIndex = cell.peek();
+		self._syncing = true;
+		try {
+			select.setSelectedIndex(nextIndex);
+			UIMountStats? stats = self._stats;
+			if (stats != null) { stats.recordPatch(); }
+		} finally {
+			self._syncing = false;
+		}
+	}
+
+	/// Propagates user option choices into the bound `StateCell<int>`.
+	public @ui void selectionEvent(SelectionControlEvent event) {
+		if (self._disposed || self._syncing) { return; }
+		if (event.context.origin != CONTROL_ORIGIN_USER) { return; }
+		if (event.phase != CONTROL_PHASE_CHANGE && event.phase != CONTROL_PHASE_COMMIT) { return; }
+		int index = self.indexForKey(event.acceptedKey != null ? event.acceptedKey : event.candidateKey);
+		StateCell<int>? cell = self._cell;
+		if (cell != null) {
+			self._syncing = true;
+			try {
+				cell.set(index);
+			} finally {
+				self._syncing = false;
+			}
+		}
+		IIntHandler? handler = self._onChange;
+		if (handler != null) {
+			handler.accept(index);
+		}
+	}
+
+	/// Unsubscribes from the bound `StateCell<int>` and releases references.
+	public void dispose() {
+		self._disposed = true;
+		StateCell<int>? cell = self._cell;
+		if (cell != null && self._subscriptionId > 0) {
+			cell.unsubscribe(self._subscriptionId);
+			self._subscriptionId = 0;
+		}
+		self._select = null;
+		self._cell = null;
+		self._onChange = null;
+		self._stats = null;
+	}
+}
