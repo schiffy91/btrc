@@ -1,0 +1,1551 @@
+//! Declarative state-graph, user-journey, seeded monkey, and performance/resource QA harness.
+//!
+//! `QASuite` unifies four complementary verification layers in one portable
+//! package with zero UI dependencies, so CLI tools, engines, daemons, and
+//! graphical applications can share the same verification contract:
+//!
+//! 1. **Graph-based state testing**: declare states with optional runtime
+//!    predicates, directed transitions (including global `"*"` sources and
+//!    state-preserving `"*"` targets), and global invariants. Automatic BFS
+//!    exploration traverses every reachable state and directed edge, reporting
+//!    exact `stateCoveragePct` and `edgeCoveragePct`.
+//! 2. **User-journey simulation**: declare multi-step named flows with repeat
+//!    cycles to verify realistic workflows and catch leak or stall regressions.
+//! 3. **State-aware seeded monkey fuzzing**: run deterministic xorshift64*
+//!    weighted random walks over transitions valid in the current state,
+//!    capturing a seed and minimal reproduction trace on any failure.
+//! 4. **Performance and resource budgets**: measure p50/p95/p99/max step
+//!    stalls, view-switch latency, continuous loop FPS, real OS idle CPU %,
+//!    and process RSS growth in MB, exporting deterministic JSON reports.
+//!
+//! @example Declarative state-graph, journey, and monkey verification with arrow lambdas
+//! ```btrc
+//! import Library.Core.Data.JSON;
+//! import Library.Testing.QA;
+//!
+//! int main() {
+//! 	@state string screen = "grid";
+//! 	@state double zoom = 1.0;
+//!
+//! 	var report = QASuite("GalleryQA")
+//! 		.budget(QABudget().maxStallMs(50.0).maxP95Ms(25.0).maxViewSwitchMs(25.0).minSustainedFps(60.0))
+//! 		.state("grid", () => screen == "grid")
+//! 		.state("viewer", () => screen == "viewer")
+//! 		.transition("grid", "viewer", "open_photo", () => { screen = "viewer"; zoom = 1.0; }, QA_ACTION_VIEW_SWITCH)
+//! 		.transition("viewer", "*", "zoom_toggle", () => { zoom = zoom > 1.5 ? 1.0 : 2.0; }, QA_ACTION_INTERACTION, 2)
+//! 		.transition("viewer", "grid", "escape", () => { screen = "grid"; zoom = 1.0; }, QA_ACTION_VIEW_SWITCH)
+//! 		.invariant("zoom_bounds", () => zoom >= 1.0 && zoom <= 4.0)
+//! 		.journey("open_zoom_close", ["open_photo", "zoom_toggle", "escape"], 3)
+//! 		.benchmarkLoop("scrub_frames", 30, () => { zoom = zoom >= 2.0 ? 1.0 : zoom + 0.05; })
+//! 		.monkey(42ULL, 40)
+//! 		.exploreAllEdges(true)
+//! 		.run();
+//!
+//! 	report.assertPassed();
+//! 	if (report.stateCoveragePct < 100.0 || report.edgeCoveragePct < 100.0) { return 1; }
+//! 	var doc = JSONValue.parse(report.toJson());
+//! 	return (!doc.isError() && doc.get("passed").asBool()) ? 0 : 1;
+//! }
+//! ```
+
+import Library.Core.Collections.Map;
+import Library.Core.Collections.Set;
+import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
+import Library.Core.Math;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Time.Timer;
+import Library.System.FileSystem;
+
+/// Categorizes a transition or benchmark action inside `QASuite`.
+enum QAActionKind {
+	/// General state transition.
+	QA_ACTION_TRANSITION,
+	/// View, route, or screen switch checked against `maxViewSwitchMs`.
+	QA_ACTION_VIEW_SWITCH,
+	/// In-state user interaction such as click, scroll, drag, or zoom.
+	QA_ACTION_INTERACTION,
+	/// Single frame inside a continuous `benchmarkLoop`.
+	QA_ACTION_BENCHMARK,
+	/// Idle CPU observation window.
+	QA_ACTION_IDLE,
+	/// Application-defined custom action.
+	QA_ACTION_CUSTOM
+};
+
+/// Single-abstract-method action callback executed by `QASuite` transitions and benchmarks.
+interface IQAAction {
+	/// Executes the action body.
+	void run();
+}
+
+/// Single-abstract-method predicate verifying that the system under test is in a declared state.
+interface IQAStateCheck {
+	/// Returns true when the application's live state matches this graph node.
+	bool matches();
+}
+
+/// Single-abstract-method invariant checked after every transition, journey step, and monkey step.
+interface IQAInvariantCheck {
+	/// Returns true when the invariant holds.
+	bool holds();
+}
+
+/// Optional counter callback supplying external watchdog trip totals (such as `UIWatchdog`).
+interface IQAWatchdogSource {
+	/// Returns the cumulative number of watchdog stall or violation trips observed so far.
+	int tripCount();
+}
+
+/// Cross-platform process CPU time and resident memory (RSS) probes backed by native OS APIs.
+class QAProcessMetrics {
+	/// Returns cumulative process CPU time (user plus system across threads) in nanoseconds, or -1 if unavailable.
+	///
+	/// @returns process CPU nanoseconds, or -1 when the target cannot report CPU time
+	class long long cpuNanos() { return btrcQaProcessCpuNanos(); }
+
+	/// Returns current process resident set size (RSS) in bytes, or 0 if unavailable.
+	///
+	/// @returns resident memory footprint in bytes
+	class long long rssBytes() {
+		long long raw = btrcQaProcessRssBytes();
+		return raw > 0LL ? raw : 0LL;
+	}
+
+	/// Returns current process resident set size (RSS) in mebibytes (MiB).
+	///
+	/// @returns resident memory footprint in MiB
+	class double rssMb() { return (double)QAProcessMetrics.rssBytes() / 1048576.0; }
+}
+
+/// Fluent performance, coverage, CPU, RSS, and stability budget enforced by `QASuite`.
+class QABudget {
+	/// Hard ceiling in milliseconds for any single transition, interaction, or benchmark frame.
+	public double maxStallMillis = 33.0;
+	/// Ceiling in milliseconds for 95th-percentile step latency.
+	public double maxP95Millis = 16.0;
+	/// Ceiling in milliseconds for any `QA_ACTION_VIEW_SWITCH` transition.
+	public double maxViewSwitchMillis = 16.0;
+	/// Minimum achievable sustained frames per second required for `benchmarkLoop`.
+	public double minSustainedFpsValue = 60.0;
+	/// Ceiling in milliseconds for 95th-percentile frame latency in `benchmarkLoop`.
+	public double maxFrameP95Millis = 8.0;
+	/// Maximum allowed process CPU percentage during `idleCheck` windows.
+	public double maxIdleCpuPercent = 5.0;
+	/// Maximum allowed peak RSS growth in MiB across the suite run.
+	public double maxRssGrowthMegabytes = 64.0;
+	/// When true, any uncovered state or directed transition edge fails the suite.
+	public bool fullEdgeCoverageRequired = true;
+	/// Maximum allowed caught exceptions across the run (default 0).
+	public int maxAllowedExceptions = 0;
+	/// Maximum allowed watchdog trips reported by an attached `IQAWatchdogSource` (default 0).
+	public int maxAllowedWatchdogTrips = 0;
+
+	/// Creates a budget initialized with interactive 60+ fps, low-idle-CPU, and 100% edge-coverage defaults.
+	public QABudget() {}
+
+	/// Sets the maximum allowed single-step stall duration in milliseconds (0 disables).
+	///
+	/// @param ms per-step ceiling in milliseconds
+	/// @returns this budget for fluent chaining
+	public QABudget maxStallMs(double ms) { self.maxStallMillis = ms; return self; }
+
+	/// Sets the maximum allowed 95th-percentile step duration in milliseconds (0 disables).
+	///
+	/// @param ms p95 latency ceiling in milliseconds
+	/// @returns this budget for fluent chaining
+	public QABudget maxP95Ms(double ms) { self.maxP95Millis = ms; return self; }
+
+	/// Sets the maximum allowed view-switch transition duration in milliseconds (0 disables).
+	///
+	/// @param ms view-switch ceiling in milliseconds
+	/// @returns this budget for fluent chaining
+	public QABudget maxViewSwitchMs(double ms) { self.maxViewSwitchMillis = ms; return self; }
+
+	/// Sets the minimum sustained frames per second required by `benchmarkLoop` (0 disables).
+	///
+	/// @param fps minimum achievable frames per second
+	/// @returns this budget for fluent chaining
+	public QABudget minSustainedFps(double fps) { self.minSustainedFpsValue = fps; return self; }
+
+	/// Sets the maximum allowed 95th-percentile frame duration for `benchmarkLoop` (0 disables).
+	///
+	/// @param ms frame p95 ceiling in milliseconds
+	/// @returns this budget for fluent chaining
+	public QABudget maxFrameP95Ms(double ms) { self.maxFrameP95Millis = ms; return self; }
+
+	/// Sets the maximum allowed process CPU percentage during `idleCheck` (0 disables).
+	///
+	/// @param pct maximum idle CPU percentage (0 to 100+ across cores)
+	/// @returns this budget for fluent chaining
+	public QABudget maxIdleCpuPct(double pct) { self.maxIdleCpuPercent = pct; return self; }
+
+	/// Sets the maximum allowed RSS growth in MiB across the run (0 disables).
+	///
+	/// @param mb maximum resident memory growth in MiB
+	/// @returns this budget for fluent chaining
+	public QABudget maxRssGrowthMb(double mb) { self.maxRssGrowthMegabytes = mb; return self; }
+
+	/// Sets whether 100% state and transition edge coverage is required to pass.
+	///
+	/// @param required true to fail on any uncovered state or directed edge
+	/// @returns this budget for fluent chaining
+	public QABudget requireFullEdgeCoverage(bool required) { self.fullEdgeCoverageRequired = required; return self; }
+
+	/// Sets the maximum number of caught exceptions tolerated before failing.
+	///
+	/// @param count maximum allowed exceptions
+	/// @returns this budget for fluent chaining
+	public QABudget maxExceptions(int count) { self.maxAllowedExceptions = count; return self; }
+
+	/// Sets the maximum number of external watchdog trips tolerated before failing.
+	///
+	/// @param count maximum allowed watchdog trips
+	/// @returns this budget for fluent chaining
+	public QABudget maxWatchdogTrips(int count) { self.maxAllowedWatchdogTrips = count; return self; }
+}
+
+/// Named node in a `QASuite` state graph with an optional runtime predicate.
+class QAStateNode {
+	/// Unique state identifier within the suite.
+	public string name;
+	/// Optional runtime verification predicate confirming the app is in this state.
+	public IQAStateCheck? check;
+
+	/// Creates a state graph node.
+	///
+	/// @param name non-empty state identifier
+	/// @param check optional runtime state predicate
+	public QAStateNode(string name, IQAStateCheck? check = null) {
+		self.name = name;
+		self.check = check;
+	}
+}
+
+/// Directed edge in a `QASuite` state graph representing one executable action.
+class QATransitionEdge {
+	/// Source state name, or `"*"` when valid from any state.
+	public string fromState;
+	/// Expected target state name, or `"*"` when the action preserves the current state.
+	public string toState;
+	/// Descriptive name of the transition action.
+	public string actionName;
+	/// Executable action callback.
+	public IQAAction action;
+	/// Classification controlling specialized latency checks (such as view switches).
+	public QAActionKind kind;
+	/// Relative selection frequency for seeded monkey fuzzing.
+	public int weight;
+
+	/// Creates a directed transition edge.
+	///
+	/// @param fromState source state name or `"*"`
+	/// @param toState target state name or `"*"`
+	/// @param actionName descriptive action name
+	/// @param action callback performing the transition
+	/// @param kind action category
+	/// @param weight positive selection weight for monkey fuzzing
+	public QATransitionEdge(string fromState, string toState, string actionName, IQAAction action, QAActionKind kind = QA_ACTION_TRANSITION, int weight = 1) {
+		self.fromState = fromState;
+		self.toState = toState;
+		self.actionName = actionName;
+		self.action = action;
+		self.kind = kind;
+		self.weight = weight;
+	}
+
+	/// Returns the canonical human-readable description of this directed edge.
+	///
+	/// @returns string formatted as `fromState --(actionName)--> toState`
+	public string describe() { return f"{self.fromState} --({self.actionName})--> {self.toState}"; }
+
+	/// Returns the canonical lowercase string name for a `QAActionKind`.
+	///
+	/// @param kind action category
+	/// @returns stable snake-case label suitable for logs and JSON output
+	class string kindName(QAActionKind kind) {
+		if (kind == QA_ACTION_TRANSITION) { return "transition"; }
+		if (kind == QA_ACTION_VIEW_SWITCH) { return "view_switch"; }
+		if (kind == QA_ACTION_INTERACTION) { return "interaction"; }
+		if (kind == QA_ACTION_BENCHMARK) { return "benchmark"; }
+		if (kind == QA_ACTION_IDLE) { return "idle"; }
+		return "custom";
+	}
+}
+
+/// Named invariant evaluated after every transition, journey step, and monkey step.
+class QAInvariantRule {
+	/// Human-readable invariant name reported on violation.
+	public string name;
+	/// Predicate returning true while the invariant holds.
+	public IQAInvariantCheck check;
+
+	/// Creates a named invariant rule.
+	///
+	/// @param name non-empty invariant label
+	/// @param check invariant predicate
+	public QAInvariantRule(string name, IQAInvariantCheck check) {
+		self.name = name;
+		self.check = check;
+	}
+}
+
+/// Declarative multi-step user journey specification with optional repeat cycles.
+class QAJourneySpec {
+	/// Descriptive name of the user journey.
+	public string name;
+	/// Ordered transition action names forming one cycle of the journey.
+	public Vector<string> actionSequence;
+	/// Number of times to repeat `actionSequence` for regression and leak detection.
+	public int repeat;
+
+	/// Creates a user-journey specification.
+	///
+	/// @param name non-empty journey name
+	/// @param actionSequence ordered list of transition action names
+	/// @param repeat positive repeat count
+	public QAJourneySpec(string name, Vector<string> actionSequence, int repeat = 1) {
+		self.name = name;
+		self.actionSequence = actionSequence;
+		self.repeat = repeat;
+	}
+}
+
+/// Continuous loop benchmark specification measuring sustained FPS and frame p95 latency.
+class QABenchmarkLoopSpec {
+	/// Descriptive name of the benchmark loop.
+	public string name;
+	/// Positive number of consecutive frames to execute.
+	public int frames;
+	/// Callback executed once per frame.
+	public IQAAction stepFrame;
+
+	/// Creates a continuous benchmark loop specification.
+	///
+	/// @param name non-empty benchmark name
+	/// @param frames positive frame count
+	/// @param stepFrame per-frame callback
+	public QABenchmarkLoopSpec(string name, int frames, IQAAction stepFrame) {
+		self.name = name;
+		self.frames = frames;
+		self.stepFrame = stepFrame;
+	}
+}
+
+/// Idle CPU monitoring window specification.
+class QAIdleCheckSpec {
+	/// Descriptive name of the idle window.
+	public string name;
+	/// Wall-clock idle window duration in milliseconds.
+	public int durationMs;
+
+	/// Creates an idle CPU check specification.
+	///
+	/// @param name non-empty check label
+	/// @param durationMs positive observation duration in milliseconds
+	public QAIdleCheckSpec(string name, int durationMs = 1000) {
+		self.name = name;
+		self.durationMs = durationMs;
+	}
+}
+
+/// Single step telemetry entry recorded in `QAReport.recentTrace`.
+class QAStepRecord {
+	/// Zero-based sequential step index across the suite.
+	public int stepIndex;
+	/// Execution phase label (such as `"explore"`, `"journey:..."`, `"monkey"`, or `"benchmark:..."`).
+	public string phase;
+	/// State active immediately before this step.
+	public string fromState;
+	/// Expected or observed state after this step.
+	public string toState;
+	/// Executed action name.
+	public string actionName;
+	/// Action classification.
+	public QAActionKind kind;
+	/// Measured wall-clock execution time in milliseconds.
+	public double durationMs;
+	/// True when the action threw an exception.
+	public bool threw;
+	/// Exception message when `threw` is true, or empty string.
+	public string errorMessage;
+
+	/// Records one measured QA step.
+	///
+	/// @param stepIndex zero-based sequential step index
+	/// @param phase execution phase label
+	/// @param fromState source state name
+	/// @param toState target state name
+	/// @param actionName executed action name
+	/// @param kind action category
+	/// @param durationMs elapsed wall-clock milliseconds
+	/// @param threw whether the step threw
+	/// @param errorMessage caught error message when `threw` is true
+	public QAStepRecord(int stepIndex, string phase, string fromState, string toState, string actionName, QAActionKind kind, double durationMs, bool threw = false, string errorMessage = "") {
+		self.stepIndex = stepIndex;
+		self.phase = phase == null ? "" : phase;
+		self.fromState = fromState == null ? "" : fromState;
+		self.toState = toState == null ? "" : toState;
+		self.actionName = actionName == null ? "" : actionName;
+		self.kind = kind;
+		self.durationMs = durationMs;
+		self.threw = threw;
+		self.errorMessage = errorMessage == null ? "" : errorMessage;
+	}
+
+	/// Formats this step record as a single human-readable trace line.
+	///
+	/// @returns trace line with step index, phase, state edge, duration, and any error
+	public string format() {
+		double rounded = Math.roundDouble(self.durationMs * 1000.0) / 1000.0;
+		string kindLabel = QATransitionEdge.kindName(self.kind);
+		string stateInfo = self.fromState.isEmpty() ? "" : f" {self.fromState}->{self.toState}";
+		if (self.threw) {
+			return f"#{self.stepIndex} [{self.phase}/{kindLabel}]{stateInfo} {self.actionName} ({rounded} ms) THREW: {self.errorMessage}";
+		}
+		return f"#{self.stepIndex} [{self.phase}/{kindLabel}]{stateInfo} {self.actionName} ({rounded} ms)";
+	}
+
+	/// Serializes this step record into a deterministic `JSONValue` object.
+	///
+	/// @returns JSON representation of the step
+	public JSONValue toJsonValue() {
+		var obj = JSONValue.makeObject();
+		obj.set("stepIndex", JSONValue.makeInt(self.stepIndex));
+		obj.set("phase", JSONValue.makeString(self.phase));
+		obj.set("fromState", JSONValue.makeString(self.fromState));
+		obj.set("toState", JSONValue.makeString(self.toState));
+		obj.set("actionName", JSONValue.makeString(self.actionName));
+		obj.set("kind", JSONValue.makeString(QATransitionEdge.kindName(self.kind)));
+		obj.set("durationMs", JSONValue.makeFloat(Math.isFinite(self.durationMs) ? self.durationMs : 0.0));
+		obj.set("threw", JSONValue.makeBool(self.threw));
+		obj.set("errorMessage", JSONValue.makeString(self.errorMessage));
+		return obj;
+	}
+}
+
+/// Comprehensive coverage, latency, FPS, CPU, RSS, stability, and trace report produced by `QASuite`.
+class QAReport {
+	/// Name of the suite that generated this report.
+	public string suiteName;
+	/// Number of declared graph states reached and verified.
+	public int statesCovered;
+	/// Total number of declared graph states.
+	public int totalStates;
+	/// Percentage of declared states covered (0.0 to 100.0).
+	public double stateCoveragePct;
+	/// Number of declared directed transition edges successfully traversed.
+	public int edgesCovered;
+	/// Total number of declared directed transition edges.
+	public int totalEdges;
+	/// Percentage of declared transition edges covered (0.0 to 100.0).
+	public double edgeCoveragePct;
+	/// Descriptions of any transition edges not successfully covered.
+	public Vector<string> uncoveredEdges;
+	/// Names of any declared states not reached during exploration.
+	public Vector<string> uncoveredStates;
+	/// Number of declared user journeys that completed without failure.
+	public int journeysPassed;
+	/// Total number of declared user journeys.
+	public int totalJourneys;
+	/// Number of seeded monkey steps executed.
+	public int monkeySteps;
+	/// Deterministic 64-bit seed used for monkey fuzzing.
+	public unsigned long long seed;
+	/// Total timed steps executed across exploration, journeys, and monkey fuzzing.
+	public int totalSteps;
+	/// Median (50th-percentile) step duration in milliseconds.
+	public double p50Ms;
+	/// 95th-percentile step duration in milliseconds.
+	public double p95Ms;
+	/// 99th-percentile step duration in milliseconds.
+	public double p99Ms;
+	/// Longest single-step stall observed in milliseconds.
+	public double maxStallMs;
+	/// Name of the action responsible for `maxStallMs`.
+	public string worstAction;
+	/// Longest `QA_ACTION_VIEW_SWITCH` duration observed in milliseconds.
+	public double maxViewSwitchMs;
+	/// Name of the view-switch action responsible for `maxViewSwitchMs`.
+	public string worstViewSwitch;
+	/// Minimum achievable sustained FPS measured across registered benchmark loops.
+	public double benchmarkFps;
+	/// Worst 95th-percentile frame latency in milliseconds across registered benchmark loops.
+	public double benchmarkFrameP95Ms;
+	/// Maximum single-frame duration in milliseconds across registered benchmark loops.
+	public double benchmarkFrameMaxMs;
+	/// Total benchmark frames executed across registered benchmark loops.
+	public int benchmarkFrames;
+	/// Peak observed process CPU percentage across registered `idleCheck` windows.
+	public double idleCpuPct;
+	/// True when at least one `idleCheck` window executed.
+	public bool idleChecked;
+	/// Process RSS in MiB sampled at the start of the suite run.
+	public double startRssMb;
+	/// Peak process RSS in MiB observed during the suite run.
+	public double peakRssMb;
+	/// Process RSS in MiB sampled at the end of the suite run.
+	public double endRssMb;
+	/// Net peak RSS growth in MiB (`peakRssMb - startRssMb`, clamped >= 0).
+	public double rssGrowthMb;
+	/// Total caught exceptions across all suite phases.
+	public int exceptions;
+	/// Total invariant check failures across all suite phases.
+	public int invariantFailures;
+	/// Total watchdog trips observed from an attached `IQAWatchdogSource`.
+	public int watchdogTrips;
+	/// True when every coverage, invariant, stability, performance, CPU, and memory budget passed.
+	public bool passed;
+	/// Human-readable budget failure diagnostics.
+	public Vector<string> failures;
+	/// Sliding window of up to the last 25 executed steps for instant triage.
+	public Vector<QAStepRecord> recentTrace;
+	/// Ordered minimal action sequence leading to the first observed failure.
+	public Vector<string> minimalRepro;
+
+	/// Creates an empty passing report for a suite.
+	///
+	/// @param suiteName name of the owning `QASuite`
+	/// @param seed deterministic monkey seed
+	public QAReport(string suiteName = "", unsigned long long seed = 0ULL) {
+		self.suiteName = suiteName == null ? "" : suiteName;
+		self.statesCovered = 0;
+		self.totalStates = 0;
+		self.stateCoveragePct = 100.0;
+		self.edgesCovered = 0;
+		self.totalEdges = 0;
+		self.edgeCoveragePct = 100.0;
+		self.uncoveredEdges = [];
+		self.uncoveredStates = [];
+		self.journeysPassed = 0;
+		self.totalJourneys = 0;
+		self.monkeySteps = 0;
+		self.seed = seed;
+		self.totalSteps = 0;
+		self.p50Ms = 0.0;
+		self.p95Ms = 0.0;
+		self.p99Ms = 0.0;
+		self.maxStallMs = 0.0;
+		self.worstAction = "";
+		self.maxViewSwitchMs = 0.0;
+		self.worstViewSwitch = "";
+		self.benchmarkFps = 0.0;
+		self.benchmarkFrameP95Ms = 0.0;
+		self.benchmarkFrameMaxMs = 0.0;
+		self.benchmarkFrames = 0;
+		self.idleCpuPct = 0.0;
+		self.idleChecked = false;
+		self.startRssMb = 0.0;
+		self.peakRssMb = 0.0;
+		self.endRssMb = 0.0;
+		self.rssGrowthMb = 0.0;
+		self.exceptions = 0;
+		self.invariantFailures = 0;
+		self.watchdogTrips = 0;
+		self.passed = true;
+		self.failures = [];
+		self.recentTrace = [];
+		self.minimalRepro = [];
+	}
+
+	private class JSONValue finiteFloat(double value) { return JSONValue.makeFloat(Math.isFinite(value) ? value : 0.0); }
+
+	/// Records a failure reason and marks the report as failed.
+	///
+	/// @param reason human-readable budget or contract violation diagnostic
+	public void recordFailure(string reason) {
+		self.passed = false;
+		if (reason != null && !reason.isEmpty()) {
+			self.failures.push(reason);
+		}
+	}
+
+	/// Records `sequence` as the minimal reproduction path when none has been captured yet.
+	///
+	/// @param sequence ordered action names leading to the failure
+	public void captureReproIfEmpty(Vector<string> sequence) {
+		if (self.minimalRepro.length > 0 || sequence == null || sequence.length == 0) { return; }
+		for stepName in sequence {
+			self.minimalRepro.push(stepName);
+		}
+	}
+
+	/// Appends a step record to `recentTrace`, retaining at most the last 25 entries.
+	///
+	/// @param record step telemetry to record
+	public void appendTrace(QAStepRecord record) {
+		if (record == null) { return; }
+		while (self.recentTrace.length >= 25) {
+			self.recentTrace.remove(0);
+		}
+		self.recentTrace.push(record);
+	}
+
+	/// Serializes the full report as deterministic pretty-printed JSON using `Library.Core.Data.JSON`.
+	///
+	/// @returns deterministic JSON string
+	public string toJson() {
+		var root = JSONValue.makeObject();
+		root.set("suiteName", JSONValue.makeString(self.suiteName));
+		root.set("passed", JSONValue.makeBool(self.passed));
+		root.set("statesCovered", JSONValue.makeInt(self.statesCovered));
+		root.set("totalStates", JSONValue.makeInt(self.totalStates));
+		root.set("stateCoveragePct", QAReport.finiteFloat(self.stateCoveragePct));
+		root.set("edgesCovered", JSONValue.makeInt(self.edgesCovered));
+		root.set("totalEdges", JSONValue.makeInt(self.totalEdges));
+		root.set("edgeCoveragePct", QAReport.finiteFloat(self.edgeCoveragePct));
+
+		var uncoveredStatesArr = JSONValue.makeArray();
+		for st in self.uncoveredStates { uncoveredStatesArr.push(JSONValue.makeString(st)); }
+		root.set("uncoveredStates", uncoveredStatesArr);
+
+		var uncoveredEdgesArr = JSONValue.makeArray();
+		for edge in self.uncoveredEdges { uncoveredEdgesArr.push(JSONValue.makeString(edge)); }
+		root.set("uncoveredEdges", uncoveredEdgesArr);
+
+		root.set("journeysPassed", JSONValue.makeInt(self.journeysPassed));
+		root.set("totalJourneys", JSONValue.makeInt(self.totalJourneys));
+		root.set("monkeySteps", JSONValue.makeInt(self.monkeySteps));
+		root.set("seed", JSONValue.makeIntegral((double)self.seed));
+		root.set("seedText", JSONValue.makeString(f"{self.seed}"));
+		root.set("totalSteps", JSONValue.makeInt(self.totalSteps));
+		root.set("p50Ms", QAReport.finiteFloat(self.p50Ms));
+		root.set("p95Ms", QAReport.finiteFloat(self.p95Ms));
+		root.set("p99Ms", QAReport.finiteFloat(self.p99Ms));
+		root.set("maxStallMs", QAReport.finiteFloat(self.maxStallMs));
+		root.set("worstAction", JSONValue.makeString(self.worstAction));
+		root.set("maxViewSwitchMs", QAReport.finiteFloat(self.maxViewSwitchMs));
+		root.set("worstViewSwitch", JSONValue.makeString(self.worstViewSwitch));
+		root.set("benchmarkFps", QAReport.finiteFloat(self.benchmarkFps));
+		root.set("benchmarkFrameP95Ms", QAReport.finiteFloat(self.benchmarkFrameP95Ms));
+		root.set("benchmarkFrameMaxMs", QAReport.finiteFloat(self.benchmarkFrameMaxMs));
+		root.set("benchmarkFrames", JSONValue.makeInt(self.benchmarkFrames));
+		root.set("idleChecked", JSONValue.makeBool(self.idleChecked));
+		root.set("idleCpuPct", QAReport.finiteFloat(self.idleCpuPct));
+		root.set("startRssMb", QAReport.finiteFloat(self.startRssMb));
+		root.set("peakRssMb", QAReport.finiteFloat(self.peakRssMb));
+		root.set("endRssMb", QAReport.finiteFloat(self.endRssMb));
+		root.set("rssGrowthMb", QAReport.finiteFloat(self.rssGrowthMb));
+		root.set("exceptions", JSONValue.makeInt(self.exceptions));
+		root.set("invariantFailures", JSONValue.makeInt(self.invariantFailures));
+		root.set("watchdogTrips", JSONValue.makeInt(self.watchdogTrips));
+
+		var failuresArr = JSONValue.makeArray();
+		for reason in self.failures { failuresArr.push(JSONValue.makeString(reason)); }
+		root.set("failures", failuresArr);
+
+		var reproArr = JSONValue.makeArray();
+		for stepName in self.minimalRepro { reproArr.push(JSONValue.makeString(stepName)); }
+		root.set("minimalRepro", reproArr);
+
+		var traceArr = JSONValue.makeArray();
+		for record in self.recentTrace { traceArr.push(record.toJsonValue()); }
+		root.set("recentTrace", traceArr);
+
+		return root.stringifyPretty();
+	}
+
+	/// Writes `toJson()` to `path` on disk.
+	///
+	/// @param path destination file path for the JSON report
+	/// @throws when `path` is empty or the file cannot be written
+	public void writeJson(string path) {
+		if (path == null || path.isEmpty()) { throw "QAReport.writeJson requires a non-empty path"; }
+		if (!FileSystem.writeText(path, self.toJson())) {
+			throw f"QAReport.writeJson failed to write report to '{path}'";
+		}
+	}
+
+	/// Formats a concise one-line human-readable pass/fail summary.
+	///
+	/// @returns pass/fail summary covering coverage, journeys, monkey seed, stall, FPS, CPU, and RSS
+	public string summary() {
+		string status = self.passed ? "PASS" : "FAIL";
+		double statePct = Math.roundDouble(self.stateCoveragePct * 10.0) / 10.0;
+		double edgePct = Math.roundDouble(self.edgeCoveragePct * 10.0) / 10.0;
+		double p95 = Math.roundDouble(self.p95Ms * 1000.0) / 1000.0;
+		double maxStall = Math.roundDouble(self.maxStallMs * 1000.0) / 1000.0;
+		double rssGrow = Math.roundDouble(self.rssGrowthMb * 100.0) / 100.0;
+		string worst = self.worstAction.isEmpty() ? "none" : self.worstAction;
+		var sb = StringBuilder();
+		sb.append(f"{status} [{self.suiteName}] states={self.statesCovered}/{self.totalStates} ({statePct}%) edges={self.edgesCovered}/{self.totalEdges} ({edgePct}%)");
+		sb.append(f" journeys={self.journeysPassed}/{self.totalJourneys} monkey={self.monkeySteps} seed={self.seed}");
+		sb.append(f" p95={p95}ms maxStall={maxStall}ms worst='{worst}'");
+		if (self.benchmarkFrames > 0) {
+			double fps = Math.roundDouble(self.benchmarkFps * 10.0) / 10.0;
+			sb.append(f" fps={fps}");
+		}
+		if (self.idleChecked) {
+			double cpu = Math.roundDouble(self.idleCpuPct * 100.0) / 100.0;
+			sb.append(f" idleCpu={cpu}%");
+		}
+		sb.append(f" rssGrowth={rssGrow}MB exceptions={self.exceptions} invariantsFailed={self.invariantFailures} watchdogTrips={self.watchdogTrips}");
+		return sb.toString();
+	}
+
+	/// Throws a detailed diagnostic with seed, failures, minimal reproduction path, and recent trace if `!passed`.
+	///
+	/// @throws detailed diagnostic string when any budget or contract failed
+	public void assertPassed() {
+		if (self.passed) { return; }
+		var sb = StringBuilder();
+		sb.append("QASuite failed: ");
+		sb.append(self.summary());
+		if (self.failures.length > 0) {
+			sb.append("\nFailures:");
+			for reason in self.failures {
+				sb.append("\n  - ");
+				sb.append(reason);
+			}
+		}
+		if (self.minimalRepro.length > 0) {
+			sb.append(f"\nMinimal reproduction sequence (seed={self.seed}): ");
+			sb.append(self.minimalRepro.join(" -> "));
+		}
+		if (self.recentTrace.length > 0) {
+			sb.append(f"\nRecent trace (last {self.recentTrace.length} steps):");
+			for record in self.recentTrace {
+				sb.append("\n  ");
+				sb.append(record.format());
+			}
+		}
+		throw sb.toString();
+	}
+}
+
+/// Declarative builder and executor for state-graph exploration, user journeys, seeded monkey fuzzing, benchmarks, and idle CPU checks.
+class QASuite {
+	private string _name;
+	private QABudget _budget;
+	private Vector<QAStateNode> _states;
+	private Map<string, int> _stateIndices;
+	private string _initialState;
+	private Vector<QATransitionEdge> _transitions;
+	private Vector<QAInvariantRule> _invariants;
+	private Vector<QAJourneySpec> _journeys;
+	private Vector<QABenchmarkLoopSpec> _benchmarks;
+	private Vector<QAIdleCheckSpec> _idleChecks;
+	private IQAWatchdogSource? _watchdogSource;
+	private unsigned long long _monkeySeed;
+	private int _monkeySteps;
+	private bool _exploreAllEdges;
+	private unsigned long long _rngState;
+	private bool _lastStepOk;
+
+	/// Creates a new declarative QA suite with default interactive budgets and automatic BFS edge exploration enabled.
+	///
+	/// @param name non-empty suite identifier used in summaries and JSON reports
+	public QASuite(string name) {
+		self._name = (name == null || name.isEmpty()) ? "QASuite" : name;
+		self._budget = QABudget();
+		self._states = [];
+		self._stateIndices = {};
+		self._initialState = "";
+		self._transitions = [];
+		self._invariants = [];
+		self._journeys = [];
+		self._benchmarks = [];
+		self._idleChecks = [];
+		self._watchdogSource = null;
+		self._monkeySeed = 1337ULL;
+		self._monkeySteps = 0;
+		self._exploreAllEdges = true;
+		self._rngState = QASuite.initialPrngState(1337ULL);
+		self._lastStepOk = true;
+	}
+
+	private class unsigned long long initialPrngState(unsigned long long seed) {
+		unsigned long long z = seed + 0x9E3779B97F4A7C15ULL;
+		z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+		z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+		z = z ^ (z >> 31);
+		return z == 0ULL ? 0x2545F4914F6CDD1DULL : z;
+	}
+
+	private unsigned long long nextRandomU64() {
+		unsigned long long x = self._rngState;
+		x = x ^ (x >> 12);
+		x = x ^ (x << 25);
+		x = x ^ (x >> 27);
+		self._rngState = x;
+		return x * 0x2545F4914F6CDD1DULL;
+	}
+
+	private class double percentileOf(Vector<double> sorted, double q) {
+		if (sorted.length == 0) { return 0.0; }
+		if (q <= 0.0) { return sorted.get(0); }
+		if (q >= 1.0) { return sorted.get(sorted.length - 1); }
+		int idx = (int)Math.ceilDouble((double)sorted.length * q) - 1;
+		if (idx < 0) { idx = 0; }
+		if (idx >= sorted.length) { idx = sorted.length - 1; }
+		return sorted.get(idx);
+	}
+
+	private class double elapsedMillis(long long startNs, long long endNs) {
+		if (startNs < 0LL || endNs <= startNs) { return 0.0; }
+		return (double)(endNs - startNs) / 1000000.0;
+	}
+
+	/// Sets the budget thresholds enforced when the suite runs.
+	///
+	/// @param budget budget configuration object
+	/// @returns this suite for fluent chaining
+	/// @throws when `budget` is null
+	public QASuite budget(QABudget budget) {
+		if (budget == null) { throw "QASuite.budget requires a non-null QABudget"; }
+		self._budget = budget;
+		return self;
+	}
+
+	/// Attaches an optional external watchdog trip counter (such as `UIWatchdog`).
+	///
+	/// @param source callback returning cumulative watchdog trips
+	/// @returns this suite for fluent chaining
+	public QASuite watchdog(IQAWatchdogSource? source) {
+		self._watchdogSource = source;
+		return self;
+	}
+
+	/// Declares a named state node in the state graph, optionally paired with a runtime verification predicate.
+	///
+	/// The first declared state becomes the default initial state unless
+	/// `initialState` overrides it.
+	///
+	/// @param name non-empty unique state name (must not be `"*"`)
+	/// @param check optional runtime predicate confirming the app is in `name`
+	/// @returns this suite for fluent chaining
+	/// @throws when `name` is empty, `"*"`, or already declared
+	public QASuite state(string name, IQAStateCheck? check = null) {
+		if (name == null || name.isEmpty() || name == "*") {
+			throw "QASuite.state requires a non-empty state name other than '*'";
+		}
+		if (self._stateIndices.contains(name)) {
+			throw f"QASuite.state duplicate state '{name}'";
+		}
+		int idx = self._states.length;
+		self._states.push(QAStateNode(name, check));
+		self._stateIndices.put(name, idx);
+		if (self._initialState.isEmpty()) {
+			self._initialState = name;
+		}
+		return self;
+	}
+
+	/// Sets the starting state for graph exploration, journeys, and monkey fuzzing.
+	///
+	/// @param name name of a state declared via `state`
+	/// @returns this suite for fluent chaining
+	/// @throws when `name` is empty or `"*"`
+	public QASuite initialState(string name) {
+		if (name == null || name.isEmpty() || name == "*") {
+			throw "QASuite.initialState requires a valid declared state name";
+		}
+		self._initialState = name;
+		return self;
+	}
+
+	/// Declares a directed edge in the state graph.
+	///
+	/// Pass `fromState = "*"` for global actions valid from any state, and
+	/// `toState = "*"` for self-loops that keep the current state unchanged.
+	///
+	/// @param fromState source state name or `"*"`
+	/// @param toState target state name or `"*"`
+	/// @param actionName non-empty action name referenced by journeys and reports
+	/// @param action callback executing the transition
+	/// @param kind action classification (default `QA_ACTION_TRANSITION`)
+	/// @param weight relative selection frequency for monkey fuzzing (default 1, must be positive)
+	/// @returns this suite for fluent chaining
+	/// @throws when names are empty, `action` is null, or `weight` is not positive
+	public QASuite transition(string fromState, string toState, string actionName, IQAAction action, QAActionKind kind = QA_ACTION_TRANSITION, int weight = 1) {
+		if (fromState == null || fromState.isEmpty()) { throw "QASuite.transition requires a non-empty fromState"; }
+		if (toState == null || toState.isEmpty()) { throw "QASuite.transition requires a non-empty toState"; }
+		if (actionName == null || actionName.isEmpty()) { throw "QASuite.transition requires a non-empty actionName"; }
+		if (action == null) { throw "QASuite.transition requires a non-null action"; }
+		if (weight <= 0) { throw "QASuite.transition weight must be positive"; }
+		self._transitions.push(QATransitionEdge(fromState, toState, actionName, action, kind, weight));
+		return self;
+	}
+
+	/// Registers a global invariant checked initially and after every transition, journey step, and monkey step.
+	///
+	/// @param name non-empty invariant label
+	/// @param check predicate returning true when the invariant holds
+	/// @returns this suite for fluent chaining
+	/// @throws when `name` is empty or `check` is null
+	public QASuite invariant(string name, IQAInvariantCheck check) {
+		if (name == null || name.isEmpty()) { throw "QASuite.invariant requires a non-empty name"; }
+		if (check == null) { throw "QASuite.invariant requires a non-null check"; }
+		self._invariants.push(QAInvariantRule(name, check));
+		return self;
+	}
+
+	/// Registers a named multi-step user journey repeated `repeat` times.
+	///
+	/// @param name non-empty journey name
+	/// @param actionSequence ordered list of transition action names
+	/// @param repeat positive repeat count (default 1)
+	/// @returns this suite for fluent chaining
+	/// @throws when `name` is empty, `actionSequence` is empty, or `repeat` is not positive
+	public QASuite journey(string name, Vector<string> actionSequence, int repeat = 1) {
+		if (name == null || name.isEmpty()) { throw "QASuite.journey requires a non-empty name"; }
+		if (actionSequence == null || actionSequence.length == 0) {
+			throw "QASuite.journey requires a non-empty actionSequence";
+		}
+		if (repeat <= 0) { throw "QASuite.journey repeat must be positive"; }
+		self._journeys.push(QAJourneySpec(name, actionSequence, repeat));
+		return self;
+	}
+
+	/// Registers a continuous loop benchmark measuring frame p95, max stall, and achievable FPS.
+	///
+	/// @param name non-empty benchmark name
+	/// @param frames positive number of consecutive frames to step
+	/// @param stepFrame callback invoked once per frame
+	/// @returns this suite for fluent chaining
+	/// @throws when `name` is empty, `frames` is not positive, or `stepFrame` is null
+	public QASuite benchmarkLoop(string name, int frames, IQAAction stepFrame) {
+		if (name == null || name.isEmpty()) { throw "QASuite.benchmarkLoop requires a non-empty name"; }
+		if (frames <= 0) { throw "QASuite.benchmarkLoop frames must be positive"; }
+		if (stepFrame == null) { throw "QASuite.benchmarkLoop requires a non-null stepFrame"; }
+		self._benchmarks.push(QABenchmarkLoopSpec(name, frames, stepFrame));
+		return self;
+	}
+
+	/// Registers an idle CPU observation window measuring real process CPU percentage over `durationMs`.
+	///
+	/// @param name non-empty idle check label
+	/// @param durationMs positive observation duration in milliseconds (default 1000)
+	/// @returns this suite for fluent chaining
+	/// @throws when `name` is empty or `durationMs` is not positive
+	public QASuite idleCheck(string name, int durationMs = 1000) {
+		if (name == null || name.isEmpty()) { throw "QASuite.idleCheck requires a non-empty name"; }
+		if (durationMs <= 0) { throw "QASuite.idleCheck durationMs must be positive"; }
+		self._idleChecks.push(QAIdleCheckSpec(name, durationMs));
+		return self;
+	}
+
+	/// Configures state-aware seeded monkey fuzzing over transitions valid from the active state.
+	///
+	/// @param seed deterministic 64-bit xorshift64* seed
+	/// @param steps number of randomized steps to run (default 200; 0 disables)
+	/// @returns this suite for fluent chaining
+	/// @throws when `steps` is negative
+	public QASuite monkey(unsigned long long seed, int steps = 200) {
+		if (steps < 0) { throw "QASuite.monkey steps must not be negative"; }
+		self._monkeySeed = seed;
+		self._monkeySteps = steps;
+		return self;
+	}
+
+	/// Enables or disables automatic BFS exploration covering every reachable state and directed edge.
+	///
+	/// @param enable true to run BFS all-edges exploration before journeys and monkey fuzzing
+	/// @returns this suite for fluent chaining
+	public QASuite exploreAllEdges(bool enable = true) {
+		self._exploreAllEdges = enable;
+		return self;
+	}
+
+	private int readWatchdogTrips() {
+		var src = self._watchdogSource;
+		return src == null ? 0 : src.tripCount();
+	}
+
+	private void sampleRss(QAReport report) {
+		double rss = QAProcessMetrics.rssMb();
+		if (rss > report.peakRssMb) {
+			report.peakRssMb = rss;
+		}
+	}
+
+	private bool verifyStatePredicate(string stateName, QAReport report, string contextLabel, Vector<string> reproPath) {
+		if (stateName.isEmpty() || !self._stateIndices.contains(stateName)) { return true; }
+		var node = self._states.get(self._stateIndices.get(stateName));
+		var predicate = node.check;
+		if (predicate == null) { return true; }
+		bool ok = false;
+		try {
+			ok = predicate.matches();
+		} catch (string err) {
+			report.exceptions = report.exceptions + 1;
+			report.captureReproIfEmpty(reproPath);
+			report.recordFailure(f"state check '{stateName}' threw during {contextLabel}: {err}");
+			return false;
+		}
+		if (!ok) {
+			report.captureReproIfEmpty(reproPath);
+			report.recordFailure(f"state check '{stateName}' returned false after {contextLabel}");
+		}
+		return ok;
+	}
+
+	private string detectLiveState(string fallbackState) {
+		for node in self._states {
+			var predicate = node.check;
+			if (predicate != null) {
+				bool matched = false;
+				try { matched = predicate.matches(); } catch (string err) { matched = false; }
+				if (matched) { return node.name; }
+			}
+		}
+		return fallbackState;
+	}
+
+	private bool checkInvariants(QAReport report, string contextLabel, Vector<string> reproPath) {
+		bool allHeld = true;
+		for rule in self._invariants {
+			bool held = false;
+			string errMsg = "";
+			bool threw = false;
+			try {
+				held = rule.check.holds();
+			} catch (string err) {
+				threw = true;
+				errMsg = err;
+			}
+			if (threw) {
+				report.exceptions = report.exceptions + 1;
+				report.invariantFailures = report.invariantFailures + 1;
+				report.captureReproIfEmpty(reproPath);
+				report.recordFailure(f"invariant '{rule.name}' threw after {contextLabel}: {errMsg}");
+				allHeld = false;
+			} else if (!held) {
+				report.invariantFailures = report.invariantFailures + 1;
+				report.captureReproIfEmpty(reproPath);
+				report.recordFailure(f"invariant '{rule.name}' violated after {contextLabel}");
+				allHeld = false;
+			}
+		}
+		return allHeld;
+	}
+
+	private Vector<int> enabledEdgeIndices(string stateName) {
+		Vector<int> result = [];
+		for (int i = 0; i < self._transitions.length; i++) {
+			var edge = self._transitions.get(i);
+			if (edge.fromState == stateName || edge.fromState == "*") {
+				result.push(i);
+			}
+		}
+		return result;
+	}
+
+	private int findEnabledEdgeByName(string stateName, string actionName) {
+		/* Prefer an exact-state edge over a wildcard "*" edge with the same action name. */
+		int wildcardMatch = -1;
+		for (int i = 0; i < self._transitions.length; i++) {
+			var edge = self._transitions.get(i);
+			if (edge.actionName != actionName) { continue; }
+			if (edge.fromState == stateName) { return i; }
+			if (edge.fromState == "*" && wildcardMatch < 0) { wildcardMatch = i; }
+		}
+		return wildcardMatch;
+	}
+
+	private Vector<int> bfsPathToUnattemptedEdge(string startState, Vector<bool> attempted) {
+		Vector<int> direct = self.enabledEdgeIndices(startState);
+		for ei in direct {
+			if (!attempted.get(ei)) { return [ei]; }
+		}
+
+		Vector<string> queue = [startState];
+		Set<string> visited = Set();
+		visited.add(startState);
+		Map<string, string> parentState = {};
+		Map<string, int> parentEdge = {};
+
+		int head = 0;
+		while (head < queue.length) {
+			string cur = queue.get(head);
+			head = head + 1;
+			Vector<int> edges = self.enabledEdgeIndices(cur);
+			for ei in edges {
+				var edge = self._transitions.get(ei);
+				if (!attempted.get(ei)) {
+					Vector<int> rev = [ei];
+					string back = cur;
+					while (back != startState) {
+						rev.push(parentEdge.get(back));
+						back = parentState.get(back);
+					}
+					return rev.reversed();
+				}
+				string nextState = edge.toState == "*" ? cur : edge.toState;
+				if (!visited.contains(nextState)) {
+					visited.add(nextState);
+					parentState.put(nextState, cur);
+					parentEdge.put(nextState, ei);
+					queue.push(nextState);
+				}
+			}
+		}
+		return [];
+	}
+
+	private Vector<int> bfsPathToAction(string startState, string actionName) {
+		if (self.findEnabledEdgeByName(startState, actionName) >= 0) {
+			return [];
+		}
+		Vector<string> queue = [startState];
+		Set<string> visited = Set();
+		visited.add(startState);
+		Map<string, string> parentState = {};
+		Map<string, int> parentEdge = {};
+
+		int head = 0;
+		while (head < queue.length) {
+			string cur = queue.get(head);
+			head = head + 1;
+			Vector<int> edges = self.enabledEdgeIndices(cur);
+			for ei in edges {
+				var edge = self._transitions.get(ei);
+				string nextState = edge.toState == "*" ? cur : edge.toState;
+				if (visited.contains(nextState)) { continue; }
+				visited.add(nextState);
+				parentState.put(nextState, cur);
+				parentEdge.put(nextState, ei);
+				if (self.findEnabledEdgeByName(nextState, actionName) >= 0) {
+					Vector<int> rev = [];
+					string back = nextState;
+					while (back != startState) {
+						rev.push(parentEdge.get(back));
+						back = parentState.get(back);
+					}
+					return rev.reversed();
+				}
+				queue.push(nextState);
+			}
+		}
+		return [];
+	}
+
+	private string executeEdgeStep(QAReport report, Vector<double> durations, string phase, string currentState, QATransitionEdge edge, Vector<string> reproPath) {
+		string expectedState = edge.toState == "*" ? currentState : edge.toState;
+		int stepIdx = report.totalSteps;
+		int tripsBefore = self.readWatchdogTrips();
+		long long startNs = MonotonicClock.nanoseconds();
+		bool threw = false;
+		string errMsg = "";
+		try {
+			edge.action.run();
+		} catch (string err) {
+			threw = true;
+			errMsg = err;
+		}
+		long long endNs = MonotonicClock.nanoseconds();
+		int tripsAfter = self.readWatchdogTrips();
+		if (tripsAfter > tripsBefore) {
+			report.watchdogTrips = report.watchdogTrips + (tripsAfter - tripsBefore);
+		}
+		double durationMs = QASuite.elapsedMillis(startNs, endNs);
+		durations.push(durationMs);
+
+		report.totalSteps = stepIdx + 1;
+		if (stepIdx == 0 || durationMs > report.maxStallMs) {
+			report.maxStallMs = durationMs;
+			report.worstAction = edge.actionName;
+		}
+		if (edge.kind == QA_ACTION_VIEW_SWITCH && (report.worstViewSwitch.isEmpty() || durationMs > report.maxViewSwitchMs)) {
+			report.maxViewSwitchMs = durationMs;
+			report.worstViewSwitch = edge.actionName;
+		}
+
+		var rec = QAStepRecord(stepIdx, phase, currentState, expectedState, edge.actionName, edge.kind, durationMs, threw, errMsg);
+		report.appendTrace(rec);
+
+		Vector<string> stepRepro = reproPath.copy();
+		stepRepro.push(edge.actionName);
+
+		bool ok = true;
+		if (threw) {
+			report.exceptions = report.exceptions + 1;
+			report.captureReproIfEmpty(stepRepro);
+			report.recordFailure(f"action '{edge.actionName}' threw in phase '{phase}': {errMsg}");
+			ok = false;
+		}
+		if (self._budget.maxStallMillis > 0.0 && durationMs > self._budget.maxStallMillis) {
+			report.captureReproIfEmpty(stepRepro);
+		}
+
+		string nextState = currentState;
+		if (!threw) {
+			bool stateOk = self.verifyStatePredicate(expectedState, report, f"action '{edge.actionName}' ({phase})", stepRepro);
+			if (stateOk) {
+				nextState = expectedState;
+			} else {
+				ok = false;
+				nextState = self.detectLiveState(currentState);
+			}
+		} else {
+			nextState = self.detectLiveState(currentState);
+		}
+
+		if (!self.checkInvariants(report, f"action '{edge.actionName}' ({phase})", stepRepro)) {
+			ok = false;
+		}
+		self.sampleRss(report);
+		self._lastStepOk = ok;
+		return nextState;
+	}
+
+	private void validateConfiguration() {
+		if (self._states.length > 0 && !self._stateIndices.contains(self._initialState)) {
+			throw f"QASuite initialState '{self._initialState}' was not declared via state()";
+		}
+		for edge in self._transitions {
+			if (self._states.length > 0) {
+				if (edge.fromState != "*" && !self._stateIndices.contains(edge.fromState)) {
+					throw f"QASuite transition '{edge.actionName}' references undeclared fromState '{edge.fromState}'";
+				}
+				if (edge.toState != "*" && !self._stateIndices.contains(edge.toState)) {
+					throw f"QASuite transition '{edge.actionName}' references undeclared toState '{edge.toState}'";
+				}
+			}
+		}
+	}
+
+	private void runBenchmarks(QAReport report) {
+		for spec in self._benchmarks {
+			Vector<double> frameDurations = [];
+			int tripsBefore = self.readWatchdogTrips();
+			int exceptionsBefore = report.exceptions;
+			long long totalStartNs = MonotonicClock.nanoseconds();
+			for (int f = 0; f < spec.frames; f++) {
+				long long fStart = MonotonicClock.nanoseconds();
+				bool threw = false;
+				string errMsg = "";
+				try {
+					spec.stepFrame.run();
+				} catch (string err) {
+					threw = true;
+					errMsg = err;
+				}
+				long long fEnd = MonotonicClock.nanoseconds();
+				double fMs = QASuite.elapsedMillis(fStart, fEnd);
+				frameDurations.push(fMs);
+				if (threw) {
+					report.exceptions = report.exceptions + 1;
+					report.appendTrace(QAStepRecord(report.totalSteps, f"benchmark:{spec.name}", "", "", spec.name, QA_ACTION_BENCHMARK, fMs, true, errMsg));
+					report.captureReproIfEmpty([f"benchmark:{spec.name}#{f}"]);
+					report.recordFailure(f"benchmark '{spec.name}' frame #{f} threw: {errMsg}");
+				} else if (self._budget.maxStallMillis > 0.0 && fMs > self._budget.maxStallMillis) {
+					report.appendTrace(QAStepRecord(report.totalSteps, f"benchmark:{spec.name}", "", "", spec.name, QA_ACTION_BENCHMARK, fMs, false, ""));
+					report.captureReproIfEmpty([f"benchmark:{spec.name}#{f}"]);
+				}
+				if ((f & 31) == 31) {
+					self.sampleRss(report);
+				}
+			}
+			long long totalEndNs = MonotonicClock.nanoseconds();
+			int tripsAfter = self.readWatchdogTrips();
+			if (tripsAfter > tripsBefore) {
+				report.watchdogTrips = report.watchdogTrips + (tripsAfter - tripsBefore);
+			}
+			self.sampleRss(report);
+
+			frameDurations.sort();
+			double frameP95 = QASuite.percentileOf(frameDurations, 0.95);
+			double frameMax = frameDurations.get(frameDurations.length - 1);
+			long long totalNs = (totalStartNs >= 0LL && totalEndNs > totalStartNs) ? (totalEndNs - totalStartNs) : 1LL;
+			double fps = ((double)spec.frames * 1000000000.0) / (double)totalNs;
+
+			if (report.benchmarkFrames == 0 || fps < report.benchmarkFps) {
+				report.benchmarkFps = fps;
+			}
+			if (frameP95 > report.benchmarkFrameP95Ms) {
+				report.benchmarkFrameP95Ms = frameP95;
+			}
+			if (frameMax > report.benchmarkFrameMaxMs) {
+				report.benchmarkFrameMaxMs = frameMax;
+			}
+			report.benchmarkFrames = report.benchmarkFrames + spec.frames;
+
+			if (self._budget.minSustainedFpsValue > 0.0 && fps < self._budget.minSustainedFpsValue) {
+				double fpsRounded = Math.roundDouble(fps * 10.0) / 10.0;
+				report.recordFailure(f"benchmark '{spec.name}' FPS {fpsRounded} fell below budget {self._budget.minSustainedFpsValue}");
+			}
+			if (self._budget.maxFrameP95Millis > 0.0 && frameP95 > self._budget.maxFrameP95Millis) {
+				double p95Rounded = Math.roundDouble(frameP95 * 1000.0) / 1000.0;
+				report.recordFailure(f"benchmark '{spec.name}' frame p95 {p95Rounded} ms exceeded budget {self._budget.maxFrameP95Millis} ms");
+			}
+			if (self._budget.maxStallMillis > 0.0 && frameMax > self._budget.maxStallMillis) {
+				double maxRounded = Math.roundDouble(frameMax * 1000.0) / 1000.0;
+				report.recordFailure(f"benchmark '{spec.name}' max frame stall {maxRounded} ms exceeded budget {self._budget.maxStallMillis} ms");
+			}
+			if (report.exceptions > exceptionsBefore && report.exceptions > self._budget.maxAllowedExceptions) {
+				report.captureReproIfEmpty([f"benchmark:{spec.name}"]);
+			}
+		}
+	}
+
+	private void runIdleChecks(QAReport report) {
+		for spec in self._idleChecks {
+			long long cpuBefore = QAProcessMetrics.cpuNanos();
+			long long wallBefore = MonotonicClock.nanoseconds();
+			Timer.sleepMillis(spec.durationMs);
+			long long wallAfter = MonotonicClock.nanoseconds();
+			long long cpuAfter = QAProcessMetrics.cpuNanos();
+			self.sampleRss(report);
+
+			double cpuPct = 0.0;
+			if (cpuBefore >= 0LL && cpuAfter >= cpuBefore && wallBefore >= 0LL && wallAfter > wallBefore) {
+				cpuPct = (100.0 * (double)(cpuAfter - cpuBefore)) / (double)(wallAfter - wallBefore);
+			}
+			report.idleChecked = true;
+			if (cpuPct > report.idleCpuPct) {
+				report.idleCpuPct = cpuPct;
+			}
+			double wallMs = QASuite.elapsedMillis(wallBefore, wallAfter);
+			report.appendTrace(QAStepRecord(report.totalSteps, f"idle:{spec.name}", "", "", spec.name, QA_ACTION_IDLE, wallMs, false, ""));
+			if (self._budget.maxIdleCpuPercent > 0.0 && cpuPct > self._budget.maxIdleCpuPercent) {
+				double cpuRounded = Math.roundDouble(cpuPct * 100.0) / 100.0;
+				report.captureReproIfEmpty([f"idle:{spec.name}"]);
+				report.recordFailure(f"idle check '{spec.name}' CPU {cpuRounded}% exceeded budget {self._budget.maxIdleCpuPercent}%");
+			}
+		}
+	}
+
+	private void finalizeBudgets(QAReport report, Vector<double> durations, Set<string> visitedStates, Vector<bool> edgeCovered) {
+		report.endRssMb = QAProcessMetrics.rssMb();
+		if (report.endRssMb > report.peakRssMb) {
+			report.peakRssMb = report.endRssMb;
+		}
+		double growth = report.peakRssMb - report.startRssMb;
+		report.rssGrowthMb = growth > 0.0 ? growth : 0.0;
+
+		if (durations.length > 0) {
+			durations.sort();
+			report.p50Ms = QASuite.percentileOf(durations, 0.50);
+			report.p95Ms = QASuite.percentileOf(durations, 0.95);
+			report.p99Ms = QASuite.percentileOf(durations, 0.99);
+		}
+
+		report.totalStates = self._states.length;
+		report.statesCovered = 0;
+		for node in self._states {
+			if (visitedStates.contains(node.name)) {
+				report.statesCovered = report.statesCovered + 1;
+			} else {
+				report.uncoveredStates.push(node.name);
+			}
+		}
+		report.stateCoveragePct = report.totalStates > 0 ? (100.0 * (double)report.statesCovered) / (double)report.totalStates : 100.0;
+
+		report.totalEdges = self._transitions.length;
+		report.edgesCovered = 0;
+		for (int i = 0; i < self._transitions.length; i++) {
+			if (edgeCovered.get(i)) {
+				report.edgesCovered = report.edgesCovered + 1;
+			} else {
+				report.uncoveredEdges.push(self._transitions.get(i).describe());
+			}
+		}
+		report.edgeCoveragePct = report.totalEdges > 0 ? (100.0 * (double)report.edgesCovered) / (double)report.totalEdges : 100.0;
+
+		if (self._budget.fullEdgeCoverageRequired && (self._exploreAllEdges || report.totalStates > 0 || report.totalEdges > 0)) {
+			for st in report.uncoveredStates {
+				report.recordFailure(f"uncovered state '{st}' ({report.statesCovered}/{report.totalStates})");
+			}
+			for desc in report.uncoveredEdges {
+				report.recordFailure(f"uncovered transition edge '{desc}' ({report.edgesCovered}/{report.totalEdges})");
+			}
+		}
+
+		if (self._budget.maxStallMillis > 0.0 && report.maxStallMs > self._budget.maxStallMillis) {
+			double maxRounded = Math.roundDouble(report.maxStallMs * 1000.0) / 1000.0;
+			report.recordFailure(f"max action stall {maxRounded} ms exceeded budget {self._budget.maxStallMillis} ms in '{report.worstAction}'");
+		}
+		if (self._budget.maxP95Millis > 0.0 && report.p95Ms > self._budget.maxP95Millis) {
+			double p95Rounded = Math.roundDouble(report.p95Ms * 1000.0) / 1000.0;
+			report.recordFailure(f"p95 action duration {p95Rounded} ms exceeded budget {self._budget.maxP95Millis} ms");
+		}
+		if (self._budget.maxViewSwitchMillis > 0.0 && !report.worstViewSwitch.isEmpty() && report.maxViewSwitchMs > self._budget.maxViewSwitchMillis) {
+			double vsRounded = Math.roundDouble(report.maxViewSwitchMs * 1000.0) / 1000.0;
+			report.recordFailure(f"max view-switch duration {vsRounded} ms exceeded budget {self._budget.maxViewSwitchMillis} ms in '{report.worstViewSwitch}'");
+		}
+		if (self._budget.maxRssGrowthMegabytes > 0.0 && report.rssGrowthMb > self._budget.maxRssGrowthMegabytes) {
+			double growRounded = Math.roundDouble(report.rssGrowthMb * 100.0) / 100.0;
+			report.recordFailure(f"peak RSS growth {growRounded} MiB exceeded budget {self._budget.maxRssGrowthMegabytes} MiB");
+		}
+		if (report.exceptions > self._budget.maxAllowedExceptions) {
+			report.recordFailure(f"exceptions {report.exceptions} exceeded budget {self._budget.maxAllowedExceptions}");
+		}
+		if (report.watchdogTrips > self._budget.maxAllowedWatchdogTrips) {
+			report.recordFailure(f"watchdog trips {report.watchdogTrips} exceeded budget {self._budget.maxAllowedWatchdogTrips}");
+		}
+	}
+
+	private void runCorePhases(QAReport report, Vector<double> durations, Set<string> visitedStates, Vector<bool> edgeCovered) {
+		self.validateConfiguration();
+		self._rngState = QASuite.initialPrngState(self._monkeySeed);
+
+		report.startRssMb = QAProcessMetrics.rssMb();
+		report.peakRssMb = report.startRssMb;
+		report.totalJourneys = self._journeys.length;
+
+		Vector<bool> edgeAttempted = [];
+		for (int i = 0; i < self._transitions.length; i++) {
+			edgeAttempted.push(false);
+			edgeCovered.push(false);
+		}
+
+		string currentState = self._initialState;
+		if (!currentState.isEmpty()) {
+			if (self.verifyStatePredicate(currentState, report, "initial state", [])) {
+				visitedStates.add(currentState);
+			}
+			self.checkInvariants(report, "initial state", []);
+		}
+
+		/* Phase 1: Automatic BFS all-edges graph explorer. */
+		if (self._exploreAllEdges && self._transitions.length > 0) {
+			Vector<string> exploreHistory = [];
+			int safetyLimit = self._transitions.length * (self._states.length + 2) + 16;
+			int guard = 0;
+			while (guard < safetyLimit) {
+				guard = guard + 1;
+				Vector<int> path = self.bfsPathToUnattemptedEdge(currentState, edgeAttempted);
+				if (path.length == 0) { break; }
+				for ei in path {
+					var edge = self._transitions.get(ei);
+					edgeAttempted.set(ei, true);
+					string nextState = self.executeEdgeStep(report, durations, "explore", currentState, edge, exploreHistory);
+					bool ok = self._lastStepOk;
+					exploreHistory.push(edge.actionName);
+					while (exploreHistory.length > 25) { exploreHistory.remove(0); }
+					currentState = nextState;
+					if (ok) {
+						edgeCovered.set(ei, true);
+						if (!currentState.isEmpty()) { visitedStates.add(currentState); }
+					} else {
+						/* Abort current planned path after failure and replan from observed state. */
+						break;
+					}
+				}
+			}
+		}
+
+		/* Phase 2: Declarative multi-step user journeys. */
+		for journey in self._journeys {
+			bool journeyOk = true;
+			for (int cycle = 0; cycle < journey.repeat; cycle++) {
+				Vector<string> journeyHistory = [];
+				string firstAction = journey.actionSequence.get(0);
+				if (!currentState.isEmpty() && self.findEnabledEdgeByName(currentState, firstAction) < 0) {
+					Vector<int> navPath = self.bfsPathToAction(currentState, firstAction);
+					for ei in navPath {
+						var navEdge = self._transitions.get(ei);
+						string nextState = self.executeEdgeStep(report, durations, f"journey:{journey.name}:setup", currentState, navEdge, journeyHistory);
+						bool navOk = self._lastStepOk;
+						journeyHistory.push(navEdge.actionName);
+						currentState = nextState;
+						if (navOk) {
+							edgeCovered.set(ei, true);
+							if (!currentState.isEmpty()) { visitedStates.add(currentState); }
+						} else {
+							journeyOk = false;
+							break;
+						}
+					}
+				}
+				for actionName in journey.actionSequence {
+					int ei = self.findEnabledEdgeByName(currentState, actionName);
+					if (ei < 0) {
+						journeyOk = false;
+						journeyHistory.push(actionName);
+						report.captureReproIfEmpty(journeyHistory);
+						report.recordFailure(f"journey '{journey.name}' cycle {cycle + 1}: action '{actionName}' is not enabled from state '{currentState}'");
+						break;
+					}
+					var edge = self._transitions.get(ei);
+					string nextState = self.executeEdgeStep(report, durations, f"journey:{journey.name}", currentState, edge, journeyHistory);
+					bool stepOk = self._lastStepOk;
+					journeyHistory.push(edge.actionName);
+					currentState = nextState;
+					if (stepOk) {
+						edgeCovered.set(ei, true);
+						if (!currentState.isEmpty()) { visitedStates.add(currentState); }
+					} else {
+						journeyOk = false;
+					}
+				}
+				self.sampleRss(report);
+			}
+			if (journeyOk) {
+				report.journeysPassed = report.journeysPassed + 1;
+			}
+		}
+
+		/* Phase 3: State-aware seeded monkey / chaos fuzzing. */
+		if (self._monkeySteps > 0) {
+			Vector<string> monkeyHistory = [];
+			for (int step = 0; step < self._monkeySteps; step++) {
+				Vector<int> enabled = self.enabledEdgeIndices(currentState);
+				if (enabled.length == 0) {
+					report.captureReproIfEmpty(monkeyHistory);
+					report.recordFailure(f"monkey reached dead-end state '{currentState}' at step {step}");
+					break;
+				}
+				long long totalWeight = 0LL;
+				for ei in enabled {
+					totalWeight = totalWeight + (long long)self._transitions.get(ei).weight;
+				}
+				unsigned long long ticket = self.nextRandomU64() % (unsigned long long)totalWeight;
+				unsigned long long cursor = 0ULL;
+				int chosenIndex = enabled.get(enabled.length - 1);
+				for ei in enabled {
+					cursor = cursor + (unsigned long long)self._transitions.get(ei).weight;
+					if (ticket < cursor) {
+						chosenIndex = ei;
+						break;
+					}
+				}
+				var edge = self._transitions.get(chosenIndex);
+				string nextState = self.executeEdgeStep(report, durations, "monkey", currentState, edge, monkeyHistory);
+				bool ok = self._lastStepOk;
+				monkeyHistory.push(edge.actionName);
+				while (monkeyHistory.length > 25) { monkeyHistory.remove(0); }
+				report.monkeySteps = report.monkeySteps + 1;
+				currentState = nextState;
+				if (ok) {
+					edgeCovered.set(chosenIndex, true);
+					if (!currentState.isEmpty()) { visitedStates.add(currentState); }
+				}
+			}
+		}
+
+		/* Phase 4: Continuous benchmark loops. */
+		self.runBenchmarks(report);
+	}
+
+	/// Executes graph exploration, user journeys, seeded monkey fuzzing, and benchmark loops without blocking sleeps.
+	///
+	/// Unlike `run`, this method skips `idleCheck` sleeps so it remains safe to
+	/// invoke directly from `@ui` executor callbacks.
+	///
+	/// @returns populated `QAReport` with coverage, timings, FPS, RSS growth, and budget verdict
+	public QAReport runNonBlocking() {
+		var report = QAReport(self._name, self._monkeySeed);
+		Vector<double> durations = [];
+		Set<string> visitedStates = Set();
+		Vector<bool> edgeCovered = [];
+		self.runCorePhases(report, durations, visitedStates, edgeCovered);
+		self.finalizeBudgets(report, durations, visitedStates, edgeCovered);
+		return report;
+	}
+
+	/// Executes all configured phases (BFS exploration, journeys, monkey fuzzing, benchmark loops, and idle CPU checks).
+	///
+	/// @returns populated `QAReport` with coverage, timings, FPS, idle CPU %, RSS growth, and budget verdict
+	public QAReport run() {
+		var report = QAReport(self._name, self._monkeySeed);
+		Vector<double> durations = [];
+		Set<string> visitedStates = Set();
+		Vector<bool> edgeCovered = [];
+		self.runCorePhases(report, durations, visitedStates, edgeCovered);
+		self.runIdleChecks(report);
+		self.finalizeBudgets(report, durations, visitedStates, edgeCovered);
+		return report;
+	}
+}

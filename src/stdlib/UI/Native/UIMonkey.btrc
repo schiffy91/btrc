@@ -1,0 +1,1411 @@
+//! Deterministic in-process UI monkey wrench, frame-stall watchdog, and playback/resize benchmark harness.
+//!
+//! `UIMonkeyRunner` executes scripted user flows followed by weighted,
+//! seed-reproducible randomized UI interactions on the UI thread. Every step is
+//! timed with `MonotonicClock`, wrapped in `try`/`catch`, and cross-checked
+//! against `UIWatchdog` so frame stalls, view-switch hitches, exceptions, and
+//! blocking calls fail with an actionable seed and reproduction trace.
+//!
+//! @example Run scripted flows and deterministic monkey fuzzing with strict stall budgets
+//! ```btrc
+//! import Library.Core.Data.JSON;
+//! import Library.UI.Native.UIMonkey;
+//!
+//! class NoopAction implements IMonkeyAction {
+//! 	public int calls = 0;
+//! 	public NoopAction() {}
+//! 	public void execute(UIMonkeyContext ctx) { self.calls = self.calls + 1; }
+//! }
+//!
+//! int main() {
+//! 	var runner = UIMonkeyRunner(42ULL);
+//! 	var click = NoopAction();
+//! 	var tabSwitch = NoopAction();
+//! 	runner.addScriptedFlow("open_gallery", MONKEY_ACTION_VIEW_SWITCH, tabSwitch);
+//! 	runner.addAction("tap_card", MONKEY_ACTION_CLICK, click, 3);
+//! 	runner.addAction("switch_tab", MONKEY_ACTION_VIEW_SWITCH, tabSwitch, 1);
+//!
+//! 	var budget = UIMonkeyBudget();
+//! 	var report = runner.run(budget, 40);
+//! 	report.assertPassed();
+//! 	var doc = JSONValue.parse(report.toJson());
+//! 	if (doc.isError() || !doc.get("passed").asBool() || doc.get("totalSteps").asInt() != 41) { return 1; }
+//! 	return click.calls + tabSwitch.calls == 41 ? 0 : 1;
+//! }
+//! ```
+
+import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
+import Library.Core.Math;
+import Library.Core.Text.StringBuilder;
+import Library.Core.Time.Timer;
+import Library.UI.Native.App;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.UIWatchdog;
+
+/// Classifies a UI interaction driven by `UIMonkeyRunner`.
+enum UIMonkeyActionKind {
+	/// Primary tap or button click.
+	MONKEY_ACTION_CLICK,
+	/// Double click or double tap (such as zoom toggle or item open).
+	MONKEY_ACTION_DOUBLE_CLICK,
+	/// Pointer drag, slider scrub, or pan gesture.
+	MONKEY_ACTION_DRAG,
+	/// Wheel or trackpad scroll step.
+	MONKEY_ACTION_SCROLL,
+	/// Keyboard shortcut or text navigation key.
+	MONKEY_ACTION_KEY,
+	/// Escape or dismiss action.
+	MONKEY_ACTION_ESCAPE,
+	/// Window or viewport resize step.
+	MONKEY_ACTION_RESIZE,
+	/// View, tab, or route transition checked against `maxViewSwitchMs`.
+	MONKEY_ACTION_VIEW_SWITCH,
+	/// Application-defined custom interaction or playback frame step.
+	MONKEY_ACTION_CUSTOM
+};
+
+/// Per-step context supplied to `IMonkeyAction.execute`, including deterministic PRNG helpers.
+class UIMonkeyContext {
+	/// Zero-based index of the current step within its phase.
+	public int stepIndex;
+	/// True while executing a deterministic scripted flow; false during randomized fuzzing.
+	public bool scripted;
+	/// Registered name of the action being executed.
+	public string actionName;
+	/// Category of the action being executed.
+	public UIMonkeyActionKind kind;
+	/// Top-level runner seed for reproducing the full session.
+	public unsigned long long seed;
+	/// Deterministic 64-bit random value drawn for this step.
+	public unsigned long long randomBits;
+	/// Optional native window attached to the runner, or null in headless runs.
+	public IWindow? window;
+	private unsigned long long _state;
+
+	/// Creates a step context seeded from the runner's deterministic draw.
+	///
+	/// @param stepIndex zero-based index of this step
+	/// @param scripted true for scripted flows, false for randomized actions
+	/// @param actionName registered name of the action
+	/// @param kind action classification
+	/// @param seed runner seed
+	/// @param randomBits deterministic 64-bit value drawn for this step
+	/// @param window optional native window attached to the runner
+	public UIMonkeyContext(int stepIndex, bool scripted, string actionName, UIMonkeyActionKind kind, unsigned long long seed, unsigned long long randomBits, IWindow? window = null) {
+		self.stepIndex = stepIndex;
+		self.scripted = scripted;
+		self.actionName = actionName == null ? "" : actionName;
+		self.kind = kind;
+		self.seed = seed;
+		self.randomBits = randomBits;
+		self.window = window;
+		unsigned long long mixed = randomBits ^ 0x9E3779B97F4A7C15ULL;
+		self._state = mixed == 0ULL ? 0x2545F4914F6CDD1DULL : mixed;
+	}
+
+	/// Advances the step-local xorshift64* stream and returns 64 deterministic pseudo-random bits.
+	///
+	/// @returns next deterministic 64-bit unsigned value for this step
+	public unsigned long long nextBits() {
+		unsigned long long x = self._state;
+		x = x ^ (x >> 12);
+		x = x ^ (x << 25);
+		x = x ^ (x >> 27);
+		self._state = x;
+		return x * 0x2545F4914F6CDD1DULL;
+	}
+
+	/// Returns a deterministic integer in the inclusive range `[minInclusive, maxInclusive]`.
+	///
+	/// Swapped bounds are normalized automatically.
+	///
+	/// @param minInclusive lower bound (inclusive)
+	/// @param maxInclusive upper bound (inclusive)
+	/// @returns deterministic integer within the range
+	public int nextInt(int minInclusive, int maxInclusive) {
+		int lo = minInclusive;
+		int hi = maxInclusive;
+		if (hi < lo) {
+			int tmp = lo;
+			lo = hi;
+			hi = tmp;
+		}
+		unsigned long long span = (unsigned long long)((long long)hi - (long long)lo) + 1ULL;
+		unsigned long long offset = self.nextBits() % span;
+		return (int)((long long)lo + (long long)offset);
+	}
+
+	/// Returns a deterministic double in `[0.0, 1.0)`.
+	///
+	/// @returns deterministic floating-point value in the half-open unit interval
+	public double nextDouble() {
+		unsigned long long bits = self.nextBits() >> 11;
+		return (double)bits / 9007199254740992.0;
+	}
+
+	/// Returns a deterministic boolean coin flip for this step.
+	///
+	/// @returns true or false derived from the step PRNG
+	public bool nextBool() { return (self.nextBits() & 1ULL) != 0ULL; }
+}
+
+/// Safe in-process UI interaction invoked by `UIMonkeyRunner` on the UI thread.
+interface IMonkeyAction {
+	/// Executes one UI interaction step using the provided deterministic context.
+	///
+	/// @param ctx step metadata, deterministic random helpers, and optional window
+	@ui void execute(UIMonkeyContext ctx);
+}
+
+/// Interactive action descriptor registered with `UIMonkeyRunner`.
+class UIMonkeyTarget {
+	/// Unique descriptive name shown in reports, JSON telemetry, and failure traces.
+	public string name;
+	/// Interaction category used for specialized latency budgets (such as view switches).
+	public UIMonkeyActionKind kind;
+	/// Relative selection weight for randomized monkey runs; must be positive.
+	public int weight;
+	/// Callback invoked on the UI thread when this target is selected.
+	public IMonkeyAction action;
+
+	/// Creates a validated monkey target descriptor.
+	///
+	/// @param name non-empty target name
+	/// @param kind interaction category
+	/// @param action UI callback implementing `IMonkeyAction`
+	/// @param weight relative selection frequency (default 1, must be positive)
+	/// @throws when `name` is empty, `action` is null, or `weight` is not positive
+	public UIMonkeyTarget(string name, UIMonkeyActionKind kind, IMonkeyAction action, int weight = 1) {
+		if (name == null || name.isEmpty()) { throw "UIMonkeyTarget name must not be empty"; }
+		if (action == null) { throw "UIMonkeyTarget action must not be null"; }
+		if (weight <= 0) { throw "UIMonkeyTarget weight must be positive"; }
+		self.name = name;
+		self.kind = kind;
+		self.weight = weight;
+		self.action = action;
+	}
+
+	/// Returns the canonical lowercase string label for an action kind.
+	///
+	/// @param kind interaction category
+	/// @returns stable snake-case label suitable for logs and JSON reports
+	class string kindName(UIMonkeyActionKind kind) {
+		if (kind == MONKEY_ACTION_CLICK) { return "click"; }
+		if (kind == MONKEY_ACTION_DOUBLE_CLICK) { return "double_click"; }
+		if (kind == MONKEY_ACTION_DRAG) { return "drag"; }
+		if (kind == MONKEY_ACTION_SCROLL) { return "scroll"; }
+		if (kind == MONKEY_ACTION_KEY) { return "key"; }
+		if (kind == MONKEY_ACTION_ESCAPE) { return "escape"; }
+		if (kind == MONKEY_ACTION_RESIZE) { return "resize"; }
+		if (kind == MONKEY_ACTION_VIEW_SWITCH) { return "view_switch"; }
+		return "custom";
+	}
+}
+
+/// Hard-fail performance, stability, and frame-pacing thresholds enforced by `UIMonkeyRunner`.
+class UIMonkeyBudget {
+	/// Maximum allowed wall-clock duration for any single UI interaction, in milliseconds.
+	public double maxActionStallMs = 33.0;
+	/// Maximum allowed 95th-percentile interaction duration, in milliseconds.
+	public double maxP95Ms = 16.0;
+	/// Maximum allowed wall-clock duration for any `MONKEY_ACTION_VIEW_SWITCH` step, in milliseconds.
+	public double maxViewSwitchMs = 16.0;
+	/// Minimum achievable sustained frames per second required by `benchmarkPlayback`.
+	public double minSustainedFps = 60.0;
+	/// Maximum allowed 95th-percentile frame duration during `benchmarkPlayback`, in milliseconds.
+	public double maxPlaybackFrameP95Ms = 8.0;
+	/// Maximum allowed caught exceptions across the run (default 0).
+	public int maxAllowedExceptions = 0;
+	/// Maximum allowed `UIWatchdog` stall or blocking trips across the run (default 0).
+	public int maxAllowedWatchdogTrips = 0;
+
+	/// Creates a budget with responsive 60+ fps interactive defaults.
+	///
+	/// @param maxActionStallMs hard per-step ceiling in milliseconds (0 disables)
+	/// @param maxP95Ms 95th-percentile step ceiling in milliseconds (0 disables)
+	/// @param maxViewSwitchMs view-switch ceiling in milliseconds (0 disables)
+	/// @param minSustainedFps minimum sustained playback FPS (0 disables)
+	/// @param maxPlaybackFrameP95Ms playback frame p95 ceiling in milliseconds (0 disables)
+	/// @param maxAllowedExceptions maximum tolerated exceptions
+	/// @param maxAllowedWatchdogTrips maximum tolerated `UIWatchdog` trips
+	public UIMonkeyBudget(double maxActionStallMs = 33.0, double maxP95Ms = 16.0, double maxViewSwitchMs = 16.0, double minSustainedFps = 60.0, double maxPlaybackFrameP95Ms = 8.0, int maxAllowedExceptions = 0, int maxAllowedWatchdogTrips = 0) {
+		self.maxActionStallMs = maxActionStallMs;
+		self.maxP95Ms = maxP95Ms;
+		self.maxViewSwitchMs = maxViewSwitchMs;
+		self.minSustainedFps = minSustainedFps;
+		self.maxPlaybackFrameP95Ms = maxPlaybackFrameP95Ms;
+		self.maxAllowedExceptions = maxAllowedExceptions;
+		self.maxAllowedWatchdogTrips = maxAllowedWatchdogTrips;
+	}
+}
+
+/// Telemetry record captured for a single monkey, playback, or resize step.
+class UIMonkeyStepRecord {
+	/// Zero-based sequential step index.
+	public int stepIndex;
+	/// Name of the executed target or benchmark step.
+	public string actionName;
+	/// Category of the executed step.
+	public UIMonkeyActionKind kind;
+	/// Measured wall-clock execution duration in milliseconds.
+	public double durationMs;
+	/// True when the action threw an exception or triggered a throwing watchdog check.
+	public bool threw;
+	/// Caught exception diagnostic when `threw` is true, or empty string.
+	public string errorMessage;
+
+	/// Records one measured step outcome.
+	///
+	/// @param stepIndex zero-based sequential step index
+	/// @param actionName name of the executed action
+	/// @param kind action category
+	/// @param durationMs wall-clock duration in milliseconds
+	/// @param threw whether the step threw an exception
+	/// @param errorMessage caught error message when `threw` is true
+	public UIMonkeyStepRecord(int stepIndex, string actionName, UIMonkeyActionKind kind, double durationMs, bool threw = false, string errorMessage = "") {
+		self.stepIndex = stepIndex;
+		self.actionName = actionName == null ? "" : actionName;
+		self.kind = kind;
+		self.durationMs = durationMs;
+		self.threw = threw;
+		self.errorMessage = errorMessage == null ? "" : errorMessage;
+	}
+
+	/// Formats this step as a concise single-line reproduction trace entry.
+	///
+	/// @returns formatted trace line containing index, kind, action name, duration, and any error
+	public string format() {
+		string kindLabel = UIMonkeyTarget.kindName(self.kind);
+		double rounded = Math.roundDouble(self.durationMs * 1000.0) / 1000.0;
+		if (self.threw) {
+			return f"#{self.stepIndex} [{kindLabel}] {self.actionName} ({rounded} ms) THREW: {self.errorMessage}";
+		}
+		return f"#{self.stepIndex} [{kindLabel}] {self.actionName} ({rounded} ms)";
+	}
+
+	/// Serializes this step record into a `JSONValue` object.
+	///
+	/// @returns deterministic JSON object describing the step
+	public JSONValue toJsonValue() {
+		var obj = JSONValue.makeObject();
+		obj.set("stepIndex", JSONValue.makeInt(self.stepIndex));
+		obj.set("actionName", JSONValue.makeString(self.actionName));
+		obj.set("kind", JSONValue.makeString(UIMonkeyTarget.kindName(self.kind)));
+		obj.set("durationMs", JSONValue.makeFloat(Math.isFinite(self.durationMs) ? self.durationMs : 0.0));
+		obj.set("threw", JSONValue.makeBool(self.threw));
+		obj.set("errorMessage", JSONValue.makeString(self.errorMessage));
+		return obj;
+	}
+}
+
+/// Summary telemetry, budget verdict, and last-25 reproduction trace from a `UIMonkeyRunner` session.
+class UIMonkeyReport {
+	/// Seed used for the run, allowing exact replay.
+	public unsigned long long seed;
+	/// Total number of scripted and randomized steps executed by `run`.
+	public int totalSteps;
+	/// Number of scripted flow steps executed.
+	public int scriptedSteps;
+	/// Number of randomized steps executed.
+	public int randomSteps;
+	/// Total caught exceptions across all steps and benchmarks.
+	public int exceptions;
+	/// Total `UIWatchdog` stall and blocking-violation trips observed across the run.
+	public int watchdogTrips;
+	/// Median (50th-percentile) action duration in milliseconds.
+	public double p50Ms;
+	/// 95th-percentile action duration in milliseconds.
+	public double p95Ms;
+	/// 99th-percentile action duration in milliseconds.
+	public double p99Ms;
+	/// Longest single-step stall observed in milliseconds.
+	public double maxStallMs;
+	/// Name of the action that produced `maxStallMs`.
+	public string worstAction;
+	/// Step index of the action that produced `maxStallMs`, or -1 when no steps ran.
+	public int worstActionStep;
+	/// Longest `MONKEY_ACTION_VIEW_SWITCH` duration observed in milliseconds.
+	public double maxViewSwitchMs;
+	/// Name of the view-switch action that produced `maxViewSwitchMs`.
+	public string worstViewSwitch;
+	/// Achievable sustained frames per second measured by `benchmarkPlayback`.
+	public double sustainedFps;
+	/// 95th-percentile frame duration in milliseconds measured by `benchmarkPlayback`.
+	public double playbackFrameP95Ms;
+	/// Maximum single-frame duration in milliseconds measured by `benchmarkPlayback`.
+	public double playbackFrameMaxMs;
+	/// Number of playback frames measured by `benchmarkPlayback`.
+	public int playbackFrames;
+	/// Number of live window resize steps executed by `benchmarkResizeSweep`.
+	public int resizeSteps;
+	/// Longest single live window resize duration in milliseconds.
+	public double maxResizeStallMs;
+	/// Total wall-clock elapsed time of `run`, in milliseconds.
+	public double totalDurationMs;
+	/// True when all executed checks stayed within the supplied `UIMonkeyBudget`.
+	public bool passed;
+	/// List of human-readable budget violation diagnostics.
+	public Vector<string> failures;
+	/// Sliding window of up to the last 25 executed steps for instant reproduction.
+	public Vector<UIMonkeyStepRecord> recentTrace;
+
+	/// Initializes an empty passing report for the given seed.
+	///
+	/// @param seed PRNG seed identifying the session
+	public UIMonkeyReport(unsigned long long seed = 0ULL) {
+		self.seed = seed;
+		self.totalSteps = 0;
+		self.scriptedSteps = 0;
+		self.randomSteps = 0;
+		self.exceptions = 0;
+		self.watchdogTrips = 0;
+		self.p50Ms = 0.0;
+		self.p95Ms = 0.0;
+		self.p99Ms = 0.0;
+		self.maxStallMs = 0.0;
+		self.worstAction = "";
+		self.worstActionStep = -1;
+		self.maxViewSwitchMs = 0.0;
+		self.worstViewSwitch = "";
+		self.sustainedFps = 0.0;
+		self.playbackFrameP95Ms = 0.0;
+		self.playbackFrameMaxMs = 0.0;
+		self.playbackFrames = 0;
+		self.resizeSteps = 0;
+		self.maxResizeStallMs = 0.0;
+		self.totalDurationMs = 0.0;
+		self.passed = true;
+		self.failures = [];
+		self.recentTrace = [];
+	}
+
+	private class JSONValue finiteFloat(double value) { return JSONValue.makeFloat(Math.isFinite(value) ? value : 0.0); }
+
+	/// Records a budget failure message and marks the report as failed.
+	///
+	/// @param reason human-readable description of the violated threshold
+	public void recordFailure(string reason) {
+		self.passed = false;
+		if (reason != null && !reason.isEmpty()) {
+			self.failures.push(reason);
+		}
+	}
+
+	/// Appends a step record to `recentTrace`, retaining at most the last 25 entries.
+	///
+	/// @param record step telemetry to append
+	public void appendTrace(UIMonkeyStepRecord record) {
+		if (record == null) { return; }
+		while (self.recentTrace.length >= 25) {
+			self.recentTrace.remove(0);
+		}
+		self.recentTrace.push(record);
+	}
+
+	/// Serializes the full report as deterministic pretty-printed JSON using `Library.Core.Data.JSON`.
+	///
+	/// @returns deterministic JSON text suitable for writing to `monkey-benchmark.json`
+	public string toJson() {
+		var root = JSONValue.makeObject();
+		root.set("seed", JSONValue.makeIntegral((double)self.seed));
+		root.set("seedText", JSONValue.makeString(f"{self.seed}"));
+		root.set("passed", JSONValue.makeBool(self.passed));
+		root.set("totalSteps", JSONValue.makeInt(self.totalSteps));
+		root.set("scriptedSteps", JSONValue.makeInt(self.scriptedSteps));
+		root.set("randomSteps", JSONValue.makeInt(self.randomSteps));
+		root.set("exceptions", JSONValue.makeInt(self.exceptions));
+		root.set("watchdogTrips", JSONValue.makeInt(self.watchdogTrips));
+		root.set("p50Ms", UIMonkeyReport.finiteFloat(self.p50Ms));
+		root.set("p95Ms", UIMonkeyReport.finiteFloat(self.p95Ms));
+		root.set("p99Ms", UIMonkeyReport.finiteFloat(self.p99Ms));
+		root.set("maxStallMs", UIMonkeyReport.finiteFloat(self.maxStallMs));
+		root.set("worstAction", JSONValue.makeString(self.worstAction));
+		root.set("worstActionStep", JSONValue.makeInt(self.worstActionStep));
+		root.set("maxViewSwitchMs", UIMonkeyReport.finiteFloat(self.maxViewSwitchMs));
+		root.set("worstViewSwitch", JSONValue.makeString(self.worstViewSwitch));
+		root.set("sustainedFps", UIMonkeyReport.finiteFloat(self.sustainedFps));
+		root.set("playbackFrameP95Ms", UIMonkeyReport.finiteFloat(self.playbackFrameP95Ms));
+		root.set("playbackFrameMaxMs", UIMonkeyReport.finiteFloat(self.playbackFrameMaxMs));
+		root.set("playbackFrames", JSONValue.makeInt(self.playbackFrames));
+		root.set("resizeSteps", JSONValue.makeInt(self.resizeSteps));
+		root.set("maxResizeStallMs", UIMonkeyReport.finiteFloat(self.maxResizeStallMs));
+		root.set("totalDurationMs", UIMonkeyReport.finiteFloat(self.totalDurationMs));
+
+		var failuresArr = JSONValue.makeArray();
+		for reason in self.failures {
+			failuresArr.push(JSONValue.makeString(reason));
+		}
+		root.set("failures", failuresArr);
+
+		var traceArr = JSONValue.makeArray();
+		for record in self.recentTrace {
+			traceArr.push(record.toJsonValue());
+		}
+		root.set("recentTrace", traceArr);
+
+		return root.stringifyPretty();
+	}
+
+	/// Formats a concise one-line pass/fail summary with seed, worst stall, and FPS.
+	///
+	/// @returns single-line human-readable telemetry summary
+	public string summary() {
+		string status = self.passed ? "PASS" : "FAIL";
+		double p95Rounded = Math.roundDouble(self.p95Ms * 1000.0) / 1000.0;
+		double maxRounded = Math.roundDouble(self.maxStallMs * 1000.0) / 1000.0;
+		double fpsRounded = Math.roundDouble(self.sustainedFps * 10.0) / 10.0;
+		string worst = self.worstAction.isEmpty() ? "none" : self.worstAction;
+		var sb = StringBuilder();
+		sb.append(f"{status} seed={self.seed} steps={self.totalSteps} p95={p95Rounded}ms maxStall={maxRounded}ms worst='{worst}'");
+		if (self.playbackFrames > 0) {
+			sb.append(f" fps={fpsRounded}");
+		}
+		if (self.resizeSteps > 0) {
+			double resizeRounded = Math.roundDouble(self.maxResizeStallMs * 1000.0) / 1000.0;
+			sb.append(f" resizeMax={resizeRounded}ms");
+		}
+		sb.append(f" exceptions={self.exceptions} watchdogTrips={self.watchdogTrips}");
+		if (!self.passed && self.failures.length > 0) {
+			sb.append(f" failures={self.failures.length}");
+		}
+		return sb.toString();
+	}
+
+	/// Throws a detailed diagnostic with seed, worst action, failures, and reproduction trace when `!passed`.
+	///
+	/// @throws detailed diagnostic string when the report failed any budget check
+	public void assertPassed() {
+		if (self.passed) { return; }
+		var sb = StringBuilder();
+		sb.append("UIMonkey budget failed: ");
+		sb.append(self.summary());
+		if (self.failures.length > 0) {
+			sb.append("\nFailures:");
+			for reason in self.failures {
+				sb.append("\n  - ");
+				sb.append(reason);
+			}
+		}
+		if (self.recentTrace.length > 0) {
+			sb.append(f"\nReproduction trace (seed={self.seed}, last {self.recentTrace.length} steps):");
+			for record in self.recentTrace {
+				sb.append("\n  ");
+				sb.append(record.format());
+			}
+		}
+		throw sb.toString();
+	}
+}
+
+/// Deterministic in-process UI monkey runner, stall monitor, and playback/resize benchmark driver.
+///
+/// Register deterministic must-run flows with `addScriptedFlow` and weighted
+/// fuzzing actions with `addAction`, then call `run`, `benchmarkPlayback`, and
+/// `benchmarkResizeSweep` against a shared `UIMonkeyBudget`.
+class UIMonkeyRunner {
+	private unsigned long long _seed;
+	private unsigned long long _rngState;
+	private IWindow? _window;
+	private Vector<UIMonkeyTarget> _scriptedFlows;
+	private Vector<UIMonkeyTarget> _actions;
+
+	/// Creates a deterministic runner using a splitmix64-initialized xorshift64* PRNG.
+	///
+	/// @param seed 64-bit seed for reproducible action selection and context draws
+	/// @param window optional native window exposed on `UIMonkeyContext.window`
+	public UIMonkeyRunner(unsigned long long seed = 1337ULL, IWindow? window = null) {
+		self._seed = seed;
+		self._rngState = UIMonkeyRunner.initialPrngState(seed);
+		self._window = window;
+		self._scriptedFlows = [];
+		self._actions = [];
+	}
+
+	private class unsigned long long initialPrngState(unsigned long long seed) {
+		unsigned long long z = seed + 0x9E3779B97F4A7C15ULL;
+		z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+		z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+		z = z ^ (z >> 31);
+		return z == 0ULL ? 0x2545F4914F6CDD1DULL : z;
+	}
+
+	private unsigned long long nextRandomU64() {
+		unsigned long long x = self._rngState;
+		x = x ^ (x >> 12);
+		x = x ^ (x << 25);
+		x = x ^ (x >> 27);
+		self._rngState = x;
+		return x * 0x2545F4914F6CDD1DULL;
+	}
+
+	private class double percentileOf(Vector<double> sorted, double q) {
+		if (sorted.length == 0) { return 0.0; }
+		if (q <= 0.0) { return sorted.get(0); }
+		if (q >= 1.0) { return sorted.get(sorted.length - 1); }
+		int idx = (int)Math.ceilDouble((double)sorted.length * q) - 1;
+		if (idx < 0) { idx = 0; }
+		if (idx >= sorted.length) { idx = sorted.length - 1; }
+		return sorted.get(idx);
+	}
+
+	private class double elapsedMillis(long long startNs, long long endNs) {
+		if (startNs < 0LL || endNs <= startNs) { return 0.0; }
+		return (double)(endNs - startNs) / 1000000.0;
+	}
+
+	private UIMonkeyTarget selectWeightedTarget(long long totalWeight) {
+		unsigned long long ticket = self.nextRandomU64() % (unsigned long long)totalWeight;
+		unsigned long long cursor = 0ULL;
+		for target in self._actions {
+			cursor = cursor + (unsigned long long)target.weight;
+			if (ticket < cursor) { return target; }
+		}
+		return self._actions.get(self._actions.length - 1);
+	}
+
+	/// Returns the configured 64-bit seed.
+	///
+	/// @returns current runner seed
+	public unsigned long long seed() { return self._seed; }
+
+	/// Replaces the runner seed and resets the internal xorshift64* PRNG state.
+	///
+	/// @param seed new 64-bit seed
+	public void resetSeed(unsigned long long seed) {
+		self._seed = seed;
+		self._rngState = UIMonkeyRunner.initialPrngState(seed);
+	}
+
+	/// Attaches or clears the native window exposed through `UIMonkeyContext.window`.
+	///
+	/// @param window native window under test, or null for headless runs
+	public void setWindow(IWindow? window) { self._window = window; }
+
+	/// Returns the native window currently attached to this runner, or null.
+	///
+	/// @returns attached window or null
+	public IWindow? window() { return self._window; }
+
+	/// Returns the number of weighted random actions registered on this runner.
+	///
+	/// @returns registered randomized action count
+	public int actionCount() { return self._actions.length; }
+
+	/// Returns the number of scripted flow steps registered on this runner.
+	///
+	/// @returns registered scripted flow count
+	public int scriptedFlowCount() { return self._scriptedFlows.length; }
+
+	/// Registers a weighted UI action for randomized monkey fuzzing.
+	///
+	/// @param name non-empty target name reported in traces and stall diagnostics
+	/// @param kind action category (such as `MONKEY_ACTION_CLICK` or `MONKEY_ACTION_VIEW_SWITCH`)
+	/// @param action UI callback implementing `IMonkeyAction`
+	/// @param weight relative selection weight (default 1, must be positive)
+	/// @throws when `name` is empty, `action` is null, or `weight` is not positive
+	public void addAction(string name, UIMonkeyActionKind kind, IMonkeyAction action, int weight = 1) { self._actions.push(UIMonkeyTarget(name, kind, action, weight)); }
+
+	/// Appends a deterministic must-run flow step executed in order before randomized fuzzing.
+	///
+	/// @param name non-empty step name reported in traces and stall diagnostics
+	/// @param kind action category
+	/// @param action UI callback implementing `IMonkeyAction`
+	/// @throws when `name` is empty or `action` is null
+	public void addScriptedFlow(string name, UIMonkeyActionKind kind, IMonkeyAction action) { self._scriptedFlows.push(UIMonkeyTarget(name, kind, action, 1)); }
+
+	private UIMonkeyStepRecord executeTimedStep(UIMonkeyReport report, int stepIndex, bool scripted, UIMonkeyTarget target, unsigned long long stepBits) {
+		var ctx = UIMonkeyContext(stepIndex, scripted, target.name, target.kind, self._seed, stepBits, self._window);
+		int tripsBefore = UIWatchdog.stallCount() + UIWatchdog.blockingViolationCount();
+		long long wdStart = UIWatchdog.enter(target.name);
+		long long startNs = MonotonicClock.nanoseconds();
+		bool threw = false;
+		string errorMessage = "";
+		try {
+			target.action.execute(ctx);
+		} catch (string err) {
+			threw = true;
+			errorMessage = err;
+		}
+		long long endNs = MonotonicClock.nanoseconds();
+		if (threw) {
+			UIWatchdog.abort();
+		} else {
+			try {
+				UIWatchdog.leave(target.name, wdStart);
+			} catch (string wdErr) {
+				threw = true;
+				errorMessage = wdErr;
+			}
+		}
+		int tripsAfter = UIWatchdog.stallCount() + UIWatchdog.blockingViolationCount();
+		if (tripsAfter > tripsBefore) {
+			report.watchdogTrips = report.watchdogTrips + (tripsAfter - tripsBefore);
+		}
+		if (threw) {
+			report.exceptions = report.exceptions + 1;
+		}
+		double durationMs = UIMonkeyRunner.elapsedMillis(startNs, endNs);
+		return UIMonkeyStepRecord(stepIndex, target.name, target.kind, durationMs, threw, errorMessage);
+	}
+
+	/// Runs all registered scripted flows followed by `randomSteps` weighted randomized actions.
+	///
+	/// Resets the internal xorshift64* PRNG from the runner seed at the start of
+	/// each call so re-running with the same seed and registrations replays the
+	/// exact same action sequence.
+	///
+	/// @param budget latency, exception, and watchdog thresholds to enforce
+	/// @param randomSteps number of weighted randomized steps to run after scripted flows (default 150)
+	/// @returns populated `UIMonkeyReport` with percentile timings, budget verdict, and recent trace
+	/// @throws when `budget` is null, `randomSteps` is negative, or `randomSteps > 0` with no registered actions
+	public UIMonkeyReport run(UIMonkeyBudget budget, int randomSteps = 150) {
+		if (budget == null) { throw "UIMonkeyRunner.run requires a non-null UIMonkeyBudget"; }
+		if (randomSteps < 0) { throw "UIMonkeyRunner.run randomSteps must not be negative"; }
+		if (randomSteps > 0 && self._actions.length == 0) {
+			throw "UIMonkeyRunner.run requires at least one registered action when randomSteps > 0";
+		}
+
+		self._rngState = UIMonkeyRunner.initialPrngState(self._seed);
+		var report = UIMonkeyReport(self._seed);
+		Vector<double> durations = [];
+		long long totalWeight = 0LL;
+		for target in self._actions {
+			totalWeight = totalWeight + (long long)target.weight;
+		}
+
+		bool installedWatchdogBudget = false;
+		double previousWatchdogBudget = UIWatchdog.budgetMillis();
+		if (previousWatchdogBudget <= 0.0 && Math.isFinite(budget.maxActionStallMs) && budget.maxActionStallMs > 0.0) {
+			UIWatchdog.setBudgetMillis(budget.maxActionStallMs, false);
+			installedWatchdogBudget = true;
+		}
+
+		long long runStartNs = MonotonicClock.nanoseconds();
+		try {
+			int stepIndex = 0;
+			for target in self._scriptedFlows {
+				unsigned long long stepBits = self.nextRandomU64();
+				var record = self.executeTimedStep(report, stepIndex, true, target, stepBits);
+				durations.push(record.durationMs);
+				report.appendTrace(record);
+				if (report.worstActionStep < 0 || record.durationMs > report.maxStallMs) {
+					report.maxStallMs = record.durationMs;
+					report.worstAction = record.actionName;
+					report.worstActionStep = record.stepIndex;
+				}
+				if (record.kind == MONKEY_ACTION_VIEW_SWITCH && (report.worstViewSwitch.isEmpty() || record.durationMs > report.maxViewSwitchMs)) {
+					report.maxViewSwitchMs = record.durationMs;
+					report.worstViewSwitch = record.actionName;
+				}
+				report.scriptedSteps = report.scriptedSteps + 1;
+				stepIndex = stepIndex + 1;
+			}
+
+			for (int i = 0; i < randomSteps; i++) {
+				var target = self.selectWeightedTarget(totalWeight);
+				unsigned long long stepBits = self.nextRandomU64();
+				var record = self.executeTimedStep(report, stepIndex, false, target, stepBits);
+				durations.push(record.durationMs);
+				report.appendTrace(record);
+				if (report.worstActionStep < 0 || record.durationMs > report.maxStallMs) {
+					report.maxStallMs = record.durationMs;
+					report.worstAction = record.actionName;
+					report.worstActionStep = record.stepIndex;
+				}
+				if (record.kind == MONKEY_ACTION_VIEW_SWITCH && (report.worstViewSwitch.isEmpty() || record.durationMs > report.maxViewSwitchMs)) {
+					report.maxViewSwitchMs = record.durationMs;
+					report.worstViewSwitch = record.actionName;
+				}
+				report.randomSteps = report.randomSteps + 1;
+				stepIndex = stepIndex + 1;
+			}
+			report.totalSteps = stepIndex;
+		} finally {
+			if (installedWatchdogBudget) {
+				UIWatchdog.setBudgetMillis(0.0, false);
+			}
+		}
+		long long runEndNs = MonotonicClock.nanoseconds();
+		report.totalDurationMs = UIMonkeyRunner.elapsedMillis(runStartNs, runEndNs);
+
+		if (durations.length > 0) {
+			durations.sort();
+			report.p50Ms = UIMonkeyRunner.percentileOf(durations, 0.50);
+			report.p95Ms = UIMonkeyRunner.percentileOf(durations, 0.95);
+			report.p99Ms = UIMonkeyRunner.percentileOf(durations, 0.99);
+		}
+
+		if (budget.maxActionStallMs > 0.0 && report.maxStallMs > budget.maxActionStallMs) {
+			double maxRounded = Math.roundDouble(report.maxStallMs * 1000.0) / 1000.0;
+			report.recordFailure(f"max action stall {maxRounded} ms exceeded budget {budget.maxActionStallMs} ms in '{report.worstAction}' (step #{report.worstActionStep})");
+		}
+		if (budget.maxP95Ms > 0.0 && report.p95Ms > budget.maxP95Ms) {
+			double p95Rounded = Math.roundDouble(report.p95Ms * 1000.0) / 1000.0;
+			report.recordFailure(f"p95 action duration {p95Rounded} ms exceeded budget {budget.maxP95Ms} ms");
+		}
+		if (budget.maxViewSwitchMs > 0.0 && !report.worstViewSwitch.isEmpty() && report.maxViewSwitchMs > budget.maxViewSwitchMs) {
+			double vsRounded = Math.roundDouble(report.maxViewSwitchMs * 1000.0) / 1000.0;
+			report.recordFailure(f"max view-switch duration {vsRounded} ms exceeded budget {budget.maxViewSwitchMs} ms in '{report.worstViewSwitch}'");
+		}
+		if (report.exceptions > budget.maxAllowedExceptions) {
+			report.recordFailure(f"exceptions {report.exceptions} exceeded budget {budget.maxAllowedExceptions}");
+		}
+		if (report.watchdogTrips > budget.maxAllowedWatchdogTrips) {
+			report.recordFailure(f"watchdog trips {report.watchdogTrips} exceeded budget {budget.maxAllowedWatchdogTrips}");
+		}
+
+		return report;
+	}
+
+	/// Measures `frames` consecutive playback or animation steps and checks sustained FPS and frame p95 against `budget`.
+	///
+	/// Updates `report.sustainedFps`, `report.playbackFrameP95Ms`,
+	/// `report.playbackFrameMaxMs`, and `report.playbackFrames`, recording any
+	/// budget violations directly onto `report`.
+	///
+	/// @param report report to populate with playback telemetry and any failures
+	/// @param budget playback and stall thresholds to enforce
+	/// @param frames positive number of consecutive frames to step
+	/// @param stepFrame UI callback executed once per frame
+	/// @throws when `report`, `budget`, or `stepFrame` is null, or `frames` is not positive
+	public void benchmarkPlayback(UIMonkeyReport report, UIMonkeyBudget budget, int frames, IMonkeyAction stepFrame) {
+		if (report == null) { throw "UIMonkeyRunner.benchmarkPlayback requires a non-null UIMonkeyReport"; }
+		if (budget == null) { throw "UIMonkeyRunner.benchmarkPlayback requires a non-null UIMonkeyBudget"; }
+		if (stepFrame == null) { throw "UIMonkeyRunner.benchmarkPlayback requires a non-null stepFrame action"; }
+		if (frames <= 0) { throw "UIMonkeyRunner.benchmarkPlayback frames must be positive"; }
+
+		var frameTarget = UIMonkeyTarget("playback_frame", MONKEY_ACTION_CUSTOM, stepFrame, 1);
+		Vector<double> frameDurations = [];
+		int exceptionsBefore = report.exceptions;
+		int tripsBefore = report.watchdogTrips;
+		bool preserveMonkeyTrace = report.totalSteps > 0;
+
+		bool installedWatchdogBudget = false;
+		double previousWatchdogBudget = UIWatchdog.budgetMillis();
+		if (previousWatchdogBudget <= 0.0 && Math.isFinite(budget.maxActionStallMs) && budget.maxActionStallMs > 0.0) {
+			UIWatchdog.setBudgetMillis(budget.maxActionStallMs, false);
+			installedWatchdogBudget = true;
+		}
+
+		long long totalStartNs = MonotonicClock.nanoseconds();
+		try {
+			for (int f = 0; f < frames; f++) {
+				unsigned long long stepBits = self.nextRandomU64();
+				var record = self.executeTimedStep(report, f, true, frameTarget, stepBits);
+				frameDurations.push(record.durationMs);
+				bool overStall = budget.maxActionStallMs > 0.0 && record.durationMs > budget.maxActionStallMs;
+				if (!preserveMonkeyTrace || record.threw || overStall) {
+					report.appendTrace(record);
+				}
+			}
+		} finally {
+			if (installedWatchdogBudget) {
+				UIWatchdog.setBudgetMillis(0.0, false);
+			}
+		}
+		long long totalEndNs = MonotonicClock.nanoseconds();
+
+		frameDurations.sort();
+		report.playbackFrames = frames;
+		report.playbackFrameP95Ms = UIMonkeyRunner.percentileOf(frameDurations, 0.95);
+		report.playbackFrameMaxMs = frameDurations.get(frameDurations.length - 1);
+		long long totalNs = (totalStartNs >= 0LL && totalEndNs > totalStartNs) ? (totalEndNs - totalStartNs) : 1LL;
+		report.sustainedFps = ((double)frames * 1000000000.0) / (double)totalNs;
+
+		if (budget.minSustainedFps > 0.0 && report.sustainedFps < budget.minSustainedFps) {
+			double fpsRounded = Math.roundDouble(report.sustainedFps * 10.0) / 10.0;
+			report.recordFailure(f"sustained playback FPS {fpsRounded} fell below budget {budget.minSustainedFps}");
+		}
+		if (budget.maxPlaybackFrameP95Ms > 0.0 && report.playbackFrameP95Ms > budget.maxPlaybackFrameP95Ms) {
+			double p95Rounded = Math.roundDouble(report.playbackFrameP95Ms * 1000.0) / 1000.0;
+			report.recordFailure(f"playback frame p95 {p95Rounded} ms exceeded budget {budget.maxPlaybackFrameP95Ms} ms");
+		}
+		if (budget.maxActionStallMs > 0.0 && report.playbackFrameMaxMs > budget.maxActionStallMs) {
+			double maxRounded = Math.roundDouble(report.playbackFrameMaxMs * 1000.0) / 1000.0;
+			report.recordFailure(f"playback frame max stall {maxRounded} ms exceeded budget {budget.maxActionStallMs} ms");
+		}
+		if (report.exceptions > exceptionsBefore && report.exceptions > budget.maxAllowedExceptions) {
+			report.recordFailure(f"playback raised {report.exceptions - exceptionsBefore} exception(s) (total {report.exceptions} exceeded budget {budget.maxAllowedExceptions})");
+		}
+		if (report.watchdogTrips > tripsBefore && report.watchdogTrips > budget.maxAllowedWatchdogTrips) {
+			report.recordFailure(f"playback triggered {report.watchdogTrips - tripsBefore} watchdog trip(s) (total {report.watchdogTrips} exceeded budget {budget.maxAllowedWatchdogTrips})");
+		}
+	}
+
+	/// Runs a live window resize sweep across widths and heights, recording the worst resize frame stall.
+	///
+	/// Smoothly sweeps `window.setContentSize` across bounded logical dimensions
+	/// and restores the window's starting content size on the final step.
+	///
+	/// @param report report to update with resize telemetry and any budget failures
+	/// @param budget stall, exception, and watchdog thresholds to enforce
+	/// @param window open native window to resize
+	/// @param steps positive number of resize steps to execute (default 60)
+	/// @throws when `report`, `budget`, or `window` is null, `window` is closed, or `steps` is not positive
+	///
+	/// @example Measure a 60-step live window resize sweep
+	/// ```btrc no-run
+	/// import Library.UI.Native;
+	/// import Library.UI.Native.UIMonkey;
+	///
+	/// GUI.initialize();
+	/// var window = GUI.createWindow("Resize Bench", 800.0, 560.0);
+	/// window.show();
+	/// var runner = UIMonkeyRunner(7ULL, window);
+	/// var budget = UIMonkeyBudget();
+	/// var report = UIMonkeyReport(7ULL);
+	/// runner.benchmarkResizeSweep(report, budget, window, 60);
+	/// report.assertPassed();
+	/// window.close();
+	/// GUI.close();
+	/// ```
+	public void benchmarkResizeSweep(UIMonkeyReport report, UIMonkeyBudget budget, IWindow window, int steps = 60) {
+		if (report == null) { throw "UIMonkeyRunner.benchmarkResizeSweep requires a non-null UIMonkeyReport"; }
+		if (budget == null) { throw "UIMonkeyRunner.benchmarkResizeSweep requires a non-null UIMonkeyBudget"; }
+		if (window == null) { throw "UIMonkeyRunner.benchmarkResizeSweep requires a non-null IWindow"; }
+		if (!window.isOpen()) { throw "UIMonkeyRunner.benchmarkResizeSweep requires an open IWindow"; }
+		if (steps <= 0) { throw "UIMonkeyRunner.benchmarkResizeSweep steps must be positive"; }
+
+		double startW = window.contentWidth();
+		double startH = window.contentHeight();
+		double baseW = (Math.isFinite(startW) && startW > 0.0) ? startW : 800.0;
+		double baseH = (Math.isFinite(startH) && startH > 0.0) ? startH : 600.0;
+		double minW = Math.maxDouble(320.0, baseW * 0.75);
+		double maxW = Math.minDouble(1280.0, Math.maxDouble(minW + 240.0, baseW * 1.35));
+		double minH = Math.maxDouble(240.0, baseH * 0.75);
+		double maxH = Math.minDouble(800.0, Math.maxDouble(minH + 180.0, baseH * 1.35));
+
+		int exceptionsBefore = report.exceptions;
+		int tripsBefore = report.watchdogTrips;
+		bool preserveMonkeyTrace = report.totalSteps > 0;
+		double maxResizeMs = 0.0;
+
+		bool installedWatchdogBudget = false;
+		double previousWatchdogBudget = UIWatchdog.budgetMillis();
+		if (previousWatchdogBudget <= 0.0 && Math.isFinite(budget.maxActionStallMs) && budget.maxActionStallMs > 0.0) {
+			UIWatchdog.setBudgetMillis(budget.maxActionStallMs, false);
+			installedWatchdogBudget = true;
+		}
+
+		try {
+			for (int i = 0; i < steps; i++) {
+				double targetW = baseW;
+				double targetH = baseH;
+				if (i < steps - 1) {
+					double t = (double)i / (double)steps;
+					double waveX = 0.5 - 0.5 * Math.cosDouble(t * Math.TAUDouble());
+					double waveY = 0.5 - 0.5 * Math.cosDouble(t * Math.TAUDouble() * 1.5);
+					targetW = Math.roundDouble(minW + (maxW - minW) * waveX);
+					targetH = Math.roundDouble(minH + (maxH - minH) * waveY);
+				}
+
+				string stepLabel = f"resize_sweep({(int)targetW}x{(int)targetH})";
+				int stepTripsBefore = UIWatchdog.stallCount() + UIWatchdog.blockingViolationCount();
+				long long wdStart = UIWatchdog.enter(stepLabel);
+				long long startNs = MonotonicClock.nanoseconds();
+				bool threw = false;
+				string errorMessage = "";
+				try {
+					window.setContentSize(targetW, targetH);
+				} catch (string err) {
+					threw = true;
+					errorMessage = err;
+				}
+				long long endNs = MonotonicClock.nanoseconds();
+				if (threw) {
+					UIWatchdog.abort();
+				} else {
+					try {
+						UIWatchdog.leave(stepLabel, wdStart);
+					} catch (string wdErr) {
+						threw = true;
+						errorMessage = wdErr;
+					}
+				}
+				int stepTripsAfter = UIWatchdog.stallCount() + UIWatchdog.blockingViolationCount();
+				if (stepTripsAfter > stepTripsBefore) {
+					report.watchdogTrips = report.watchdogTrips + (stepTripsAfter - stepTripsBefore);
+				}
+				if (threw) {
+					report.exceptions = report.exceptions + 1;
+				}
+				double durationMs = UIMonkeyRunner.elapsedMillis(startNs, endNs);
+				if (i == 0 || durationMs > maxResizeMs) {
+					maxResizeMs = durationMs;
+				}
+				if (report.worstActionStep < 0 || durationMs > report.maxStallMs) {
+					report.maxStallMs = durationMs;
+					report.worstAction = stepLabel;
+					report.worstActionStep = i;
+				}
+				bool overStall = budget.maxActionStallMs > 0.0 && durationMs > budget.maxActionStallMs;
+				if (!preserveMonkeyTrace || threw || overStall) {
+					report.appendTrace(UIMonkeyStepRecord(i, stepLabel, MONKEY_ACTION_RESIZE, durationMs, threw, errorMessage));
+				}
+			}
+		} finally {
+			if (installedWatchdogBudget) {
+				UIWatchdog.setBudgetMillis(0.0, false);
+			}
+		}
+
+		report.resizeSteps = steps;
+		report.maxResizeStallMs = maxResizeMs;
+
+		if (budget.maxActionStallMs > 0.0 && maxResizeMs > budget.maxActionStallMs) {
+			double maxRounded = Math.roundDouble(maxResizeMs * 1000.0) / 1000.0;
+			report.recordFailure(f"resize sweep max stall {maxRounded} ms exceeded budget {budget.maxActionStallMs} ms");
+		}
+		if (report.exceptions > exceptionsBefore && report.exceptions > budget.maxAllowedExceptions) {
+			report.recordFailure(f"resize sweep raised {report.exceptions - exceptionsBefore} exception(s) (total {report.exceptions} exceeded budget {budget.maxAllowedExceptions})");
+		}
+		if (report.watchdogTrips > tripsBefore && report.watchdogTrips > budget.maxAllowedWatchdogTrips) {
+			report.recordFailure(f"resize sweep triggered {report.watchdogTrips - tripsBefore} watchdog trip(s) (total {report.watchdogTrips} exceeded budget {budget.maxAllowedWatchdogTrips})");
+		}
+	}
+}
+
+/// Captures `UIWatchdog` stall and blocking-violation deltas across any test, benchmark, or `QASuite` session.
+///
+/// Optionally arms `UIWatchdog` when no budget was active beforehand and
+/// restores the prior state on `restore`.
+class UIWatchdogProbe {
+	private int _baselineStalls;
+	private int _baselineBlocking;
+	private bool _installedBudget;
+	private bool _changedFailOnBlocking;
+	private bool _previousFailOnBlocking;
+
+	/// Creates a probe snapshotting the current `UIWatchdog` counters.
+	///
+	/// Pass a positive `budgetMs` to arm `UIWatchdog` when it is currently
+	/// disabled. Call `restore` when finished to clear any budget this probe installed.
+	///
+	/// @param budgetMs optional stall budget in milliseconds to arm when watchdog is disabled (0 leaves unchanged)
+	/// @param failOnBlocking true to enable dynamic blocking-call assertions during the probe
+	public UIWatchdogProbe(double budgetMs = 0.0, bool failOnBlocking = false) {
+		self._installedBudget = false;
+		self._changedFailOnBlocking = false;
+		self._previousFailOnBlocking = UIWatchdog.failOnBlocking();
+		if (Math.isFinite(budgetMs) && budgetMs > 0.0 && UIWatchdog.budgetMillis() <= 0.0) {
+			UIWatchdog.setBudgetMillis(budgetMs, false);
+			self._installedBudget = true;
+		}
+		if (failOnBlocking != self._previousFailOnBlocking && failOnBlocking) {
+			UIWatchdog.setFailOnBlocking(true);
+			self._changedFailOnBlocking = true;
+		}
+		self._baselineStalls = UIWatchdog.stallCount();
+		self._baselineBlocking = UIWatchdog.blockingViolationCount();
+	}
+
+	/// Resets the probe baseline to the current `UIWatchdog` counts.
+	public void reset() {
+		self._baselineStalls = UIWatchdog.stallCount();
+		self._baselineBlocking = UIWatchdog.blockingViolationCount();
+	}
+
+	/// Returns the number of `UIWatchdog` stall overruns observed since this probe started or reset.
+	///
+	/// @returns delta stall count
+	public int stallCount() {
+		int delta = UIWatchdog.stallCount() - self._baselineStalls;
+		return delta > 0 ? delta : 0;
+	}
+
+	/// Returns the number of forbidden UI-thread blocking violations observed since this probe started or reset.
+	///
+	/// @returns delta blocking-violation count
+	public int blockingViolationCount() {
+		int delta = UIWatchdog.blockingViolationCount() - self._baselineBlocking;
+		return delta > 0 ? delta : 0;
+	}
+
+	/// Returns total watchdog trips (stalls plus blocking violations) since probe creation or reset.
+	///
+	/// Compatible with `QASuite.watchdog(() => probe.tripCount())`.
+	///
+	/// @returns combined delta watchdog trips
+	public int tripCount() { return self.stallCount() + self.blockingViolationCount(); }
+
+	/// Returns the longest observed `UIWatchdog` callback duration in milliseconds.
+	///
+	/// @returns maximum observed callback stall in milliseconds
+	public double maxStallMillis() { return UIWatchdog.maxStallMillis(); }
+
+	/// Returns the label of the most recent callback that tripped `UIWatchdog`, or empty string.
+	///
+	/// @returns last stalled callback label
+	public string lastStallLabel() { return UIWatchdog.lastStallLabel(); }
+
+	/// Restores any `UIWatchdog` settings installed by this probe.
+	public void restore() {
+		if (self._installedBudget) {
+			UIWatchdog.setBudgetMillis(0.0, false);
+			self._installedBudget = false;
+		}
+		if (self._changedFailOnBlocking) {
+			UIWatchdog.setFailOnBlocking(self._previousFailOnBlocking);
+			self._changedFailOnBlocking = false;
+		}
+	}
+}
+
+/// Reusable live window resize sweep driver usable standalone, as an `IMonkeyAction`, or inside `QASuite`.
+class UIWindowResizeSweep implements IMonkeyAction {
+	private IWindow _window;
+	private int _totalSteps;
+	private int _stepIndex;
+	private int _completedSteps;
+	private double _baseWidth;
+	private double _baseHeight;
+	private double _minWidth;
+	private double _maxWidth;
+	private double _minHeight;
+	private double _maxHeight;
+	private double _lastStepMs;
+	private double _maxStallMs;
+
+	/// Creates a bounded smooth resize sweep targeting `window`.
+	///
+	/// @param window open native window to resize
+	/// @param totalSteps steps per sweep cycle before restoring the starting size (default 60)
+	/// @param minWidth lower logical width bound
+	/// @param maxWidth upper logical width bound
+	/// @param minHeight lower logical height bound
+	/// @param maxHeight upper logical height bound
+	/// @throws when `window` is null or closed, or `totalSteps` is not positive
+	public UIWindowResizeSweep(IWindow window, int totalSteps = 60, double minWidth = 320.0, double maxWidth = 1280.0, double minHeight = 240.0, double maxHeight = 800.0) {
+		if (window == null || !window.isOpen()) { throw "UIWindowResizeSweep requires an open IWindow"; }
+		if (totalSteps <= 0) { throw "UIWindowResizeSweep totalSteps must be positive"; }
+		self._window = window;
+		self._totalSteps = totalSteps;
+		self._stepIndex = 0;
+		self._completedSteps = 0;
+		double w = window.contentWidth();
+		double h = window.contentHeight();
+		self._baseWidth = (Math.isFinite(w) && w > 0.0) ? w : 800.0;
+		self._baseHeight = (Math.isFinite(h) && h > 0.0) ? h : 600.0;
+		self._minWidth = Math.maxDouble(160.0, minWidth);
+		self._maxWidth = Math.maxDouble(self._minWidth + 80.0, maxWidth);
+		self._minHeight = Math.maxDouble(120.0, minHeight);
+		self._maxHeight = Math.maxDouble(self._minHeight + 60.0, maxHeight);
+		self._lastStepMs = 0.0;
+		self._maxStallMs = 0.0;
+	}
+
+	/// Executes the next deterministic resize step on the target window and records its duration.
+	///
+	/// @returns measured resize duration in milliseconds
+	public double step() {
+		int i = self._stepIndex;
+		double targetW = self._baseWidth;
+		double targetH = self._baseHeight;
+		if (i < self._totalSteps - 1) {
+			double t = (double)i / (double)self._totalSteps;
+			double waveX = 0.5 - 0.5 * Math.cosDouble(t * Math.TAUDouble());
+			double waveY = 0.5 - 0.5 * Math.cosDouble(t * Math.TAUDouble() * 1.5);
+			targetW = Math.roundDouble(self._minWidth + (self._maxWidth - self._minWidth) * waveX);
+			targetH = Math.roundDouble(self._minHeight + (self._maxHeight - self._minHeight) * waveY);
+		}
+		long long startNs = MonotonicClock.nanoseconds();
+		self._window.setContentSize(targetW, targetH);
+		long long endNs = MonotonicClock.nanoseconds();
+		double ms = (startNs >= 0LL && endNs > startNs) ? ((double)(endNs - startNs) / 1000000.0) : 0.0;
+		self._lastStepMs = ms;
+		if (ms > self._maxStallMs) { self._maxStallMs = ms; }
+		self._completedSteps = self._completedSteps + 1;
+		self._stepIndex = (i + 1) % self._totalSteps;
+		return ms;
+	}
+
+	/// `IMonkeyAction` entry point advancing the resize sweep by one step.
+	///
+	/// @param ctx step context supplied by `UIMonkeyRunner`
+	public void execute(UIMonkeyContext ctx) {
+		double elapsed = self.step();
+		if (elapsed < 0.0 && ctx.stepIndex < 0) { return; }
+	}
+
+	/// Restores the window to its starting logical content size.
+	public void restoreSize() {
+		if (self._window.isOpen()) {
+			self._window.setContentSize(self._baseWidth, self._baseHeight);
+		}
+	}
+
+	/// Returns the duration in milliseconds of the most recent resize step.
+	///
+	/// @returns last resize step duration in milliseconds
+	public double lastStepMs() { return self._lastStepMs; }
+
+	/// Returns the longest resize step duration observed by this sweep in milliseconds.
+	///
+	/// @returns worst resize step duration in milliseconds
+	public double maxStallMs() { return self._maxStallMs; }
+
+	/// Returns how many resize steps this sweep has executed.
+	///
+	/// @returns total completed resize steps
+	public int completedSteps() { return self._completedSteps; }
+}
+
+/// Deterministic in-process pointer click and drag burst generator bounded to a logical viewport.
+class UIPointerBurst {
+	private double _width;
+	private double _height;
+	private unsigned long long _state;
+
+	/// Creates a deterministic pointer-burst generator over a `(width, height)` viewport.
+	///
+	/// @param width positive viewport width in logical points
+	/// @param height positive viewport height in logical points
+	/// @param seed deterministic 64-bit PRNG seed
+	public UIPointerBurst(double width = 800.0, double height = 600.0, unsigned long long seed = 1337ULL) {
+		self._width = (Math.isFinite(width) && width > 1.0) ? width : 800.0;
+		self._height = (Math.isFinite(height) && height > 1.0) ? height : 600.0;
+		unsigned long long z = seed + 0x9E3779B97F4A7C15ULL;
+		z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+		z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+		z = z ^ (z >> 31);
+		self._state = z == 0ULL ? 0x2545F4914F6CDD1DULL : z;
+	}
+
+	private double nextUnit() {
+		unsigned long long x = self._state;
+		x = x ^ (x >> 12);
+		x = x ^ (x << 25);
+		x = x ^ (x >> 27);
+		self._state = x;
+		unsigned long long mixed = x * 0x2545F4914F6CDD1DULL;
+		return (double)(mixed >> 11) / 9007199254740992.0;
+	}
+
+	/// Updates the viewport logical bounds used by randomized burst generators.
+	///
+	/// @param width positive viewport width in logical points
+	/// @param height positive viewport height in logical points
+	public void setBounds(double width, double height) {
+		if (Math.isFinite(width) && width > 1.0) { self._width = width; }
+		if (Math.isFinite(height) && height > 1.0) { self._height = height; }
+	}
+
+	/// Builds a primary button press-and-release pair at `(x, y)` with `clickCount`.
+	///
+	/// @param x horizontal logical point
+	/// @param y vertical logical point
+	/// @param clickCount consecutive click count (1 for click, 2 for double-click)
+	/// @returns two-element pointer event sequence (pressed, released)
+	public Vector<AppPointerEvent> clickAt(double x, double y, int clickCount = 1) {
+		int count = clickCount < 1 ? 1 : clickCount;
+		var mods = AppKeyModifiers(false, false, false, false);
+		return [
+			AppPointerEvent(APP_POINTER_PRESSED, APP_POINTER_BUTTON_PRIMARY, x, y, mods, count),
+			AppPointerEvent(APP_POINTER_RELEASED, APP_POINTER_BUTTON_PRIMARY, x, y, mods, count)
+		];
+	}
+
+	/// Builds a deterministic primary click burst at a pseudo-random point inside the viewport bounds.
+	///
+	/// @param clickCount consecutive click count (default 1)
+	/// @returns two-element pointer event sequence
+	public Vector<AppPointerEvent> randomClick(int clickCount = 1) {
+		double x = 8.0 + self.nextUnit() * Math.maxDouble(1.0, self._width - 16.0);
+		double y = 8.0 + self.nextUnit() * Math.maxDouble(1.0, self._height - 16.0);
+		return self.clickAt(x, y, clickCount);
+	}
+
+	/// Builds a smooth press, interpolated drag steps, and release sequence between two points.
+	///
+	/// @param startX drag start X in logical points
+	/// @param startY drag start Y in logical points
+	/// @param endX drag end X in logical points
+	/// @param endY drag end Y in logical points
+	/// @param steps number of intermediate drag updates (default 8)
+	/// @returns ordered pointer events from press through release
+	public Vector<AppPointerEvent> drag(double startX, double startY, double endX, double endY, int steps = 8) {
+		int count = steps < 1 ? 1 : steps;
+		var mods = AppKeyModifiers(false, false, false, false);
+		Vector<AppPointerEvent> events = [
+			AppPointerEvent(APP_POINTER_PRESSED, APP_POINTER_BUTTON_PRIMARY, startX, startY, mods, 1)
+		];
+		for (int i = 1; i <= count; i++) {
+			double t = (double)i / (double)count;
+			double px = startX + (endX - startX) * t;
+			double py = startY + (endY - startY) * t;
+			events.push(AppPointerEvent(APP_POINTER_DRAGGED, APP_POINTER_BUTTON_PRIMARY, px, py, mods, 1));
+		}
+		events.push(AppPointerEvent(APP_POINTER_RELEASED, APP_POINTER_BUTTON_PRIMARY, endX, endY, mods, 1));
+		return events;
+	}
+
+	/// Builds a deterministic drag burst between two pseudo-random points inside the viewport.
+	///
+	/// @param steps number of intermediate drag updates (default 8)
+	/// @returns ordered pointer events from press through release
+	public Vector<AppPointerEvent> randomDrag(int steps = 8) {
+		double sx = 8.0 + self.nextUnit() * Math.maxDouble(1.0, self._width - 16.0);
+		double sy = 8.0 + self.nextUnit() * Math.maxDouble(1.0, self._height - 16.0);
+		double ex = 8.0 + self.nextUnit() * Math.maxDouble(1.0, self._width - 16.0);
+		double ey = 8.0 + self.nextUnit() * Math.maxDouble(1.0, self._height - 16.0);
+		return self.drag(sx, sy, ex, ey, steps);
+	}
+
+	/// Dispatches every pointer event in `events` synchronously to `handler` and counts consumed events.
+	///
+	/// @param handler pointer event receiver
+	/// @param events pointer events to dispatch in order
+	/// @returns number of events for which `handler.pointer` returned true
+	public int dispatchTo(IViewPointerHandler handler, Vector<AppPointerEvent> events) {
+		if (handler == null || events == null) { return 0; }
+		int consumed = 0;
+		for ev in events {
+			if (handler.pointer(ev)) { consumed = consumed + 1; }
+		}
+		return consumed;
+	}
+}
+
+/// Safe in-process gesture driver dispatching synthetic click, double-tap, drag, scroll, pinch, Escape, and resize flows.
+class UIGestureDriver {
+	private double _width;
+	private double _height;
+	private UIPointerBurst _burst;
+
+	/// Creates an in-process gesture driver sized to `(viewportWidth, viewportHeight)`.
+	///
+	/// @param viewportWidth logical viewport width in points
+	/// @param viewportHeight logical viewport height in points
+	/// @param seed deterministic seed for randomized pointer bursts
+	public UIGestureDriver(double viewportWidth = 800.0, double viewportHeight = 600.0, unsigned long long seed = 1337ULL) {
+		self._width = (Math.isFinite(viewportWidth) && viewportWidth > 1.0) ? viewportWidth : 800.0;
+		self._height = (Math.isFinite(viewportHeight) && viewportHeight > 1.0) ? viewportHeight : 600.0;
+		self._burst = UIPointerBurst(self._width, self._height, seed);
+	}
+
+	/// Updates the viewport dimensions used for default anchor coordinates and random bursts.
+	///
+	/// @param width positive viewport width in logical points
+	/// @param height positive viewport height in logical points
+	public void setViewport(double width, double height) {
+		if (Math.isFinite(width) && width > 1.0) { self._width = width; }
+		if (Math.isFinite(height) && height > 1.0) { self._height = height; }
+		self._burst.setBounds(self._width, self._height);
+	}
+
+	/// Returns the underlying deterministic `UIPointerBurst` generator.
+	///
+	/// @returns pointer burst generator
+	public UIPointerBurst pointerBurst() { return self._burst; }
+
+	/// Dispatches a primary click (press + release) at `(x, y)` to `handler`.
+	///
+	/// @param handler target pointer handler
+	/// @param x horizontal logical coordinate
+	/// @param y vertical logical coordinate
+	/// @returns true when at least one event in the click was consumed
+	public bool click(IViewPointerHandler handler, double x, double y) { return self._burst.dispatchTo(handler, self._burst.clickAt(x, y, 1)) > 0; }
+
+	/// Dispatches a full double-tap sequence (click 1 followed by click 2) at `(x, y)`.
+	///
+	/// @param handler target pointer handler
+	/// @param x horizontal logical coordinate
+	/// @param y vertical logical coordinate
+	/// @returns true when at least one event in the double-tap sequence was consumed
+	public bool doubleTap(IViewPointerHandler handler, double x, double y) {
+		int first = self._burst.dispatchTo(handler, self._burst.clickAt(x, y, 1));
+		int second = self._burst.dispatchTo(handler, self._burst.clickAt(x, y, 2));
+		return (first + second) > 0;
+	}
+
+	/// Dispatches a smooth press-drag-release gesture from `(startX, startY)` to `(endX, endY)`.
+	///
+	/// @param handler target pointer handler
+	/// @param startX starting horizontal coordinate
+	/// @param startY starting vertical coordinate
+	/// @param endX ending horizontal coordinate
+	/// @param endY ending vertical coordinate
+	/// @param steps number of intermediate drag updates (default 8)
+	/// @returns count of consumed pointer events
+	public int drag(IViewPointerHandler handler, double startX, double startY, double endX, double endY, int steps = 8) { return self._burst.dispatchTo(handler, self._burst.drag(startX, startY, endX, endY, steps)); }
+
+	/// Dispatches a smooth high-resolution scroll burst (`BEGAN` -> `CHANGED`... -> `ENDED`) to `handler`.
+	///
+	/// @param handler target scroll handler
+	/// @param deltaX total horizontal scroll delta split across `steps`
+	/// @param deltaY total vertical scroll delta split across `steps`
+	/// @param steps number of scroll frames (default 6)
+	/// @returns count of consumed scroll events
+	public int scroll(IViewScrollHandler handler, double deltaX, double deltaY, int steps = 6) {
+		if (handler == null) { return 0; }
+		int count = steps < 2 ? 2 : steps;
+		double stepX = deltaX / (double)count;
+		double stepY = deltaY / (double)count;
+		double anchorX = self._width * 0.5;
+		double anchorY = self._height * 0.5;
+		int consumed = 0;
+		for (int i = 0; i < count; i++) {
+			AppScrollPhase phase = i == 0 ? APP_SCROLL_BEGAN : (i == count - 1 ? APP_SCROLL_ENDED : APP_SCROLL_CHANGED);
+			var ev = AppScrollEvent(stepX, stepY, anchorX, anchorY, true, phase, APP_SCROLL_NONE);
+			if (handler.scroll(ev)) { consumed = consumed + 1; }
+		}
+		return consumed;
+	}
+
+	/// Dispatches a smooth pinch/magnification gesture (`BEGAN` -> `CHANGED`... -> `ENDED`) anchored at `(anchorX, anchorY)`.
+	///
+	/// @param handler target magnification handler
+	/// @param totalDelta cumulative magnification delta distributed over `steps`
+	/// @param anchorX horizontal anchor in logical points
+	/// @param anchorY vertical anchor in logical points
+	/// @param steps number of gesture frames (default 6)
+	/// @returns count of consumed magnification events
+	public int magnify(IViewMagnifyHandler handler, double totalDelta, double anchorX, double anchorY, int steps = 6) {
+		if (handler == null) { return 0; }
+		int count = steps < 2 ? 2 : steps;
+		double stepDelta = totalDelta / (double)count;
+		int consumed = 0;
+		for (int i = 0; i < count; i++) {
+			AppGesturePhase phase = i == 0 ? APP_GESTURE_BEGAN : (i == count - 1 ? APP_GESTURE_ENDED : APP_GESTURE_CHANGED);
+			var ev = AppMagnifyEvent(stepDelta, anchorX, anchorY, phase);
+			if (handler.magnify(ev)) { consumed = consumed + 1; }
+		}
+		return consumed;
+	}
+
+	/// Dispatches a key press followed by a key release to `handler`.
+	///
+	/// @param handler target window keyboard handler
+	/// @param key portable key code
+	/// @param modifiers optional modifier key state
+	/// @returns true when either key event was consumed
+	public bool pressKey(IWindowKeyHandler handler, AppKeyCode key, AppKeyModifiers? modifiers = null) {
+		if (handler == null) { return false; }
+		var mods = modifiers == null ? AppKeyModifiers(false, false, false, false) : modifiers;
+		bool down = handler.key(AppKeyboardEvent(APP_KEY_PRESSED, key, mods));
+		bool up = handler.key(AppKeyboardEvent(APP_KEY_RELEASED, key, mods));
+		return down || up;
+	}
+
+	/// Dispatches an Escape key press-and-release sequence to `handler`.
+	///
+	/// @param handler target window keyboard handler
+	/// @returns true when the Escape gesture was consumed
+	public bool pressEscape(IWindowKeyHandler handler) { return self.pressKey(handler, APP_KEY_ESCAPE); }
+
+	/// Resizes `window` to `(width, height)` and returns the wall-clock duration in milliseconds.
+	///
+	/// @param window open native window to resize
+	/// @param width target logical width
+	/// @param height target logical height
+	/// @returns wall-clock resize duration in milliseconds
+	public double resizeWindow(IWindow window, double width, double height) {
+		if (window == null || !window.isOpen()) { throw "UIGestureDriver.resizeWindow requires an open IWindow"; }
+		long long startNs = MonotonicClock.nanoseconds();
+		window.setContentSize(width, height);
+		long long endNs = MonotonicClock.nanoseconds();
+		return (startNs >= 0LL && endNs > startNs) ? ((double)(endNs - startNs) / 1000000.0) : 0.0;
+	}
+}
