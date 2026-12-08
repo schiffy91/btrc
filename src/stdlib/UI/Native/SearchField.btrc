@@ -16,7 +16,7 @@ import Library.UI.Native.IImageView;
 import Library.UI.Native.IPanel;
 import Library.UI.Native.ITextField;
 import Library.UI.Native.IView;
-import Library.UI.Native.Native;
+import Library.UI.Native;
 import Library.UI.Native.SymbolRasterizer;
 
 /// Receives search query changes and explicit submissions from a `SearchField`.
@@ -93,7 +93,8 @@ class SearchFieldDraftAdapter implements ITextControlEventHandler {
 	public SearchFieldDraftAdapter(SearchField owner) { self._owner = owner; }
 
 	/// Forwards a live text draft snapshot into `SearchField`.
-	public @ui void textEvent(TextControlEvent event) { self._owner.handleDraft(event.text); }
+	@ui
+	public void textEvent(TextControlEvent event) { self._owner.handleDraft(event.text); }
 }
 
 /// Routes native `ITextField` commit events to `SearchField`.
@@ -104,7 +105,8 @@ class SearchFieldCommitAdapter implements ITextControlEventHandler {
 	public SearchFieldCommitAdapter(SearchField owner) { self._owner = owner; }
 
 	/// Forwards a committed text snapshot into `SearchField`.
-	public @ui void textEvent(TextControlEvent event) { self._owner.handleCommit(event.text); }
+	@ui
+	public void textEvent(TextControlEvent event) { self._owner.handleCommit(event.text); }
 }
 
 /// Routes clear-button activations to `SearchField.clear`.
@@ -115,7 +117,8 @@ class SearchFieldClearAdapter implements IButtonAction {
 	public SearchFieldClearAdapter(SearchField owner) { self._owner = owner; }
 
 	/// Clears the search field when its clear button is activated.
-	public @ui void invoke() { self._owner.clear(); }
+	@ui
+	public void invoke() { self._owner.clear(); }
 }
 
 /// Delayed UI executor item that delivers one coalesced debounced search query.
@@ -132,7 +135,8 @@ class SearchFieldDebounceWork implements IApplicationWork {
 	}
 
 	/// Delivers the debounced query if no newer edit superseded `token`.
-	public @ui void run() { self._owner.deliverDebounced(self._token, self._query); }
+	@ui
+	public void run() { self._owner.deliverDebounced(self._token, self._query); }
 }
 
 /// Reusable search bar composite with vector search icon, borderless text field, clear button and optional debounce.

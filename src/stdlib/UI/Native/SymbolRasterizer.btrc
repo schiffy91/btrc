@@ -8,7 +8,7 @@
 import Library.Core.Math;
 import Library.Media.Image;
 import Library.UI.Native.IImageHandle;
-import Library.UI.Native.Native;
+import Library.UI.Native;
 
 /// Portable icon glyphs drawn analytically by `SymbolRasterizer`.
 enum SymbolKind {

@@ -262,6 +262,16 @@ name = "value"
 doc = "The acquired lock."
 
 [[members]]
+type = "AllowUIBlocking"
+name = "enter"
+doc = "Enters an intentional blocking scope before the target callable runs."
+
+[[members]]
+type = "AllowUIBlocking"
+name = "exit"
+doc = "Leaves the intentional blocking scope when the target callable exits or throws."
+
+[[members]]
 type = "AppError"
 name = "code"
 doc = "Machine-readable code for this result."
@@ -3305,6 +3315,26 @@ doc = "Leaves the apartment through `CoUninitialize`, after every interface has 
 type = "CRC32"
 name = "crc"
 doc = "The CRC-32 of the bytes from `start` up to, not including, `end`."
+
+[[members]]
+type = "CachedText"
+name = "handle"
+doc = "Platform image handle created on demand by `TextCache.getHandle`, or null before first handle lookup."
+
+[[members]]
+type = "CachedText"
+name = "height"
+doc = "Height of `image` in backing pixels."
+
+[[members]]
+type = "CachedText"
+name = "image"
+doc = "Straight-alpha RGBA8 raster tinted to the requested colour."
+
+[[members]]
+type = "CachedText"
+name = "width"
+doc = "Width of `image` in backing pixels."
 
 [[members]]
 type = "CallSite"
@@ -8629,7 +8659,7 @@ doc = "Sets the reference value for subsequent stencil comparisons."
 [[members]]
 type = "GPURenderPass"
 name = "setVertexBuffer"
-doc = "The buffer feeds the `index`th `@vertex_input` parameter."
+doc = "The buffer feeds the `index`th `@vertexInput` parameter."
 
 [[members]]
 type = "GPURenderPass"
@@ -15077,6 +15107,116 @@ name = "remaining"
 doc = "The milliseconds left before a deadline."
 
 [[members]]
+type = "MountedWindow"
+name = "buttons"
+doc = "Mounted native buttons in mount order."
+
+[[members]]
+type = "MountedWindow"
+name = "close"
+doc = "Disposes all reactive bindings, closes the native window and closes `GUI` if owned by this mount."
+
+[[members]]
+type = "MountedWindow"
+name = "disposeBindings"
+doc = "Disposes reactive bindings and cancels native callbacks without closing the GUI application."
+
+[[members]]
+type = "MountedWindow"
+name = "forEachCreatedCount"
+doc = "Number of `UI.forEach` item subtrees newly created."
+
+[[members]]
+type = "MountedWindow"
+name = "forEachRecycledCount"
+doc = "Number of `UI.forEach` item subtrees recycled across list updates without rebuilding."
+
+[[members]]
+type = "MountedWindow"
+name = "imageViews"
+doc = "Mounted native image views in mount order."
+
+[[members]]
+type = "MountedWindow"
+name = "isClosed"
+doc = "Reports whether this mounted window has been closed."
+
+[[members]]
+type = "MountedWindow"
+name = "labels"
+doc = "Mounted native labels in mount order."
+
+[[members]]
+type = "MountedWindow"
+name = "mountCount"
+doc = "Number of times this window tree was mounted (always 1 while mounted; zero view rebuilds)."
+
+[[members]]
+type = "MountedWindow"
+name = "nativeControlCount"
+doc = "Total native views created across mount and keyed dynamic insertions."
+
+[[members]]
+type = "MountedWindow"
+name = "patchCount"
+doc = "Number of O(1) reactive control patches applied since initial mount."
+
+[[members]]
+type = "MountedWindow"
+name = "progressIndicators"
+doc = "Mounted native progress indicators in mount order."
+
+[[members]]
+type = "MountedWindow"
+name = "rootView"
+doc = "Mounted root `IView` attached to the window, or null when the spec had no body."
+
+[[members]]
+type = "MountedWindow"
+name = "scope"
+doc = "Callback scope owning native event subscriptions for this window."
+
+[[members]]
+type = "MountedWindow"
+name = "selects"
+doc = "Mounted native selection controls in mount order."
+
+[[members]]
+type = "MountedWindow"
+name = "sliders"
+doc = "Mounted native sliders in mount order."
+
+[[members]]
+type = "MountedWindow"
+name = "textFields"
+doc = "Mounted native text fields in mount order."
+
+[[members]]
+type = "MountedWindow"
+name = "viewById"
+doc = "Looks up a mounted native control by its `.id(...)` name, or null when absent."
+
+[[members]]
+type = "MountedWindow"
+name = "window"
+doc = "Underlying native `IWindow` handle."
+
+[[members]]
+type = "MutexLock"
+name = "close"
+doc = "Destroys the native mutex handle. Idempotent."
+
+[[members]]
+type = "MutexLock"
+name = "lock"
+doc = "Acquires the mutex, blocking the calling thread until it becomes available."
+
+[[members]]
+type = "MutexLock"
+name = "unlock"
+doc = "Releases a mutex previously acquired by the calling thread."
+
+[[members]]
 type = "NativeSHA256"
 name = "digest"
 doc = "The SHA-256 of a string's bytes."
@@ -16007,6 +16147,141 @@ name = "retainedCount"
 doc = "Number of idle instances currently retained in the pool."
 
 [[members]]
+type = "Popover"
+name = "bindEscapeKey"
+doc = "Subscribes to Escape key presses on `window` so pressing Escape dismisses this popover."
+
+[[members]]
+type = "Popover"
+name = "card"
+doc = "Returns the floating card panel inside the overlay."
+
+[[members]]
+type = "Popover"
+name = "cardHeight"
+doc = "Height of the floating card in logical points."
+
+[[members]]
+type = "Popover"
+name = "cardWidth"
+doc = "Width of the floating card in logical points."
+
+[[members]]
+type = "Popover"
+name = "cardX"
+doc = "Horizontal position of the floating card in host logical points."
+
+[[members]]
+type = "Popover"
+name = "cardY"
+doc = "Vertical position of the floating card in host logical points."
+
+[[members]]
+type = "Popover"
+name = "dismiss"
+doc = "Hides the popover overlay and notifies registered `IPopoverHandler` receivers once per open session."
+
+[[members]]
+type = "Popover"
+name = "ensurePointerBound"
+doc = "Lazily binds outside-click dismissal on the backdrop overlay once attached to a window."
+
+[[members]]
+type = "Popover"
+name = "handleKey"
+doc = "Handles a keyboard event, dismissing the popover and consuming Escape while visible."
+
+[[members]]
+type = "Popover"
+name = "handleOverlayPointer"
+doc = "Handles a pointer event on the backdrop overlay, dismissing on presses outside the floating card."
+
+[[members]]
+type = "Popover"
+name = "isVisible"
+doc = "Reports whether the popover is currently visible."
+
+[[members]]
+type = "Popover"
+name = "onDismissed"
+doc = "Registers a scoped handler notified whenever the popover is dismissed."
+
+[[members]]
+type = "Popover"
+name = "overlay"
+doc = "Returns the full-host transparent backdrop panel to attach at top z-order."
+
+[[members]]
+type = "Popover"
+name = "removeRegistration"
+doc = "Removes a cancelled dismissal handler registration from this popover."
+
+[[members]]
+type = "Popover"
+name = "resolvedEdge"
+doc = "Actual edge selected by the last `showAt` placement after any automatic flip."
+
+[[members]]
+type = "Popover"
+name = "setContent"
+doc = "Installs or replaces the single padded content view inside `card()`."
+
+[[members]]
+type = "Popover"
+name = "setHostSize"
+doc = "Updates the host viewport bounds used to size the backdrop and clamp card placement."
+
+[[members]]
+type = "Popover"
+name = "setStyle"
+doc = "Sets the floating card's fill colour, border colour and corner radius."
+
+[[members]]
+type = "Popover"
+name = "showAt"
+doc = "Shows the popover anchored to `(anchorX, anchorY, anchorWidth, anchorHeight)`, flipping and clamping to stay inside the host viewport."
+
+[[members]]
+type = "Popover"
+name = "toggleAt"
+doc = "Dismisses the popover if visible, or opens it at the supplied anchor if hidden."
+
+[[members]]
+type = "PopoverAttachmentAdapter"
+name = "interactionChanged"
+doc = "Attempts lazy overlay pointer subscription whenever interaction state changes."
+
+[[members]]
+type = "PopoverEscapeKeyAdapter"
+name = "key"
+doc = "Consumes Escape key presses while the popover is visible."
+
+[[members]]
+type = "PopoverOverlayPointerAdapter"
+name = "pointer"
+doc = "Forwards backdrop pointer events into `Popover.handleOverlayPointer`."
+
+[[members]]
+type = "PopoverRegistration"
+name = "activeHandler"
+doc = "Returns the active handler while open, or null after cancellation."
+
+[[members]]
+type = "PopoverRegistration"
+name = "cancel"
+doc = "Unsubscribes this handler from the popover without waiting."
+
+[[members]]
+type = "PopoverRegistration"
+name = "isOpen"
+doc = "Reports whether this subscription is still receiving dismissal notifications."
+
+[[members]]
+type = "PopoverRegistration"
+name = "pollCompletion"
+doc = "Reports whether cancellation has completed."
+
+[[members]]
 type = "PortableEncodedImageDecoder"
 name = "decode"
 doc = "Decodes PNG, JPEG, linear TIFF or DDS within the limits."
@@ -16265,6 +16540,566 @@ doc = "The key as an `authorized_keys` line: `ssh-ed25519`, the base64 of the ke
 type = "PublicKey"
 name = "verify"
 doc = "Whether `signature` is this key's Ed25519 signature of `message`."
+
+[[members]]
+type = "QABenchmarkLoopSpec"
+name = "frames"
+doc = "Positive number of consecutive frames to execute."
+
+[[members]]
+type = "QABenchmarkLoopSpec"
+name = "name"
+doc = "Descriptive name of the benchmark loop."
+
+[[members]]
+type = "QABenchmarkLoopSpec"
+name = "stepFrame"
+doc = "Callback executed once per frame."
+
+[[members]]
+type = "QABudget"
+name = "fullEdgeCoverageRequired"
+doc = "When true, any uncovered state or directed transition edge fails the suite."
+
+[[members]]
+type = "QABudget"
+name = "maxAllowedExceptions"
+doc = "Maximum allowed caught exceptions across the run (default 0)."
+
+[[members]]
+type = "QABudget"
+name = "maxAllowedWatchdogTrips"
+doc = "Maximum allowed watchdog trips reported by an attached `IQAWatchdogSource` (default 0)."
+
+[[members]]
+type = "QABudget"
+name = "maxExceptions"
+doc = "Sets the maximum number of caught exceptions tolerated before failing."
+
+[[members]]
+type = "QABudget"
+name = "maxFrameP95Millis"
+doc = "Ceiling in milliseconds for 95th-percentile frame latency in `benchmarkLoop`."
+
+[[members]]
+type = "QABudget"
+name = "maxFrameP95Ms"
+doc = "Sets the maximum allowed 95th-percentile frame duration for `benchmarkLoop` (0 disables)."
+
+[[members]]
+type = "QABudget"
+name = "maxIdleCpuPct"
+doc = "Sets the maximum allowed process CPU percentage during `idleCheck` (0 disables)."
+
+[[members]]
+type = "QABudget"
+name = "maxIdleCpuPercent"
+doc = "Maximum allowed process CPU percentage during `idleCheck` windows."
+
+[[members]]
+type = "QABudget"
+name = "maxP95Millis"
+doc = "Ceiling in milliseconds for 95th-percentile step latency."
+
+[[members]]
+type = "QABudget"
+name = "maxP95Ms"
+doc = "Sets the maximum allowed 95th-percentile step duration in milliseconds (0 disables)."
+
+[[members]]
+type = "QABudget"
+name = "maxRssGrowthMb"
+doc = "Sets the maximum allowed RSS growth in MiB across the run (0 disables)."
+
+[[members]]
+type = "QABudget"
+name = "maxRssGrowthMegabytes"
+doc = "Maximum allowed peak RSS growth in MiB across the suite run."
+
+[[members]]
+type = "QABudget"
+name = "maxStallMillis"
+doc = "Hard ceiling in milliseconds for any single transition, interaction, or benchmark frame."
+
+[[members]]
+type = "QABudget"
+name = "maxStallMs"
+doc = "Sets the maximum allowed single-step stall duration in milliseconds (0 disables)."
+
+[[members]]
+type = "QABudget"
+name = "maxViewSwitchMillis"
+doc = "Ceiling in milliseconds for any `QA_ACTION_VIEW_SWITCH` transition."
+
+[[members]]
+type = "QABudget"
+name = "maxViewSwitchMs"
+doc = "Sets the maximum allowed view-switch transition duration in milliseconds (0 disables)."
+
+[[members]]
+type = "QABudget"
+name = "maxWatchdogTrips"
+doc = "Sets the maximum number of external watchdog trips tolerated before failing."
+
+[[members]]
+type = "QABudget"
+name = "minSustainedFps"
+doc = "Sets the minimum sustained frames per second required by `benchmarkLoop` (0 disables)."
+
+[[members]]
+type = "QABudget"
+name = "minSustainedFpsValue"
+doc = "Minimum achievable sustained frames per second required for `benchmarkLoop`."
+
+[[members]]
+type = "QABudget"
+name = "requireFullEdgeCoverage"
+doc = "Sets whether 100% state and transition edge coverage is required to pass."
+
+[[members]]
+type = "QAIdleCheckSpec"
+name = "durationMs"
+doc = "Wall-clock idle window duration in milliseconds."
+
+[[members]]
+type = "QAIdleCheckSpec"
+name = "name"
+doc = "Descriptive name of the idle window."
+
+[[members]]
+type = "QAInvariantRule"
+name = "check"
+doc = "Predicate returning true while the invariant holds."
+
+[[members]]
+type = "QAInvariantRule"
+name = "name"
+doc = "Human-readable invariant name reported on violation."
+
+[[members]]
+type = "QAJourneySpec"
+name = "actionSequence"
+doc = "Ordered transition action names forming one cycle of the journey."
+
+[[members]]
+type = "QAJourneySpec"
+name = "name"
+doc = "Descriptive name of the user journey."
+
+[[members]]
+type = "QAJourneySpec"
+name = "repeat"
+doc = "Number of times to repeat `actionSequence` for regression and leak detection."
+
+[[members]]
+type = "QAProcessMetrics"
+name = "cpuNanos"
+doc = "Returns cumulative process CPU time (user plus system across threads) in nanoseconds, or -1 if unavailable."
+
+[[members]]
+type = "QAProcessMetrics"
+name = "rssBytes"
+doc = "Returns current process resident set size (RSS) in bytes, or 0 if unavailable."
+
+[[members]]
+type = "QAProcessMetrics"
+name = "rssMb"
+doc = "Returns current process resident set size (RSS) in mebibytes (MiB)."
+
+[[members]]
+type = "QAReport"
+name = "appendTrace"
+doc = "Appends a step record to `recentTrace`, retaining at most the last 25 entries."
+
+[[members]]
+type = "QAReport"
+name = "assertPassed"
+doc = "Throws a detailed diagnostic with seed, failures, minimal reproduction path, and recent trace if `!passed`."
+
+[[members]]
+type = "QAReport"
+name = "benchmarkFps"
+doc = "Minimum achievable sustained FPS measured across registered benchmark loops."
+
+[[members]]
+type = "QAReport"
+name = "benchmarkFrameMaxMs"
+doc = "Maximum single-frame duration in milliseconds across registered benchmark loops."
+
+[[members]]
+type = "QAReport"
+name = "benchmarkFrameP95Ms"
+doc = "Worst 95th-percentile frame latency in milliseconds across registered benchmark loops."
+
+[[members]]
+type = "QAReport"
+name = "benchmarkFrames"
+doc = "Total benchmark frames executed across registered benchmark loops."
+
+[[members]]
+type = "QAReport"
+name = "captureReproIfEmpty"
+doc = "Records `sequence` as the minimal reproduction path when none has been captured yet."
+
+[[members]]
+type = "QAReport"
+name = "edgeCoveragePct"
+doc = "Percentage of declared transition edges covered (0.0 to 100.0)."
+
+[[members]]
+type = "QAReport"
+name = "edgesCovered"
+doc = "Number of declared directed transition edges successfully traversed."
+
+[[members]]
+type = "QAReport"
+name = "endRssMb"
+doc = "Process RSS in MiB sampled at the end of the suite run."
+
+[[members]]
+type = "QAReport"
+name = "exceptions"
+doc = "Total caught exceptions across all suite phases."
+
+[[members]]
+type = "QAReport"
+name = "failures"
+doc = "Human-readable budget failure diagnostics."
+
+[[members]]
+type = "QAReport"
+name = "idleChecked"
+doc = "True when at least one `idleCheck` window executed."
+
+[[members]]
+type = "QAReport"
+name = "idleCpuPct"
+doc = "Peak observed process CPU percentage across registered `idleCheck` windows."
+
+[[members]]
+type = "QAReport"
+name = "invariantFailures"
+doc = "Total invariant check failures across all suite phases."
+
+[[members]]
+type = "QAReport"
+name = "journeysPassed"
+doc = "Number of declared user journeys that completed without failure."
+
+[[members]]
+type = "QAReport"
+name = "maxStallMs"
+doc = "Longest single-step stall observed in milliseconds."
+
+[[members]]
+type = "QAReport"
+name = "maxViewSwitchMs"
+doc = "Longest `QA_ACTION_VIEW_SWITCH` duration observed in milliseconds."
+
+[[members]]
+type = "QAReport"
+name = "minimalRepro"
+doc = "Ordered minimal action sequence leading to the first observed failure."
+
+[[members]]
+type = "QAReport"
+name = "monkeySteps"
+doc = "Number of seeded monkey steps executed."
+
+[[members]]
+type = "QAReport"
+name = "p50Ms"
+doc = "Median (50th-percentile) step duration in milliseconds."
+
+[[members]]
+type = "QAReport"
+name = "p95Ms"
+doc = "95th-percentile step duration in milliseconds."
+
+[[members]]
+type = "QAReport"
+name = "p99Ms"
+doc = "99th-percentile step duration in milliseconds."
+
+[[members]]
+type = "QAReport"
+name = "passed"
+doc = "True when every coverage, invariant, stability, performance, CPU, and memory budget passed."
+
+[[members]]
+type = "QAReport"
+name = "peakRssMb"
+doc = "Peak process RSS in MiB observed during the suite run."
+
+[[members]]
+type = "QAReport"
+name = "recentTrace"
+doc = "Sliding window of up to the last 25 executed steps for instant triage."
+
+[[members]]
+type = "QAReport"
+name = "recordFailure"
+doc = "Records a failure reason and marks the report as failed."
+
+[[members]]
+type = "QAReport"
+name = "rssGrowthMb"
+doc = "Net peak RSS growth in MiB (`peakRssMb - startRssMb`, clamped >= 0)."
+
+[[members]]
+type = "QAReport"
+name = "seed"
+doc = "Deterministic 64-bit seed used for monkey fuzzing."
+
+[[members]]
+type = "QAReport"
+name = "startRssMb"
+doc = "Process RSS in MiB sampled at the start of the suite run."
+
+[[members]]
+type = "QAReport"
+name = "stateCoveragePct"
+doc = "Percentage of declared states covered (0.0 to 100.0)."
+
+[[members]]
+type = "QAReport"
+name = "statesCovered"
+doc = "Number of declared graph states reached and verified."
+
+[[members]]
+type = "QAReport"
+name = "suiteName"
+doc = "Name of the suite that generated this report."
+
+[[members]]
+type = "QAReport"
+name = "summary"
+doc = "Formats a concise one-line human-readable pass/fail summary."
+
+[[members]]
+type = "QAReport"
+name = "toJson"
+doc = "Serializes the full report as deterministic pretty-printed JSON using `Library.Core.Data.JSON`."
+
+[[members]]
+type = "QAReport"
+name = "totalEdges"
+doc = "Total number of declared directed transition edges."
+
+[[members]]
+type = "QAReport"
+name = "totalJourneys"
+doc = "Total number of declared user journeys."
+
+[[members]]
+type = "QAReport"
+name = "totalStates"
+doc = "Total number of declared graph states."
+
+[[members]]
+type = "QAReport"
+name = "totalSteps"
+doc = "Total timed steps executed across exploration, journeys, and monkey fuzzing."
+
+[[members]]
+type = "QAReport"
+name = "uncoveredEdges"
+doc = "Descriptions of any transition edges not successfully covered."
+
+[[members]]
+type = "QAReport"
+name = "uncoveredStates"
+doc = "Names of any declared states not reached during exploration."
+
+[[members]]
+type = "QAReport"
+name = "watchdogTrips"
+doc = "Total watchdog trips observed from an attached `IQAWatchdogSource`."
+
+[[members]]
+type = "QAReport"
+name = "worstAction"
+doc = "Name of the action responsible for `maxStallMs`."
+
+[[members]]
+type = "QAReport"
+name = "worstViewSwitch"
+doc = "Name of the view-switch action responsible for `maxViewSwitchMs`."
+
+[[members]]
+type = "QAReport"
+name = "writeJson"
+doc = "Writes `toJson()` to `path` on disk."
+
+[[members]]
+type = "QAStateNode"
+name = "check"
+doc = "Optional runtime verification predicate confirming the app is in this state."
+
+[[members]]
+type = "QAStateNode"
+name = "name"
+doc = "Unique state identifier within the suite."
+
+[[members]]
+type = "QAStepRecord"
+name = "actionName"
+doc = "Executed action name."
+
+[[members]]
+type = "QAStepRecord"
+name = "durationMs"
+doc = "Measured wall-clock execution time in milliseconds."
+
+[[members]]
+type = "QAStepRecord"
+name = "errorMessage"
+doc = "Exception message when `threw` is true, or empty string."
+
+[[members]]
+type = "QAStepRecord"
+name = "format"
+doc = "Formats this step record as a single human-readable trace line."
+
+[[members]]
+type = "QAStepRecord"
+name = "fromState"
+doc = "State active immediately before this step."
+
+[[members]]
+type = "QAStepRecord"
+name = "kind"
+doc = "Action classification."
+
+[[members]]
+type = "QAStepRecord"
+name = "phase"
+doc = "Execution phase label (such as `\"explore\"`, `\"journey:...\"`, `\"monkey\"`, or `\"benchmark:...\"`)."
+
+[[members]]
+type = "QAStepRecord"
+name = "stepIndex"
+doc = "Zero-based sequential step index across the suite."
+
+[[members]]
+type = "QAStepRecord"
+name = "threw"
+doc = "True when the action threw an exception."
+
+[[members]]
+type = "QAStepRecord"
+name = "toJsonValue"
+doc = "Serializes this step record into a deterministic `JSONValue` object."
+
+[[members]]
+type = "QAStepRecord"
+name = "toState"
+doc = "Expected or observed state after this step."
+
+[[members]]
+type = "QASuite"
+name = "benchmarkLoop"
+doc = "Registers a continuous loop benchmark measuring frame p95, max stall, and achievable FPS."
+
+[[members]]
+type = "QASuite"
+name = "budget"
+doc = "Sets the budget thresholds enforced when the suite runs."
+
+[[members]]
+type = "QASuite"
+name = "exploreAllEdges"
+doc = "Enables or disables automatic BFS exploration covering every reachable state and directed edge."
+
+[[members]]
+type = "QASuite"
+name = "idleCheck"
+doc = "Registers an idle CPU observation window measuring real process CPU percentage over `durationMs`."
+
+[[members]]
+type = "QASuite"
+name = "initialState"
+doc = "Sets the starting state for graph exploration, journeys, and monkey fuzzing."
+
+[[members]]
+type = "QASuite"
+name = "invariant"
+doc = "Registers a global invariant checked initially and after every transition, journey step, and monkey step."
+
+[[members]]
+type = "QASuite"
+name = "journey"
+doc = "Registers a named multi-step user journey repeated `repeat` times."
+
+[[members]]
+type = "QASuite"
+name = "monkey"
+doc = "Configures state-aware seeded monkey fuzzing over transitions valid from the active state."
+
+[[members]]
+type = "QASuite"
+name = "run"
+doc = "Executes all configured phases (BFS exploration, journeys, monkey fuzzing, benchmark loops, and idle CPU checks)."
+
+[[members]]
+type = "QASuite"
+name = "runNonBlocking"
+doc = "Executes graph exploration, user journeys, seeded monkey fuzzing, and benchmark loops without blocking sleeps."
+
+[[members]]
+type = "QASuite"
+name = "state"
+doc = "Declares a named state node in the state graph, optionally paired with a runtime verification predicate."
+
+[[members]]
+type = "QASuite"
+name = "transition"
+doc = "Declares a directed edge in the state graph."
+
+[[members]]
+type = "QASuite"
+name = "watchdog"
+doc = "Attaches an optional external watchdog trip counter (such as `UIWatchdog`)."
+
+[[members]]
+type = "QATransitionEdge"
+name = "action"
+doc = "Executable action callback."
+
+[[members]]
+type = "QATransitionEdge"
+name = "actionName"
+doc = "Descriptive name of the transition action."
+
+[[members]]
+type = "QATransitionEdge"
+name = "describe"
+doc = "Returns the canonical human-readable description of this directed edge."
+
+[[members]]
+type = "QATransitionEdge"
+name = "fromState"
+doc = "Source state name, or `\"*\"` when valid from any state."
+
+[[members]]
+type = "QATransitionEdge"
+name = "kind"
+doc = "Classification controlling specialized latency checks (such as view switches)."
+
+[[members]]
+type = "QATransitionEdge"
+name = "kindName"
+doc = "Returns the canonical lowercase string name for a `QAActionKind`."
+
+[[members]]
+type = "QATransitionEdge"
+name = "toState"
+doc = "Expected target state name, or `\"*\"` when the action preserves the current state."
+
+[[members]]
+type = "QATransitionEdge"
+name = "weight"
+doc = "Relative selection frequency for seeded monkey fuzzing."
 
 [[members]]
 type = "RGBA"
@@ -17505,6 +18340,21 @@ doc = "Whether the open succeeded."
 type = "RegularFileSnapshotOpen"
 name = "value"
 doc = "The open snapshot."
+
+[[members]]
+type = "RequireBatchRecording"
+name = "enter"
+doc = "Throws when the batch has already been submitted or closed."
+
+[[members]]
+type = "RequireOutsideRenderPass"
+name = "enter"
+doc = "Throws when the batch is closed/submitted or when a render pass is open."
+
+[[members]]
+type = "RequireUIThread"
+name = "enter"
+doc = "Asserts that the current thread is the native UI thread."
 
 [[members]]
 type = "RotateGesture"
@@ -19072,6 +19922,161 @@ name = "y"
 doc = "Vertical position in the containing coordinate system."
 
 [[members]]
+type = "SearchField"
+name = "cancelPendingDebounce"
+doc = "Cancels any scheduled debounce callback that has not fired yet."
+
+[[members]]
+type = "SearchField"
+name = "clear"
+doc = "Clears the search text, hides the clear button, cancels pending debounce work and notifies handlers if non-empty."
+
+[[members]]
+type = "SearchField"
+name = "clearButton"
+doc = "Returns the overlay clear `IButton`."
+
+[[members]]
+type = "SearchField"
+name = "debounceSeconds"
+doc = "Returns the currently configured debounce delay in seconds."
+
+[[members]]
+type = "SearchField"
+name = "deliverDebounced"
+doc = "Delivers a scheduled debounced query if `token` is still current."
+
+[[members]]
+type = "SearchField"
+name = "focus"
+doc = "Requests keyboard focus for the embedded text field."
+
+[[members]]
+type = "SearchField"
+name = "handleCommit"
+doc = "Processes an explicit Enter/Return submission, cancelling any pending debounce and notifying immediately."
+
+[[members]]
+type = "SearchField"
+name = "handleDraft"
+doc = "Processes a live text draft update, syncing clear-button visibility and scheduling debounce when configured."
+
+[[members]]
+type = "SearchField"
+name = "isClearVisible"
+doc = "Reports whether the clear button is currently visible."
+
+[[members]]
+type = "SearchField"
+name = "layout"
+doc = "Arranges the search bar's children inside a `(width, height)` box in logical points."
+
+[[members]]
+type = "SearchField"
+name = "onSearch"
+doc = "Registers a scoped handler for search changes and submissions."
+
+[[members]]
+type = "SearchField"
+name = "query"
+doc = "Returns the current search query text."
+
+[[members]]
+type = "SearchField"
+name = "removeRegistration"
+doc = "Removes a cancelled handler registration from this search field."
+
+[[members]]
+type = "SearchField"
+name = "root"
+doc = "Returns the root `IPanel` view to attach into a parent container or window."
+
+[[members]]
+type = "SearchField"
+name = "setAppearance"
+doc = "Styles the search bar's background, border, dark/light text contrast, vector icons and corner radius."
+
+[[members]]
+type = "SearchField"
+name = "setDebounceSeconds"
+doc = "Sets the debounce interval in seconds for coalescing rapid keystrokes."
+
+[[members]]
+type = "SearchField"
+name = "setFrame"
+doc = "Positions the root panel at `(x, y, width, height)` in its parent and lays out all inner controls."
+
+[[members]]
+type = "SearchField"
+name = "setQuery"
+doc = "Replaces the displayed query text and updates clear-button visibility."
+
+[[members]]
+type = "SearchField"
+name = "submit"
+doc = "Immediately submits the current query, cancelling any pending debounce timer."
+
+[[members]]
+type = "SearchField"
+name = "textField"
+doc = "Returns the underlying borderless native `ITextField`."
+
+[[members]]
+type = "SearchFieldClearAdapter"
+name = "invoke"
+doc = "Clears the search field when its clear button is activated."
+
+[[members]]
+type = "SearchFieldCommitAdapter"
+name = "textEvent"
+doc = "Forwards a committed text snapshot into `SearchField`."
+
+[[members]]
+type = "SearchFieldDebounceWork"
+name = "run"
+doc = "Delivers the debounced query if no newer edit superseded `token`."
+
+[[members]]
+type = "SearchFieldDraftAdapter"
+name = "textEvent"
+doc = "Forwards a live text draft snapshot into `SearchField`."
+
+[[members]]
+type = "SearchFieldLifecycle"
+name = "cancel"
+doc = "Cancels any pending debounce timer and releases the lifecycle reference."
+
+[[members]]
+type = "SearchFieldLifecycle"
+name = "isOpen"
+doc = "Reports whether the search field's lifecycle scope remains open."
+
+[[members]]
+type = "SearchFieldLifecycle"
+name = "pollCompletion"
+doc = "Reports whether lifecycle cancellation has completed."
+
+[[members]]
+type = "SearchFieldRegistration"
+name = "activeHandler"
+doc = "Returns the active handler while open, or null after cancellation."
+
+[[members]]
+type = "SearchFieldRegistration"
+name = "cancel"
+doc = "Unsubscribes this handler from the search field without waiting."
+
+[[members]]
+type = "SearchFieldRegistration"
+name = "isOpen"
+doc = "Reports whether this subscription is still receiving search callbacks."
+
+[[members]]
+type = "SearchFieldRegistration"
+name = "pollCompletion"
+doc = "Reports whether cancellation has completed."
+
+[[members]]
 type = "SecretStream"
 name = "advance"
 doc = "Moves a state past one message: folds the message's authenticator into the nonce and counts the message."
@@ -19862,6 +20867,126 @@ name = "waitFor"
 doc = "Waits until a socket is ready for `events` or the deadline passes."
 
 [[members]]
+type = "SplitView"
+name = "divider"
+doc = "Returns the interactive divider panel view."
+
+[[members]]
+type = "SplitView"
+name = "dividerPosition"
+doc = "Returns the divider handle's origin along the split axis in logical points."
+
+[[members]]
+type = "SplitView"
+name = "ensurePointerBound"
+doc = "Lazily binds native pointer events on the divider once attached to a window."
+
+[[members]]
+type = "SplitView"
+name = "handleDividerPointer"
+doc = "Handles divider pointer hover, drag start, live drag resize and drag end."
+
+[[members]]
+type = "SplitView"
+name = "isPrimaryCollapsed"
+doc = "Reports whether the primary pane is currently collapsed."
+
+[[members]]
+type = "SplitView"
+name = "layout"
+doc = "Arranges both panes and the divider inside a `(width, height)` box, clamping the split position to fit."
+
+[[members]]
+type = "SplitView"
+name = "onPositionChanged"
+doc = "Registers a scoped handler notified whenever the effective primary pane size changes."
+
+[[members]]
+type = "SplitView"
+name = "orientation"
+doc = "Returns this split view's layout orientation."
+
+[[members]]
+type = "SplitView"
+name = "primarySize"
+doc = "Returns the current visible primary pane extent in logical points, or 0 while collapsed."
+
+[[members]]
+type = "SplitView"
+name = "removeRegistration"
+doc = "Removes a cancelled handler registration from this split view."
+
+[[members]]
+type = "SplitView"
+name = "root"
+doc = "Returns the root container view to attach into a window or parent container."
+
+[[members]]
+type = "SplitView"
+name = "secondarySize"
+doc = "Returns the current laid-out secondary pane extent in logical points."
+
+[[members]]
+type = "SplitView"
+name = "setDividerColor"
+doc = "Sets the resting and hover/active fill colours of the resize divider handle."
+
+[[members]]
+type = "SplitView"
+name = "setFrame"
+doc = "Positions the split root at `(x, y, width, height)` inside its parent container and lays out both panes."
+
+[[members]]
+type = "SplitView"
+name = "setPrimary"
+doc = "Installs or replaces the primary pane view (left in horizontal splits, top in vertical splits)."
+
+[[members]]
+type = "SplitView"
+name = "setPrimaryCollapsed"
+doc = "Collapses or restores the primary pane while preserving its pre-collapse size."
+
+[[members]]
+type = "SplitView"
+name = "setPrimarySize"
+doc = "Sets the primary pane extent in logical points, clamped to valid pane limits."
+
+[[members]]
+type = "SplitView"
+name = "setSecondary"
+doc = "Installs or replaces the secondary pane view (right in horizontal splits, bottom in vertical splits)."
+
+[[members]]
+type = "SplitViewAttachmentAdapter"
+name = "interactionChanged"
+doc = "Attempts lazy divider pointer subscription whenever view eligibility changes."
+
+[[members]]
+type = "SplitViewDividerPointerAdapter"
+name = "pointer"
+doc = "Forwards divider pointer events to `SplitView.handleDividerPointer`."
+
+[[members]]
+type = "SplitViewRegistration"
+name = "activeHandler"
+doc = "Returns the active handler while open, or null after cancellation."
+
+[[members]]
+type = "SplitViewRegistration"
+name = "cancel"
+doc = "Unsubscribes this handler from the split view without waiting."
+
+[[members]]
+type = "SplitViewRegistration"
+name = "isOpen"
+doc = "Reports whether this subscription is still receiving split-position updates."
+
+[[members]]
+type = "SplitViewRegistration"
+name = "pollCompletion"
+doc = "Reports whether cancellation has completed."
+
+[[members]]
 type = "StagedFile"
 name = "discard"
 doc = "Removes the candidate if its name still holds the same file. Missing and already-consumed candidates succeed. A different file at that name is retained."
@@ -20160,6 +21285,41 @@ doc = "Discards the recognizer's current contacts and gesture progress."
 type = "SwipeGestureRecognizer"
 name = "touches"
 doc = "Processes the latest touch frame and reports whether the recognizer consumed it."
+
+[[members]]
+type = "SymbolRasterizer"
+name = "badge"
+doc = "Rasterizes a circular or rounded-rectangle badge with a centered vector symbol."
+
+[[members]]
+type = "SymbolRasterizer"
+name = "rasterize"
+doc = "Rasterizes one portable vector symbol onto a transparent square RGBA8 image."
+
+[[members]]
+type = "SymbolRasterizer"
+name = "rasterizeHandle"
+doc = "Rasterizes one portable vector symbol and converts it into a native image handle."
+
+[[members]]
+type = "Synchronized"
+name = "enter"
+doc = "Acquires the bound `MutexLock` before the target callable executes."
+
+[[members]]
+type = "Synchronized"
+name = "exit"
+doc = "Releases the bound `MutexLock` when the target callable exits or throws."
+
+[[members]]
+type = "SynchronizedNativeMutex"
+name = "enter"
+doc = "Locks the bound native mutex before the target callable executes."
+
+[[members]]
+type = "SynchronizedNativeMutex"
+name = "exit"
+doc = "Unlocks the bound native mutex when the target callable exits or throws."
 
 [[members]]
 type = "SystemImageDecoder"
@@ -21967,6 +23127,66 @@ name = "run"
 doc = "Runs every case in order and prints the outcome."
 
 [[members]]
+type = "TextCache"
+name = "capacity"
+doc = "Maximum number of entries this cache retains before evicting the least-recently-used entry."
+
+[[members]]
+type = "TextCache"
+name = "clear"
+doc = "Removes every cached entry while preserving cumulative hit and miss counters."
+
+[[members]]
+type = "TextCache"
+name = "get"
+doc = "Looks up or rasterizes a tinted text image, promoting hits to most-recently-used."
+
+[[members]]
+type = "TextCache"
+name = "getHandle"
+doc = "Returns a cached native `IImageHandle` for the requested text, creating it lazily on first use."
+
+[[members]]
+type = "TextCache"
+name = "hits"
+doc = "Cumulative number of cache hits across `get` and `getHandle`."
+
+[[members]]
+type = "TextCache"
+name = "length"
+doc = "Current number of cached entries."
+
+[[members]]
+type = "TextCache"
+name = "misses"
+doc = "Cumulative number of cache misses across `get` and `getHandle`."
+
+[[members]]
+type = "TextCache"
+name = "setRasterizer"
+doc = "Replaces the text rasterizer callback used on cache misses."
+
+[[members]]
+type = "TextCacheNode"
+name = "key"
+doc = "Lookup key identifying this cached text entry."
+
+[[members]]
+type = "TextCacheNode"
+name = "next"
+doc = "Next node toward the least-recently-used tail, or null at the tail."
+
+[[members]]
+type = "TextCacheNode"
+name = "prev"
+doc = "Previous node toward the most-recently-used head, or null at the head."
+
+[[members]]
+type = "TextCacheNode"
+name = "value"
+doc = "Cached raster and optional native image handle."
+
+[[members]]
 type = "TextControlEvent"
 name = "cancelReason"
 doc = "Reason an interaction was cancelled, when present."
@@ -22437,6 +23657,96 @@ name = "text"
 doc = "The original text of an unrecognized line."
 
 [[members]]
+type = "UI"
+name = "button"
+doc = "Creates a push button displaying `title` and invoking `onClick` on activation."
+
+[[members]]
+type = "UI"
+name = "column"
+doc = "Creates a vertical stack layout with optional children, spacing and uniform padding."
+
+[[members]]
+type = "UI"
+name = "forEach"
+doc = "Renders a keyed reactive list of string items, recycling retained child views across updates."
+
+[[members]]
+type = "UI"
+name = "imageView"
+doc = "Creates an image view from static or reactive pixels or an `IImageHandle`."
+
+[[members]]
+type = "UI"
+name = "label"
+doc = "Creates a label driven by a reactive `IStringProvider` lambda or static `text`."
+
+[[members]]
+type = "UI"
+name = "mount"
+doc = "Mounts a declarative window once onto native controls without entering `GUI.run()`."
+
+[[members]]
+type = "UI"
+name = "panel"
+doc = "Creates a styled panel container with optional child, background fill, corner radius and padding."
+
+[[members]]
+type = "UI"
+name = "progress"
+doc = "Creates an indeterminate progress indicator with optional reactive running predicate."
+
+[[members]]
+type = "UI"
+name = "row"
+doc = "Creates a horizontal stack layout with optional children, spacing and uniform padding."
+
+[[members]]
+type = "UI"
+name = "run"
+doc = "Initializes `GUI`, mounts `spec` once, shows the window, runs the native event loop and cleans up on exit."
+
+[[members]]
+type = "UI"
+name = "scrollView"
+doc = "Creates a scrollable viewport wrapping an optional content node."
+
+[[members]]
+type = "UI"
+name = "select"
+doc = "Creates a native option selector with optional two-way `StateCell<int>` selection binding."
+
+[[members]]
+type = "UI"
+name = "slider"
+doc = "Creates a numeric slider over `[min, max]` with optional two-way `StateCell<double>` binding."
+
+[[members]]
+type = "UI"
+name = "spacer"
+doc = "Creates an empty layout spacer of logical dimensions `(width, height)`."
+
+[[members]]
+type = "UI"
+name = "text"
+doc = "Creates a label displaying static string `value`."
+
+[[members]]
+type = "UI"
+name = "textField"
+doc = "Creates an editable text field with optional two-way `StateCell<string>` binding."
+
+[[members]]
+type = "UI"
+name = "when"
+doc = "Conditionally displays `node` by toggling `IView.setVisible` in O(1) without rebuilding controls."
+
+[[members]]
+type = "UI"
+name = "window"
+doc = "Creates a declarative window specification with title and logical content dimensions."
+
+[[members]]
 type = "UIBuildContext"
 name = "addIdentity"
 doc = "Registers an element ID and detects duplicate identities in a frame."
@@ -22517,6 +23827,131 @@ name = "typography"
 doc = "Text measurement and rasterization settings used by the layout."
 
 [[members]]
+type = "UIButton"
+name = "accessibilityLabel"
+doc = "Sets accessibility label text."
+
+[[members]]
+type = "UIButton"
+name = "background"
+doc = "Wraps the button in a rounded background panel."
+
+[[members]]
+type = "UIButton"
+name = "bordered"
+doc = "Controls whether the button renders a native border."
+
+[[members]]
+type = "UIButton"
+name = "buttonRole"
+doc = "Configured semantic button role."
+
+[[members]]
+type = "UIButton"
+name = "buttonTitle"
+doc = "Configured static button title."
+
+[[members]]
+type = "UIButton"
+name = "destructive"
+doc = "Styles the button with destructive semantic prominence."
+
+[[members]]
+type = "UIButton"
+name = "disabled"
+doc = "Sets static disabled state."
+
+[[members]]
+type = "UIButton"
+name = "enabled"
+doc = "Binds reactive enabled state evaluated inside `ReactiveScope`."
+
+[[members]]
+type = "UIButton"
+name = "font"
+doc = "Sets the button font size in points."
+
+[[members]]
+type = "UIButton"
+name = "hidden"
+doc = "Sets static hidden state."
+
+[[members]]
+type = "UIButton"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIButton"
+name = "mount"
+doc = "Mounts one native `IButton` and connects its scoped action callback."
+
+[[members]]
+type = "UIButton"
+name = "pad"
+doc = "Adds uniform logical padding around the button."
+
+[[members]]
+type = "UIButton"
+name = "primary"
+doc = "Styles the button with primary semantic prominence."
+
+[[members]]
+type = "UIButton"
+name = "role"
+doc = "Sets an explicit semantic button role."
+
+[[members]]
+type = "UIButton"
+name = "size"
+doc = "Sets an explicit logical size."
+
+[[members]]
+type = "UIButton"
+name = "subtle"
+doc = "Styles the button with subtle semantic prominence."
+
+[[members]]
+type = "UIButton"
+name = "symbol"
+doc = "Sets a portable system symbol name on the button."
+
+[[members]]
+type = "UIButton"
+name = "titleFn"
+doc = "Sets a reactive title provider updated in O(1)."
+
+[[members]]
+type = "UIButton"
+name = "toolTip"
+doc = "Sets hover tooltip text."
+
+[[members]]
+type = "UIButton"
+name = "visible"
+doc = "Binds reactive visibility evaluated inside `ReactiveScope`."
+
+[[members]]
+type = "UIButtonActionAdapter"
+name = "invoke"
+doc = "Forwards button activation on the UI thread."
+
+[[members]]
+type = "UIButtonTitleEffect"
+name = "dispose"
+doc = "Disables future updates and releases native references."
+
+[[members]]
+type = "UIButtonTitleEffect"
+name = "evaluateInitial"
+doc = "Evaluates the initial title and registers reactive dependencies."
+
+[[members]]
+type = "UIButtonTitleEffect"
+name = "onStateChanged"
+doc = "Re-evaluates the provider and patches `IButton.setTitle` in O(1)."
+
+[[members]]
 type = "UIColor"
 name = "alpha"
 doc = "Opacity channel of the color."
@@ -22585,6 +24020,41 @@ doc = "\"#RRGGBB\" or \"#RRGGBBAA\"; any other text is not a colour."
 type = "UIColor"
 name = "withAlpha"
 doc = "Returns a color with the same RGB components and the supplied alpha."
+
+[[members]]
+type = "UIControlEnabledEffect"
+name = "applyInitial"
+doc = "Evaluates and applies initial enabled state while tracking reactive dependencies."
+
+[[members]]
+type = "UIControlEnabledEffect"
+name = "dispose"
+doc = "Disables future updates and releases native references."
+
+[[members]]
+type = "UIControlEnabledEffect"
+name = "forButton"
+doc = "Creates a reactive enabled binding for a native button."
+
+[[members]]
+type = "UIControlEnabledEffect"
+name = "forSelect"
+doc = "Creates a reactive enabled binding for a native selection control."
+
+[[members]]
+type = "UIControlEnabledEffect"
+name = "forSlider"
+doc = "Creates a reactive enabled binding for a native slider."
+
+[[members]]
+type = "UIControlEnabledEffect"
+name = "forTextField"
+doc = "Creates a reactive enabled binding for a native text field."
+
+[[members]]
+type = "UIControlEnabledEffect"
+name = "onStateChanged"
+doc = "Re-evaluates enabled state and patches the bound native control in O(1)."
 
 [[members]]
 type = "UIElement"
@@ -22997,6 +24467,56 @@ name = "frame"
 doc = "Canvas frame associated with the events."
 
 [[members]]
+type = "UIForEach"
+name = "gap"
+doc = "Sets logical spacing between rendered items."
+
+[[members]]
+type = "UIForEach"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIForEach"
+name = "mount"
+doc = "Mounts the host stack once and binds keyed reactive reconciliation."
+
+[[members]]
+type = "UIForEachReconciler"
+name = "dispose"
+doc = "Unsubscribes from `itemsCell` and disposes every mounted child slot."
+
+[[members]]
+type = "UIForEachReconciler"
+name = "mountInitial"
+doc = "Mounts the initial list of items into the host stack."
+
+[[members]]
+type = "UIForEachReconciler"
+name = "onStateChanged"
+doc = "Reconciles changes in `itemsCell`, recycling matching keys in place and mounting only new items."
+
+[[members]]
+type = "UIForEachSlot"
+name = "context"
+doc = "Scoped binding lifetime torn down when this item is removed."
+
+[[members]]
+type = "UIForEachSlot"
+name = "key"
+doc = "String key identifying this mounted item across updates."
+
+[[members]]
+type = "UIForEachSlot"
+name = "placed"
+doc = "Transient placement flag used during keyed reconciliation."
+
+[[members]]
+type = "UIForEachSlot"
+name = "view"
+doc = "Native root view mounted for this item."
+
+[[members]]
 type = "UIFrame"
 name = "adjustableBox"
 doc = "Finds the range control under the point, or null when none is present."
@@ -23112,6 +24632,56 @@ name = "virtualGrids"
 doc = "Visible data intervals for virtual grids in the frame."
 
 [[members]]
+type = "UIGestureDriver"
+name = "click"
+doc = "Dispatches a primary click (press + release) at `(x, y)` to `handler`."
+
+[[members]]
+type = "UIGestureDriver"
+name = "doubleTap"
+doc = "Dispatches a full double-tap sequence (click 1 followed by click 2) at `(x, y)`."
+
+[[members]]
+type = "UIGestureDriver"
+name = "drag"
+doc = "Dispatches a smooth press-drag-release gesture from `(startX, startY)` to `(endX, endY)`."
+
+[[members]]
+type = "UIGestureDriver"
+name = "magnify"
+doc = "Dispatches a smooth pinch/magnification gesture (`BEGAN` -> `CHANGED`... -> `ENDED`) anchored at `(anchorX, anchorY)`."
+
+[[members]]
+type = "UIGestureDriver"
+name = "pointerBurst"
+doc = "Returns the underlying deterministic `UIPointerBurst` generator."
+
+[[members]]
+type = "UIGestureDriver"
+name = "pressEscape"
+doc = "Dispatches an Escape key press-and-release sequence to `handler`."
+
+[[members]]
+type = "UIGestureDriver"
+name = "pressKey"
+doc = "Dispatches a key press followed by a key release to `handler`."
+
+[[members]]
+type = "UIGestureDriver"
+name = "resizeWindow"
+doc = "Resizes `window` to `(width, height)` and returns the wall-clock duration in milliseconds."
+
+[[members]]
+type = "UIGestureDriver"
+name = "scroll"
+doc = "Dispatches a smooth high-resolution scroll burst (`BEGAN` -> `CHANGED`... -> `ENDED`) to `handler`."
+
+[[members]]
+type = "UIGestureDriver"
+name = "setViewport"
+doc = "Updates the viewport dimensions used for default anchor coordinates and random bursts."
+
+[[members]]
 type = "UIImageRegion"
 name = "height"
 doc = "Height as a fraction of the source image height."
@@ -23130,6 +24700,171 @@ doc = "Vertical offset as a fraction of the source image height."
 type = "UIImageRegion"
 name = "width"
 doc = "Width as a fraction of the source image width."
+
+[[members]]
+type = "UIImageView"
+name = "accessibilityLabel"
+doc = "Sets accessibility label text."
+
+[[members]]
+type = "UIImageView"
+name = "background"
+doc = "Wraps the image view in a rounded background panel."
+
+[[members]]
+type = "UIImageView"
+name = "hidden"
+doc = "Sets static hidden state."
+
+[[members]]
+type = "UIImageView"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIImageView"
+name = "mount"
+doc = "Mounts one native `IImageView` and attaches optional reactive image updates."
+
+[[members]]
+type = "UIImageView"
+name = "pad"
+doc = "Adds uniform logical padding around the image view."
+
+[[members]]
+type = "UIImageView"
+name = "size"
+doc = "Sets an explicit logical size."
+
+[[members]]
+type = "UIImageView"
+name = "toolTip"
+doc = "Sets hover tooltip text."
+
+[[members]]
+type = "UIImageView"
+name = "visible"
+doc = "Binds reactive visibility evaluated inside `ReactiveScope`."
+
+[[members]]
+type = "UIImageViewEffect"
+name = "applyInitial"
+doc = "Evaluates and publishes the initial image while tracking reactive dependencies."
+
+[[members]]
+type = "UIImageViewEffect"
+name = "dispose"
+doc = "Disables future updates and releases native references."
+
+[[members]]
+type = "UIImageViewEffect"
+name = "forHandle"
+doc = "Creates a reactive image-handle binding for `imageView`."
+
+[[members]]
+type = "UIImageViewEffect"
+name = "forImage"
+doc = "Creates a reactive pixel-image binding for `imageView`."
+
+[[members]]
+type = "UIImageViewEffect"
+name = "onStateChanged"
+doc = "Re-evaluates the image source and patches `IImageView` in O(1)."
+
+[[members]]
+type = "UILabel"
+name = "accessibilityLabel"
+doc = "Sets accessibility label text."
+
+[[members]]
+type = "UILabel"
+name = "align"
+doc = "Sets horizontal text alignment."
+
+[[members]]
+type = "UILabel"
+name = "background"
+doc = "Wraps the label in a rounded background panel."
+
+[[members]]
+type = "UILabel"
+name = "color"
+doc = "Sets an explicit RGBA text color."
+
+[[members]]
+type = "UILabel"
+name = "font"
+doc = "Configures font size in points, bold weight and optional monospaced digits."
+
+[[members]]
+type = "UILabel"
+name = "fontSize"
+doc = "Configured font size in points."
+
+[[members]]
+type = "UILabel"
+name = "hidden"
+doc = "Sets static hidden state."
+
+[[members]]
+type = "UILabel"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UILabel"
+name = "isBold"
+doc = "Reports whether bold weight is requested."
+
+[[members]]
+type = "UILabel"
+name = "mount"
+doc = "Mounts one native `ILabel` and subscribes an O(1) reactive text observer when dynamic."
+
+[[members]]
+type = "UILabel"
+name = "pad"
+doc = "Adds uniform logical padding around the label."
+
+[[members]]
+type = "UILabel"
+name = "secondary"
+doc = "Selects secondary label styling."
+
+[[members]]
+type = "UILabel"
+name = "size"
+doc = "Sets an explicit logical size."
+
+[[members]]
+type = "UILabel"
+name = "toolTip"
+doc = "Sets hover tooltip text."
+
+[[members]]
+type = "UILabel"
+name = "visible"
+doc = "Binds reactive visibility evaluated inside `ReactiveScope`."
+
+[[members]]
+type = "UILabel"
+name = "wrap"
+doc = "Enables or disables multiline wrapping."
+
+[[members]]
+type = "UILabelTextEffect"
+name = "dispose"
+doc = "Disables future updates and releases native references."
+
+[[members]]
+type = "UILabelTextEffect"
+name = "evaluateInitial"
+doc = "Evaluates the provider once inside `ReactiveScope` to capture dependencies and return initial text."
+
+[[members]]
+type = "UILabelTextEffect"
+name = "onStateChanged"
+doc = "Re-evaluates the provider and patches `ILabel.setText` in O(1)."
 
 [[members]]
 type = "UILayout"
@@ -23372,6 +25107,711 @@ name = "width"
 doc = "Horizontal extent in the object's coordinate system."
 
 [[members]]
+type = "UIMonkeyBudget"
+name = "maxActionStallMs"
+doc = "Maximum allowed wall-clock duration for any single UI interaction, in milliseconds."
+
+[[members]]
+type = "UIMonkeyBudget"
+name = "maxAllowedExceptions"
+doc = "Maximum allowed caught exceptions across the run (default 0)."
+
+[[members]]
+type = "UIMonkeyBudget"
+name = "maxAllowedWatchdogTrips"
+doc = "Maximum allowed `UIWatchdog` stall or blocking trips across the run (default 0)."
+
+[[members]]
+type = "UIMonkeyBudget"
+name = "maxP95Ms"
+doc = "Maximum allowed 95th-percentile interaction duration, in milliseconds."
+
+[[members]]
+type = "UIMonkeyBudget"
+name = "maxPlaybackFrameP95Ms"
+doc = "Maximum allowed 95th-percentile frame duration during `benchmarkPlayback`, in milliseconds."
+
+[[members]]
+type = "UIMonkeyBudget"
+name = "maxViewSwitchMs"
+doc = "Maximum allowed wall-clock duration for any `MONKEY_ACTION_VIEW_SWITCH` step, in milliseconds."
+
+[[members]]
+type = "UIMonkeyBudget"
+name = "minSustainedFps"
+doc = "Minimum achievable sustained frames per second required by `benchmarkPlayback`."
+
+[[members]]
+type = "UIMonkeyContext"
+name = "actionName"
+doc = "Registered name of the action being executed."
+
+[[members]]
+type = "UIMonkeyContext"
+name = "kind"
+doc = "Category of the action being executed."
+
+[[members]]
+type = "UIMonkeyContext"
+name = "nextBits"
+doc = "Advances the step-local xorshift64* stream and returns 64 deterministic pseudo-random bits."
+
+[[members]]
+type = "UIMonkeyContext"
+name = "nextBool"
+doc = "Returns a deterministic boolean coin flip for this step."
+
+[[members]]
+type = "UIMonkeyContext"
+name = "nextDouble"
+doc = "Returns a deterministic double in `[0.0, 1.0)`."
+
+[[members]]
+type = "UIMonkeyContext"
+name = "nextInt"
+doc = "Returns a deterministic integer in the inclusive range `[minInclusive, maxInclusive]`."
+
+[[members]]
+type = "UIMonkeyContext"
+name = "randomBits"
+doc = "Deterministic 64-bit random value drawn for this step."
+
+[[members]]
+type = "UIMonkeyContext"
+name = "scripted"
+doc = "True while executing a deterministic scripted flow; false during randomized fuzzing."
+
+[[members]]
+type = "UIMonkeyContext"
+name = "seed"
+doc = "Top-level runner seed for reproducing the full session."
+
+[[members]]
+type = "UIMonkeyContext"
+name = "stepIndex"
+doc = "Zero-based index of the current step within its phase."
+
+[[members]]
+type = "UIMonkeyContext"
+name = "window"
+doc = "Optional native window attached to the runner, or null in headless runs."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "appendTrace"
+doc = "Appends a step record to `recentTrace`, retaining at most the last 25 entries."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "assertPassed"
+doc = "Throws a detailed diagnostic with seed, worst action, failures, and reproduction trace when `!passed`."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "exceptions"
+doc = "Total caught exceptions across all steps and benchmarks."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "failures"
+doc = "List of human-readable budget violation diagnostics."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "maxResizeStallMs"
+doc = "Longest single live window resize duration in milliseconds."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "maxStallMs"
+doc = "Longest single-step stall observed in milliseconds."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "maxViewSwitchMs"
+doc = "Longest `MONKEY_ACTION_VIEW_SWITCH` duration observed in milliseconds."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "p50Ms"
+doc = "Median (50th-percentile) action duration in milliseconds."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "p95Ms"
+doc = "95th-percentile action duration in milliseconds."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "p99Ms"
+doc = "99th-percentile action duration in milliseconds."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "passed"
+doc = "True when all executed checks stayed within the supplied `UIMonkeyBudget`."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "playbackFrameMaxMs"
+doc = "Maximum single-frame duration in milliseconds measured by `benchmarkPlayback`."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "playbackFrameP95Ms"
+doc = "95th-percentile frame duration in milliseconds measured by `benchmarkPlayback`."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "playbackFrames"
+doc = "Number of playback frames measured by `benchmarkPlayback`."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "randomSteps"
+doc = "Number of randomized steps executed."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "recentTrace"
+doc = "Sliding window of up to the last 25 executed steps for instant reproduction."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "recordFailure"
+doc = "Records a budget failure message and marks the report as failed."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "resizeSteps"
+doc = "Number of live window resize steps executed by `benchmarkResizeSweep`."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "scriptedSteps"
+doc = "Number of scripted flow steps executed."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "seed"
+doc = "Seed used for the run, allowing exact replay."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "summary"
+doc = "Formats a concise one-line pass/fail summary with seed, worst stall, and FPS."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "sustainedFps"
+doc = "Achievable sustained frames per second measured by `benchmarkPlayback`."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "toJson"
+doc = "Serializes the full report as deterministic pretty-printed JSON using `Library.Core.Data.JSON`."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "totalDurationMs"
+doc = "Total wall-clock elapsed time of `run`, in milliseconds."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "totalSteps"
+doc = "Total number of scripted and randomized steps executed by `run`."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "watchdogTrips"
+doc = "Total `UIWatchdog` stall and blocking-violation trips observed across the run."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "worstAction"
+doc = "Name of the action that produced `maxStallMs`."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "worstActionStep"
+doc = "Step index of the action that produced `maxStallMs`, or -1 when no steps ran."
+
+[[members]]
+type = "UIMonkeyReport"
+name = "worstViewSwitch"
+doc = "Name of the view-switch action that produced `maxViewSwitchMs`."
+
+[[members]]
+type = "UIMonkeyRunner"
+name = "actionCount"
+doc = "Returns the number of weighted random actions registered on this runner."
+
+[[members]]
+type = "UIMonkeyRunner"
+name = "addAction"
+doc = "Registers a weighted UI action for randomized monkey fuzzing."
+
+[[members]]
+type = "UIMonkeyRunner"
+name = "addScriptedFlow"
+doc = "Appends a deterministic must-run flow step executed in order before randomized fuzzing."
+
+[[members]]
+type = "UIMonkeyRunner"
+name = "benchmarkPlayback"
+doc = "Measures `frames` consecutive playback or animation steps and checks sustained FPS and frame p95 against `budget`."
+
+[[members]]
+type = "UIMonkeyRunner"
+name = "benchmarkResizeSweep"
+doc = "Runs a live window resize sweep across widths and heights, recording the worst resize frame stall."
+
+[[members]]
+type = "UIMonkeyRunner"
+name = "resetSeed"
+doc = "Replaces the runner seed and resets the internal xorshift64* PRNG state."
+
+[[members]]
+type = "UIMonkeyRunner"
+name = "run"
+doc = "Runs all registered scripted flows followed by `randomSteps` weighted randomized actions."
+
+[[members]]
+type = "UIMonkeyRunner"
+name = "scriptedFlowCount"
+doc = "Returns the number of scripted flow steps registered on this runner."
+
+[[members]]
+type = "UIMonkeyRunner"
+name = "seed"
+doc = "Returns the configured 64-bit seed."
+
+[[members]]
+type = "UIMonkeyRunner"
+name = "setWindow"
+doc = "Attaches or clears the native window exposed through `UIMonkeyContext.window`."
+
+[[members]]
+type = "UIMonkeyRunner"
+name = "window"
+doc = "Returns the native window currently attached to this runner, or null."
+
+[[members]]
+type = "UIMonkeyStepRecord"
+name = "actionName"
+doc = "Name of the executed target or benchmark step."
+
+[[members]]
+type = "UIMonkeyStepRecord"
+name = "durationMs"
+doc = "Measured wall-clock execution duration in milliseconds."
+
+[[members]]
+type = "UIMonkeyStepRecord"
+name = "errorMessage"
+doc = "Caught exception diagnostic when `threw` is true, or empty string."
+
+[[members]]
+type = "UIMonkeyStepRecord"
+name = "format"
+doc = "Formats this step as a concise single-line reproduction trace entry."
+
+[[members]]
+type = "UIMonkeyStepRecord"
+name = "kind"
+doc = "Category of the executed step."
+
+[[members]]
+type = "UIMonkeyStepRecord"
+name = "stepIndex"
+doc = "Zero-based sequential step index."
+
+[[members]]
+type = "UIMonkeyStepRecord"
+name = "threw"
+doc = "True when the action threw an exception or triggered a throwing watchdog check."
+
+[[members]]
+type = "UIMonkeyStepRecord"
+name = "toJsonValue"
+doc = "Serializes this step record into a `JSONValue` object."
+
+[[members]]
+type = "UIMonkeyTarget"
+name = "action"
+doc = "Callback invoked on the UI thread when this target is selected."
+
+[[members]]
+type = "UIMonkeyTarget"
+name = "kind"
+doc = "Interaction category used for specialized latency budgets (such as view switches)."
+
+[[members]]
+type = "UIMonkeyTarget"
+name = "kindName"
+doc = "Returns the canonical lowercase string label for an action kind."
+
+[[members]]
+type = "UIMonkeyTarget"
+name = "name"
+doc = "Unique descriptive name shown in reports, JSON telemetry, and failure traces."
+
+[[members]]
+type = "UIMonkeyTarget"
+name = "weight"
+doc = "Relative selection weight for randomized monkey runs; must be positive."
+
+[[members]]
+type = "UIMountContext"
+name = "childContext"
+doc = "Creates a disposable child context for keyed dynamic items such as `UI.forEach`."
+
+[[members]]
+type = "UIMountContext"
+name = "createChild"
+doc = "Creates a child mount context sharing stats and registry with an independent callback scope."
+
+[[members]]
+type = "UIMountContext"
+name = "deferArrange"
+doc = "Schedules a logical size arrangement to run once the view tree is attached to its parent."
+
+[[members]]
+type = "UIMountContext"
+name = "dispose"
+doc = "Disposes every tracked reactive binding and cancels the native callback scope."
+
+[[members]]
+type = "UIMountContext"
+name = "flushPendingArranges"
+doc = "Applies all deferred logical size arrangements and clears the queue."
+
+[[members]]
+type = "UIMountContext"
+name = "isDisposed"
+doc = "Reports whether this context has already been disposed."
+
+[[members]]
+type = "UIMountContext"
+name = "registry"
+doc = "Shared registry of mounted native controls."
+
+[[members]]
+type = "UIMountContext"
+name = "scope"
+doc = "Callback scope owning native control event registrations in this subtree."
+
+[[members]]
+type = "UIMountContext"
+name = "stats"
+doc = "Shared mount and patch instrumentation counters."
+
+[[members]]
+type = "UIMountContext"
+name = "track"
+doc = "Registers a reactive binding or sub-scope to tear down when this context disposes."
+
+[[members]]
+type = "UIMountRegistry"
+name = "buttons"
+doc = "Mounted native buttons in mount order."
+
+[[members]]
+type = "UIMountRegistry"
+name = "clear"
+doc = "Releases all retained references to mounted controls."
+
+[[members]]
+type = "UIMountRegistry"
+name = "imageViews"
+doc = "Mounted native image views in mount order."
+
+[[members]]
+type = "UIMountRegistry"
+name = "labels"
+doc = "Mounted native labels in mount order."
+
+[[members]]
+type = "UIMountRegistry"
+name = "progressIndicators"
+doc = "Mounted native progress indicators in mount order."
+
+[[members]]
+type = "UIMountRegistry"
+name = "registerButton"
+doc = "Records a mounted native button."
+
+[[members]]
+type = "UIMountRegistry"
+name = "registerImageView"
+doc = "Records a mounted native image view."
+
+[[members]]
+type = "UIMountRegistry"
+name = "registerLabel"
+doc = "Records a mounted native label."
+
+[[members]]
+type = "UIMountRegistry"
+name = "registerProgressIndicator"
+doc = "Records a mounted native progress indicator."
+
+[[members]]
+type = "UIMountRegistry"
+name = "registerSelect"
+doc = "Records a mounted native selection control."
+
+[[members]]
+type = "UIMountRegistry"
+name = "registerSlider"
+doc = "Records a mounted native slider."
+
+[[members]]
+type = "UIMountRegistry"
+name = "registerTextField"
+doc = "Records a mounted native text field."
+
+[[members]]
+type = "UIMountRegistry"
+name = "registerViewId"
+doc = "Registers a mounted view under an explicit string identifier."
+
+[[members]]
+type = "UIMountRegistry"
+name = "selects"
+doc = "Mounted native selection controls in mount order."
+
+[[members]]
+type = "UIMountRegistry"
+name = "sliders"
+doc = "Mounted native sliders in mount order."
+
+[[members]]
+type = "UIMountRegistry"
+name = "textFields"
+doc = "Mounted native text fields in mount order."
+
+[[members]]
+type = "UIMountRegistry"
+name = "viewById"
+doc = "Looks up a mounted native view by its `.id(...)` name, or null when absent."
+
+[[members]]
+type = "UIMountStats"
+name = "forEachCreatedCount"
+doc = "Number of `UI.forEach` item subtrees newly mounted."
+
+[[members]]
+type = "UIMountStats"
+name = "forEachRecycledCount"
+doc = "Number of `UI.forEach` item subtrees reused across list updates."
+
+[[members]]
+type = "UIMountStats"
+name = "mountCount"
+doc = "Number of times the declarative window tree has been mounted."
+
+[[members]]
+type = "UIMountStats"
+name = "nativeControlCount"
+doc = "Total native views allocated during mount and dynamic list inserts."
+
+[[members]]
+type = "UIMountStats"
+name = "patchCount"
+doc = "Number of O(1) reactive native setter updates applied since mount."
+
+[[members]]
+type = "UIMountStats"
+name = "recordForEachCreated"
+doc = "Records creation of a keyed `UI.forEach` item view."
+
+[[members]]
+type = "UIMountStats"
+name = "recordForEachRecycled"
+doc = "Records reuse of an existing keyed `UI.forEach` item view without rebuilding."
+
+[[members]]
+type = "UIMountStats"
+name = "recordMount"
+doc = "Records one full window tree mount."
+
+[[members]]
+type = "UIMountStats"
+name = "recordNativeControl"
+doc = "Records creation of one native `Library.UI.Native` view."
+
+[[members]]
+type = "UIMountStats"
+name = "recordPatch"
+doc = "Records one O(1) reactive control patch."
+
+[[members]]
+type = "UINodeStyle"
+name = "apply"
+doc = "Applies all configured modifiers, optional padding/background wrappers and reactive visibility."
+
+[[members]]
+type = "UINodeStyle"
+name = "setAccessibilityLabel"
+doc = "Sets the screen-reader accessibility label on the mounted native view."
+
+[[members]]
+type = "UINodeStyle"
+name = "setBackground"
+doc = "Sets a panel background fill and corner radius around the mounted view."
+
+[[members]]
+type = "UINodeStyle"
+name = "setHidden"
+doc = "Sets static initial hidden state."
+
+[[members]]
+type = "UINodeStyle"
+name = "setId"
+doc = "Sets a lookup identifier retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UINodeStyle"
+name = "setPad"
+doc = "Sets uniform logical padding around the mounted view."
+
+[[members]]
+type = "UINodeStyle"
+name = "setSize"
+doc = "Sets an explicit logical width and height applied at mount time."
+
+[[members]]
+type = "UINodeStyle"
+name = "setToolTip"
+doc = "Sets hover tooltip text on the mounted native view."
+
+[[members]]
+type = "UINodeStyle"
+name = "setVisibleFn"
+doc = "Sets a reactive visibility predicate evaluated inside `ReactiveScope`."
+
+[[members]]
+type = "UIPanel"
+name = "accessibilityLabel"
+doc = "Sets accessibility label text."
+
+[[members]]
+type = "UIPanel"
+name = "border"
+doc = "Sets the panel border color and stroke width."
+
+[[members]]
+type = "UIPanel"
+name = "child"
+doc = "Appends a child node inside the panel."
+
+[[members]]
+type = "UIPanel"
+name = "children"
+doc = "Replaces the panel's child nodes."
+
+[[members]]
+type = "UIPanel"
+name = "cornerRadius"
+doc = "Sets the panel corner radius in logical points."
+
+[[members]]
+type = "UIPanel"
+name = "dark"
+doc = "Forces dark appearance on this panel."
+
+[[members]]
+type = "UIPanel"
+name = "fill"
+doc = "Sets the panel background fill color."
+
+[[members]]
+type = "UIPanel"
+name = "hidden"
+doc = "Sets static hidden state."
+
+[[members]]
+type = "UIPanel"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIPanel"
+name = "light"
+doc = "Forces light appearance on this panel."
+
+[[members]]
+type = "UIPanel"
+name = "mount"
+doc = "Mounts one native `IPanel` and attaches its content subtree."
+
+[[members]]
+type = "UIPanel"
+name = "pad"
+doc = "Sets inner uniform padding around the panel's contents."
+
+[[members]]
+type = "UIPanel"
+name = "size"
+doc = "Sets an explicit logical size."
+
+[[members]]
+type = "UIPanel"
+name = "toolTip"
+doc = "Sets hover tooltip text."
+
+[[members]]
+type = "UIPanel"
+name = "visible"
+doc = "Binds reactive visibility evaluated inside `ReactiveScope`."
+
+[[members]]
+type = "UIPendingArrange"
+name = "height"
+doc = "Requested logical height."
+
+[[members]]
+type = "UIPendingArrange"
+name = "view"
+doc = "Mounted native view awaiting attachment before `arrange`."
+
+[[members]]
+type = "UIPendingArrange"
+name = "width"
+doc = "Requested logical width."
+
+[[members]]
+type = "UIPointerBurst"
+name = "clickAt"
+doc = "Builds a primary button press-and-release pair at `(x, y)` with `clickCount`."
+
+[[members]]
+type = "UIPointerBurst"
+name = "dispatchTo"
+doc = "Dispatches every pointer event in `events` synchronously to `handler` and counts consumed events."
+
+[[members]]
+type = "UIPointerBurst"
+name = "drag"
+doc = "Builds a smooth press, interpolated drag steps, and release sequence between two points."
+
+[[members]]
+type = "UIPointerBurst"
+name = "randomClick"
+doc = "Builds a deterministic primary click burst at a pseudo-random point inside the viewport bounds."
+
+[[members]]
+type = "UIPointerBurst"
+name = "randomDrag"
+doc = "Builds a deterministic drag burst between two pseudo-random points inside the viewport."
+
+[[members]]
+type = "UIPointerBurst"
+name = "setBounds"
+doc = "Updates the viewport logical bounds used by randomized burst generators."
+
+[[members]]
 type = "UIPointerSample"
 name = "coordinate"
 doc = "Pointer position along the control's adjustment axis."
@@ -23380,6 +25820,71 @@ doc = "Pointer position along the control's adjustment axis."
 type = "UIPointerSample"
 name = "extent"
 doc = "Extent of the control along the adjustment axis."
+
+[[members]]
+type = "UIProgress"
+name = "accessibilityLabel"
+doc = "Sets accessibility label text."
+
+[[members]]
+type = "UIProgress"
+name = "background"
+doc = "Wraps the indicator in a rounded background panel."
+
+[[members]]
+type = "UIProgress"
+name = "color"
+doc = "Tints the progress indicator with a custom RGBA color."
+
+[[members]]
+type = "UIProgress"
+name = "hidden"
+doc = "Sets static hidden state."
+
+[[members]]
+type = "UIProgress"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIProgress"
+name = "mount"
+doc = "Mounts one native `IProgressIndicator` and subscribes to reactive running updates."
+
+[[members]]
+type = "UIProgress"
+name = "pad"
+doc = "Adds uniform logical padding around the indicator."
+
+[[members]]
+type = "UIProgress"
+name = "size"
+doc = "Sets an explicit logical size."
+
+[[members]]
+type = "UIProgress"
+name = "toolTip"
+doc = "Sets hover tooltip text."
+
+[[members]]
+type = "UIProgress"
+name = "visible"
+doc = "Binds reactive visibility evaluated inside `ReactiveScope`."
+
+[[members]]
+type = "UIProgressRunningEffect"
+name = "applyInitial"
+doc = "Evaluates and applies initial running state while tracking reactive dependencies."
+
+[[members]]
+type = "UIProgressRunningEffect"
+name = "dispose"
+doc = "Disables future updates and releases native references."
+
+[[members]]
+type = "UIProgressRunningEffect"
+name = "onStateChanged"
+doc = "Re-evaluates running state and patches `IProgressIndicator.setRunning` in O(1)."
 
 [[members]]
 type = "UIRaster"
@@ -23972,6 +26477,56 @@ name = "y"
 doc = "Vertical component of the relative scroll movement."
 
 [[members]]
+type = "UIScrollView"
+name = "autoHideScrollBars"
+doc = "Controls whether overlay scrollbars auto-hide when idle."
+
+[[members]]
+type = "UIScrollView"
+name = "child"
+doc = "Sets the scrollable document content node."
+
+[[members]]
+type = "UIScrollView"
+name = "contentSize"
+doc = "Sets the logical scrollable content dimensions."
+
+[[members]]
+type = "UIScrollView"
+name = "hidden"
+doc = "Sets static hidden state."
+
+[[members]]
+type = "UIScrollView"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIScrollView"
+name = "mount"
+doc = "Mounts one native `IScrollView` and attaches its content subtree."
+
+[[members]]
+type = "UIScrollView"
+name = "pad"
+doc = "Adds uniform logical padding around the scroll view."
+
+[[members]]
+type = "UIScrollView"
+name = "scrollBars"
+doc = "Configures horizontal and vertical scrollbar visibility."
+
+[[members]]
+type = "UIScrollView"
+name = "size"
+doc = "Sets an explicit logical viewport size."
+
+[[members]]
+type = "UIScrollView"
+name = "visible"
+doc = "Binds reactive visibility evaluated inside `ReactiveScope`."
+
+[[members]]
 type = "UIScrollbar"
 name = "color"
 doc = "Chooses the scrollbar color at the current visibility."
@@ -24037,6 +26592,21 @@ name = "valid"
 doc = "Checks option validity, unique values and consistency of the selected value."
 
 [[members]]
+type = "UISelectBinding"
+name = "dispose"
+doc = "Unsubscribes from the bound `StateCell<int>` and releases references."
+
+[[members]]
+type = "UISelectBinding"
+name = "onStateChanged"
+doc = "Propagates programmatic `@state` index updates into `ISelect.setSelectedIndex` in O(1)."
+
+[[members]]
+type = "UISelectBinding"
+name = "selectionEvent"
+doc = "Propagates user option choices into the bound `StateCell<int>`."
+
+[[members]]
 type = "UISelectIndicator"
 name = "bounds"
 doc = "Computes the select chevron's drawing bounds."
@@ -24050,6 +26620,71 @@ doc = "Chooses the chevron color for the current state."
 type = "UISelectIndicator"
 name = "covers"
 doc = "A 1.5px round-capped stroke."
+
+[[members]]
+type = "UISelectNode"
+name = "accessibilityLabel"
+doc = "Sets accessibility label text."
+
+[[members]]
+type = "UISelectNode"
+name = "background"
+doc = "Wraps the selector in a rounded background panel."
+
+[[members]]
+type = "UISelectNode"
+name = "disabled"
+doc = "Sets static disabled state."
+
+[[members]]
+type = "UISelectNode"
+name = "enabled"
+doc = "Binds reactive enabled state evaluated inside `ReactiveScope`."
+
+[[members]]
+type = "UISelectNode"
+name = "font"
+doc = "Sets the selector font size in points."
+
+[[members]]
+type = "UISelectNode"
+name = "hidden"
+doc = "Sets static hidden state."
+
+[[members]]
+type = "UISelectNode"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UISelectNode"
+name = "mount"
+doc = "Mounts one native `ISelect` and connects two-way selection synchronization."
+
+[[members]]
+type = "UISelectNode"
+name = "onChange"
+doc = "Registers a callback invoked when the user changes selection."
+
+[[members]]
+type = "UISelectNode"
+name = "pad"
+doc = "Adds uniform logical padding around the selector."
+
+[[members]]
+type = "UISelectNode"
+name = "size"
+doc = "Sets an explicit logical size."
+
+[[members]]
+type = "UISelectNode"
+name = "toolTip"
+doc = "Sets hover tooltip text."
+
+[[members]]
+type = "UISelectNode"
+name = "visible"
+doc = "Binds reactive visibility evaluated inside `ReactiveScope`."
 
 [[members]]
 type = "UISelectOption"
@@ -24277,6 +26912,196 @@ name = "value"
 doc = "Accessible text describing the element's value."
 
 [[members]]
+type = "UISlider"
+name = "accent"
+doc = "Sets the active fill accent color."
+
+[[members]]
+type = "UISlider"
+name = "accessibilityLabel"
+doc = "Sets accessibility label text."
+
+[[members]]
+type = "UISlider"
+name = "background"
+doc = "Wraps the slider in a rounded background panel."
+
+[[members]]
+type = "UISlider"
+name = "defaultValue"
+doc = "Sets the default reset value restored by double-click or Option-click."
+
+[[members]]
+type = "UISlider"
+name = "disabled"
+doc = "Sets static disabled state."
+
+[[members]]
+type = "UISlider"
+name = "enabled"
+doc = "Binds reactive enabled state evaluated inside `ReactiveScope`."
+
+[[members]]
+type = "UISlider"
+name = "hidden"
+doc = "Sets static hidden state."
+
+[[members]]
+type = "UISlider"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UISlider"
+name = "maximum"
+doc = "Upper bound of the slider range."
+
+[[members]]
+type = "UISlider"
+name = "minimum"
+doc = "Lower bound of the slider range."
+
+[[members]]
+type = "UISlider"
+name = "mount"
+doc = "Mounts one native `ISlider` and connects two-way reactive synchronization."
+
+[[members]]
+type = "UISlider"
+name = "onChange"
+doc = "Attaches an additional callback notified when user interaction changes the slider."
+
+[[members]]
+type = "UISlider"
+name = "pad"
+doc = "Adds uniform logical padding around the slider."
+
+[[members]]
+type = "UISlider"
+name = "size"
+doc = "Sets an explicit logical size."
+
+[[members]]
+type = "UISlider"
+name = "toolTip"
+doc = "Sets hover tooltip text."
+
+[[members]]
+type = "UISlider"
+name = "track"
+doc = "Sets the inactive track color."
+
+[[members]]
+type = "UISlider"
+name = "visible"
+doc = "Binds reactive visibility evaluated inside `ReactiveScope`."
+
+[[members]]
+type = "UISliderBinding"
+name = "dispose"
+doc = "Unsubscribes from the bound `StateCell<double>` and releases references."
+
+[[members]]
+type = "UISliderBinding"
+name = "onStateChanged"
+doc = "Propagates programmatic `@state` updates into `ISlider.setValue` in O(1)."
+
+[[members]]
+type = "UISliderBinding"
+name = "sliderEvent"
+doc = "Propagates user slider drags and commits into the bound `StateCell<double>`."
+
+[[members]]
+type = "UISpacer"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UISpacer"
+name = "mount"
+doc = "Mounts an empty container arranged to the spacer dimensions after attachment."
+
+[[members]]
+type = "UIStack"
+name = "accessibilityLabel"
+doc = "Sets accessibility label text."
+
+[[members]]
+type = "UIStack"
+name = "align"
+doc = "Sets cross-axis alignment for the stack's children."
+
+[[members]]
+type = "UIStack"
+name = "background"
+doc = "Wraps the stack in a rounded background panel."
+
+[[members]]
+type = "UIStack"
+name = "child"
+doc = "Appends one child node to the stack."
+
+[[members]]
+type = "UIStack"
+name = "childCount"
+doc = "Number of child nodes currently configured in this stack."
+
+[[members]]
+type = "UIStack"
+name = "children"
+doc = "Replaces the stack's declarative child list."
+
+[[members]]
+type = "UIStack"
+name = "gap"
+doc = "Sets logical spacing between adjacent children."
+
+[[members]]
+type = "UIStack"
+name = "hidden"
+doc = "Sets static hidden state."
+
+[[members]]
+type = "UIStack"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UIStack"
+name = "mount"
+doc = "Mounts one native `IStack` and mounts each child once into it."
+
+[[members]]
+type = "UIStack"
+name = "pad"
+doc = "Sets uniform padding on all four edges of the stack."
+
+[[members]]
+type = "UIStack"
+name = "padding"
+doc = "Sets individual top, right, bottom and left padding edges."
+
+[[members]]
+type = "UIStack"
+name = "size"
+doc = "Sets an explicit logical size."
+
+[[members]]
+type = "UIStack"
+name = "spacing"
+doc = "Configured spacing between adjacent children."
+
+[[members]]
+type = "UIStack"
+name = "toolTip"
+doc = "Sets hover tooltip text."
+
+[[members]]
+type = "UIStack"
+name = "visible"
+doc = "Binds reactive visibility evaluated inside `ReactiveScope`."
+
+[[members]]
 type = "UIStyle"
 name = "checkValue"
 doc = "Checks one property's value against the canvas style grammar."
@@ -24447,6 +27272,436 @@ name = "ruleCount"
 doc = "Number of named class rules in the sheet."
 
 [[members]]
+type = "UITemplate"
+name = "build"
+doc = "Builds a ready-to-mount `UIWindowSpec` from this template and `bindings`."
+
+[[members]]
+type = "UITemplate"
+name = "buildNode"
+doc = "Builds a declarative `IUINode` subtree from this template and `bindings`."
+
+[[members]]
+type = "UITemplate"
+name = "buildWindow"
+doc = "Builds a `UIWindowSpec` from a `window`-rooted template."
+
+[[members]]
+type = "UITemplate"
+name = "isWindow"
+doc = "Reports whether the template root describes a top-level `window`."
+
+[[members]]
+type = "UITemplate"
+name = "parse"
+doc = "Parses a JSON declarative UI template string into a reusable `UITemplate` AST."
+
+[[members]]
+type = "UITemplate"
+name = "root"
+doc = "Root AST node of this parsed template."
+
+[[members]]
+type = "UITemplateBindings"
+name = "action"
+doc = "Looks up a registered `IUIAction`, or null when absent."
+
+[[members]]
+type = "UITemplateBindings"
+name = "bindBool"
+doc = "Registers a named `StateCell<bool>` for progress, visibility, enabled and text interpolation."
+
+[[members]]
+type = "UITemplateBindings"
+name = "bindDouble"
+doc = "Registers a named `StateCell<double>` for slider bindings and text interpolation."
+
+[[members]]
+type = "UITemplateBindings"
+name = "bindInt"
+doc = "Registers a named `StateCell<int>` for selection bindings and text interpolation."
+
+[[members]]
+type = "UITemplateBindings"
+name = "bindString"
+doc = "Registers a named `StateCell<string>` for text-field bindings and text interpolation."
+
+[[members]]
+type = "UITemplateBindings"
+name = "boolCell"
+doc = "Looks up a registered `StateCell<bool>`, or null when absent."
+
+[[members]]
+type = "UITemplateBindings"
+name = "doubleCell"
+doc = "Looks up a registered `StateCell<double>`, or null when absent."
+
+[[members]]
+type = "UITemplateBindings"
+name = "intCell"
+doc = "Looks up a registered `StateCell<int>`, or null when absent."
+
+[[members]]
+type = "UITemplateBindings"
+name = "onAction"
+doc = "Registers a named `IUIAction` callback for `onClick` and `onClose` bindings."
+
+[[members]]
+type = "UITemplateBindings"
+name = "stringCell"
+doc = "Looks up a registered `StateCell<string>`, or null when absent."
+
+[[members]]
+type = "UITemplateBoolCellProvider"
+name = "get"
+doc = "Reads the bound boolean cell and tracks it in any active `ReactiveScope`."
+
+[[members]]
+type = "UITemplateCache"
+name = "clear"
+doc = "Evicts all cached templates."
+
+[[members]]
+type = "UITemplateCache"
+name = "contains"
+doc = "Reports whether `path` is currently cached."
+
+[[members]]
+type = "UITemplateCache"
+name = "hitCount"
+doc = "Number of `load` calls satisfied directly from cache without reparsing."
+
+[[members]]
+type = "UITemplateCache"
+name = "invalidate"
+doc = "Removes a single cached path so the next `load` re-reads and re-parses from disk."
+
+[[members]]
+type = "UITemplateCache"
+name = "load"
+doc = "Loads and parses `path`, returning the cached AST when the file snapshot is unchanged."
+
+[[members]]
+type = "UITemplateCache"
+name = "missCount"
+doc = "Number of `load` calls that missed or invalidated stale entries."
+
+[[members]]
+type = "UITemplateCache"
+name = "parseCount"
+doc = "Total number of JSON template parses executed by this cache."
+
+[[members]]
+type = "UITemplateCache"
+name = "size"
+doc = "Number of cached template entries currently stored."
+
+[[members]]
+type = "UITemplateCacheEntry"
+name = "snapshot"
+doc = "File metadata snapshot (size, device, inode, mtime/ctime nanoseconds) used to detect changes."
+
+[[members]]
+type = "UITemplateCacheEntry"
+name = "template"
+doc = "Parsed template AST."
+
+[[members]]
+type = "UITemplateNode"
+name = "accentColor"
+doc = "Slider accent RGBA color."
+
+[[members]]
+type = "UITemplateNode"
+name = "accessibilityLabel"
+doc = "Accessibility label text."
+
+[[members]]
+type = "UITemplateNode"
+name = "actionName"
+doc = "Action callback name for `button` (`onClick`) or `window` (`onClose`)."
+
+[[members]]
+type = "UITemplateNode"
+name = "align"
+doc = "Alignment keyword (`leading`, `center`, `trailing`, `start`, `end`)."
+
+[[members]]
+type = "UITemplateNode"
+name = "bind"
+doc = "State cell binding name for `slider`, `textField`, `progress`, `select` or `label`."
+
+[[members]]
+type = "UITemplateNode"
+name = "bold"
+doc = "Bold font flag for `label`."
+
+[[members]]
+type = "UITemplateNode"
+name = "borderColor"
+doc = "Panel border RGBA color."
+
+[[members]]
+type = "UITemplateNode"
+name = "borderWidth"
+doc = "Panel border stroke width."
+
+[[members]]
+type = "UITemplateNode"
+name = "borderless"
+doc = "Borderless flag for `textField`."
+
+[[members]]
+type = "UITemplateNode"
+name = "child"
+doc = "Optional single child node (`window.body`, `panel.child`, `scrollView.child`)."
+
+[[members]]
+type = "UITemplateNode"
+name = "children"
+doc = "Ordered child nodes (`column`, `row`, `panel`, `window`)."
+
+[[members]]
+type = "UITemplateNode"
+name = "color"
+doc = "Foreground/text/indicator RGBA color."
+
+[[members]]
+type = "UITemplateNode"
+name = "contentHeight"
+doc = "Scroll view logical content height."
+
+[[members]]
+type = "UITemplateNode"
+name = "contentWidth"
+doc = "Scroll view logical content width."
+
+[[members]]
+type = "UITemplateNode"
+name = "cornerRadius"
+doc = "Panel or background corner radius."
+
+[[members]]
+type = "UITemplateNode"
+name = "dark"
+doc = "Dark appearance flag for `window` or `panel`."
+
+[[members]]
+type = "UITemplateNode"
+name = "disabled"
+doc = "Static disabled flag when `\"enabled\": false`."
+
+[[members]]
+type = "UITemplateNode"
+name = "enabledBind"
+doc = "Optional enabled cell binding name."
+
+[[members]]
+type = "UITemplateNode"
+name = "fill"
+doc = "Background or panel fill RGBA color."
+
+[[members]]
+type = "UITemplateNode"
+name = "fontSize"
+doc = "Font size in points."
+
+[[members]]
+type = "UITemplateNode"
+name = "gap"
+doc = "Stack spacing (`gap`)."
+
+[[members]]
+type = "UITemplateNode"
+name = "hasFont"
+doc = "Whether font size was explicitly provided."
+
+[[members]]
+type = "UITemplateNode"
+name = "hasInitialNumber"
+doc = "Whether static slider value was explicitly provided."
+
+[[members]]
+type = "UITemplateNode"
+name = "hasMinSize"
+doc = "Whether `minWidth`/`minHeight` was provided."
+
+[[members]]
+type = "UITemplateNode"
+name = "hasSize"
+doc = "Whether explicit `width`/`height` was provided."
+
+[[members]]
+type = "UITemplateNode"
+name = "hasTextBindings"
+doc = "Whether `textSegments` contains at least one `{name}` binding."
+
+[[members]]
+type = "UITemplateNode"
+name = "height"
+doc = "Logical height (window, spacer or explicit node height)."
+
+[[members]]
+type = "UITemplateNode"
+name = "hidden"
+doc = "Static hidden flag when `\"visible\": false`."
+
+[[members]]
+type = "UITemplateNode"
+name = "id"
+doc = "Optional lookup identifier."
+
+[[members]]
+type = "UITemplateNode"
+name = "initialNumber"
+doc = "Static slider initial value."
+
+[[members]]
+type = "UITemplateNode"
+name = "items"
+doc = "Static option titles for `select`."
+
+[[members]]
+type = "UITemplateNode"
+name = "kind"
+doc = "Widget kind (`window`, `column`, `row`, `panel`, `scrollView`, `label`, `button`, `slider`, `textField`, `progress`, `select`, `spacer`)."
+
+[[members]]
+type = "UITemplateNode"
+name = "light"
+doc = "Light appearance flag for `window` or `panel`."
+
+[[members]]
+type = "UITemplateNode"
+name = "maxValue"
+doc = "Slider maximum value."
+
+[[members]]
+type = "UITemplateNode"
+name = "minHeight"
+doc = "Minimum logical height for `window`."
+
+[[members]]
+type = "UITemplateNode"
+name = "minValue"
+doc = "Slider minimum value."
+
+[[members]]
+type = "UITemplateNode"
+name = "minWidth"
+doc = "Minimum logical width for `window`."
+
+[[members]]
+type = "UITemplateNode"
+name = "mono"
+doc = "Monospaced digits flag for `label`."
+
+[[members]]
+type = "UITemplateNode"
+name = "pad"
+doc = "Uniform padding (`pad`)."
+
+[[members]]
+type = "UITemplateNode"
+name = "placeholder"
+doc = "Placeholder text for `textField`."
+
+[[members]]
+type = "UITemplateNode"
+name = "primary"
+doc = "Primary button shortcut flag."
+
+[[members]]
+type = "UITemplateNode"
+name = "role"
+doc = "Button semantic role (`default`, `primary`, `destructive`, `subtle`)."
+
+[[members]]
+type = "UITemplateNode"
+name = "running"
+doc = "Static running flag for `progress`."
+
+[[members]]
+type = "UITemplateNode"
+name = "secondary"
+doc = "Secondary text style flag for `label`."
+
+[[members]]
+type = "UITemplateNode"
+name = "selectedIndex"
+doc = "Static initial selection index for `select`."
+
+[[members]]
+type = "UITemplateNode"
+name = "step"
+doc = "Slider step increment."
+
+[[members]]
+type = "UITemplateNode"
+name = "symbol"
+doc = "Optional system symbol name for `button`."
+
+[[members]]
+type = "UITemplateNode"
+name = "text"
+doc = "Raw text for `label` or `textField`."
+
+[[members]]
+type = "UITemplateNode"
+name = "textSegments"
+doc = "Pre-parsed text interpolation segments for `label`."
+
+[[members]]
+type = "UITemplateNode"
+name = "title"
+doc = "Title for `window` or `button`."
+
+[[members]]
+type = "UITemplateNode"
+name = "toolTip"
+doc = "Tooltip text."
+
+[[members]]
+type = "UITemplateNode"
+name = "trackColor"
+doc = "Slider track RGBA color."
+
+[[members]]
+type = "UITemplateNode"
+name = "visibleBind"
+doc = "Optional visibility cell binding name."
+
+[[members]]
+type = "UITemplateNode"
+name = "width"
+doc = "Logical width (window, spacer or explicit node width)."
+
+[[members]]
+type = "UITemplateNode"
+name = "wrap"
+doc = "Multiline wrapping flag for `label`."
+
+[[members]]
+type = "UITemplateTextProvider"
+name = "get"
+doc = "Evaluates every literal and bound cell segment and returns the formatted string."
+
+[[members]]
+type = "UITemplateTextSegment"
+name = "format"
+doc = "Optional format modifier (`\"\"` or `\"%\"` for percentage formatting of doubles)."
+
+[[members]]
+type = "UITemplateTextSegment"
+name = "isBinding"
+doc = "True when this segment resolves a named state cell rather than literal text."
+
+[[members]]
+type = "UITemplateTextSegment"
+name = "value"
+doc = "Literal text or state cell binding name."
+
+[[members]]
 type = "UIText"
 name = "floorBoundary"
 doc = "The boundary at or before offset: the start of the scalar that offset falls inside, else offset itself."
@@ -24490,6 +27745,116 @@ doc = "UTF-8 byte position of the insertion caret."
 type = "UITextEditState"
 name = "text"
 doc = "Text displayed or edited by the control."
+
+[[members]]
+type = "UITextField"
+name = "accessibilityLabel"
+doc = "Sets accessibility label text."
+
+[[members]]
+type = "UITextField"
+name = "align"
+doc = "Sets horizontal text alignment inside the field."
+
+[[members]]
+type = "UITextField"
+name = "background"
+doc = "Wraps the field in a rounded background panel."
+
+[[members]]
+type = "UITextField"
+name = "borderless"
+doc = "Removes or restores native border and background chrome."
+
+[[members]]
+type = "UITextField"
+name = "disabled"
+doc = "Sets static disabled state."
+
+[[members]]
+type = "UITextField"
+name = "enabled"
+doc = "Binds reactive enabled state evaluated inside `ReactiveScope`."
+
+[[members]]
+type = "UITextField"
+name = "font"
+doc = "Sets the text field font size in points."
+
+[[members]]
+type = "UITextField"
+name = "hidden"
+doc = "Sets static hidden state."
+
+[[members]]
+type = "UITextField"
+name = "id"
+doc = "Assigns a lookup ID retrievable from `MountedWindow.viewById`."
+
+[[members]]
+type = "UITextField"
+name = "isBorderless"
+doc = "Reports whether borderless styling is enabled."
+
+[[members]]
+type = "UITextField"
+name = "mount"
+doc = "Mounts one native `ITextField` and connects two-way reactive synchronization."
+
+[[members]]
+type = "UITextField"
+name = "onChange"
+doc = "Registers a callback invoked on user draft text edits."
+
+[[members]]
+type = "UITextField"
+name = "onCommit"
+doc = "Registers a callback invoked when the user commits text."
+
+[[members]]
+type = "UITextField"
+name = "pad"
+doc = "Adds uniform logical padding around the field."
+
+[[members]]
+type = "UITextField"
+name = "placeholder"
+doc = "Sets placeholder hint text displayed when empty."
+
+[[members]]
+type = "UITextField"
+name = "placeholderText"
+doc = "Configured placeholder string."
+
+[[members]]
+type = "UITextField"
+name = "size"
+doc = "Sets an explicit logical size."
+
+[[members]]
+type = "UITextField"
+name = "toolTip"
+doc = "Sets hover tooltip text."
+
+[[members]]
+type = "UITextField"
+name = "visible"
+doc = "Binds reactive visibility evaluated inside `ReactiveScope`."
+
+[[members]]
+type = "UITextFieldBinding"
+name = "dispose"
+doc = "Unsubscribes from the bound `StateCell<string>` and releases references."
+
+[[members]]
+type = "UITextFieldBinding"
+name = "onStateChanged"
+doc = "Propagates programmatic `@state` updates into `ITextField.setText` in O(1)."
+
+[[members]]
+type = "UITextFieldBinding"
+name = "textEvent"
+doc = "Propagates user text drafts and commits into the bound `StateCell<string>`."
 
 [[members]]
 type = "UITextInput"
@@ -24912,6 +28277,21 @@ name = "visibleDataCount"
 doc = "Number of items in the visible data interval."
 
 [[members]]
+type = "UIVisibleEffect"
+name = "applyInitial"
+doc = "Evaluates and applies initial visibility while tracking reactive dependencies."
+
+[[members]]
+type = "UIVisibleEffect"
+name = "dispose"
+doc = "Disables future updates and releases native references."
+
+[[members]]
+type = "UIVisibleEffect"
+name = "onStateChanged"
+doc = "Re-evaluates visibility and patches `IView.setVisible` in O(1)."
+
+[[members]]
 type = "UIWatchdog"
 name = "abort"
 doc = "Decrements UI dispatch depth after a callback exits via an exception without masking it."
@@ -25000,6 +28380,166 @@ doc = "Enables or disables dynamic blocking-call assertions on the active UI thr
 type = "UIWatchdog"
 name = "stallCount"
 doc = "Returns the number of callbacks that exceeded the configured budget since the last reset."
+
+[[members]]
+type = "UIWatchdogProbe"
+name = "blockingViolationCount"
+doc = "Returns the number of forbidden UI-thread blocking violations observed since this probe started or reset."
+
+[[members]]
+type = "UIWatchdogProbe"
+name = "lastStallLabel"
+doc = "Returns the label of the most recent callback that tripped `UIWatchdog`, or empty string."
+
+[[members]]
+type = "UIWatchdogProbe"
+name = "maxStallMillis"
+doc = "Returns the longest observed `UIWatchdog` callback duration in milliseconds."
+
+[[members]]
+type = "UIWatchdogProbe"
+name = "reset"
+doc = "Resets the probe baseline to the current `UIWatchdog` counts."
+
+[[members]]
+type = "UIWatchdogProbe"
+name = "restore"
+doc = "Restores any `UIWatchdog` settings installed by this probe."
+
+[[members]]
+type = "UIWatchdogProbe"
+name = "stallCount"
+doc = "Returns the number of `UIWatchdog` stall overruns observed since this probe started or reset."
+
+[[members]]
+type = "UIWatchdogProbe"
+name = "tripCount"
+doc = "Returns total watchdog trips (stalls plus blocking violations) since probe creation or reset."
+
+[[members]]
+type = "UIWhen"
+name = "mount"
+doc = "Mounts the child once and attaches an O(1) reactive visibility observer."
+
+[[members]]
+type = "UIWindowCloseAdapter"
+name = "closeRequested"
+doc = "Runs cleanup, authorizes native window close and quits the event loop when requested."
+
+[[members]]
+type = "UIWindowResizeSweep"
+name = "completedSteps"
+doc = "Returns how many resize steps this sweep has executed."
+
+[[members]]
+type = "UIWindowResizeSweep"
+name = "execute"
+doc = "`IMonkeyAction` entry point advancing the resize sweep by one step."
+
+[[members]]
+type = "UIWindowResizeSweep"
+name = "lastStepMs"
+doc = "Returns the duration in milliseconds of the most recent resize step."
+
+[[members]]
+type = "UIWindowResizeSweep"
+name = "maxStallMs"
+doc = "Returns the longest resize step duration observed by this sweep in milliseconds."
+
+[[members]]
+type = "UIWindowResizeSweep"
+name = "restoreSize"
+doc = "Restores the window to its starting logical content size."
+
+[[members]]
+type = "UIWindowResizeSweep"
+name = "step"
+doc = "Executes the next deterministic resize step on the target window and records its duration."
+
+[[members]]
+type = "UIWindowSpec"
+name = "appearance"
+doc = "Appearance mode configured on this specification."
+
+[[members]]
+type = "UIWindowSpec"
+name = "body"
+doc = "Sets the declarative root subtree mounted into the window's content area."
+
+[[members]]
+type = "UIWindowSpec"
+name = "closeHandler"
+doc = "Optional close callback configured on this specification."
+
+[[members]]
+type = "UIWindowSpec"
+name = "dark"
+doc = "Requests dark native window appearance on mount."
+
+[[members]]
+type = "UIWindowSpec"
+name = "hasMinSize"
+doc = "Reports whether an explicit minimum content size was configured."
+
+[[members]]
+type = "UIWindowSpec"
+name = "height"
+doc = "Logical content height configured on this specification."
+
+[[members]]
+type = "UIWindowSpec"
+name = "isDark"
+doc = "Reports whether dark appearance is requested."
+
+[[members]]
+type = "UIWindowSpec"
+name = "isLight"
+doc = "Reports whether light appearance is requested."
+
+[[members]]
+type = "UIWindowSpec"
+name = "light"
+doc = "Requests light native window appearance on mount."
+
+[[members]]
+type = "UIWindowSpec"
+name = "minHeight"
+doc = "Configured minimum logical content height."
+
+[[members]]
+type = "UIWindowSpec"
+name = "minSize"
+doc = "Sets the smallest logical content width and height permitted by the window."
+
+[[members]]
+type = "UIWindowSpec"
+name = "minWidth"
+doc = "Configured minimum logical content width."
+
+[[members]]
+type = "UIWindowSpec"
+name = "onClose"
+doc = "Registers a callback invoked when the user requests closing the window."
+
+[[members]]
+type = "UIWindowSpec"
+name = "rootNode"
+doc = "Optional declarative root body configured on this specification."
+
+[[members]]
+type = "UIWindowSpec"
+name = "systemAppearance"
+doc = "Restores system-inherited native window appearance."
+
+[[members]]
+type = "UIWindowSpec"
+name = "title"
+doc = "Window title configured on this specification."
+
+[[members]]
+type = "UIWindowSpec"
+name = "width"
+doc = "Logical content width configured on this specification."
 
 [[members]]
 type = "USBBytes"
@@ -26950,6 +30490,11 @@ doc = "Visibility requested directly on this view."
 type = "ViewInteractionState"
 name = "stateRevision"
 doc = "Monotonic revision of this state snapshot."
+
+[[members]]
+type = "Watchdog"
+name = "around"
+doc = "Runs the target callable inside a timed `UIWatchdog` scope without masking thrown exceptions."
 
 [[members]]
 type = "WebBundle"

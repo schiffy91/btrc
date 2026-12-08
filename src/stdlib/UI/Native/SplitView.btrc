@@ -12,7 +12,7 @@ import Library.UI.Native.App;
 import Library.UI.Native.IContainer;
 import Library.UI.Native.IPanel;
 import Library.UI.Native.IView;
-import Library.UI.Native.Native;
+import Library.UI.Native;
 
 /// Selects whether a `SplitView` arranges its panes left-to-right or top-to-bottom.
 enum SplitOrientation {
@@ -67,7 +67,8 @@ class SplitViewDividerPointerAdapter implements IViewPointerHandler {
 	public SplitViewDividerPointerAdapter(SplitView owner) { self._owner = owner; }
 
 	/// Forwards divider pointer events to `SplitView.handleDividerPointer`.
-	public @ui bool pointer(AppPointerEvent event) { return self._owner.handleDividerPointer(event); }
+	@ui
+	public bool pointer(AppPointerEvent event) { return self._owner.handleDividerPointer(event); }
 }
 
 /// Binds divider pointer input automatically once the split view is attached to a window.
@@ -78,7 +79,8 @@ class SplitViewAttachmentAdapter implements IViewInteractionStateHandler {
 	public SplitViewAttachmentAdapter(SplitView owner) { self._owner = owner; }
 
 	/// Attempts lazy divider pointer subscription whenever view eligibility changes.
-	public @ui void interactionChanged(ViewInteractionState state) { self._owner.ensurePointerBound(); }
+	@ui
+	public void interactionChanged(ViewInteractionState state) { self._owner.ensurePointerBound(); }
 }
 
 /// Two-pane split container with a draggable divider, resize cursor, minimum clamping and collapse toggle.

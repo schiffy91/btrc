@@ -28,7 +28,8 @@ class UIWindowCloseAdapter implements IWindowCloseRequestHandler {
 	}
 
 	/// Runs cleanup, authorizes native window close and quits the event loop when requested.
-	public @ui void closeRequested(IWindowCloseTransaction transaction) {
+	@ui
+	public void closeRequested(IWindowCloseTransaction transaction) {
 		IUIAction? handler = self._onClose;
 		if (handler != null) {
 			handler.invoke();

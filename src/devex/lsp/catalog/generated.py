@@ -1546,6 +1546,11 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("signalReadDescriptor", "int", "method", (), "The read end of the Unix prompt's signal self-pipe."),
         BuiltinMemberSpec("signalWriteDescriptor", "int", "method", (), "The write end of the Unix prompt's signal self-pipe."),
     )),
+    ("QAProcessMetrics", (
+        BuiltinMemberSpec("cpuNanos", "long long", "method", (), "Returns cumulative process CPU time (user plus system across threads) in nanoseconds, or -1 if unavailable."),
+        BuiltinMemberSpec("rssBytes", "long long", "method", (), "Returns current process resident set size (RSS) in bytes, or 0 if unavailable."),
+        BuiltinMemberSpec("rssMb", "double", "method", (), "Returns current process resident set size (RSS) in mebibytes (MiB)."),
+    )),
     ("Test", (
         BuiltinMemberSpec("section", "void", "method", (("string", "name"), ("__fn_ptr<void>", "body"),), "Runs a part of a test and labels its failure with the part's name."),
         BuiltinMemberSpec("run", "int", "method", (("string", "suiteName"), ("Vector<TestCase>", "cases"),), "Runs a list of cases as one suite."),
@@ -1608,6 +1613,26 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("tint", "void", "method", (("Image", "image"), ("UIColor", "color"),), "Tint a white straight-alpha raster in place: rgb from the colour, alpha scaled by the colour's alpha."),
         BuiltinMemberSpec("rasterize", "Image", "method", (("UITypography", "typography"), ("string", "value"), ("int", "fontSize"), ("int", "lineHeight"), ("int", "fontWeight"), ("UIColor", "color"), ("float", "backingScale"),), "The deterministic raster: the 5x7 glyph run's own width (one advance per scalar at the scaled size) by the scaled line height. measure() still validates the run."),
         BuiltinMemberSpec("blit", "void", "method", (("Image", "target"), ("Image", "source"), ("int", "left"), ("int", "top"),), "Straight-alpha \"over\" of a raster onto a canvas; keeps the canvas's own transparency, unlike the frame compositor."),
+    )),
+    ("UI", (
+        BuiltinMemberSpec("window", "UIWindowSpec", "method", (("string", "title"), ("double", "width"), ("double", "height"),), "Creates a declarative window specification with title and logical content dimensions."),
+        BuiltinMemberSpec("column", "UIStack", "method", (("Vector<IUINode>?", "children"), ("double", "gap"), ("double", "pad"),), "Creates a vertical stack layout with optional children, spacing and uniform padding."),
+        BuiltinMemberSpec("row", "UIStack", "method", (("Vector<IUINode>?", "children"), ("double", "gap"), ("double", "pad"),), "Creates a horizontal stack layout with optional children, spacing and uniform padding."),
+        BuiltinMemberSpec("panel", "UIPanel", "method", (("IUINode?", "child"), ("RGBA?", "fill"), ("double", "cornerRadius"), ("double", "pad"),), "Creates a styled panel container with optional child, background fill, corner radius and padding."),
+        BuiltinMemberSpec("scrollView", "UIScrollView", "method", (("IUINode?", "content"), ("double", "contentWidth"), ("double", "contentHeight"),), "Creates a scrollable viewport wrapping an optional content node."),
+        BuiltinMemberSpec("spacer", "UISpacer", "method", (("double", "width"), ("double", "height"),), "Creates an empty layout spacer of logical dimensions `(width, height)`."),
+        BuiltinMemberSpec("label", "UILabel", "method", (("IStringProvider?", "textFn"), ("string", "text"),), "Creates a label driven by a reactive `IStringProvider` lambda or static `text`."),
+        BuiltinMemberSpec("text", "UILabel", "method", (("string", "value"),), "Creates a label displaying static string `value`."),
+        BuiltinMemberSpec("button", "UIButton", "method", (("string", "title"), ("IUIAction?", "onClick"),), "Creates a push button displaying `title` and invoking `onClick` on activation."),
+        BuiltinMemberSpec("slider", "UISlider", "method", (("double", "min"), ("double", "max"), ("StateCell<double>?", "value"), ("double", "step"), ("double", "initialValue"),), "Creates a numeric slider over `[min, max]` with optional two-way `StateCell<double>` binding."),
+        BuiltinMemberSpec("textField", "UITextField", "method", (("StateCell<string>?", "text"), ("string", "placeholder"), ("string", "initialText"),), "Creates an editable text field with optional two-way `StateCell<string>` binding."),
+        BuiltinMemberSpec("progress", "UIProgress", "method", (("IBoolProvider?", "runningFn"), ("bool", "running"),), "Creates an indeterminate progress indicator with optional reactive running predicate."),
+        BuiltinMemberSpec("select", "UISelectNode", "method", (("Vector<string>", "items"), ("StateCell<int>?", "selected"), ("int", "initialIndex"),), "Creates a native option selector with optional two-way `StateCell<int>` selection binding."),
+        BuiltinMemberSpec("imageView", "UIImageView", "method", (("Image?", "image"), ("IImageHandle?", "handle"), ("IImageProvider?", "imageFn"), ("IImageHandleProvider?", "handleFn"),), "Creates an image view from static or reactive pixels or an `IImageHandle`."),
+        BuiltinMemberSpec("when", "UIWhen", "method", (("IBoolProvider", "condition"), ("IUINode", "node"),), "Conditionally displays `node` by toggling `IView.setVisible` in O(1) without rebuilding controls."),
+        BuiltinMemberSpec("forEach", "UIForEach", "method", (("StateCell<Vector<string>>", "items"), ("IUIStringItemBuilder", "itemBuilder"), ("double", "gap"), ("bool", "horizontal"),), "Renders a keyed reactive list of string items, recycling retained child views across updates."),
+        BuiltinMemberSpec("mount", "MountedWindow", "method", (("UIWindowSpec", "spec"), ("bool", "showWindow"),), "Mounts a declarative window once onto native controls without entering `GUI.run()`."),
+        BuiltinMemberSpec("run", "void", "method", (("UIWindowSpec", "spec"),), "Initializes `GUI`, mounts `spec` once, shows the window, runs the native event loop and cleans up on exit."),
     )),
     ("Fonts", (
         BuiltinMemberSpec("load", "Font", "method", (("string", "path"), ("int", "pixelSize"),), "Loads a scalable font face from the requested file and size."),
@@ -1705,8 +1730,16 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("tryCreate", "ISharedFrameView?", "method", (), "Returns a shared-frame view when the target provides a compatible transport."),
         BuiltinMemberSpec("create", "ISharedFrameView", "method", (), "Creates a shared-frame view or reports the provider's failure."),
     )),
+    ("SymbolRasterizer", (
+        BuiltinMemberSpec("rasterize", "Image", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "color"), ("double", "strokeWidth"),), "Rasterizes one portable vector symbol onto a transparent square RGBA8 image."),
+        BuiltinMemberSpec("rasterizeHandle", "IImageHandle", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "color"), ("double", "strokeWidth"),), "Rasterizes one portable vector symbol and converts it into a native image handle."),
+        BuiltinMemberSpec("badge", "Image", "method", (("SymbolKind", "kind"), ("int", "pixelSize"), ("RGBA", "background"), ("RGBA", "foreground"), ("double", "cornerRadius"),), "Rasterizes a circular or rounded-rectangle badge with a centered vector symbol."),
+    )),
     ("TraySignal", (
         BuiltinMemberSpec("quit", "string", "method", (), "Returns the reserved tray command that asks the native event loop to exit."),
+    )),
+    ("UIMonkeyTarget", (
+        BuiltinMemberSpec("kindName", "string", "method", (("UIMonkeyActionKind", "kind"),), "Returns the canonical lowercase string label for an action kind."),
     )),
     ("UIWatchdog", (
         BuiltinMemberSpec("configureFromEnvironment", "void", "method", (), "Reloads `BTRC_UI_WATCHDOG_BUDGET_MS` and `BTRC_UI_WATCHDOG_FAIL` from the process environment."),

@@ -738,7 +738,8 @@ class UIButtonActionAdapter implements IButtonAction {
 	public UIButtonActionAdapter(IUIAction action) { self._action = action; }
 
 	/// Forwards button activation on the UI thread.
-	public @ui void invoke() { self._action.invoke(); }
+	@ui
+	public void invoke() { self._action.invoke(); }
 }
 
 /// Two-way binding between an `ISlider` and a `StateCell<double>` with a re-entrancy guard.
@@ -780,7 +781,8 @@ class UISliderBinding implements IReactiveObserver, ISliderControlEventHandler, 
 	}
 
 	/// Propagates user slider drags and commits into the bound `StateCell<double>`.
-	public @ui void sliderEvent(SliderControlEvent event) {
+	@ui
+	public void sliderEvent(SliderControlEvent event) {
 		if (self._disposed || self._syncing) { return; }
 		if (event.context.origin != CONTROL_ORIGIN_USER) { return; }
 		if (event.phase != CONTROL_PHASE_PREVIEW && event.phase != CONTROL_PHASE_COMMIT) { return; }
@@ -855,7 +857,8 @@ class UITextFieldBinding implements IReactiveObserver, ITextControlEventHandler,
 	}
 
 	/// Propagates user text drafts and commits into the bound `StateCell<string>`.
-	public @ui void textEvent(TextControlEvent event) {
+	@ui
+	public void textEvent(TextControlEvent event) {
 		if (self._disposed || self._syncing) { return; }
 		if (event.context.origin != CONTROL_ORIGIN_USER) { return; }
 		if (event.phase != CONTROL_PHASE_DRAFT && event.phase != CONTROL_PHASE_COMMIT) { return; }
@@ -942,7 +945,8 @@ class UISelectBinding implements IReactiveObserver, ISelectionControlEventHandle
 	}
 
 	/// Propagates user option choices into the bound `StateCell<int>`.
-	public @ui void selectionEvent(SelectionControlEvent event) {
+	@ui
+	public void selectionEvent(SelectionControlEvent event) {
 		if (self._disposed || self._syncing) { return; }
 		if (event.context.origin != CONTROL_ORIGIN_USER) { return; }
 		if (event.phase != CONTROL_PHASE_CHANGE && event.phase != CONTROL_PHASE_COMMIT) { return; }

@@ -635,3 +635,153 @@ int main() {
         forbids_network,
         "@audioSafe callable 'processAudio' reaches forbidden @network callable 'fetchPreset'",
     )
+
+
+def _readme_btrc_blocks() -> list[str]:
+    readme = (REPOSITORY / "README.md").read_text(encoding="utf-8")
+    return re.findall(r"```btrc\n(.*?)```", readme, re.DOTALL)
+
+
+def test_readme_all_seven_btrc_blocks_verbatim_parity(semantic_btrcc: Path, tmp_path: Path) -> None:
+    """Every fenced ```btrc block in README.md compiles verbatim with both btrcpy and btrcc."""
+    if not os.environ.get("BTRC_NATIVE_HEADER_READER"):
+        pytest.skip("requires BTRC_NATIVE_HEADER_READER (run inside nix develop)")
+
+    blocks = _readme_btrc_blocks()
+    assert len(blocks) == 7, f"expected 7 ```btrc blocks in README.md, found {len(blocks)}"
+    mixer_block, compute_block, pixel_block, http_block, ui_err_block, aspect_block, sqlite_block = blocks
+
+    # Block 1: Library.UI.Declarative Mixer example (verbatim).
+    mixer_src = tmp_path / "ReadmeMixer.btrc"
+    mixer_src.write_text(
+        f"import Library.UI.Declarative;\n\nvoid runMixer() {{\n{mixer_block}}}\n\nint main() {{ return 0; }}\n",
+        encoding="utf-8",
+    )
+    mixer_ref = tmp_path / "MixerRef.c"
+    mixer_self = tmp_path / "MixerSelf.c"
+    ref = _reference(mixer_src, mixer_ref, tmp_path / "mixer-ref-cache", extra_args=("--stdlib-strict",))
+    selfhost = _selfhost(semantic_btrcc, mixer_src, mixer_self, extra_args=("--stdlib-strict",))
+    assert ref.returncode == 0, f"README Mixer failed on btrcpy:\n{ref.stderr}"
+    assert selfhost.returncode == 0, f"README Mixer failed on btrcc:\n{selfhost.stderr}"
+    assert mixer_ref.read_text(encoding="utf-8") == mixer_self.read_text(encoding="utf-8")
+
+    # Blocks 2 & 3: Compute shader + dispatch2D and pixel shader (verbatim).
+    compute_decl, compute_call = compute_block.strip().rsplit("\n\n", 1)
+    gpu_src = tmp_path / "ReadmeGpuVerbatim.btrc"
+    gpu_src.write_text(
+        "import Library.GPU.GPUCommandBatch;\n"
+        "import Library.GPU.GPUTexture;\n\n"
+        f"{compute_decl}\n\n"
+        f"{pixel_block}\n"
+        "void dispatchExample(GPUCommandBatch batch, int width, int height, "
+        "GPUTexture2D inputTex, GPUTexture2D outputTex) {\n"
+        f"    {compute_call}\n"
+        "}\n"
+        "void keepShaders(GPUComputeShader c, GPUPixelShader p) {}\n"
+        "int main() { keepShaders(brighten, gradient); return 0; }\n",
+        encoding="utf-8",
+    )
+    gpu_ref = tmp_path / "GpuRef.c"
+    gpu_self = tmp_path / "GpuSelf.c"
+    gpu_extra = ("--gpu-target", "msl,spirv,wgsl")
+    ref = _reference(gpu_src, gpu_ref, tmp_path / "gpu-ref-cache", extra_args=gpu_extra)
+    selfhost = _selfhost(semantic_btrcc, gpu_src, gpu_self, extra_args=gpu_extra)
+    assert ref.returncode == 0, f"README GPU shaders failed on btrcpy:\n{ref.stderr}"
+    assert selfhost.returncode == 0, f"README GPU shaders failed on btrcc:\n{selfhost.stderr}"
+    assert gpu_ref.read_text(encoding="utf-8") == gpu_self.read_text(encoding="utf-8")
+
+    # Block 4: Async HTTPS GET expression statement (verbatim).
+    http_src = tmp_path / "ReadmeHttpVerbatim.btrc"
+    http_src.write_text(
+        f"import Library.Net.HTTP;\n\nvoid checkHealth() {{\n{http_block}}}\n\nint main() {{ return 0; }}\n",
+        encoding="utf-8",
+    )
+    http_ref = tmp_path / "HttpRef.c"
+    http_self = tmp_path / "HttpSelf.c"
+    ref = _reference(http_src, http_ref, tmp_path / "http-ref-cache")
+    selfhost = _selfhost(semantic_btrcc, http_src, http_self)
+    assert ref.returncode == 0, f"README HTTP.getAsync failed on btrcpy:\n{ref.stderr}"
+    assert selfhost.returncode == 0, f"README HTTP.getAsync failed on btrcc:\n{selfhost.stderr}"
+    assert http_ref.read_text(encoding="utf-8") == http_self.read_text(encoding="utf-8")
+
+    # Block 5: @ui calling @blocking(io) fails cleanly on both compilers (verbatim).
+    _assert_parity_error(
+        semantic_btrcc,
+        tmp_path / "ui_err_verbatim",
+        f"import Library.System.FileSystem;\n\n{ui_err_block}\nint main() {{ onClick(); return 0; }}\n",
+        "@ui callable 'onClick' reaches forbidden blocking_io operation 'FileSystem.readText()'",
+    )
+
+    # Block 6: @aspect class Log + @Log class BillingService (verbatim).
+    aspect_src = tmp_path / "ReadmeAspectVerbatim.btrc"
+    aspect_src.write_text(
+        f"{aspect_block}\nint main() {{ BillingService().charge(100); return 0; }}\n",
+        encoding="utf-8",
+    )
+    aspect_ref = tmp_path / "AspectRef.c"
+    aspect_self = tmp_path / "AspectSelf.c"
+    ref = _reference(aspect_src, aspect_ref, tmp_path / "aspect-ref-cache")
+    selfhost = _selfhost(semantic_btrcc, aspect_src, aspect_self)
+    assert ref.returncode == 0, f"README @aspect failed on btrcpy:\n{ref.stderr}"
+    assert selfhost.returncode == 0, f"README @aspect failed on btrcc:\n{selfhost.stderr}"
+    aspect_code = aspect_ref.read_text(encoding="utf-8")
+    assert aspect_code == aspect_self.read_text(encoding="utf-8")
+    assert "typedef struct Log " not in aspect_code
+    assert _compile_and_run_c11(aspect_ref, tmp_path / "aspect_bin") == (
+        "-> BillingService.charge\n<- BillingService.charge\n"
+    )
+
+    # Block 7: Zero-glue C native interop with automatic scope-exit cleanup (verbatim).
+    sqlite_pkg = tmp_path / "sqlite_pkg"
+    sqlite_pkg.mkdir()
+    (sqlite_pkg / "sqlite3.h").write_text(
+        "#include <stdio.h>\n"
+        "#include <stdlib.h>\n"
+        "typedef struct sqlite3 { int tag; } sqlite3;\n"
+        "static inline int sqlite3_open(const char* path, sqlite3** db) {\n"
+        "    (void)path;\n"
+        "    sqlite3* handle = (sqlite3*)malloc(sizeof(sqlite3));\n"
+        "    handle->tag = 1;\n"
+        "    *db = handle;\n"
+        "    return 0;\n"
+        "}\n"
+        "static inline int sqlite3_close(sqlite3* db) {\n"
+        '    if (db) { puts("closed"); free(db); }\n'
+        "    return 0;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (sqlite_pkg / "SQLite.btrc").write_text("// Native SQLite binding.\n", encoding="utf-8")
+    (sqlite_pkg / "btrc.toml").write_text(
+        "manifest-version = 1\n"
+        "[package]\n"
+        'name = "readme_sqlite"\n'
+        "[[native.bindings]]\n"
+        'module = "SQLite"\n'
+        'header = "sqlite3.h"\n'
+        'language = "c"\n'
+        'standard = "c11"\n'
+        'symbols = ["sqlite3", "sqlite3_open", "sqlite3_close"]\n'
+        'read-only-borrows = ["sqlite3_open.path"]\n'
+        "[native.bindings.resources.sqlite3]\n"
+        'ownership = "unique"\n'
+        'release = "sqlite3_close"\n'
+        'release-consumption = "always"\n'
+        'cleanup-status = "discard"\n'
+        '[native.bindings.owned-outputs."sqlite3_open.db"]\n'
+        'result = "SQLiteOpenResult"\n',
+        encoding="utf-8",
+    )
+    sqlite_main = sqlite_pkg / "Main.btrc"
+    sqlite_main.write_text(
+        f"import ./SQLite.btrc;\n\nint main() {{\n{sqlite_block}    return 0;\n}}\n",
+        encoding="utf-8",
+    )
+    sqlite_ref = tmp_path / "SqliteRef.c"
+    sqlite_self = tmp_path / "SqliteSelf.c"
+    ref = _reference(sqlite_main, sqlite_ref, tmp_path / "sqlite-ref-cache")
+    selfhost = _selfhost(semantic_btrcc, sqlite_main, sqlite_self)
+    assert ref.returncode == 0, f"README sqlite3_open failed on btrcpy:\n{ref.stderr}"
+    assert selfhost.returncode == 0, f"README sqlite3_open failed on btrcc:\n{selfhost.stderr}"
+    assert sqlite_ref.read_text(encoding="utf-8") == sqlite_self.read_text(encoding="utf-8")
+    assert _compile_and_run_c11(sqlite_ref, tmp_path / "sqlite_bin", extra_flags=(f"-I{sqlite_pkg}",)) == "closed\n"

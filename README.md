@@ -63,7 +63,7 @@ Declarative UI mounts once onto real OS controls (AppKit, UIKit, Wayland, Win32,
 @state double volume = 0.8;
 
 UI.run(UI.window("Mixer", 360, 180).dark().body(
-    UI.column(gap=12, pad=20, [
+    UI.column(gap=12, pad=20, children=[
         UI.label(() => f"Volume: {(int)(volume * 100)}%").font(20, bold=true),
         UI.slider(0.0, 1.0, value=volume),
         UI.button("Reset", onClick=() => { volume = 0.8; }),
@@ -118,7 +118,7 @@ HTTP.getAsync("https://api.example.com/health", (res) => { print(res.ok() ? "OK"
 | `Library.Media` | `Audio` (CoreAudio, PipeWire/ALSA, WASAPI, Oboe, WebAudio), `Image` (PNG, JPEG, RAW, TIFF, HDR + SDF 2D), `Realtime`, `Transport` |
 | `Library.Hardware` | `USB`, `HID`, and `Bluetooth` device access |
 | `Library.Scripting` | Sandboxed in-language bytecode VM with capability permissions for user plugins |
-| `Library.Testing` | Assertions (`Expect`), test runners, deterministic clock and fault fixtures |
+| `Library.Testing` | Assertions (`Expect`), `QASuite` (state graphs, user journeys, seeded monkey testing), test runners, deterministic clock and fault fixtures |
 | `Library.Interop` | Scoped `Callback`, `DBus`, `COM`, `Java`, and C/C++/ObjC header bindings |
 
 ---

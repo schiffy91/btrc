@@ -10,7 +10,7 @@ import Library.Core.Math;
 import Library.Media.Image;
 import Library.UI.Fonts.TextRun;
 import Library.UI.Native.IImageHandle;
-import Library.UI.Native.Native;
+import Library.UI.Native;
 
 /// One cached rasterized text line and its optional lazily created native handle.
 class CachedText {

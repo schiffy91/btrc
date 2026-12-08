@@ -13,7 +13,7 @@ import Library.UI.Native.App;
 import Library.UI.Native.IPanel;
 import Library.UI.Native.IView;
 import Library.UI.Native.IWindow;
-import Library.UI.Native.Native;
+import Library.UI.Native;
 
 /// Preferred side of an anchor rectangle on which a `Popover` opens.
 enum PopoverEdge {
@@ -70,7 +70,8 @@ class PopoverOverlayPointerAdapter implements IViewPointerHandler {
 	public PopoverOverlayPointerAdapter(Popover owner) { self._owner = owner; }
 
 	/// Forwards backdrop pointer events into `Popover.handleOverlayPointer`.
-	public @ui bool pointer(AppPointerEvent event) { return self._owner.handleOverlayPointer(event); }
+	@ui
+	public bool pointer(AppPointerEvent event) { return self._owner.handleOverlayPointer(event); }
 }
 
 /// Binds overlay pointer dismissal automatically once attached to a window.
@@ -81,7 +82,8 @@ class PopoverAttachmentAdapter implements IViewInteractionStateHandler {
 	public PopoverAttachmentAdapter(Popover owner) { self._owner = owner; }
 
 	/// Attempts lazy overlay pointer subscription whenever interaction state changes.
-	public @ui void interactionChanged(ViewInteractionState state) { self._owner.ensurePointerBound(); }
+	@ui
+	public void interactionChanged(ViewInteractionState state) { self._owner.ensurePointerBound(); }
 }
 
 /// Routes window keyboard events into `Popover.handleKey` for Escape dismissal.
@@ -92,7 +94,8 @@ class PopoverEscapeKeyAdapter implements IWindowKeyHandler {
 	public PopoverEscapeKeyAdapter(Popover owner) { self._owner = owner; }
 
 	/// Consumes Escape key presses while the popover is visible.
-	public @ui bool key(AppKeyboardEvent event) { return self._owner.handleKey(event); }
+	@ui
+	public bool key(AppKeyboardEvent event) { return self._owner.handleKey(event); }
 }
 
 /// Reusable floating overlay card anchored to a rectangle with automatic edge flipping and viewport clamping.
