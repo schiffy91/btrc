@@ -6,9 +6,12 @@
 //! permitted), while completion callbacks implement `@ui` interfaces so the
 //! compiler proves they remain non-blocking on the UI executor.
 
+import Library.Core.Collections.Map;
 import Library.Interop.Callback;
 import Library.System.Concurrency.BackgroundJobExecutor;
 import Library.System.Concurrency.ConcurrentQueue;
+import Library.System.Concurrency.Parallel;
+import Library.System.Platform;
 import Library.UI.Native.IApplication;
 
 /// A unit of background computation executed off the UI thread.
@@ -80,17 +83,84 @@ class BackgroundTaskBox<T> {
 	public BackgroundTaskBox(T value) { self.value = value; }
 }
 
+/// Internal UI-thread-owned completion entry kept off worker threads.
+interface IBackgroundUICompletion {
+	/// Delivers the worker result or error on the UI executor.
+	@ui void deliver();
+}
+
 /// Internal worker/UI pair executed by `BackgroundDispatchJob`.
 interface IBackgroundDispatchAction {
 	/// Executes the task on a worker thread.
 	void runOnWorker();
 	/// Delivers the result or error on the UI executor.
 	@ui void deliverOnUI();
+	/// Detaches any UI-bound completion object so worker threads never retain or drop it.
+	IBackgroundUICompletion? detachCompletion();
+}
+
+/// Thread-safe wakeup state shared between worker threads and `GUIBackgroundDispatcher`.
+class BackgroundDispatchWakeState {
+	private Atomic<uint> _wakeSequence;
+	private Atomic<int> _wakeGeneration;
+	private Atomic<bool> _wakeNeeded;
+	private Atomic<int> _publishFailures;
+	private Atomic<int> _queueDrops;
+
+	/// Creates fresh wakeup counters starting at generation 1.
+	public BackgroundDispatchWakeState() {
+		self._wakeSequence.init(0u);
+		self._wakeGeneration.init(1);
+		self._wakeNeeded.init(false);
+		self._publishFailures.init(0);
+		self._queueDrops.init(0);
+	}
+
+	/// Records that a worker finished a job whose ready queue was already closed or full.
+	public void recordQueueDrop() { self._queueDrops.fetchAdd(1, MemoryOrder.RELAXED); }
+
+	/// Clears the pending-drain flag before the UI thread scans the ready queue.
+	public void clearWakeNeeded() { self._wakeNeeded.store(false, MemoryOrder.SEQ_CST); }
+
+	/// Reports whether a worker pushed work after the last `clearWakeNeeded` call.
+	public bool isWakeNeeded() { return self._wakeNeeded.load(MemoryOrder.SEQ_CST); }
+
+	/// Returns the number of terminal `tryPublish` failures observed on workers.
+	public int publishFailureCount() { return self._publishFailures.load(MemoryOrder.ACQUIRE); }
+
+	/// Returns the number of worker completions dropped because the ready queue closed.
+	public int queueDropCount() { return self._queueDrops.load(MemoryOrder.ACQUIRE); }
+
+	/// Publishes a coalesced wakeup to `publisher`, retrying out-of-order `PUBLISH_STALE` races.
+	public bool notifyUI(IApplicationPublisher publisher) {
+		self._wakeNeeded.store(true, MemoryOrder.SEQ_CST);
+		for (int attempt = 0; attempt < 64; attempt++) {
+			uint rawSeq = self._wakeSequence.fetchAdd(1u, MemoryOrder.ACQ_REL) + 1u;
+			long long gen = (long long)self._wakeGeneration.load(MemoryOrder.ACQUIRE);
+			if (rawSeq == 0u) {
+				gen = (long long)self._wakeGeneration.fetchAdd(1, MemoryOrder.ACQ_REL) + 1LL;
+				rawSeq = 1u;
+			}
+			PublishOutcome outcome = publisher.tryPublish(gen, (long long)rawSeq, WORK_SUSPENSION_DEFER, 1LL, (long long)rawSeq);
+			if (outcome == PUBLISH_ACCEPTED || outcome == PUBLISH_REPLACED) { return true; }
+			if (outcome == PUBLISH_STALE) { continue; }
+			if (outcome == PUBLISH_FULL) {
+				/* A UI delivery turn is already queued or executing and will re-check _wakeNeeded. */
+				return true;
+			}
+			self._publishFailures.fetchAdd(1, MemoryOrder.RELAXED);
+			return false;
+		}
+		self._publishFailures.fetchAdd(1, MemoryOrder.RELAXED);
+		return false;
+	}
 }
 
 /// Internal worker-to-UI job payload submitted to `BackgroundJobExecutor`.
 class BackgroundDispatchJob extends BackgroundJobWork {
 	private IBackgroundDispatchAction _action;
+	private BackgroundDispatchWakeState? _wakeState = null;
+	private bool _cancelledOnWorker = false;
 	/// Handle controlling cooperative cancellation of this job.
 	public BackgroundDispatchHandle handle;
 	/// Queue into which the worker pushes this job once completed.
@@ -109,6 +179,38 @@ class BackgroundDispatchJob extends BackgroundJobWork {
 		self.sequence = sequence;
 	}
 
+	/// Returns the monotonic 64-bit unsigned identifier for this job.
+	public unsigned long long jobId() { return (unsigned long long)self.sequence; }
+
+	/// Returns the underlying worker action payload.
+	public IBackgroundDispatchAction action() { return self._action; }
+
+	/// Detaches any UI-bound completion object before the job crosses onto a worker thread.
+	public IBackgroundUICompletion? detachUICompletion() { return self._action.detachCompletion(); }
+
+	/// Attaches the dispatcher's shared thread-safe wakeup state before worker submission.
+	public void attachWakeState(BackgroundDispatchWakeState wakeState) { self._wakeState = wakeState; }
+
+	/// Marks whether the worker observed cancellation before or after running.
+	public void markWorkerCancelled(bool cancelled) { self._cancelledOnWorker = cancelled; }
+
+	/// Reports whether the worker observed cancellation for this job.
+	public bool wasCancelledOnWorker() { return self._cancelledOnWorker; }
+
+	/// Records a ready-queue push failure observed on a worker thread.
+	public void recordQueueDrop() {
+		BackgroundDispatchWakeState? wake = self._wakeState;
+		if (wake != null) { wake.recordQueueDrop(); }
+	}
+
+	/// Wakes the UI executor after pushing this completed job onto `readyQueue`.
+	public bool notifyUI() {
+		BackgroundDispatchWakeState? wake = self._wakeState;
+		if (wake != null) { return wake.notifyUI(self.publisher); }
+		PublishOutcome outcome = self.publisher.tryPublish(1LL, self.sequence, WORK_SUSPENSION_DEFER, 1LL, self.sequence);
+		return outcome == PUBLISH_ACCEPTED || outcome == PUBLISH_REPLACED || outcome == PUBLISH_FULL;
+	}
+
 	/// Executes the action on a worker thread.
 	public void runOnWorker() { self._action.runOnWorker(); }
 
@@ -117,10 +219,34 @@ class BackgroundDispatchJob extends BackgroundJobWork {
 	public void deliverOnUI() { self._action.deliverOnUI(); }
 }
 
+/// UI-thread-only completion holder for `GUIBackgroundWorkAction`.
+class GUIBackgroundWorkUICompletion implements IBackgroundUICompletion {
+	private GUIBackgroundWorkAction _action;
+	private IBackgroundCompletion _completion;
+
+	/// Stores `completion` for exclusive retention, invocation, and destruction on the UI thread.
+	public GUIBackgroundWorkUICompletion(GUIBackgroundWorkAction action, IBackgroundCompletion completion) {
+		self._action = action;
+		self._completion = completion;
+	}
+
+	/// Invokes `onComplete` or `onError` on the UI executor from the worker action's captured state.
+	@ui
+	public void deliver() {
+		if (self._action.handle().isCancelled()) { return; }
+		self._action.handle().markCompleted();
+		if (self._action.failed()) {
+			self._completion.onError(self._action.error());
+			return;
+		}
+		self._completion.onComplete();
+	}
+}
+
 /// Internal worker action connecting `IBackgroundWork` to `IBackgroundCompletion`.
 class GUIBackgroundWorkAction implements IBackgroundDispatchAction {
 	private IBackgroundWork _work;
-	private IBackgroundCompletion _completion;
+	private IBackgroundCompletion? _completion;
 	private BackgroundDispatchHandle _handle;
 	private string _error = "";
 	private bool _failed = false;
@@ -130,6 +256,23 @@ class GUIBackgroundWorkAction implements IBackgroundDispatchAction {
 		self._work = work;
 		self._completion = completion;
 		self._handle = handle;
+	}
+
+	/// Returns the cancellation handle for this work action.
+	public BackgroundDispatchHandle handle() { return self._handle; }
+
+	/// Reports whether `runOnWorker()` threw an error.
+	public bool failed() { return self._failed; }
+
+	/// Returns the captured error string when `failed()` is true.
+	public string error() { return self._error; }
+
+	/// Detaches `_completion` on the UI thread so worker threads never retain or drop it.
+	public IBackgroundUICompletion? detachCompletion() {
+		IBackgroundCompletion? completion = self._completion;
+		self._completion = null;
+		if (completion == null) { return null; }
+		return GUIBackgroundWorkUICompletion(self, completion);
 	}
 
 	/// Runs `work.run()` on the worker thread and captures any thrown error.
@@ -147,12 +290,45 @@ class GUIBackgroundWorkAction implements IBackgroundDispatchAction {
 	@ui
 	public void deliverOnUI() {
 		if (self._handle.isCancelled()) { return; }
+		IBackgroundCompletion? completion = self._completion;
+		self._completion = null;
+		if (completion == null) { return; }
 		self._handle.markCompleted();
 		if (self._failed) {
-			self._completion.onError(self._error);
+			completion.onError(self._error);
 			return;
 		}
-		self._completion.onComplete();
+		completion.onComplete();
+	}
+}
+
+/// UI-thread-only completion holder for `GUIBackgroundValueAction<T>`.
+class GUIBackgroundValueUICompletion<T> implements IBackgroundUICompletion {
+	private GUIBackgroundValueAction<T> _action;
+	private CFunction<void, T> _onComplete;
+	private IBackgroundErrorHandler? _onError;
+
+	/// Stores `onComplete` and optional `onError` for exclusive UI-thread ownership.
+	public GUIBackgroundValueUICompletion(GUIBackgroundValueAction<T> action, CFunction<void, T> onComplete, IBackgroundErrorHandler? onError) {
+		self._action = action;
+		self._onComplete = onComplete;
+		self._onError = onError;
+	}
+
+	/// Invokes `onComplete` or `onError` on the UI executor with the worker's captured result.
+	@ui
+	public void deliver() {
+		if (self._action.handle().isCancelled()) { return; }
+		self._action.handle().markCompleted();
+		if (self._action.failed()) {
+			IBackgroundErrorHandler? handler = self._onError;
+			if (handler != null) { handler.onError(self._action.error()); }
+			return;
+		}
+		BackgroundTaskBox<T>? boxed = self._action.takeResult();
+		if (boxed != null) {
+			self._onComplete(boxed.value);
+		}
 	}
 }
 
@@ -176,6 +352,29 @@ class GUIBackgroundValueAction<T> implements IBackgroundDispatchAction {
 		self._handle = handle;
 	}
 
+	/// Returns the cancellation handle for this typed work action.
+	public BackgroundDispatchHandle handle() { return self._handle; }
+
+	/// Reports whether `runOnWorker()` threw an error.
+	public bool failed() { return self._failed; }
+
+	/// Returns the captured error string when `failed()` is true.
+	public string error() { return self._error; }
+
+	/// Takes the boxed worker result and clears it from the action.
+	public BackgroundTaskBox<T>? takeResult() {
+		BackgroundTaskBox<T>? boxed = self._result;
+		self._result = null;
+		return boxed;
+	}
+
+	/// Detaches `_onError` and `_onComplete` on the UI thread so worker threads never retain or drop UI handlers.
+	public IBackgroundUICompletion? detachCompletion() {
+		IBackgroundErrorHandler? onError = self._onError;
+		self._onError = null;
+		return new GUIBackgroundValueUICompletion<T>(self, self._onComplete, onError);
+	}
+
 	/// Invokes `work()` on the worker thread and captures its return value or thrown error.
 	public void runOnWorker() {
 		if (self._handle.isCancelled()) { return; }
@@ -195,10 +394,11 @@ class GUIBackgroundValueAction<T> implements IBackgroundDispatchAction {
 		self._handle.markCompleted();
 		if (self._failed) {
 			IBackgroundErrorHandler? handler = self._onError;
+			self._onError = null;
 			if (handler != null) { handler.onError(self._error); }
 			return;
 		}
-		BackgroundTaskBox<T>? boxed = self._result;
+		BackgroundTaskBox<T>? boxed = self.takeResult();
 		if (boxed != null) {
 			self._onComplete(boxed.value);
 		}
@@ -208,12 +408,20 @@ class GUIBackgroundValueAction<T> implements IBackgroundDispatchAction {
 /// Worker entrypoint for `GUIBackgroundDispatcher`. Runs off the UI thread.
 BackgroundJobCompletionKind guiBackgroundWorkerAction(BackgroundJobWork rawWork, BackgroundJobCancellation cancellation) {
 	BackgroundDispatchJob job = (BackgroundDispatchJob)rawWork;
-	if (cancellation.requested() || job.handle.isCancelled()) { return BACKGROUND_JOB_CANCELLED; }
-	job.runOnWorker();
-	if (cancellation.requested() || job.handle.isCancelled()) { return BACKGROUND_JOB_CANCELLED; }
-	job.readyQueue.push(job);
-	job.publisher.tryPublish(1LL, job.sequence, WORK_SUSPENSION_DEFER, 1LL, job.sequence);
-	return BACKGROUND_JOB_COMPLETED;
+	bool cancelled = cancellation.requested() || job.handle.isCancelled();
+	if (!cancelled) {
+		job.runOnWorker();
+		cancelled = cancellation.requested() || job.handle.isCancelled();
+	}
+	job.markWorkerCancelled(cancelled);
+	/* Always enqueue finished or cancelled jobs so the UI thread removes and drops
+	 * the UI-bound completion entry from its pending table on the UI thread. */
+	if (!job.readyQueue.push(job)) {
+		job.recordQueueDrop();
+		return cancelled ? BACKGROUND_JOB_CANCELLED : BACKGROUND_JOB_COMPLETED;
+	}
+	job.notifyUI();
+	return cancelled ? BACKGROUND_JOB_CANCELLED : BACKGROUND_JOB_COMPLETED;
 }
 
 /// Internal shutdown hook so `GUI.close()` tears down any active background dispatcher without forcing unused concurrency code into minimal targets.
@@ -239,38 +447,78 @@ class GUIBackgroundSlot {
 class GUIBackgroundDispatcher implements IApplicationPublicationHandler, IGUIBackgroundShutdown {
 	/// Active background dispatcher instance for the initialized application, or null when idle.
 	class GUIBackgroundDispatcher? instance = null;
+	private class int _configuredWorkers = 0;
 	private IApplication _application;
 	private CallbackScope _scope;
 	private IApplicationPublisher _publisher;
 	private BackgroundJobExecutor _executor;
 	private BackgroundJobGeneration _generation;
 	private ConcurrentQueue<BackgroundDispatchJob> _readyQueue;
+	private BackgroundDispatchWakeState _wakeState;
+	private Map<unsigned long long, IBackgroundUICompletion> _pendingCompletions = {};
 	private long long _nextSequence = 0LL;
+	private int _workerCount = 4;
+
+	/// Configures the worker thread count used for newly created dispatchers (1..16, or 0 for automatic sizing).
+	class void setDefaultWorkerCount(int workerCount) {
+		if (workerCount <= 0) {
+			GUIBackgroundDispatcher._configuredWorkers = 0;
+			return;
+		}
+		GUIBackgroundDispatcher._configuredWorkers = workerCount > 16 ? 16 : workerCount;
+	}
+
+	/// Computes the worker thread count for a new dispatcher from explicit override, environment, or hardware cores.
+	class int resolveWorkerCount(int requested = 0) {
+		if (requested > 0) { return requested > 16 ? 16 : requested; }
+		if (GUIBackgroundDispatcher._configuredWorkers > 0) { return GUIBackgroundDispatcher._configuredWorkers; }
+		string envWorkers = Environment.get("BTRC_UI_BACKGROUND_WORKERS", "");
+		if (!envWorkers.isEmpty()) {
+			int parsed = envWorkers.toInt();
+			if (parsed > 0) { return parsed > 16 ? 16 : parsed; }
+		}
+		int cores = Parallel.machineCores();
+		if (cores < 4) { return 4; }
+		return cores > 8 ? 8 : cores;
+	}
 
 	/// Creates and attaches a background dispatcher for `application`.
-	public GUIBackgroundDispatcher(IApplication application) {
+	public GUIBackgroundDispatcher(IApplication application, int workerCount = 0) {
 		self._application = application;
 		self._scope = CallbackScope();
 		self._readyQueue = new ConcurrentQueue<BackgroundDispatchJob>(4096);
+		self._wakeState = BackgroundDispatchWakeState();
 		self._generation = BackgroundJobGeneration(1ULL);
-		BackgroundJobsOpen opened = BackgroundJobExecutor.open(2, 256);
+		int workers = GUIBackgroundDispatcher.resolveWorkerCount(workerCount);
+		BackgroundJobsOpen opened = BackgroundJobExecutor.open(workers, 1024);
 		BackgroundJobExecutor? executor = opened.executor;
 		if (opened.kind != BACKGROUND_JOBS_OPENED || executor == null) {
 			throw "GUI.dispatchBackground failed to open worker pool: " + opened.error;
 		}
+		self._workerCount = workers;
 		self._executor = executor;
 		self._publisher = application.createPublisher(256, self, self._scope);
 	}
 
-	/// Returns the active dispatcher for `application`, creating it lazily on the UI thread.
+	/// Returns the active dispatcher for `application`, shutting down any prior dispatcher on application change.
 	class GUIBackgroundDispatcher require(IApplication application) {
 		GUIBackgroundDispatcher? current = GUIBackgroundDispatcher.instance;
 		if (current != null && current._application == application) { return current; }
+		if (current != null) { current.shutdown(); }
 		GUIBackgroundDispatcher created = GUIBackgroundDispatcher(application);
 		GUIBackgroundDispatcher.instance = created;
 		GUIBackgroundSlot.active = created;
 		return created;
 	}
+
+	/// Returns the number of worker threads owned by this dispatcher.
+	public int workerCount() { return self._workerCount; }
+
+	/// Returns the number of UI-bound completions currently waiting on the UI thread.
+	public int pendingCompletionCount() { return self._pendingCompletions.length; }
+
+	/// Returns the number of terminal `tryPublish` failures observed on worker threads.
+	public int publishFailureCount() { return self._wakeState.publishFailureCount(); }
 
 	/// Returns the ready completion queue used by worker threads.
 	public ConcurrentQueue<BackgroundDispatchJob> readyQueue() { return self._readyQueue; }
@@ -291,11 +539,33 @@ class GUIBackgroundDispatcher implements IApplicationPublicationHandler, IGUIBac
 		}
 	}
 
+	private void completeJobOnUI(BackgroundDispatchJob job) {
+		unsigned long long jobId = job.jobId();
+		if (self._pendingCompletions.has(jobId)) {
+			IBackgroundUICompletion completion = self._pendingCompletions.get(jobId);
+			self._pendingCompletions.remove(jobId);
+			if (!job.wasCancelledOnWorker() && !job.handle.isCancelled()) {
+				completion.deliver();
+			}
+			return;
+		}
+		if (!job.wasCancelledOnWorker() && !job.handle.isCancelled()) {
+			job.deliverOnUI();
+		}
+	}
+
 	/// Submits `job` to the worker pool without blocking the UI thread.
 	public void submit(BackgroundDispatchJob job) {
 		self.drainExecutorSlots();
+		unsigned long long jobId = job.jobId();
+		IBackgroundUICompletion? completion = job.detachUICompletion();
+		job.attachWakeState(self._wakeState);
+		if (completion != null) {
+			self._pendingCompletions.put(jobId, completion);
+		}
 		BackgroundJobSubmit submitted = self._executor.submit(self._generation, job, guiBackgroundWorkerAction);
 		if (submitted.kind != BACKGROUND_JOB_SUBMITTED) {
+			if (completion != null) { self._pendingCompletions.remove(jobId); }
 			throw "GUI.dispatchBackground submission failed: " + submitted.error;
 		}
 	}
@@ -304,17 +574,23 @@ class GUIBackgroundDispatcher implements IApplicationPublicationHandler, IGUIBac
 	public void deliver(ApplicationPublication publication) {
 		self.drainExecutorSlots();
 		while (true) {
-			ConcurrentQueuePoll<BackgroundDispatchJob> next = self._readyQueue.tryPop();
-			if (next.kind != CONCURRENT_QUEUE_READY) { break; }
-			next.value().deliverOnUI();
+			self._wakeState.clearWakeNeeded();
+			while (true) {
+				ConcurrentQueuePoll<BackgroundDispatchJob> next = self._readyQueue.tryPop();
+				if (next.kind != CONCURRENT_QUEUE_READY) { break; }
+				self.completeJobOnUI(next.value());
+			}
+			if (!self._wakeState.isWakeNeeded()) { break; }
 		}
 	}
 
-	/// Cancels pending jobs, closes the worker pool, and cancels the UI publication scope.
+	/// Cancels pending jobs, closes the worker pool, and drops remaining UI completions strictly on the UI thread.
 	public void shutdown() {
 		if (GUIBackgroundDispatcher.instance == self) { GUIBackgroundDispatcher.instance = null; }
-		self._executor.close(BACKGROUND_JOBS_CANCEL_PENDING);
+		/* Close readyQueue before closing executor so any worker blocked in push() unblocks immediately. */
 		self._readyQueue.close();
+		self._executor.close(BACKGROUND_JOBS_CANCEL_PENDING);
+		self._pendingCompletions.clear();
 		self._scope.cancel();
 	}
 }

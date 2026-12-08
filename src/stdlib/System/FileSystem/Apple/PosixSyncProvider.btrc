@@ -1,0 +1,19 @@
+/* Darwin descriptor durability provider for System.FileSystem. */
+
+class PosixSyncProvider {
+	class bool syncDescriptor(int descriptor) {
+		int fullResult = -1;
+		do {
+			errno = 0;
+			fullResult = fcntl(descriptor, F_FULLFSYNC);
+		} while (fullResult != 0 && errno == EINTR);
+		if (fullResult == 0) { return true; }
+		if (errno != ENOTSUP && errno != ENOTTY && errno != EINVAL) { return false; }
+		int result = -1;
+		do {
+			errno = 0;
+			result = fsync(descriptor);
+		} while (result != 0 && errno == EINTR);
+		return result == 0;
+	}
+}

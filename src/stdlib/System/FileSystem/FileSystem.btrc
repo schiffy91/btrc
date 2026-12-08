@@ -956,11 +956,13 @@ class FileSystem {
 	/// never a mix.
 	///
 	/// The bytes go to a temporary sibling `.<name>.tmp.<pid>.<n>` in the same
-	/// directory, created with exactly `mode` (the umask does not apply), synced to
-	/// disk and renamed over `path`. A symbolic link at `path` is replaced, not
-	/// followed. The directory is not synced, so the rename may not survive a crash.
+	/// directory, created with `mode` masked by the process umask, flushed to
+	/// persistent storage (`F_FULLFSYNC` on Darwin with `fsync` fallback,
+	/// `fsync` elsewhere), renamed over `path`, and followed by a parent
+	/// directory sync so the replacement survives power loss. A symbolic link at
+	/// `path` is replaced, not followed.
 	///
-	/// @param mode the permission bits of the new file
+	/// @param mode the requested permission bits of the new file (masked by umask)
 	/// @returns false for a null or empty path, null content, a last component of
 	/// "." or "..", and any failure, after removing the temporary file
 	/// @platform windows partial `mode` is ignored: the new file inherits the
@@ -974,6 +976,17 @@ class FileSystem {
 		if (base.isEmpty() || base == "." || base == "..") { return false; }
 		return FileSystemHostProvider.writeAtomicBytes(path, dir, base, content, mode);
 	}
+
+	/// Replaces a file's contents atomically with owner-only `0o600` permissions.
+	///
+	/// Behaves like `writeAtomicBytes` with `mode = 0o600` so private state and
+	/// credentials are never created readable by group or other users.
+	///
+	/// @returns as `writeAtomicBytes`
+	/// @platform windows partial `mode` is ignored: the new file inherits the
+	/// directory's access control list.
+	@blocking(io)
+	class bool writeAtomicBytesPrivate(string path, Bytes content) { return FileSystem.writeAtomicBytes(path, content, 0o600); }
 
 	/// Writes and flushes a candidate on the destination filesystem. Publishing
 	/// renames it atomically and requests the operating system's directory flush.
@@ -991,19 +1004,29 @@ class FileSystem {
 	/// Replaces a file's contents with text, as `writeAtomicBytes` does.
 	///
 	/// @param content the text; null writes an empty file
-	/// @param mode the permission bits of the new file
+	/// @param mode the requested permission bits of the new file (masked by umask)
 	/// @returns as `writeAtomicBytes`
 	/// @platform windows partial `mode` is ignored: the new file inherits the
 	/// directory's access control list.
 	@blocking(io)
 	class bool writeAtomic(string path, string content, int mode = 0o644) { return FileSystem.writeAtomicBytes(path, Bytes.fromString(content == null ? "" : content), mode); }
 
-	/// Copies a regular file, links followed, to `destination`, which is written as
-	/// `writeAtomicBytes` writes it.
+	/// Replaces a file's contents with text atomically using owner-only `0o600` permissions.
 	///
-	/// The whole file is read into memory first.
+	/// @param content the text; null writes an empty file
+	/// @returns as `writeAtomicBytes`
+	/// @platform windows partial `mode` is ignored: the new file inherits the
+	/// directory's access control list.
+	@blocking(io)
+	class bool writeAtomicPrivate(string path, string content) { return FileSystem.writeAtomicBytes(path, Bytes.fromString(content == null ? "" : content), 0o600); }
+
+	/// Copies a regular file, links followed, to `destination`, written atomically
+	/// and durably as `writeAtomicBytes` writes it.
 	///
-	/// @param mode the permission bits of the copy
+	/// The copy streams in constant-size chunks (1 MiB) so arbitrarily large files
+	/// copy in O(1) memory without loading the whole file into RAM.
+	///
+	/// @param mode the requested permission bits of the copy (masked by umask)
 	/// @returns false when `source` is not a regular file or cannot be read, and
 	/// when the write fails
 	/// @platform windows partial `mode` is ignored: the copy inherits the
@@ -1011,13 +1034,11 @@ class FileSystem {
 	@blocking(io)
 	class bool copyFile(string source, string destination, int mode = 0o644) {
 		BlockingGuard.check("FileSystem.copyFile");
-		if (source == null || destination == null) { return false; }
+		if (source == null || source.isEmpty() || destination == null || destination.isEmpty()) { return false; }
 		if (!FileSystem.isFile(source)) { return false; }
-		File file = File(source, "rb");
-		if (!file.ok()) { return false; }
-		Bytes data = file.readBytes();
-		bool ok = !file.failed() && file.close();
-		if (!ok) { return false; }
-		return FileSystem.writeAtomicBytes(destination, data, mode);
+		string dir = PathTools.dirname(destination);
+		string base = PathTools.basename(destination);
+		if (base.isEmpty() || base == "." || base == "..") { return false; }
+		return FileSystemHostProvider.copyFileAtomic(source, destination, dir, base, mode);
 	}
 }

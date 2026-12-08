@@ -1729,6 +1729,60 @@ class FileSystemHostProvider {
 		return ok != 0;
 	}
 
+	class bool copyFileAtomic(string source, string destination, string dir, string base, int mode) {
+		if (mode < 0) {}
+		FILE* src = IOHostProvider.openStream(source, "rb");
+		if (src == null) { return false; }
+		string candidate = dir.isEmpty() ? f".{base}.tmp.{__btrc_win_fs_process_id()}.{__btrc_win_fs_ticks()}" : ((dir.endsWith("/") || dir.endsWith("\\")) ? f"{dir}.{base}.tmp.{__btrc_win_fs_process_id()}.{__btrc_win_fs_ticks()}" : f"{dir}\\{base}.tmp.{__btrc_win_fs_process_id()}.{__btrc_win_fs_ticks()}");
+		FILE* dst = IOHostProvider.openStream(candidate, "wb");
+		if (dst == null) {
+			fclose(src);
+			return false;
+		}
+		size_t chunkCap = (size_t)1048576;
+		char* buffer = (char*)malloc(chunkCap);
+		if (buffer == null) {
+			chunkCap = (size_t)65536;
+			buffer = (char*)malloc(chunkCap);
+		}
+		if (buffer == null) {
+			fclose(dst);
+			fclose(src);
+			__btrc_win_fs_unlink_path(candidate);
+			return false;
+		}
+		bool failed = false;
+		while (true) {
+			size_t got = fread(buffer, (size_t)1, chunkCap, src);
+			if (got > (size_t)0) {
+				if (fwrite(buffer, (size_t)1, got, dst) != got) {
+					failed = true;
+					break;
+				}
+			}
+			if (got < chunkCap) {
+				if (ferror(src) != 0) { failed = true; }
+				break;
+			}
+		}
+		free(buffer);
+		fclose(src);
+		if (failed || fflush(dst) != 0 || fsync(fileno(dst)) != 0) {
+			fclose(dst);
+			__btrc_win_fs_unlink_path(candidate);
+			return false;
+		}
+		if (fclose(dst) != 0) {
+			__btrc_win_fs_unlink_path(candidate);
+			return false;
+		}
+		if (__btrc_win_fs_rename_path(candidate, destination) != 0) {
+			__btrc_win_fs_unlink_path(candidate);
+			return false;
+		}
+		return true;
+	}
+
 	class string readEnvBounded(string name, int maximumBytes, bool* presentOut, bool* tooLongOut) {
 		*presentOut = false;
 		*tooLongOut = false;

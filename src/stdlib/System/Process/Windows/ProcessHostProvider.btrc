@@ -420,7 +420,7 @@ class ProcessHostProvider {
 		}
 	}
 
-	class int startBackground(string executable, Vector<string> arguments, Vector<string> environment, Vector<string> unsetEnvironment, string cwd, CommandOutput stdout, CommandOutput stderr, ChildStdin stdinMode) {
+	class int startBackground(string executable, Vector<string> arguments, Vector<string> environment, Vector<string> unsetEnvironment, string cwd, CommandOutput stdout, CommandOutput stderr, ChildStdin stdinMode, bool killOnDrop = false) {
 		ProcessHostProvider.validateEnvironment(environment, unsetEnvironment);
 		Vector<string> vector = [executable];
 		for argument in arguments {
@@ -436,7 +436,8 @@ class ProcessHostProvider {
 			throw "Cannot allocate child process arguments";
 		}
 		int errorCode = 0;
-		int pid = __btrc_win_bg_start(executable, argv, vector.length, cwd == null ? "" : cwd, overrides, environment.length, unsets, unsetEnvironment.length, (int)stdout, (int)stderr, (int)stdinMode, &errorCode);
+		int winStdinFlags = (int)stdinMode | (killOnDrop ? 256 : 0);
+		int pid = __btrc_win_bg_start(executable, argv, vector.length, cwd == null ? "" : cwd, overrides, environment.length, unsets, unsetEnvironment.length, (int)stdout, (int)stderr, winStdinFlags, &errorCode);
 		ProcessHostProvider.freeStrings(argv);
 		ProcessHostProvider.freeStrings(overrides);
 		ProcessHostProvider.freeStrings(unsets);

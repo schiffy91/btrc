@@ -24,6 +24,16 @@ implementation = "Unix.PosixFileSystemProvider"
 os = ["android", "ios", "linux", "macos"]
 
 [[package.providers]]
+module = "Unix.PosixFileSystemProvider"
+implementation = "Apple.PosixSyncProvider"
+os = ["ios", "macos"]
+
+[[package.providers]]
+module = "Unix.PosixFileSystemProvider"
+implementation = "Unix.PosixSyncProvider"
+os = ["android", "linux"]
+
+[[package.providers]]
 module = "FileSystemHandles"
 implementation = "Windows.Win32FileSystemProvider"
 os = ["windows"]

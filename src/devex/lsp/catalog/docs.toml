@@ -1293,13 +1293,43 @@ doc = "Reports cancellation completion status."
 
 [[members]]
 type = "BackgroundDispatchJob"
+name = "action"
+doc = "Returns the underlying worker action payload."
+
+[[members]]
+type = "BackgroundDispatchJob"
+name = "attachWakeState"
+doc = "Attaches the dispatcher's shared thread-safe wakeup state before worker submission."
+
+[[members]]
+type = "BackgroundDispatchJob"
 name = "deliverOnUI"
 doc = "Delivers the result or error on the UI executor."
 
 [[members]]
 type = "BackgroundDispatchJob"
+name = "detachUICompletion"
+doc = "Detaches any UI-bound completion object before the job crosses onto a worker thread."
+
+[[members]]
+type = "BackgroundDispatchJob"
 name = "handle"
 doc = "Handle controlling cooperative cancellation of this job."
+
+[[members]]
+type = "BackgroundDispatchJob"
+name = "jobId"
+doc = "Returns the monotonic 64-bit unsigned identifier for this job."
+
+[[members]]
+type = "BackgroundDispatchJob"
+name = "markWorkerCancelled"
+doc = "Marks whether the worker observed cancellation before or after running."
+
+[[members]]
+type = "BackgroundDispatchJob"
+name = "notifyUI"
+doc = "Wakes the UI executor after pushing this completed job onto `readyQueue`."
 
 [[members]]
 type = "BackgroundDispatchJob"
@@ -1313,6 +1343,11 @@ doc = "Queue into which the worker pushes this job once completed."
 
 [[members]]
 type = "BackgroundDispatchJob"
+name = "recordQueueDrop"
+doc = "Records a ready-queue push failure observed on a worker thread."
+
+[[members]]
+type = "BackgroundDispatchJob"
 name = "runOnWorker"
 doc = "Executes the action on a worker thread."
 
@@ -1320,6 +1355,41 @@ doc = "Executes the action on a worker thread."
 type = "BackgroundDispatchJob"
 name = "sequence"
 doc = "Monotonic sequence number assigned when the job was submitted."
+
+[[members]]
+type = "BackgroundDispatchJob"
+name = "wasCancelledOnWorker"
+doc = "Reports whether the worker observed cancellation for this job."
+
+[[members]]
+type = "BackgroundDispatchWakeState"
+name = "clearWakeNeeded"
+doc = "Clears the pending-drain flag before the UI thread scans the ready queue."
+
+[[members]]
+type = "BackgroundDispatchWakeState"
+name = "isWakeNeeded"
+doc = "Reports whether a worker pushed work after the last `clearWakeNeeded` call."
+
+[[members]]
+type = "BackgroundDispatchWakeState"
+name = "notifyUI"
+doc = "Publishes a coalesced wakeup to `publisher`, retrying out-of-order `PUBLISH_STALE` races."
+
+[[members]]
+type = "BackgroundDispatchWakeState"
+name = "publishFailureCount"
+doc = "Returns the number of terminal `tryPublish` failures observed on workers."
+
+[[members]]
+type = "BackgroundDispatchWakeState"
+name = "queueDropCount"
+doc = "Returns the number of worker completions dropped because the ready queue closed."
+
+[[members]]
+type = "BackgroundDispatchWakeState"
+name = "recordQueueDrop"
+doc = "Records that a worker finished a job whose ready queue was already closed or full."
 
 [[members]]
 type = "BackgroundJobCancel"
@@ -6734,7 +6804,7 @@ doc = "Changes the permission bits of what the path names, links followed."
 [[members]]
 type = "FileSystem"
 name = "copyFile"
-doc = "Copies a regular file, links followed, to `destination`, which is written as `writeAtomicBytes` writes it."
+doc = "Copies a regular file, links followed, to `destination`, written atomically and durably as `writeAtomicBytes` writes it."
 
 [[members]]
 type = "FileSystem"
@@ -6915,6 +6985,16 @@ doc = "Replaces a file's contents with text, as `writeAtomicBytes` does."
 type = "FileSystem"
 name = "writeAtomicBytes"
 doc = "Replaces a file's contents so a reader sees the old file or the new one, never a mix."
+
+[[members]]
+type = "FileSystem"
+name = "writeAtomicBytesPrivate"
+doc = "Replaces a file's contents atomically with owner-only `0o600` permissions."
+
+[[members]]
+type = "FileSystem"
+name = "writeAtomicPrivate"
+doc = "Replaces a file's contents with text atomically using owner-only `0o600` permissions."
 
 [[members]]
 type = "FileSystem"
@@ -9898,6 +9978,16 @@ doc = "Allocates the next strictly increasing publication sequence number."
 
 [[members]]
 type = "GUIBackgroundDispatcher"
+name = "pendingCompletionCount"
+doc = "Returns the number of UI-bound completions currently waiting on the UI thread."
+
+[[members]]
+type = "GUIBackgroundDispatcher"
+name = "publishFailureCount"
+doc = "Returns the number of terminal `tryPublish` failures observed on worker threads."
+
+[[members]]
+type = "GUIBackgroundDispatcher"
 name = "publisher"
 doc = "Returns the UI wake publisher used by worker threads."
 
@@ -9909,17 +9999,32 @@ doc = "Returns the ready completion queue used by worker threads."
 [[members]]
 type = "GUIBackgroundDispatcher"
 name = "require"
-doc = "Returns the active dispatcher for `application`, creating it lazily on the UI thread."
+doc = "Returns the active dispatcher for `application`, shutting down any prior dispatcher on application change."
+
+[[members]]
+type = "GUIBackgroundDispatcher"
+name = "resolveWorkerCount"
+doc = "Computes the worker thread count for a new dispatcher from explicit override, environment, or hardware cores."
+
+[[members]]
+type = "GUIBackgroundDispatcher"
+name = "setDefaultWorkerCount"
+doc = "Configures the worker thread count used for newly created dispatchers (1..16, or 0 for automatic sizing)."
 
 [[members]]
 type = "GUIBackgroundDispatcher"
 name = "shutdown"
-doc = "Cancels pending jobs, closes the worker pool, and cancels the UI publication scope."
+doc = "Cancels pending jobs, closes the worker pool, and drops remaining UI completions strictly on the UI thread."
 
 [[members]]
 type = "GUIBackgroundDispatcher"
 name = "submit"
 doc = "Submits `job` to the worker pool without blocking the UI thread."
+
+[[members]]
+type = "GUIBackgroundDispatcher"
+name = "workerCount"
+doc = "Returns the number of worker threads owned by this dispatcher."
 
 [[members]]
 type = "GUIBackgroundSlot"
@@ -9938,8 +10043,38 @@ doc = "Delivers the computed value or error on the UI executor."
 
 [[members]]
 type = "GUIBackgroundValueAction"
+name = "detachCompletion"
+doc = "Detaches `_onError` and `_onComplete` on the UI thread so worker threads never retain or drop UI handlers."
+
+[[members]]
+type = "GUIBackgroundValueAction"
+name = "error"
+doc = "Returns the captured error string when `failed()` is true."
+
+[[members]]
+type = "GUIBackgroundValueAction"
+name = "failed"
+doc = "Reports whether `runOnWorker()` threw an error."
+
+[[members]]
+type = "GUIBackgroundValueAction"
+name = "handle"
+doc = "Returns the cancellation handle for this typed work action."
+
+[[members]]
+type = "GUIBackgroundValueAction"
 name = "runOnWorker"
 doc = "Invokes `work()` on the worker thread and captures its return value or thrown error."
+
+[[members]]
+type = "GUIBackgroundValueAction"
+name = "takeResult"
+doc = "Takes the boxed worker result and clears it from the action."
+
+[[members]]
+type = "GUIBackgroundValueUICompletion"
+name = "deliver"
+doc = "Invokes `onComplete` or `onError` on the UI executor with the worker's captured result."
 
 [[members]]
 type = "GUIBackgroundWorkAction"
@@ -9948,8 +10083,33 @@ doc = "Invokes `completion.onComplete` or `completion.onError` on the UI executo
 
 [[members]]
 type = "GUIBackgroundWorkAction"
+name = "detachCompletion"
+doc = "Detaches `_completion` on the UI thread so worker threads never retain or drop it."
+
+[[members]]
+type = "GUIBackgroundWorkAction"
+name = "error"
+doc = "Returns the captured error string when `failed()` is true."
+
+[[members]]
+type = "GUIBackgroundWorkAction"
+name = "failed"
+doc = "Reports whether `runOnWorker()` threw an error."
+
+[[members]]
+type = "GUIBackgroundWorkAction"
+name = "handle"
+doc = "Returns the cancellation handle for this work action."
+
+[[members]]
+type = "GUIBackgroundWorkAction"
 name = "runOnWorker"
 doc = "Runs `work.run()` on the worker thread and captures any thrown error."
+
+[[members]]
+type = "GUIBackgroundWorkUICompletion"
+name = "deliver"
+doc = "Invokes `onComplete` or `onError` on the UI executor from the worker action's captured state."
 
 [[members]]
 type = "GUICaptureLayer"
@@ -17809,7 +17969,7 @@ doc = "Where the practice layer is."
 [[members]]
 type = "RealtimeClipPracticeTelemetry"
 name = "xruns"
-doc = "Device overruns and underruns."
+doc = "Observed device overruns, underruns, and stream discontinuities."
 
 [[members]]
 type = "RealtimeClipPracticeTelemetry"
@@ -21428,6 +21588,11 @@ doc = "Adds a command whose successful exit requests attention."
 
 [[members]]
 type = "SystemTray"
+name = "attentionArgv"
+doc = "Adds a structured argv attention probe command without shell interpolation."
+
+[[members]]
+type = "SystemTray"
 name = "attentionIcon"
 doc = "Selects the alternate icon displayed while an attention condition holds."
 
@@ -21440,6 +21605,11 @@ doc = "Reports whether a native tray provider is currently attached."
 type = "SystemTray"
 name = "checkItem"
 doc = "Adds a checked item whose state command exits zero when checked."
+
+[[members]]
+type = "SystemTray"
+name = "checkItemArgv"
+doc = "Adds a checked item driven by structured argv commands without shell interpolation."
 
 [[members]]
 type = "SystemTray"
@@ -21468,6 +21638,11 @@ doc = "Adds a labeled command to the tray menu."
 
 [[members]]
 type = "SystemTray"
+name = "itemArgv"
+doc = "Adds a labeled structured argv command to the tray menu without shell interpolation."
+
+[[members]]
+type = "SystemTray"
 name = "model"
 doc = "Mutable tray configuration used to create the native icon and menu."
 
@@ -21475,6 +21650,11 @@ doc = "Mutable tray configuration used to create the native icon and menu."
 type = "SystemTray"
 name = "onClick"
 doc = "Sets the command invoked by a primary click."
+
+[[members]]
+type = "SystemTray"
+name = "onClickArgv"
+doc = "Sets a structured argv command invoked by a primary click without shell interpolation."
 
 [[members]]
 type = "SystemTray"
@@ -21490,6 +21670,11 @@ doc = "Asks the running tray provider to exit its loop."
 type = "SystemTray"
 name = "radioItem"
 doc = "Adds a radio item whose state command determines its selection."
+
+[[members]]
+type = "SystemTray"
+name = "radioItemArgv"
+doc = "Adds a radio item driven by structured argv commands without shell interpolation."
 
 [[members]]
 type = "SystemTray"
@@ -21520,6 +21705,11 @@ doc = "Create the native item and menu once; native failure throws."
 type = "SystemTray"
 name = "status"
 doc = "Adds a status row whose label can be refreshed from command output."
+
+[[members]]
+type = "SystemTray"
+name = "statusArgv"
+doc = "Adds a status row probed by a structured argv command without shell interpolation."
 
 [[members]]
 type = "SystemTray"
@@ -23468,8 +23658,18 @@ doc = "The icon asks for attention while `command` exits 0, and stops when it no
 
 [[members]]
 type = "Tray"
+name = "attentionArgv"
+doc = "Adds a structured argv attention probe command that runs without shell interpolation."
+
+[[members]]
+type = "Tray"
 name = "attentionCommands"
-doc = "Commands used to determine when the tray should request attention."
+doc = "Legacy commands used to determine when the tray should request attention."
+
+[[members]]
+type = "Tray"
+name = "attentionCommandsArgv"
+doc = "Structured argv commands used to determine when the tray should request attention."
 
 [[members]]
 type = "Tray"
@@ -23493,8 +23693,28 @@ doc = "A checkable item: the mark mirrors stateCommand's exit status (0 = on), p
 
 [[members]]
 type = "Tray"
+name = "checkItemArgv"
+doc = "Adds a checkable menu item whose activation and state probe run via structured argv."
+
+[[members]]
+type = "Tray"
 name = "clickCommand"
-doc = "Command invoked by a primary click on the tray icon."
+doc = "Legacy command string invoked by a primary click on the tray icon."
+
+[[members]]
+type = "Tray"
+name = "clickCommandArgv"
+doc = "Structured argv command invoked by a primary click on the tray icon."
+
+[[members]]
+type = "Tray"
+name = "hasAttentionCommands"
+doc = "Reports whether any attention probe command is configured."
+
+[[members]]
+type = "Tray"
+name = "hasClickCommand"
+doc = "Reports whether a primary click command is configured via argv or legacy string."
 
 [[members]]
 type = "Tray"
@@ -23513,6 +23733,11 @@ doc = "Adds a labeled command to the tray menu."
 
 [[members]]
 type = "Tray"
+name = "itemArgv"
+doc = "Adds a labeled structured argv command to the tray menu without shell interpolation."
+
+[[members]]
+type = "Tray"
 name = "items"
 doc = "Menu rows in display order."
 
@@ -23523,13 +23748,28 @@ doc = "What a click on the icon itself runs. With one, a host that tells the two
 
 [[members]]
 type = "Tray"
+name = "onClickArgv"
+doc = "Sets a structured argv command invoked by a primary click without shell interpolation."
+
+[[members]]
+type = "Tray"
 name = "radioItem"
 doc = "Radio state is supplied by one mutually exclusive external setting."
 
 [[members]]
 type = "Tray"
+name = "radioItemArgv"
+doc = "Adds a mutually exclusive radio menu item driven by structured argv commands."
+
+[[members]]
+type = "Tray"
 name = "status"
 doc = "A line of status: `label: ` and the first line `command` prints, or the label alone when it prints nothing. The command runs when the tray is shown and again each time the menu that holds the line opens; choosing the line does nothing. With an attentionCommand the icon also asks for attention while that command exits 0 (see attention)."
+
+[[members]]
+type = "Tray"
+name = "statusArgv"
+doc = "Adds a status line whose output is probed via a structured argv command without shell interpolation."
 
 [[members]]
 type = "Tray"
@@ -23552,9 +23792,39 @@ name = "tooltip"
 doc = "Hover text for the tray icon."
 
 [[members]]
+type = "TrayCommand"
+name = "args"
+doc = "Argument vector passed directly to the spawned process."
+
+[[members]]
+type = "TrayCommand"
+name = "clone"
+doc = "Returns an independent copy of this command and its argument vector."
+
+[[members]]
+type = "TrayCommand"
+name = "executable"
+doc = "Executable path or program name resolved without invoking a shell."
+
+[[members]]
+type = "TrayCommand"
+name = "isEmpty"
+doc = "Reports whether the command has no executable configured."
+
+[[members]]
+type = "TrayCommand"
+name = "parseArgv"
+doc = "Splits a simple command string into an argv vector without invoking a shell."
+
+[[members]]
 type = "TrayItem"
 name = "command"
-doc = "Command invoked when the tray row is activated."
+doc = "Legacy command string invoked when the tray row is activated."
+
+[[members]]
+type = "TrayItem"
+name = "commandArgv"
+doc = "Structured argv command invoked when the tray row is activated, bypassing shell parsing."
 
 [[members]]
 type = "TrayItem"
@@ -23565,6 +23835,21 @@ doc = "Marks the tray item unavailable for activation."
 type = "TrayItem"
 name = "enabled"
 doc = "Whether the item accepts input."
+
+[[members]]
+type = "TrayItem"
+name = "fromArgv"
+doc = "Creates an enabled tray row with a structured argv activation command."
+
+[[members]]
+type = "TrayItem"
+name = "hasStateCommand"
+doc = "Reports whether this item defines either a structured or legacy state probe command."
+
+[[members]]
+type = "TrayItem"
+name = "hasTextCommand"
+doc = "Reports whether this item defines either a structured or legacy status-text probe command."
 
 [[members]]
 type = "TrayItem"
@@ -23589,12 +23874,32 @@ doc = "Identifier of the submenu containing this row."
 [[members]]
 type = "TrayItem"
 name = "stateCommand"
-doc = "Command used to determine whether this tray item is checked."
+doc = "Legacy command string used to determine whether this tray item is checked."
+
+[[members]]
+type = "TrayItem"
+name = "stateCommandArgv"
+doc = "Structured argv command used to determine whether this tray item is checked."
 
 [[members]]
 type = "TrayItem"
 name = "textCommand"
-doc = "Command used to refresh the displayed status text."
+doc = "Legacy command string used to refresh the displayed status text."
+
+[[members]]
+type = "TrayItem"
+name = "textCommandArgv"
+doc = "Structured argv command used to refresh the displayed status text."
+
+[[members]]
+type = "TrayItem"
+name = "withStateArgv"
+doc = "Attaches a structured argv state probe command to this item."
+
+[[members]]
+type = "TrayItem"
+name = "withTextArgv"
+doc = "Attaches a structured argv status-text probe command to this item."
 
 [[members]]
 type = "TraySignal"

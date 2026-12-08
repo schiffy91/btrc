@@ -23,9 +23,11 @@
 //! state.
 //!
 //! Clip positions (seek, loop bounds, `RealtimeClipClock.frame()`) count clip
-//! frames, at the transport format's sample rate. Between frames the transport
-//! interpolates linearly, so a speed other than 1 changes the pitch. Each
-//! output sample is the clip sample times the volume; with practice configured
+//! frames, at the transport format's sample rate. At speed 1.0 the transport
+//! renders source frames directly; at other speeds it applies allocation-free
+//! WSOLA time-stretching to preserve pitch (falling back to linear
+//! interpolation when the clip or loop is shorter than the analysis window).
+//! Each output sample is scaled by the volume; with practice configured
 //! (see `RealtimeClipPracticeConfiguration`), monitoring and the click are added
 //! and the sum is clamped to -1 to 1.
 //!
@@ -1641,8 +1643,9 @@ class RealtimeClipTransport implements IRealtimeClipTransport {
 
 	/// Queues a playback speed for the current clip.
 	///
-	/// The clip is resampled by linear interpolation, so its pitch changes with
-	/// the speed.
+	/// At speed 1.0 samples pass through bit-exact; at other speeds WSOLA
+	/// time-stretching preserves pitch across clips and loops at least one
+	/// analysis window long, falling back to linear interpolation on shorter spans.
 	///
 	/// @returns the same statuses as `play`, and
 	/// `REALTIME_CLIP_TRANSPORT_INVALID_ARGUMENT` for a null speed

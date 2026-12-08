@@ -166,6 +166,9 @@ static inline void __btrc_arc_validate_unlocked(void* object) {
 static void** __btrc_suspects = NULL;
 static int __btrc_suspect_count = 0;
 static _Atomic int __btrc_suspect_count_atomic = 0;
+static _Atomic unsigned long long __btrc_suspect_adds_atomic = 0ULL;
+static _Atomic unsigned long long __btrc_suspect_last_collected_adds = 0ULL;
+static _Atomic unsigned long long __btrc_cycle_collections_atomic = 0ULL;
 static __btrc_visit_fn* __btrc_visit_table = NULL;
 static __btrc_destroy_fn* __btrc_destroy_table = NULL;
 static void** __btrc_suspect_keys = NULL;
@@ -173,6 +176,27 @@ static void** __btrc_suspect_keys = NULL;
  * scans the buffer. */
 static int* __btrc_suspect_slots = NULL;
 static int __btrc_suspect_key_cap = 0;
+
+/* Automatic deferred cycle collection thresholds: live UI trees hold small
+ * sets of cyclic suspects (such as view <-> state), so dropping ordinary
+ * temporary objects must not trigger stop-the-world graph walks until suspect
+ * pressure reaches the count threshold or growth watermark. Explicit
+ * __btrc_collect_cycles(), __btrc_flush_cycles(), and shutdown teardown still
+ * force deterministic collection. */
+#define __BTRC_ARC_AUTO_CYCLE_THRESHOLD 256
+#define __BTRC_ARC_AUTO_CYCLE_GROWTH 128ULL
+
+static inline int __btrc_arc_auto_cycles_due(void) {
+    int count = atomic_load_explicit(
+        &__btrc_suspect_count_atomic, memory_order_relaxed);
+    if (count <= 0) return 0;
+    if (count >= __BTRC_ARC_AUTO_CYCLE_THRESHOLD) return 1;
+    unsigned long long adds = atomic_load_explicit(
+        &__btrc_suspect_adds_atomic, memory_order_acquire);
+    unsigned long long last = atomic_load_explicit(
+        &__btrc_suspect_last_collected_adds, memory_order_acquire);
+    return adds >= last && (adds - last) >= __BTRC_ARC_AUTO_CYCLE_GROWTH;
+}
 /* btrc-runtime-helper:end __btrc_suspect_state */
 /* btrc-runtime-helper:begin __btrc_suspect_capacity */
 static int __btrc_suspect_cap = 0;
@@ -278,6 +302,7 @@ static inline void __btrc_suspect_locked(void* obj, __btrc_visit_fn visit,
     __btrc_suspect_slots[key] = __btrc_suspect_count;
     __btrc_suspect_count++;
     atomic_store_explicit(&header->in_suspects, 1, memory_order_release);
+    atomic_fetch_add_explicit(&__btrc_suspect_adds_atomic, 1ULL, memory_order_release);
     atomic_store_explicit(
         &__btrc_suspect_count_atomic, __btrc_suspect_count, memory_order_release);
 }
@@ -331,6 +356,17 @@ typedef struct __btrc_arc_shared_locks {
 static _Atomic int __btrc_arc_lock_word = 0;
 static __btrc_arc_shared_locks __btrc_arc_shared;
 
+#if !defined(BTRC_FREESTANDING)
+#if defined(_WIN32)
+#if !defined(_WINBASE_) && !defined(_SYNCHAPI_H_) && !defined(_PROCESSTHREADSAPI_H_)
+extern int SwitchToThread(void);
+extern void Sleep(unsigned long dwMilliseconds);
+#endif
+#else
+extern int sched_yield(void);
+#endif
+#endif
+
 static inline void __btrc_arc_lock_relax(void) {
 #if defined(__aarch64__) || defined(__arm__)
     __asm__ __volatile__("yield" ::: "memory");
@@ -339,12 +375,55 @@ static inline void __btrc_arc_lock_relax(void) {
 #endif
 }
 
+/* Adaptive spin-then-park backoff: short CPU relax spin for uncontended
+ * handoff, then OS yield to avoid priority-inversion starvation, then
+ * bounded microsecond sleep so contended waiters never burn 100% CPU. */
+static inline void __btrc_arc_lock_backoff(unsigned int* spins) {
+    unsigned int step = *spins;
+    if (step < 32u) {
+        unsigned int reps = 1u << (step < 3u ? step : 3u);
+        for (unsigned int i = 0u; i < reps; i++)
+            __btrc_arc_lock_relax();
+        *spins = step + 1u;
+        return;
+    }
+#if defined(BTRC_FREESTANDING)
+    __btrc_arc_lock_relax();
+#elif defined(_WIN32)
+    if (step < 64u) {
+        (void)SwitchToThread();
+        *spins = step + 1u;
+    } else {
+        Sleep(1u);
+    }
+#else
+    if (step < 64u) {
+        (void)sched_yield();
+        *spins = step + 1u;
+    } else {
+#if defined(CLOCK_REALTIME)
+        unsigned int shift = step - 64u;
+        long ns = 50000L << (shift < 4u ? shift : 4u);
+        if (ns > 1000000L) ns = 1000000L;
+        struct timespec req;
+        req.tv_sec = 0;
+        req.tv_nsec = ns;
+        (void)nanosleep(&req, NULL);
+        if (step < 68u) *spins = step + 1u;
+#else
+        (void)sched_yield();
+#endif
+    }
+#endif
+}
+
 static inline void __btrc_arc_spin_lock(_Atomic int* word) {
+    unsigned int spins = 0u;
     for (;;) {
         if (!atomic_exchange_explicit(word, 1, memory_order_acquire))
             return;
         while (atomic_load_explicit(word, memory_order_relaxed))
-            __btrc_arc_lock_relax();
+            __btrc_arc_lock_backoff(&spins);
     }
 }
 
@@ -372,17 +451,19 @@ static inline size_t __btrc_arc_my_stripe(void) {
 
 static inline void __btrc_arc_drain_all_mutators(void) {
     for (size_t i = 0; i < __BTRC_ARC_STRIPE_COUNT; i++) {
+        unsigned int spins = 0u;
         while (atomic_load_explicit(
                 &__btrc_arc_shared.stripes[i].active, memory_order_seq_cst) != 0)
-            __btrc_arc_lock_relax();
+            __btrc_arc_lock_backoff(&spins);
     }
 }
 
 static inline int __btrc_arc_any_topology_active(void) {
     for (size_t i = 0; i < __BTRC_ARC_STRIPE_COUNT; i++) {
+        unsigned int spins = 0u;
         while (atomic_load_explicit(
                 &__btrc_arc_shared.stripes[i].topo_entering, memory_order_seq_cst) != 0)
-            __btrc_arc_lock_relax();
+            __btrc_arc_lock_backoff(&spins);
         if (atomic_load_explicit(
                 &__btrc_arc_shared.stripes[i].topology, memory_order_seq_cst) != 0)
             return 1;
@@ -403,6 +484,7 @@ static inline int __btrc_arc_any_topology_active(void) {
     __btrc_arc_spin_unlock(&__btrc_arc_shared.slot_locks[(stripe)].word)
 #define __btrc_arc_obj_lock(object) do { \
     _Atomic unsigned short* __btrc_pl = &__btrc_arc_header_of(object)->pin_lock; \
+    unsigned int __btrc_spins = 0u; \
     for (;;) { \
         if (!(atomic_fetch_or_explicit( \
                 __btrc_pl, __BTRC_ARC_OBJ_LOCK_BIT, memory_order_acquire) \
@@ -410,7 +492,7 @@ static inline int __btrc_arc_any_topology_active(void) {
             break; \
         while (atomic_load_explicit(__btrc_pl, memory_order_relaxed) \
                 & __BTRC_ARC_OBJ_LOCK_BIT) \
-            __btrc_arc_lock_relax(); \
+            __btrc_arc_lock_backoff(&__btrc_spins); \
     } \
 } while (0)
 #define __btrc_arc_obj_unlock(object) \
@@ -460,6 +542,7 @@ static _Atomic int __btrc_arc_snapshotting = 0;
 /* btrc-runtime-helper:begin __btrc_arc_mutation_lock */
 static inline void __btrc_arc_mutator_enter(size_t stripe) {
     if (__btrc_tls.arc_topology_depth > 0) return;
+    unsigned int spins = 0u;
     for (;;) {
         if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_relaxed)) {
             fprintf(stderr, "btrc: ARC operation after shutdown\n");
@@ -474,7 +557,7 @@ static inline void __btrc_arc_mutator_enter(size_t stripe) {
             &__btrc_arc_shared.stripes[stripe].active, 1, memory_order_release);
         while (atomic_load_explicit(
                 &__btrc_arc_snapshotting, memory_order_acquire))
-            __btrc_arc_lock_relax();
+            __btrc_arc_lock_backoff(&spins);
     }
 }
 
@@ -502,6 +585,7 @@ static void* __btrc_arc_topology_begin(void) {
         return (void*)&__btrc_arc_topology_active;
     }
     size_t stripe = __btrc_arc_my_stripe();
+    unsigned int spins = 0u;
     for (;;) {
         if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {
             fprintf(stderr, "btrc: ARC operation after shutdown\n");
@@ -518,7 +602,7 @@ static void* __btrc_arc_topology_begin(void) {
                 fprintf(stderr, "btrc: ARC operation after shutdown\n");
                 exit(1);
             }
-            __btrc_arc_lock_relax();
+            __btrc_arc_lock_backoff(&spins);
         }
         atomic_fetch_add_explicit(
             &__btrc_arc_shared.stripes[stripe].topo_entering, 1, memory_order_seq_cst);
@@ -625,6 +709,7 @@ static _Atomic int __btrc_arc_snapshot_pending = 0;
 /* btrc-runtime-helper:end __btrc_arc_snapshot_gate_state */
 /* btrc-runtime-helper:begin __btrc_arc_exclusive_snapshot */
 static void __btrc_arc_exclusive_snapshot_begin(void) {
+    unsigned int spins = 0u;
     for (;;) {
         __btrc_arc_lock_raw();
         if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {
@@ -651,8 +736,9 @@ static void __btrc_arc_exclusive_snapshot_begin(void) {
                     &__btrc_arc_snapshot_pending, memory_order_acquire)
                 || atomic_load_explicit(
                     &__btrc_arc_snapshotting, memory_order_acquire))
-            __btrc_arc_lock_relax();
+            __btrc_arc_lock_backoff(&spins);
     }
+    spins = 0u;
     for (;;) {
         if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {
             fprintf(stderr, "btrc: ARC operation after shutdown\n");
@@ -676,7 +762,7 @@ static void __btrc_arc_exclusive_snapshot_begin(void) {
             }
             __btrc_arc_unlock_raw();
         }
-        __btrc_arc_lock_relax();
+        __btrc_arc_lock_backoff(&spins);
     }
 }
 
@@ -1293,6 +1379,8 @@ static void __btrc_arc_maybe_suspect_pinned(
                     && !__btrc_arc_incoming_teardown_pending(object)
                     && !__btrc_arc_reverse_proves_live(object)) {
                 __btrc_suspect_locked(object, type->visit, type->destroy);
+                if (__btrc_tls.arc_draining == 1)
+                    __btrc_tls.arc_draining = 2;
             }
             atomic_fetch_sub_explicit(&root_hdr->pin_lock, 1u, memory_order_release);
             __btrc_arc_lock_raw();
@@ -1312,9 +1400,7 @@ static void __btrc_arc_maybe_suspect_pinned(
         __btrc_arc_suspect_lock();
         __btrc_suspect_locked(object, type->visit, type->destroy);
         __btrc_arc_suspect_unlock();
-        if (__btrc_tls.arc_topology_depth > 0
-                && atomic_load_explicit(
-                    &__btrc_suspect_count_atomic, memory_order_acquire) > 0) {
+        if (__btrc_tls.arc_topology_depth > 0 && __btrc_arc_auto_cycles_due()) {
             atomic_store_explicit(
                 &__btrc_arc_topology_flush_pending, 1, memory_order_release);
         }
@@ -2476,6 +2562,11 @@ static void __btrc_cycle_snapshot(__btrc_cycle_context* context) {
     }
     __btrc_suspect_count = 0;
     atomic_store_explicit(&__btrc_suspect_count_atomic, 0, memory_order_release);
+    atomic_store_explicit(
+        &__btrc_suspect_last_collected_adds,
+        atomic_load_explicit(&__btrc_suspect_adds_atomic, memory_order_acquire),
+        memory_order_release);
+    atomic_fetch_add_explicit(&__btrc_cycle_collections_atomic, 1ULL, memory_order_relaxed);
     if (__btrc_suspect_keys) {
         size_t bytes = __btrc_cycle_capacity_bytes(
             __btrc_suspect_key_cap, sizeof(void*),
@@ -2578,6 +2669,7 @@ static void __btrc_cycle_reclaim(__btrc_cycle_context* context) {
     }
 }
 static int __btrc_collect_cycles_once(void) {
+    unsigned int spins = 0u;
     for (;;) {
         __btrc_arc_lock_raw();
         if (atomic_load_explicit(&__btrc_arc_shutdown, memory_order_acquire)) {
@@ -2591,7 +2683,7 @@ static int __btrc_collect_cycles_once(void) {
                 || atomic_load_explicit(
                     &__btrc_arc_snapshotting, memory_order_acquire)) {
             __btrc_arc_unlock_raw();
-            __btrc_arc_lock_relax();
+            __btrc_arc_lock_backoff(&spins);
             continue;
         }
         if (atomic_load_explicit(&__btrc_suspect_count_atomic, memory_order_acquire) == 0) {
@@ -2664,8 +2756,7 @@ static void __btrc_arc_drain_deferred(int force_cycles) {
         exit(1);
     }
     if (__btrc_tls.arc_topology_depth > 0) {
-        if (force_cycles || __btrc_tls.arc_deferred_head
-                || atomic_load_explicit(&__btrc_suspect_count_atomic, memory_order_acquire) > 0)
+        if (force_cycles || __btrc_arc_auto_cycles_due())
             atomic_store_explicit(&__btrc_arc_topology_flush_pending, 1, memory_order_release);
         return;
     }
@@ -2677,6 +2768,10 @@ static void __btrc_arc_drain_deferred(int force_cycles) {
 
     __btrc_tls.arc_draining = 1;
     int cascade = 0;
+    unsigned long long start_adds = atomic_load_explicit(
+        &__btrc_suspect_adds_atomic, memory_order_acquire);
+    unsigned long long start_collections = atomic_load_explicit(
+        &__btrc_cycle_collections_atomic, memory_order_acquire);
     /* Under error returns, hooks, destroy functions and the foreign releases
      * they make run with the flag clear: an error that is already propagating
      * waits here for the whole drain. No error leaves the drain, so a release
@@ -2704,8 +2799,9 @@ static void __btrc_arc_drain_deferred(int force_cycles) {
             header->suppress_hook = 0;
             atomic_store_explicit(&header->state, __BTRC_ARC_DESTROYING, memory_order_release);
             const __btrc_arc_type* type = header->type;
+            unsigned int pin_spins = 0u;
             while (atomic_load_explicit(&header->pin_lock, memory_order_acquire) != 0u)
-                __btrc_arc_lock_relax();
+                __btrc_arc_lock_backoff(&pin_spins);
 
             if (type->visit || type->hook) cascade = 1;
             /* A hook failure does not come back from the guard. An error
@@ -2725,9 +2821,40 @@ static void __btrc_arc_drain_deferred(int force_cycles) {
                 && !__btrc_arc_any_topology_active()
                 && atomic_load_explicit(&__btrc_arc_topology_active, memory_order_relaxed) == 0)
             atomic_store_explicit(&__btrc_arc_topology_flush_pending, 0, memory_order_release);
-        if (!(pending && (force_cycles || cascade || flush_req))) break;
+        int exposed_dead_cycle = (__btrc_tls.arc_draining == 2);
+        __btrc_tls.arc_draining = 1;
+        int auto_due = 0;
+        if (pending && !force_cycles && !flush_req && cascade) {
+            unsigned long long cur_adds = atomic_load_explicit(
+                &__btrc_suspect_adds_atomic, memory_order_acquire);
+            unsigned long long cur_collections = atomic_load_explicit(
+                &__btrc_cycle_collections_atomic, memory_order_acquire);
+            if (__btrc_arc_auto_cycles_due() || exposed_dead_cycle) {
+                auto_due = 1;
+            } else if (cur_adds > start_adds) {
+                if (cur_collections > start_collections) {
+                    /* A concurrent cycle collection ran while this terminal
+                     * drain was in flight and could not reclaim edges still
+                     * held by the destroying object; finish that pass now. */
+                    auto_due = 1;
+                } else if (__btrc_arc_any_topology_active()) {
+                    /* A release on this thread introduced a suspect while
+                     * another thread holds a topology scope: hand off the
+                     * flush to that scope's completion instead of stalling. */
+                    atomic_store_explicit(
+                        &__btrc_arc_topology_flush_pending, 1, memory_order_release);
+                }
+            }
+        }
+        if (!(pending && (force_cycles || flush_req || auto_due))) break;
         int collected = __btrc_collect_cycles_once();
-        if (collected == 1) continue;
+        if (collected == 1) {
+            start_adds = atomic_load_explicit(
+                &__btrc_suspect_adds_atomic, memory_order_acquire);
+            start_collections = atomic_load_explicit(
+                &__btrc_cycle_collections_atomic, memory_order_acquire);
+            continue;
+        }
         break;
     }
     __btrc_tls.arc_draining = 0;
@@ -2754,7 +2881,7 @@ static inline int __btrc_poll_cycles(void) {
         fprintf(stderr, "btrc: ARC operation after shutdown\n");
         exit(1);
     }
-    if (atomic_load_explicit(&__btrc_suspect_count_atomic, memory_order_relaxed) >= 256)
+    if (__btrc_arc_auto_cycles_due())
         __btrc_arc_drain_deferred(1);
     return 0;
 }
@@ -2855,6 +2982,9 @@ static inline void __btrc_cycle_state_cleanup(void) {
     __btrc_reverse_marks = NULL;
     __btrc_suspect_count = __btrc_suspect_cap = 0;
     atomic_store_explicit(&__btrc_suspect_count_atomic, 0, memory_order_release);
+    atomic_store_explicit(&__btrc_suspect_adds_atomic, 0ULL, memory_order_release);
+    atomic_store_explicit(&__btrc_suspect_last_collected_adds, 0ULL, memory_order_release);
+    atomic_store_explicit(&__btrc_cycle_collections_atomic, 0ULL, memory_order_release);
     __btrc_suspect_key_cap = 0;
     __btrc_reverse_queue_cap = __btrc_reverse_key_cap = 0;
     atomic_store_explicit(&__btrc_reverse_count, 0, memory_order_release);
@@ -2981,8 +3111,9 @@ static inline int __btrc_arc_release_stack(
     header->suppress_hook = 0;
     atomic_store_explicit(&header->live_witness, NULL, memory_order_relaxed);
     atomic_store_explicit(&header->state, __BTRC_ARC_DESTROYING, memory_order_release);
+    unsigned int pin_spins = 0u;
     while (atomic_load_explicit(&header->pin_lock, memory_order_acquire) != 0u)
-        __btrc_arc_lock_relax();
+        __btrc_arc_lock_backoff(&pin_spins);
     char parked_error[sizeof __btrc_tls.error_msg];
     int has_parked = __btrc_tls.error_pending;
     parked_error[0] = '\0';

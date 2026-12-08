@@ -77,10 +77,19 @@ struct BtrcGpuSampler {
 	void* sampler; /* id<MTLSamplerState> */
 };
 
+typedef struct BtrcMetalOwnedShader {
+	BtrcGpuShaderDescriptor descriptor;
+	char* name;
+	BtrcGpuBindingDescriptor* bindings;
+	char** bindingNames;
+	uint32_t bindingCount;
+} BtrcMetalOwnedShader;
+
 struct BtrcGpuPipeline {
 	void* state;        /* id<MTLComputePipelineState> or id<MTLRenderPipelineState> */
 	void* depthStencil; /* id<MTLDepthStencilState>, render only */
 	const BtrcGpuShaderDescriptor* shaders[2];
+	BtrcMetalOwnedShader* ownedShader; /* heap-allocated descriptor owned by fused pipelines */
 	MTLSize threadsPerGroup;
 	MTLPrimitiveType primitive;
 	MTLCullMode cull;
@@ -857,8 +866,81 @@ static BtrcGpuPipeline* btrcMetalRenderPipelineCreate(BtrcGpuDevice* device, con
 	}
 }
 
+static char* btrcMetalCopyString(const char* text) {
+	if (text == NULL) { return NULL; }
+	size_t length = strlen(text) + 1u;
+	char* copy = (char*)malloc(length);
+	if (copy != NULL) { memcpy(copy, text, length); }
+	return copy;
+}
+
+static void btrcMetalOwnedShaderFree(BtrcMetalOwnedShader* owned) {
+	if (owned == NULL) { return; }
+	if (owned->bindingNames != NULL) {
+		for (uint32_t index = 0u; index < owned->bindingCount; index++) {
+			free(owned->bindingNames[index]);
+		}
+		free(owned->bindingNames);
+	}
+	free(owned->bindings);
+	free(owned->name);
+	free(owned);
+}
+
+static BtrcMetalOwnedShader* btrcMetalOwnedShaderClone(const BtrcGpuShaderDescriptor* source) {
+	if (source == NULL) { return NULL; }
+	BtrcMetalOwnedShader* owned = (BtrcMetalOwnedShader*)calloc(1u, sizeof *owned);
+	if (owned == NULL) { return NULL; }
+	owned->descriptor = *source;
+	owned->descriptor.name = NULL;
+	owned->descriptor.payloads = NULL;
+	owned->descriptor.payloadCount = 0u;
+	owned->descriptor.bindings = NULL;
+	owned->descriptor.bindingCount = 0u;
+	owned->descriptor.attributes = NULL;
+	owned->descriptor.attributeCount = 0u;
+	owned->descriptor.vertexBuffers = NULL;
+	owned->descriptor.vertexBufferCount = 0u;
+	owned->descriptor.specializationTypes = NULL;
+	owned->descriptor.specializationValues = NULL;
+	owned->descriptor.specializationCount = 0u;
+	if (source->name != NULL) {
+		owned->name = btrcMetalCopyString(source->name);
+		if (owned->name == NULL) {
+			btrcMetalOwnedShaderFree(owned);
+			return NULL;
+		}
+		owned->descriptor.name = owned->name;
+	}
+	if (source->bindingCount > 0u && source->bindings != NULL) {
+		owned->bindings = (BtrcGpuBindingDescriptor*)calloc(source->bindingCount, sizeof *owned->bindings);
+		owned->bindingNames = (char**)calloc(source->bindingCount, sizeof *owned->bindingNames);
+		if (owned->bindings == NULL || owned->bindingNames == NULL) {
+			btrcMetalOwnedShaderFree(owned);
+			return NULL;
+		}
+		owned->bindingCount = source->bindingCount;
+		for (uint32_t index = 0u; index < source->bindingCount; index++) {
+			owned->bindings[index] = source->bindings[index];
+			owned->bindings[index].name = NULL;
+			if (source->bindings[index].name != NULL) {
+				owned->bindingNames[index] = btrcMetalCopyString(source->bindings[index].name);
+				if (owned->bindingNames[index] == NULL) {
+					btrcMetalOwnedShaderFree(owned);
+					return NULL;
+				}
+				owned->bindings[index].name = owned->bindingNames[index];
+			}
+		}
+		owned->descriptor.bindings = owned->bindings;
+		owned->descriptor.bindingCount = source->bindingCount;
+	}
+	return owned;
+}
+
 static void btrcMetalPipelineDestroy(BtrcGpuPipeline* pipeline) {
 	if (pipeline == NULL) { return; }
+	btrcMetalOwnedShaderFree(pipeline->ownedShader);
 	btrcMetalUnhold(pipeline->depthStencil);
 	btrcMetalUnhold(pipeline->state);
 	free(pipeline);
@@ -1644,6 +1726,7 @@ static BtrcGpuPipeline* btrcMetalFusedPipelineCreate(BtrcGpuDevice* device, cons
 					[src appendString:ln];
 					[src appendString:@"\n"];
 				}
+				BTRC_METAL_DROP(body);
 			}
 			NSMutableString* stageCallArgs = [NSMutableString string];
 			uint32_t auxIdx = 0u;
@@ -1700,11 +1783,15 @@ static BtrcGpuPipeline* btrcMetalFusedPipelineCreate(BtrcGpuDevice* device, cons
 			[src appendString:@"  _dst[_gid] = _val;\n}\n"];
 		}
 
-		NSData* utf8 = [src dataUsingEncoding:NSUTF8StringEncoding];
+		const char* utf8Str = [src UTF8String];
+		if (utf8Str == NULL) {
+			btrcMetalFail(error, BTRC_GPU_OUT_OF_MEMORY, "Metal: cannot encode fused shader source");
+			return NULL;
+		}
 		BtrcGpuShaderPayload payload = {
 			.format = BTRC_GPU_PAYLOAD_MSL_SOURCE,
-			.data = (const uint8_t*)utf8.bytes,
-			.size = (uint64_t)utf8.length,
+			.data = (const uint8_t*)utf8Str,
+			.size = (uint64_t)strlen(utf8Str) + 1u,
 			.entry = "btrc_fused_main",
 		};
 		BtrcGpuShaderDescriptor synth;
@@ -1721,7 +1808,22 @@ static BtrcGpuPipeline* btrcMetalFusedPipelineCreate(BtrcGpuDevice* device, cons
 		synth.workgroupSize[0] = isPixels ? 8u : 64u;
 		synth.workgroupSize[1] = isPixels ? 8u : 1u;
 		synth.workgroupSize[2] = 1u;
-		return btrcMetalComputePipelineCreate(device, &synth, error);
+		BtrcMetalOwnedShader* ownedShader = btrcMetalOwnedShaderClone(&synth);
+		if (ownedShader == NULL) {
+			btrcMetalFail(error, BTRC_GPU_OUT_OF_MEMORY, "Metal: cannot allocate a fused shader descriptor");
+			return NULL;
+		}
+		ownedShader->descriptor.payloads = &payload;
+		ownedShader->descriptor.payloadCount = 1u;
+		BtrcGpuPipeline* pipeline = btrcMetalComputePipelineCreate(device, &ownedShader->descriptor, error);
+		ownedShader->descriptor.payloads = NULL;
+		ownedShader->descriptor.payloadCount = 0u;
+		if (pipeline == NULL) {
+			btrcMetalOwnedShaderFree(ownedShader);
+			return NULL;
+		}
+		pipeline->ownedShader = ownedShader;
+		return pipeline;
 	}
 }
 

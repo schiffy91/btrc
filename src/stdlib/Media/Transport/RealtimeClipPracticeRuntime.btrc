@@ -79,6 +79,8 @@ struct BtrcRealtimeClipPracticeContext {
 	unsigned long long countInClicks;
 	unsigned long long metronomeClicks;
 	unsigned long long callbackViolations;
+	int xrunsKnown;
+	unsigned long long xruns;
 	int monitorState;
 	int inputPeakPermille;
 };
@@ -156,6 +158,8 @@ static SPSCQueueOpenKind btrcRealtimeClipPracticeContextOpen(int sampleRate, int
 	context->countInClicks = 0ULL;
 	context->metronomeClicks = 0ULL;
 	context->callbackViolations = 0ULL;
+	context->xrunsKnown = 0;
+	context->xruns = 0ULL;
 	context->monitorState = (int)REALTIME_CLIP_INPUT_MONITOR_DISABLED;
 	context->inputPeakPermille = 0;
 	return SPSC_QUEUE_OPENED;
@@ -379,6 +383,12 @@ static SPSCQueueOpenKind btrcRealtimeClipPracticeContextOpen(int sampleRate, int
 	}
 }
 
+@realtime static void btrcRealtimeClipPracticeObserveBlock(struct BtrcRealtimeClipPracticeContext* context, bool xrunOccurred) {
+	if (context == null) { return; }
+	context->xrunsKnown = 1;
+	if (xrunOccurred) { btrcRealtimeIncrement(&context->xruns); }
+}
+
 @realtime static void btrcRealtimeClipPracticePublish(struct BtrcRealtimeClipPracticeContext* context, unsigned long long deviceFrame, unsigned long long mappingGeneration) {
 	if (context == null) { return; }
 	btrcRealtimeIncrement(&context->callbacks);
@@ -398,8 +408,8 @@ static SPSCQueueOpenKind btrcRealtimeClipPracticeContextOpen(int sampleRate, int
 	telemetry.inputPeakPermille = context->inputPeakPermille;
 	telemetry.inputLatencyKnown = context->configuration.inputLatencyKnown;
 	telemetry.inputLatencyFrames = context->configuration.inputLatencyFrames;
-	telemetry.xrunsKnown = 0;
-	telemetry.xruns = 0ULL;
+	telemetry.xrunsKnown = context->xrunsKnown;
+	telemetry.xruns = context->xrunsKnown != 0 ? context->xruns : 0ULL;
 	telemetry.callbackViolations = context->callbackViolations;
 	if (!SPSCQueues.tryPushBorrowed(context->telemetryQueue, &telemetry)) { btrcRealtimeIncrement(&context->droppedTelemetrySnapshots); }
 	context->inputPeakPermille = 0;

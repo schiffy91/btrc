@@ -1322,8 +1322,17 @@ void btrcShimPictureSet(BtrcShimControl* picture, const unsigned char* pixels, i
 	BTRC_ANDROID_CALL(env, "pictureSet", "(I[BII)V");
 	jbyteArray bytes = NULL;
 	if (pixels != NULL && width > 0 && height > 0) {
-		bytes = (*env)->NewByteArray(env, width * height * 4);
-		if (bytes != NULL) { (*env)->SetByteArrayRegion(env, bytes, 0, width * height * 4, (const jbyte*)pixels); }
+		unsigned long long uw = (unsigned long long)width;
+		unsigned long long uh = (unsigned long long)height;
+		unsigned long long maxJsize = 2147483647ULL;
+		unsigned long long maxSize = (unsigned long long)(size_t)-1;
+		unsigned long long limit = maxJsize < maxSize ? maxJsize : maxSize;
+		if (uw <= limit / 4ULL && uh <= (limit / 4ULL) / uw) {
+			size_t byteCount = (size_t)(uw * uh * 4ULL);
+			jsize length = (jsize)byteCount;
+			bytes = (*env)->NewByteArray(env, length);
+			if (bytes != NULL) { (*env)->SetByteArrayRegion(env, bytes, 0, length, (const jbyte*)pixels); }
+		}
 	}
 	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)picture->handle, bytes, (jint)width, (jint)height);
 	BTRC_ANDROID_DONE(env);

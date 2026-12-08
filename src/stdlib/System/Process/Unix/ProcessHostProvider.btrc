@@ -1196,7 +1196,7 @@ class ProcessHostProvider {
 		}
 	}
 
-	class int startBackground(string executable, Vector<string> arguments, Vector<string> environment, Vector<string> unsetEnvironment, string cwd, CommandOutput stdout, CommandOutput stderr, ChildStdin stdinMode) {
+	class int startBackground(string executable, Vector<string> arguments, Vector<string> environment, Vector<string> unsetEnvironment, string cwd, CommandOutput stdout, CommandOutput stderr, ChildStdin stdinMode, bool killOnDrop = false) {
 		ProcessHostProvider.validateEnvironment(environment, unsetEnvironment);
 		string resolved = ChildProcessExecutable.resolve(executable, cwd, environment, unsetEnvironment);
 		if (resolved.isEmpty()) {
@@ -1240,7 +1240,8 @@ class ProcessHostProvider {
 		bool combineStderr = stderr == COMMAND_OUTPUT_COMBINE;
 		int stdoutSource = stdout == COMMAND_OUTPUT_SUPPRESS ? nullWrite : -1;
 		int stderrSource = stderr == COMMAND_OUTPUT_SUPPRESS ? nullWrite : -1;
-		pid_t child = __btrc_posix_spawn_cloexec(resolved, execArguments, execEnvironment, hasCwd ? cwd : NULL, stdoutSource, stderrSource, nullRead, combineStderr ? 1 : 0, nullRead < 0 && ProcessHostProvider.inheritsOnExec(STDIN_FILENO) ? 1 : 0, stdoutSource < 0 && ProcessHostProvider.inheritsOnExec(STDOUT_FILENO) ? 1 : 0, stderrSource < 0 && !combineStderr && ProcessHostProvider.inheritsOnExec(STDERR_FILENO) ? 1 : 0);
+		int spawnFlags = (combineStderr ? 1 : 0) | (killOnDrop ? 2 : 0);
+		pid_t child = __btrc_posix_spawn_cloexec(resolved, execArguments, execEnvironment, hasCwd ? cwd : NULL, stdoutSource, stderrSource, nullRead, spawnFlags, nullRead < 0 && ProcessHostProvider.inheritsOnExec(STDIN_FILENO) ? 1 : 0, stdoutSource < 0 && ProcessHostProvider.inheritsOnExec(STDOUT_FILENO) ? 1 : 0, stderrSource < 0 && !combineStderr && ProcessHostProvider.inheritsOnExec(STDERR_FILENO) ? 1 : 0);
 		sigset_t previousSignalMask;
 		bool signalGuarded = false;
 		int startupError[2];

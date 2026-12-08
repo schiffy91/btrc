@@ -516,7 +516,7 @@ static bool bvk_batch_present(BtrcGpuBatch* batch, BtrcGpuSurface* surface, Btrc
 /* Encoding                                                            */
 /* ------------------------------------------------------------------ */
 
-#define BVK_MAX_SURFACES 4u
+#define BVK_INLINE_SURFACES 4u
 
 /* One buffer's combined accesses gathered for the next command before
  * `bvk_flush`. Keeping writes and reads separate lets a command that uses one
@@ -567,10 +567,12 @@ typedef struct BvkEncoder {
     uint32_t writtenCount;
     uint32_t writtenCapacity;
     /* Swapchains whose image this batch touches first, and those it presents. */
-    BtrcGpuSurface* waits[BVK_MAX_SURFACES];
+    BtrcGpuSurface** waits;
     uint32_t waitCount;
-    BtrcGpuSurface* presents[BVK_MAX_SURFACES];
+    uint32_t waitCapacity;
+    BtrcGpuSurface** presents;
     uint32_t presentCount;
+    uint32_t presentCapacity;
     /* The open render pass's target size, and the color targets it resolves. */
     uint32_t width;
     uint32_t height;
@@ -628,7 +630,13 @@ static void bvk_note_surface(BvkEncoder* encoder, BtrcGpuSurface* surface) {
     for (uint32_t index = 0; index < encoder->waitCount; index++) {
         if (encoder->waits[index] == surface) { return; }
     }
-    if (encoder->waitCount < BVK_MAX_SURFACES) { encoder->waits[encoder->waitCount++] = surface; }
+    BtrcGpuSurface** grown = bvk_grow(encoder->waits, &encoder->waitCapacity, encoder->waitCount + 1, sizeof *encoder->waits);
+    if (grown == NULL) {
+        encoder->exhausted = true;
+        return;
+    }
+    encoder->waits = grown;
+    encoder->waits[encoder->waitCount++] = surface;
 }
 
 /* Declares a use of a range of texture subresources by the command about to be
@@ -1332,7 +1340,14 @@ static bool bvk_encode_command(BvkEncoder* encoder, uint32_t position, BtrcGpuEr
             BtrcGpuTexture* texture = surface->images[surface->current];
             bvk_use_image(encoder, texture, 0, 1, 0, 1, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0);
             bvk_flush(encoder);
-            if (encoder->presentCount < BVK_MAX_SURFACES) { encoder->presents[encoder->presentCount++] = surface; }
+            BtrcGpuSurface** grown = bvk_grow(encoder->presents, &encoder->presentCapacity, encoder->presentCount + 1, sizeof *encoder->presents);
+            if (grown == NULL) {
+                encoder->exhausted = true;
+                bvk_fail(error, BTRC_GPU_OUT_OF_MEMORY, "Vulkan: out of memory tracking present surfaces");
+                return false;
+            }
+            encoder->presents = grown;
+            encoder->presents[encoder->presentCount++] = surface;
             return true;
         }
         default:
@@ -1454,17 +1469,48 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
     free(encoder.imageBarriers);
     free(encoder.written);
     if (!encoded) {
+        free(encoder.waits);
+        free(encoder.presents);
         free(fence);
         bvk_batch_retire(batch);
         return NULL;
     }
 
     uint64_t value = atomic_load(&device->submitted) + 1;
-    VkSemaphore waits[BVK_MAX_SURFACES];
-    VkPipelineStageFlags waitStages[BVK_MAX_SURFACES];
-    uint64_t waitValues[BVK_MAX_SURFACES];
-    VkSemaphore signals[BVK_MAX_SURFACES + 1];
-    uint64_t signalValues[BVK_MAX_SURFACES + 1];
+    VkSemaphore inlineWaits[BVK_INLINE_SURFACES];
+    VkPipelineStageFlags inlineWaitStages[BVK_INLINE_SURFACES];
+    uint64_t inlineWaitValues[BVK_INLINE_SURFACES];
+    VkSemaphore inlineSignals[BVK_INLINE_SURFACES + 1];
+    uint64_t inlineSignalValues[BVK_INLINE_SURFACES + 1];
+
+    VkSemaphore* waits = inlineWaits;
+    VkPipelineStageFlags* waitStages = inlineWaitStages;
+    uint64_t* waitValues = inlineWaitValues;
+    VkSemaphore* signals = inlineSignals;
+    uint64_t* signalValues = inlineSignalValues;
+    uint32_t totalSignals = encoder.presentCount + (device->hasTimeline ? 1u : 0u);
+    if (encoder.waitCount > BVK_INLINE_SURFACES) {
+        waits = (VkSemaphore*)calloc(encoder.waitCount, sizeof *waits);
+        waitStages = (VkPipelineStageFlags*)calloc(encoder.waitCount, sizeof *waitStages);
+        waitValues = (uint64_t*)calloc(encoder.waitCount, sizeof *waitValues);
+    }
+    if (totalSignals > BVK_INLINE_SURFACES + 1u) {
+        signals = (VkSemaphore*)calloc(totalSignals, sizeof *signals);
+        signalValues = (uint64_t*)calloc(totalSignals, sizeof *signalValues);
+    }
+    if (waits == NULL || waitStages == NULL || waitValues == NULL || signals == NULL || signalValues == NULL) {
+        if (waits != inlineWaits) { free(waits); }
+        if (waitStages != inlineWaitStages) { free(waitStages); }
+        if (waitValues != inlineWaitValues) { free(waitValues); }
+        if (signals != inlineSignals) { free(signals); }
+        if (signalValues != inlineSignalValues) { free(signalValues); }
+        free(encoder.waits);
+        free(encoder.presents);
+        free(fence);
+        bvk_fail(error, BTRC_GPU_OUT_OF_MEMORY, "Vulkan: out of memory allocating submission semaphores");
+        bvk_batch_retire(batch);
+        return NULL;
+    }
     for (uint32_t index = 0; index < encoder.waitCount; index++) {
         waits[index] = encoder.waits[index]->acquired;
         waitStages[index] = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
@@ -1480,6 +1526,13 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
     } else {
         sync = calloc(1, sizeof *sync);
         if (sync == NULL) {
+            if (waits != inlineWaits) { free(waits); }
+            if (waitStages != inlineWaitStages) { free(waitStages); }
+            if (waitValues != inlineWaitValues) { free(waitValues); }
+            if (signals != inlineSignals) { free(signals); }
+            if (signalValues != inlineSignalValues) { free(signalValues); }
+            free(encoder.waits);
+            free(encoder.presents);
             free(fence);
             bvk_fail(error, BTRC_GPU_OUT_OF_MEMORY, "Vulkan: out of memory allocating a submission fence");
             bvk_batch_retire(batch);
@@ -1490,6 +1543,13 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
         VkFenceCreateInfo fenceCreate = {.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
         if (!bvk_check(device, device->vk.CreateFence(device->device, &fenceCreate, NULL, &sync->fence), "vkCreateFence", error)) {
             bvk_sync_release(device, sync);
+            if (waits != inlineWaits) { free(waits); }
+            if (waitStages != inlineWaitStages) { free(waitStages); }
+            if (waitValues != inlineWaitValues) { free(waitValues); }
+            if (signals != inlineSignals) { free(signals); }
+            if (signalValues != inlineSignalValues) { free(signalValues); }
+            free(encoder.waits);
+            free(encoder.presents);
             free(fence);
             bvk_batch_retire(batch);
             return NULL;
@@ -1519,8 +1579,16 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
         .signalSemaphoreCount = signalCount,
         .pSignalSemaphores = signals,
     };
-    if (!bvk_check(device, device->vk.QueueSubmit(device->queue, 1, &submit, submitFence), "vkQueueSubmit", error)) {
+    bool submitted = bvk_check(device, device->vk.QueueSubmit(device->queue, 1, &submit, submitFence), "vkQueueSubmit", error);
+    if (waits != inlineWaits) { free(waits); }
+    if (waitStages != inlineWaitStages) { free(waitStages); }
+    if (waitValues != inlineWaitValues) { free(waitValues); }
+    if (signals != inlineSignals) { free(signals); }
+    if (signalValues != inlineSignalValues) { free(signalValues); }
+    if (!submitted) {
         bvk_sync_release(device, sync);
+        free(encoder.waits);
+        free(encoder.presents);
         free(fence);
         bvk_batch_retire(batch);
         return NULL;
@@ -1550,6 +1618,8 @@ static BtrcGpuFence* bvk_batch_submit(BtrcGpuBatch* batch, BtrcGpuError* error) 
         if (result == VK_ERROR_DEVICE_LOST) { atomic_store(&device->lost, true); }
         surface->holding = false;
     }
+    free(encoder.waits);
+    free(encoder.presents);
     batch->value = value;
     batch->sync = bvk_sync_retain(sync);
     batch->next = NULL;

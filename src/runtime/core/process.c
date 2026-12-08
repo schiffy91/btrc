@@ -130,6 +130,8 @@ static int __btrc_move_descriptor_outside_stdio(int* descriptor) {
 /* btrc-runtime-helper:begin __btrc_posix_spawn_cloexec */
 #if defined(__APPLE__)
 #include <spawn.h>
+#include <sys/event.h>
+#include <sys/sysctl.h>
 static int __btrc_spawn_map_descriptor(
         posix_spawn_file_actions_t* actions, int source, int target,
         int inherit_target) {
@@ -146,12 +148,158 @@ static int __btrc_spawn_close_source(
         return 0;
     return posix_spawn_file_actions_addclose(actions, source);
 }
+static int __btrc_spawn_open_max_bound(void) {
+    struct rlimit limit;
+    uintmax_t bound = (uintmax_t)1024;
+    if (getrlimit(RLIMIT_NOFILE, &limit) == 0) {
+        bound = (uintmax_t)limit.rlim_max;
+        if (bound == (uintmax_t)RLIM_INFINITY || bound > (uintmax_t)65536) {
+            int system_bound = 0;
+            size_t size = sizeof(system_bound);
+            if (sysctlbyname("kern.maxfilesperproc", &system_bound, &size,
+                    NULL, (size_t)0) == 0
+                    && size == sizeof(system_bound) && system_bound >= 3)
+                bound = (uintmax_t)system_bound;
+            else
+                bound = (uintmax_t)4096;
+        }
+    }
+    if (bound < (uintmax_t)3) bound = (uintmax_t)3;
+    if (bound > (uintmax_t)65536) bound = (uintmax_t)65536;
+    return (int)bound;
+}
+static void __btrc_spawn_terminate_group(int kq, pid_t child_pid) {
+    if (kill(-child_pid, SIGTERM) != 0 && errno == ESRCH)
+        (void)kill(child_pid, SIGTERM);
+    struct kevent fired;
+    struct timespec grace;
+    grace.tv_sec = 0;
+    grace.tv_nsec = 200000000L;
+    int waited = kevent(kq, NULL, 0, &fired, 1, &grace);
+    if (waited <= 0 || fired.ident != (uintptr_t)child_pid) {
+        if (kill(-child_pid, SIGKILL) != 0 && errno == ESRCH)
+            (void)kill(child_pid, SIGKILL);
+    }
+}
+/* Attaches an independent kqueue EVFILT_PROC(NOTE_EXIT) parent-death monitor
+ * on macOS so `child_pid` (and its process group) terminates promptly if the
+ * spawning parent dies by SIGKILL or crash, without leaking any caller FDs. */
+static void __btrc_spawn_attach_parent_death_watcher(
+        pid_t parent_pid, pid_t child_pid) {
+    int ready_pipe[2];
+    if (pipe(ready_pipe) != 0) return;
+    int f0 = fcntl(ready_pipe[0], F_GETFD, 0);
+    int f1 = fcntl(ready_pipe[1], F_GETFD, 0);
+    if (f0 >= 0) (void)fcntl(ready_pipe[0], F_SETFD, f0 | FD_CLOEXEC);
+    if (f1 >= 0) (void)fcntl(ready_pipe[1], F_SETFD, f1 | FD_CLOEXEC);
+    int close_bound = __btrc_spawn_open_max_bound();
+    pid_t mid = fork();
+    if (mid < (pid_t)0) {
+        (void)close(ready_pipe[0]);
+        (void)close(ready_pipe[1]);
+        return;
+    }
+    if (mid == (pid_t)0) {
+        (void)close(ready_pipe[0]);
+        pid_t watcher = fork();
+        if (watcher != (pid_t)0) {
+            (void)close(ready_pipe[1]);
+            _exit(0);
+        }
+        (void)setsid();
+        int devnull = open("/dev/null", O_RDWR);
+        if (devnull >= 0) {
+            (void)dup2(devnull, STDIN_FILENO);
+            (void)dup2(devnull, STDOUT_FILENO);
+            (void)dup2(devnull, STDERR_FILENO);
+            if (devnull > STDERR_FILENO && devnull != ready_pipe[1])
+                (void)close(devnull);
+        }
+        for (int fd = 3; fd < close_bound; fd++) {
+            if (fd != ready_pipe[1]) (void)close(fd);
+        }
+        int kq = kqueue();
+        if (kq < 0) {
+            (void)close(ready_pipe[1]);
+            _exit(1);
+        }
+        struct kevent watch_child;
+        EV_SET(&watch_child, (uintptr_t)child_pid, EVFILT_PROC,
+            EV_ADD | EV_ONESHOT, NOTE_EXIT, 0, NULL);
+        if (kevent(kq, &watch_child, 1, NULL, 0, NULL) < 0) {
+            unsigned char ack = 1u;
+            (void)write(ready_pipe[1], &ack, (size_t)1);
+            (void)close(ready_pipe[1]);
+            (void)close(kq);
+            _exit(0);
+        }
+        struct kevent watch_parent;
+        EV_SET(&watch_parent, (uintptr_t)parent_pid, EVFILT_PROC,
+            EV_ADD | EV_ONESHOT, NOTE_EXIT, 0, NULL);
+        if (kevent(kq, &watch_parent, 1, NULL, 0, NULL) < 0) {
+            (void)close(ready_pipe[1]);
+            __btrc_spawn_terminate_group(kq, child_pid);
+            (void)close(kq);
+            _exit(0);
+        }
+        unsigned char ack = 1u;
+        (void)write(ready_pipe[1], &ack, (size_t)1);
+        (void)close(ready_pipe[1]);
+        for (;;) {
+            struct kevent fired;
+            int n = kevent(kq, NULL, 0, &fired, 1, NULL);
+            if (n < 0) {
+                if (errno == EINTR) continue;
+                break;
+            }
+            if (n == 0) continue;
+            if (fired.ident == (uintptr_t)child_pid) break;
+            if (fired.ident == (uintptr_t)parent_pid) {
+                __btrc_spawn_terminate_group(kq, child_pid);
+                break;
+            }
+        }
+        (void)close(kq);
+        _exit(0);
+    }
+    (void)close(ready_pipe[1]);
+    while (waitpid(mid, NULL, 0) < (pid_t)0 && errno == EINTR) {}
+    unsigned char ack = 0u;
+    ssize_t got = read(ready_pipe[0], &ack, (size_t)1);
+    while (got < (ssize_t)0 && errno == EINTR)
+        got = read(ready_pipe[0], &ack, (size_t)1);
+    (void)close(ready_pipe[0]);
+}
+#elif defined(__linux__)
+#include <sys/prctl.h>
+#include <sys/syscall.h>
+#if defined(SYS_close_range)
+extern long syscall(long number, ...);
+#endif
+static int __btrc_linux_spawn_close_except(int bound, int preserved) {
+    if (preserved < 3) return -1;
+#if defined(SYS_close_range)
+    if (preserved == 3
+            || syscall((long)SYS_close_range, 3U, (unsigned int)preserved - 1U, 0U) == 0L) {
+        if (syscall((long)SYS_close_range, (unsigned int)preserved + 1U, ~0U, 0U) == 0L)
+            return 0;
+    }
+#endif
+    if (bound < 3) return -1;
+    for (int fd = 3; fd < bound; fd++) {
+        if (fd == preserved) continue;
+        if (close(fd) != 0 && errno != EBADF) return -1;
+    }
+    return 0;
+}
 #endif
 static pid_t __btrc_posix_spawn_cloexec(
         const char* executable, char** argv, char** envp,
         const char* cwd, int stdout_source, int stderr_source,
         int stdin_source, int combine_stderr, int inherit_stdin,
         int inherit_stdout, int inherit_stderr) {
+    int combine = (combine_stderr & 1) != 0;
+    int kill_on_parent_death = (combine_stderr & 2) != 0;
 #if defined(__APPLE__) && defined(POSIX_SPAWN_CLOEXEC_DEFAULT)
     posix_spawn_file_actions_t actions;
     posix_spawnattr_t attributes;
@@ -166,7 +314,7 @@ static pid_t __btrc_posix_spawn_cloexec(
     error = __btrc_spawn_map_descriptor(
         &actions, stdout_source, STDOUT_FILENO, inherit_stdout);
     if (error == 0) {
-        if (combine_stderr)
+        if (combine)
             error = posix_spawn_file_actions_adddup2(
                 &actions, STDOUT_FILENO, STDERR_FILENO);
         else
@@ -210,11 +358,119 @@ static pid_t __btrc_posix_spawn_cloexec(
     (void)posix_spawnattr_destroy(&attributes);
     (void)posix_spawn_file_actions_destroy(&actions);
     if (error != 0) { errno = error; return (pid_t)-1; }
+    if (kill_on_parent_death && child > (pid_t)0)
+        __btrc_spawn_attach_parent_death_watcher(getpid(), child);
+    return child;
+#elif defined(__linux__)
+    (void)inherit_stdin; (void)inherit_stdout; (void)inherit_stderr;
+    if (!kill_on_parent_death) return (pid_t)-2;
+    struct rlimit limit;
+    int close_bound = 1024;
+    if (getrlimit(RLIMIT_NOFILE, &limit) == 0
+            && limit.rlim_max != RLIM_INFINITY
+            && limit.rlim_max >= 3
+            && limit.rlim_max <= 1048576) {
+        close_bound = (int)limit.rlim_max;
+    }
+    int err_pipe[2];
+    if (pipe(err_pipe) != 0) return (pid_t)-1;
+    for (int idx = 0; idx < 2; idx++) {
+        int fl = fcntl(err_pipe[idx], F_GETFD, 0);
+        if (fl < 0 || fcntl(err_pipe[idx], F_SETFD, fl | FD_CLOEXEC) != 0) {
+            int saved = errno;
+            (void)close(err_pipe[0]);
+            (void)close(err_pipe[1]);
+            errno = saved;
+            return (pid_t)-1;
+        }
+        if (err_pipe[idx] <= STDERR_FILENO) {
+            int moved = fcntl(err_pipe[idx], F_DUPFD_CLOEXEC, 3);
+            int saved = errno;
+            (void)close(err_pipe[idx]);
+            if (moved < 0) {
+                if (idx == 0) (void)close(err_pipe[1]);
+                else (void)close(err_pipe[0]);
+                errno = saved;
+                return (pid_t)-1;
+            }
+            err_pipe[idx] = moved;
+        }
+    }
+    sigset_t blocked;
+    sigset_t previous_mask;
+    if (sigfillset(&blocked) != 0
+            || pthread_sigmask(SIG_BLOCK, &blocked, &previous_mask) != 0) {
+        int saved = errno;
+        (void)close(err_pipe[0]);
+        (void)close(err_pipe[1]);
+        errno = saved;
+        return (pid_t)-1;
+    }
+    pid_t parent_pid = getpid();
+    pid_t child = fork();
+    if (child == (pid_t)0) {
+        (void)close(err_pipe[0]);
+        if (prctl(PR_SET_PDEATHSIG, SIGTERM) != 0) {
+            int fail = errno != 0 ? errno : EPERM;
+            (void)write(err_pipe[1], &fail, sizeof(fail));
+            _exit(127);
+        }
+        if (getppid() != parent_pid) _exit(143);
+        (void)setpgid((pid_t)0, (pid_t)0);
+        int ok = 1;
+        if (stdout_source >= 0 && dup2(stdout_source, STDOUT_FILENO) < 0) ok = 0;
+        if (ok) {
+            if (combine) {
+                if (dup2(STDOUT_FILENO, STDERR_FILENO) < 0) ok = 0;
+            } else if (stderr_source >= 0 && dup2(stderr_source, STDERR_FILENO) < 0) {
+                ok = 0;
+            }
+        }
+        if (ok && stdin_source >= 0 && dup2(stdin_source, STDIN_FILENO) < 0) ok = 0;
+        if (ok && cwd != NULL && cwd[0] != '\0' && chdir(cwd) != 0) ok = 0;
+        if (ok && __btrc_linux_spawn_close_except(close_bound, err_pipe[1]) != 0) ok = 0;
+        if (ok) {
+            for (int sig = 1; sig < NSIG; sig++) {
+                struct sigaction cur;
+                if (sigaction(sig, NULL, &cur) != 0) continue;
+                if (cur.sa_handler == SIG_IGN) continue;
+                struct sigaction rst;
+                memset(&rst, 0, sizeof(rst));
+                rst.sa_handler = SIG_DFL;
+                if (sigemptyset(&rst.sa_mask) == 0) (void)sigaction(sig, &rst, NULL);
+            }
+            if (sigprocmask(SIG_SETMASK, &previous_mask, NULL) != 0) ok = 0;
+        }
+        if (ok) (void)execve(executable, argv, envp);
+        int fail = errno != 0 ? errno : ENOEXEC;
+        (void)write(err_pipe[1], &fail, sizeof(fail));
+        _exit(127);
+    }
+    int saved = errno;
+    (void)close(err_pipe[1]);
+    (void)pthread_sigmask(SIG_SETMASK, &previous_mask, NULL);
+    if (child < (pid_t)0) {
+        (void)close(err_pipe[0]);
+        errno = saved;
+        return (pid_t)-1;
+    }
+    int exec_err = 0;
+    ssize_t got = read(err_pipe[0], &exec_err, sizeof(exec_err));
+    while (got < (ssize_t)0 && errno == EINTR)
+        got = read(err_pipe[0], &exec_err, sizeof(exec_err));
+    (void)close(err_pipe[0]);
+    if (got > (ssize_t)0) {
+        int raw = 0;
+        while (waitpid(child, &raw, 0) < (pid_t)0 && errno == EINTR) {}
+        errno = exec_err != 0 ? exec_err : ENOEXEC;
+        return (pid_t)-1;
+    }
+    (void)setpgid(child, child);
     return child;
 #else
     (void)executable; (void)argv; (void)envp; (void)cwd;
     (void)stdout_source; (void)stderr_source; (void)stdin_source;
-    (void)combine_stderr; (void)inherit_stdin;
+    (void)combine; (void)kill_on_parent_death; (void)inherit_stdin;
     (void)inherit_stdout; (void)inherit_stderr;
     return (pid_t)-2;
 #endif

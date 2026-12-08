@@ -1016,7 +1016,7 @@ name = "__btrc_arc_lock_state"
 category = "cycles"
 asset = "cycles.c"
 dependencies = ["__btrc_tls_state", "__btrc_arc_header_of"]
-headers = ["stdatomic.h", "stdint.h"]
+headers = ["stdatomic.h", "stdint.h", "time.h"]
 source_visible = false
 order = { python = 89, btrc = 89 }
 
@@ -1735,7 +1735,17 @@ name = "__btrc_posix_spawn_cloexec"
 category = "process"
 asset = "process.c"
 dependencies = []
-headers = ["errno.h", "sys/types.h", "unistd.h"]
+headers = [
+  "errno.h",
+  "fcntl.h",
+  "pthread.h",
+  "signal.h",
+  "string.h",
+  "sys/resource.h",
+  "sys/types.h",
+  "sys/wait.h",
+  "unistd.h",
+]
 source_visible = true
 order = { python = 152, btrc = 152 }
 

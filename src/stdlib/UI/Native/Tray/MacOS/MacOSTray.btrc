@@ -95,6 +95,7 @@ class TrayCommands implements IAppKitNotificationObserver {
 	private UnixShell _shell;
 	private Vector<NSMenuItem> _items;
 	private Vector<string> _pending = [];
+	private Vector<TrayCommand?> _pendingArgv = [];
 	private MacOSTrayWake _signal;
 	private int _head = 0;
 	private int _count = 0;
@@ -110,16 +111,21 @@ class TrayCommands implements IAppKitNotificationObserver {
 		self._items = items;
 		self._shell = UnixShell();
 		self._signal = signal;
-		for (int index = 0; index < TrayCommands.capacity(); index++) { self._pending.push(""); }
+		for (int index = 0; index < TrayCommands.capacity(); index++) {
+			self._pending.push("");
+			self._pendingArgv.push(null);
+		}
 	}
 
 	/* Menu actions queued between two deliveries; overflow is terminal. */
 	class int capacity() { return 256; }
 
-	public void enqueue(string command) {
+	public void enqueue(string command, TrayCommand? argv = null) {
 		if (self.quitRequested || self._overflow) { return; }
 		if (self._count == TrayCommands.capacity()) { self._overflow = true; self._signal.wake(); return; }
-		self._pending.set((self._head + self._count) % TrayCommands.capacity(), command);
+		int slot = (self._head + self._count) % TrayCommands.capacity();
+		self._pending.set(slot, command);
+		self._pendingArgv.set(slot, argv);
 		self._count++;
 		self._signal.wake();
 	}
@@ -127,7 +133,13 @@ class TrayCommands implements IAppKitNotificationObserver {
 	public void refresh() {
 		for (int index = 0; index < self._items.length && index < self._model.items.length; index++) {
 			var entry = self._model.items.get(index);
-			if (!entry.stateCommand.isEmpty()) {
+			TrayCommand? stateArgv = entry.stateCommandArgv;
+			if (stateArgv != null && !stateArgv.isEmpty()) {
+				bool checked = false;
+				try { checked = Process.run(stateArgv.executable, stateArgv.args).ok(); }
+				catch (string err) { checked = false; }
+				self._items.get(index).setState(checked ? NSControlStateValueOn : NSControlStateValueOff);
+			} else if (!entry.stateCommand.isEmpty()) {
 				bool checked = self._shell.run(entry.stateCommand, logFailure=false).ok();
 				self._items.get(index).setState(checked ? NSControlStateValueOn : NSControlStateValueOff);
 			}
@@ -142,11 +154,21 @@ class TrayCommands implements IAppKitNotificationObserver {
 			int count = self._count;
 			for (int index = 0; index < count && !self.quitRequested; index++) {
 				var command = self._pending.get(self._head);
+				TrayCommand? argv = self._pendingArgv.get(self._head);
 				self._pending.set(self._head, "");
+				self._pendingArgv.set(self._head, null);
 				self._head = (self._head + 1) % TrayCommands.capacity();
 				self._count--;
-				if (command == TraySignal.quit()) { self.quit(); }
-				else { self._shell.run(command, stdout=COMMAND_OUTPUT_STREAM, stderr=COMMAND_OUTPUT_STREAM, logFailure=false); self.refresh(); }
+				if (command == TraySignal.quit() || (argv != null && argv.executable == TraySignal.quit() && argv.args.length == 0)) {
+					self.quit();
+				} else if (argv != null && !argv.isEmpty()) {
+					try { (void)Process.run(argv.executable, argv.args, stdout=COMMAND_OUTPUT_STREAM, stderr=COMMAND_OUTPUT_STREAM); }
+					catch (string err) {}
+					self.refresh();
+				} else if (!command.isEmpty()) {
+					self._shell.run(command, stdout=COMMAND_OUTPUT_STREAM, stderr=COMMAND_OUTPUT_STREAM, logFailure=false);
+					self.refresh();
+				}
 			}
 		} catch (string error) { self.failWork(error); }
 		finally { self._dispatching = false; }
@@ -170,9 +192,14 @@ class TrayCommands implements IAppKitNotificationObserver {
 class TrayAction implements IAppKitMenuItemAction {
 	private TrayCommands _commands;
 	private string _command;
-	public TrayAction(TrayCommands commands, string command) { self._commands = commands; self._command = command; }
+	private TrayCommand? _commandArgv;
+	public TrayAction(TrayCommands commands, string command, TrayCommand? commandArgv = null) {
+		self._commands = commands;
+		self._command = command;
+		self._commandArgv = commandArgv;
+	}
 
-	public void invoke() { self._commands.enqueue(self._command); }
+	public void invoke() { self._commands.enqueue(self._command, self._commandArgv); }
 }
 
 class MacOSTray implements ITray {
@@ -231,7 +258,7 @@ class MacOSTray implements ITray {
 				if (item == null) { throw "Cannot create native tray menu item"; }
 				item.setTitle(MacOSTray.nativeString(entry.label));
 				item.setEnabled(entry.enabled);
-				item.setTarget(TrayAction(self._commands, entry.command), self._scope);
+				item.setTarget(TrayAction(self._commands, entry.command, entry.commandArgv), self._scope);
 				items.push(item);
 				menu.addItem(item);
 			}

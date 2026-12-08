@@ -153,6 +153,28 @@ struct BtrcRealtimeClipTransportContext {
 	bool streamStarted;
 	unsigned long long streamEpoch;
 	unsigned long long nextOutputDeviceFrame;
+	bool inputStreamStarted;
+	unsigned long long nextInputDeviceFrame;
+	/* Preallocated allocation-free WSOLA state for pitch-preserving speed
+	 * changes when speed != 1.0 and the playable span fits a full window. */
+	int wsolaWindowSize;
+	int wsolaHopSize;
+	int wsolaSearchRadius;
+	float wsolaInvChannels;
+	double wsolaInvRadius;
+	struct OwnedBufferStorage* wsolaWindowOwner;
+	struct OwnedBufferStorage* wsolaOutputOwner;
+	struct OwnedBufferStorage* wsolaTailOwner;
+	struct OwnedBufferStorage* wsolaRefOwner;
+	struct OwnedBufferStorage* wsolaSearchOwner;
+	float* wsolaWindow;
+	float* wsolaOutput;
+	float* wsolaTail;
+	float* wsolaRef;
+	float* wsolaSearch;
+	bool wsolaPrimed;
+	int wsolaOutIndex;
+	long long wsolaNaturalNext;
 	struct BtrcRealtimeClipPracticeContext practice;
 };
 
@@ -188,6 +210,16 @@ static void btrcRealtimeClipTransportControlSlotClose(struct BtrcRealtimeClipTra
 
 static void btrcRealtimeClipTransportContextClose(struct BtrcRealtimeClipTransportContext** context, struct OwnedBufferStorage** contextOwner, struct OwnedBufferStorage** atomicsOwner) {
 	if (context != null && *context != null) {
+		OwnedBuffers.close(&(*context)->wsolaWindowOwner);
+		OwnedBuffers.close(&(*context)->wsolaOutputOwner);
+		OwnedBuffers.close(&(*context)->wsolaTailOwner);
+		OwnedBuffers.close(&(*context)->wsolaRefOwner);
+		OwnedBuffers.close(&(*context)->wsolaSearchOwner);
+		(*context)->wsolaWindow = null;
+		(*context)->wsolaOutput = null;
+		(*context)->wsolaTail = null;
+		(*context)->wsolaRef = null;
+		(*context)->wsolaSearch = null;
 		btrcRealtimeClipPracticeContextClose(&(*context)->practice);
 		SPSCQueues.close(&(*context)->commandQueue);
 		SPSCQueues.close(&(*context)->eventQueue);
@@ -242,6 +274,37 @@ static OwnedBufferOpenKind btrcRealtimeClipTransportContextOpen(int sampleRate, 
 	context->atomics[BTRC_REALTIME_CLIP_TRANSPORT_SNAPSHOT_VOLUME_PERMILLE].store(1000u, MemoryOrder.RELAXED);
 	context->speed = 1.0;
 	context->volumePermille = 1000;
+	int wsolaWindow = (sampleRate * 42) / 1000;
+	wsolaWindow = (wsolaWindow / 8) * 8;
+	if (wsolaWindow < 64) { wsolaWindow = 64; }
+	if (wsolaWindow > 2048) { wsolaWindow = 2048; }
+	int wsolaHop = wsolaWindow / 2;
+	int wsolaSearch = wsolaWindow / 4;
+	context->wsolaWindowSize = wsolaWindow;
+	context->wsolaHopSize = wsolaHop;
+	context->wsolaSearchRadius = wsolaSearch;
+	context->wsolaInvChannels = 1.0f / (float)channels;
+	context->wsolaInvRadius = wsolaSearch > 0 ? 1.0 / (double)wsolaSearch : 0.0;
+	OwnedBufferOpenKind winOpened = OwnedBuffers.tryOpen((size_t)wsolaWindow, sizeof(float), &context->wsolaWindowOwner);
+	OwnedBufferOpenKind outOpened = winOpened == OWNED_BUFFER_OPENED ? OwnedBuffers.tryOpen((size_t)channels * (size_t)wsolaHop, sizeof(float), &context->wsolaOutputOwner) : winOpened;
+	OwnedBufferOpenKind tailOpened = outOpened == OWNED_BUFFER_OPENED ? OwnedBuffers.tryOpen((size_t)channels * (size_t)wsolaHop, sizeof(float), &context->wsolaTailOwner) : outOpened;
+	OwnedBufferOpenKind refOpened = tailOpened == OWNED_BUFFER_OPENED ? OwnedBuffers.tryOpen((size_t)wsolaHop, sizeof(float), &context->wsolaRefOwner) : tailOpened;
+	OwnedBufferOpenKind searchOpened = refOpened == OWNED_BUFFER_OPENED ? OwnedBuffers.tryOpen((size_t)(2 * wsolaSearch + wsolaHop), sizeof(float), &context->wsolaSearchOwner) : refOpened;
+	if (searchOpened != OWNED_BUFFER_OPENED) {
+		btrcRealtimeClipTransportContextClose(&context, &contextOwner, &atomicsOwner);
+		return searchOpened;
+	}
+	context->wsolaWindow = (float*)OwnedBuffers.borrow(context->wsolaWindowOwner, sizeof(float));
+	context->wsolaOutput = (float*)OwnedBuffers.borrow(context->wsolaOutputOwner, sizeof(float));
+	context->wsolaTail = (float*)OwnedBuffers.borrow(context->wsolaTailOwner, sizeof(float));
+	context->wsolaRef = (float*)OwnedBuffers.borrow(context->wsolaRefOwner, sizeof(float));
+	context->wsolaSearch = (float*)OwnedBuffers.borrow(context->wsolaSearchOwner, sizeof(float));
+	if (context->wsolaWindow == null || context->wsolaOutput == null || context->wsolaTail == null || context->wsolaRef == null || context->wsolaSearch == null) {
+		btrcRealtimeClipTransportContextClose(&context, &contextOwner, &atomicsOwner);
+		return OWNED_BUFFER_INVALID_ARGUMENT;
+	}
+	double twoPi = 6.28318530717958647692;
+	for (int index = 0; index < wsolaWindow; index++) { context->wsolaWindow[index] = (float)(0.5 * (1.0 - cos(twoPi * (double)index / (double)wsolaWindow))); }
 	*outputContext = context;
 	*outputContextOwner = contextOwner;
 	*outputAtomicsOwner = atomicsOwner;
@@ -391,6 +454,220 @@ static bool btrcRealtimeClipTransportReadSnapshot(struct BtrcRealtimeClipTranspo
 	return true;
 }
 
+@realtime static void btrcRealtimeClipWsolaReset(struct BtrcRealtimeClipTransportContext* context) {
+	if (context == null) { return; }
+	context->wsolaPrimed = false;
+	context->wsolaOutIndex = 0;
+	context->wsolaNaturalNext = 0LL;
+}
+
+@realtime static bool btrcRealtimeClipWsolaCanUse(struct BtrcRealtimeClipTransportContext* context) {
+	if (context == null || context->speed == 1.0 || context->activeSamples == null || context->wsolaWindow == null || context->wsolaOutput == null || context->wsolaTail == null || context->wsolaRef == null || context->wsolaSearch == null) { return false; }
+	long long span = context->loopEnabled != 0 ? (context->loopEnd - context->loopStart) : context->activeFrames;
+	return span >= (long long)context->wsolaWindowSize;
+}
+
+@realtime static float btrcRealtimeClipWsolaReadSample(struct BtrcRealtimeClipTransportContext* context, int channel, long long index) {
+	if (context->loopEnabled != 0) {
+		long long span = context->loopEnd - context->loopStart;
+		if (span <= 0LL) { return 0.0f; }
+		for (int wrap = 0; wrap < 4; wrap++) {
+			if (index >= context->loopStart) { break; }
+			index += span;
+		}
+		for (int wrap = 0; wrap < 4; wrap++) {
+			if (index < context->loopEnd) { break; }
+			index -= span;
+		}
+		if (index < context->loopStart || index >= context->loopEnd) { index = context->loopStart; }
+	} else if (index < 0LL || index >= context->activeFrames) {
+		return 0.0f;
+	}
+	float* source = context->activeSamples + (long long)channel * context->activeFrames;
+	return source[index];
+}
+
+@realtime static float btrcRealtimeClipWsolaReadMono(struct BtrcRealtimeClipTransportContext* context, long long index, bool useChannelZeroOnly) {
+	int channels = context->channels;
+	if (channels == 1 || useChannelZeroOnly) { return btrcRealtimeClipWsolaReadSample(context, 0, index); }
+	float sum = 0.0f;
+	for (int channel = 0; channel < channels; channel++) { sum += btrcRealtimeClipWsolaReadSample(context, channel, index); }
+	return sum * context->wsolaInvChannels;
+}
+
+@realtime static void btrcRealtimeClipWsolaEvalLag(const float* ref, const float* search, int hop, int offset, int lag, double invRadius, bool decimate4, double* outNum, double* outDen) {
+	double dot = 0.0;
+	double eCand = 0.0;
+	if (decimate4) {
+		int count = hop >> 2;
+		for (int k = 0; k < count; k++) {
+			int i = k << 2;
+			double a = (double)ref[i];
+			double b = (double)search[offset + i];
+			dot += a * b;
+			eCand += b * b;
+		}
+	} else {
+		for (int i = 0; i < hop; i++) {
+			double a = (double)ref[i];
+			double b = (double)search[offset + i];
+			dot += a * b;
+			eCand += b * b;
+		}
+	}
+	int absLag = lag < 0 ? -lag : lag;
+	double penalty = 0.02 * (double)absLag * invRadius;
+	if (eCand <= 1.0e-12) {
+		*outNum = -penalty;
+		*outDen = 1.0;
+		return;
+	}
+	double dotSq = dot * dot;
+	*outNum = dot >= 0.0 ? dotSq * (1.0 - penalty) : -dotSq * (1.0 + penalty);
+	*outDen = eCand;
+}
+
+@realtime static int btrcRealtimeClipWsolaFindBestLag(struct BtrcRealtimeClipTransportContext* context, long long nominal) {
+	int hop = context->wsolaHopSize;
+	int radius = context->wsolaSearchRadius;
+	double invRadius = context->wsolaInvRadius;
+	int minLag = -radius;
+	int maxLag = radius;
+	if (context->loopEnabled == 0) {
+		if (nominal + (long long)minLag < 0LL) {
+			long long clamped = -nominal;
+			minLag = clamped > (long long)radius ? radius : (int)clamped;
+		}
+		long long maxAllowed = context->activeFrames - 1LL - nominal;
+		if (maxAllowed < (long long)maxLag) { maxLag = maxAllowed < (long long)minLag ? minLag : (int)maxAllowed; }
+		if (minLag > maxLag) { return 0; }
+	}
+	bool useChannelZeroOnly = false;
+	double eRefFull = 0.0;
+	for (int i = 0; i < hop; i++) {
+		float sample = btrcRealtimeClipWsolaReadMono(context, context->wsolaNaturalNext + (long long)i, false);
+		context->wsolaRef[i] = sample;
+		eRefFull += (double)sample * (double)sample;
+	}
+	if (eRefFull <= 1.0e-12 && context->channels > 1) {
+		useChannelZeroOnly = true;
+		eRefFull = 0.0;
+		for (int i = 0; i < hop; i++) {
+			float sample = btrcRealtimeClipWsolaReadMono(context, context->wsolaNaturalNext + (long long)i, true);
+			context->wsolaRef[i] = sample;
+			eRefFull += (double)sample * (double)sample;
+		}
+	}
+	if (eRefFull <= 1.0e-12) { return 0; }
+	int searchLen = maxLag - minLag + hop;
+	for (int i = 0; i < searchLen; i++) { context->wsolaSearch[i] = btrcRealtimeClipWsolaReadMono(context, nominal + (long long)minLag + (long long)i, useChannelZeroOnly); }
+	bool coarseLagStep2 = radius > 32;
+	bool decimate4 = hop >= 256;
+	if (decimate4) {
+		double eRefCoarse = 0.0;
+		int count = hop >> 2;
+		for (int k = 0; k < count; k++) {
+			double sample = (double)context->wsolaRef[k << 2];
+			eRefCoarse += sample * sample;
+		}
+		if (eRefCoarse <= 1.0e-12) { decimate4 = false; }
+	}
+	int bestLag = 0;
+	if (bestLag < minLag) { bestLag = minLag; }
+	if (bestLag > maxLag) { bestLag = maxLag; }
+	bool haveBest = false;
+	double bestNum = 0.0;
+	double bestDen = 1.0;
+	int lagSpan = maxLag - minLag;
+	if (coarseLagStep2) {
+		int steps = (lagSpan >> 1) + 1;
+		for (int s = 0; s < steps; s++) {
+			int lag = minLag + (s << 1);
+			double num = 0.0;
+			double den = 1.0;
+			btrcRealtimeClipWsolaEvalLag(context->wsolaRef, context->wsolaSearch, hop, lag - minLag, lag, invRadius, decimate4, &num, &den);
+			if (!haveBest || num * bestDen > bestNum * den) {
+				haveBest = true;
+				bestNum = num;
+				bestDen = den;
+				bestLag = lag;
+			}
+		}
+	} else {
+		int steps = lagSpan + 1;
+		for (int s = 0; s < steps; s++) {
+			int lag = minLag + s;
+			double num = 0.0;
+			double den = 1.0;
+			btrcRealtimeClipWsolaEvalLag(context->wsolaRef, context->wsolaSearch, hop, lag - minLag, lag, invRadius, decimate4, &num, &den);
+			if (!haveBest || num * bestDen > bestNum * den) {
+				haveBest = true;
+				bestNum = num;
+				bestDen = den;
+				bestLag = lag;
+			}
+		}
+	}
+	if (coarseLagStep2 || decimate4) {
+		int refineRadius = coarseLagStep2 ? 2 : 1;
+		int fineMin = bestLag - refineRadius;
+		if (fineMin < minLag) { fineMin = minLag; }
+		int fineMax = bestLag + refineRadius;
+		if (fineMax > maxLag) { fineMax = maxLag; }
+		int fineCount = fineMax - fineMin + 1;
+		haveBest = false;
+		for (int f = 0; f < fineCount; f++) {
+			int lag = fineMin + f;
+			double num = 0.0;
+			double den = 1.0;
+			btrcRealtimeClipWsolaEvalLag(context->wsolaRef, context->wsolaSearch, hop, lag - minLag, lag, invRadius, false, &num, &den);
+			if (!haveBest || num * bestDen > bestNum * den) {
+				haveBest = true;
+				bestNum = num;
+				bestDen = den;
+				bestLag = lag;
+			}
+		}
+	}
+	return bestLag;
+}
+
+@realtime static void btrcRealtimeClipWsolaPrime(struct BtrcRealtimeClipTransportContext* context) {
+	long long start = (long long)context->position;
+	int hop = context->wsolaHopSize;
+	int channels = context->channels;
+	for (int channel = 0; channel < channels; channel++) {
+		float* outBuf = context->wsolaOutput + (size_t)channel * (size_t)hop;
+		float* tailBuf = context->wsolaTail + (size_t)channel * (size_t)hop;
+		for (int i = 0; i < hop; i++) {
+			outBuf[i] = btrcRealtimeClipWsolaReadSample(context, channel, start + (long long)i);
+			tailBuf[i] = btrcRealtimeClipWsolaReadSample(context, channel, start + (long long)(hop + i)) * context->wsolaWindow[hop + i];
+		}
+	}
+	context->wsolaNaturalNext = start + (long long)hop;
+	context->wsolaOutIndex = 0;
+	context->wsolaPrimed = true;
+}
+
+@realtime static void btrcRealtimeClipWsolaSynthesizeHop(struct BtrcRealtimeClipTransportContext* context) {
+	long long nominal = (long long)context->position;
+	int hop = context->wsolaHopSize;
+	int channels = context->channels;
+	int lag = btrcRealtimeClipWsolaFindBestLag(context, nominal);
+	long long grainStart = nominal + (long long)lag;
+	for (int channel = 0; channel < channels; channel++) {
+		float* outBuf = context->wsolaOutput + (size_t)channel * (size_t)hop;
+		float* tailBuf = context->wsolaTail + (size_t)channel * (size_t)hop;
+		for (int i = 0; i < hop; i++) {
+			float head = btrcRealtimeClipWsolaReadSample(context, channel, grainStart + (long long)i) * context->wsolaWindow[i];
+			outBuf[i] = tailBuf[i] + head;
+			tailBuf[i] = btrcRealtimeClipWsolaReadSample(context, channel, grainStart + (long long)(hop + i)) * context->wsolaWindow[hop + i];
+		}
+	}
+	context->wsolaNaturalNext = grainStart + (long long)hop;
+	context->wsolaOutIndex = 0;
+}
+
 @realtime static void btrcRealtimeClipTransportRetireActive(struct BtrcRealtimeClipTransportContext* context, RealtimeClipEventKind eventKind) {
 	if (context->activeToken == 0ULL) { return; }
 	unsigned long long token = context->activeToken;
@@ -405,6 +682,7 @@ static bool btrcRealtimeClipTransportReadSnapshot(struct BtrcRealtimeClipTranspo
 	context->loopEnabled = 0;
 	context->loopStart = 0LL;
 	context->loopEnd = 0LL;
+	btrcRealtimeClipWsolaReset(context);
 	btrcRealtimeClipPracticePause(&context->practice);
 	if (eventKind == REALTIME_CLIP_COMPLETED) { btrcRealtimeIncrement(&context->completedClips); }
 	btrcRealtimeClipTransportEventPush(context, eventKind, token);
@@ -418,6 +696,7 @@ static bool btrcRealtimeClipTransportReadSnapshot(struct BtrcRealtimeClipTranspo
 	}
 	context->position = (long double)context->activeFrames;
 	context->playbackState = REALTIME_CLIP_ENDED;
+	btrcRealtimeClipWsolaReset(context);
 	btrcRealtimeClipPracticePause(&context->practice);
 	btrcRealtimeIncrement(&context->completedClips);
 	btrcRealtimeClipTransportEventPush(context, REALTIME_CLIP_COMPLETED, context->activeToken);
@@ -444,6 +723,7 @@ static bool btrcRealtimeClipTransportReadSnapshot(struct BtrcRealtimeClipTranspo
 		context->loopEnabled = 0;
 		context->loopStart = 0LL;
 		context->loopEnd = 0LL;
+		btrcRealtimeClipWsolaReset(context);
 		btrcRealtimeClipTransportAdvanceMapping(context);
 		btrcRealtimeClipPracticePause(&context->practice);
 		btrcRealtimeClipTransportEventPush(context, REALTIME_CLIP_ACTIVATED, command->token);
@@ -460,24 +740,31 @@ static bool btrcRealtimeClipTransportReadSnapshot(struct BtrcRealtimeClipTranspo
 	}
 	if (context->activeToken != command->token) { return; }
 	if (command->kind == BTRC_REALTIME_CLIP_TRANSPORT_COMMAND_PLAY) {
-		if (context->retainAtEnd && context->position >= (long double)context->activeFrames) { context->position = (long double)0.0; }
+		if (context->retainAtEnd && context->position >= (long double)context->activeFrames) {
+			context->position = (long double)0.0;
+			btrcRealtimeClipWsolaReset(context);
+		}
 		if (context->playbackState != REALTIME_CLIP_PLAYING) {
 			if (context->loopEnabled != 0 && (context->position < (long double)context->loopStart || context->position >= (long double)context->loopEnd)) { context->position = (long double)context->loopStart; }
+			btrcRealtimeClipWsolaReset(context);
 			btrcRealtimeClipTransportAdvanceMapping(context);
 			btrcRealtimeClipPracticeBeginPlayback(&context->practice, deviceFrame, context->position, context->speed, context->mappingGeneration);
 		}
 		context->playbackState = REALTIME_CLIP_PLAYING;
 	} else if (command->kind == BTRC_REALTIME_CLIP_TRANSPORT_COMMAND_PAUSE) {
 		if (context->playbackState != REALTIME_CLIP_ENDED) { context->playbackState = REALTIME_CLIP_PAUSED; }
+		btrcRealtimeClipWsolaReset(context);
 		btrcRealtimeClipPracticePause(&context->practice);
 	} else if (command->kind == BTRC_REALTIME_CLIP_TRANSPORT_COMMAND_SEEK) {
 		context->position = (long double)command->frame;
 		if (context->playbackState == REALTIME_CLIP_ENDED && command->frame < context->activeFrames) { context->playbackState = REALTIME_CLIP_PAUSED; }
+		btrcRealtimeClipWsolaReset(context);
 		btrcRealtimeClipTransportAdvanceMapping(context);
 		if (context->playbackState == REALTIME_CLIP_PLAYING) { btrcRealtimeClipPracticeDiscontinuity(&context->practice, deviceFrame, context->position, context->speed, context->mappingGeneration, true); }
 	} else if (command->kind == BTRC_REALTIME_CLIP_TRANSPORT_COMMAND_SPEED) {
 		bool changed = context->speed != command->speed;
 		context->speed = command->speed;
+		if (context->speed == 1.0) { btrcRealtimeClipWsolaReset(context); }
 		if (changed) {
 			btrcRealtimeClipTransportAdvanceMapping(context);
 			if (context->playbackState == REALTIME_CLIP_PLAYING) { btrcRealtimeClipPracticeDiscontinuity(&context->practice, deviceFrame, context->position, context->speed, context->mappingGeneration, false); }
@@ -492,6 +779,7 @@ static bool btrcRealtimeClipTransportReadSnapshot(struct BtrcRealtimeClipTranspo
 		 * enters the selected interval before publishing its new mapping. */
 		if (context->playbackState == REALTIME_CLIP_PLAYING && context->loopEnabled != 0 && (context->position < (long double)context->loopStart || context->position >= (long double)context->loopEnd)) {
 			context->position = (long double)context->loopStart;
+			btrcRealtimeClipWsolaReset(context);
 			btrcRealtimeClipTransportAdvanceMapping(context);
 			btrcRealtimeClipPracticeDiscontinuity(&context->practice, deviceFrame, context->position, context->speed, context->mappingGeneration, true);
 		}
@@ -529,8 +817,15 @@ static bool btrcRealtimeClipTransportReadSnapshot(struct BtrcRealtimeClipTranspo
  * a frame gap), a running mapping is re-anchored at this block's first frame
  * under a new generation, before this block's commands apply. */
 @realtime static void btrcRealtimeClipTransportFollowDevice(struct BtrcRealtimeClipTransportContext* context, struct AudioBlockView block) {
-	bool flagged = (block.flags & ((uint)AUDIO_BLOCK_INPUT_DISCONTINUITY | (uint)AUDIO_BLOCK_OUTPUT_DISCONTINUITY)) != 0u;
-	bool discontinuous = context->streamStarted && (flagged || block.streamEpoch != context->streamEpoch || block.outputDeviceFrame != context->nextOutputDeviceFrame);
+	bool inputFlagged = (block.flags & (uint)AUDIO_BLOCK_INPUT_DISCONTINUITY) != 0u;
+	bool outputFlagged = (block.flags & (uint)AUDIO_BLOCK_OUTPUT_DISCONTINUITY) != 0u;
+	bool flagged = inputFlagged || outputFlagged;
+	bool epochChanged = context->streamStarted && block.streamEpoch != context->streamEpoch;
+	bool outputGap = context->streamStarted && !epochChanged && block.outputDeviceFrame != context->nextOutputDeviceFrame;
+	bool inputGap = context->streamStarted && context->inputStreamStarted && block.inputChannelCount > 0 && !epochChanged && block.inputDeviceFrame != context->nextInputDeviceFrame;
+	bool discontinuous = context->streamStarted && (flagged || epochChanged || outputGap);
+	bool xrunOccurred = context->streamStarted && (flagged || epochChanged || outputGap || inputGap);
+	btrcRealtimeClipPracticeObserveBlock(&context->practice, xrunOccurred);
 	if (discontinuous && context->activeToken != 0ULL && context->playbackState == REALTIME_CLIP_PLAYING) {
 		btrcRealtimeClipTransportAdvanceMapping(context);
 		btrcRealtimeClipPracticeReanchor(&context->practice, context->nextOutputDeviceFrame, block.outputDeviceFrame, context->mappingGeneration);
@@ -538,6 +833,13 @@ static bool btrcRealtimeClipTransportReadSnapshot(struct BtrcRealtimeClipTranspo
 	context->streamStarted = true;
 	context->streamEpoch = block.streamEpoch;
 	context->nextOutputDeviceFrame = block.outputDeviceFrame;
+	if (block.inputChannelCount > 0) {
+		context->inputStreamStarted = true;
+		context->nextInputDeviceFrame = block.inputDeviceFrame;
+	} else if (epochChanged) {
+		context->inputStreamStarted = false;
+		context->nextInputDeviceFrame = 0ULL;
+	}
 }
 
 @realtime static int btrcRealtimeClipTransportRenderRaw(struct BtrcRealtimeClipTransportContext* context, struct AudioBlockView block, Span<const float> inputs, Span<float> outputs, struct RealtimeClipTransportBlockClock* clock) {
@@ -571,6 +873,7 @@ static bool btrcRealtimeClipTransportReadSnapshot(struct BtrcRealtimeClipTranspo
 	bool suspended = context->atomics[BTRC_REALTIME_CLIP_TRANSPORT_SUSPENDED].load(MemoryOrder.ACQUIRE) != 0u;
 	if (suspended && context->activeToken != 0ULL) {
 		context->playbackState = REALTIME_CLIP_PAUSED;
+		btrcRealtimeClipWsolaReset(context);
 		btrcRealtimeClipPracticePause(&context->practice);
 	}
 	/* A seek past an active loop's end wraps before the first frame plays;
@@ -599,16 +902,34 @@ static bool btrcRealtimeClipTransportReadSnapshot(struct BtrcRealtimeClipTranspo
 			long long mappedTransportFrame = (long long)context->position;
 			bool backingAllowed = btrcRealtimeClipPracticePrepareFrame(&context->practice, deviceFrame, context->mappingGeneration, &mappedTransportFrame);
 			if (backingAllowed) {
-				long long first = (long long)context->position;
-				long long second = first + 1LL;
-				if (context->loopEnabled != 0 && second >= context->loopEnd) { second = context->loopStart; }
-				if (second >= context->activeFrames) { second = context->activeFrames - 1LL; }
-				long double fraction = context->position - (long double)first;
-				for (int channel = 0; channel < channels; channel++) {
-					float* source = context->activeSamples + (long long)channel * context->activeFrames;
-					long double sample = (long double)source[first] + ((long double)source[second] - (long double)source[first]) * fraction;
-					size_t outputIndex = (size_t)outputFrame * (size_t)channels + (size_t)channel;
-					outputs.trySet(outputIndex, (float)(sample * (long double)context->volumePermille * (long double)0.001));
+				if (btrcRealtimeClipWsolaCanUse(context)) {
+					if (!context->wsolaPrimed) {
+						btrcRealtimeClipWsolaPrime(context);
+					} else if (context->wsolaOutIndex >= context->wsolaHopSize) {
+						btrcRealtimeClipWsolaSynthesizeHop(context);
+					}
+					int hop = context->wsolaHopSize;
+					int sampleOffset = context->wsolaOutIndex;
+					for (int channel = 0; channel < channels; channel++) {
+						float rawSample = context->wsolaOutput[(size_t)channel * (size_t)hop + (size_t)sampleOffset];
+						size_t outputIndex = (size_t)outputFrame * (size_t)channels + (size_t)channel;
+						outputs.trySet(outputIndex, (float)((long double)rawSample * (long double)context->volumePermille * (long double)0.001));
+					}
+					context->wsolaOutIndex++;
+				} else {
+					context->wsolaPrimed = false;
+					context->wsolaOutIndex = 0;
+					long long first = (long long)context->position;
+					long long second = first + 1LL;
+					if (context->loopEnabled != 0 && second >= context->loopEnd) { second = context->loopStart; }
+					if (second >= context->activeFrames) { second = context->activeFrames - 1LL; }
+					long double fraction = context->position - (long double)first;
+					for (int channel = 0; channel < channels; channel++) {
+						float* source = context->activeSamples + (long long)channel * context->activeFrames;
+						long double sample = (long double)source[first] + ((long double)source[second] - (long double)source[first]) * fraction;
+						size_t outputIndex = (size_t)outputFrame * (size_t)channels + (size_t)channel;
+						outputs.trySet(outputIndex, (float)(sample * (long double)context->volumePermille * (long double)0.001));
+					}
 				}
 				produced++;
 				context->position += (long double)context->speed;
@@ -624,6 +945,10 @@ static bool btrcRealtimeClipTransportReadSnapshot(struct BtrcRealtimeClipTranspo
 	btrcRealtimeAdd(&context->silentFrames, (unsigned long long)(frames - produced));
 	unsigned long long endDeviceFrame = btrcRealtimeClipTransportOffsetFrame(blockDeviceFrame, frames);
 	context->nextOutputDeviceFrame = endDeviceFrame;
+	if (inputChannels > 0) {
+		context->inputStreamStarted = true;
+		context->nextInputDeviceFrame = btrcRealtimeClipTransportOffsetFrame(block.inputDeviceFrame, frames);
+	}
 	if (btrcRealtimeClipTransportWrapLoop(context)) { btrcRealtimeClipPracticeDiscontinuity(&context->practice, endDeviceFrame, context->position, context->speed, context->mappingGeneration, true); }
 	btrcRealtimeClipPracticePublish(&context->practice, endDeviceFrame, context->mappingGeneration);
 	btrcRealtimeClipTransportPublishSnapshot(context);
