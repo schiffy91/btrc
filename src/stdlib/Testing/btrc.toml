@@ -2,9 +2,45 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_testing"
-exports = ["Testing", "Expect"]
+exports = ["Expect", "QA", "Testing"]
 
 [dependencies]
 core = { path = "../Core" }
 system_filesystem = { path = "../System/FileSystem" }
 system_terminal = { path = "../System/Terminal" }
+
+[[native.bindings]]
+module = "QA"
+header = "QAProcessMetrics.h"
+language = "c"
+standard = "c11"
+symbols = ["btrcQaProcessCpuNanos", "btrcQaProcessRssBytes"]
+os = ["macos", "ios", "linux", "android", "windows", "web"]
+
+[[native.sources]]
+path = "QAProcessMetricsApple.c"
+language = "c"
+standard = "c11"
+modules = ["QA"]
+os = ["macos", "ios"]
+
+[[native.sources]]
+path = "QAProcessMetricsLinux.c"
+language = "c"
+standard = "c11"
+modules = ["QA"]
+os = ["linux", "android"]
+
+[[native.sources]]
+path = "QAProcessMetricsWindows.c"
+language = "c"
+standard = "c11"
+modules = ["QA"]
+os = ["windows"]
+
+[[native.sources]]
+path = "QAProcessMetricsWeb.c"
+language = "c"
+standard = "c11"
+modules = ["QA"]
+os = ["web"]
