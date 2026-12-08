@@ -22,6 +22,7 @@ static pthread_t thread;
 static int openError;
 static bool disconnected;
 static int (*accessibilityService)(int *, int *);
+static BtrcShimLiveResizeFn liveResizeCallback;
 typedef struct {
     int (*poll)(void *);
     void *context;
@@ -54,6 +55,12 @@ void btrcWaylandAccessibilityInstall(int (*service)(int *, int *)) {
     if (display) { display->accessibilityService = service; }
 }
 
+void btrcShimSetLiveResizeCallback(BtrcShimLiveResizeFn callback) {
+    liveResizeCallback = callback;
+    BtrcWaylandDisplay *current = display;
+    if (current) { current->liveResize = callback; }
+}
+
 bool btrcShimInit(void) {
     if (display) { return !disconnected; }
     BtrcWaylandDisplay *opened = btrcWaylandDisplayOpen();
@@ -64,6 +71,7 @@ bool btrcShimInit(void) {
     opened->accessibilityChanged = btrcWaylandAccessibilityChanged;
     opened->accessibilityService = accessibilityService;
     opened->routeInput = btrcWaylandSceneInput;
+    opened->liveResize = liveResizeCallback;
     display = opened;
     return true;
 }

@@ -150,6 +150,12 @@ class GUI {
 	/// inside close-decision handlers.
 	class @blocking(thread_wait) Vector<string>? chooseFile(FilePickerRequest request) { GUIProvider.requireUIThread(); return GUIProvider.chooseFile(GUIApplicationSlot.require(), request); }
 
+	/// Presents a file chooser without blocking the event loop and delivers the result to the handler under the callback scope.
+	class ICallbackRegistration chooseFileAsync(FilePickerRequest request, IFilePickerHandler handler, CallbackScope owner) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().chooseFileAsync(request, handler, owner); }
+
+	/// Presents a directory chooser without blocking the event loop and delivers the result to the handler under the callback scope.
+	class ICallbackRegistration chooseDirectoryAsync(DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner) { GUIProvider.requireUIThread(); return GUIApplicationSlot.require().chooseDirectoryAsync(request, handler, owner); }
+
 	/// Rasterizes a text run through the selected provider's text engine.
 	class void rasterizeText(TextRasterization request) { GUIProvider.requireUIThread(); GUIProvider.rasterizeText(GUIApplicationSlot.active, request); }
 

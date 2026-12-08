@@ -237,6 +237,8 @@ const char* btrcShimError(void);
 /* Whether the controls GTK draws are dark or light: one setting for the
  * whole application, which the last window to ask decides. */
 void btrcShimSetDarkAppearance(bool dark);
+typedef void (*BtrcShimLiveResizeFn)(unsigned int windowId, int width, int height);
+void btrcShimSetLiveResizeCallback(BtrcShimLiveResizeFn callback);
 bool btrcShimIsMainThread(void);
 unsigned long long btrcShimTicksNS(void);
 
@@ -252,6 +254,8 @@ bool btrcShimWindowIsMinimized(BtrcShimWindow* window);
 void btrcShimWindowSetTitle(BtrcShimWindow* window, const char* title);
 void btrcShimWindowSetSize(BtrcShimWindow* window, int width, int height);
 void btrcShimWindowSetMinimumSize(BtrcShimWindow* window, int width, int height);
+void btrcShimWindowSetDarkAppearance(BtrcShimWindow* window, bool dark);
+void btrcShimWindowInheritAppearance(BtrcShimWindow* window);
 int btrcShimWindowWidth(BtrcShimWindow* window);
 int btrcShimWindowHeight(BtrcShimWindow* window);
 int btrcShimWindowPixelWidth(BtrcShimWindow* window);

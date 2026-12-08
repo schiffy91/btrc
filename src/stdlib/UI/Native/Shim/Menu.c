@@ -20,7 +20,7 @@ BtrcShimMenu *btrcShimMenuCreate(int token, bool bar) {
 
 int btrcShimMenuAdd(BtrcShimMenu *menu, int parent, int kind, int id, const char *title, bool enabled,
                     bool checked, const char *key, unsigned modifiers, const char *shortcut) {
-    if (!menu || parent < 0 || parent > menu->count || kind < BTRC_MENU_ACTION || kind > BTRC_MENU_SUBMENU ||
+    if (!menu || parent < 0 || parent > menu->count || kind < BTRC_MENU_ACTION || kind > BTRC_MENU_STANDARD_EDIT ||
         (parent && menu->items[parent-1].kind != BTRC_MENU_SUBMENU)) return 0;
     if (menu->count == menu->capacity) {
         if (menu->capacity > INT_MAX / 2) return 0;

@@ -11,6 +11,16 @@ struct BtrcMacFilePickerResult {
 	char* error;
 };
 
+struct BtrcMacFilePickerSession {
+	int refCount;
+	bool cancelled;
+	bool allowsMultiple;
+	int maximumPathBytes;
+	NSSavePanel* panel;
+	NSOpenPanel* openPanel;
+	BtrcMacFilePickerResult* result;
+};
+
 static BtrcMacFilePickerResult* makeResult(int state, const char* error) {
 	BtrcMacFilePickerResult* result = calloc(1, sizeof *result);
 	if (result == NULL) { return NULL; }
@@ -81,6 +91,141 @@ static bool extractPath(NSURL* url, int maximumPathBytes, char** outPath) {
 	return true;
 }
 
+static BtrcMacFilePickerResult* configurePanel(
+	int mode,
+	const char* title,
+	const char* prompt,
+	const char* initialDirectory,
+	const char* defaultName,
+	const char* filters,
+	bool canCreateDirectories,
+	int maximumPathBytes,
+	NSSavePanel** outPanel,
+	NSOpenPanel** outOpenPanel,
+	bool* outAllowsMultiple
+) {
+	if (title == NULL || title[0] == '\0' || prompt == NULL || prompt[0] == '\0' || maximumPathBytes <= 0) {
+		return makeResult(3, "invalid file picker request or configuration");
+	}
+	if (mode < 1 || mode > 6) {
+		return makeResult(3, "invalid file picker mode");
+	}
+	NSString* nsTitle = utf8String(title);
+	NSString* nsPrompt = utf8String(prompt);
+	if (nsTitle == nil || nsPrompt == nil) {
+		[nsTitle release];
+		[nsPrompt release];
+		return makeResult(3, "file picker text is not valid UTF-8 or could not be allocated");
+	}
+	NSSavePanel* panel = nil;
+	NSOpenPanel* openPanel = nil;
+	bool allowsMultiple = (mode == 2 || mode == 4 || mode == 5);
+	if (mode == 6) {
+		panel = [NSSavePanel savePanel];
+	} else {
+		openPanel = [NSOpenPanel openPanel];
+		panel = openPanel;
+	}
+	if (panel == nil) {
+		[nsTitle release];
+		[nsPrompt release];
+		return makeResult(4, "file picker is unavailable");
+	}
+	[panel setTitle:nsTitle];
+	[panel setPrompt:nsPrompt];
+	[panel setCanCreateDirectories:canCreateDirectories ? YES : NO];
+	[nsTitle release];
+	[nsPrompt release];
+
+	if (filters != NULL && filters[0] != '\0') {
+		NSArray<UTType*>* allowedTypes = buildAllowedTypes(filters, mode == 5);
+		if (allowedTypes != nil) {
+			[panel setAllowedContentTypes:allowedTypes];
+			[allowedTypes release];
+		}
+	}
+
+	if (openPanel != nil) {
+		[openPanel setCanChooseFiles:(mode == 1 || mode == 2 || mode == 5) ? YES : NO];
+		[openPanel setCanChooseDirectories:(mode == 3 || mode == 4 || mode == 5) ? YES : NO];
+		[openPanel setAllowsMultipleSelection:allowsMultiple ? YES : NO];
+		[openPanel setResolvesAliases:YES];
+	} else if (defaultName != NULL && defaultName[0] != '\0') {
+		NSString* nsDefaultName = utf8String(defaultName);
+		if (nsDefaultName == nil) { return makeResult(3, "default filename is not valid UTF-8"); }
+		[panel setNameFieldStringValue:nsDefaultName];
+		[nsDefaultName release];
+	}
+
+	if (initialDirectory != NULL && initialDirectory[0] != '\0') {
+		NSString* nsInitial = utf8String(initialDirectory);
+		if (nsInitial == nil) { return makeResult(3, "initial directory is not valid UTF-8"); }
+		NSURL* dirURL = [NSURL fileURLWithPath:nsInitial isDirectory:YES];
+		[nsInitial release];
+		if (dirURL == nil) { return makeResult(3, "initial directory could not be represented"); }
+		[panel setDirectoryURL:dirURL];
+	}
+
+	*outPanel = panel;
+	*outOpenPanel = openPanel;
+	*outAllowsMultiple = allowsMultiple;
+	return NULL;
+}
+
+static BtrcMacFilePickerResult* collectPanelResult(
+	NSSavePanel* panel,
+	NSOpenPanel* openPanel,
+	bool allowsMultiple,
+	int maximumPathBytes,
+	NSModalResponse response
+) {
+	if (response == NSModalResponseCancel || response == NSModalResponseAbort) {
+		return makeResult(2, NULL);
+	}
+	if (response != NSModalResponseOK) {
+		return makeResult(3, "file picker returned an unknown response");
+	}
+	NSMutableArray<NSURL*>* urls = [[NSMutableArray alloc] init];
+	if (openPanel != nil && allowsMultiple) {
+		NSArray<NSURL*>* selected = [openPanel URLs];
+		if (selected != nil) { [urls addObjectsFromArray:selected]; }
+	} else {
+		NSURL* selected = [panel URL];
+		if (selected != nil) { [urls addObject:selected]; }
+	}
+	NSUInteger count = [urls count];
+	if (count == 0) {
+		[urls release];
+		return makeResult(3, "file picker selected no path");
+	}
+	if (!allowsMultiple && count > 1) {
+		[urls release];
+		return makeResult(3, "file picker returned multiple paths for a single-selection request");
+	}
+	BtrcMacFilePickerResult* out = makeResult(1, NULL);
+	if (out == NULL) {
+		[urls release];
+		return NULL;
+	}
+	out->paths = calloc(count, sizeof(char*));
+	if (out->paths == NULL) {
+		[urls release];
+		btrcMacFilePickerRelease(out);
+		return makeResult(3, "cannot allocate file picker result list");
+	}
+	for (NSUInteger i = 0; i < count; i++) {
+		char* path = NULL;
+		if (!extractPath([urls objectAtIndex:i], maximumPathBytes, &path)) {
+			[urls release];
+			btrcMacFilePickerRelease(out);
+			return makeResult(3, "selected path exceeds the path buffer or could not be represented");
+		}
+		out->paths[out->pathCount++] = path;
+	}
+	[urls release];
+	return out;
+}
+
 BtrcMacFilePickerResult* btrcMacFilePickerRun(
 	int mode,
 	const char* title,
@@ -91,118 +236,18 @@ BtrcMacFilePickerResult* btrcMacFilePickerRun(
 	bool canCreateDirectories,
 	int maximumPathBytes
 ) {
-	if (title == NULL || title[0] == '\0' || prompt == NULL || prompt[0] == '\0' || maximumPathBytes <= 0) {
-		return makeResult(3, "invalid file picker request or configuration");
-	}
-	if (mode < 1 || mode > 6) {
-		return makeResult(3, "invalid file picker mode");
-	}
 	@autoreleasepool {
 		@try {
-			NSString* nsTitle = utf8String(title);
-			NSString* nsPrompt = utf8String(prompt);
-			if (nsTitle == nil || nsPrompt == nil) {
-				[nsTitle release];
-				[nsPrompt release];
-				return makeResult(3, "file picker text is not valid UTF-8 or could not be allocated");
-			}
 			NSSavePanel* panel = nil;
 			NSOpenPanel* openPanel = nil;
-			bool allowsMultiple = (mode == 2 || mode == 4 || mode == 5);
-			if (mode == 6) {
-				panel = [NSSavePanel savePanel];
-			} else {
-				openPanel = [NSOpenPanel openPanel];
-				panel = openPanel;
-			}
-			if (panel == nil) {
-				[nsTitle release];
-				[nsPrompt release];
-				return makeResult(4, "file picker is unavailable");
-			}
-			[panel setTitle:nsTitle];
-			[panel setPrompt:nsPrompt];
-			[panel setCanCreateDirectories:canCreateDirectories ? YES : NO];
-			[nsTitle release];
-			[nsPrompt release];
-
-			if (filters != NULL && filters[0] != '\0') {
-				NSArray<UTType*>* allowedTypes = buildAllowedTypes(filters, mode == 5);
-				if (allowedTypes != nil) {
-					[panel setAllowedContentTypes:allowedTypes];
-					[allowedTypes release];
-				}
-			}
-
-			if (openPanel != nil) {
-				[openPanel setCanChooseFiles:(mode == 1 || mode == 2 || mode == 5) ? YES : NO];
-				[openPanel setCanChooseDirectories:(mode == 3 || mode == 4 || mode == 5) ? YES : NO];
-				[openPanel setAllowsMultipleSelection:allowsMultiple ? YES : NO];
-				[openPanel setResolvesAliases:YES];
-			} else if (defaultName != NULL && defaultName[0] != '\0') {
-				NSString* nsDefaultName = utf8String(defaultName);
-				if (nsDefaultName == nil) { return makeResult(3, "default filename is not valid UTF-8"); }
-				[panel setNameFieldStringValue:nsDefaultName];
-				[nsDefaultName release];
-			}
-
-			if (initialDirectory != NULL && initialDirectory[0] != '\0') {
-				NSString* nsInitial = utf8String(initialDirectory);
-				if (nsInitial == nil) { return makeResult(3, "initial directory is not valid UTF-8"); }
-				NSURL* dirURL = [NSURL fileURLWithPath:nsInitial isDirectory:YES];
-				[nsInitial release];
-				if (dirURL == nil) { return makeResult(3, "initial directory could not be represented"); }
-				[panel setDirectoryURL:dirURL];
-			}
-
+			bool allowsMultiple = false;
+			BtrcMacFilePickerResult* failure = configurePanel(
+				mode, title, prompt, initialDirectory, defaultName, filters,
+				canCreateDirectories, maximumPathBytes, &panel, &openPanel, &allowsMultiple
+			);
+			if (failure != NULL) { return failure; }
 			NSModalResponse response = [panel runModal];
-			if (response == NSModalResponseCancel || response == NSModalResponseAbort) {
-				return makeResult(2, NULL);
-			}
-			if (response != NSModalResponseOK) {
-				return makeResult(3, "file picker returned an unknown response");
-			}
-
-			NSMutableArray<NSURL*>* urls = [[NSMutableArray alloc] init];
-			if (openPanel != nil && allowsMultiple) {
-				NSArray<NSURL*>* selected = [openPanel URLs];
-				if (selected != nil) { [urls addObjectsFromArray:selected]; }
-			} else {
-				NSURL* selected = [panel URL];
-				if (selected != nil) { [urls addObject:selected]; }
-			}
-			NSUInteger count = [urls count];
-			if (count == 0) {
-				[urls release];
-				return makeResult(3, "file picker selected no path");
-			}
-			if (!allowsMultiple && count > 1) {
-				[urls release];
-				return makeResult(3, "file picker returned multiple paths for a single-selection request");
-			}
-
-			BtrcMacFilePickerResult* out = makeResult(1, NULL);
-			if (out == NULL) {
-				[urls release];
-				return NULL;
-			}
-			out->paths = calloc(count, sizeof(char*));
-			if (out->paths == NULL) {
-				[urls release];
-				btrcMacFilePickerRelease(out);
-				return makeResult(3, "cannot allocate file picker result list");
-			}
-			for (NSUInteger i = 0; i < count; i++) {
-				char* path = NULL;
-				if (!extractPath([urls objectAtIndex:i], maximumPathBytes, &path)) {
-					[urls release];
-					btrcMacFilePickerRelease(out);
-					return makeResult(3, "selected path exceeds the path buffer or could not be represented");
-				}
-				out->paths[out->pathCount++] = path;
-			}
-			[urls release];
-			return out;
+			return collectPanelResult(panel, openPanel, allowsMultiple, maximumPathBytes, response);
 		} @catch (NSException* exception) {
 			const char* reason = [[exception reason] UTF8String];
 			return makeResult(3, reason != NULL && reason[0] != '\0' ? reason : "file picker raised a native exception");
@@ -230,4 +275,105 @@ void btrcMacFilePickerRelease(BtrcMacFilePickerResult* result) {
 	free(result->paths);
 	free(result->error);
 	free(result);
+}
+
+static void dropSessionRef(BtrcMacFilePickerSession* session) {
+	if (session == NULL) { return; }
+	session->refCount--;
+	if (session->refCount > 0) { return; }
+	[session->panel release];
+	session->panel = nil;
+	session->openPanel = nil;
+	btrcMacFilePickerRelease(session->result);
+	session->result = NULL;
+	free(session);
+}
+
+BtrcMacFilePickerSession* btrcMacFilePickerStartAsync(
+	int mode,
+	const char* title,
+	const char* prompt,
+	const char* initialDirectory,
+	const char* defaultName,
+	const char* filters,
+	bool canCreateDirectories,
+	int maximumPathBytes
+) {
+	BtrcMacFilePickerSession* session = calloc(1, sizeof *session);
+	if (session == NULL) { return NULL; }
+	session->refCount = 1;
+	session->maximumPathBytes = maximumPathBytes;
+	@autoreleasepool {
+		@try {
+			NSSavePanel* panel = nil;
+			NSOpenPanel* openPanel = nil;
+			bool allowsMultiple = false;
+			BtrcMacFilePickerResult* failure = configurePanel(
+				mode, title, prompt, initialDirectory, defaultName, filters,
+				canCreateDirectories, maximumPathBytes, &panel, &openPanel, &allowsMultiple
+			);
+			if (failure != NULL) {
+				session->result = failure;
+				return session;
+			}
+			session->panel = [panel retain];
+			session->openPanel = openPanel;
+			session->allowsMultiple = allowsMultiple;
+			session->refCount = 2;
+			[panel beginWithCompletionHandler:^(NSModalResponse response) {
+				if (!session->cancelled && session->result == NULL) {
+					session->result = collectPanelResult(
+						session->panel, session->openPanel, session->allowsMultiple,
+						session->maximumPathBytes, response
+					);
+				}
+				[session->panel release];
+				session->panel = nil;
+				session->openPanel = nil;
+				dropSessionRef(session);
+			}];
+			return session;
+		} @catch (NSException* exception) {
+			const char* reason = [[exception reason] UTF8String];
+			session->result = makeResult(3, reason != NULL && reason[0] != '\0' ? reason : "file picker raised a native exception");
+			return session;
+		}
+	}
+}
+
+int btrcMacFilePickerAsyncState(const BtrcMacFilePickerSession* session) {
+	if (session == NULL) { return 3; }
+	if (session->cancelled) { return 2; }
+	if (session->result == NULL) { return 0; }
+	return session->result->state;
+}
+
+int btrcMacFilePickerAsyncPathCount(const BtrcMacFilePickerSession* session) {
+	if (session == NULL || session->result == NULL) { return 0; }
+	return btrcMacFilePickerPathCount(session->result);
+}
+
+const char* btrcMacFilePickerAsyncPathAt(const BtrcMacFilePickerSession* session, int index) {
+	if (session == NULL || session->result == NULL) { return ""; }
+	return btrcMacFilePickerPathAt(session->result, index);
+}
+
+const char* btrcMacFilePickerAsyncError(const BtrcMacFilePickerSession* session) {
+	if (session == NULL || session->result == NULL) { return ""; }
+	return btrcMacFilePickerError(session->result);
+}
+
+void btrcMacFilePickerAsyncCancel(BtrcMacFilePickerSession* session) {
+	if (session == NULL || session->cancelled) { return; }
+	session->cancelled = true;
+	NSSavePanel* panel = session->panel;
+	if (panel != nil) {
+		[panel cancel:nil];
+	}
+}
+
+void btrcMacFilePickerAsyncRelease(BtrcMacFilePickerSession* session) {
+	if (session == NULL) { return; }
+	btrcMacFilePickerAsyncCancel(session);
+	dropSessionRef(session);
 }

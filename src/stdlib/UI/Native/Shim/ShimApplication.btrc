@@ -8,6 +8,8 @@ import Library.UI.Native.IWindow;
 import Library.UI.Native.Menu;
 import Library.UI.Native.IView;
 import Library.UI.Native.IButton;
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.IFilePicker;
 import Library.UI.Native.ITextField;
 import Library.UI.Native.IContainer;
 import Library.UI.Native.IStack;
@@ -130,6 +132,7 @@ interface IShimApplication extends IApplication {
 }
 
 class ShimApplication implements IShimApplication, IShimDialogPump {
+	class ShimApplication? liveResizeOwner = null;
 	private ShimContext _context;
 	private Vector<ShimWindow> _windows = [];
 	private Vector<ShimMenuSession> _menus = [];
@@ -152,6 +155,7 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 	private ShimWindowQuitCoordinator? _quitCoordinator;
 	private bool _running = false;
 	private bool _dispatching = false;
+	private bool _liveResizing = false;
 	private bool _closing = false;
 	private bool _closed = false;
 	private bool _viewsClosing = false;
@@ -164,6 +168,8 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 		if (workCapacity <= 0 || workCapacity > 65536) { throw "Application work capacity must be between 1 and 65536"; }
 		self._scheduler = ApplicationScheduler(workCapacity);
 		self._context = ShimContext(workCapacity, captureCapacity);
+		ShimApplication.liveResizeOwner = self;
+		btrcShimSetLiveResizeCallback(shimLiveResizeCallback);
 	}
 
 	public ShimContext context() { return self._context; }
@@ -407,6 +413,30 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 		}
 		catch (string error) { session.cancel(); throw error; }
 		return session;
+	}
+
+	public ICallbackRegistration chooseFileAsync(FilePickerRequest request, IFilePickerHandler handler, CallbackScope owner) {
+		self.requireCreation();
+		self._context.requireNoCloseDecision();
+		return ShimFeatures.chooseFileAsync(self.firstWindow(), self, self, request, handler, owner);
+	}
+
+	public ICallbackRegistration chooseDirectoryAsync(DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner) {
+		self.requireCreation();
+		self._context.requireNoCloseDecision();
+		return ShimFeatures.chooseDirectoryAsync(self.firstWindow(), self, self, request, handler, owner);
+	}
+
+	public void handleLiveResize(unsigned int windowId, int width, int height) {
+		if (self._liveResizing || self._closed || self._closing || self._quitRequested || self._context.mutationDepth > 0) { return; }
+		var window = self.windowFor(windowId);
+		if (window == null) { return; }
+		bool prevDispatching = self._dispatching;
+		self._liveResizing = true;
+		self._dispatching = false;
+		try { window.handleLiveResize(); }
+		catch (string error) { self.failWork(error); }
+		finally { self._dispatching = prevDispatching; self._liveResizing = false; }
 	}
 
 	public AppKeyModifiers modifierState() { self.requireUIThread(); return ShimKeys.modifiers((unsigned int)btrcShimModState()); }
@@ -679,6 +709,10 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 			self._context.actions.close(); self._context.detachedEvents.close(); self._context.semanticWake.host = null;
 		} catch (string error) { self._closeFailure = error; throw error; }
 		self._closed = true;
+		if (ShimApplication.liveResizeOwner == self) {
+			ShimApplication.liveResizeOwner = null;
+			btrcShimSetLiveResizeCallback(null);
+		}
 		return CALLBACK_CANCELLATION_COMPLETE;
 	}
 
@@ -687,4 +721,9 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 		if (!self._closed && !btrcShimIsMainThread()) { throw "Native application destroyed before subtree cleanup completed"; }
 		if (self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native application destroyed before subtree cleanup completed"; }
 	}
+}
+
+void shimLiveResizeCallback(unsigned int windowId, int width, int height) {
+	var app = ShimApplication.liveResizeOwner;
+	if (app != null) { app.handleLiveResize(windowId, width, height); }
 }

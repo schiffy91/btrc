@@ -30,7 +30,9 @@ _Static_assert(BTRC_SHIM_MOD_SHIFT == 1 && BTRC_SHIM_MOD_CTRL == 2 && BTRC_SHIM_
 enum { BTRC_ANDROID_QUEUE = 16384 };
 
 struct BtrcShimFolderDialog {
-	int state;
+	int id;
+	char* path;
+	bool pathLoaded;
 };
 
 struct BtrcShimFileDialog {
@@ -58,6 +60,7 @@ static pthread_t btrcAndroidThread;
 static bool btrcAndroidStarted;
 static BtrcShimWindow* btrcAndroidWindows;
 static char btrcAndroidFailure[160];
+static BtrcShimLiveResizeFn btrcAndroidLiveResize;
 
 void btrcAndroidFail(const char* message) { snprintf(btrcAndroidFailure, sizeof btrcAndroidFailure, "%s", message); }
 
@@ -317,11 +320,29 @@ unsigned long long btrcShimTicksNS(void) {
 	btrcAndroidFailed(env); \
 	(*env)->PopLocalFrame(env, NULL)
 
+void btrcShimSetLiveResizeCallback(BtrcShimLiveResizeFn callback) {
+	btrcAndroidLiveResize = callback;
+}
+
 /* Controls made from now on take the appearance's theme. */
 void btrcShimSetDarkAppearance(bool dark) {
 	if (btrcAndroidEnv() == NULL || btrcAndroidShim == NULL) { return; }
 	BTRC_ANDROID_CALL(env, "setDark", "(Z)V");
 	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jboolean)dark);
+	BTRC_ANDROID_DONE(env);
+}
+
+void btrcShimWindowSetDarkAppearance(BtrcShimWindow* window, bool dark) {
+	if (window == NULL || btrcAndroidEnv() == NULL || btrcAndroidShim == NULL) { return; }
+	BTRC_ANDROID_CALL(env, "windowSetAppearance", "(II)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)window->id, (jint)(dark ? 2 : 1));
+	BTRC_ANDROID_DONE(env);
+}
+
+void btrcShimWindowInheritAppearance(BtrcShimWindow* window) {
+	if (window == NULL || btrcAndroidEnv() == NULL || btrcAndroidShim == NULL) { return; }
+	BTRC_ANDROID_CALL(env, "windowSetAppearance", "(II)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)window->id, (jint)0);
 	BTRC_ANDROID_DONE(env);
 }
 
@@ -379,8 +400,12 @@ bool btrcShimWindowShow(BtrcShimWindow* window) {
 }
 
 bool btrcShimWindowPresentSheet(BtrcShimWindow* window, BtrcShimWindow* parent) {
-	(void)parent;
-	return btrcShimWindowShow(window);
+	if (window == NULL || parent == NULL || window == parent) { return false; }
+	window->sized = true;
+	BTRC_ANDROID_CALL(env, "windowPresentSheet", "(IIII)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)window->id, (jint)parent->id, (jint)window->askedWidth, (jint)window->askedHeight);
+	BTRC_ANDROID_DONE(env);
+	return true;
 }
 
 bool btrcShimWindowHide(BtrcShimWindow* window) {
@@ -698,21 +723,72 @@ bool btrcShimPushWake(void) {
 	return btrcAndroidPush(&event, NULL);
 }
 
-/* The system's folder picker names a document tree, not a directory a
- * program can open by path: there is no folder chooser here. */
+/* Directory selection uses Storage Access Framework ACTION_OPEN_DOCUMENT_TREE. */
 BtrcShimFolderDialog* btrcShimFolderDialogOpen(BtrcShimWindow* window, const char* initialDirectory, const char* title) {
 	(void)window;
 	(void)initialDirectory;
-	(void)title;
-	btrcAndroidFail("Android has no folder to choose by path");
-	return NULL;
+	JNIEnv* env = btrcAndroidEnv();
+	if (env == NULL || btrcAndroidShim == NULL) {
+		btrcAndroidFail("Android UI is not attached");
+		return NULL;
+	}
+	jmethodID method = btrcAndroidMethod(env, btrcAndroidShim, "openFolderDialog", "(Ljava/lang/String;)I");
+	jstring jTitle = btrcAndroidString(env, title);
+	jint id = (*env)->CallStaticIntMethod(env, btrcAndroidShim, method, jTitle);
+	(*env)->DeleteLocalRef(env, jTitle);
+	if (btrcAndroidFailed(env) || id <= 0) {
+		btrcAndroidFail("Android folder picker failed to open");
+		return NULL;
+	}
+	BtrcShimFolderDialog* dialog = calloc(1, sizeof *dialog);
+	if (dialog == NULL) { return NULL; }
+	dialog->id = (int)id;
+	return dialog;
 }
 
-int btrcShimFolderDialogState(BtrcShimFolderDialog* dialog) { return dialog->state; }
+static void btrcAndroidCopyFileDialogError(JNIEnv* env, int id);
 
-const char* btrcShimFolderDialogPath(const BtrcShimFolderDialog* dialog) { (void)dialog; return ""; }
+int btrcShimFolderDialogState(BtrcShimFolderDialog* dialog) {
+	if (dialog == NULL) { return 3; }
+	JNIEnv* env = btrcAndroidEnv();
+	if (env == NULL || btrcAndroidShim == NULL) { return 3; }
+	jmethodID method = btrcAndroidMethod(env, btrcAndroidShim, "fileDialogState", "(I)I");
+	jint state = (*env)->CallStaticIntMethod(env, btrcAndroidShim, method, (jint)dialog->id);
+	if (btrcAndroidFailed(env)) { return 3; }
+	if (state == 1 && !dialog->pathLoaded) {
+		dialog->pathLoaded = true;
+		jmethodID atMethod = btrcAndroidMethod(env, btrcAndroidShim, "fileDialogPathAt", "(II)Ljava/lang/String;");
+		jstring value = (jstring)(*env)->CallStaticObjectMethod(env, btrcAndroidShim, atMethod, (jint)dialog->id, (jint)0);
+		if (!btrcAndroidFailed(env) && value != NULL) {
+			const char* utf = (*env)->GetStringUTFChars(env, value, NULL);
+			if (utf != NULL) {
+				dialog->path = strdup(utf);
+				(*env)->ReleaseStringUTFChars(env, value, utf);
+			}
+			(*env)->DeleteLocalRef(env, value);
+		}
+	} else if (state == 3 || state == 4) {
+		btrcAndroidCopyFileDialogError(env, dialog->id);
+		return 3;
+	}
+	return (int)state;
+}
 
-void btrcShimFolderDialogRelease(BtrcShimFolderDialog* dialog) { free(dialog); }
+const char* btrcShimFolderDialogPath(const BtrcShimFolderDialog* dialog) {
+	return (dialog == NULL || dialog->path == NULL) ? "" : dialog->path;
+}
+
+void btrcShimFolderDialogRelease(BtrcShimFolderDialog* dialog) {
+	if (dialog == NULL) { return; }
+	JNIEnv* env = btrcAndroidEnv();
+	if (env != NULL && btrcAndroidShim != NULL && dialog->id > 0) {
+		jmethodID method = btrcAndroidMethod(env, btrcAndroidShim, "fileDialogRelease", "(I)V");
+		(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)dialog->id);
+		btrcAndroidFailed(env);
+	}
+	free(dialog->path);
+	free(dialog);
+}
 
 BtrcShimFileDialog* btrcShimFileDialogOpen(BtrcShimWindow* window, int mode, const char* title, const char* initialDirectory, const char* defaultName, const char* filters, bool canCreateDirectories) {
 	(void)window;
@@ -1151,6 +1227,12 @@ BtrcShimControl* btrcShimSpinnerCreate(unsigned int id) { return btrcAndroidCont
 
 void btrcShimSpinnerSetRunning(BtrcShimControl* spinner, bool running) { static jmethodID method; btrcAndroidSetFlag("spinnerSetRunning", &method, spinner, running); }
 
+void btrcShimSpinnerSetColor(BtrcShimControl* spinner, bool custom, int red, int green, int blue, int alpha) {
+	BTRC_ANDROID_CALL(env, "spinnerSetColor", "(IZIIII)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)spinner->handle, (jboolean)custom, (jint)red, (jint)green, (jint)blue, (jint)alpha);
+	BTRC_ANDROID_DONE(env);
+}
+
 BtrcShimControl* btrcShimLevelCreate(unsigned int id, double warning, double critical) {
 	BtrcShimControl* control = btrcAndroidControlNew(BTRC_ANDROID_LEVEL, id, "", "", false);
 	if (control != NULL) { control->warning = warning; control->critical = critical; }
@@ -1169,6 +1251,18 @@ void btrcShimSliderSet(BtrcShimControl* slider, double minimum, double maximum, 
 	(void)step;
 	BTRC_ANDROID_CALL(env, "sliderSet", "(IDDD)V");
 	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)slider->handle, (jdouble)minimum, (jdouble)maximum, (jdouble)value);
+	BTRC_ANDROID_DONE(env);
+}
+
+void btrcShimSliderSetAccentColor(BtrcShimControl* slider, bool custom, int red, int green, int blue, int alpha) {
+	BTRC_ANDROID_CALL(env, "sliderSetAccentColor", "(IZIIII)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)slider->handle, (jboolean)custom, (jint)red, (jint)green, (jint)blue, (jint)alpha);
+	BTRC_ANDROID_DONE(env);
+}
+
+void btrcShimSliderSetTrackColor(BtrcShimControl* slider, bool custom, int red, int green, int blue, int alpha) {
+	BTRC_ANDROID_CALL(env, "sliderSetTrackColor", "(IZIIII)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)slider->handle, (jboolean)custom, (jint)red, (jint)green, (jint)blue, (jint)alpha);
 	BTRC_ANDROID_DONE(env);
 }
 
@@ -1213,6 +1307,14 @@ BtrcShimControl* btrcShimTextCreate(unsigned int id, const char* text, const cha
 void btrcShimTextSet(BtrcShimControl* field, const char* text) { static jmethodID method; btrcAndroidSetText("textSet", &method, field, text); }
 
 void btrcShimTextSetPlaceholder(BtrcShimControl* field, const char* placeholder) { static jmethodID method; btrcAndroidSetText("textSetPlaceholder", &method, field, placeholder); }
+
+void btrcShimTextSetAlignment(BtrcShimControl* field, int alignment) {
+	BTRC_ANDROID_CALL(env, "textSetAlignment", "(II)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)field->handle, (jint)alignment);
+	BTRC_ANDROID_DONE(env);
+}
+
+void btrcShimTextSetBorderless(BtrcShimControl* field, bool borderless) { static jmethodID method; btrcAndroidSetFlag("textSetBorderless", &method, field, borderless); }
 
 BtrcShimControl* btrcShimPictureCreate(unsigned int id) { return btrcAndroidControlNew(BTRC_ANDROID_PICTURE, id, "", "", false); }
 

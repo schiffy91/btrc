@@ -1,5 +1,7 @@
 //! Requests one native directory selection with a title and optional initial location.
 
+import Library.Interop.Callback;
+
 /// Portable directory-picker contract. Applications call
 /// GUI.chooseDirectory(request) on the UI thread of an initialized GUI; the
 /// target's GUI provider builds its picker (MacOSDirectoryPicker over
@@ -32,8 +34,16 @@ class DirectoryPickerRequest {
 	public bool isValid() { return !self.title.isEmpty(); }
 }
 
+/// Receives the result of an asynchronous native directory chooser on the UI executor.
+interface IDirectoryPickerHandler {
+	/// Receives the chosen directory path, or null when the dialog was cancelled.
+	@ui void directoryPickerCompleted(string? path);
+}
+
 /// Opens the provider's directory selection dialog.
 interface IDirectoryPicker {
 	/// Returns the chosen directory, or null when the dialog is cancelled.
 	string? chooseDirectory(DirectoryPickerRequest request);
+	/// Presents the request without blocking the event loop and delivers the result to the handler under the callback scope.
+	ICallbackRegistration chooseDirectoryAsync(DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner);
 }

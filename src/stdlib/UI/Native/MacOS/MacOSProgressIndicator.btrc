@@ -1,7 +1,8 @@
-import Library.UI.Native.MacOS.MacOSViewState;
-import Library.UI.Native.MacOS.MacOSView;
 import Library.Interop.Callback;
+import Library.Media.Image;
 import Library.UI.Native.IProgressIndicator;
+import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSViewState;
 
 /* AppKit owns animation timing and drawing; this owner controls its lifetime. */
 class MacOSProgressIndicator implements IProgressIndicator, IMacOSView {
@@ -79,9 +80,17 @@ class MacOSProgressIndicator implements IProgressIndicator, IMacOSView {
 	public void setRunning(bool running) {
 		var indicator = self.control();
 		if (running == self._running) { return; }
-		if (running) { indicator.startAnimation(null); }
-		else { indicator.stopAnimation(null); }
+		indicator.btrcSyncIndicatorRunning(running);
 		self._running = running;
+	}
+
+	public void setColor(RGBA? color) {
+		var indicator = self.control();
+		if (color == null) {
+			indicator.btrcSetIndicatorColorCustom(false, 0.0, 0.0, 0.0, 0.0);
+			return;
+		}
+		indicator.btrcSetIndicatorColorCustom(true, (double)color.red / 255.0, (double)color.green / 255.0, (double)color.blue / 255.0, (double)color.alpha / 255.0);
 	}
 
 	public CallbackCancellation close() {

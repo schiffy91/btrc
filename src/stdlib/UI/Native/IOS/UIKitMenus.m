@@ -12,7 +12,25 @@
 
 static BtrcUIKitMenuAnchor *popup;
 static UIMenu *barMenu;
+static NSMutableArray<UIKeyCommand *> *barCommands;
 static int barToken;
+
+static SEL standardEditSelector(int action) {
+    switch (action) {
+    case 1: return @selector(cut:);
+    case 2: return @selector(copy:);
+    case 3: return @selector(paste:);
+    case 4: return @selector(selectAll:);
+    default: return NULL;
+    }
+}
+
+static void dispatchStandardEdit(int action) {
+    SEL sel = standardEditSelector(action);
+    if (sel != NULL) {
+        [UIApplication.sharedApplication sendAction:sel to:nil from:nil forEvent:nil];
+    }
+}
 
 static void pushMenu(int session, int action) {
     BtrcShimEvent event = {.type = action ? BTRC_SHIM_EVENT_MENU_CHOSEN : BTRC_SHIM_EVENT_MENU_DISMISSED,
@@ -72,7 +90,7 @@ static void appendSection(NSMutableArray *children, NSMutableArray *section) {
     [section removeAllObjects];
 }
 
-static UIMenu *makeMenu(BtrcShimMenu *tree, NSString *title, int parent, int *cursor) {
+static UIMenu *makeMenu(BtrcShimMenu *tree, NSString *title, int parent, int *cursor, NSMutableArray<UIKeyCommand *> *collected) {
     NSMutableArray *children = [NSMutableArray array], *section = [NSMutableArray array];
     BOOL divided = NO;
     while (*cursor < tree->count && tree->items[*cursor].parent == parent) {
@@ -85,17 +103,38 @@ static UIMenu *makeMenu(BtrcShimMenu *tree, NSString *title, int parent, int *cu
         int session = tree->token, action = row->id;
         if (row->kind == BTRC_MENU_SUBMENU) {
             int index = *cursor;
-            UIMenu *submenu = makeMenu(tree, name, index, cursor);
+            UIMenu *submenu = makeMenu(tree, name, index, cursor, collected);
             if (row->enabled) { [section addObject:submenu]; continue; }
         }
         NSString *rawKey = [NSString stringWithUTF8String:row->key];
         NSString *key = keyInput(rawKey != nil ? rawKey : @"");
+        if (row->kind == BTRC_MENU_STANDARD_EDIT) {
+            SEL sel = standardEditSelector(action);
+            if (tree->bar && key && sel != NULL) {
+                UIKeyCommand *command = [UIKeyCommand commandWithTitle:name image:nil action:sel
+                    input:key modifierFlags:modifierFlags(row->modifiers) propertyList:nil];
+                command.attributes = row->enabled ? 0 : UIMenuElementAttributesDisabled;
+                command.discoverabilityTitle = name;
+                [section addObject:command];
+                if (collected != nil && row->enabled) { [collected addObject:command]; }
+            } else {
+                UIAction *item = [UIAction actionWithTitle:name image:nil identifier:nil handler:^(UIAction *sender) {
+                    (void)sender; dispatchStandardEdit(action);
+                }];
+                item.attributes = row->enabled ? 0 : UIMenuElementAttributesDisabled;
+                if (*row->shortcut) item.subtitle = [NSString stringWithUTF8String:row->shortcut];
+                [section addObject:item];
+            }
+            continue;
+        }
         if (tree->bar && key) {
             UIKeyCommand *command = [UIKeyCommand commandWithTitle:name image:nil action:@selector(btrcChooseMenuCommand:)
-                input:key modifierFlags:modifierFlags(row->modifiers) propertyList:@[@(session), @(action)]];
+                input:key modifierFlags:modifierFlags(row->modifiers) propertyList:@[[NSNumber numberWithInt:session], [NSNumber numberWithInt:action]]];
             command.attributes = row->enabled ? 0 : UIMenuElementAttributesDisabled;
             command.state = row->checked ? UIMenuElementStateOn : UIMenuElementStateOff;
+            command.discoverabilityTitle = name;
             [section addObject:command];
+            if (collected != nil && row->enabled) { [collected addObject:command]; }
         } else {
             UIAction *item = [UIAction actionWithTitle:name image:nil identifier:nil handler:^(UIAction *sender) {
                 (void)sender; selectMenu(session, action);
@@ -108,6 +147,10 @@ static UIMenu *makeMenu(BtrcShimMenu *tree, NSString *title, int parent, int *cu
     }
     if (divided) appendSection(children, section); else [children addObjectsFromArray:section];
     return [UIMenu menuWithTitle:title children:children];
+}
+
+NSArray<UIKeyCommand *> *btrcUIKitMenuKeyCommands(void) {
+    return barCommands != nil ? barCommands : @[];
 }
 
 void btrcUIKitBuildMenus(id<UIMenuBuilder> builder) {
@@ -135,13 +178,18 @@ bool btrcShimMenuPresent(BtrcShimMenu *tree, BtrcShimWindow *window, double x, d
     __block bool success = false;
     btrcUIKitOnMain(^{
         int cursor = 0;
-        UIMenu *menu = makeMenu(tree, @"", 0, &cursor);
+        NSMutableArray<UIKeyCommand *> *collected = tree->bar ? [[NSMutableArray alloc] init] : nil;
+        UIMenu *menu = makeMenu(tree, @"", 0, &cursor, collected);
         if (tree->bar) {
             [barMenu release];
-            barMenu = [menu retain]; barToken = tree->token;
+            [barCommands release];
+            barMenu = [menu retain];
+            barCommands = collected;
+            barToken = tree->token;
             [UIMenuSystem.mainSystem setNeedsRebuild];
             success = true; return;
         }
+        [collected release];
         UIView *content = btrcUIKitWindow(window)->content;
         if (!content.window) return;
         if (popup) {
@@ -175,7 +223,9 @@ void btrcShimMenuDismiss(BtrcShimMenu *tree) {
     btrcUIKitOnMain(^{
         if (tree->bar) {
             if (tree->token == barToken) {
-                [barMenu release]; barMenu = nil; barToken = 0;
+                [barMenu release]; barMenu = nil;
+                [barCommands release]; barCommands = nil;
+                barToken = 0;
                 [UIMenuSystem.mainSystem setNeedsRebuild];
             }
             return;

@@ -785,8 +785,15 @@ static bool xdgEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEvent
         w->suspended = w->configuredSuspended;
         if (!windowEvent(w, w->suspended ? BTRC_SHIM_EVENT_WINDOW_MINIMIZED : BTRC_SHIM_EVENT_WINDOW_RESTORED, 0, 0)) { return false; }
     }
-    return changeSize(w, w->configuredWidth ? w->configuredWidth : w->requestedWidth,
-                      w->configuredHeight ? (w->configuredHeight > w->barHeight ? w->configuredHeight-w->barHeight : 1) : w->requestedHeight, w->scale) && redraw(w);
+    int prevW = w->width;
+    int prevH = w->height;
+    int nextW = w->configuredWidth ? w->configuredWidth : w->requestedWidth;
+    int nextH = w->configuredHeight ? (w->configuredHeight > w->barHeight ? w->configuredHeight - w->barHeight : 1) : w->requestedHeight;
+    if (!changeSize(w, nextW, nextH, w->scale)) { return false; }
+    if (w->mapped && (w->width != prevW || w->height != prevH) && w->display->liveResize) {
+        w->display->liveResize(w->id, w->width, w->height);
+    }
+    return redraw(w);
 }
 
 static bool toplevelEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEvent *event) {

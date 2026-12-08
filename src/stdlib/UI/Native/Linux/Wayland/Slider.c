@@ -48,7 +48,7 @@ double btrcWaylandSliderPosition(const BtrcWaylandSlider *s, BtrcWaylandRect fra
 
 void btrcWaylandSliderPaint(const BtrcWaylandSlider *s, const BtrcWaylandControlCanvas *canvas) {
     if (!s || !canvas || !canvas->rgba) { return; }
-    if (sliderPaintProvider) {
+    if (sliderPaintProvider && !s->hasAccent && !s->hasTrack) {
         sliderPaintProvider(s->minimum, s->maximum, s->step, s->value, canvas->rgba, canvas->width, canvas->height,
                             canvas->scale, canvas->frame.x, canvas->frame.y, canvas->frame.width, canvas->frame.height,
                             canvas->clip.x, canvas->clip.y, canvas->clip.width, canvas->clip.height, canvas->dark,
@@ -67,16 +67,20 @@ void btrcWaylandSliderPaint(const BtrcWaylandSlider *s, const BtrcWaylandControl
     int top = (int)fmin(canvas->height, fmax(0, floor(fmax(frame.y, clip.y) * scale)));
     int right = (int)fmin(canvas->width, fmax(0, ceil(fmin(frame.x + frame.width, clip.x + clip.width) * scale)));
     int bottom = (int)fmin(canvas->height, fmax(0, ceil(fmin(frame.y + frame.height, clip.y + clip.height) * scale)));
-    const unsigned char accent[] = {53, 132, 228, 255};
+    unsigned char accent[4] = {53, 132, 228, 255};
+    if (s->hasAccent) { memcpy(accent, s->accent, 4); }
     unsigned char rest = canvas->dark ? 83 : 185, handle = canvas->dark ? 222 : 245;
+    unsigned char track[4] = {rest, rest, rest, 255};
+    if (s->hasTrack) { memcpy(track, s->track, 4); }
     if (!canvas->enabled) { handle = canvas->dark ? 117 : 205; }
     for (int y = top; y < bottom; ++y) {
         for (int x = left; x < right; ++x) {
             double px = (x + 0.5) / scale, py = (y + 0.5) / scale;
             double distance = hypot(px - knob, py - center);
-            unsigned char pixel[4] = {rest, rest, rest, 255};
+            unsigned char pixel[4] = {track[0], track[1], track[2], track[3]};
             if (distance < radius) {
                 pixel[0] = pixel[1] = pixel[2] = handle;
+                pixel[3] = 255;
             } else if (canvas->focused && distance < radius + 2) {
                 memcpy(pixel, accent, 4);
             } else if (px >= start && px <= end && fabs(py - center) < 2) {
@@ -84,6 +88,8 @@ void btrcWaylandSliderPaint(const BtrcWaylandSlider *s, const BtrcWaylandControl
             } else if (marks && end > start && py >= center + radius && py < center + radius + 5) {
                 double n = round((px - start) * markCount / (end - start));
                 if (n < 0 || n > floor(markCount) || fabs(px - start - n * (end - start) / markCount) > 0.7) { continue; }
+                pixel[0] = pixel[1] = pixel[2] = rest;
+                pixel[3] = 255;
             } else { continue; }
             btrcWaylandPaintPixel(canvas, x, y, pixel);
         }

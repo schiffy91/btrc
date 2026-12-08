@@ -42,6 +42,8 @@ struct BtrcShimWindow {
     unsigned pressKey;
     BtrcShimControl *rangeDrag;
     double rangeAnchor;
+    bool hasCustomAppearance;
+    bool darkAppearance;
 };
 
 /* The software painter samples immutable, premultiplied DRM XRGB/ARGB planes
@@ -52,6 +54,8 @@ void btrcWaylandPictureStorage(BtrcShimControl *picture, unsigned char *pixels, 
                                void *owner, void (*release)(void *));
 BtrcShimWindow *btrcWaylandPlatformWindows(void);
 bool btrcWaylandSceneDark(void);
+bool btrcWaylandWindowDark(const BtrcShimWindow *window);
+bool btrcWaylandSceneStandardEdit(BtrcShimWindow *window, int action);
 bool btrcWaylandAttachMenuBar(BtrcShimWindow *window);
 bool btrcWaylandDismissMenu(BtrcShimWindow *window, bool notify);
 bool btrcWaylandApplicationMenuInput(BtrcShimWindow *window, const BtrcShimEvent *event, bool *handled);

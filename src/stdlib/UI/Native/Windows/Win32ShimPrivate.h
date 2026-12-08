@@ -42,6 +42,10 @@ struct BtrcShimWindow {
 	bool minimized;
 	/* Whether the window is the one the keyboard goes to. */
 	bool active;
+	bool inSizeMove;
+	bool programmaticResize;
+	bool hasCustomAppearance;
+	bool darkAppearance;
 	bool textInput;
 	struct BtrcWinPad *pads;
 	bool pointerPadActive;

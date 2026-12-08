@@ -35,3 +35,5 @@
 @interface NSImage (BtrcPixels)
 + (NSImage *)btrcImageWithRGBA:(const unsigned char *)rgba width:(int)width height:(int)height;
 @end
+
+#import "AppKitControls.h"

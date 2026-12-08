@@ -1,16 +1,36 @@
-import Library.UI.Native.IDirectoryPicker;
-import Library.UI.Native.UIWatchdog;
-import Library.UI.Native.MacOS.AppKitText;
-import Library.Media.Realtime.OwnedBuffer;
+import Library.Core.Collections.Vector;
 import Library.Core.Text.Strings;
+import Library.Interop.Callback;
+import Library.Media.Realtime.OwnedBuffer;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.IFilePicker;
+import Library.UI.Native.MacOS.AppKitText;
+import Library.UI.Native.MacOS.MacOSFilePicker;
+import Library.UI.Native.UIWatchdog;
+
+class MacOSDirectoryPickerAdapter implements IFilePickerHandler {
+	private IDirectoryPickerHandler _handler;
+
+	public MacOSDirectoryPickerAdapter(IDirectoryPickerHandler handler) { self._handler = handler; }
+
+	public void filePickerCompleted(Vector<string>? paths) {
+		string? chosen = paths != null && !paths.isEmpty() ? paths.get(0) : null;
+		self._handler.directoryPickerCompleted(chosen);
+	}
+}
 
 class MacOSDirectoryPicker implements IDirectoryPicker {
 	private string _prompt;
 	private int _maximumPathBytes;
+	private IApplication? _application;
+	private CallbackScope? _appScope;
 
-	public MacOSDirectoryPicker(string prompt = "Choose", int maximumPathBytes = 32768) {
+	public MacOSDirectoryPicker(string prompt = "Choose", int maximumPathBytes = 32768, IApplication? application = null, CallbackScope? appScope = null) {
 		self._prompt = prompt;
 		self._maximumPathBytes = maximumPathBytes;
+		self._application = application;
+		self._appScope = appScope;
 	}
 
 	private NSString nativeText(string text) { return AppKitText.nativeValue(text); }
@@ -51,5 +71,14 @@ class MacOSDirectoryPicker implements IDirectoryPicker {
 		if (request == null || !request.isValid() || self._prompt.isEmpty() || self._maximumPathBytes <= 0) { throw "invalid directory picker request or configuration"; }
 		if (!NSThread.isMainThread()) { throw "directory picker must run on the main thread"; }
 		return self.openPanel(request);
+	}
+
+	public ICallbackRegistration chooseDirectoryAsync(DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner) {
+		if (request == null || !request.isValid() || self._prompt.isEmpty() || self._maximumPathBytes <= 0) { throw "invalid directory picker request or configuration"; }
+		if (handler == null) { throw "directory picker requires a completion handler"; }
+		if (owner == null) { throw "directory picker requires a callback scope"; }
+		if (!NSThread.isMainThread()) { throw "directory picker must run on the main thread"; }
+		var picker = MacOSFilePicker(self._prompt, self._maximumPathBytes, self._application, self._appScope);
+		return picker.chooseFileAsync(FilePickerRequest.openDirectory(request.title, request.initialDirectory, true), MacOSDirectoryPickerAdapter(handler), owner);
 	}
 }

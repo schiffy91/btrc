@@ -114,12 +114,23 @@ static double btrcWinQueryMonitorEdrHeadroom(HMONITOR target) {
 enum { BTRC_WIN_QUEUE = 16384 };
 
 struct BtrcShimFolderDialog {
-	int state;
+	volatile LONG refCount;
+	volatile LONG state;
+	volatile LONG cancelled;
+	char* title;
+	char* initialDirectory;
 	char* path;
 };
 
 struct BtrcShimFileDialog {
-	int state;
+	volatile LONG refCount;
+	volatile LONG state;
+	volatile LONG cancelled;
+	int mode;
+	char* title;
+	char* initialDirectory;
+	char* defaultName;
+	char* filters;
 	char** paths;
 	int pathCount;
 };
@@ -144,8 +155,35 @@ static unsigned int btrcWinNextId = 1u;
 static unsigned long btrcWinSerial;
 static char btrcWinFailure[160];
 static bool btrcWinDark;
+static bool btrcWinDarkExplicit;
 static HBRUSH btrcWinBackground;
 static UINT btrcWinSizeMove;
+static BtrcShimLiveResizeFn btrcWinLiveResize;
+
+static bool btrcWinSystemPrefersDark(void) {
+	DWORD value = 1u;
+	DWORD size = sizeof value;
+	if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &value, &size) == ERROR_SUCCESS) {
+		return value == 0u;
+	}
+	return false;
+}
+
+static bool btrcWinWindowIsDark(const BtrcShimWindow* window) {
+	if (window != NULL && window->hasCustomAppearance) { return window->darkAppearance; }
+	if (btrcWinDarkExplicit) { return btrcWinDark; }
+	return btrcWinSystemPrefersDark();
+}
+
+static void btrcWinApplyWindowAppearance(BtrcShimWindow* window) {
+	if (window == NULL || window->handle == NULL) { return; }
+	BOOL value = btrcWinWindowIsDark(window) ? TRUE : FALSE;
+	/* 20: DWMWA_USE_IMMERSIVE_DARK_MODE, the title bar's own colours. */
+	DwmSetWindowAttribute(window->handle, 20u, &value, sizeof value);
+	RedrawWindow(window->handle, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+}
+
+void btrcShimSetLiveResizeCallback(BtrcShimLiveResizeFn callback) { btrcWinLiveResize = callback; }
 
 void btrcWinFail(const char* message) { lstrcpynA(btrcWinFailure, message, (int)sizeof btrcWinFailure); }
 
@@ -466,6 +504,12 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 		if (wide == 0 && window->active) { window->active = false; btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_FOCUS_LOST); }
 		btrcWinPushWindow(window, wide != 0 ? BTRC_SHIM_EVENT_WINDOW_SHOWN : BTRC_SHIM_EVENT_WINDOW_HIDDEN);
 		break;
+	case WM_ENTERSIZEMOVE:
+		window->inSizeMove = true;
+		break;
+	case WM_EXITSIZEMOVE:
+		window->inSizeMove = false;
+		break;
 	case WM_SIZE:
 		if (wide == SIZE_MINIMIZED) {
 			if (!window->minimized) { window->minimized = true; btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_MINIMIZED); }
@@ -473,6 +517,10 @@ static LRESULT CALLBACK btrcWinWindowProcedure(HWND handle, UINT message, WPARAM
 		}
 		if (window->minimized) { window->minimized = false; btrcWinPushWindow(window, BTRC_SHIM_EVENT_WINDOW_RESTORED); }
 		btrcWinResized(window);
+		if (window->inSizeMove && !window->programmaticResize && btrcWinLiveResize != NULL && window->width > 0 && window->height > 0) {
+			btrcWinLiveResize(window->id, window->width, window->height);
+			RedrawWindow(window->handle, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
+		}
 		return 0;
 	case WM_DPICHANGED: {
 		const RECT* suggested = (const RECT*)value;
@@ -545,6 +593,11 @@ static LRESULT CALLBACK btrcWinContentProcedure(HWND handle, UINT message, WPARA
 	case WM_ERASEBKGND: {
 		RECT client;
 		GetClientRect(handle, &client);
+		BtrcShimWindow* owner = btrcWinWindowOf(GetParent(handle));
+		if (owner != NULL && owner->hasCustomAppearance) {
+			HBRUSH brush = CreateSolidBrush(owner->darkAppearance ? RGB(30, 30, 33) : RGB(238, 238, 240));
+			if (brush != NULL) { FillRect((HDC)wide, &client, brush); DeleteObject(brush); return 1; }
+		}
 		FillRect((HDC)wide, &client, btrcWinBackgroundBrush());
 		return 1;
 	}
@@ -639,15 +692,33 @@ unsigned long long btrcShimTicksNS(void) {
 }
 
 void btrcShimSetDarkAppearance(bool dark) {
+	btrcWinDarkExplicit = true;
 	if (dark == btrcWinDark) { return; }
 	btrcWinDark = dark;
 	if (btrcWinBackground != NULL) { DeleteObject(btrcWinBackground); btrcWinBackground = NULL; }
 	for (BtrcShimWindow* window = btrcWinWindows; window != NULL; window = window->next) {
-		BOOL value = dark ? TRUE : FALSE;
-		/* 20: DWMWA_USE_IMMERSIVE_DARK_MODE, the title bar's own colours. */
-		DwmSetWindowAttribute(window->handle, 20u, &value, sizeof value);
-		RedrawWindow(window->handle, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+		btrcWinApplyWindowAppearance(window);
 	}
+}
+
+void btrcShimWindowSetDarkAppearance(BtrcShimWindow* window, bool dark) {
+	if (window == NULL) { return; }
+	window->hasCustomAppearance = true;
+	window->darkAppearance = dark;
+	btrcWinDark = dark;
+	btrcWinDarkExplicit = true;
+	if (btrcWinBackground != NULL) { DeleteObject(btrcWinBackground); btrcWinBackground = NULL; }
+	btrcWinApplyWindowAppearance(window);
+}
+
+void btrcShimWindowInheritAppearance(BtrcShimWindow* window) {
+	if (window == NULL) { return; }
+	window->hasCustomAppearance = false;
+	window->darkAppearance = false;
+	btrcWinDarkExplicit = false;
+	btrcWinDark = btrcWinSystemPrefersDark();
+	if (btrcWinBackground != NULL) { DeleteObject(btrcWinBackground); btrcWinBackground = NULL; }
+	btrcWinApplyWindowAppearance(window);
 }
 
 static void btrcWinFrame(HWND handle, DWORD style, int width, int height, int* frameWidth, int* frameHeight) {
@@ -799,7 +870,9 @@ void btrcShimWindowSetSize(BtrcShimWindow* window, int width, int height) {
 	btrcWinFrame(window->handle, (DWORD)GetWindowLongPtrW(window->handle, GWL_STYLE), width, height, &frameWidth, &frameHeight);
 	window->width = width;
 	window->height = height;
+	window->programmaticResize = true;
 	SetWindowPos(window->handle, NULL, 0, 0, frameWidth, frameHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+	window->programmaticResize = false;
 }
 
 void btrcShimWindowSetMinimumSize(BtrcShimWindow* window, int width, int height) {
@@ -1187,36 +1260,53 @@ bool btrcShimPushWake(void) {
 	return queued;
 }
 
-/* The shell's folder picker is modal and runs its own loop: the transaction
- * is over by the time Open returns. */
-BtrcShimFolderDialog* btrcShimFolderDialogOpen(BtrcShimWindow* window, const char* initialDirectory, const char* title) {
-	BtrcShimFolderDialog* dialog = calloc(1, sizeof *dialog);
-	if (dialog == NULL) { return NULL; }
-	dialog->state = 3;
+static char* btrcWinDup(const char* text) {
+	if (text == NULL || text[0] == '\0') { return NULL; }
+	size_t len = strlen(text) + 1u;
+	char* copy = malloc(len);
+	if (copy != NULL) { memcpy(copy, text, len); }
+	return copy;
+}
+
+static void btrcWinFolderDialogDrop(BtrcShimFolderDialog* dialog) {
+	if (dialog == NULL) { return; }
+	if (InterlockedDecrement(&dialog->refCount) > 0) { return; }
+	free(dialog->title);
+	free(dialog->initialDirectory);
+	free(dialog->path);
+	free(dialog);
+}
+
+static DWORD WINAPI btrcWinFolderDialogThread(LPVOID param) {
+	BtrcShimFolderDialog* dialog = (BtrcShimFolderDialog*)param;
+	LONG finalState = 3;
 	HRESULT initialized = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 	IFileOpenDialog* picker = NULL;
 	if (SUCCEEDED(CoCreateInstance(&CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileOpenDialog, (void**)&picker))) {
 		DWORD options = 0u;
 		picker->lpVtbl->GetOptions(picker, &options);
 		picker->lpVtbl->SetOptions(picker, options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
-		wchar_t* heading = btrcWinWide(title);
+		wchar_t* heading = btrcWinWide(dialog->title);
 		if (heading != NULL && heading[0] != L'\0') { picker->lpVtbl->SetTitle(picker, heading); }
 		free(heading);
-		wchar_t* start = btrcWinWide(initialDirectory);
+		wchar_t* start = btrcWinWide(dialog->initialDirectory);
 		IShellItem* folder = NULL;
 		if (start != NULL && start[0] != L'\0' && SUCCEEDED(SHCreateItemFromParsingName(start, NULL, &IID_IShellItem, (void**)&folder))) {
 			picker->lpVtbl->SetFolder(picker, folder);
 			folder->lpVtbl->Release(folder);
 		}
 		free(start);
-		HRESULT shown = picker->lpVtbl->Show(picker, window == NULL ? NULL : window->handle);
-		if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) { dialog->state = 2; }
-		else if (SUCCEEDED(shown)) {
+		HRESULT shown = picker->lpVtbl->Show(picker, NULL);
+		if (InterlockedCompareExchange(&dialog->cancelled, 0, 0) != 0) {
+			finalState = 2;
+		} else if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
+			finalState = 2;
+		} else if (SUCCEEDED(shown)) {
 			IShellItem* chosen = NULL;
 			wchar_t* path = NULL;
 			if (SUCCEEDED(picker->lpVtbl->GetResult(picker, &chosen)) && SUCCEEDED(chosen->lpVtbl->GetDisplayName(chosen, SIGDN_FILESYSPATH, &path))) {
 				dialog->path = btrcWinNarrow(path);
-				dialog->state = dialog->path != NULL ? 1 : 3;
+				finalState = dialog->path != NULL ? 1 : 3;
 				CoTaskMemFree(path);
 			}
 			if (chosen != NULL) { chosen->lpVtbl->Release(chosen); }
@@ -1224,17 +1314,41 @@ BtrcShimFolderDialog* btrcShimFolderDialogOpen(BtrcShimWindow* window, const cha
 		picker->lpVtbl->Release(picker);
 	}
 	if (SUCCEEDED(initialized)) { CoUninitialize(); }
+	InterlockedExchange(&dialog->state, finalState);
+	btrcShimPushWake();
+	btrcWinFolderDialogDrop(dialog);
+	return 0;
+}
+
+/* The shell's folder picker runs on a dedicated STA thread so both sync and async
+ * callers keep the UI loop responsive and wake immediately on completion. */
+BtrcShimFolderDialog* btrcShimFolderDialogOpen(BtrcShimWindow* window, const char* initialDirectory, const char* title) {
+	(void)window;
+	BtrcShimFolderDialog* dialog = calloc(1, sizeof *dialog);
+	if (dialog == NULL) { return NULL; }
+	dialog->refCount = 2;
+	dialog->state = 0;
+	dialog->title = btrcWinDup(title);
+	dialog->initialDirectory = btrcWinDup(initialDirectory);
+	HANDLE thread = CreateThread(NULL, 0, btrcWinFolderDialogThread, dialog, 0, NULL);
+	if (thread == NULL) {
+		dialog->refCount = 1;
+		dialog->state = 3;
+		btrcWinFail("cannot start folder dialog thread");
+		return dialog;
+	}
+	CloseHandle(thread);
 	return dialog;
 }
 
-int btrcShimFolderDialogState(BtrcShimFolderDialog* dialog) { return dialog->state; }
+int btrcShimFolderDialogState(BtrcShimFolderDialog* dialog) { return dialog == NULL ? 3 : (int)InterlockedCompareExchange(&dialog->state, 0, 0); }
 
-const char* btrcShimFolderDialogPath(const BtrcShimFolderDialog* dialog) { return dialog->path == NULL ? "" : dialog->path; }
+const char* btrcShimFolderDialogPath(const BtrcShimFolderDialog* dialog) { return dialog == NULL || dialog->path == NULL ? "" : dialog->path; }
 
 void btrcShimFolderDialogRelease(BtrcShimFolderDialog* dialog) {
 	if (dialog == NULL) { return; }
-	free(dialog->path);
-	free(dialog);
+	InterlockedExchange(&dialog->cancelled, 1);
+	btrcWinFolderDialogDrop(dialog);
 }
 
 static bool btrcWinFileDialogAppend(BtrcShimFileDialog* dialog, IShellItem* item) {
@@ -1335,48 +1449,49 @@ static void btrcWinApplyFilters(IFileDialog* dialog, const char* filters, bool s
 	free(specs);
 }
 
-BtrcShimFileDialog* btrcShimFileDialogOpen(BtrcShimWindow* window, int mode, const char* title, const char* initialDirectory, const char* defaultName, const char* filters, bool canCreateDirectories) {
-	(void)canCreateDirectories;
-	BtrcShimFileDialog* dialog = calloc(1, sizeof *dialog);
-	if (dialog == NULL) { return NULL; }
-	if (mode == 5) {
-		btrcWinFail("Windows file dialogs cannot select files and folders together");
-		dialog->state = 4;
-		return dialog;
-	}
-	if (mode < 1 || mode > 6) {
-		btrcWinFail("invalid file picker mode");
-		dialog->state = 3;
-		return dialog;
-	}
-	dialog->state = 3;
+static void btrcWinFileDialogDrop(BtrcShimFileDialog* dialog) {
+	if (dialog == NULL) { return; }
+	if (InterlockedDecrement(&dialog->refCount) > 0) { return; }
+	free(dialog->title);
+	free(dialog->initialDirectory);
+	free(dialog->defaultName);
+	free(dialog->filters);
+	for (int i = 0; i < dialog->pathCount; i++) { free(dialog->paths[i]); }
+	free(dialog->paths);
+	free(dialog);
+}
+
+static DWORD WINAPI btrcWinFileDialogThread(LPVOID param) {
+	BtrcShimFileDialog* dialog = (BtrcShimFileDialog*)param;
+	LONG finalState = 3;
 	HRESULT initialized = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-	if (mode == 6) {
+	if (dialog->mode == 6) {
 		IFileSaveDialog* saver = NULL;
 		if (SUCCEEDED(CoCreateInstance(&CLSID_FileSaveDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileSaveDialog, (void**)&saver))) {
 			DWORD options = 0u;
 			saver->lpVtbl->GetOptions(saver, &options);
 			saver->lpVtbl->SetOptions(saver, options | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT);
-			wchar_t* heading = btrcWinWide(title);
+			wchar_t* heading = btrcWinWide(dialog->title);
 			if (heading != NULL && heading[0] != L'\0') { saver->lpVtbl->SetTitle(saver, heading); }
 			free(heading);
-			wchar_t* start = btrcWinWide(initialDirectory);
+			wchar_t* start = btrcWinWide(dialog->initialDirectory);
 			IShellItem* folder = NULL;
 			if (start != NULL && start[0] != L'\0' && SUCCEEDED(SHCreateItemFromParsingName(start, NULL, &IID_IShellItem, (void**)&folder))) {
 				saver->lpVtbl->SetFolder(saver, folder);
 				folder->lpVtbl->Release(folder);
 			}
 			free(start);
-			wchar_t* fileName = btrcWinWide(defaultName);
+			wchar_t* fileName = btrcWinWide(dialog->defaultName);
 			if (fileName != NULL && fileName[0] != L'\0') { saver->lpVtbl->SetFileName(saver, fileName); }
 			free(fileName);
-			btrcWinApplyFilters((IFileDialog*)saver, filters, true);
-			HRESULT shown = saver->lpVtbl->Show(saver, window == NULL ? NULL : window->handle);
-			if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) { dialog->state = 2; }
+			btrcWinApplyFilters((IFileDialog*)saver, dialog->filters, true);
+			HRESULT shown = saver->lpVtbl->Show(saver, NULL);
+			if (InterlockedCompareExchange(&dialog->cancelled, 0, 0) != 0) { finalState = 2; }
+			else if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) { finalState = 2; }
 			else if (SUCCEEDED(shown)) {
 				IShellItem* chosen = NULL;
 				if (SUCCEEDED(saver->lpVtbl->GetResult(saver, &chosen)) && btrcWinFileDialogAppend(dialog, chosen)) {
-					dialog->state = 1;
+					finalState = 1;
 				}
 				if (chosen != NULL) { chosen->lpVtbl->Release(chosen); }
 			}
@@ -1388,24 +1503,25 @@ BtrcShimFileDialog* btrcShimFileDialogOpen(BtrcShimWindow* window, int mode, con
 			DWORD options = 0u;
 			picker->lpVtbl->GetOptions(picker, &options);
 			options |= FOS_FORCEFILESYSTEM;
-			if (mode == 3 || mode == 4) { options |= FOS_PICKFOLDERS; }
+			if (dialog->mode == 3 || dialog->mode == 4) { options |= FOS_PICKFOLDERS; }
 			else { options |= FOS_FILEMUSTEXIST; }
-			bool allowsMultiple = (mode == 2 || mode == 4);
+			bool allowsMultiple = (dialog->mode == 2 || dialog->mode == 4);
 			if (allowsMultiple) { options |= FOS_ALLOWMULTISELECT; }
 			picker->lpVtbl->SetOptions(picker, options);
-			wchar_t* heading = btrcWinWide(title);
+			wchar_t* heading = btrcWinWide(dialog->title);
 			if (heading != NULL && heading[0] != L'\0') { picker->lpVtbl->SetTitle(picker, heading); }
 			free(heading);
-			wchar_t* start = btrcWinWide(initialDirectory);
+			wchar_t* start = btrcWinWide(dialog->initialDirectory);
 			IShellItem* folder = NULL;
 			if (start != NULL && start[0] != L'\0' && SUCCEEDED(SHCreateItemFromParsingName(start, NULL, &IID_IShellItem, (void**)&folder))) {
 				picker->lpVtbl->SetFolder(picker, folder);
 				folder->lpVtbl->Release(folder);
 			}
 			free(start);
-			if (mode == 1 || mode == 2) { btrcWinApplyFilters((IFileDialog*)picker, filters, false); }
-			HRESULT shown = picker->lpVtbl->Show(picker, window == NULL ? NULL : window->handle);
-			if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) { dialog->state = 2; }
+			if (dialog->mode == 1 || dialog->mode == 2) { btrcWinApplyFilters((IFileDialog*)picker, dialog->filters, false); }
+			HRESULT shown = picker->lpVtbl->Show(picker, NULL);
+			if (InterlockedCompareExchange(&dialog->cancelled, 0, 0) != 0) { finalState = 2; }
+			else if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) { finalState = 2; }
 			else if (SUCCEEDED(shown)) {
 				if (allowsMultiple) {
 					IShellItemArray* items = NULL;
@@ -1421,13 +1537,13 @@ BtrcShimFileDialog* btrcShimFileDialogOpen(BtrcShimWindow* window, int mode, con
 								ok = false;
 							}
 						}
-						if (ok && dialog->pathCount > 0) { dialog->state = 1; }
+						if (ok && dialog->pathCount > 0) { finalState = 1; }
 					}
 					if (items != NULL) { items->lpVtbl->Release(items); }
 				} else {
 					IShellItem* chosen = NULL;
 					if (SUCCEEDED(picker->lpVtbl->GetResult(picker, &chosen)) && btrcWinFileDialogAppend(dialog, chosen)) {
-						dialog->state = 1;
+						finalState = 1;
 					}
 					if (chosen != NULL) { chosen->lpVtbl->Release(chosen); }
 				}
@@ -1436,10 +1552,47 @@ BtrcShimFileDialog* btrcShimFileDialogOpen(BtrcShimWindow* window, int mode, con
 		}
 	}
 	if (SUCCEEDED(initialized)) { CoUninitialize(); }
+	InterlockedExchange(&dialog->state, finalState);
+	btrcShimPushWake();
+	btrcWinFileDialogDrop(dialog);
+	return 0;
+}
+
+BtrcShimFileDialog* btrcShimFileDialogOpen(BtrcShimWindow* window, int mode, const char* title, const char* initialDirectory, const char* defaultName, const char* filters, bool canCreateDirectories) {
+	(void)window;
+	(void)canCreateDirectories;
+	BtrcShimFileDialog* dialog = calloc(1, sizeof *dialog);
+	if (dialog == NULL) { return NULL; }
+	dialog->refCount = 1;
+	if (mode == 5) {
+		btrcWinFail("Windows file dialogs cannot select files and folders together");
+		dialog->state = 4;
+		return dialog;
+	}
+	if (mode < 1 || mode > 6) {
+		btrcWinFail("invalid file picker mode");
+		dialog->state = 3;
+		return dialog;
+	}
+	dialog->mode = mode;
+	dialog->title = btrcWinDup(title);
+	dialog->initialDirectory = btrcWinDup(initialDirectory);
+	dialog->defaultName = btrcWinDup(defaultName);
+	dialog->filters = btrcWinDup(filters);
+	dialog->refCount = 2;
+	dialog->state = 0;
+	HANDLE thread = CreateThread(NULL, 0, btrcWinFileDialogThread, dialog, 0, NULL);
+	if (thread == NULL) {
+		dialog->refCount = 1;
+		dialog->state = 3;
+		btrcWinFail("cannot start file dialog thread");
+		return dialog;
+	}
+	CloseHandle(thread);
 	return dialog;
 }
 
-int btrcShimFileDialogState(BtrcShimFileDialog* dialog) { return dialog == NULL ? 3 : dialog->state; }
+int btrcShimFileDialogState(BtrcShimFileDialog* dialog) { return dialog == NULL ? 3 : (int)InterlockedCompareExchange(&dialog->state, 0, 0); }
 
 int btrcShimFileDialogPathCount(const BtrcShimFileDialog* dialog) { return dialog == NULL ? 0 : dialog->pathCount; }
 
@@ -1450,9 +1603,8 @@ const char* btrcShimFileDialogPathAt(const BtrcShimFileDialog* dialog, int index
 
 void btrcShimFileDialogRelease(BtrcShimFileDialog* dialog) {
 	if (dialog == NULL) { return; }
-	for (int i = 0; i < dialog->pathCount; i++) { free(dialog->paths[i]); }
-	free(dialog->paths);
-	free(dialog);
+	InterlockedExchange(&dialog->cancelled, 1);
+	btrcWinFileDialogDrop(dialog);
 }
 
 int btrcShimAutomationDisplay(void) { return BTRC_SHIM_DISPLAY_WIN32; }

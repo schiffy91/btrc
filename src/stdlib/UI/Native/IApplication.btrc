@@ -7,6 +7,8 @@ import Library.UI.Native.IView;
 import Library.UI.Native.Menu;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.IButton;
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.IFilePicker;
 import Library.UI.Native.ITextField;
 import Library.UI.Native.IContainer;
 import Library.UI.Native.IStack;
@@ -149,6 +151,10 @@ interface IApplication {
 	void setAppName(string name);
 	/// Presents a menu at view-local coordinates and registers the handler for the resulting selection.
 	ICallbackRegistration showContextMenu(IView view, double x, double y, Menu menu, IMenuHandler handler, CallbackScope owner);
+	/// Presents a file chooser without blocking the event loop and delivers the result to the handler under the callback scope.
+	ICallbackRegistration chooseFileAsync(FilePickerRequest request, IFilePickerHandler handler, CallbackScope owner);
+	/// Presents a directory chooser without blocking the event loop and delivers the result to the handler under the callback scope.
+	ICallbackRegistration chooseDirectoryAsync(DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner);
 	/// Queues work for a later turn on the application UI executor.
 	void post(IApplicationWork work);
 	/// UI-thread, never inline. Delayed work shares the application capacity,

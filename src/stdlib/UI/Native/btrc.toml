@@ -85,9 +85,9 @@ header = "Shim/Shim.h"
 language = "c"
 standard = "c11"
 symbols = [
-	"BtrcShimWindow", "BtrcShimEvent", "BtrcShimFolderDialog", "BtrcShimFileDialog", "btrcShimInit", "btrcShimError", "btrcShimSetDarkAppearance", "btrcShimIsMainThread",
+	"BtrcShimWindow", "BtrcShimEvent", "BtrcShimFolderDialog", "BtrcShimFileDialog", "btrcShimInit", "btrcShimError", "btrcShimSetDarkAppearance", "btrcShimSetLiveResizeCallback", "btrcShimIsMainThread",
 	"btrcShimTicksNS", "btrcShimWindowCreate", "btrcShimWindowDestroy", "btrcShimWindowId", "btrcShimWindowShow", "btrcShimWindowPresentSheet", "btrcShimWindowHide",
-	"btrcShimWindowIsHidden", "btrcShimWindowIsMinimized", "btrcShimWindowSetTitle", "btrcShimWindowSetSize", "btrcShimWindowSetMinimumSize",
+	"btrcShimWindowIsHidden", "btrcShimWindowIsMinimized", "btrcShimWindowSetTitle", "btrcShimWindowSetSize", "btrcShimWindowSetMinimumSize", "btrcShimWindowSetDarkAppearance", "btrcShimWindowInheritAppearance",
 	"btrcShimWindowWidth", "btrcShimWindowHeight", "btrcShimWindowPixelWidth", "btrcShimWindowPixelHeight", "btrcShimWindowPixelDensity",
 	"btrcShimWindowRefreshRateMillihertz", "btrcShimWindowDisplayId", "btrcShimWindowSetCursor", "btrcShimWindowSetPixelCursor", "btrcShimWindowShowMessage", "btrcShimWindowConfirm", "btrcShimWindowSetExtendedDynamicRange", "btrcShimWindowCurrentEdrHeadroom", "btrcShimWindowPotentialEdrHeadroom", "btrcShimWindowSupportsSoftware", "btrcShimWindowShowsPictures", "btrcShimWindowShowPicture", "btrcShimWindowStartTextInput",
 	"btrcShimWindowStopTextInput", "btrcShimWindowTextInputActive", "btrcShimWindowClearComposition", "btrcShimWindowSetTextInputArea",
@@ -135,9 +135,9 @@ symbols = [
 	"btrcShimButtonSetTitle", "btrcShimButtonSetCentered", "btrcShimButtonBeginSymbol", "btrcShimButtonSymbolLine", "btrcShimButtonSymbolTriangle",
 	"btrcShimButtonSymbolRectangle", "btrcShimButtonSymbolCircle", "btrcShimButtonSetBordered", "btrcShimButtonSetSelected",
 	"btrcShimButtonSetTransparent", "btrcShimButtonSetRole", "btrcShimLabelCreate", "btrcShimLabelSetText", "btrcShimLabelSetSecondary", "btrcShimLabelSetCentered",
-	"btrcShimLabelSetWrapping", "btrcShimLabelSetMonospacedDigits", "btrcShimLabelSetColor", "btrcShimLabelSetAlignment", "btrcShimSpinnerCreate", "btrcShimSpinnerSetRunning", "btrcShimLevelCreate", "btrcShimLevelSetValue",
-	"btrcShimSliderCreate", "btrcShimSliderSet", "btrcShimSelectCreate", "btrcShimSelectClear", "btrcShimSelectAppend", "btrcShimSelectShow",
-	"btrcShimSelectDismiss", "btrcShimSelectNaturalWidth", "btrcShimTextCreate", "btrcShimTextSet", "btrcShimTextSetPlaceholder",
+	"btrcShimLabelSetWrapping", "btrcShimLabelSetMonospacedDigits", "btrcShimLabelSetColor", "btrcShimLabelSetAlignment", "btrcShimSpinnerCreate", "btrcShimSpinnerSetRunning", "btrcShimSpinnerSetColor", "btrcShimLevelCreate", "btrcShimLevelSetValue",
+	"btrcShimSliderCreate", "btrcShimSliderSet", "btrcShimSliderSetAccentColor", "btrcShimSliderSetTrackColor", "btrcShimSelectCreate", "btrcShimSelectClear", "btrcShimSelectAppend", "btrcShimSelectShow",
+	"btrcShimSelectDismiss", "btrcShimSelectNaturalWidth", "btrcShimTextCreate", "btrcShimTextSet", "btrcShimTextSetPlaceholder", "btrcShimTextSetAlignment", "btrcShimTextSetBorderless",
 	"btrcShimPictureCreate", "btrcShimPictureSet", "btrcShimFillCreate", "btrcShimFillSet", "btrcShimFillSetBorder", "btrcShimScrollbarCreate", "btrcShimScrollbarSet"
 ]
 read-only-borrows = ["btrcShimControlSetToolTip.text", "btrcShimControlSetAccessibilityLabel.label", "btrcShimButtonCreate.title", "btrcShimButtonSetTitle.title", "btrcShimLabelCreate.text", "btrcShimLabelSetText.text", "btrcShimSelectAppend.title", "btrcShimSelectShow.shown", "btrcShimTextCreate.text", "btrcShimTextCreate.placeholder", "btrcShimTextSet.text", "btrcShimTextSetPlaceholder.placeholder", "btrcShimPictureSet.pixels"]
@@ -404,9 +404,15 @@ standard = "c11"
 symbols = [
 	"BtrcMacFilePickerResult", "btrcMacFilePickerRun", "btrcMacFilePickerState",
 	"btrcMacFilePickerPathCount", "btrcMacFilePickerPathAt", "btrcMacFilePickerError",
-	"btrcMacFilePickerRelease"
+	"btrcMacFilePickerRelease",
+	"BtrcMacFilePickerSession", "btrcMacFilePickerStartAsync", "btrcMacFilePickerAsyncState",
+	"btrcMacFilePickerAsyncPathCount", "btrcMacFilePickerAsyncPathAt", "btrcMacFilePickerAsyncError",
+	"btrcMacFilePickerAsyncCancel", "btrcMacFilePickerAsyncRelease"
 ]
-read-only-borrows = ["btrcMacFilePickerRun.title", "btrcMacFilePickerRun.prompt", "btrcMacFilePickerRun.initialDirectory", "btrcMacFilePickerRun.defaultName", "btrcMacFilePickerRun.filters"]
+read-only-borrows = [
+	"btrcMacFilePickerRun.title", "btrcMacFilePickerRun.prompt", "btrcMacFilePickerRun.initialDirectory", "btrcMacFilePickerRun.defaultName", "btrcMacFilePickerRun.filters",
+	"btrcMacFilePickerStartAsync.title", "btrcMacFilePickerStartAsync.prompt", "btrcMacFilePickerStartAsync.initialDirectory", "btrcMacFilePickerStartAsync.defaultName", "btrcMacFilePickerStartAsync.filters"
+]
 os = ["macos"]
 
 [[native.sources]]
@@ -442,9 +448,10 @@ symbols = [
 	"+[NSTextField textFieldWithString:]", "-[NSTextField stringValue]", "-[NSTextField setStringValue:]",
 	"-[NSTextField setPlaceholderString:]", "-[NSTextField setEnabled:]", "-[NSTextField isEnabled]",
 	"-[NSTextField setFont:]", "+[NSFont systemFontOfSize:]",
+	"-[NSTextField setAlignment:]", "NSTextAlignmentLeft", "NSTextAlignmentCenter", "NSTextAlignmentRight",
 	"-[NSTextField setBezelStyle:]", "NSTextFieldRoundedBezel", "-[NSTextField setControlSize:]", "NSControlSizeRegular", "NSControlSizeLarge",
 	"-[NSTextField abortEditing]", "-[NSTextField removeFromSuperview]",
-	"-[NSTextField frame]", "-[NSTextField setFrame:]", "-[NSTextField btrcApplySingleBezelForHeight:]"
+	"-[NSTextField frame]", "-[NSTextField setFrame:]", "-[NSTextField btrcApplySingleBezelForHeight:]", "-[NSTextField btrcSetBorderless:height:]"
 ]
 os = ["macos"]
 main-thread-globals = ["NSTextStorageDidProcessEditingNotification", "NSTextViewDidChangeSelectionNotification"]
@@ -682,7 +689,7 @@ module = "MacOS.MacOSProgressIndicator"
 header = "MacOS/AppKit.h"
 language = "objective-c"
 standard = "c11"
-symbols = ["+[NSThread isMainThread]", "+[NSProgressIndicator new]", "-[NSProgressIndicator setStyle:]", "NSProgressIndicatorStyleSpinning", "-[NSProgressIndicator setIndeterminate:]", "-[NSProgressIndicator setDisplayedWhenStopped:]", "-[NSProgressIndicator startAnimation:]", "-[NSProgressIndicator stopAnimation:]"]
+symbols = ["+[NSThread isMainThread]", "+[NSProgressIndicator new]", "-[NSProgressIndicator setStyle:]", "NSProgressIndicatorStyleSpinning", "-[NSProgressIndicator setIndeterminate:]", "-[NSProgressIndicator setDisplayedWhenStopped:]", "-[NSProgressIndicator startAnimation:]", "-[NSProgressIndicator stopAnimation:]", "-[NSProgressIndicator btrcSetIndicatorColorCustom:red:green:blue:alpha:]", "-[NSProgressIndicator btrcSyncIndicatorRunning:]"]
 os = ["macos"]
 
 [[native.bindings]]
@@ -867,6 +874,7 @@ symbols = [
 	"-[NSWindow title]", "-[NSWindow setTitle:]", "-[NSWindow contentView]", "-[NSView bounds]", "-[NSWindow frame]", "-[NSWindow setContentSize:]", "-[NSWindow close]",
 	"-[NSView autoresizingMask]", "-[NSView setAutoresizingMask:]", "NSViewWidthSizable", "NSViewHeightSizable", "-[NSView layoutSubtreeIfNeeded]",
 	"-[NSWindow makeKeyAndOrderFront:]", "-[NSWindow orderOut:]", "-[NSWindow isVisible]", "-[NSWindow isKeyWindow]", "-[NSWindow setContentMinSize:]",
+	"-[NSWindow setAppearance:]", "+[NSAppearance appearanceNamed:]", "NSAppearanceNameAqua", "NSAppearanceNameDarkAqua",
 	"+[NSAlert new]", "-[NSAlert setMessageText:]", "-[NSAlert setInformativeText:]", "-[NSAlert addButtonWithTitle:]", "-[NSAlert runModal]"
 ]
 os = ["macos"]
@@ -988,6 +996,13 @@ os = ["macos"]
 [[native.sources]]
 modules = ["MacOS.MacOSWindow", "MacOS.MacOSView", "MacOS.MacOSViewCapture", "MacOS.MacOSContainer", "MacOS.MacOSGrid", "MacOS.MacOSButton", "MacOS.MacOSTextField", "MacOS.MacOSLabel", "MacOS.MacOSApplication", "MacOS.MacOSImageHandle"]
 path = "MacOS/AppKitDisplay.m"
+language = "objective-c"
+standard = "c11"
+os = ["macos"]
+
+[[native.sources]]
+modules = ["MacOS.MacOSProgressIndicator", "MacOS.MacOSTextField", "MacOS.MacOSSlider"]
+path = "MacOS/AppKitControls.m"
 language = "objective-c"
 standard = "c11"
 os = ["macos"]
@@ -1199,7 +1214,8 @@ symbols = [
 	"-[NSSliderCell minValue]", "-[NSSliderCell setMinValue:]", "-[NSSliderCell maxValue]", "-[NSSliderCell setMaxValue:]",
 	"-[NSSliderCell numberOfTickMarks]", "-[NSSliderCell setNumberOfTickMarks:]", "-[NSSliderCell tickMarkPosition]", "-[NSSliderCell setTickMarkPosition:]",
 	"-[NSSliderCell allowsTickMarkValuesOnly]", "-[NSSliderCell setAllowsTickMarkValuesOnly:]", "-[NSSliderCell isContinuous]", "-[NSSliderCell setContinuous:]",
-	"-[NSSliderCell isEnabled]", "-[NSSliderCell setEnabled:]", "-[NSSliderCell doubleValue]", "-[NSSliderCell setDoubleValue:]"
+	"-[NSSliderCell isEnabled]", "-[NSSliderCell setEnabled:]", "-[NSSliderCell doubleValue]", "-[NSSliderCell setDoubleValue:]",
+	"-[NSSlider btrcSetAccentColorCustom:red:green:blue:alpha:]", "-[NSSlider btrcSetTrackColorCustom:red:green:blue:alpha:]", "-[NSSlider btrcReplaceStaleCell]"
 ]
 os = ["macos"]
 

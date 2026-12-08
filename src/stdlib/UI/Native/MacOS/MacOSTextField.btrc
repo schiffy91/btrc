@@ -1,11 +1,12 @@
-import Library.UI.Native.MacOS.MacOSViewState;
+import Library.Core.Math;
 import Library.Interop.Callback;
 import Library.UI.Native.ControlEventQueue;
-import Library.UI.Native.MacOS.MacOSRunLoop;
-import Library.Core.Math;
+import Library.UI.Native.ILabel;
 import Library.UI.Native.ITextField;
 import Library.UI.Native.MacOS.AppKitText;
+import Library.UI.Native.MacOS.MacOSRunLoop;
 import Library.UI.Native.MacOS.MacOSView;
+import Library.UI.Native.MacOS.MacOSViewState;
 
 /* Main-thread owner of an actual AppKit text field, not a painted imitation.
  * MacOSView owns attachment, input and teardown; this owner adds editing and
@@ -45,6 +46,7 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 	private ControlEventTicket? _cancelTicket;
 	private ControlEventPublication<ITextControlEventHandler, TextControlEvent>? _draftPreparation;
 	private long long _reservedGeneration = 0LL;
+	private bool _borderless = false;
 
 	public MacOSTextField(string text = "", string placeholder = "") {
 		self._control = null;
@@ -130,7 +132,7 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 	public void arrange(double x, double y, double width, double height) {
 		var control = self.nativeControl();
 		self._view.arrange(x, y, width, height);
-		control.btrcApplySingleBezelForHeight(height);
+		if (!self._borderless) { control.btrcApplySingleBezelForHeight(height); }
 	}
 
 	private string draftText() {
@@ -513,7 +515,21 @@ class MacOSTextField implements ITextField, IMacOSView, IMacOSViewEligibility, I
 		control.setControlSize(size > 13.0 ? NSControlSizeLarge : NSControlSizeRegular);
 		control.setFont(NSFont.systemFontOfSize(size));
 		var frame = control.frame();
-		if (frame.size.height > 0.0) { control.btrcApplySingleBezelForHeight(frame.size.height); }
+		if (!self._borderless && frame.size.height > 0.0) { control.btrcApplySingleBezelForHeight(frame.size.height); }
+	}
+
+	public void setAlignment(TextAlignment alignment) {
+		var control = self.nativeControl();
+		if (alignment == TEXT_ALIGN_CENTER) { control.setAlignment(NSTextAlignmentCenter); }
+		else if (alignment == TEXT_ALIGN_TRAILING) { control.setAlignment(NSTextAlignmentRight); }
+		else { control.setAlignment(NSTextAlignmentLeft); }
+	}
+
+	public void setBorderless(bool borderless) {
+		var control = self.nativeControl();
+		self._borderless = borderless;
+		var frame = control.frame();
+		control.btrcSetBorderless(borderless, frame.size.height);
 	}
 
 	public void focus() {

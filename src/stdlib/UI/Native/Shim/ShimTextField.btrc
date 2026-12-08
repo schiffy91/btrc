@@ -1,17 +1,18 @@
-import Library.UI.Native.Shim.Features;
-import Library.Interop.Callback;
-import Library.UI.Native.ControlEvents;
-import Library.UI.Native.ControlEventQueue;
+import Library.Core.Bytes;
 import Library.Core.Math;
 import Library.Core.Text.Strings;
-import Library.Core.Bytes;
+import Library.Interop.Callback;
 import Library.UI.Native.App;
+import Library.UI.Native.ControlEventQueue;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.ILabel;
 import Library.UI.Native.ITextField;
-import Library.UI.Native.Shim.ShimView;
-import Library.UI.Native.Shim.ShimContext;
-import Library.UI.Native.Shim.ShimPainter;
 import Library.UI.Native.Shim;
+import Library.UI.Native.Shim.Features;
+import Library.UI.Native.Shim.ShimContext;
 import Library.UI.Native.Shim.ShimControls;
+import Library.UI.Native.Shim.ShimPainter;
+import Library.UI.Native.Shim.ShimView;
 
 /* A GTK entry. GTK owns the editing, the selection, the composition, the
  * clipboard and undo; this keeps what the contract adds: the accepted text,
@@ -243,6 +244,19 @@ class ShimTextField extends ShimNodeView implements ITextField, IShimTextTarget 
 		self.node().requireOpen();
 		if (!Math.isFinite(size) || size <= 0.0 || size > 512.0) { throw "Invalid native text field font size"; }
 		btrcShimControlSetFont(self.control(), size, false);
+		self.node().invalidate();
+	}
+
+	public void setAlignment(TextAlignment alignment) {
+		self.node().requireOpen();
+		int code = alignment == TEXT_ALIGN_CENTER ? 1 : (alignment == TEXT_ALIGN_TRAILING ? 2 : 0);
+		btrcShimTextSetAlignment(self.control(), code);
+		self.node().invalidate();
+	}
+
+	public void setBorderless(bool borderless) {
+		self.node().requireOpen();
+		btrcShimTextSetBorderless(self.control(), borderless);
 		self.node().invalidate();
 	}
 

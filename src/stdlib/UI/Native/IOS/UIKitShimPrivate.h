@@ -99,6 +99,11 @@ enum {
 	/* Whether the size it has now has been reported. */
 	BOOL announced;
 	BOOL textInput;
+	BOOL hasCustomAppearance;
+	BOOL customDark;
+	int cursorKind;
+	BtrcUIKitWindow* sheetParent;
+	UIViewController* sheetController;
 	UIWindow* native;
 	/* The content's view: its first subview holds the CAMetalLayer drawn
 	 * content is presented on, and the controls' slots are the subviews after
@@ -127,6 +132,7 @@ static inline BtrcUIKitControl* btrcUIKitControl(BtrcShimControl* control) { ret
 
 void btrcUIKitBuildMenus(id<UIMenuBuilder> builder);
 void btrcUIKitMenuCommand(UIKeyCommand *command);
+NSArray<UIKeyCommand*>* btrcUIKitMenuKeyCommands(void);
 
 void btrcUIKitFail(const char* message);
 /* Do the work on the main thread and wait for it. The program's thread is

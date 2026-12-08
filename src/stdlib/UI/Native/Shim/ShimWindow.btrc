@@ -686,7 +686,29 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		self._placedRevision = self._host.invalidation.revision();
 	}
 
-	public void setDarkAppearance(bool dark) { self._dark = dark; btrcShimSetDarkAppearance(dark); self._host.invalidation.mark(); }
+	public void setDarkAppearance(bool dark) {
+		self.requireOpen();
+		self._dark = dark;
+		if (self._window != null) { btrcShimWindowSetDarkAppearance(self._window, dark); }
+		self._host.invalidation.mark();
+	}
+
+	public void inheritAppearance() {
+		self.requireOpen();
+		if (self._window != null) { btrcShimWindowInheritAppearance(self._window); }
+		self._host.invalidation.mark();
+	}
+
+	public void handleLiveResize() {
+		if (self._window == null || self._closing || self._closed) { return; }
+		self.layoutRoot();
+		self.refreshWindowState();
+		for (int step = 0; step < 8 && self.dispatchSemantic(); step++) {}
+		if (self.isOpen() && !self._closing && !self._closed && self.readyForFrame()) {
+			self._host.invalidation.mark();
+			self.render(false);
+		}
+	}
 
 	/* Find a view by identity with its absolute origin. */
 	private ShimHit? locate(int id) {

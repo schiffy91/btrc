@@ -3,5 +3,7 @@ import Library.UI.Native.Tray.Linux.LinuxTray;
 import Library.UI.Native.Tray.TrayModel;
 
 class TrayProvider {
+	class bool isAvailable() { return true; }
+
 	class ITray create(Tray model) { return LinuxTray(model); }
 }

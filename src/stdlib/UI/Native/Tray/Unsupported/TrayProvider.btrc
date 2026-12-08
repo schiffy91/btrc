@@ -1,0 +1,8 @@
+import Library.UI.Native.Tray.ITray;
+import Library.UI.Native.Tray.TrayModel;
+
+class TrayProvider {
+	class bool isAvailable() { return false; }
+
+	class ITray create(Tray model) { throw "System tray is unavailable on this platform"; }
+}

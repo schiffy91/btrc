@@ -3,11 +3,20 @@
 import Library.Core.Collections.Vector;
 import Library.UI.Native.KeyChords;
 
-/// Distinguishes actions, separators and submenus in a native menu model.
+/// Distinguishes actions, separators, submenus and standard edit responder items in a native menu model.
 enum MenuItemKind {
 	MENU_ITEM_ACTION,
 	MENU_ITEM_SEPARATOR,
-	MENU_ITEM_SUBMENU
+	MENU_ITEM_SUBMENU,
+	MENU_ITEM_STANDARD_EDIT
+};
+
+/// Built-in responder edit actions routed to the focused text control.
+enum StandardEditAction {
+	STANDARD_EDIT_CUT = 1,
+	STANDARD_EDIT_COPY = 2,
+	STANDARD_EDIT_PASTE = 3,
+	STANDARD_EDIT_SELECT_ALL = 4
 };
 
 /// One row of a menu. An action's id is the caller's number for it, passed
@@ -29,11 +38,13 @@ class MenuItem {
 	public KeyChord? keyEquivalent;
 	/// Nested menu attached to this item, when present.
 	public Menu? submenu;
+	/// Standard edit responder action code when kind is MENU_ITEM_STANDARD_EDIT, or 0 otherwise.
+	public int standardAction;
 
-	/// Creates a menu row with an action ID, enabled and checked state, optional shortcut and optional child menu.
-	public MenuItem(MenuItemKind kind, int id, string title, bool enabled = true, bool checked = false, KeyChord? keyEquivalent = null, Menu? submenu = null) {
+	/// Creates a menu row with an action ID, enabled and checked state, optional shortcut, optional child menu and optional standard edit action.
+	public MenuItem(MenuItemKind kind, int id, string title, bool enabled = true, bool checked = false, KeyChord? keyEquivalent = null, Menu? submenu = null, int standardAction = 0) {
 		self.kind = kind; self.id = id; self.title = title; self.enabled = enabled; self.checked = checked;
-		self.keyEquivalent = keyEquivalent; self.submenu = submenu;
+		self.keyEquivalent = keyEquivalent; self.submenu = submenu; self.standardAction = standardAction;
 	}
 }
 
@@ -64,6 +75,19 @@ class Menu {
 	public Menu addSubmenu(Menu submenu, bool enabled = true) {
 		if (submenu == null) { throw "Submenu is missing"; }
 		self.items.push(MenuItem(MENU_ITEM_SUBMENU, 0, submenu.title, enabled, false, null, submenu));
+		return self;
+	}
+
+	/// Appends a built-in responder edit item with its platform-standard title and shortcut.
+	public Menu addStandardEdit(StandardEditAction action) {
+		string title = "";
+		string shortcut = "";
+		if (action == STANDARD_EDIT_CUT) { title = "Cut"; shortcut = "Primary+X"; }
+		else if (action == STANDARD_EDIT_COPY) { title = "Copy"; shortcut = "Primary+C"; }
+		else if (action == STANDARD_EDIT_PASTE) { title = "Paste"; shortcut = "Primary+V"; }
+		else if (action == STANDARD_EDIT_SELECT_ALL) { title = "Select All"; shortcut = "Primary+A"; }
+		else { throw "Unknown standard edit action"; }
+		self.items.push(MenuItem(MENU_ITEM_STANDARD_EDIT, 0, title, true, false, KeyChord.parse(shortcut), null, (int)action));
 		return self;
 	}
 
@@ -101,6 +125,9 @@ class Menu {
 		for item in self.items {
 			if (item.kind == MENU_ITEM_SEPARATOR) { continue; }
 			if (item.title == null || item.title.isEmpty()) { throw "Menu items and submenus need a title"; }
+			if (item.kind == MENU_ITEM_STANDARD_EDIT && (item.standardAction < (int)STANDARD_EDIT_CUT || item.standardAction > (int)STANDARD_EDIT_SELECT_ALL)) {
+				throw f"Invalid standard edit action {item.standardAction}";
+			}
 			var submenu = item.submenu;
 			if (item.kind == MENU_ITEM_SUBMENU) {
 				if (submenu == null) { throw "A submenu item needs its menu"; }

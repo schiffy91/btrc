@@ -8,10 +8,14 @@ import Library.UI.Native.IApplication;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.MacOS.MacOSWindow;
 import Library.UI.Native.IButton;
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.IFilePicker;
 import Library.UI.Native.ITextField;
 import Library.UI.Native.IContainer;
 import Library.UI.Native.IView;
 import Library.UI.Native.MacOS.MacOSButton;
+import Library.UI.Native.MacOS.MacOSDirectoryPicker;
+import Library.UI.Native.MacOS.MacOSFilePicker;
 import Library.UI.Native.MacOS.MacOSTextField;
 import Library.UI.Native.MacOS.MacOSContainer;
 import Library.UI.Native.MacOS.MacOSView;
@@ -622,6 +626,16 @@ class MacOSApplication implements IMacOSApplication {
 		var native = (IMacOSView?)view;
 		if (native == null) { throw "Context menu view belongs to another GUI provider"; }
 		return MacOSContextMenu.show(self, native.nativeView(), x, y, menu, handler, owner);
+	}
+
+	public ICallbackRegistration chooseFileAsync(FilePickerRequest request, IFilePickerHandler handler, CallbackScope owner) {
+		self.requireCreation();
+		return MacOSFilePicker("Choose", 32768, self, self._callbacks).chooseFileAsync(request, handler, owner);
+	}
+
+	public ICallbackRegistration chooseDirectoryAsync(DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner) {
+		self.requireCreation();
+		return MacOSDirectoryPicker("Choose", 32768, self, self._callbacks).chooseDirectoryAsync(request, handler, owner);
 	}
 
 	/* The session's hardware state, so a key pressed while another app was

@@ -9,9 +9,12 @@ import Library.UI.Native.GUICaptureLayer;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IButton;
 import Library.UI.Native.IContainer;
+import Library.UI.Native.IDirectoryPicker;
+import Library.UI.Native.IFilePicker;
 import Library.UI.Native.IGrid;
 import Library.UI.Native.ILabel;
 import Library.UI.Native.IPanel;
+import Library.UI.Native.IProgressIndicator;
 import Library.UI.Native.IScrollView;
 import Library.UI.Native.ISelect;
 import Library.UI.Native.ISlider;
@@ -26,17 +29,42 @@ import Library.UI.Native.Tray.TrayModel;
 
 class ToolkitTeardown implements IApplicationWork {
 	private IWindow _parent;
+	private IPanel _root;
+	private IProgressIndicator _spinner;
+	private ISlider _slider;
 	private IWindow _sheet;
 	private IWindow _wrapWindow;
 	private IStack _wrapStack;
 	private ILabel _wrapLabel;
 
-	public ToolkitTeardown(IWindow parent, IWindow sheet, IWindow wrapWindow, IStack wrapStack, ILabel wrapLabel) {
+	public ToolkitTeardown(IWindow parent, IPanel root, IProgressIndicator spinner, ISlider slider, IWindow sheet, IWindow wrapWindow, IStack wrapStack, ILabel wrapLabel) {
 		self._parent = parent;
+		self._root = root;
+		self._spinner = spinner;
+		self._slider = slider;
 		self._sheet = sheet;
 		self._wrapWindow = wrapWindow;
 		self._wrapStack = wrapStack;
 		self._wrapLabel = wrapLabel;
+	}
+
+	private int countAmberPixels(Image captured, int x0, int y0, int x1, int y1) {
+		int scale = captured.width / (int)self._parent.contentWidth();
+		if (scale < 1) { scale = 1; }
+		int minX = x0 * scale;
+		int minY = y0 * scale;
+		int maxX = x1 * scale;
+		int maxY = y1 * scale;
+		if (maxX > captured.width) { maxX = captured.width; }
+		if (maxY > captured.height) { maxY = captured.height; }
+		int count = 0;
+		for (int y = minY; y < maxY; y++) {
+			for (int x = minX; x < maxX; x++) {
+				var p = captured.pixel(x, y);
+				if (p.red > 180 && p.green > 110 && p.blue < 90 && p.alpha > 128) { count++; }
+			}
+		}
+		return count;
 	}
 
 	public void run() {
@@ -51,6 +79,35 @@ class ToolkitTeardown implements IApplicationWork {
 		var bgPixel = stackCapture.pixel(4 * bgScale, (int)(self._wrapWindow.contentHeight() - 4.0) * bgScale);
 		Expect.isTrue(bgPixel.alpha == 255, "GUI.capture composites NSWindow.backgroundColor behind transparent IStack roots");
 
+		/* Verify tinted spinner and accent-colored slider actually render amber pixels in GUI.capture(). */
+		var panelCapture = GUI.capture(self._root, layers);
+		Expect.isTrue(self.countAmberPixels(panelCapture, 376, 12, 424, 60) > 12, "tinted progress indicator renders amber spokes on dark panel");
+		Expect.isTrue(self.countAmberPixels(panelCapture, 16, 134, 160, 158) > 12, "accent-colored slider renders amber active track");
+		self._spinner.setColor(null);
+		self._slider.setAccentColor(null);
+		self._slider.setTrackColor(null);
+
+		/* Verify async file and directory picker validation and clean scope cancellation. */
+		var pickerScope = CallbackScope();
+		var fileHandler = AsyncFilePickerSpy();
+		var dirHandler = AsyncDirPickerSpy();
+		bool invalidFileThrew = false;
+		try { GUI.chooseFileAsync(FilePickerRequest.openFile(""), fileHandler, pickerScope); } catch (string error) { invalidFileThrew = true; }
+		Expect.isTrue(invalidFileThrew, "chooseFileAsync rejects invalid request");
+		bool invalidDirThrew = false;
+		try { GUI.chooseDirectoryAsync(DirectoryPickerRequest(""), dirHandler, pickerScope); } catch (string error) { invalidDirThrew = true; }
+		Expect.isTrue(invalidDirThrew, "chooseDirectoryAsync rejects invalid request");
+		var fileReg = GUI.chooseFileAsync(FilePickerRequest.openFile("Open Media"), fileHandler, pickerScope);
+		Expect.isTrue(fileReg.isOpen(), "async file picker starts non-blockingly");
+		Expect.isTrue(fileReg.cancel() == CALLBACK_CANCELLATION_COMPLETE, "async file picker cancels cleanly");
+		var dirReg = GUI.chooseDirectoryAsync(DirectoryPickerRequest("Choose Workspace"), dirHandler, pickerScope);
+		Expect.isTrue(dirReg.isOpen(), "async directory picker starts non-blockingly");
+		Expect.isTrue(dirReg.cancel() == CALLBACK_CANCELLATION_COMPLETE, "async directory picker cancels cleanly");
+		pickerScope.cancel();
+		bool closedScopeThrew = false;
+		try { GUI.chooseDirectoryAsync(DirectoryPickerRequest("Closed Scope"), dirHandler, pickerScope); } catch (string error) { closedScopeThrew = true; }
+		Expect.isTrue(closedScopeThrew, "chooseDirectoryAsync rejects closed CallbackScope");
+
 		self._sheet.presentSheet(self._parent);
 		Expect.isTrue(self._sheet.isVisible());
 		self._sheet.hide();
@@ -62,11 +119,22 @@ class ToolkitTeardown implements IApplicationWork {
 	}
 }
 
+class AsyncFilePickerSpy implements IFilePickerHandler {
+	public bool called = false;
+	public void filePickerCompleted(Vector<string>? paths) { self.called = true; }
+}
+
+class AsyncDirPickerSpy implements IDirectoryPickerHandler {
+	public bool called = false;
+	public void directoryPickerCompleted(string? path) { self.called = true; }
+}
+
 class DummyMenuHandler implements IMenuHandler {
 	public void menuItemChosen(int id) {}
 }
 
 void verifyTrayAndMenuCoImport(bool showTray) {
+	Expect.isTrue(SystemTray.isAvailable());
 	var model = Tray("BTRStudio").tip("Ready").item("Quit", TraySignal.quit());
 	Expect.intEq(model.items.length, 1);
 	if (showTray) {
@@ -91,11 +159,14 @@ int main() {
 	GUI.initialize(64);
 	GUI.setAppName("BTRStudio");
 	var menuScope = CallbackScope();
-	var menuReg = GUI.setMenuBar(MenuBar("BTRStudio", 1).add(Menu("File").add(2, "Open")), DummyMenuHandler(), menuScope);
+	var editMenu = Menu("Edit").addStandardEdit(STANDARD_EDIT_CUT).addStandardEdit(STANDARD_EDIT_COPY).addStandardEdit(STANDARD_EDIT_PASTE).addStandardEdit(STANDARD_EDIT_SELECT_ALL);
+	var menuReg = GUI.setMenuBar(MenuBar("BTRStudio", 1).add(Menu("File").add(2, "Open")).add(editMenu), DummyMenuHandler(), menuScope);
 
 	var parent = GUI.createWindow("Toolkit upgrades", 480.0, 320.0);
+	parent.setDarkAppearance(true);
 	var sheet = GUI.createWindow("Export Sheet", 280.0, 160.0);
 	var root = GUI.createPanel(RGBA(28, 30, 34), 6.0);
+	root.setDarkAppearance(true);
 	root.setBorder(RGBA(120, 140, 180), 1.5);
 	root.setAccessibilityLabel("Main panel");
 	root.setToolTip("Panel tip");
@@ -129,11 +200,22 @@ int main() {
 	field.setToolTip("Enter sample rate in Hz");
 	Expect.strEq(field.accessibilityLabel(), "Sample rate input");
 	Expect.strEq(field.toolTip(), "Enter sample rate in Hz");
+	field.setAlignment(TEXT_ALIGN_TRAILING);
+	field.setBorderless(true);
 	root.attach(field);
 	field.arrange(16.0, 56.0, 200.0, 32.0);
 	field.setFont(14.0);
 	field.arrange(16.0, 56.0, 200.0, 22.0);
+	field.setAlignment(TEXT_ALIGN_CENTER);
+	field.setBorderless(false);
+	field.setAlignment(TEXT_ALIGN_LEADING);
 	field.arrange(16.0, 56.0, 200.0, 32.0);
+
+	var spinner = GUI.createProgressIndicator();
+	spinner.setColor(RGBA(245, 166, 35, 255));
+	spinner.setRunning(true);
+	root.attach(spinner);
+	spinner.arrange(384.0, 16.0, 32.0, 32.0);
 
 	var select = GUI.createSelect();
 	select.setItems(["Linear", "Logarithmic"], 0);
@@ -170,6 +252,9 @@ int main() {
 	slider.clearDefaultValue();
 	Expect.isFalse(slider.hasDefaultValue());
 	slider.setDefaultValue(10.0);
+	slider.setValue(15.0);
+	slider.setAccentColor(RGBA(245, 166, 35, 255));
+	slider.setTrackColor(RGBA(60, 65, 76, 255));
 	slider.setAccessibilityLabel("Mix gain");
 	slider.setToolTip("Double-click to reset");
 	Expect.strEq(slider.accessibilityLabel(), "Mix gain");
@@ -249,7 +334,7 @@ int main() {
 	Expect.isTrue(bigGrid.childAt(2, 50) == null);
 	bigGrid.close();
 
-	GUI.post(ToolkitTeardown(parent, sheet, wrapWindow, wrapStack, wrapLabel));
+	GUI.post(ToolkitTeardown(parent, root, spinner, slider, sheet, wrapWindow, wrapStack, wrapLabel));
 	GUI.run();
 	menuReg.cancel();
 	menuScope.cancel();
