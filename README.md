@@ -1,19 +1,53 @@
 # btrc
 
-Write once and ship truly native apps on iOS, macOS, iPadOS, Windows, Android, Linux, and Web. Every target compiles to strict C11 or WebAssembly with no garbage collector, tiny binaries (KB to a few MB), first-class `@gpu` shaders, and an extensive standard library whose syntax stays familiar to Java, C#, TypeScript, and C developers.
+**One language. Seven native platforms. Zero Electron. Zero GC pauses.**
+
+Write once in familiar syntax (close to Java, C#, TypeScript, and C) and ship tiny, fast, GPU-accelerated native apps for iOS, macOS, iPadOS, Windows, Android, Linux, and Web. Compiles to strict C11 or WebAssembly with automatic memory safety, first-class `@gpu` shaders, compile-time decorators, direct C/C++/Objective-C/Java/COM interop, and a batteries-included standard library.
 
 ![Native desktop apps written in btrc: Photo Editor, BTRDAW, BTRSmith, SVM, Drive, and VPN](docs/images/hero-showcase.webp)
 
-*Real native apps written in btrc: GPU RAW photo editor, realtime DAW with 2048-pt FFT EQ, 3D guitar trainer, virtual machine hypervisor, cloud sync manager, and WireGuard VPN. Zero Electron, zero GC pauses.*
-
-- **7 native platforms, one codebase:** `Library.UI.Native` maps directly to AppKit, UIKit, Wayland, Win32, Android Views, and browser DOM with zero `#ifdef` forests.
-- **No GC pauses, no borrow-checker tax:** automatic reference counting with static retain/release elision, zero-overhead value `struct`s, arenas and pools, plus `@realtime` checks for audio and 120 Hz frames.
-- **Unified CPU + `@gpu` shaders:** write `@gpu(compute)`, `@gpu(vertex)`, and `@gpu(pixel)` in btrc and emit native Metal (MSL), Vulkan (SPIR-V), CUDA (PTX), and WebGPU (WGSL).
-- **Batteries included + zero-glue interop:** HTTP/TLS, JSON, TOML, SHA-256/Ed25519/AES-GCM, filesystem, audio, images, GPU, ML, and Native UI ship in the stdlib, and `[[native.bindings]]` imports real C, C++, Objective-C, Java, and COM headers directly.
+*Real apps built with btrc: GPU RAW photo editor, realtime DAW with 2048-pt FFT EQ, 3D guitar trainer, VM hypervisor, cloud sync client, and WireGuard VPN.*
 
 ---
 
-## Native UI across every platform
+## Why btrc?
+
+Shipping native cross-platform software today forces an ugly choice. Pick a web wrapper and a simple window becomes a 150 MB binary eating half a gigabyte of RAM. Go native and you split your product across Swift, Kotlin, C++, and JavaScript, multiplying bugs, build systems, and context switching for both humans and coding agents.
+
+Every other "write once, run anywhere" stack carries a heavy catch: browser bloat, tracing GC pauses in audio and 120 Hz rendering, no unified GPU shaders, borrow-checker friction on everyday UI code, or missing platforms. Those compromises show up directly in your product as slow launches, bloated cellular downloads, battery drain, and platforms you never ship on.
+
+### What a modern stack actually needs
+
+- **Write once, ship native everywhere:** one codebase across iOS, macOS, iPadOS, Windows, Android, Linux, and Web with real OS widgets and zero `#ifdef` forests.
+- **Fast and tiny:** ahead-of-time native binaries (KB to a few MB) with zero VM overhead and zero tracing GC pauses.
+- **GPU-first:** write compute, vertex, and pixel shaders in the same language and emit native Metal, Vulkan, CUDA, and WebGPU with compile-time layout checks.
+- **Memory-safe without borrow-checker friction:** automatic reference counting with static elision, zero-overhead value `struct`s, and memory pools by default, with explicit manual escape hatches when you want them.
+- **Verification built into shipping code:** null safety, linear resource cleanup, UI-thread non-blocking checks, `@realtime` bounds, allocation budgets, and contracts verified on the code you ship, not a separate proof model.
+- **Composable compile-time decorators (AOP):** weave logging, thread guards, watchdogs, locking, and custom call-graph rules directly into IR with zero runtime reflection.
+- **Batteries included and supply-chain safe:** networking, TLS, JSON, TOML, crypto, filesystem, audio, images, GPU, ML, native UI, and hardware ship in the stdlib with zero third-party native dependencies.
+- **Built for both humans and coding agents:** clean, in-distribution syntax and reproducible package manifests without macro noise or lifetime puzzles.
+- **Sandboxed in-language plugins:** embed user extensions safely through `Library.Scripting` instead of bolting on Lua or JavaScript.
+- **Zero-glue native interop:** point `btrc.toml` at real C, C++, Objective-C, Java, or COM headers and call existing libraries directly.
+
+### btrc is a sin eater
+
+Instead of pushing platform glue, FFI bridges, bloated runtimes, and sprawling lockfiles into every app you build, btrc acts as a [sin eater](https://en.wikipedia.org/wiki/Sin-eater). The compiler and standard library absorb that complexity once, while manual overrides let you take control whenever you need it.
+
+| Capability | btrc | Rust | Swift | TypeScript / Electron | Go | C / C++ | Zig |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Fast, tiny native binaries (KB/MB), no GC pauses | Yes | Yes | Yes | No | No (GC) | Yes | Yes |
+| Memory-safe by default, manual override when needed | Yes | Borrow checker | Yes | Yes (GC) | Yes (GC) | No | No |
+| Built-in compile-time checks & AOP (no separate proof language) | Yes (SMT/MC planned) | External (Kani / Verus) | Partial | No | No | External (CBMC) | No |
+| Links existing native libraries (C, C++, ObjC, Java, COM) | Yes | FFI / `unsafe` | Interop layer | Native glue | `cgo` overhead | Partial | C native / partial |
+| Unified CPU + GPU shaders (Metal, Vulkan, CUDA, WebGPU) | Yes | External crates | Metal only | No | No | No | No |
+| Native UI + batteries-included stdlib (all 7 platforms) | Yes | No | Apple-first | Webview only | Partial | No | No |
+| Familiar syntax for agents & fast human review | Yes | Steep | Moderate | Yes | Yes | Rough | Moderate |
+| Built-in sandboxed plugins in the same language | Yes | No | No | Partial | No | No | No |
+| Open-source compiler, stdlib, and native package manager | Yes | Yes | Yes | External npm | Yes | Partial | Yes |
+
+---
+
+## Real native UI, written once
 
 | Photo Editor (Metal + AppKit) | BTRDAW (Realtime Audio + 2048-pt FFT EQ) | BTRSmith (3D GPU Highway + Tablature) |
 | :---: | :---: | :---: |
@@ -23,318 +57,165 @@ Write once and ship truly native apps on iOS, macOS, iPadOS, Windows, Android, L
 | :---: | :---: | :---: |
 | ![SVM virtual machine library and GPU preview](docs/images/showcase-svm.webp) | ![Drive held deletions review table](docs/images/showcase-drive.webp) | ![VPN connected status window](docs/images/showcase-vpn.webp) |
 
-Every window above is built from portable `Library.UI.Native` interfaces (`IWindow`, `IPanel`, `ISlider`, `ILabel`, `IButton`, `IGPUView`, `IScrollView`, `MenuBar`). Your UI code never names a platform:
+Declarative UI mounts once onto real OS controls (AppKit, UIKit, Wayland, Win32, Android Views, and browser DOM). `@state` patches only the changed native widget in O(1), with zero virtual-DOM diffing and zero view rebuilds:
 
 ```btrc
-import Library.Interop.Callback;
-import Library.Media.Image;
-import Library.UI.Native;
+@state double volume = 0.8;
 
-class GainDisplay implements ISliderControlEventHandler {
-    private ILabel _readout;
-    public GainDisplay(ILabel readout) { self._readout = readout; }
-
-    public @ui void sliderEvent(SliderControlEvent event) {
-        self._readout.setText(f"{event.value} dB");
-    }
-}
-
-int main() {
-    GUI.initialize();
-    var scope = CallbackScope();
-    try {
-        var window = GUI.createWindow("Studio Monitor", 420.0, 220.0);
-        var root = GUI.createPanel(RGBA(24, 26, 31), 0.0);
-        root.setDarkAppearance(true);
-
-        var readout = GUI.createLabel("0.0 dB");
-        readout.setFont(22.0, true);
-        readout.setMonospacedDigits(true);
-
-        var gain = GUI.createSlider(-24.0, 12.0, 360);
-        gain.setValue(0.0);
-        gain.setDefaultValue(0.0);
-        gain.setToolTip("Output trim (double-click to reset)");
-        gain.onPreview(GainDisplay(readout), scope);
-
-        var bounce = GUI.createButton("Bounce Mix");
-        bounce.setRole(BUTTON_ROLE_PRIMARY);
-
-        var layout = GUI.createColumn(14.0);
-        layout.setPadding(24.0, 24.0, 24.0, 24.0);
-        layout.attach(readout);
-        layout.attach(gain);
-        layout.attach(bounce);
-        root.attach(layout);
-        window.attachRoot(root);
-        window.show();
-        GUI.run();
-    } finally {
-        scope.cancel();
-        GUI.close();
-    }
-    return 0;
-}
+UI.run(UI.window("Mixer", 360, 180).dark().body(
+    UI.column(gap=12, pad=20, [
+        UI.label(() => f"Volume: {(int)(volume * 100)}%").font(20, bold=true),
+        UI.slider(0.0, 1.0, value=volume),
+        UI.button("Reset", onClick=() => { volume = 0.8; }),
+    ])
+));
 ```
 
-When you want pixel-identical custom rendering alongside OS controls, `Library.UI.Canvas` renders retained trees to GPU/pixel surfaces, and `IGPUView` embeds live hardware-accelerated shaders directly inside any native layout. See [`tests/fixtures/gui/Native.btrc`](tests/fixtures/gui/Native.btrc) for the full portable fixture.
+Need lower-level control? Drop directly to `Library.UI.Native` (`IWindow`, `IGPUView`, `ISharedFrameView`) or `Library.UI.Canvas` for pixel-exact custom rendering.
 
 ---
 
-## Unified `@gpu` shaders (Metal, Vulkan, CUDA, WebGPU)
+## First-class `@gpu` shaders
 
-Mark kernels with `@gpu(compute)`, `@gpu(vertex)`, or `@gpu(pixel)` using ordinary value `struct`s. The compiler verifies GPU legality and CPU/GPU struct byte layouts at compile time, packs typed arguments automatically, manages barriers, and emits native shaders for every backend.
-
-### Compute shaders (`@gpu(compute)`)
-
-An HDR exposure, saturation, and contrast grading pass dispatched over a 2D texture in one typed call:
+Write compute and graphics shaders in plain btrc. The compiler verifies GPU legality and struct layouts at compile time and emits native **Metal (MSL)**, **Vulkan (SPIR-V)**, **CUDA (PTX)**, and **WebGPU (WGSL)** from one source file:
 
 ```btrc
-import Library.GPU.GPUCommandBatch;
-import Library.GPU.GPUDevice;
-import Library.GPU.GPUTexture;
-
-struct GradeParams {
-    Float4 exposureContrast;
-    Float4 saturationGamma;
-};
-
-@gpu(compute) void gradeFrame(
-    PixelCoordinate pixel,
-    GradeParams params,
-    ReadTexture2D src,
-    WriteTexture2D<Rgba16Float> dst
-) {
-    Float4 sample = src.load(pixel.column, pixel.row);
-    Float3 rgb = sample.rgb * pow(2.0f, params.exposureContrast.x);
-    Float3 luma = Float3(dot(rgb, Float3(0.2126f, 0.7152f, 0.0722f)));
-    rgb = mix(luma, rgb, params.saturationGamma.x);
-    rgb = (rgb - Float3(0.5f)) * params.exposureContrast.y + Float3(0.5f);
-    dst.store(pixel.column, pixel.row, Float4(max(rgb, Float3(0.0f)), sample.a));
+// Compute: brighten every pixel in parallel on the GPU
+@gpu(compute)
+void brighten(PixelCoordinate xy, float gain, ReadTexture2D src, WriteTexture2D dst) {
+    dst.put(xy, src.get(xy) * gain);
 }
 
-void runGrade(GPUDevice device, GPUTexture2D src, GPUTexture2D dst, int width, int height) {
-    GradeParams params;
-    params.exposureContrast = Float4(0.75f, 1.15f, 0.0f, 0.0f);
-    params.saturationGamma = Float4(1.20f, 1.0f, 0.0f, 0.0f);
-
-    var batch = GPUCommandBatch.begin(device);
-    batch.dispatch2D(gradeFrame, width, height, params, src, dst);
-    batch.submitAndWait();
-}
+batch.dispatch2D(brighten, width, height, 1.5f, inputTex, outputTex);
 ```
-
-### Graphics pipelines (`@gpu(vertex)` + `@gpu(pixel)`)
-
-Render directly into a native `IGPUView` with typed shader entry points and zero descriptor-set boilerplate:
 
 ```btrc
-import Library.GPU.GPURenderPass;
-import Library.GPU.GPURenderPipeline;
-import Library.GPU.GPUSurfaceRenderer;
-import Library.UI.Native.IGPUView;
-
-struct QuadVertex {
-    @position Float4 position;
-    Float2 uv;
-};
-
-@gpu(vertex) QuadVertex fullScreenQuad(VertexContext ctx) {
-    Float2 p = ctx.vertexIndex == 0 ? Float2(-1.0f, -1.0f)
-        : (ctx.vertexIndex == 1 ? Float2(3.0f, -1.0f) : Float2(-1.0f, 3.0f));
-    QuadVertex out;
-    out.position = Float4(p, 0.0f, 1.0f);
-    out.uv = p * 0.5f + Float2(0.5f);
-    return out;
-}
-
-@gpu(pixel) Float4 auroraGlow(QuadVertex v, Float4 accent) {
-    Float2 d = v.uv - Float2(0.5f, 0.45f);
-    float glow = clamp(1.0f - length(d) * 1.4f, 0.0f, 1.0f);
-    return Float4(accent.rgb * (glow * glow), 1.0f);
-}
-
-void drawFrame(IGPUView view, GPUSurfaceRenderer renderer) {
-    var pipeline = view.createPipeline(fullScreenQuad, auroraGlow,
-        GPURenderState().colorTarget(renderer.format(), GPU_BLEND_NONE));
-    renderer.pass().draw(pipeline, 3, 1, Float4(0.24f, 0.56f, 0.98f, 1.0f));
-}
+// Graphics: shade a smooth UV color gradient inside any native IGPUView
+@gpu(pixel)
+Float4 gradient(Float2 uv) { return Float4(uv.x, uv.y, 0.8f, 1.0f); }
 ```
-
-Headless GPU compute works without a window or display server. Below is a 300-epoch `@gpu(compute)` gradient-descent loop fitting `y = 2x + 3` and rasterizing each frame directly from btrc (full graphics readback example in [`tests/fixtures/gpu/Triangle.btrc`](tests/fixtures/gpu/Triangle.btrc)):
-
-![Stochastic gradient descent rendered from headless btrc GPU compute](docs/images/sgd.gif)
 
 ---
 
 ## Batteries-included standard library
 
-The standard library is written in btrc across 12 domains and links zero third-party native libraries, binding only first-party code and what each OS provides:
+Twelve domains ship with the compiler and link zero third-party native libraries. Make an async HTTPS request with OS TLS verification out of the box:
+
+```btrc
+// Async HTTPS GET using the OS trust store, zero third-party packages
+HTTP.getAsync("https://api.example.com/health", (res) => { print(res.ok() ? "OK" : "Failed"); });
+```
 
 | Domain | Built-in Capabilities |
 | :--- | :--- |
-| `Library.Core` | Collections (`Vector`, `Map`, `Set`), UTF-8/grapheme `Text`, `JSON`, `TOML`, `Compression`, `Math`, `Time`, `Arena`/`SlabPool`/`ObjectPool`/`BufferPool` |
-| `Library.System` | `FileSystem` (`FileWatcher`, `MappedFile`, `Trash`), `Process`, `CLI`, `Concurrency` (`Mutex`, `Channel`, `spawn`), `Daemon`, `FUSE`, `Terminal`, `Platform` |
-| `Library.Net` | `HTTPClient` & `HTTPServer`, `TLS` (OS trust stores), `Sockets`, `IPC` |
-| `Library.Crypto` | `SHA256`, `SHA512`, `BLAKE2b`, `Ed25519`, `X25519`, `ECDSA`, `RSA`, `AES-GCM`, `ChaCha20-Poly1305`, `HKDF`, `SecretStream`, `SigningKey` |
-| `Library.GPU` | `GPUDevice`, `GPUBuffer`, `GPUTexture`, `GPUCommandBatch`, `GPURenderPipeline`, `GPUStageChain`, `GPUStagingPool`, `Blas`, `Collective` |
+| `Library.Core` | `Vector`, `Map`, `Set`, UTF-8 `Text`, `JSON`, `TOML`, `Compression`, `Math`, `Time`, `Arena`, `SlabPool`, `ObjectPool` |
+| `Library.System` | `FileSystem` (`FileWatcher`, `MappedFile`, `Trash`), `Process`, `CLI`, `Concurrency` (`Mutex`, `Channel`, `spawn`), `Daemon`, `FUSE`, `Terminal` |
+| `Library.Net` | `HTTPClient`, `HTTPServer`, `TLS` (OS trust stores), `Sockets`, `IPC` |
+| `Library.Crypto` | `SHA256`, `SHA512`, `BLAKE2b`, `Ed25519`, `X25519`, `ECDSA`, `RSA`, `AES-GCM`, `ChaCha20-Poly1305`, `HKDF`, `SecretStream` |
+| `Library.GPU` | `GPUDevice`, `GPUBuffer`, `GPUTexture`, `GPUCommandBatch`, `GPURenderPipeline`, `GPUStagingPool`, `Blas`, `Collective` |
 | `Library.ML` | `Tensor`, autograd `Tape`, `Optimizers`, `Kernels`, `GGUF`, and `Safetensors` readers |
-| `Library.UI` | `UI.Native` (all 7 platforms + `Tray` + `WebView` + `ImageGallery`), `UI.Canvas`, `UI.Fonts` (OpenType layout & rasterization) |
-| `Library.Media` | `Audio` (CoreAudio, PipeWire/ALSA, WASAPI, Oboe, WebAudio), `Image` (PNG, JPEG, RAW, TIFF, HDR), `Realtime` lock-free buffers, `Transport` |
+| `Library.UI` | `UI.Declarative`, `UI.Native` (all 7 platforms + `Tray` + `WebView` + `ImageGallery`), `UI.Canvas`, `UI.Fonts` |
+| `Library.Media` | `Audio` (CoreAudio, PipeWire/ALSA, WASAPI, Oboe, WebAudio), `Image` (PNG, JPEG, RAW, TIFF, HDR + SDF 2D), `Realtime`, `Transport` |
 | `Library.Hardware` | `USB`, `HID`, and `Bluetooth` device access |
-| `Library.Scripting` | Sandboxed in-language bytecode VM with capability-based permissions for user plugins |
-| `Library.Testing` | Assertions (`Expect`), test runners, deterministic clock/fault fixtures |
-| `Library.Interop` | Scoped `Callback`, `DBus`, `COM`, and `Java` bindings alongside C/C++/ObjC header import |
-
-Fetch JSON over HTTPS, parse it, verify a SHA-256 digest, render an image, encode PNG, and write it to disk with zero external dependencies:
-
-```btrc
-import Library.Core.Data.JSON;
-import Library.Crypto.Hash.SHA256;
-import Library.Media.Image;
-import Library.Media.Image.PNG;
-import Library.Net.HTTP;
-import Library.System.FileSystem;
-
-int main() {
-    var response = HTTPClient().get("https://api.example.com/release.json", []);
-    if (!response.ok()) {
-        print(f"Request failed: {response.error}");
-        return 1;
-    }
-
-    var doc = JSONValue.parse(response.body);
-    string version = doc.get("version").asString();
-    string expected = doc.get("sha256").asString();
-    if (SHA256.digest(version) != expected) {
-        throw "Release digest mismatch";
-    }
-
-    var badge = Image(240, 64);
-    badge.fill(RGBA(18, 22, 30));
-    badge.fillRect(16, 20, 24, 24, RGBA(52, 199, 89));
-
-    FileSystem.mkdirp("out");
-    FileSystem.writeBytes("out/release-badge.png", PNG.encode(badge));
-    print(f"Verified {version} and wrote out/release-badge.png");
-    return 0;
-}
-```
+| `Library.Scripting` | Sandboxed in-language bytecode VM with capability permissions for user plugins |
+| `Library.Testing` | Assertions (`Expect`), test runners, deterministic clock and fault fixtures |
+| `Library.Interop` | Scoped `Callback`, `DBus`, `COM`, `Java`, and C/C++/ObjC header bindings |
 
 ---
 
-## Compile-time guarantees & direct native interop
+## Compile-time safety & composable decorators (AOP)
 
-### Checked call-graph contracts
-
-Annotations verify thread affinity, blocking calls, allocation budgets, nullability, and linear resource cleanup across call graphs in both the reference and self-hosted compilers:
+### Catch thread, realtime, and resource bugs before you run
 
 ```btrc
-@must_close(close)
-class FileLease {
-    public @nothrow void close() { /* ... */ }
-}
-
-@blocking(heavy_compute)
-Image decodeThumbnail(Bytes encoded) {
-    /* rejected if called synchronously from @ui */
-}
-
-@alloc(arena)
-void packTile(Arena scratch, Span<float> dst) {
-    /* may allocate from scratch Arena, never arbitrary heap/ARC */
-}
-
+// Compile error: @ui cannot call @blocking(io) (inherited from FileSystem.readText)
 @ui
-void onRowClick(string? selectedPath) {
-    if (selectedPath == null) { return; }        // strict T? narrowing required
-    var lease = FileLease();
-    try { /* ... */ } finally { lease.close(); }   // @must_close checked on all paths
+void onClick() { FileSystem.readText("app.toml"); }
+```
+
+The same call-graph analyzer enforces `@realtime` (no allocations, throws, or unbounded loops), `@alloc(none|arena)`, `@noThrow`, `@resource` (linear cleanup on every path), `@requires`/`@ensures`, and strict `T?` nullability.
+
+### Composable compile-time decorators (`@aspect`)
+
+Define `enter`, `exit`, `onThrow`, or `around` hooks on an `@aspect` class and attach it to a method or an entire class (with explicit `@skip`). Hooks weave directly into IR at compile time with zero runtime reflection and zero overhead:
+
+```btrc
+// Trace entry and exit on every public method of a class at compile time
+@aspect
+class Log {
+    public void enter(CallSite call) { print(f"-> {call.qualifiedName}"); }
+    public void exit(CallSite call)  { print(f"<- {call.qualifiedName}"); }
+}
+
+@Log
+class BillingService {
+    public void charge(int cents) { /* enter and exit woven here at compile time */ }
 }
 ```
 
-Pass `--report-ui-escapes` to audit every `@ui(blocking)` waiver, and run with `BTRC_UI_WATCHDOG_FAIL=1` to catch UI-thread stalls during testing. `@realtime` enforces bounded execution (forbidding heap allocation, throws, unbounded loops, and recursion) for audio callbacks.
+Define your own compile-time call-graph rules (`@effect(forbids=[@blocking, @network]) annotation @audioSafe;`) checked by the same analyzer.
 
-### Zero-glue C, C++, Objective-C, Java, and COM interop
+---
 
-Native interop is a manifest declaration, not a hand-written bridge. The compiler reads real headers through Clang so types never drift, enforces unique ownership, and inserts `release` automatically on scope exit:
+## Zero-glue native interop (C, C++, Objective-C, Java, COM)
+
+Point `btrc.toml` at an existing header. The compiler reads it with Clang so types never drift, enforces unique ownership, and inserts cleanup automatically:
+
+```c
+// sqlite3.h (existing C library, untouched)
+int sqlite3_open(const char* path, sqlite3** db);
+int sqlite3_close(sqlite3* db);
+```
 
 ```toml
 # btrc.toml
 [[native.bindings]]
-module = "Sessions"
-header = "sessions.h"
-language = "c"
-symbols = ["Session", "session_open", "session_count", "session_close"]
-borrowed-parameters = ["session_count.session"]
+header = "sqlite3.h"
+symbols = ["sqlite3", "sqlite3_open", "sqlite3_close"]
 
-[native.bindings.resources.Session]
+[native.bindings.resources.sqlite3]
 ownership = "unique"
-release = "session_close"
+release = "sqlite3_close"
 ```
 
 ```btrc
-var session = session_open("library");
-if (session == null) { throw "cannot open the session"; }
-print(f"{session_count(session)} entries");
-// session_close runs automatically when session leaves scope
+// Main.btrc: call directly, zero wrapper code, automatic close on scope exit
+var db = sqlite3_open("app.db");
+// sqlite3_close(db) runs automatically when db leaves scope
 ```
 
-C++, Objective-C, Java, and COM libraries bind the same way (which is how CoreAudio, AppKit, UIKit, Wayland, Win32, and the GPU backends are implemented). Raw C `struct`s, pointers, `keep`, `release`, and `delete` remain available whenever you explicitly opt in. See [`docs/design/native-interop.md`](docs/design/native-interop.md).
-
----
-
-## Why another language? btrc is a sin eater
-
-Building cross-platform native software today forces a painful compromise. Ship a web stack and a simple window becomes a 150 MB executable burning half a gigabyte of RAM. Go native and you split your codebase across Swift, Kotlin, C++, and JavaScript, forcing both humans and coding agents to juggle incompatible toolchains and platform-specific bugs. Every other "write once, run anywhere" option carries a catch: browser bloat, tracing GC pauses in realtime audio/graphics, no unified GPU shaders, borrow-checker friction on everyday UI code, or missing platforms.
-
-Instead of pushing those sins into every application codebase (`#ifdef` forests, duplicated UI stacks, bloated browser shells, brittle FFI bridges, sprawling dependency lockfiles), btrc acts as a [sin eater](https://en.wikipedia.org/wiki/Sin-eater). The language, compiler, and standard library absorb that complexity once, while manual overrides let you choose which controls to take back.
-
-| Capability | btrc | Rust | Swift | TypeScript / Electron | Go | C / C++ | Zig |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Fast, tiny native binaries (KB/MB), no GC pauses | Yes | Yes | Yes | No | No (GC) | Yes | Yes |
-| Memory-safe by default, manual override when needed | Yes | Borrow checker | Yes | Yes (GC) | Yes (GC) | No | No |
-| Built-in compile-time & formal checks (no separate proof language) | Yes (SMT/MC planned) | External (Kani / Verus) | Partial | No | No | External (CBMC) | No |
-| Links existing native libraries (C, C++, ObjC, Java, COM) | Yes | FFI / `unsafe` | Interop layer | Native glue | `cgo` overhead | Partial | C native / partial |
-| Unified CPU + GPU shaders (Metal, Vulkan, CUDA, WebGPU) | Yes | External crates | Metal only | No | No | No | No |
-| Native UI + batteries-included stdlib (all 7 platforms) | Yes | No | Apple-first | Webview only | Partial | No | No |
-| In-distribution syntax for agents & fast human review | Yes | Steep | Moderate | Yes | Yes | Rough | Moderate |
-| Built-in sandboxed plugins in the same language | Yes | No | No | Partial | No | No | No |
-| Open-source compiler, stdlib, and native package manager | Yes | Yes | Yes | External npm | Yes | Partial | Yes |
+C++, Objective-C, Java, and COM bind the same way. Raw C `struct`s, pointers, `keep`, `release`, and `delete` remain available whenever you explicitly opt in. See [`docs/design/native-interop.md`](docs/design/native-interop.md).
 
 ---
 
 ## How it works
 
-btrc is a self-hosted six-stage compiler (Lexer, Parser, Analyzer, IR Generator, Optimizer, and Emitters) driven by formal grammar (`src/language/grammar.ebnf`) and AST (`src/language/ast.asdl`) specifications. Both the Python reference compiler (`btrcpy`) and self-hosted compiler (`btrcc`) lower every feature into structured IR before emission:
+btrc is a self-hosted six-stage compiler (Lexer, Parser, Analyzer, IR Generator, Optimizer, Emitters) driven by formal grammar (`src/language/grammar.ebnf`) and AST (`src/language/ast.asdl`) specifications:
 
-- **Strict C11 and WebAssembly output:** CPU code emits warning-free strict C11 across parallel module units compiled by Clang, GCC, MSVC, or Emscripten (`web-wasm32`), inheriting decades of backend optimization, native debuggers, and ASan/UBSan/TSan with zero VM overhead.
-- **ARC without GC pauses:** classes use automatic reference counting with a cycle collector. Static borrowed-parameter inference, retain/release elision, escape-analysis stack promotion, and thread-local counts remove most refcount traffic; value `struct`s carry zero header overhead, and `Arena`, `SlabPool<T>`, `ObjectPool<T>`, `BufferPool`, and `GPUStagingPool` eliminate hot-loop heap churn.
-- **Verification built into the language and stdlib:** strict `T?` nullability, `@must_close`, `@nothrow`, `@noalloc`/`@alloc(arena)`, `@ui`/`@blocking`, and `@realtime` run on every build today. Deeper SMT `@requires`/`@ensures` contracts, lock-free concurrency model checking, and translation validation are planned on the same source and stdlib primitives.
-- **Sandboxed plugins in the same language:** `Library.Scripting` embeds a virtualized bytecode VM with capability permissions so apps can host user plugins written in btrc without embedding Lua or JavaScript.
+- **Strict C11 and WebAssembly output:** emits warning-free C11 across parallel module units compiled by Clang, GCC, MSVC, or Emscripten (`web-wasm32`), keeping native debuggers and ASan/UBSan/TSan with zero VM overhead.
+- **ARC without GC pauses:** classes use automatic reference counting with a cycle collector. Borrowed-parameter inference, retain/release elision, stack promotion, and thread-local counts strip out most refcount traffic; value `struct`s carry zero header overhead, and `Arena`/`SlabPool`/`ObjectPool`/`GPUStagingPool` eliminate hot-loop heap churn.
+- **Verification built in:** strict `T?`, `@resource`, `@noThrow`, `@alloc(none|arena)`, `@ui`/`@blocking`, `@realtime`, and custom `@effect` rules run on every build today, with SMT `@requires`/`@ensures` proofs, lock-free concurrency model checking, and translation validation planned on the same source.
 
-### There is no free lunch
+### Tradeoffs (no free lunch)
 
-Every tradeoff is explicit:
-
-- Heap class instances carry a 48-byte ARC header. Compile-time elision and stack promotion eliminate most refcount work, and value `struct`s carry zero header overhead for millions of dense entities. Even 1 million heap objects (+48 MB) stays far below an Electron shell.
+- Heap class instances carry a 48-byte ARC header. Static elision and stack promotion eliminate most refcount work, and value `struct`s have zero header overhead for dense entities. Even 1 million heap objects (+48 MB) stays well below an Electron shell.
 - Monomorphized generics trade a small amount of binary size for zero runtime dispatch overhead.
-- Transpiling to C11 adds a front-end step before Clang/GCC/MSVC builds native code, offset by cached parallel module-unit compilation.
-- The ecosystem is young and opinionated, driven directly by real production apps built in btrc.
+- Transpiling to C11 adds a front-end step before Clang/GCC/MSVC builds native code, offset by cached parallel module-unit builds.
+- The ecosystem is young and opinionated, shaped directly by real production apps written in btrc.
 
 ---
 
 ## Quick start
 
 ```bash
+git clone https://github.com/schiffy91/btrc.git
+cd btrc
 nix develop                # Python, C/C++ toolchains, and every tool the repo uses
-make NIX= build            # writes bin/btrcpy (the reference compiler)
+make NIX= build            # writes bin/btrcpy (or `make btrcc` for the self-hosted compiler)
 ./bin/btrcpy tests/corpus/basics/Hello.btrc -o hello.c
 cc -std=c11 hello.c -o hello -lm -lpthread
 ./hello
 ```
-
-`make btrcc` builds the self-hosted compiler at `bin/btrcc`, which accepts the same flags.
 
 ## Documentation
 
