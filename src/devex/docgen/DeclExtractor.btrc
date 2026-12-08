@@ -270,10 +270,8 @@ class DeclExtractor {
 	/* ---- File scope ---- */
 
 	private int skipAnnotation(int cursor) {
-		string ann = self.text(cursor);
 		cursor = cursor + 1;
-		if ((ann == "@gpu" || ann == "@blocking" || ann == "@alloc" || ann == "@must_close" || ann == "@requires" || ann == "@ensures") && self.symbolAt(cursor, "(")) { return self.afterGroup(cursor); }
-		if (ann == "@ui" && self.symbolAt(cursor, "(") && self.text(cursor + 1) == "blocking" && self.symbolAt(cursor + 2, ")")) { return cursor + 3; }
+		if (self.symbolAt(cursor, "(")) { return self.afterGroup(cursor); }
 		return cursor;
 	}
 
@@ -338,9 +336,13 @@ class DeclExtractor {
 
 	private Declaration? classMember(string className) {
 		int start = self.pos;
-		string access = self.text(start);
+		int cursor = start;
+		while (cursor < self.tokens.length && self.tokens.get(cursor).kind == SOURCE_ANNOTATION) {
+			cursor = self.skipAnnotation(cursor);
+		}
+		string access = self.text(cursor);
 		if (access != "public" && access != "private" && access != "class" && access != "static") { return null; }
-		int cursor = start + 1;
+		cursor = cursor + 1;
 		while (cursor < self.tokens.length) {
 			SourceToken token = self.tokens.get(cursor);
 			if (token.kind == SOURCE_ANNOTATION) {

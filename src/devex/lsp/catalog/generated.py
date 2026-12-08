@@ -422,14 +422,14 @@ OBJECTPOOL_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
 
 # Generated from src/stdlib/statecell.btrc
 STATECELL_MEMBERS: tuple[BuiltinMemberSpec, ...] = (
-    BuiltinMemberSpec("get", "T", "method", (), "get"),
-    BuiltinMemberSpec("peek", "T", "method", (), "peek"),
-    BuiltinMemberSpec("set", "T", "method", (("T", "nextValue"),), "set"),
-    BuiltinMemberSpec("subscribe", "int", "method", (("IReactiveObserver", "observer"),), "subscribe"),
-    BuiltinMemberSpec("subscribeWithId", "int", "method", (("int", "observerId"), ("IReactiveObserver", "observer"),), "subscribeWithId"),
-    BuiltinMemberSpec("unsubscribe", "void", "method", (("int", "subscriptionId"),), "unsubscribe"),
-    BuiltinMemberSpec("observerCount", "int", "method", (), "observerCount"),
-    BuiltinMemberSpec("notify", "void", "method", (), "notify"),
+    BuiltinMemberSpec("get", "T", "method", (), "Reads the stored value and tracks this cell in any active `ReactiveScope`."),
+    BuiltinMemberSpec("peek", "T", "method", (), "Reads the stored value without registering a reactive dependency."),
+    BuiltinMemberSpec("set", "T", "method", (("T", "nextValue"),), "Stores `nextValue`, notifies all subscribed observers, and returns `nextValue`."),
+    BuiltinMemberSpec("subscribe", "int", "method", (("IReactiveObserver", "observer"),), "Subscribes `observer` to future updates and returns its subscription ID."),
+    BuiltinMemberSpec("subscribeWithId", "int", "method", (("int", "observerId"), ("IReactiveObserver", "observer"),), "Subscribes `observer` under `observerId`, ignoring duplicate positive IDs."),
+    BuiltinMemberSpec("unsubscribe", "void", "method", (("int", "subscriptionId"),), "Unsubscribes the observer registered with `subscriptionId`."),
+    BuiltinMemberSpec("observerCount", "int", "method", (), "Returns the number of active subscribers on this cell."),
+    BuiltinMemberSpec("notify", "void", "method", (), "Notifies every currently subscribed observer in registration order."),
 )
 
 # Generated from src/stdlib/gpubuffer.btrc
@@ -763,12 +763,12 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("signDouble", "double", "method", (("double", "x"),), "The sign of a `double`."),
     )),
     ("ReactiveScope", (
-        BuiltinMemberSpec("nextObserverId", "int", "method", (), "nextObserverId"),
-        BuiltinMemberSpec("hasActiveObserver", "bool", "method", (), "hasActiveObserver"),
-        BuiltinMemberSpec("push", "int", "method", (("IReactiveObserver", "observer"),), "push"),
-        BuiltinMemberSpec("pushWithId", "void", "method", (("int", "observerId"), ("IReactiveObserver", "observer"),), "pushWithId"),
-        BuiltinMemberSpec("pop", "void", "method", (), "pop"),
-        BuiltinMemberSpec("track", "void", "method", (("IReactiveSource", "source"),), "track"),
+        BuiltinMemberSpec("nextObserverId", "int", "method", (), "Allocates a fresh positive observer identifier."),
+        BuiltinMemberSpec("hasActiveObserver", "bool", "method", (), "Reports whether an observer is currently collecting dependencies."),
+        BuiltinMemberSpec("push", "int", "method", (("IReactiveObserver", "observer"),), "Pushes `observer` onto the active tracking stack and returns its observer ID."),
+        BuiltinMemberSpec("pushWithId", "void", "method", (("int", "observerId"), ("IReactiveObserver", "observer"),), "Pushes `observer` with an explicit deduplication identifier `observerId`."),
+        BuiltinMemberSpec("pop", "void", "method", (), "Pops the innermost reactive observer from the tracking stack."),
+        BuiltinMemberSpec("track", "void", "method", (("IReactiveSource", "source"),), "Records a read dependency from the active observer to `source`."),
     )),
     ("Glob", (
         BuiltinMemberSpec("matches", "bool", "method", (("string", "pattern"), ("string", "text"),), "Whether `text` matches `pattern` from start to end."),
@@ -1172,8 +1172,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("close", "void", "method", (("struct SPSCQueueStorage**", "owner"),), "Frees a queue and sets the caller's token to null."),
     )),
     ("HTTP", (
-        BuiltinMemberSpec("get", "HTTPClientResponse", "method", (("string", "url"), ("int", "timeoutSecs"),), "get"),
-        BuiltinMemberSpec("getAsync", "Thread<HTTPClientResponse>", "method", (("string", "url"), ("IHTTPResponseHandler", "callback"), ("int", "timeoutSecs"),), "getAsync"),
+        BuiltinMemberSpec("get", "HTTPClientResponse", "method", (("string", "url"), ("int", "timeoutSecs"),), "Performs a synchronous HTTP GET request to `url`."),
+        BuiltinMemberSpec("getAsync", "Thread<HTTPClientResponse>", "method", (("string", "url"), ("IHTTPResponseHandler", "callback"), ("int", "timeoutSecs"),), "Performs an HTTP GET request on a background worker thread and delivers the resulting `HTTPClientResponse` to `callback`."),
     )),
     ("HTTPExchangeResult", (
         BuiltinMemberSpec("failed", "HTTPExchangeResult", "method", (("string", "error"),), "A result with no response."),

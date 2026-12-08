@@ -42,7 +42,7 @@ jobs:
       # Resolve the cached self-hosted btrcc from Nix so doctests run natively.
       - run: |
           btrcc_out="$(nix build .#btrcc --no-link --print-out-paths)"
-          nix develop --command make NIX= docs BTRCDOC_COMPILER="$btrcc_out/bin/btrcc"
+          nix develop .#embedded-web --command make NIX= docs BTRCDOC_COMPILER="$btrcc_out/bin/btrcc"
       - name: Lay out the site
         run: |
           mkdir -p build/docs/site

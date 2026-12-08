@@ -1,6 +1,10 @@
 //! Creates desktop tray icons with the macOS AppKit, Linux status-notifier, or Windows notification-area provider.
 //!
 //! On iOS, Android, and Web, importing this module compiles cleanly and `SystemTray.isAvailable()` returns `false`.
+//!
+//! @platform ios unsupported iOS has no desktop status-bar tray API; check `SystemTray.isAvailable()` before showing a tray icon.
+//! @platform android unsupported Android has no desktop status-bar tray API; check `SystemTray.isAvailable()` before showing a tray icon.
+//! @platform web unsupported Browsers have no desktop system tray or status bar API; check `SystemTray.isAvailable()` before showing a tray icon.
 
 /* btrc standard library — Tray
  *

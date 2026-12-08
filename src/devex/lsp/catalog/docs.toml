@@ -3307,6 +3307,26 @@ name = "crc"
 doc = "The CRC-32 of the bytes from `start` up to, not including, `end`."
 
 [[members]]
+type = "CallSite"
+name = "className"
+doc = "Enclosing class name, or `\"\"` for a free function."
+
+[[members]]
+type = "CallSite"
+name = "methodName"
+doc = "Target method or function name."
+
+[[members]]
+type = "CallSite"
+name = "proceed"
+doc = "Invokes the advised method body or the next inner aspect from an `around` hook."
+
+[[members]]
+type = "CallSite"
+name = "qualifiedName"
+doc = "Qualified target name, such as `\"BillingService.charge\"` or `\"compute\"`."
+
+[[members]]
 type = "CallbackContext"
 name = "abortActivation"
 doc = "Ends an activation whose native registration call failed, releasing the context at once."
@@ -10317,6 +10337,16 @@ name = "updateBytes"
 doc = "Adds the bytes of `data` to the message, copying them through a stack buffer that is wiped afterwards."
 
 [[members]]
+type = "HTTP"
+name = "get"
+doc = "Performs a synchronous HTTP GET request to `url`."
+
+[[members]]
+type = "HTTP"
+name = "getAsync"
+doc = "Performs an HTTP GET request on a background worker thread and delivers the resulting `HTTPClientResponse` to `callback`."
+
+[[members]]
 type = "HTTPClient"
 name = "get"
 doc = "Sends a GET request without a body."
@@ -16402,6 +16432,36 @@ name = "xtransPattern"
 doc = "The 6x6 X-Trans color filter pattern, row-major in 36 entries: 0 is red, 1 green and 2 blue."
 
 [[members]]
+type = "ReactiveScope"
+name = "hasActiveObserver"
+doc = "Reports whether an observer is currently collecting dependencies."
+
+[[members]]
+type = "ReactiveScope"
+name = "nextObserverId"
+doc = "Allocates a fresh positive observer identifier."
+
+[[members]]
+type = "ReactiveScope"
+name = "pop"
+doc = "Pops the innermost reactive observer from the tracking stack."
+
+[[members]]
+type = "ReactiveScope"
+name = "push"
+doc = "Pushes `observer` onto the active tracking stack and returns its observer ID."
+
+[[members]]
+type = "ReactiveScope"
+name = "pushWithId"
+doc = "Pushes `observer` with an explicit deduplication identifier `observerId`."
+
+[[members]]
+type = "ReactiveScope"
+name = "track"
+doc = "Records a read dependency from the active observer to `source`."
+
+[[members]]
 type = "RealtimeAudioFormat"
 name = "channels"
 doc = "The number of interleaved channels."
@@ -19815,6 +19875,46 @@ doc = "Creates an exclusive candidate on the same filesystem as `destination`. P
 type = "StagedFile"
 name = "publish"
 doc = "Atomically replaces the destination with this candidate and flushes its directory. A failed replacement can be retried or discarded. A successful rename consumes the candidate even when the following barrier or close reports uncertain durability."
+
+[[members]]
+type = "StateCell"
+name = "get"
+doc = "Reads the stored value and tracks this cell in any active `ReactiveScope`."
+
+[[members]]
+type = "StateCell"
+name = "notify"
+doc = "Notifies every currently subscribed observer in registration order."
+
+[[members]]
+type = "StateCell"
+name = "observerCount"
+doc = "Returns the number of active subscribers on this cell."
+
+[[members]]
+type = "StateCell"
+name = "peek"
+doc = "Reads the stored value without registering a reactive dependency."
+
+[[members]]
+type = "StateCell"
+name = "set"
+doc = "Stores `nextValue`, notifies all subscribed observers, and returns `nextValue`."
+
+[[members]]
+type = "StateCell"
+name = "subscribe"
+doc = "Subscribes `observer` to future updates and returns its subscription ID."
+
+[[members]]
+type = "StateCell"
+name = "subscribeWithId"
+doc = "Subscribes `observer` under `observerId`, ignoring duplicate positive IDs."
+
+[[members]]
+type = "StateCell"
+name = "unsubscribe"
+doc = "Unsubscribes the observer registered with `subscriptionId`."
 
 [[members]]
 type = "StringBuilder"
