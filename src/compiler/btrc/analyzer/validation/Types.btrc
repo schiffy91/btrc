@@ -117,6 +117,21 @@ class TypeValidator implements IGpuArgumentRules {
 		self.expressionTypes = expressionTypes;
 	}
 
+	public bool canAccessPrivate(string owner) {
+		if (owner.isEmpty() || self.state.owner.isEmpty()) { return false; }
+		int dot = self.state.owner.indexOf(".");
+		if (dot <= 0) { return false; }
+		string current = self.state.owner.substring(0, dot);
+		Map<string, bool> seen = {};
+		while (!current.isEmpty() && !seen.has(current)) {
+			if (current == owner) { return true; }
+			seen.put(current, true);
+			if (!self.state.analyzed.syntheticClassOwners.has(current)) { return false; }
+			current = self.state.analyzed.syntheticClassOwners.get(current);
+		}
+		return false;
+	}
+
 	public string enumConstant(string owner, string name) {
 		string key = owner + "." + name;
 		if (!self.state.enumConstantValues.has(key)) { return ""; }

@@ -1930,6 +1930,46 @@ class StateAndLambdaLowerer {
 
 	private class bool isStateCellTarget(Node? expected) { return expected != null && (expected.base == "StateCell" || expected.base == "IReactiveSource"); }
 
+	private class string simpleAccessPath(Node? expr) {
+		if (expr == null) { return ""; }
+		Vector<string> fields = [];
+		Node? cur = expr;
+		while (cur != null && cur.kind == NK_FIELD_ACCESS_EXPR) {
+			if (cur.optional) { return ""; }
+			fields.push(cur.field);
+			cur = cur.obj;
+		}
+		string root = "";
+		if (cur != null && cur.kind == NK_IDENTIFIER) { root = cur.name; }
+		else if (cur != null && cur.kind == NK_SELF_EXPR) { root = "self"; }
+		else { return ""; }
+		if (fields.length == 0) { return root; }
+		fields.push(root);
+		fields.reverse();
+		return fields.join(".");
+	}
+
+	private class bool ternaryBranchNarrowsNonnull(Node? cond, Node? branch, bool truth) {
+		string target = StateAndLambdaLowerer.simpleAccessPath(branch);
+		if (target.isEmpty() || cond == null) { return false; }
+		if (cond.kind == NK_UNARY_EXPR && cond.op == "!") {
+			return StateAndLambdaLowerer.ternaryBranchNarrowsNonnull(cond.operand, branch, !truth);
+		}
+		if (cond.kind == NK_BINARY_EXPR && cond.op == "&&" && truth) {
+			return StateAndLambdaLowerer.ternaryBranchNarrowsNonnull(cond.left, branch, true) || StateAndLambdaLowerer.ternaryBranchNarrowsNonnull(cond.right, branch, true);
+		}
+		if (cond.kind == NK_BINARY_EXPR && cond.op == "||" && !truth) {
+			return StateAndLambdaLowerer.ternaryBranchNarrowsNonnull(cond.left, branch, false) || StateAndLambdaLowerer.ternaryBranchNarrowsNonnull(cond.right, branch, false);
+		}
+		if (cond.kind == NK_BINARY_EXPR && (cond.op == "==" || cond.op == "!=") && (cond.op == "!=") == truth) {
+			bool leftNull = cond.left != null && (cond.left.kind == NK_NULL_LITERAL || (cond.left.kind == NK_IDENTIFIER && cond.left.name == "NULL"));
+			bool rightNull = cond.right != null && (cond.right.kind == NK_NULL_LITERAL || (cond.right.kind == NK_IDENTIFIER && cond.right.name == "NULL"));
+			if (leftNull) { return StateAndLambdaLowerer.simpleAccessPath(cond.right) == target; }
+			if (rightNull) { return StateAndLambdaLowerer.simpleAccessPath(cond.left) == target; }
+		}
+		return false;
+	}
+
 	private class Node classTypeExpr(Node cls) {
 		Node t = Node();
 		t.kind = NK_TYPE_EXPR;
@@ -2379,7 +2419,18 @@ class StateAndLambdaLowerer {
 		}
 		if (expr.kind == NK_TERNARY_EXPR) {
 			Node? tt = self.inferExprType(expr.trueExpr, scopeTypes, owner);
-			return tt != null ? tt : self.inferExprType(expr.falseExpr, scopeTypes, owner);
+			Node? ft = self.inferExprType(expr.falseExpr, scopeTypes, owner);
+			if (tt != null && ft != null) {
+				if (tt.isNullable && !ft.isNullable) {
+					if (StateAndLambdaLowerer.ternaryBranchNarrowsNonnull(expr.condition, expr.trueExpr, true)) { return ft; }
+					return tt;
+				}
+				if (ft.isNullable && !tt.isNullable) {
+					if (StateAndLambdaLowerer.ternaryBranchNarrowsNonnull(expr.condition, expr.falseExpr, false)) { return tt; }
+					return ft;
+				}
+			}
+			return tt != null ? tt : ft;
 		}
 		if (expr.kind == NK_LIST_LITERAL && expr.elements().length > 0) {
 			Node? el = self.inferExprType(expr.elements().get(0), scopeTypes, owner);
@@ -3054,7 +3105,7 @@ class StateAndLambdaLowerer {
 					lam.bodyNode.bodyNode.statementsStorage = self.lowerLambdaStmts(lam.bodyNode.bodyNode.statements(), innerTypes, innerLocals, owner, isInstance, samSig.returnType, enclosingGparams);
 				}
 			}
-			return self.synthesizeSamClass(lam, ifaceName, samSig, scopeTypes, localNames, isInstance, enclosingGparams);
+			return self.synthesizeSamClass(lam, ifaceName, samSig, scopeTypes, localNames, owner, isInstance, enclosingGparams);
 		}
 		self.lowerNestedLambdaBody(lam, scopeTypes, localNames, owner, isInstance, enclosingGparams);
 		self.checkUnresolvedLambdaParams(lam);
@@ -3314,7 +3365,7 @@ class StateAndLambdaLowerer {
 		return false;
 	}
 
-	private Node synthesizeSamClass(Node lam, string ifaceName, Node sig, Map<string, Node> scopeTypes, Map<string, bool> localNames, bool isInstance, Vector<string> enclosingGparams) {
+	private Node synthesizeSamClass(Node lam, string ifaceName, Node sig, Map<string, Node> scopeTypes, Map<string, bool> localNames, Node? owner, bool isInstance, Vector<string> enclosingGparams) {
 		int samId = self.samCounter;
 		self.samCounter = samId + 1;
 		string samName = "BtrcSam_" + Strings.fromInt(samId);
@@ -3430,6 +3481,9 @@ class StateAndLambdaLowerer {
 		samClass.membersMut().push(ctor);
 		samClass.membersMut().push(samMethod);
 		self.syntheticDecls.push(samClass);
+		if (owner != null) {
+			self.analyzed.syntheticClassOwners.put(samName, owner.name);
+		}
 
 		Node samType = Node();
 		samType.kind = NK_TYPE_EXPR;

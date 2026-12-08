@@ -1982,11 +1982,15 @@ class NullableFlow {
 
 	/* Whether a stored value cannot be null: a path the flow proved, or a
 	 * non-nullable reference. */
-	public bool storesNonnull(Node? expression, Map<string, Node> vars) {
+	public bool storesNonnull(Node? expression, Map<string, Node> vars) { return self.storesNonnullWith(expression, self.facts, vars); }
+
+	private bool storesNonnullWith(Node? expression, Map<string, bool> facts, Map<string, Node> vars) {
 		if (expression == null || NullableFlow.nullLiteral(expression)) { return false; }
 		string known = self.path(expression);
-		if (!known.isEmpty() && self.facts.has(known)) { return true; }
-		if (expression.kind == NK_TERNARY_EXPR) { return self.storesNonnull(expression.trueExpr, vars) && self.storesNonnull(expression.falseExpr, vars); }
+		if (!known.isEmpty() && facts.has(known)) { return true; }
+		if (expression.kind == NK_TERNARY_EXPR) {
+			return self.storesNonnullWith(expression.trueExpr, NullableFlow.unite(facts, self.outcome(expression.condition, true)), vars) && self.storesNonnullWith(expression.falseExpr, NullableFlow.unite(facts, self.outcome(expression.condition, false)), vars);
+		}
 		if (expression.kind == NK_LIST_LITERAL || expression.kind == NK_MAP_LITERAL || expression.kind == NK_BRACE_INITIALIZER) { return true; }
 		if (expression.kind == NK_FIELD_ACCESS_EXPR && expression.optional) { return false; }
 		Node? valueType = self.types.inferType(expression, vars);

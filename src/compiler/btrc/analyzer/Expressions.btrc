@@ -230,6 +230,220 @@ class ExpressionTypeResolver {
      * variable name -> declared TypeExpr node. Returns a TypeExpr Node, or null if
      * the type is unknown (mirrors Python's node_types.get returning None). */
 	/* Whether `source` is a different class or interface that converts to the class or interface `target`. */
+	private class bool ternaryIsNullLiteral(Node? expr) { return expr != null && (expr.kind == NK_NULL_LITERAL || (expr.kind == NK_IDENTIFIER && expr.name == "NULL")); }
+
+	private class string ternaryStablePath(Node? expr) {
+		if (expr == null) { return ""; }
+		Vector<string> fields = [];
+		Node? cur = expr;
+		while (cur != null && cur.kind == NK_FIELD_ACCESS_EXPR) {
+			if (cur.optional) { return ""; }
+			fields.push(cur.field);
+			cur = cur.obj;
+		}
+		string root = "";
+		if (cur != null && cur.kind == NK_IDENTIFIER) { root = cur.name; }
+		else if (cur != null && cur.kind == NK_SELF_EXPR) { root = "self"; }
+		else { return ""; }
+		if (fields.length == 0) { return root; }
+		fields.push(root);
+		fields.reverse();
+		return fields.join(".");
+	}
+
+	private class bool ternaryPathCovers(string assigned, string fact) { return fact == assigned || fact.startsWith(assigned + "."); }
+
+	private class Map<string, bool> ternaryUnitePaths(Map<string, bool> left, Map<string, bool> right) {
+		Map<string, bool> result = {};
+		for key in left.keys() { result.put(key, true); }
+		for key in right.keys() { result.put(key, true); }
+		return result;
+	}
+
+	private class Map<string, bool> ternaryIntersectPaths(Map<string, bool> left, Map<string, bool> right) {
+		Map<string, bool> result = {};
+		for key in left.keys() { if (right.has(key)) { result.put(key, true); } }
+		return result;
+	}
+
+	private Map<string, bool> ternaryPathsSurviving(Map<string, bool> paths, Node? expression, Analyzed a) {
+		if (paths.length == 0 || expression == null) { return paths; }
+		bool hasCall = false;
+		bool unknownWrite = false;
+		bool fieldStore = false;
+		Vector<string> assignedPaths = [];
+		Vector<string> addressEscapes = [];
+		Vector<Node> pending = [expression];
+		while (pending.length > 0) {
+			Node node = pending.pop();
+			if (node.kind == NK_LAMBDA_EXPR) { continue; }
+			if (node.kind == NK_ASSIGN_EXPR) {
+				string targetPath = ExpressionTypeResolver.ternaryStablePath(node.target);
+				if (targetPath.isEmpty()) { unknownWrite = true; }
+				else {
+					assignedPaths.push(targetPath);
+					if (targetPath.indexOf(".") >= 0) { fieldStore = true; }
+				}
+			} else if (node.kind == NK_UNARY_EXPR) {
+				if (node.op == "&") {
+					string esc = ExpressionTypeResolver.ternaryStablePath(node.operand);
+					if (!esc.isEmpty()) { addressEscapes.push(esc); }
+				} else if (node.op == "++" || node.op == "--") {
+					string targetPath = ExpressionTypeResolver.ternaryStablePath(node.operand);
+					if (targetPath.isEmpty()) { unknownWrite = true; }
+					else {
+						assignedPaths.push(targetPath);
+						if (targetPath.indexOf(".") >= 0) { fieldStore = true; }
+					}
+				}
+			} else if (node.kind == NK_CALL_EXPR) {
+				hasCall = true;
+			}
+			AstStructure.pushChildrenInReverse(node, pending);
+		}
+		if (unknownWrite) { return {}; }
+		Map<string, bool> kept = {};
+		for fact in paths.keys() {
+			bool isField = fact.indexOf(".") >= 0;
+			if (fieldStore && isField) { continue; }
+			bool killed = false;
+			for assigned in assignedPaths {
+				if (ExpressionTypeResolver.ternaryPathCovers(assigned, fact)) { killed = true; break; }
+			}
+			if (killed) { continue; }
+			for escaped in addressEscapes {
+				if (ExpressionTypeResolver.ternaryPathCovers(escaped, fact)) { killed = true; break; }
+			}
+			if (killed) { continue; }
+			if (hasCall) {
+				int dot = fact.indexOf(".");
+				string root = dot < 0 ? fact : fact.substring(0, dot);
+				if (isField || a.globalVarTypes.has(root) || a.isClass(root) || a.isGenericClass(root)) { continue; }
+			}
+			kept.put(fact, true);
+		}
+		return kept;
+	}
+
+	private Map<string, bool> ternaryConditionNonnullPaths(Node? root, bool truth, Analyzed a) {
+		if (root == null || (root.kind != NK_BINARY_EXPR && root.kind != NK_UNARY_EXPR)) { return {}; }
+		Vector<Node> pending = [root];
+		Vector<bool> outcomes = [truth];
+		Vector<bool> joins = [false];
+		Vector<Map<string, bool>> answers = [];
+		while (pending.length > 0) {
+			Node expr = pending.pop();
+			bool outcome = outcomes.pop();
+			if (joins.pop()) {
+				Map<string, bool> right = answers.pop();
+				Map<string, bool> left = answers.pop();
+				if ((expr.op == "&&") == outcome) {
+					if (left.length > 0) { left = self.ternaryPathsSurviving(left, expr.right, a); }
+					answers.push(ExpressionTypeResolver.ternaryUnitePaths(left, right));
+				} else {
+					answers.push(ExpressionTypeResolver.ternaryIntersectPaths(left, right));
+				}
+			} else if (expr.kind == NK_UNARY_EXPR && expr.op == "!") {
+				pending.push(expr.operand); outcomes.push(!outcome); joins.push(false);
+			} else if (expr.kind == NK_BINARY_EXPR && (expr.op == "&&" || expr.op == "||")) {
+				pending.push(expr); outcomes.push(outcome); joins.push(true);
+				pending.push(expr.right); outcomes.push(outcome); joins.push(false);
+				pending.push(expr.left); outcomes.push(outcome); joins.push(false);
+			} else {
+				Map<string, bool> facts = {};
+				if (expr.kind == NK_BINARY_EXPR && (expr.op == "==" || expr.op == "!=") && (expr.op == "!=") == outcome) {
+					string compared = "";
+					if (ExpressionTypeResolver.ternaryIsNullLiteral(expr.left)) { compared = ExpressionTypeResolver.ternaryStablePath(expr.right); }
+					else if (ExpressionTypeResolver.ternaryIsNullLiteral(expr.right)) { compared = ExpressionTypeResolver.ternaryStablePath(expr.left); }
+					if (!compared.isEmpty()) { facts.put(compared, true); }
+				}
+				answers.push(facts);
+			}
+		}
+		return answers.pop();
+	}
+
+	private bool isNullablePointerValue(Node? typeExpr, Analyzed a) {
+		Node? canonical = SemanticTypeSystem.resolveOuterTypedefType(typeExpr, a.typedefTable);
+		if (canonical == null) { return false; }
+		return canonical.pointerDepth > 0 || canonical.isArray || canonical.base == "string" || a.isClass(canonical.base) || a.isGenericClass(canonical.base) || a.isInterface(canonical.base);
+	}
+
+	private Node? inferTernaryBranchType(Node? branch, Map<string, bool> narrowedPaths, Analyzed a, OperatorSemantics operators, Map<string, Node> varTypes) {
+		if (branch == null) { return null; }
+		if (branch.kind == NK_TERNARY_EXPR) {
+			return self.inferTernaryTypeWithNarrowing(branch, narrowedPaths, a, operators, varTypes);
+		}
+		Node? branchType = self.inferTypeRawMemoized(branch, a, operators, varTypes);
+		if (branchType != null && narrowedPaths.length > 0) {
+			Node? canonical = SemanticTypeSystem.resolveOuterTypedefType(branchType, a.typedefTable);
+			if (canonical != null && canonical.isNullable) {
+				string path = ExpressionTypeResolver.ternaryStablePath(branch);
+				if (!path.isEmpty() && narrowedPaths.has(path)) {
+					return TypeComposition.withoutNullable(canonical);
+				}
+			}
+		}
+		return branchType;
+	}
+
+	private Node? inferTernaryTypeWithNarrowing(Node node, Map<string, bool> narrowedPaths, Analyzed a, OperatorSemantics operators, Map<string, Node> varTypes) {
+		Map<string, bool> surviving = {};
+		if (narrowedPaths.length > 0) { surviving = self.ternaryPathsSurviving(narrowedPaths, node.condition, a); }
+		Map<string, bool> trueNarrowed = ExpressionTypeResolver.ternaryUnitePaths(surviving, self.ternaryConditionNonnullPaths(node.condition, true, a));
+		Map<string, bool> falseNarrowed = ExpressionTypeResolver.ternaryUnitePaths(surviving, self.ternaryConditionNonnullPaths(node.condition, false, a));
+		Node? trueType = self.inferTernaryBranchType(node.trueExpr, trueNarrowed, a, operators, varTypes);
+		Node? falseType = self.inferTernaryBranchType(node.falseExpr, falseNarrowed, a, operators, varTypes);
+		if (trueType == null || falseType == null) { return trueType != null ? trueType : falseType; }
+		/* C promotes two _Bool arms to int; a btrc conditional over two bools stays bool. */
+		if (self.boolScalar(trueType, a) && self.boolScalar(falseType, a)) { return SemanticTypeSystem.primitive("bool"); }
+		if (self.gpuValues.isStorage(trueType) != self.gpuValues.isStorage(falseType)) {
+			trueType = self.gpuValues.readType(trueType);
+			falseType = self.gpuValues.readType(falseType);
+			if (trueType == null || falseType == null) { return trueType != null ? trueType : falseType; }
+		}
+		Node? canonicalTrue = SemanticTypeSystem.resolveOuterTypedefType(trueType, a.typedefTable);
+		Node? canonicalFalse = SemanticTypeSystem.resolveOuterTypedefType(falseType, a.typedefTable);
+		Node? numericType = NumericSemantics.resultType(canonicalTrue, canonicalFalse, a);
+		if (numericType != null) { return numericType; }
+		if (operators.isNullType(trueType)) {
+			bool falseNullable = canonicalFalse != null ? canonicalFalse.isNullable : falseType.isNullable;
+			if (!falseNullable && self.isNullablePointerValue(falseType, a)) {
+				Node nf = TypeShape.copy(falseType);
+				nf.isNullable = true;
+				return nf;
+			}
+			return falseType;
+		}
+		if (operators.isNullType(falseType)) {
+			bool trueNullable = canonicalTrue != null ? canonicalTrue.isNullable : trueType.isNullable;
+			if (!trueNullable && self.isNullablePointerValue(trueType, a)) {
+				Node nt = TypeShape.copy(trueType);
+				nt.isNullable = true;
+				return nt;
+			}
+			return trueType;
+		}
+		bool trueIsNullable = canonicalTrue != null ? canonicalTrue.isNullable : trueType.isNullable;
+		bool falseIsNullable = canonicalFalse != null ? canonicalFalse.isNullable : falseType.isNullable;
+		bool eitherNullable = trueIsNullable || falseIsNullable;
+		/* A class arm and a parent class or interface it implements: the
+		 * conditional has the wider type, as the reference compiler's
+		 * assignment-compatibility choice gives it. */
+		Node chosen = trueType;
+		if (self.classUpcastTarget(falseType, trueType, a, operators)) { chosen = trueType; }
+		else if (self.classUpcastTarget(trueType, falseType, a, operators)) { chosen = falseType; }
+		else if (!trueIsNullable && falseIsNullable && canonicalTrue != null && canonicalFalse != null && canonicalTrue.base == canonicalFalse.base && operators.genericArgsEqual(canonicalTrue.genericArgs(), canonicalFalse.genericArgs())) { chosen = falseType; }
+		Node? canonicalChosen = SemanticTypeSystem.resolveOuterTypedefType(chosen, a.typedefTable);
+		bool chosenNullable = canonicalChosen != null ? canonicalChosen.isNullable : chosen.isNullable;
+		if (eitherNullable && !chosenNullable && self.isNullablePointerValue(chosen, a)) {
+			Node nullableChosen = TypeShape.copy(chosen);
+			nullableChosen.isNullable = true;
+			return nullableChosen;
+		}
+		return chosen;
+	}
+
 	private bool classUpcastTarget(Node source, Node target, Analyzed analyzed, OperatorSemantics operators) {
 		if (source.base == target.base) { return false; }
 		bool sourceReference = analyzed.isClass(source.base) || analyzed.isGenericClass(source.base) || analyzed.isInterface(source.base);
@@ -847,29 +1061,8 @@ class ExpressionTypeResolver {
 		}
 		if (node.kind == NK_CAST_EXPR) { return node.targetType; }
 		if (node.kind == NK_TERNARY_EXPR) {
-			Node? trueType = self.inferTypeRawMemoized(node.trueExpr, a, operators, varTypes);
-			Node? falseType = self.inferTypeRawMemoized(node.falseExpr, a, operators, varTypes);
-			/* C promotes two _Bool arms to int; a btrc conditional over two bools stays bool. */
-			if (self.boolScalar(trueType, a) && self.boolScalar(falseType, a)) { return SemanticTypeSystem.primitive("bool"); }
-			if (self.gpuValues.isStorage(trueType) != self.gpuValues.isStorage(falseType)) {
-				trueType = self.gpuValues.readType(trueType);
-				falseType = self.gpuValues.readType(falseType);
-			}
-			Node? numericType = NumericSemantics.resultType(SemanticTypeSystem.resolveOuterTypedefType(trueType, a.typedefTable), SemanticTypeSystem.resolveOuterTypedefType(falseType, a.typedefTable), a);
-			if (numericType != null) { return numericType; }
-			if (operators.isNullType(trueType) && falseType != null) {
-				return falseType;
-			}
-			if (operators.isNullType(falseType) && trueType != null) {
-				return trueType;
-			}
-			/* A class arm and a parent class or interface it implements: the
-			 * conditional has the wider type, as the reference compiler's
-			 * assignment-compatibility choice gives it. */
-			if (trueType != null && falseType != null && self.classUpcastTarget(falseType, trueType, a, operators)) { return trueType; }
-			if (trueType != null && falseType != null && self.classUpcastTarget(trueType, falseType, a, operators)) { return falseType; }
-			if (trueType != null) { return trueType; }
-			return falseType;
+			Map<string, bool> emptyNarrowed = {};
+			return self.inferTernaryTypeWithNarrowing(node, emptyNarrowed, a, operators, varTypes);
 		}
 		if (node.kind == NK_LIST_LITERAL || node.kind == NK_MAP_LITERAL || node.kind == NK_BRACE_INITIALIZER) {
 			string contextKey = AstIdentity.key(node);

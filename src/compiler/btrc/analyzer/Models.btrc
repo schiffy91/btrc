@@ -545,6 +545,8 @@ class Analyzed {
 	public Map<string, Node> annotationTable = {};
 	/* Compile-time `@aspect` classes keyed by class name. */
 	public Map<string, Node> aspectTable = {};
+	/* Synthetic SAM adapter class name -> enclosing owner class name. */
+	public Map<string, string> syntheticClassOwners = {};
 
 	public Analyzed() {
 		self.nativeDeclarations = [];

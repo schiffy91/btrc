@@ -301,7 +301,7 @@ class ExpressionAnalyzer:
         if method is None or method.access != "private":
             return
         owner = protocol.class_info.method_owners.get(method.name, protocol.class_info.name)
-        if self.session.current_class is None or self.session.current_class.name != owner:
+        if not self._can_access_private(owner):
             self.session.error(f"Cannot access private indexed method '{method.name}' of class '{owner}'", line, col)
 
     def is_lvalue(self, expression) -> bool:
@@ -1714,9 +1714,7 @@ class ExpressionAnalyzer:
         self.generics.record_class_method_use(receiver_type, method.name)
         cls = self.index.class_table.get(receiver_type.base)
         owner = cls.method_owners.get(method.name, cls.name) if cls else ""
-        if method.access == "private" and (
-            self.session.current_class is None or self.session.current_class.name != owner
-        ):
+        if method.access == "private" and not self._can_access_private(owner):
             self.session.error(
                 f"Cannot use private operator '{owner}.{method.name}' outside its class",
                 expression.line,
@@ -1844,10 +1842,151 @@ class ExpressionAnalyzer:
             )
         self.session.node_types.pop(id(expression), None)
 
+    @staticmethod
+    def _ternary_is_null_literal(expr) -> bool:
+        return isinstance(expr, NullLiteral) or (isinstance(expr, Identifier) and expr.name == "NULL")
+
+    @staticmethod
+    def _ternary_stable_path(expr) -> str | None:
+        fields: list[str] = []
+        current = expr
+        while isinstance(current, FieldAccessExpr):
+            if current.optional:
+                return None
+            fields.append(current.field)
+            current = current.obj
+        if isinstance(current, Identifier):
+            root = current.name
+        elif isinstance(current, SelfExpr):
+            root = "self"
+        else:
+            return None
+        if not fields:
+            return root
+        fields.reverse()
+        return root + "." + ".".join(fields)
+
+    @staticmethod
+    def _ternary_path_covers(assigned: str, fact: str) -> bool:
+        return fact == assigned or fact.startswith(assigned + ".")
+
+    def _ternary_paths_surviving(self, paths: frozenset[str], expression) -> frozenset[str]:
+        if not paths or expression is None:
+            return paths
+        has_call = False
+        unknown_write = False
+        field_store = False
+        assigned_paths: list[str] = []
+        address_escapes: list[str] = []
+        pending = [expression]
+        while pending:
+            node = pending.pop()
+            if node is None or isinstance(node, LambdaExpr) or not dataclasses.is_dataclass(node):
+                continue
+            if isinstance(node, AssignExpr):
+                target_path = self._ternary_stable_path(node.target)
+                if target_path is None:
+                    unknown_write = True
+                else:
+                    assigned_paths.append(target_path)
+                    if "." in target_path:
+                        field_store = True
+            elif isinstance(node, UnaryExpr):
+                if node.op == "&":
+                    esc = self._ternary_stable_path(node.operand)
+                    if esc is not None:
+                        address_escapes.append(esc)
+                elif node.op in ("++", "--"):
+                    target_path = self._ternary_stable_path(node.operand)
+                    if target_path is None:
+                        unknown_write = True
+                    else:
+                        assigned_paths.append(target_path)
+                        if "." in target_path:
+                            field_store = True
+            elif isinstance(node, CallExpr):
+                has_call = True
+            for field in dataclasses.fields(node):
+                child = getattr(node, field.name)
+                if isinstance(child, (list, tuple)):
+                    for item in child:
+                        if dataclasses.is_dataclass(item):
+                            pending.append(item)
+                elif dataclasses.is_dataclass(child):
+                    pending.append(child)
+        if unknown_write:
+            return frozenset()
+        kept: set[str] = set()
+        for fact in paths:
+            is_field = "." in fact
+            if field_store and is_field:
+                continue
+            if any(self._ternary_path_covers(assigned, fact) for assigned in assigned_paths):
+                continue
+            if any(self._ternary_path_covers(escaped, fact) for escaped in address_escapes):
+                continue
+            if has_call:
+                root = fact.split(".", 1)[0]
+                if is_field or root in self.index.global_declarations or root in self.index.class_table:
+                    continue
+            kept.add(fact)
+        return frozenset(kept)
+
+    def _ternary_condition_nonnull_paths(self, expression, truth: bool) -> frozenset[str]:
+        if expression is None:
+            return frozenset()
+        pending: list[tuple[object, bool, bool]] = [(expression, truth, False)]
+        answers: list[frozenset[str]] = []
+        while pending:
+            node, outcome, join = pending.pop()
+            if join:
+                right = answers.pop()
+                left = answers.pop()
+                if (node.op == "&&") == outcome:
+                    if left:
+                        left = self._ternary_paths_surviving(left, node.right)
+                    answers.append(left | right)
+                else:
+                    answers.append(left & right)
+            elif isinstance(node, UnaryExpr) and node.op == "!":
+                pending.append((node.operand, not outcome, False))
+            elif isinstance(node, BinaryExpr) and node.op in ("&&", "||"):
+                pending.extend(((node, outcome, True), (node.right, outcome, False), (node.left, outcome, False)))
+            elif isinstance(node, BinaryExpr) and node.op in ("==", "!=") and (node.op == "!=") == outcome:
+                path: str | None = None
+                if self._ternary_is_null_literal(node.left):
+                    path = self._ternary_stable_path(node.right)
+                elif self._ternary_is_null_literal(node.right):
+                    path = self._ternary_stable_path(node.left)
+                answers.append(frozenset((path,)) if path is not None else frozenset())
+            else:
+                answers.append(frozenset())
+        return answers.pop()
+
+    def _infer_ternary_branch_type(self, branch, narrowed_paths: frozenset[str]) -> TypeExpr | None:
+        if isinstance(branch, TernaryExpr):
+            return self._infer_ternary_type_with_narrowing(branch, narrowed_paths)
+        branch_type = self._infer_type(branch)
+        if branch_type is not None and narrowed_paths:
+            canonical = self.types.canonical_type(branch_type) or branch_type
+            if canonical.is_nullable:
+                path = self._ternary_stable_path(branch)
+                if path is not None and path in narrowed_paths:
+                    return self.types.without_nullable(canonical)
+        return branch_type
+
     def _infer_ternary_type(self, expression):
+        return self._infer_ternary_type_with_narrowing(expression, frozenset())
+
+    def _infer_ternary_type_with_narrowing(self, expression, narrowed_paths: frozenset[str]):
         self.contextualize_ternary_literals(expression)
-        true_type = self._infer_type(expression.true_expr)
-        false_type = self._infer_type(expression.false_expr)
+        surviving = (
+            self._ternary_paths_surviving(narrowed_paths, expression.condition) if narrowed_paths else frozenset()
+        )
+        true_narrowed = surviving | self._ternary_condition_nonnull_paths(expression.condition, True)
+        false_narrowed = surviving | self._ternary_condition_nonnull_paths(expression.condition, False)
+        true_type = self._infer_ternary_branch_type(expression.true_expr, true_narrowed)
+        false_type = self._infer_ternary_branch_type(expression.false_expr, false_narrowed)
         if true_type is None or false_type is None:
             return true_type or false_type
         if self.gpu.values.is_storage(true_type) != self.gpu.values.is_storage(false_type):
@@ -1856,24 +1995,39 @@ class ExpressionAnalyzer:
         true_is_null = true_type.base == "null"
         false_is_null = false_type.base == "null"
         if true_is_null and self.types.is_pointer_value(false_type):
-            return replace(false_type, is_nullable=True)
+            canonical_false = self.types.canonical_type(false_type) or false_type
+            return false_type if canonical_false.is_nullable else replace(false_type, is_nullable=True)
         if false_is_null and self.types.is_pointer_value(true_type):
-            return replace(true_type, is_nullable=True)
+            canonical_true = self.types.canonical_type(true_type) or true_type
+            return true_type if canonical_true.is_nullable else replace(true_type, is_nullable=True)
         # C promotes two _Bool arms to int; a btrc conditional over two bools stays bool.
         if self._is_bool_scalar(true_type) and self._is_bool_scalar(false_type):
             return TypeExpr(base="bool")
+        canonical_true = self.types.canonical_type(true_type) or true_type
+        canonical_false = self.types.canonical_type(false_type) or false_type
         numeric = self.types.numeric_result_type(
-            self.types.canonical_type(true_type),
-            self.types.canonical_type(false_type),
+            canonical_true,
+            canonical_false,
             frozenset(self.index.enum_table),
         )
         if numeric is not None:
             return numeric
+        true_nullable = canonical_true.is_nullable
+        false_nullable = canonical_false.is_nullable
+        either_nullable = true_nullable or false_nullable
         if self.types.types_compatible(true_type, false_type):
-            return true_type
-        if self.types.types_compatible(false_type, true_type):
-            return false_type
-        return true_type
+            if false_nullable and not true_nullable and self.types.types_compatible(false_type, true_type):
+                chosen = false_type
+            else:
+                chosen = true_type
+        elif self.types.types_compatible(false_type, true_type):
+            chosen = false_type
+        else:
+            chosen = true_type
+        canonical_chosen = self.types.canonical_type(chosen) or chosen
+        if either_nullable and not canonical_chosen.is_nullable and self.types.is_pointer_value(chosen):
+            return replace(chosen, is_nullable=True)
+        return chosen
 
     def _infer_type(self, expr) -> TypeExpr | None:
         """Infer a type, memoizing results to avoid quadratic re-inference."""
@@ -3362,7 +3516,7 @@ class ExpressionAnalyzer:
                 self.generics.record_class_callable_use(obj_type, accessor, expr.field)
                 if prop.access == "private":
                     owner = cls.property_owners.get(expr.field, cls.name)
-                    if self.session.current_class is None or self.session.current_class.name != owner:
+                    if not self._can_access_private(owner):
                         self.session.error(
                             f"Cannot access private property '{expr.field}' of class '{owner}'", expr.line, expr.col
                         )
@@ -3379,7 +3533,7 @@ class ExpressionAnalyzer:
                     )
                 if method.access == "private":
                     owner = cls.method_owners.get(expr.field, cls.name)
-                    if self.session.current_class is None or self.session.current_class.name != owner:
+                    if not self._can_access_private(owner):
                         self.session.error(
                             f"Cannot access private method '{expr.field}' of class '{owner}'", expr.line, expr.col
                         )
@@ -3387,7 +3541,7 @@ class ExpressionAnalyzer:
                 field_decl = cls.fields[expr.field]
                 if field_decl.access == "private":
                     owner = cls.field_owners.get(expr.field, cls.name)
-                    if self.session.current_class is None or self.session.current_class.name != owner:
+                    if not self._can_access_private(owner):
                         self.session.error(
                             f"Cannot access private field '{expr.field}' of class '{owner}'", expr.line, expr.col
                         )
@@ -3401,7 +3555,7 @@ class ExpressionAnalyzer:
                     )
                 if method.access == "private":
                     owner = cls.method_owners.get(expr.field, cls.name)
-                    if self.session.current_class is None or self.session.current_class.name != owner:
+                    if not self._can_access_private(owner):
                         self.session.error(
                             f"Cannot access private method '{expr.field}' of class '{owner}'", expr.line, expr.col
                         )
@@ -3498,10 +3652,12 @@ class ExpressionAnalyzer:
             f"Class '{class_info.name}' has no static field or method '{name}'", expression.line, expression.col
         )
 
+    def _can_access_private(self, owner: str) -> bool:
+        current = self.session.current_class.name if self.session.current_class is not None else None
+        return self.index.can_access_private(current, owner)
+
     def _validate_private_member_access(self, member, owner, kind, name, expression):
-        if (member.access == "private" or member.is_private_static) and (
-            self.session.current_class is None or self.session.current_class.name != owner
-        ):
+        if (member.access == "private" or member.is_private_static) and not self._can_access_private(owner):
             self.session.error(
                 f"Cannot access private {kind} '{name}' of class '{owner}'", expression.line, expression.col
             )

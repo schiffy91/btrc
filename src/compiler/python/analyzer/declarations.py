@@ -1489,6 +1489,7 @@ class DeclarationRegistry:
         self.index.struct_definitions = {}
         self.index.annotation_table = {}
         self.index.aspect_table = {}
+        self.index.synthetic_class_owners = {}
         self.normalize_record_tags(program)
         records = {
             declaration.name: declaration
@@ -3518,6 +3519,54 @@ class StateAndLambdaLowerer:
     def _is_state_cell_target(expected: TypeExpr | None) -> bool:
         return expected is not None and expected.base in {"StateCell", "IReactiveSource"}
 
+    @staticmethod
+    def _simple_access_path(expr) -> str | None:
+        fields_list: list[str] = []
+        cur = expr
+        while isinstance(cur, FieldAccessExpr):
+            if cur.optional:
+                return None
+            fields_list.append(cur.field)
+            cur = cur.obj
+        if isinstance(cur, Identifier):
+            root = cur.name
+        elif isinstance(cur, SelfExpr):
+            root = "self"
+        else:
+            return None
+        if not fields_list:
+            return root
+        fields_list.reverse()
+        return root + "." + ".".join(fields_list)
+
+    @classmethod
+    def _ternary_branch_narrows_nonnull(cls, cond, branch, truth: bool) -> bool:
+        target = cls._simple_access_path(branch)
+        if target is None or cond is None:
+            return False
+        if isinstance(cond, UnaryExpr) and cond.op == "!":
+            return cls._ternary_branch_narrows_nonnull(cond.operand, branch, not truth)
+        if isinstance(cond, BinaryExpr) and cond.op == "&&" and truth:
+            return cls._ternary_branch_narrows_nonnull(cond.left, branch, True) or cls._ternary_branch_narrows_nonnull(
+                cond.right, branch, True
+            )
+        if isinstance(cond, BinaryExpr) and cond.op == "||" and not truth:
+            return cls._ternary_branch_narrows_nonnull(cond.left, branch, False) or cls._ternary_branch_narrows_nonnull(
+                cond.right, branch, False
+            )
+        if isinstance(cond, BinaryExpr) and cond.op in ("==", "!=") and (cond.op == "!=") == truth:
+            left_null = isinstance(cond.left, NullLiteral) or (
+                isinstance(cond.left, Identifier) and cond.left.name == "NULL"
+            )
+            right_null = isinstance(cond.right, NullLiteral) or (
+                isinstance(cond.right, Identifier) and cond.right.name == "NULL"
+            )
+            if left_null:
+                return cls._simple_access_path(cond.right) == target
+            if right_null:
+                return cls._simple_access_path(cond.left) == target
+        return False
+
     def _collect_and_rewrite_state_globals(self, program: Program) -> None:
         for decl in program.declarations:
             if not isinstance(decl, VarDeclStmt) or not decl.is_state:
@@ -3997,9 +4046,18 @@ class StateAndLambdaLowerer:
                     )
             return None
         if isinstance(expr, TernaryExpr):
-            return self._infer_expr_type(expr.true_expr, scope_types, owner) or self._infer_expr_type(
-                expr.false_expr, scope_types, owner
-            )
+            tt = self._infer_expr_type(expr.true_expr, scope_types, owner)
+            ft = self._infer_expr_type(expr.false_expr, scope_types, owner)
+            if tt is not None and ft is not None:
+                if tt.is_nullable and not ft.is_nullable:
+                    if self._ternary_branch_narrows_nonnull(expr.condition, expr.true_expr, True):
+                        return ft
+                    return tt
+                if ft.is_nullable and not tt.is_nullable:
+                    if self._ternary_branch_narrows_nonnull(expr.condition, expr.false_expr, False):
+                        return tt
+                    return ft
+            return tt or ft
         if isinstance(expr, ListLiteral) and expr.elements:
             elem_t = self._infer_expr_type(expr.elements[0], scope_types, owner)
             if elem_t is not None:
@@ -5425,6 +5483,8 @@ class StateAndLambdaLowerer:
         )
         sam_class.source_file = source_file
         self._synthetic_decls.append(sam_class)
+        if owner is not None:
+            self.index.synthetic_class_owners[sam_name] = owner.name
 
         sam_type = TypeExpr(
             base=sam_name,
