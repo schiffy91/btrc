@@ -224,12 +224,56 @@ void testDoctestRunner() {
 	Expect.strEq(tests.get(0).subject + "|" + tests.get(0).code, "module Mod|print(\"module\");");
 	Expect.isTrue(tests.get(0).runnable && !tests.get(1).runnable);
 	Expect.intEq((long long)tests.get(1).line, 8LL);
-	DoctestRunner runner = DoctestRunner(directory.join("no-such-compiler"), directory.join("no-such-plan"));
+	DoctestRunner runner = DoctestRunner(directory.join("no-such-compiler"), directory.join("no-such-plan"), 2);
 	runner.run(model);
 	Expect.intEq((long long)runner.passed, 0LL);
 	Expect.intEq((long long)model.problems.length, 2LL);
 	Expect.strEq(model.problems.get(0).rule, "doctest-failed");
 	Expect.contains(model.problems.get(0).message, "the example of module Mod does not compile");
+	Expect.contains(model.problems.get(1).message, "the example of f does not compile");
+
+	DocModel serialModel = DocModel.load(DocOptions(), [directory.join("Pack")]);
+	DoctestRunner serialRunner = DoctestRunner(directory.join("no-such-compiler"), directory.join("no-such-plan"), 1);
+	serialRunner.run(serialModel);
+	Expect.intEq((long long)serialRunner.passed, 0LL);
+	Expect.intEq((long long)serialModel.problems.length, 2LL);
+	Expect.strEq(serialModel.problems.get(0).render(), model.problems.get(0).render());
+	Expect.strEq(serialModel.problems.get(1).render(), model.problems.get(1).render());
+
+	Expect.intEq((long long)DoctestRunner.parseJobs("1"), 1LL);
+	Expect.intEq((long long)DoctestRunner.parseJobs(" 8 "), 8LL);
+	Expect.intEq((long long)DoctestRunner.parseJobs("0"), 0LL);
+	Expect.intEq((long long)DoctestRunner.parseJobs("-3"), 0LL);
+	Expect.intEq((long long)DoctestRunner.parseJobs("4abc"), 0LL);
+	Expect.intEq((long long)DoctestRunner.parseJobs(""), 0LL);
+	Expect.intEq((long long)DoctestRunner.parseJobs("99999999999999"), 0LL);
+	int defaultWorkers = DoctestRunner.defaultJobs();
+	Expect.isTrue(defaultWorkers >= 1 && defaultWorkers <= 8);
+
+	string planPath = write(directory, "sample.plan.json", "{\"generated-units\":[{\"name\":\"a\"}],\"units\":[{\"path\":\"u1.c\"},{\"path\":\"u2.c\"}]}");
+	DoctestPlanSummary summary = DoctestPlanSummary.read(planPath);
+	Expect.intEq((long long)summary.nativeUnits, 2LL);
+	Expect.intEq((long long)summary.generatedUnits, 1LL);
+	Expect.intEq((long long)summary.reusableUnits(), 3LL);
+	Expect.intEq((long long)DoctestRunner.nativeUnitCount(planPath), 2LL);
+	Expect.intEq((long long)DoctestPlanSummary.read(directory.join("missing.plan.json")).reusableUnits(), 0LL);
+
+	DocTag lightTag = DocTag(DOC_TAG_EXAMPLE, 1);
+	lightTag.text = "return 0;";
+	DocTag heavyTag = DocTag(DOC_TAG_EXAMPLE, 2);
+	heavyTag.text = "import A;\nimport B;\nreturn 0;";
+	DocTag midTag = DocTag(DOC_TAG_EXAMPLE, 3);
+	midTag.text = "import C;\nreturn 0;";
+	Vector<Doctest> orderedTests = [
+		Doctest("/a/One.btrc", "lightA", lightTag),
+		Doctest("/a/Two.btrc", "heavyA", heavyTag),
+		Doctest("/b/Three.btrc", "midB", midTag),
+	];
+	Vector<int> order = DoctestRunner.dispatchOrder(orderedTests, 2);
+	Expect.intEq((long long)order.length, 3LL);
+	Expect.intEq((long long)order.get(0), 1LL);
+	Expect.intEq((long long)order.get(1), 2LL);
+	Expect.intEq((long long)order.get(2), 0LL);
 }
 
 int main() {
