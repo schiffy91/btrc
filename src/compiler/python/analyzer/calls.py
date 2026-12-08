@@ -1249,6 +1249,8 @@ class CallAnalyzer:
             cls, inferred = constructor
             if cls.is_abstract:
                 self.session.error(f"Cannot instantiate abstract class '{cls.name}'", expr.line, expr.col)
+            if cls.is_aspect:
+                self.session.error(f"@aspect class '{cls.name}' cannot be instantiated at runtime", expr.line, expr.col)
             if len(inferred.generic_args) == len(cls.generic_params):
                 self.generics.collect_type_instances(inferred)
             substitutions = None

@@ -3,6 +3,7 @@ manifest-version = 1
 [package]
 name = "btrc_stdlib_core"
 exports = [
+	"AOP.CallSite",
 	"Bytes.Base64",
 	"Bytes.BitPattern",
 	"Bytes.BitReader",
@@ -26,6 +27,7 @@ exports = [
 	"Memory.Arena",
 	"Memory.BufferPool",
 	"Memory.SlabPool",
+	"Reactive.StateCell",
 	"Text.Glob",
 	"Text.Grapheme",
 	"Text.LineBreak",
@@ -37,6 +39,7 @@ exports = [
 	"Time.Timer",
 ]
 prelude = [
+	"AOP.CallSite",
 	"Collections.Vector",
 	"Collections.Map",
 	"Collections.Set",
@@ -44,6 +47,7 @@ prelude = [
 	"Collections.List",
 	"Collections.Iterable",
 	"Bytes.Bytes",
+	"Reactive.StateCell",
 	"Text.StringBuilder",
 	"Text.Strings",
 	"Math.Math",

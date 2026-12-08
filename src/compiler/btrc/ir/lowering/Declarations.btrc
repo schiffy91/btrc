@@ -217,8 +217,9 @@ class DeclarationLowerer {
 
 	/* Lower one top-level source declaration (not native, already reachable). */
 	private void emitDeclaration(Node d, IRModule m, Map<string, bool> externallyDefinedGlobals) {
+		if (d.kind == NK_ANNOTATION_DECL) { return; }
 		if (d.kind == NK_CLASS_DECL) {
-			if (d.genericParams().length == 0) { self.emitClassDecl(d, m); }
+			if (d.genericParams().length == 0 && !d.isAspect) { self.emitClassDecl(d, m); }
 		} else if (d.kind == NK_FUNCTION_DECL) {
 			/* An entry point's body is never compiled to C (section 2.9 of
 			 * docs/design/gpu-native.md); GpuLowerer builds it into the
@@ -2189,7 +2190,7 @@ class DeclarationLowerer {
 				i++;
 				continue;
 			}
-			if (((d.kind == NK_CLASS_DECL || d.kind == NK_INTERFACE_DECL) && d.genericParams().length == 0) || d.kind == NK_STRUCT_DECL || d.kind == NK_RICH_ENUM_DECL) {
+			if (((d.kind == NK_CLASS_DECL && !d.isAspect || d.kind == NK_INTERFACE_DECL) && d.genericParams().length == 0) || d.kind == NK_STRUCT_DECL || d.kind == NK_RICH_ENUM_DECL) {
 				/* Both non-generic classes and raw structs get a typed forward
                  * so a function prototype can name `struct X*` before X is
                  * defined (mirrors legacy forward-declaration phase-1, which
@@ -2279,7 +2280,7 @@ class DeclarationLowerer {
 				self.collectTupleTypesBody(d, scan);
 				scan.varTypes = {};
 			} else if (d.kind == NK_CLASS_DECL) {
-				if (d.genericParams().length == 0) { self.collectClassTupleTypes(d, scan); }
+				if (d.genericParams().length == 0 && !d.isAspect) { self.collectClassTupleTypes(d, scan); }
 			} else if (d.kind == NK_INTERFACE_DECL) {
 				Vector<string> unbound = scan.bindUnbound(d.genericParams());
 				self.collectTupleTypesBody(d, scan);

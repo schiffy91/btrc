@@ -1,0 +1,27 @@
+//! Compile-time call-site descriptor for `@aspect` hooks.
+//!
+//! An `@aspect` class receives a `CallSite` parameter in its `enter`, `exit`,
+//! `onThrow`, and `around` convention hooks. During compilation, reads of
+//! `className`, `methodName`, and `qualifiedName` fold into compile-time
+//! string constants and `call.proceed()` expands inline to the advised body
+//! with zero runtime overhead.
+
+/// Compile-time descriptor of the method or function advised by an `@aspect`.
+class CallSite {
+	/// Enclosing class name, or `""` for a free function.
+	public string className;
+	/// Target method or function name.
+	public string methodName;
+	/// Qualified target name, such as `"BillingService.charge"` or `"compute"`.
+	public string qualifiedName;
+
+	/// Creates a call-site descriptor from compile-time target names.
+	public CallSite(string className, string methodName, string qualifiedName) {
+		self.className = className;
+		self.methodName = methodName;
+		self.qualifiedName = qualifiedName;
+	}
+
+	/// Invokes the advised method body or the next inner aspect from an `around` hook.
+	public void proceed() {}
+}

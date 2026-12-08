@@ -97,13 +97,20 @@ class TokenKind(Enum):
     AT_NOTHROW = auto()
     AT_NOALLOC = auto()
     AT_ALLOC = auto()
+    AT_RESOURCE = auto()
     AT_MUST_CLOSE = auto()
     AT_REQUIRES = auto()
     AT_ENSURES = auto()
     AT_POSITION = auto()
     AT_FLAT = auto()
+    AT_VERTEXINPUT = auto()
     AT_VERTEX_INPUT = auto()
     AT_SPECIALIZE = auto()
+    AT_ASPECT = auto()
+    AT_SKIP = auto()
+    AT_EFFECT = auto()
+    AT_STATE = auto()
+    AT_CUSTOM = auto()
 
     # Operators
     PLUS = auto()  # +

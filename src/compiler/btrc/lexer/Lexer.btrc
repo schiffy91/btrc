@@ -272,6 +272,8 @@ class Lexer {
 		string tokenName = self.grammar.vocabulary.annotationToken(name);
 		if (tokenName != "") {
 			self.tokens.push(Token(tokenName, "@" + name, line, col));
+		} else if (name.length > 0 && (Strings.isAlpha(name[0]) || name[0] == '_')) {
+			self.tokens.push(Token("AT_CUSTOM", "@" + name, line, col));
 		} else {
 			self.failLex("Unknown annotation '@" + name + "'", line, col);
 		}

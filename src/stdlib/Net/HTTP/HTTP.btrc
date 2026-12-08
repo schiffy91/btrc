@@ -1,10 +1,10 @@
 //! The HTTP/1.1 server, client and helpers, imported as one group.
 //!
-//! `import Library.Net.HTTP;` brings in `HTTPClient`, `HTTPFraming`,
-//! `HTTPRequest`, `HTTPResponse`, `HTTPResponseHeaders`, `HTTPServer`,
-//! `HTTPSocket`, `HTTPStatus` and `HTTPUrl`, each separated by
-//! responsibility: wire framing, socket I/O, URL and status codecs, request
-//! and response values, the server and the client.
+//! `import Library.Net.HTTP;` brings in `HTTP`, `IHTTPResponseHandler`,
+//! `HTTPClient`, `HTTPFraming`, `HTTPRequest`, `HTTPResponse`,
+//! `HTTPResponseHeaders`, `HTTPServer`, `HTTPSocket`, `HTTPStatus` and
+//! `HTTPUrl`, each separated by responsibility: wire framing, socket I/O, URL
+//! and status codecs, request and response values, the server and the client.
 import Library.Net.HTTP.HTTPClient;
 import Library.Net.HTTP.HTTPFraming;
 import Library.Net.HTTP.HTTPRequest;
@@ -14,3 +14,39 @@ import Library.Net.HTTP.HTTPServer;
 import Library.Net.HTTP.HTTPSocket;
 import Library.Net.HTTP.HTTPStatus;
 import Library.Net.HTTP.HTTPUrl;
+
+/// Callback invoked when an asynchronous `HTTP` request finishes.
+interface IHTTPResponseHandler {
+	/// Receives the completed `HTTPClientResponse`.
+	void onResponse(HTTPClientResponse response);
+}
+
+/// High-level HTTP request helpers for synchronous and background requests.
+class HTTP {
+	/// Performs a synchronous HTTP GET request to `url`.
+	///
+	/// @param url the target `http://` or `https://` URL
+	/// @param timeoutSecs request timeout in seconds, 120 by default
+	/// @returns the completed `HTTPClientResponse`
+	@blocking(io)
+	class HTTPClientResponse get(string url, int timeoutSecs = 120) {
+		Vector<string> headers = [];
+		return HTTPClient().timeout(timeoutSecs).get(url, headers);
+	}
+
+	/// Performs an HTTP GET request on a background worker thread and delivers
+	/// the resulting `HTTPClientResponse` to `callback`.
+	///
+	/// @param url the target `http://` or `https://` URL
+	/// @param callback handler invoked with the completed `HTTPClientResponse`
+	/// @param timeoutSecs request timeout in seconds, 120 by default
+	/// @returns the background thread running the request
+	class Thread<HTTPClientResponse> getAsync(string url, IHTTPResponseHandler callback, int timeoutSecs = 120) {
+		return spawn(() => {
+				Vector<string> headers = [];
+				HTTPClientResponse response = HTTPClient().timeout(timeoutSecs).get(url, headers);
+				callback.onResponse(response);
+				return response;
+			});
+	}
+}

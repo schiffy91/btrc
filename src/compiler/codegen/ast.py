@@ -364,6 +364,9 @@ class BtrcAstRenderer:
             "workgroup",
             "requiresClauses",
             "ensuresClauses",
+            "decorators",
+            "forbids",
+            "requiresCaller",
         }
     )
 

@@ -1,4 +1,4 @@
-btrc-symbols 1 e261abc0-3763665-267
+btrc-symbols 1 bab65807-3771833-269
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -367,6 +367,7 @@ CONTROL_PHASE_COMMIT	UI/Native/ControlEvents.btrc
 CONTROL_PHASE_DRAFT	UI/Native/ControlEvents.btrc
 CONTROL_PHASE_PREVIEW	UI/Native/ControlEvents.btrc
 CRC32	Crypto/Hash/CRC32.btrc
+CallSite	Core/AOP/CallSite.btrc
 CallbackCancellation	Interop/Callback/Callback.btrc
 CallbackContext	Interop/Callback/Callback.btrc
 CallbackRegistration	Interop/Callback/Callback.btrc
@@ -823,6 +824,7 @@ HID_REPORT_INPUT	Hardware/HID/HIDDevice.btrc
 HID_REPORT_OUTPUT	Hardware/HID/HIDDevice.btrc
 HKDF	Crypto/Primitives/HKDF.btrc
 HMAC	Crypto/Primitives/HKDF.btrc
+HTTP	Net/HTTP/HTTP.btrc
 HTTPClient	Net/HTTP/HTTPClient.btrc
 HTTPClientAddress	Net/HTTP/HTTPExchange.btrc
 HTTPClientResponse	Net/HTTP/HTTPClient.btrc
@@ -871,6 +873,7 @@ IGUIBackgroundShutdown	UI/Native/BackgroundDispatch.btrc
 IGrid	UI/Native/IGrid.btrc
 IHIDDevice	Hardware/HID/HIDDevice.btrc
 IHTTPByteStream	Net/HTTP/HTTPExchange.btrc
+IHTTPResponseHandler	Net/HTTP/HTTP.btrc
 IImageGalleryGridOverlayRenderer	UI/Native/ImageGallery.btrc
 IImageGalleryGridPointerInterceptor	UI/Native/ImageGallery.btrc
 IImageGalleryKeyHandler	UI/Native/ImageGallery.btrc
@@ -925,6 +928,8 @@ IProgressIndicator	UI/Native/IProgressIndicator.btrc
 IPv4Address	Net/Sockets/IPv4Address.btrc
 IPv4Network	Net/Sockets/IPv4Address.btrc
 IQueuedAction	UI/Native/ActionMailbox.btrc
+IReactiveObserver	Core/Reactive/StateCell.btrc
+IReactiveSource	Core/Reactive/StateCell.btrc
 IRealtimeClipTransport	Media/Transport/RealtimeClipTransport.btrc
 IRotateGestureHandler	UI/Native/TouchGestures.btrc
 ISHA256Digest	Crypto/Hash/SHA256.btrc
@@ -1355,6 +1360,7 @@ RGBA	Media/Image/Pixels.btrc
 RSA	Crypto/Primitives/RSA.btrc
 Random	Core/Math/Random.btrc
 RawMosaic	Media/Image/RawMosaic.btrc
+ReactiveScope	Core/Reactive/StateCell.btrc
 RealtimeAudioFormat	Media/Audio/RealtimeAudio.btrc
 RealtimeAudioInputSamples	Media/Audio/RealtimeAudio.btrc
 RealtimeAudioOutputSamples	Media/Audio/RealtimeAudio.btrc
@@ -1536,6 +1542,7 @@ StagedFile	System/FileSystem/FileSystemHandles.btrc
 Stale	Net/IPC/LocalApplicationChannel.btrc
 StaleAttempt	UI/Native/IWindow.btrc
 StaleRevision	UI/Native/IWindow.btrc
+StateCell	Core/Reactive/StateCell.btrc
 StringBuilder	Core/Text/StringBuilder.btrc
 Strings	Core/Text/Strings.btrc
 Surface	UI/Fonts/Raster.btrc

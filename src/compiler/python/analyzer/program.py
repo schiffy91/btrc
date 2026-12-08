@@ -10,6 +10,8 @@ from typing import Literal
 
 from src.compiler.python.lexer.lexer import LiteralDecoder
 from src.compiler.python.syntax.ast.generated import (
+    AnnotationDecl,
+    ClassDecl,
     FieldDecl,
     FunctionDecl,
     Identifier,
@@ -113,6 +115,7 @@ class ClassInfo:
     parent_generic_args: list[TypeExpr] = field(default_factory=list)
     interfaces: list[str] = field(default_factory=list)
     is_abstract: bool = False
+    is_aspect: bool = False
     is_cyclable: bool = False
 
 
@@ -379,6 +382,8 @@ class DeclarationIndex:
     """Mutable declaration facts shared by semantic owners for one run."""
 
     class_table: dict[str, ClassInfo] = field(default_factory=dict)
+    annotation_table: dict[str, AnnotationDecl] = field(default_factory=dict)
+    aspect_table: dict[str, ClassDecl] = field(default_factory=dict)
     native_lifetime_operations: set[str] = field(default_factory=set)
     # Lifetime operations a program may call directly, each with its declared
     # unmanaged handle typedefs (package-manifest.md, unmanaged-handles).

@@ -23,6 +23,8 @@ enum NodeKind {
 	NK_ENUM_DECL,
 	NK_RICH_ENUM_DECL,
 	NK_TYPEDEF_DECL,
+	NK_ANNOTATION_DECL,
+	NK_DECORATOR,
 	NK_GPU_STAGE,
 	NK_LIBRARY_GLOB,
 	NK_LIBRARY_MODULES,
@@ -142,6 +144,10 @@ class Node {
 	public Vector<string>? interfacesStorage;
 	public string mustCloseMethods;
 	/* Null until written: a node pays neither a list allocation nor a
+     * managed edge for a `decorators` it never fills. Read it
+     * through decorators(), write it through decoratorsMut(). */
+	public Vector<Node>? decoratorsStorage;
+	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `methods` it never fills. Read it
      * through methods(), write it through methodsMut(). */
 	public Vector<Node>? methodsStorage;
@@ -175,6 +181,22 @@ class Node {
 	public Vector<Node>? variantsStorage;
 	public Node original;
 	public string alias;
+	/* Null until written: a node pays neither a list allocation nor a
+     * managed edge for a `forbids` it never fills. Read it
+     * through forbids(), write it through forbidsMut(). */
+	public Vector<string>? forbidsStorage;
+	/* Null until written: a node pays neither a list allocation nor a
+     * managed edge for a `requiresCaller` it never fills. Read it
+     * through requiresCaller(), write it through requiresCallerMut(). */
+	public Vector<string>? requiresCallerStorage;
+	/* Null until written: a node pays neither a list allocation nor a
+     * managed edge for a `args` it never fills. Read it
+     * through args(), write it through argsMut(). */
+	public Vector<Node>? argsStorage;
+	/* Null until written: a node pays neither a list allocation nor a
+     * managed edge for a `argNames` it never fills. Read it
+     * through argNames(), write it through argNamesMut(). */
+	public Vector<string>? argNamesStorage;
 	public string kind_;
 	/* Null until written: a node pays neither a list allocation nor a
      * managed edge for a `workgroup` it never fills. Read it
@@ -245,14 +267,6 @@ class Node {
 	public Node right;
 	public Node operand;
 	public Node callee;
-	/* Null until written: a node pays neither a list allocation nor a
-     * managed edge for a `args` it never fills. Read it
-     * through args(), write it through argsMut(). */
-	public Vector<Node>? argsStorage;
-	/* Null until written: a node pays neither a list allocation nor a
-     * managed edge for a `argNames` it never fills. Read it
-     * through argNames(), write it through argNamesMut(). */
-	public Vector<string>? argNamesStorage;
 	public Node obj;
 	public Node index;
 	public string field;
@@ -287,6 +301,7 @@ class Node {
 	public int targetCol;
 	public bool isAbstract;
 	public bool mustClose;
+	public bool isAspect;
 	public bool isRealtime;
 	public bool isUi;
 	public bool uiBlocking;
@@ -308,6 +323,7 @@ class Node {
 	public bool keep_;
 	public bool specialize;
 	public bool isPrivateStatic;
+	public bool isState;
 	public bool isConstructor;
 	public bool isOverride;
 	public bool hasGetter;
@@ -348,6 +364,7 @@ class Node {
 		self.isAbstract = false;
 		self.mustClose = false;
 		self.mustCloseMethods = "";
+		self.isAspect = false;
 		self.nameLine = 0;
 		self.nameCol = 0;
 		self.isRealtime = false;
@@ -381,6 +398,7 @@ class Node {
 		self.specialize = false;
 		self.access = "";
 		self.isPrivateStatic = false;
+		self.isState = false;
 		self.isConstructor = false;
 		self.isOverride = false;
 		self.hasGetter = false;
@@ -492,6 +510,22 @@ class Node {
 		return fresh;
 	}
 
+	/* `decorators` for reading: the shared empty while unwritten. */
+	public Vector<Node> decorators() {
+		if (self.decoratorsStorage != null) { return self.decoratorsStorage; }
+		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		return Node.sharedEmptyNodes;
+	}
+
+	/* `decorators` for mutation: allocated on first write. */
+	public Vector<Node> decoratorsMut() {
+		if (self.decoratorsStorage != null) { return self.decoratorsStorage; }
+		Vector<Node> fresh = [];
+		self.decoratorsStorage = fresh;
+		return fresh;
+	}
+
 	/* `methods` for reading: the shared empty while unwritten. */
 	public Vector<Node> methods() {
 		if (self.methodsStorage != null) { return self.methodsStorage; }
@@ -585,6 +619,70 @@ class Node {
 		if (self.variantsStorage != null) { return self.variantsStorage; }
 		Vector<Node> fresh = [];
 		self.variantsStorage = fresh;
+		return fresh;
+	}
+
+	/* `forbids` for reading: the shared empty while unwritten. */
+	public Vector<string> forbids() {
+		if (self.forbidsStorage != null) { return self.forbidsStorage; }
+		if (Node.sharedEmptyStrings == null) { Vector<string> fresh = []; Node.sharedEmptyStrings = fresh; return fresh; }
+		if ((Node.sharedEmptyStrings?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		return Node.sharedEmptyStrings;
+	}
+
+	/* `forbids` for mutation: allocated on first write. */
+	public Vector<string> forbidsMut() {
+		if (self.forbidsStorage != null) { return self.forbidsStorage; }
+		Vector<string> fresh = [];
+		self.forbidsStorage = fresh;
+		return fresh;
+	}
+
+	/* `requiresCaller` for reading: the shared empty while unwritten. */
+	public Vector<string> requiresCaller() {
+		if (self.requiresCallerStorage != null) { return self.requiresCallerStorage; }
+		if (Node.sharedEmptyStrings == null) { Vector<string> fresh = []; Node.sharedEmptyStrings = fresh; return fresh; }
+		if ((Node.sharedEmptyStrings?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		return Node.sharedEmptyStrings;
+	}
+
+	/* `requiresCaller` for mutation: allocated on first write. */
+	public Vector<string> requiresCallerMut() {
+		if (self.requiresCallerStorage != null) { return self.requiresCallerStorage; }
+		Vector<string> fresh = [];
+		self.requiresCallerStorage = fresh;
+		return fresh;
+	}
+
+	/* `args` for reading: the shared empty while unwritten. */
+	public Vector<Node> args() {
+		if (self.argsStorage != null) { return self.argsStorage; }
+		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
+		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		return Node.sharedEmptyNodes;
+	}
+
+	/* `args` for mutation: allocated on first write. */
+	public Vector<Node> argsMut() {
+		if (self.argsStorage != null) { return self.argsStorage; }
+		Vector<Node> fresh = [];
+		self.argsStorage = fresh;
+		return fresh;
+	}
+
+	/* `argNames` for reading: the shared empty while unwritten. */
+	public Vector<string> argNames() {
+		if (self.argNamesStorage != null) { return self.argNamesStorage; }
+		if (Node.sharedEmptyStrings == null) { Vector<string> fresh = []; Node.sharedEmptyStrings = fresh; return fresh; }
+		if ((Node.sharedEmptyStrings?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
+		return Node.sharedEmptyStrings;
+	}
+
+	/* `argNames` for mutation: allocated on first write. */
+	public Vector<string> argNamesMut() {
+		if (self.argNamesStorage != null) { return self.argNamesStorage; }
+		Vector<string> fresh = [];
+		self.argNamesStorage = fresh;
 		return fresh;
 	}
 
@@ -713,38 +811,6 @@ class Node {
 		if (self.bodyNodeListStorage != null) { return self.bodyNodeListStorage; }
 		Vector<Node> fresh = [];
 		self.bodyNodeListStorage = fresh;
-		return fresh;
-	}
-
-	/* `args` for reading: the shared empty while unwritten. */
-	public Vector<Node> args() {
-		if (self.argsStorage != null) { return self.argsStorage; }
-		if (Node.sharedEmptyNodes == null) { Vector<Node> fresh = []; Node.sharedEmptyNodes = fresh; return fresh; }
-		if ((Node.sharedEmptyNodes?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyNodes is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
-		return Node.sharedEmptyNodes;
-	}
-
-	/* `args` for mutation: allocated on first write. */
-	public Vector<Node> argsMut() {
-		if (self.argsStorage != null) { return self.argsStorage; }
-		Vector<Node> fresh = [];
-		self.argsStorage = fresh;
-		return fresh;
-	}
-
-	/* `argNames` for reading: the shared empty while unwritten. */
-	public Vector<string> argNames() {
-		if (self.argNamesStorage != null) { return self.argNamesStorage; }
-		if (Node.sharedEmptyStrings == null) { Vector<string> fresh = []; Node.sharedEmptyStrings = fresh; return fresh; }
-		if ((Node.sharedEmptyStrings?.length ?? 0) != 0) { fprintf(stderr, "internal compiler error: Node.sharedEmptyStrings is no longer empty; a list answered by a lazy field reader was mutated instead of written through its Mut()\n"); exit(1); }
-		return Node.sharedEmptyStrings;
-	}
-
-	/* `argNames` for mutation: allocated on first write. */
-	public Vector<string> argNamesMut() {
-		if (self.argNamesStorage != null) { return self.argNamesStorage; }
-		Vector<string> fresh = [];
-		self.argNamesStorage = fresh;
 		return fresh;
 	}
 

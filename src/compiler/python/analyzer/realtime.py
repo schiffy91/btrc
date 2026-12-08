@@ -171,6 +171,8 @@ class RealtimeAnalyzer:
                     source_file,
                 )
             elif isinstance(declaration, ast.ClassDecl):
+                if declaration.is_aspect:
+                    continue
                 for member in declaration.members:
                     if isinstance(member, ast.MethodDecl):
                         if id(member.body) in self.session.unreached_stdlib_bodies:
@@ -1202,7 +1204,15 @@ class UiEffectAnalyzer:
             self._report_ui_escapes(program)
         self._collect_interface_ui_methods()
         check_unmarked = warn_unmarked_blocking or error_unmarked_blocking
-        if not self._has_ui_root(program) and not check_unmarked and not collect_blocking_effects:
+        has_custom_effects = any(
+            bool(ann.forbids or ann.requires_caller) for ann in self.index.annotation_table.values()
+        )
+        if (
+            not self._has_ui_root(program)
+            and not check_unmarked
+            and not collect_blocking_effects
+            and not has_custom_effects
+        ):
             return {}
         self._index_callables(program)
         self._index_dispatch_tables(program)
@@ -1215,6 +1225,8 @@ class UiEffectAnalyzer:
             witness = summaries.get(key)
             if witness is not None:
                 self._report(callable_, witness)
+        if has_custom_effects:
+            self._check_custom_effects(program, unsafe)
         if check_unmarked:
             self._report_unmarked_blocking(
                 unsafe,
@@ -1233,6 +1245,147 @@ class UiEffectAnalyzer:
                     inferred[callable_.label] = witness.effect.category
         return inferred
 
+    def _callable_custom_tags(self, callable_: RealtimeCallable, class_decorators: dict[str, set[str]]) -> set[str]:
+        decl = callable_.declaration
+        tags: set[str] = set()
+        for dec in getattr(decl, "decorators", ()):
+            if dec.name != "skip":
+                tags.add(dec.name)
+        if callable_.key.startswith("method:"):
+            owner = callable_.label.split(".", 1)[0]
+            tags.update(class_decorators.get(owner, ()))
+        if getattr(decl, "is_ui", False) or callable_.key in self._ui_roots:
+            tags.add("ui")
+        if getattr(decl, "is_realtime", False):
+            tags.add("realtime")
+        if getattr(decl, "is_nothrow", False):
+            tags.add("noThrow")
+            tags.add("nothrow")
+        if getattr(decl, "is_noalloc", False):
+            tags.add("noalloc")
+        if getattr(decl, "ui_effect", ""):
+            tags.add("blocking")
+            tags.add(f"blocking:{decl.ui_effect}")
+        return tags
+
+    def _find_effect_path(
+        self,
+        root_key: str,
+        predicate,
+    ) -> tuple[RealtimeCallable, list[str], RealtimeEffect | None] | None:
+        queue: list[tuple[str, list[str]]] = [(root_key, [self.callables[root_key].label])]
+        visited: set[str] = {root_key}
+        while queue:
+            cur_key, path = queue.pop(0)
+            cur = self.callables[cur_key]
+            matched_effect = predicate(cur_key, cur)
+            if matched_effect is not None:
+                return cur, path, matched_effect
+            for event in cur.events:
+                if not isinstance(event, RealtimeEdge):
+                    continue
+                nxt = event.target
+                if nxt not in visited and nxt in self.callables:
+                    visited.add(nxt)
+                    queue.append((nxt, [*path, self.callables[nxt].label]))
+        return None
+
+    def _check_custom_effects(
+        self,
+        program: ast.Program,
+        unsafe: set[str],
+    ) -> None:
+        class_decorators: dict[str, set[str]] = {}
+        for decl in program.declarations:
+            if isinstance(decl, ast.ClassDecl) and not decl.is_aspect:
+                class_decorators[decl.name] = {d.name for d in decl.decorators if d.name in self.index.annotation_table}
+        callable_tags: dict[str, set[str]] = {
+            key: self._callable_custom_tags(c, class_decorators) for key, c in self.callables.items()
+        }
+
+        # 1. Transitive `forbids` rules.
+        for key, callable_ in self.callables.items():
+            tags = callable_tags[key]
+            for tag in sorted(tags):
+                ann = self.index.annotation_table.get(tag)
+                if ann is None or not ann.forbids:
+                    continue
+                for forbidden in ann.forbids:
+                    if forbidden == "blocking":
+                        witness = self._first_witness(key, unsafe, frozenset()) if key in unsafe else None
+                        if witness is not None:
+                            labels = [self.callables[k].label for k in witness.path if k in self.callables]
+                            with self.session.source(callable_.source_file):
+                                self.session.error(
+                                    f"@{ann.name} callable '{callable_.label}' reaches forbidden @blocking "
+                                    f"operation '{witness.effect.operation}' via {' -> '.join(labels)}",
+                                    witness.effect.line,
+                                    witness.effect.col,
+                                )
+                    elif forbidden.startswith("blocking:"):
+                        want_cat = forbidden.split(":", 1)[1]
+                        hit = self._find_effect_path(
+                            key,
+                            lambda _k, c, cat=want_cat: next(
+                                (e for e in c.events if isinstance(e, RealtimeEffect) and e.category == cat), None
+                            ),
+                        )
+                        if hit is not None:
+                            _target, path, eff = hit
+                            assert eff is not None
+                            with self.session.source(callable_.source_file):
+                                self.session.error(
+                                    f"@{ann.name} callable '{callable_.label}' reaches forbidden @blocking({want_cat}) "
+                                    f"operation '{eff.operation}' via {' -> '.join(path)}",
+                                    eff.line,
+                                    eff.col,
+                                )
+                    else:
+                        hit = self._find_effect_path(
+                            key,
+                            lambda k, c, want=forbidden: (
+                                RealtimeEffect(want, c.label, c.declaration.line, c.declaration.col, c.source_file)
+                                if want in callable_tags.get(k, ())
+                                else None
+                            ),
+                        )
+                        if hit is not None:
+                            target, path, _eff = hit
+                            with self.session.source(callable_.source_file):
+                                self.session.error(
+                                    f"@{ann.name} callable '{callable_.label}' reaches forbidden @{forbidden} "
+                                    f"callable '{target.label}' via {' -> '.join(path)}",
+                                    callable_.declaration.line,
+                                    callable_.declaration.col,
+                                )
+
+        # 2. Direct-caller `requiresCaller` rules.
+        for caller_key, caller in self.callables.items():
+            caller_tags = callable_tags[caller_key]
+            for event in caller.events:
+                if not isinstance(event, RealtimeEdge):
+                    continue
+                callee_key = event.target
+                if callee_key not in self.callables:
+                    continue
+                callee = self.callables[callee_key]
+                callee_tags = callable_tags[callee_key]
+                for tag in sorted(callee_tags):
+                    ann = self.index.annotation_table.get(tag)
+                    if ann is None or not ann.requires_caller:
+                        continue
+                    if ann.name in caller_tags:
+                        continue
+                    for req in ann.requires_caller:
+                        if req not in caller_tags:
+                            with self.session.source(caller.source_file):
+                                self.session.error(
+                                    f"Callable '{caller.label}' cannot call @{ann.name} callable '{callee.label}' "
+                                    f"without @{req}",
+                                    event.line,
+                                    event.col,
+                                )
+
     def _report_ui_escapes(self, program: ast.Program) -> None:
         for declaration in program.declarations:
             source_file = getattr(declaration, "source_file", None)
@@ -1249,6 +1402,8 @@ class UiEffectAnalyzer:
                             declaration.col,
                         )
             elif isinstance(declaration, ast.ClassDecl):
+                if declaration.is_aspect:
+                    continue
                 for member in declaration.members:
                     if not isinstance(member, ast.MethodDecl):
                         continue
@@ -1332,6 +1487,8 @@ class UiEffectAnalyzer:
                 if getattr(declaration, "is_ui", False) and not getattr(declaration, "ui_blocking", False):
                     return True
             elif isinstance(declaration, ast.ClassDecl):
+                if declaration.is_aspect:
+                    continue
                 for member in declaration.members:
                     if isinstance(member, ast.MethodDecl):
                         if id(member.body) in self.session.unreached_stdlib_bodies:
@@ -1351,6 +1508,8 @@ class UiEffectAnalyzer:
                 if getattr(declaration, "is_ui", False) and not getattr(declaration, "ui_blocking", False):
                     self._ui_roots.add(key)
             elif isinstance(declaration, ast.ClassDecl):
+                if declaration.is_aspect:
+                    continue
                 for member in declaration.members:
                     if isinstance(member, ast.MethodDecl):
                         if id(member.body) in self.session.unreached_stdlib_bodies:
@@ -1381,7 +1540,7 @@ class UiEffectAnalyzer:
 
     def _index_dispatch_tables(self, program: ast.Program) -> None:
         for declaration in program.declarations:
-            if not isinstance(declaration, ast.ClassDecl) or declaration.is_abstract:
+            if not isinstance(declaration, ast.ClassDecl) or declaration.is_abstract or declaration.is_aspect:
                 continue
             class_name = declaration.name
             info = self.index.class_table.get(class_name)
@@ -1445,11 +1604,13 @@ class UiEffectAnalyzer:
 
     def _scan_callable(self, callable_: RealtimeCallable) -> None:
         declaration = callable_.declaration
+        explicit_effect = getattr(declaration, "ui_effect", "")
+        if explicit_effect:
+            self._effect(callable_, explicit_effect, f"{callable_.label}()", declaration)
+            return
         if getattr(declaration, "ui_blocking", False):
             return
-        declared_effect = getattr(declaration, "ui_effect", "") or self._external_blocking_effects.get(
-            callable_.label, ""
-        )
+        declared_effect = self._external_blocking_effects.get(callable_.label, "")
         if declared_effect:
             self._effect(callable_, declared_effect, f"{callable_.label}()", declaration)
             return
@@ -1592,10 +1753,15 @@ class UiEffectAnalyzer:
         if target is not None:
             self._edge(callable_, target, call)
             return
+        explicit_effect = getattr(declaration, "ui_effect", "")
+        if explicit_effect:
+            label = f"{owner}.{declaration.name}" if owner else declaration.name
+            self._effect(callable_, explicit_effect, f"{label}()", call)
+            return
         if getattr(declaration, "ui_blocking", False):
             return
         label = f"{owner}.{declaration.name}" if owner else declaration.name
-        seeded_effect = getattr(declaration, "ui_effect", "") or self._external_blocking_effects.get(label, "")
+        seeded_effect = self._external_blocking_effects.get(label, "")
         if seeded_effect:
             self._effect(callable_, seeded_effect, f"{label}()", call)
 
@@ -1859,6 +2025,8 @@ class VerifiabilityAnalyzer:
                 if getattr(decl, "is_alloc_arena", False):
                     has_aa = True
             elif isinstance(decl, ast.ClassDecl):
+                if decl.is_aspect:
+                    continue
                 for member in decl.members:
                     if not isinstance(member, ast.MethodDecl) or member.body is None:
                         continue
@@ -1887,6 +2055,8 @@ class VerifiabilityAnalyzer:
                 if getattr(decl, "is_alloc_arena", False):
                     self._alloc_arena_roots.add(key)
             elif isinstance(decl, ast.ClassDecl):
+                if decl.is_aspect:
+                    continue
                 for member in decl.members:
                     if isinstance(member, ast.MethodDecl):
                         if member.body is None or id(member.body) in self.session.unreached_stdlib_bodies:

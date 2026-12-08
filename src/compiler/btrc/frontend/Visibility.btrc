@@ -274,7 +274,14 @@ class FeImportReferenceCollector {
 			string measured = TypeIdentity.ordinaryIdentifier(node.type);
 			if (measured != "" && self.isBound(measured)) { return; }
 		}
+		if (node.kind == NK_DECORATOR) {
+			if (node.name != "skip") { self.add(node.name, node.line, node.col, false); }
+			self.visitList(node.args());
+			return;
+		}
+		if (node.kind == NK_ANNOTATION_DECL) { return; }
 		if (node.kind == NK_CLASS_DECL || node.kind == NK_INTERFACE_DECL) {
+			self.visitList(node.decorators());
 			Vector<string> added = self.addGenericParameters(node.genericParams());
 			if (node.parent != null) {
 				self.add(node.parent, node.line, node.col, true);
@@ -291,6 +298,7 @@ class FeImportReferenceCollector {
 			return;
 		}
 		if (node.kind == NK_FUNCTION_DECL || node.kind == NK_METHOD_DECL || node.kind == NK_METHOD_SIG) {
+			self.visitList(node.decorators());
 			Vector<string> added = self.addGenericParameters(node.genericParams());
 			self.visit(node.returnType);
 			Vector<string> empty = [];
@@ -312,6 +320,7 @@ class FeImportReferenceCollector {
 			return;
 		}
 		if (node.kind == NK_PROPERTY_DECL) {
+			self.visitList(node.decorators());
 			self.visit(node.type);
 			self.visit(node.getterBody);
 			Vector<string> setterNames = ["value"];
@@ -458,7 +467,7 @@ class FeImportReferenceCollector {
 }
 
 class FeDeclarationSymbolExtractor {
-	public bool isNamedDeclaration(Node declaration) { return declaration.kind == NK_CLASS_DECL || declaration.kind == NK_INTERFACE_DECL || declaration.kind == NK_FUNCTION_DECL || declaration.kind == NK_STRUCT_DECL || declaration.kind == NK_ENUM_DECL || declaration.kind == NK_RICH_ENUM_DECL || declaration.kind == NK_TYPEDEF_DECL || declaration.kind == NK_VAR_DECL_STMT; }
+	public bool isNamedDeclaration(Node declaration) { return declaration.kind == NK_ANNOTATION_DECL || declaration.kind == NK_CLASS_DECL || declaration.kind == NK_INTERFACE_DECL || declaration.kind == NK_FUNCTION_DECL || declaration.kind == NK_STRUCT_DECL || declaration.kind == NK_ENUM_DECL || declaration.kind == NK_RICH_ENUM_DECL || declaration.kind == NK_TYPEDEF_DECL || declaration.kind == NK_VAR_DECL_STMT; }
 
 	private string declarationName(Node declaration) { return declaration.kind == NK_TYPEDEF_DECL ? declaration.alias : declaration.name; }
 

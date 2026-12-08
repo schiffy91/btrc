@@ -222,6 +222,8 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_abstract=" + self.canonBool(node.isAbstract);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "must_close=" + self.canonBool(node.mustClose);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "must_close_methods=" + self.canonStr(node.mustCloseMethods);
+			if (node.isAspect) { out = out + "\n" + self.spaces(2 * (d + 1)) + "is_aspect=" + self.canonBool(node.isAspect); }
+			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
@@ -235,6 +237,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "parent=" + self.canonOptStr(node.parent);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_params=" + self.canonStrList(node.genericParams(), d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "generic_value_params=" + self.canonNodeList(node.genericValueParams, d + 1);
+			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
@@ -258,6 +261,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_alloc_arena=" + self.canonBool(node.isAllocArena);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "requires_clauses=" + self.canonNodeList(node.requiresClauses(), d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "ensures_clauses=" + self.canonNodeList(node.ensuresClauses(), d + 1);
+			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "keep_return=" + self.canonBool(node.keepReturn);
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
@@ -271,6 +275,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "fields=" + self.canonNodeList(node.fields(), d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_forward=" + self.canonBool(node.isForward);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_union=" + self.canonBool(node.isUnion);
+			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
@@ -281,6 +286,7 @@ class AstCanonicalRenderer {
 			string out = "(EnumDecl";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "values=" + self.canonNodeList(node.values(), d + 1);
+			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
@@ -291,6 +297,7 @@ class AstCanonicalRenderer {
 			string out = "(RichEnumDecl";
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "variants=" + self.canonNodeList(node.variants(), d + 1);
+			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
@@ -306,6 +313,25 @@ class AstCanonicalRenderer {
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "source_file=" + self.canonOptStr(node.sourceFile); }
+			return out + ")";
+		} else if (node.kind == NK_ANNOTATION_DECL) {
+			string out = "(AnnotationDecl";
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "forbids=" + self.canonStrList(node.forbids(), d + 1);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "requires_caller=" + self.canonStrList(node.requiresCaller(), d + 1);
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "source_file=" + self.canonOptStr(node.sourceFile); }
+			return out + ")";
+		} else if (node.kind == NK_DECORATOR) {
+			string out = "(Decorator";
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "args=" + self.canonNodeList(node.args(), d + 1);
+			out = out + "\n" + self.spaces(2 * (d + 1)) + "arg_names=" + self.canonStrList(node.argNames(), d + 1);
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
+			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "col=" + self.canonInt(node.col); }
 			return out + ")";
 		} else if (node.kind == NK_GPU_STAGE) {
 			string out = "(GpuStage";
@@ -382,6 +408,8 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "type=" + self.canonNode(node.type, d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "initializer=" + self.canonNode(node.initializer, d + 1);
+			if (node.isState) { out = out + "\n" + self.spaces(2 * (d + 1)) + "is_state=" + self.canonBool(node.isState); }
+			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
@@ -409,6 +437,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_alloc_arena=" + self.canonBool(node.isAllocArena);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "requires_clauses=" + self.canonNodeList(node.requiresClauses(), d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "ensures_clauses=" + self.canonNodeList(node.ensuresClauses(), d + 1);
+			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_abstract=" + self.canonBool(node.isAbstract);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_override=" + self.canonBool(node.isOverride);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "keep_return=" + self.canonBool(node.keepReturn);
@@ -429,6 +458,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "getter_body=" + self.canonNode(node.getterBody, d + 1);
 			self.beginBody(node, node.setterBody, false);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "setter_body=" + self.canonNode(node.setterBody, d + 1);
+			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }
@@ -440,6 +470,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "params=" + self.canonNodeList(node.params(), d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "is_ui=" + self.canonBool(node.isUi);
+			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "keep_return=" + self.canonBool(node.keepReturn);
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
@@ -488,6 +519,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "type=" + self.canonNode(node.type, d + 1);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "initializer=" + self.canonNode(node.initializer, d + 1);
+			if (node.isState) { out = out + "\n" + self.spaces(2 * (d + 1)) + "is_state=" + self.canonBool(node.isState); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }

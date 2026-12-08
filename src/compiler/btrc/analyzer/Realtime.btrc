@@ -398,6 +398,7 @@ class RealtimeAnalyzer {
 			if (declaration.kind == NK_FUNCTION_DECL) {
 				self.addCallable("function:" + declaration.name, declaration.name, declaration, declaration.bodyNode, "");
 			} else if (declaration.kind == NK_CLASS_DECL) {
+				if (declaration.isAspect) { index = index + 1; continue; }
 				int memberIndex = 0;
 				while (memberIndex < declaration.members().length) {
 					Node member = declaration.members().get(memberIndex);
@@ -1618,7 +1619,12 @@ class UiEffectAnalyzer {
 		if (reportEscapes) { self.reportUiEscapes(); }
 		self.collectInterfaceUiMethods();
 		bool checkUnmarked = warnUnmarkedBlocking || errorUnmarkedBlocking;
-		if (!self.hasUiRoot() && !checkUnmarked && !collectBlockingEffects) { return; }
+		bool hasCustomEffects = false;
+		for aname in self.analyzed.annotationTable.keys() {
+			Node ann = self.analyzed.annotationTable.get(aname);
+			if (ann.forbids().length > 0 || ann.requiresCaller().length > 0) { hasCustomEffects = true; break; }
+		}
+		if (!self.hasUiRoot() && !checkUnmarked && !collectBlockingEffects && !hasCustomEffects) { return; }
 		self.indexCallables();
 		self.indexDispatchTables();
 		Map<string, Node> sharedGlobals = {};
@@ -1641,6 +1647,9 @@ class UiEffectAnalyzer {
 				}
 			}
 			index = index + 1;
+		}
+		if (hasCustomEffects) {
+			self.checkCustomEffects(unsafe);
 		}
 		if (checkUnmarked) {
 			self.reportUnmarkedBlocking(unsafe, exportedPackageFiles, errorUnmarkedBlocking);
@@ -1801,6 +1810,7 @@ class UiEffectAnalyzer {
 					self.uiRoots.put(key, true);
 				}
 			} else if (declaration.kind == NK_CLASS_DECL) {
+				if (declaration.isAspect) { index = index + 1; continue; }
 				int m = 0;
 				while (m < declaration.members().length) {
 					Node item = declaration.members().get(m);
@@ -1854,7 +1864,7 @@ class UiEffectAnalyzer {
 		int index = 0;
 		while (index < self.program.declarations().length) {
 			Node declaration = self.program.declarations().get(index);
-			if (declaration.kind != NK_CLASS_DECL || declaration.isAbstract) {
+			if (declaration.kind != NK_CLASS_DECL || declaration.isAbstract || declaration.isAspect) {
 				index = index + 1;
 				continue;
 			}
@@ -1918,11 +1928,13 @@ class UiEffectAnalyzer {
 
 	private void scanCallable(RealtimeCallable callable, Map<string, Node> sharedGlobals) {
 		Node declaration = callable.declaration;
-		if (declaration.uiBlocking) { return; }
-		string declaredEffect = declaration.uiEffect;
-		if (declaredEffect.isEmpty() && self.externalBlockingEffects.has(callable.label)) {
-			declaredEffect = self.externalBlockingEffects.get(callable.label);
+		string explicitEffect = declaration.uiEffect;
+		if (!explicitEffect.isEmpty()) {
+			self.effect(callable, explicitEffect, callable.label + "()", declaration);
+			return;
 		}
+		if (declaration.uiBlocking) { return; }
+		string declaredEffect = self.externalBlockingEffects.has(callable.label) ? self.externalBlockingEffects.get(callable.label) : "";
 		if (!declaredEffect.isEmpty()) {
 			self.effect(callable, declaredEffect, callable.label + "()", declaration);
 			return;
@@ -2176,12 +2188,15 @@ class UiEffectAnalyzer {
 			self.edge(callable, self.declarationKeys.get(dkey), call);
 			return;
 		}
+		string explicitEffect = declaration.uiEffect;
+		if (!explicitEffect.isEmpty()) {
+			string label = owner.isEmpty() ? declaration.name : owner + "." + declaration.name;
+			self.effect(callable, explicitEffect, label + "()", call);
+			return;
+		}
 		if (declaration.uiBlocking) { return; }
 		string label = owner.isEmpty() ? declaration.name : owner + "." + declaration.name;
-		string seededEffect = declaration.uiEffect;
-		if (seededEffect.isEmpty() && self.externalBlockingEffects.has(label)) {
-			seededEffect = self.externalBlockingEffects.get(label);
-		}
+		string seededEffect = self.externalBlockingEffects.has(label) ? self.externalBlockingEffects.get(label) : "";
 		if (!seededEffect.isEmpty()) {
 			self.effect(callable, seededEffect, label + "()", call);
 		}
@@ -2405,6 +2420,157 @@ class UiEffectAnalyzer {
 		return null;
 	}
 
+	private Map<string, bool> callableCustomTags(RealtimeCallable callable, Map<string, Map<string, bool>> classDecorators) {
+		Node decl = callable.declaration;
+		Map<string, bool> tags = {};
+		for dec in decl.decorators() {
+			if (dec.name != "skip") { tags.put(dec.name, true); }
+		}
+		if (callable.key.startsWith("method:") && !callable.owner.isEmpty() && classDecorators.has(callable.owner)) {
+			Map<string, bool> ctags = classDecorators.get(callable.owner);
+			for t in ctags.keys() { tags.put(t, true); }
+		}
+		if (decl.isUi || self.uiRoots.has(callable.key)) { tags.put("ui", true); }
+		if (decl.isRealtime) { tags.put("realtime", true); }
+		if (decl.isNothrow) { tags.put("noThrow", true); tags.put("nothrow", true); }
+		if (decl.isNoalloc) { tags.put("noalloc", true); }
+		if (!decl.uiEffect.isEmpty()) {
+			tags.put("blocking", true);
+			tags.put("blocking:" + decl.uiEffect, true);
+		}
+		return tags;
+	}
+
+	private string findTagPath(string rootKey, string wantTag, Map<string, Map<string, bool>> callableTags, string* outTargetLabel) {
+		Vector<string> qKeys = [rootKey];
+		Vector<string> qPaths = [self.callables.get(rootKey).label];
+		Map<string, bool> visited = {};
+		visited.put(rootKey, true);
+		int head = 0;
+		while (head < qKeys.length) {
+			string curKey = qKeys.get(head);
+			string curPath = qPaths.get(head);
+			head = head + 1;
+			if (callableTags.has(curKey) && callableTags.get(curKey).has(wantTag)) {
+				*outTargetLabel = self.callables.get(curKey).label;
+				return curPath;
+			}
+			for ev in self.callables.get(curKey).events {
+				if (ev.isEffect) { continue; }
+				string nxt = ev.target;
+				if (!visited.has(nxt) && self.callables.has(nxt)) {
+					visited.put(nxt, true);
+					qKeys.push(nxt);
+					qPaths.push(curPath + " -> " + self.callables.get(nxt).label);
+				}
+			}
+		}
+		return "";
+	}
+
+	private RealtimeEvent? findCategoryPath(string rootKey, string wantCat, string* outPath) {
+		Vector<string> qKeys = [rootKey];
+		Vector<string> qPaths = [self.callables.get(rootKey).label];
+		Map<string, bool> visited = {};
+		visited.put(rootKey, true);
+		int head = 0;
+		while (head < qKeys.length) {
+			string curKey = qKeys.get(head);
+			string curPath = qPaths.get(head);
+			head = head + 1;
+			for ev in self.callables.get(curKey).events {
+				if (ev.isEffect && ev.category == wantCat) {
+					*outPath = curPath;
+					return ev;
+				}
+			}
+			for ev in self.callables.get(curKey).events {
+				if (ev.isEffect) { continue; }
+				string nxt = ev.target;
+				if (!visited.has(nxt) && self.callables.has(nxt)) {
+					visited.put(nxt, true);
+					qKeys.push(nxt);
+					qPaths.push(curPath + " -> " + self.callables.get(nxt).label);
+				}
+			}
+		}
+		return null;
+	}
+
+	private void checkCustomEffects(Map<string, bool> unsafe) {
+		Map<string, Map<string, bool>> classDecorators = {};
+		for decl in self.program.declarations() {
+			if (decl.kind == NK_CLASS_DECL && !decl.isAspect) {
+				Map<string, bool> ctags = {};
+				for d in decl.decorators() {
+					if (self.analyzed.annotationTable.has(d.name)) { ctags.put(d.name, true); }
+				}
+				classDecorators.put(decl.name, ctags);
+			}
+		}
+		Map<string, Map<string, bool>> callableTags = {};
+		for key in self.order {
+			callableTags.put(key, self.callableCustomTags(self.callables.get(key), classDecorators));
+		}
+
+		for key in self.order {
+			RealtimeCallable callable = self.callables.get(key);
+			Map<string, bool> tags = callableTags.get(key);
+			for tag in tags.keys() {
+				if (!self.analyzed.annotationTable.has(tag)) { continue; }
+				Node ann = self.analyzed.annotationTable.get(tag);
+				for forbidden in ann.forbids() {
+					if (forbidden == "blocking") {
+						if (unsafe.has(key)) {
+							Map<string, bool> visiting = {};
+							RealtimeWitness? witness = self.firstWitness(key, unsafe, visiting);
+							if (witness != null) {
+								string path = callable.label;
+								for p in witness.path { path = path + " -> " + p; }
+								FeDiagnosticSources.fail(f"@{ann.name} callable '{callable.label}' reaches forbidden @blocking operation '{witness.operation}' via {path}", witness.line, witness.col);
+							}
+						}
+					} else if (forbidden.startsWith("blocking:")) {
+						string wantCat = forbidden.substring(9, forbidden.length - 9);
+						string cpath = "";
+						RealtimeEvent? hit = self.findCategoryPath(key, wantCat, &cpath);
+						if (hit != null) {
+							FeDiagnosticSources.fail(f"@{ann.name} callable '{callable.label}' reaches forbidden @blocking({wantCat}) operation '{hit.operation}' via {cpath}", hit.line, hit.col);
+						}
+					} else {
+						string targetLabel = "";
+						string path = self.findTagPath(key, forbidden, callableTags, &targetLabel);
+						if (!path.isEmpty()) {
+							FeDiagnosticSources.fail(f"@{ann.name} callable '{callable.label}' reaches forbidden @{forbidden} callable '{targetLabel}' via {path}", callable.declaration.line, callable.declaration.col);
+						}
+					}
+				}
+			}
+		}
+
+		for callerKey in self.order {
+			RealtimeCallable caller = self.callables.get(callerKey);
+			Map<string, bool> callerTags = callableTags.get(callerKey);
+			for ev in caller.events {
+				if (ev.isEffect) { continue; }
+				string calleeKey = ev.target;
+				if (!self.callables.has(calleeKey)) { continue; }
+				RealtimeCallable callee = self.callables.get(calleeKey);
+				Map<string, bool> calleeTags = callableTags.get(calleeKey);
+				for tag in calleeTags.keys() {
+					if (!self.analyzed.annotationTable.has(tag)) { continue; }
+					Node ann = self.analyzed.annotationTable.get(tag);
+					if (ann.requiresCaller().length == 0 || callerTags.has(ann.name)) { continue; }
+					for req in ann.requiresCaller() {
+						if (!callerTags.has(req)) {
+							FeDiagnosticSources.fail(f"Callable '{caller.label}' cannot call @{ann.name} callable '{callee.label}' without @{req}", ev.line, ev.col);
+						}
+					}
+				}
+			}
+		}
+	}
+
 	private void fail(RealtimeCallable root, RealtimeWitness witness) {
 		string path = root.label;
 		int index = 0;
@@ -2579,6 +2745,7 @@ class VerifiabilityAnalyzer {
 					if (decl.isAllocArena) { *outAa = true; }
 				}
 			} else if (decl.kind == NK_CLASS_DECL) {
+				if (decl.isAspect) { index = index + 1; continue; }
 				int m = 0;
 				while (m < decl.members().length) {
 					Node item = decl.members().get(m);
@@ -2607,6 +2774,7 @@ class VerifiabilityAnalyzer {
 					if (decl.isAllocArena) { self.allocArenaRoots.put(key, true); }
 				}
 			} else if (decl.kind == NK_CLASS_DECL) {
+				if (decl.isAspect) { index = index + 1; continue; }
 				int m = 0;
 				while (m < decl.members().length) {
 					Node item = decl.members().get(m);

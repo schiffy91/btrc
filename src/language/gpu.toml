@@ -484,6 +484,7 @@ handle = "driverTexture"
 members = [{ name = "width", type = "int" }, { name = "height", type = "int" }]
 methods = [
   { name = "load", params = ["int", "int"], returns = "C", stages = [] },
+  { name = "get", params = ["PixelCoordinate"], returns = "C", stages = [] },
   { name = "sample", params = ["Sampler", "Float2"], returns = "Float4", stages = ["pixel"] },
   { name = "sampleLevel", params = ["Sampler", "Float2", "float"], returns = "Float4", stages = [] },
 ]
@@ -501,6 +502,7 @@ handle = "driverTexture"
 members = [{ name = "width", type = "int" }, { name = "height", type = "int" }]
 methods = [
   { name = "store", params = ["int", "int", "Float4"], returns = "void", stages = [] },
+  { name = "put", params = ["PixelCoordinate", "Float4"], returns = "void", stages = [] },
 ]
 
 [[resource_types]]
@@ -518,6 +520,7 @@ methods = [
   { name = "sample", params = ["Float2"], returns = "Float4", stages = ["pixel"] },
   { name = "sampleLevel", params = ["Float2", "float"], returns = "Float4", stages = [] },
   { name = "load", params = ["int", "int"], returns = "Float4", stages = [] },
+  { name = "get", params = ["PixelCoordinate"], returns = "Float4", stages = [] },
 ]
 
 [[resource_types]]

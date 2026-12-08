@@ -1,0 +1,156 @@
+//! Reactive state cells and observer dependency tracking for `@state` bindings.
+//!
+//! Declaring `@state T x = initial;` lowers `x` to a `StateCell<T>` backing
+//! cell. Reading `x` calls `.get()`, which registers the cell with any active
+//! `ReactiveScope` observer. Assigning `x = next;` calls `.set(next)`, which
+//! updates the value and notifies every subscribed `IReactiveObserver`.
+import Library.Core.Collections.Vector;
+
+/// Callback notified whenever a subscribed `StateCell` changes value.
+interface IReactiveObserver {
+	/// Called after a tracked `StateCell` updates its value.
+	void onStateChanged();
+}
+
+/// Non-generic subscription contract implemented by every `StateCell<T>`.
+interface IReactiveSource {
+	/// Subscribes `observer` under `observerId`, deduplicating positive IDs.
+	int subscribeWithId(int observerId, IReactiveObserver observer);
+	/// Removes the subscription identified by `subscriptionId`.
+	void unsubscribe(int subscriptionId);
+}
+
+/// Tracks active reactive observer scopes while evaluating reactive expressions.
+class ReactiveScope {
+	private class int _depth = 0;
+	private class int _nextId = 1;
+	private class Vector<IReactiveObserver>? _observers = null;
+	private class Vector<int>? _observerIds = null;
+
+	/// Allocates a fresh positive observer identifier.
+	class int nextObserverId() {
+		int id = ReactiveScope._nextId;
+		ReactiveScope._nextId = id + 1;
+		return id;
+	}
+
+	/// Reports whether an observer is currently collecting dependencies.
+	class bool hasActiveObserver() { return ReactiveScope._depth > 0; }
+
+	/// Pushes `observer` onto the active tracking stack and returns its observer ID.
+	class int push(IReactiveObserver observer) {
+		int id = ReactiveScope.nextObserverId();
+		ReactiveScope.pushWithId(id, observer);
+		return id;
+	}
+
+	/// Pushes `observer` with an explicit deduplication identifier `observerId`.
+	class void pushWithId(int observerId, IReactiveObserver observer) {
+		Vector<IReactiveObserver>? observers = ReactiveScope._observers;
+		if (observers == null) {
+			Vector<IReactiveObserver> createdObs = [];
+			ReactiveScope._observers = createdObs;
+			observers = createdObs;
+		}
+		Vector<int>? ids = ReactiveScope._observerIds;
+		if (ids == null) {
+			Vector<int> createdIds = [];
+			ReactiveScope._observerIds = createdIds;
+			ids = createdIds;
+		}
+		observers.push(observer);
+		ids.push(observerId);
+		ReactiveScope._depth = ReactiveScope._depth + 1;
+	}
+
+	/// Pops the innermost reactive observer from the tracking stack.
+	class void pop() {
+		if (ReactiveScope._depth <= 0) { return; }
+		ReactiveScope._depth = ReactiveScope._depth - 1;
+		Vector<IReactiveObserver>? observers = ReactiveScope._observers;
+		Vector<int>? ids = ReactiveScope._observerIds;
+		if (observers != null && observers.length > 0) { observers.pop(); }
+		if (ids != null && ids.length > 0) { ids.pop(); }
+	}
+
+	/// Records a read dependency from the active observer to `source`.
+	class void track(IReactiveSource source) {
+		if (ReactiveScope._depth <= 0) { return; }
+		Vector<IReactiveObserver>? observers = ReactiveScope._observers;
+		Vector<int>? ids = ReactiveScope._observerIds;
+		if (observers == null || ids == null || observers.length == 0 || ids.length == 0) { return; }
+		int top = observers.length - 1;
+		source.subscribeWithId(ids.get(top), observers.get(top));
+	}
+}
+
+/// Heap-backed reactive state container backing `@state T` declarations.
+class StateCell<T> implements IReactiveSource {
+	private T value;
+	private Vector<int> observerIds;
+	private Vector<IReactiveObserver> observers;
+
+	/// Creates a reactive cell initialized to `initial`.
+	public StateCell(T initial) {
+		self.value = initial;
+		self.observerIds = [];
+		self.observers = [];
+	}
+
+	/// Reads the stored value and tracks this cell in any active `ReactiveScope`.
+	public T get() {
+		if (ReactiveScope.hasActiveObserver()) { ReactiveScope.track(self); }
+		return self.value;
+	}
+
+	/// Reads the stored value without registering a reactive dependency.
+	public T peek() { return self.value; }
+
+	/// Stores `nextValue`, notifies all subscribed observers, and returns `nextValue`.
+	public T set(T nextValue) {
+		self.value = nextValue;
+		self.notify();
+		return self.value;
+	}
+
+	/// Subscribes `observer` to future updates and returns its subscription ID.
+	public int subscribe(IReactiveObserver observer) { return self.subscribeWithId(ReactiveScope.nextObserverId(), observer); }
+
+	/// Subscribes `observer` under `observerId`, ignoring duplicate positive IDs.
+	public int subscribeWithId(int observerId, IReactiveObserver observer) {
+		if (observerId > 0) {
+			for (int i = 0; i < self.observerIds.length; i++) {
+				if (self.observerIds.get(i) == observerId) { return observerId; }
+			}
+		}
+		self.observerIds.push(observerId);
+		self.observers.push(observer);
+		return observerId;
+	}
+
+	/// Unsubscribes the observer registered with `subscriptionId`.
+	public void unsubscribe(int subscriptionId) {
+		for (int i = 0; i < self.observerIds.length; i++) {
+			if (self.observerIds.get(i) == subscriptionId) {
+				self.observerIds.remove(i);
+				self.observers.remove(i);
+				return;
+			}
+		}
+	}
+
+	/// Returns the number of active subscribers on this cell.
+	public int observerCount() { return self.observers.length; }
+
+	/// Notifies every currently subscribed observer in registration order.
+	public void notify() {
+		if (self.observers.length == 0) { return; }
+		Vector<IReactiveObserver> snapshot = [];
+		for (int i = 0; i < self.observers.length; i++) {
+			snapshot.push(self.observers.get(i));
+		}
+		for (int i = 0; i < snapshot.length; i++) {
+			snapshot.get(i).onStateChanged();
+		}
+	}
+}

@@ -495,7 +495,7 @@ class GpuManifest:
         raw_methods = value["methods"]
         if not isinstance(raw_methods, list) or not all(isinstance(method, dict) for method in raw_methods):
             raise GpuManifestError(f"{context}.methods must be an array of tables")
-        member_types = known | cls._MEMBER_PLACEHOLDERS | {"Sampler"}
+        member_types = known | cls._MEMBER_PLACEHOLDERS | {"Sampler", "PixelCoordinate"}
         methods = []
         for number, method in enumerate(raw_methods):
             method_context = f"{context}.methods[{number}]"

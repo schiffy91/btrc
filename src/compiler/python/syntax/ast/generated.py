@@ -45,6 +45,8 @@ class ClassDecl:
     is_abstract: bool = False
     must_close: bool = False
     must_close_methods: str = ""
+    is_aspect: bool = False
+    decorators: list[Decorator] = _dc_field(default_factory=list)
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
     line: int = _dc_field(default=0, compare=False)
@@ -59,6 +61,7 @@ class InterfaceDecl:
     parent: Optional[str] = None
     generic_params: list[str] = _dc_field(default_factory=list)
     generic_value_params: list[GenericParam] = _dc_field(default_factory=list)
+    decorators: list[Decorator] = _dc_field(default_factory=list)
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
     line: int = _dc_field(default=0, compare=False)
@@ -82,6 +85,7 @@ class FunctionDecl:
     is_alloc_arena: bool = False
     requires_clauses: list[expr] = _dc_field(default_factory=list)
     ensures_clauses: list[expr] = _dc_field(default_factory=list)
+    decorators: list[Decorator] = _dc_field(default_factory=list)
     keep_return: bool = False
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
@@ -96,6 +100,7 @@ class StructDecl:
     fields: list[field_def] = _dc_field(default_factory=list)
     is_forward: bool = False
     is_union: bool = False
+    decorators: list[Decorator] = _dc_field(default_factory=list)
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
     line: int = _dc_field(default=0, compare=False)
@@ -107,6 +112,7 @@ class StructDecl:
 class EnumDecl:
     name: str = ""
     values: list[EnumValue] = _dc_field(default_factory=list)
+    decorators: list[Decorator] = _dc_field(default_factory=list)
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
     line: int = _dc_field(default=0, compare=False)
@@ -118,6 +124,7 @@ class EnumDecl:
 class RichEnumDecl:
     name: str = ""
     variants: list[RichEnumVariant] = _dc_field(default_factory=list)
+    decorators: list[Decorator] = _dc_field(default_factory=list)
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
     line: int = _dc_field(default=0, compare=False)
@@ -134,6 +141,27 @@ class TypedefDecl:
     line: int = _dc_field(default=0, compare=False)
     col: int = _dc_field(default=0, compare=False)
     source_file: Optional[str] = _dc_field(default=None, compare=False)
+
+
+@dataclass(kw_only=True)
+class AnnotationDecl:
+    name: str = ""
+    forbids: list[str] = _dc_field(default_factory=list)
+    requires_caller: list[str] = _dc_field(default_factory=list)
+    name_line: int = _dc_field(default=0, compare=False)
+    name_col: int = _dc_field(default=0, compare=False)
+    line: int = _dc_field(default=0, compare=False)
+    col: int = _dc_field(default=0, compare=False)
+    source_file: Optional[str] = _dc_field(default=None, compare=False)
+
+
+@dataclass(kw_only=True)
+class Decorator:
+    name: str = ""
+    args: list[expr] = _dc_field(default_factory=list)
+    arg_names: list[str] = _dc_field(default_factory=list)
+    line: int = _dc_field(default=0, compare=False)
+    col: int = _dc_field(default=0, compare=False)
 
 
 @dataclass(kw_only=True)
@@ -220,6 +248,8 @@ class FieldDecl:
     type: TypeExpr
     name: str = ""
     initializer: Optional[expr] = None
+    is_state: bool = False
+    decorators: list[Decorator] = _dc_field(default_factory=list)
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
     line: int = _dc_field(default=0, compare=False)
@@ -247,6 +277,7 @@ class MethodDecl:
     is_alloc_arena: bool = False
     requires_clauses: list[expr] = _dc_field(default_factory=list)
     ensures_clauses: list[expr] = _dc_field(default_factory=list)
+    decorators: list[Decorator] = _dc_field(default_factory=list)
     is_abstract: bool = False
     is_override: bool = False
     keep_return: bool = False
@@ -266,6 +297,7 @@ class PropertyDecl:
     has_setter: bool = False
     getter_body: Optional[Block] = None
     setter_body: Optional[Block] = None
+    decorators: list[Decorator] = _dc_field(default_factory=list)
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
     line: int = _dc_field(default=0, compare=False)
@@ -278,6 +310,7 @@ class MethodSig:
     name: str = ""
     params: list[Param] = _dc_field(default_factory=list)
     is_ui: bool = False
+    decorators: list[Decorator] = _dc_field(default_factory=list)
     keep_return: bool = False
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
@@ -332,6 +365,7 @@ class VarDeclStmt:
     type: Optional[TypeExpr] = None
     name: str = ""
     initializer: Optional[expr] = None
+    is_state: bool = False
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
     line: int = _dc_field(default=0, compare=False)
@@ -813,7 +847,7 @@ class DocComment:
 
 # --- Union type aliases for sum types ---
 
-decl = Union[PreprocessorDirective, ImportDecl, ClassDecl, InterfaceDecl, FunctionDecl, StructDecl, EnumDecl, RichEnumDecl, TypedefDecl]
+decl = Union[PreprocessorDirective, ImportDecl, ClassDecl, InterfaceDecl, FunctionDecl, StructDecl, EnumDecl, RichEnumDecl, TypedefDecl, AnnotationDecl]
 import_spec = Union[LibraryGlob, LibraryModules, PackagePath, RelativePath, QuotedPath]
 class_member = Union[FieldDecl, MethodDecl, PropertyDecl]
 field_def = Union[FieldDef, AnonymousMember]
@@ -831,6 +865,7 @@ designator = Union[FieldDesignator, IndexDesignator]
 # These alias lowercase ASDL names to the PascalCase class names
 
 program = Program
+decorator = Decorator
 gpu_stage = GpuStage
 type_expr = TypeExpr
 generic_param = GenericParam

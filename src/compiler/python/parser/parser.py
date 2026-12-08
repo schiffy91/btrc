@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from types import MappingProxyType
 
 from src.compiler.python.syntax.ast.generated import (
+    AnnotationDecl,
     AnonymousMember,
     AssignExpr,
     BinaryExpr,
@@ -24,6 +25,7 @@ from src.compiler.python.syntax.ast.generated import (
     ClassDecl,
     CommaExpr,
     ContinueStmt,
+    Decorator,
     DeleteStmt,
     Designation,
     DocComment,
@@ -118,7 +120,20 @@ SPECIALIZE_PLACEMENT = "'@specialize' is only allowed on a scalar or enum parame
 VERTEX_INPUT_PLACEMENT = "'@vertex_input' is only allowed on a parameter of a '@gpu(vertex)' function"
 UI_CLAUSE_ERROR = "'@ui' only accepts '(blocking)'"
 UI_INTERFACE_BLOCKING = "'@ui(blocking)' is not allowed on interface method signatures; write '@ui'"
-BLOCKING_CATEGORIES = frozenset({"blocking_io", "gpu_wait", "thread_wait", "heavy_compute", "process_spawn"})
+BLOCKING_CATEGORIES = MappingProxyType(
+    {
+        "blocking_io": "blocking_io",
+        "gpu_wait": "gpu_wait",
+        "thread_wait": "thread_wait",
+        "heavy_compute": "heavy_compute",
+        "process_spawn": "process_spawn",
+        "io": "blocking_io",
+        "gpuWait": "gpu_wait",
+        "threadWait": "thread_wait",
+        "compute": "heavy_compute",
+        "spawn": "process_spawn",
+    }
+)
 BLOCKING_CATEGORY_ERROR = (
     "'@blocking' requires one of: blocking_io, gpu_wait, thread_wait, heavy_compute, process_spawn"
 )
@@ -182,6 +197,64 @@ class RecordParseContext:
 
     keyword: str
     diagnostic: tuple[str, int, int] | None = None
+
+
+@dataclasses.dataclass
+class AnnotationBundle:
+    """Collected annotations preceding a declaration, member, or variable."""
+
+    gpu: GpuStage | None = None
+    is_realtime: bool = False
+    is_ui: bool = False
+    ui_blocking: bool = False
+    ui_effect: str = ""
+    is_nothrow: bool = False
+    is_noalloc: bool = False
+    is_alloc_arena: bool = False
+    requires_clauses: list = dataclasses.field(default_factory=list)
+    ensures_clauses: list = dataclasses.field(default_factory=list)
+    must_close: bool = False
+    must_close_methods: str = ""
+    is_aspect: bool = False
+    is_state: bool = False
+    has_effect_decl: bool = False
+    effect_forbids: list[str] = dataclasses.field(default_factory=list)
+    effect_requires_caller: list[str] = dataclasses.field(default_factory=list)
+    decorators: list[Decorator] = dataclasses.field(default_factory=list)
+
+    def has_function_annotations(self) -> bool:
+        return (
+            self.gpu is not None
+            or self.is_realtime
+            or self.is_ui
+            or bool(self.ui_effect)
+            or self.is_nothrow
+            or self.is_noalloc
+            or self.is_alloc_arena
+            or bool(self.requires_clauses)
+            or bool(self.ensures_clauses)
+        )
+
+    def first_function_annotation_name(self) -> str:
+        if self.gpu is not None:
+            return "@gpu"
+        if self.is_realtime:
+            return "@realtime"
+        if self.is_ui:
+            return "@ui"
+        if self.ui_effect:
+            return "@blocking"
+        if self.is_nothrow:
+            return "@nothrow"
+        if self.is_noalloc:
+            return "@noalloc"
+        if self.is_alloc_arena:
+            return "@alloc"
+        if self.requires_clauses:
+            return "@requires"
+        if self.ensures_clauses:
+            return "@ensures"
+        return ""
 
 
 class Parser:
@@ -1312,7 +1385,7 @@ class Parser:
         self._refuse_field_annotation()
         vertex_input = ""
         specialize = self._match(TokenKind.AT_SPECIALIZE)
-        if not specialize and self._match(TokenKind.AT_VERTEX_INPUT):
+        if not specialize and self._match(TokenKind.AT_VERTEX_INPUT, TokenKind.AT_VERTEXINPUT):
             vertex_input = "vertex"
             if self._check(TokenKind.LPAREN):
                 self._advance()
@@ -1426,79 +1499,224 @@ class Parser:
                 return True
             offset += 1
 
-    def _parse_ui_annotation(self) -> tuple[bool, bool, str]:
-        """Parse optional `@ui`, `@ui(blocking)`, or `@blocking(category)`."""
-        if self._match(TokenKind.AT_UI):
-            if self._check(TokenKind.LPAREN) and not self._lparen_has_top_level_comma():
-                self._advance()
-                arg = self._peek()
-                if arg.type == TokenKind.IDENT and arg.value == "blocking" and self._peek(1).type == TokenKind.RPAREN:
-                    self._advance()
-                    self._advance()
-                    return True, True, ""
-                raise ParseError(UI_CLAUSE_ERROR, arg.line, arg.col)
-            return True, False, ""
-        if self._match(TokenKind.AT_BLOCKING):
-            self._expect(TokenKind.LPAREN, "'(' after @blocking")
-            cat = self._peek()
-            if cat.type != TokenKind.IDENT or cat.value not in BLOCKING_CATEGORIES:
-                raise ParseError(BLOCKING_CATEGORY_ERROR, cat.line, cat.col)
-            self._advance()
-            self._expect(TokenKind.RPAREN, "')' after @blocking category")
-            return False, False, cat.value
-        return False, False, ""
+    _BUNDLE_ANNOTATION_TOKENS = frozenset(
+        {
+            TokenKind.AT_GPU,
+            TokenKind.AT_REALTIME,
+            TokenKind.AT_UI,
+            TokenKind.AT_BLOCKING,
+            TokenKind.AT_NOTHROW,
+            TokenKind.AT_NOALLOC,
+            TokenKind.AT_ALLOC,
+            TokenKind.AT_REQUIRES,
+            TokenKind.AT_ENSURES,
+            TokenKind.AT_MUST_CLOSE,
+            TokenKind.AT_RESOURCE,
+            TokenKind.AT_ASPECT,
+            TokenKind.AT_SKIP,
+            TokenKind.AT_EFFECT,
+            TokenKind.AT_STATE,
+            TokenKind.AT_CUSTOM,
+        }
+    )
 
-    def _parse_effect_annotations(self) -> tuple[bool, bool, bool]:
-        is_nothrow = False
-        is_noalloc = False
-        is_alloc_arena = False
+    def _parse_effect_name_list(self) -> list[str]:
+        self._expect(TokenKind.LBRACKET, "'[' in @effect clause")
+        names: list[str] = []
+        if not self._check(TokenKind.RBRACKET):
+            while True:
+                tok = self._peek()
+                if not tok.value.startswith("@") or len(tok.value) < 2:
+                    raise ParseError(
+                        f"Expected '@annotation' name in @effect list, got '{tok.value}'", tok.line, tok.col
+                    )
+                self._advance()
+                raw = tok.value[1:]
+                if raw == "blocking" and self._match(TokenKind.LPAREN):
+                    cat = self._peek()
+                    if cat.type not in (TokenKind.IDENT, TokenKind.SPAWN) or cat.value not in BLOCKING_CATEGORIES:
+                        raise ParseError(BLOCKING_CATEGORY_ERROR, cat.line, cat.col)
+                    self._advance()
+                    self._expect(TokenKind.RPAREN, "')' after @blocking category")
+                    raw = f"blocking:{BLOCKING_CATEGORIES[cat.value]}"
+                names.append(raw)
+                if not self._match(TokenKind.COMMA):
+                    break
+        self._expect(TokenKind.RBRACKET, "']' after @effect list")
+        return names
+
+    def _parse_effect_decl_clause(self, bundle: AnnotationBundle) -> None:
+        self._expect(TokenKind.LPAREN, "'(' after @effect")
+        if self._check(TokenKind.RPAREN):
+            raise self._error("@effect(...) requires at least one clause ('forbids' or 'requiresCaller')")
         while True:
-            if self._match(TokenKind.AT_NOTHROW):
-                is_nothrow = True
-            elif self._match(TokenKind.AT_NOALLOC):
-                is_noalloc = True
-            elif self._match(TokenKind.AT_ALLOC):
+            key = self._expect(TokenKind.IDENT, "'forbids' or 'requiresCaller'")
+            self._expect(TokenKind.EQ, "'=' after @effect clause name")
+            items = self._parse_effect_name_list()
+            if key.value == "forbids":
+                bundle.effect_forbids.extend(items)
+            elif key.value == "requiresCaller":
+                bundle.effect_requires_caller.extend(items)
+            else:
+                raise ParseError(
+                    f"Unknown @effect clause '{key.value}'; expected 'forbids' or 'requiresCaller'", key.line, key.col
+                )
+            if not self._match(TokenKind.COMMA):
+                break
+        self._expect(TokenKind.RPAREN, "')' after @effect clauses")
+
+    def _validate_ui_blocking_combo(self, bundle: AnnotationBundle) -> None:
+        if bundle.is_ui and bundle.ui_effect:
+            if bundle.ui_blocking and bundle.ui_effect == "thread_wait":
+                return
+            if bundle.ui_blocking:
+                raise self._error("@ui(allowBlocking) can only be combined with @blocking(threadWait)")
+            raise self._error("@ui cannot be combined with @blocking")
+
+    def _validate_annotation_bundle(self, bundle: AnnotationBundle) -> None:
+        if bundle.is_noalloc and bundle.is_alloc_arena:
+            raise self._error("@noalloc and @alloc(arena) cannot be combined")
+        if bundle.gpu is not None and bundle.is_realtime:
+            raise self._error("@gpu and @realtime cannot be combined")
+        if bundle.gpu is not None and (bundle.is_ui or bundle.ui_effect):
+            raise self._error("@gpu cannot be combined with @ui or @blocking")
+        if bundle.gpu is not None and (bundle.is_nothrow or bundle.is_noalloc or bundle.is_alloc_arena):
+            raise self._error("@gpu cannot be combined with @nothrow, @noalloc or @alloc")
+        if bundle.gpu is not None and (bundle.requires_clauses or bundle.ensures_clauses):
+            raise self._error("@gpu cannot be combined with @requires or @ensures")
+        if bundle.is_realtime and (bundle.ui_blocking or bundle.ui_effect):
+            raise self._error("@realtime cannot be combined with @ui(blocking) or @blocking")
+        self._validate_ui_blocking_combo(bundle)
+
+    def _parse_annotation_bundle(self, existing: AnnotationBundle | None = None) -> AnnotationBundle:
+        """Parse zero or more stacked/inline annotations in any order."""
+        bundle = existing if existing is not None else AnnotationBundle()
+        while self._peek().type in self._BUNDLE_ANNOTATION_TOKENS:
+            tok = self._peek()
+            kind = tok.type
+            if kind == TokenKind.AT_GPU:
+                if bundle.gpu is not None:
+                    raise self._error("Duplicate @gpu annotation")
+                bundle.gpu = self._parse_gpu_stage()
+                if bundle.is_realtime:
+                    raise self._error("@gpu and @realtime cannot be combined")
+            elif kind == TokenKind.AT_REALTIME:
+                self._advance()
+                bundle.is_realtime = True
+                if bundle.gpu is not None:
+                    raise self._error("@gpu and @realtime cannot be combined")
+            elif kind == TokenKind.AT_UI:
+                self._advance()
+                if self._check(TokenKind.LPAREN) and not self._lparen_has_top_level_comma():
+                    self._advance()
+                    arg = self._peek()
+                    if (
+                        arg.type == TokenKind.IDENT
+                        and arg.value in ("blocking", "allowBlocking")
+                        and self._peek(1).type == TokenKind.RPAREN
+                    ):
+                        self._advance()
+                        self._advance()
+                        bundle.is_ui = True
+                        bundle.ui_blocking = True
+                    else:
+                        raise ParseError(UI_CLAUSE_ERROR, arg.line, arg.col)
+                else:
+                    bundle.is_ui = True
+                self._validate_ui_blocking_combo(bundle)
+            elif kind == TokenKind.AT_BLOCKING:
+                self._advance()
+                self._expect(TokenKind.LPAREN, "'(' after @blocking")
+                cat = self._peek()
+                if cat.type not in (TokenKind.IDENT, TokenKind.SPAWN) or cat.value not in BLOCKING_CATEGORIES:
+                    raise ParseError(BLOCKING_CATEGORY_ERROR, cat.line, cat.col)
+                self._advance()
+                self._expect(TokenKind.RPAREN, "')' after @blocking category")
+                bundle.ui_effect = BLOCKING_CATEGORIES[cat.value]
+                self._validate_ui_blocking_combo(bundle)
+            elif kind == TokenKind.AT_NOTHROW:
+                self._advance()
+                bundle.is_nothrow = True
+            elif kind == TokenKind.AT_NOALLOC:
+                self._advance()
+                bundle.is_noalloc = True
+            elif kind == TokenKind.AT_ALLOC:
+                self._advance()
                 self._expect(TokenKind.LPAREN, "'(' after @alloc")
                 arg = self._peek()
-                if arg.type != TokenKind.IDENT or arg.value != "arena":
-                    raise ParseError("@alloc(...) only accepts 'arena'", arg.line, arg.col)
+                if arg.type == TokenKind.IDENT and arg.value == "arena":
+                    self._advance()
+                    self._expect(TokenKind.RPAREN, "')' after @alloc(arena)")
+                    bundle.is_alloc_arena = True
+                elif arg.type == TokenKind.IDENT and arg.value == "none":
+                    self._advance()
+                    self._expect(TokenKind.RPAREN, "')' after @alloc(none)")
+                    bundle.is_noalloc = True
+                else:
+                    raise ParseError("@alloc(...) only accepts 'none' or 'arena'", arg.line, arg.col)
+            elif kind == TokenKind.AT_REQUIRES:
                 self._advance()
-                self._expect(TokenKind.RPAREN, "')' after @alloc(arena)")
-                is_alloc_arena = True
-            else:
-                break
-        if is_noalloc and is_alloc_arena:
-            raise self._error("@noalloc and @alloc(arena) cannot be combined")
-        return is_nothrow, is_noalloc, is_alloc_arena
-
-    def _parse_contract_annotations(self) -> tuple[list, list]:
-        requires_clauses = []
-        ensures_clauses = []
-        while True:
-            if self._match(TokenKind.AT_REQUIRES):
                 self._expect(TokenKind.LPAREN, "'(' after @requires")
-                requires_clauses.append(self._parse_expr())
+                bundle.requires_clauses.append(self._parse_expr())
                 self._expect(TokenKind.RPAREN, "')' after @requires condition")
-            elif self._match(TokenKind.AT_ENSURES):
+            elif kind == TokenKind.AT_ENSURES:
+                self._advance()
                 self._expect(TokenKind.LPAREN, "'(' after @ensures")
-                ensures_clauses.append(self._parse_expr())
+                bundle.ensures_clauses.append(self._parse_expr())
                 self._expect(TokenKind.RPAREN, "')' after @ensures condition")
-            else:
-                break
-        return requires_clauses, ensures_clauses
-
-    def _parse_must_close_annotation(self) -> tuple[bool, str]:
-        if not self._match(TokenKind.AT_MUST_CLOSE):
-            return False, ""
-        methods: list[str] = []
-        if self._match(TokenKind.LPAREN):
-            if self._check(TokenKind.RPAREN):
-                raise self._error("@must_close(...) requires at least one method name")
-            methods.append(self._expect(TokenKind.IDENT, "method name in @must_close").value)
-            while self._match(TokenKind.COMMA):
-                methods.append(self._expect(TokenKind.IDENT, "method name in @must_close").value)
-            self._expect(TokenKind.RPAREN, "')' after @must_close method list")
-        return True, ",".join(methods)
+            elif kind in (TokenKind.AT_MUST_CLOSE, TokenKind.AT_RESOURCE):
+                self._advance()
+                bundle.must_close = True
+                methods: list[str] = []
+                if self._match(TokenKind.LPAREN):
+                    if self._check(TokenKind.RPAREN):
+                        raise self._error(f"{tok.value}(...) requires at least one method name")
+                    methods.append(self._expect(TokenKind.IDENT, f"method name in {tok.value}").value)
+                    while self._match(TokenKind.COMMA):
+                        methods.append(self._expect(TokenKind.IDENT, f"method name in {tok.value}").value)
+                    self._expect(TokenKind.RPAREN, f"')' after {tok.value} method list")
+                bundle.must_close_methods = ",".join(methods)
+            elif kind == TokenKind.AT_ASPECT:
+                self._advance()
+                bundle.is_aspect = True
+            elif kind == TokenKind.AT_STATE:
+                self._advance()
+                bundle.is_state = True
+            elif kind == TokenKind.AT_SKIP:
+                self._advance()
+                self._expect(TokenKind.LPAREN, "'(' after @skip")
+                if self._check(TokenKind.RPAREN):
+                    raise self._error("@skip(...) requires at least one aspect name")
+                skip_args = []
+                skip_names = []
+                first_id = self._expect(TokenKind.IDENT, "aspect name in @skip")
+                skip_args.append(Identifier(name=first_id.value, line=first_id.line, col=first_id.col))
+                skip_names.append("")
+                while self._match(TokenKind.COMMA):
+                    next_id = self._expect(TokenKind.IDENT, "aspect name in @skip")
+                    skip_args.append(Identifier(name=next_id.value, line=next_id.line, col=next_id.col))
+                    skip_names.append("")
+                self._expect(TokenKind.RPAREN, "')' after @skip aspect list")
+                bundle.decorators.append(
+                    Decorator(name="skip", args=skip_args, arg_names=skip_names, line=tok.line, col=tok.col)
+                )
+            elif kind == TokenKind.AT_EFFECT:
+                self._advance()
+                bundle.has_effect_decl = True
+                self._parse_effect_decl_clause(bundle)
+            elif kind == TokenKind.AT_CUSTOM:
+                self._advance()
+                dec_name = tok.value[1:]
+                args = []
+                arg_names: list[str] = []
+                if self._match(TokenKind.LPAREN):
+                    args, arg_names = self._parse_arg_list()
+                    self._expect(TokenKind.RPAREN, f"')' after @{dec_name} arguments")
+                bundle.decorators.append(
+                    Decorator(name=dec_name, args=args, arg_names=arg_names, line=tok.line, col=tok.col)
+                )
+        self._validate_annotation_bundle(bundle)
+        return bundle
 
     def _parse_top_level_items(self) -> list:
         """Parse one top-level item; a declaration contributes one node per declarator."""
@@ -1509,62 +1727,73 @@ class Parser:
             return [self._parse_import_decl()]
 
         self._refuse_field_annotation()
-        must_close, must_close_methods = self._parse_must_close_annotation()
-        if must_close:
-            tok = self._peek()
-            if tok.type == TokenKind.ABSTRACT and self._peek(1).type == TokenKind.CLASS:
-                return [
-                    self._parse_class_decl(is_abstract=True, must_close=True, must_close_methods=must_close_methods)
-                ]
-            if tok.type == TokenKind.CLASS and self._peek(1).type == TokenKind.IDENT:
-                return [self._parse_class_decl(must_close=True, must_close_methods=must_close_methods)]
-            raise self._error("@must_close can only be applied to class declarations")
+        bundle = self._parse_annotation_bundle()
+        tok = self._peek()
 
-        is_realtime = False
+        # Contextual `annotation @Name;` declaration (with optional leading `@effect(...)`).
+        if tok.type == TokenKind.IDENT and tok.value == "annotation" and self._peek(1).type == TokenKind.AT_CUSTOM:
+            if (
+                bundle.has_function_annotations()
+                or bundle.must_close
+                or bundle.is_aspect
+                or bundle.is_state
+                or bundle.decorators
+            ):
+                raise self._error("Only @effect(...) can be applied to 'annotation' declarations")
+            ann_tok = self._advance()
+            name_tok = self._advance()
+            self._expect(TokenKind.SEMICOLON)
+            return [
+                AnnotationDecl(
+                    name=name_tok.value[1:],
+                    forbids=bundle.effect_forbids,
+                    requires_caller=bundle.effect_requires_caller,
+                    line=ann_tok.line,
+                    col=ann_tok.col,
+                )
+            ]
+
+        if bundle.has_effect_decl:
+            raise self._error("@effect can only be applied to 'annotation @name;' declarations")
+
         keep_return = False
-        gpu = self._parse_gpu_stage()
-        is_gpu = gpu is not None
-        tok = self._peek()
-        if tok.type == TokenKind.AT_REALTIME:
-            is_realtime = True
-            self._advance()
-            tok = self._peek()
-        if is_gpu and is_realtime:
-            raise self._error("@gpu and @realtime cannot be combined")
-        is_ui, ui_blocking, ui_effect = self._parse_ui_annotation()
-        is_nothrow, is_noalloc, is_alloc_arena = self._parse_effect_annotations()
-        requires_clauses, ensures_clauses = self._parse_contract_annotations()
-        tok = self._peek()
-        if is_gpu and (is_ui or ui_effect):
-            raise self._error("@gpu cannot be combined with @ui or @blocking")
-        if is_gpu and (is_nothrow or is_noalloc or is_alloc_arena):
-            raise self._error("@gpu cannot be combined with @nothrow, @noalloc or @alloc")
-        if is_gpu and (requires_clauses or ensures_clauses):
-            raise self._error("@gpu cannot be combined with @requires or @ensures")
-        if is_realtime and (ui_blocking or ui_effect):
-            raise self._error("@realtime cannot be combined with @ui(blocking) or @blocking")
         if tok.type == TokenKind.KEEP:
             keep_return = True
             self._advance()
             tok = self._peek()
 
-        no_fn_ann = (
-            not is_gpu
-            and not is_realtime
-            and not is_ui
-            and not ui_effect
-            and not is_nothrow
-            and not is_noalloc
-            and not is_alloc_arena
-            and not requires_clauses
-            and not ensures_clauses
-            and not keep_return
-        )
+        no_fn_ann = not bundle.has_function_annotations() and not keep_return and not bundle.is_state
+        if bundle.must_close or bundle.is_aspect:
+            if not no_fn_ann:
+                ann = "@must_close" if bundle.must_close else "@aspect"
+                raise self._error(f"{ann} cannot be combined with function annotations")
+            if tok.type == TokenKind.ABSTRACT and self._peek(1).type == TokenKind.CLASS:
+                return [
+                    self._parse_class_decl(
+                        is_abstract=True,
+                        must_close=bundle.must_close,
+                        must_close_methods=bundle.must_close_methods,
+                        is_aspect=bundle.is_aspect,
+                        decorators=bundle.decorators,
+                    )
+                ]
+            if tok.type == TokenKind.CLASS and self._peek(1).type == TokenKind.IDENT:
+                return [
+                    self._parse_class_decl(
+                        must_close=bundle.must_close,
+                        must_close_methods=bundle.must_close_methods,
+                        is_aspect=bundle.is_aspect,
+                        decorators=bundle.decorators,
+                    )
+                ]
+            ann = "@must_close" if bundle.must_close else "@aspect"
+            raise self._error(f"{ann} can only be applied to class declarations")
+
         if tok.type == TokenKind.INTERFACE and no_fn_ann:
-            return [self._parse_interface_decl()]
+            return [self._parse_interface_decl(decorators=bundle.decorators)]
         if tok.type == TokenKind.ABSTRACT and no_fn_ann:
             if self._peek(1).type == TokenKind.CLASS:
-                return [self._parse_class_decl(is_abstract=True)]
+                return [self._parse_class_decl(is_abstract=True, decorators=bundle.decorators)]
         if tok.type == TokenKind.CLASS and no_fn_ann:
             if self._peek(1).type == TokenKind.IDENT:
                 after = self._peek(2)
@@ -1574,37 +1803,39 @@ class Parser:
                     TokenKind.EXTENDS,
                     TokenKind.IMPLEMENTS,
                 ):
-                    return [self._parse_class_decl()]
+                    return [self._parse_class_decl(decorators=bundle.decorators)]
         if tok.type in (TokenKind.STRUCT, TokenKind.UNION) and no_fn_ann:
             next_tok = self._peek(1)
             if next_tok.type == TokenKind.IDENT:
                 if self._peek(2).type in (TokenKind.LBRACE, TokenKind.SEMICOLON):
-                    return self._parse_struct_decls()
+                    return self._parse_struct_decls(decorators=bundle.decorators)
             elif next_tok.type == TokenKind.LBRACE:
-                return self._parse_struct_decls()
+                return self._parse_struct_decls(decorators=bundle.decorators)
         if tok.type == TokenKind.ENUM and no_fn_ann:
             if self._peek(1).type == TokenKind.CLASS:
-                return [self._parse_rich_enum_decl()]
+                return [self._parse_rich_enum_decl(decorators=bundle.decorators)]
             if self._peek(1).type != TokenKind.IDENT or self._peek(2).type in (
                 TokenKind.LBRACE,
                 TokenKind.SEMICOLON,
             ):
-                return [self._parse_enum_decl()]
-        if tok.type == TokenKind.TYPEDEF and no_fn_ann:
+                return [self._parse_enum_decl(decorators=bundle.decorators)]
+        if tok.type == TokenKind.TYPEDEF and no_fn_ann and not bundle.decorators:
             return self._parse_typedef_decls()
         if self._is_type_start(tok):
             return self._parse_function_or_var_decl(
-                gpu,
-                is_realtime=is_realtime,
-                is_ui=is_ui,
-                ui_blocking=ui_blocking,
-                ui_effect=ui_effect,
-                is_nothrow=is_nothrow,
-                is_noalloc=is_noalloc,
-                is_alloc_arena=is_alloc_arena,
-                requires_clauses=requires_clauses,
-                ensures_clauses=ensures_clauses,
+                bundle.gpu,
+                is_realtime=bundle.is_realtime,
+                is_ui=bundle.is_ui,
+                ui_blocking=bundle.ui_blocking,
+                ui_effect=bundle.ui_effect,
+                is_nothrow=bundle.is_nothrow,
+                is_noalloc=bundle.is_noalloc,
+                is_alloc_arena=bundle.is_alloc_arena,
+                requires_clauses=bundle.requires_clauses,
+                ensures_clauses=bundle.ensures_clauses,
                 keep_return=keep_return,
+                is_state=bundle.is_state,
+                decorators=bundle.decorators,
             )
         raise self._error(f"Unexpected token '{tok.value}' at top level")
 
@@ -1673,7 +1904,7 @@ class Parser:
             segments.append(self._expect(TokenKind.IDENT, "module segment").value)
         return ".".join(segments)
 
-    def _parse_struct_decls(self) -> list:
+    def _parse_struct_decls(self, decorators: list[Decorator] | None = None) -> list:
         """``struct S { ... };``, ``union U { ... };`` or a tag forward."""
         tok = self._advance()
         is_union = tok.type == TokenKind.UNION
@@ -1691,6 +1922,7 @@ class Parser:
                     fields=[],
                     is_forward=True,
                     is_union=is_union,
+                    decorators=list(decorators or ()),
                     line=tok.line,
                     col=tok.col,
                     name_line=name_line,
@@ -1703,6 +1935,7 @@ class Parser:
             fields=fields,
             is_forward=False,
             is_union=is_union,
+            decorators=list(decorators or ()),
             line=tok.line,
             col=tok.col,
             name_line=name_line,
@@ -1938,7 +2171,7 @@ class Parser:
             is_union=keyword.type == TokenKind.UNION, fields=fields, line=keyword.line, col=keyword.col
         )
 
-    def _parse_interface_decl(self) -> InterfaceDecl:
+    def _parse_interface_decl(self, decorators: list[Decorator] | None = None) -> InterfaceDecl:
         tok = self._expect(TokenKind.INTERFACE)
         name_tok = self._expect(TokenKind.IDENT, "interface name")
 
@@ -1952,10 +2185,19 @@ class Parser:
         while not self._check(TokenKind.RBRACE) and not self._at_end():
             doc = self._doc_before()
             sig_ui = False
-            if self._match(TokenKind.AT_UI):
-                if self._check(TokenKind.LPAREN) and not self._lparen_has_top_level_comma():
-                    raise ParseError(UI_INTERFACE_BLOCKING, self._peek().line, self._peek().col)
-                sig_ui = True
+            sig_decorators: list[Decorator] = []
+            while self._peek().type in (TokenKind.AT_UI, TokenKind.AT_CUSTOM, TokenKind.AT_SKIP):
+                if self._match(TokenKind.AT_UI):
+                    if self._check(TokenKind.LPAREN) and not self._lparen_has_top_level_comma():
+                        raise ParseError(UI_INTERFACE_BLOCKING, self._peek().line, self._peek().col)
+                    sig_ui = True
+                else:
+                    sub = self._parse_annotation_bundle()
+                    if sub.ui_blocking:
+                        raise ParseError(UI_INTERFACE_BLOCKING, self._peek().line, self._peek().col)
+                    sig_ui = sig_ui or sub.is_ui
+                    sig_decorators.extend(sub.decorators)
+                    break
             keep_return = bool(self._match(TokenKind.KEEP))
             return_type = self._parse_type_expr()
             method_name = self._expect(TokenKind.IDENT, "method name")
@@ -1970,6 +2212,7 @@ class Parser:
                     params=params,
                     is_ui=sig_ui,
                     keep_return=keep_return,
+                    decorators=sig_decorators,
                     line=return_type.line,
                     col=return_type.col,
                     name_line=method_name.line,
@@ -1984,6 +2227,7 @@ class Parser:
             parent=parent,
             generic_params=generic_params,
             generic_value_params=generic_value_params,
+            decorators=list(decorators or ()),
             line=tok.line,
             col=tok.col,
             name_line=name_tok.line,
@@ -1991,7 +2235,12 @@ class Parser:
         )
 
     def _parse_class_decl(
-        self, is_abstract: bool = False, must_close: bool = False, must_close_methods: str = ""
+        self,
+        is_abstract: bool = False,
+        must_close: bool = False,
+        must_close_methods: str = "",
+        is_aspect: bool = False,
+        decorators: list[Decorator] | None = None,
     ) -> ClassDecl:
         if is_abstract:
             self._expect(TokenKind.ABSTRACT)
@@ -2036,6 +2285,8 @@ class Parser:
             is_abstract=is_abstract,
             must_close=must_close,
             must_close_methods=must_close_methods,
+            is_aspect=is_aspect,
+            decorators=list(decorators or ()),
             line=tok.line,
             col=tok.col,
             name_line=name_tok.line,
@@ -2044,6 +2295,10 @@ class Parser:
 
     def _parse_class_members(self, allow_abstract: bool = False) -> list:
         """Parse one class member declaration; a field declaration yields one per declarator."""
+        leading = self._parse_annotation_bundle()
+        if leading.must_close or leading.is_aspect or leading.has_effect_decl:
+            ann = "@must_close" if leading.must_close else ("@aspect" if leading.is_aspect else "@effect")
+            raise self._error(f"{ann} cannot be applied to class members")
         tok = self._peek()
         if self._starts_record_body():
             raise self._error("Anonymous struct and union members are only allowed in struct and union declarations")
@@ -2064,12 +2319,14 @@ class Parser:
             private_static = access == "private"
             access = "class"
             self._advance()
-        members = self._parse_class_member_body(tok, access, allow_abstract)
+        members = self._parse_class_member_body(tok, access, allow_abstract, leading)
         for member in members:
             member.is_private_static = private_static
         return members
 
-    def _parse_class_member_body(self, tok, access: str, allow_abstract: bool) -> list:
+    def _parse_class_member_body(
+        self, tok, access: str, allow_abstract: bool, leading: AnnotationBundle | None = None
+    ) -> list:
         """Parse a class member after its access specifier."""
         if self._starts_record_body():
             raise self._error("Anonymous struct and union members are only allowed in struct and union declarations")
@@ -2080,45 +2337,43 @@ class Parser:
 
         is_override = bool(self._match(TokenKind.OVERRIDE))
         self._refuse_field_annotation()
-        gpu = self._parse_gpu_stage()
-        is_gpu = gpu is not None
-        is_realtime = bool(self._match(TokenKind.AT_REALTIME))
-        if is_gpu and is_realtime:
-            raise self._error("@gpu and @realtime cannot be combined")
-        is_ui, ui_blocking, ui_effect = self._parse_ui_annotation()
-        is_nothrow, is_noalloc, is_alloc_arena = self._parse_effect_annotations()
-        requires_clauses, ensures_clauses = self._parse_contract_annotations()
-        if is_gpu and (is_ui or ui_effect):
-            raise self._error("@gpu cannot be combined with @ui or @blocking")
-        if is_gpu and (is_nothrow or is_noalloc or is_alloc_arena):
-            raise self._error("@gpu cannot be combined with @nothrow, @noalloc or @alloc")
-        if is_gpu and (requires_clauses or ensures_clauses):
-            raise self._error("@gpu cannot be combined with @requires or @ensures")
-        if is_realtime and (ui_blocking or ui_effect):
-            raise self._error("@realtime cannot be combined with @ui(blocking) or @blocking")
+        bundle = self._parse_annotation_bundle(leading)
+        if bundle.must_close or bundle.is_aspect or bundle.has_effect_decl:
+            ann = "@must_close" if bundle.must_close else ("@aspect" if bundle.is_aspect else "@effect")
+            raise self._error(f"{ann} cannot be applied to class members")
+        gpu = bundle.gpu
+        is_realtime = bundle.is_realtime
+        is_ui = bundle.is_ui
+        ui_blocking = bundle.ui_blocking
+        ui_effect = bundle.ui_effect
+        is_nothrow = bundle.is_nothrow
+        is_noalloc = bundle.is_noalloc
+        is_alloc_arena = bundle.is_alloc_arena
+        requires_clauses = bundle.requires_clauses
+        ensures_clauses = bundle.ensures_clauses
+        is_state = bundle.is_state
+        decorators = bundle.decorators
         keep_return = bool(self._match(TokenKind.KEEP))
         type_expr = self._parse_type_expr()
 
         if self._is_function_pointer_declarator(self.pos):
             if is_override:
                 raise self._error("override can only be applied to non-constructor methods")
-            if is_realtime:
-                raise self._error("@realtime cannot be applied to fields or properties")
-            if is_ui or ui_effect:
-                raise self._error(f"{'@ui' if is_ui else '@blocking'} cannot be applied to fields or properties")
-            if is_nothrow or is_noalloc or is_alloc_arena:
-                ann = "@nothrow" if is_nothrow else ("@noalloc" if is_noalloc else "@alloc")
-                raise self._error(f"{ann} cannot be applied to fields or properties")
-            if requires_clauses or ensures_clauses:
-                ann = "@requires" if requires_clauses else "@ensures"
-                raise self._error(f"{ann} cannot be applied to fields or properties")
+            if bundle.has_function_annotations():
+                raise self._error(
+                    f"{bundle.first_function_annotation_name()} cannot be applied to fields or properties"
+                )
             specifier = self._declarator_specifier(type_expr)
             name_tok, type_expr = self._parse_function_pointer_declarator(type_expr, name=True)
             assert name_tok is not None
-            return self._parse_field_decls(access, type_expr, name_tok, tok, specifier)
+            return self._parse_field_decls(
+                access, type_expr, name_tok, tok, specifier, is_state=is_state, decorators=decorators
+            )
         if self._check(TokenKind.LPAREN):
             if is_override:
                 raise self._error("override can only be applied to non-constructor methods")
+            if is_state:
+                raise self._error("@state can only be applied to variables or fields")
             return [
                 self._parse_method_rest(
                     access,
@@ -2141,12 +2396,15 @@ class Parser:
                     is_alloc_arena=is_alloc_arena,
                     requires_clauses=requires_clauses,
                     ensures_clauses=ensures_clauses,
+                    decorators=decorators,
                 )
             ]
 
         name_tok = self._expect(TokenKind.IDENT, "member name")
         name = name_tok.value
         if self._check(TokenKind.LT, TokenKind.LPAREN):
+            if is_state:
+                raise self._error("@state can only be applied to variables or fields")
             return [
                 self._parse_method_rest(
                     access,
@@ -2169,23 +2427,18 @@ class Parser:
                     is_alloc_arena=is_alloc_arena,
                     requires_clauses=requires_clauses,
                     ensures_clauses=ensures_clauses,
+                    decorators=decorators,
                 )
             ]
         if is_override:
             raise self._error("override can only be applied to non-constructor methods")
-        if is_realtime:
-            raise self._error("@realtime cannot be applied to fields or properties")
-        if is_ui or ui_effect:
-            raise self._error(f"{'@ui' if is_ui else '@blocking'} cannot be applied to fields or properties")
-        if is_nothrow or is_noalloc or is_alloc_arena:
-            ann = "@nothrow" if is_nothrow else ("@noalloc" if is_noalloc else "@alloc")
-            raise self._error(f"{ann} cannot be applied to fields or properties")
-        if requires_clauses or ensures_clauses:
-            ann = "@requires" if requires_clauses else "@ensures"
-            raise self._error(f"{ann} cannot be applied to fields or properties")
+        if bundle.has_function_annotations():
+            raise self._error(f"{bundle.first_function_annotation_name()} cannot be applied to fields or properties")
         specifier = self._declarator_specifier(type_expr)
         self._parse_declarator_array_suffix(type_expr)
         if self._check(TokenKind.LBRACE) and self._is_property_start():
+            if is_state:
+                raise self._error("@state can only be applied to variables or fields")
             return [
                 self._parse_property(
                     access,
@@ -2195,12 +2448,25 @@ class Parser:
                     tok.col,
                     name_tok.line,
                     name_tok.col,
+                    decorators=decorators,
                 )
             ]
 
-        return self._parse_field_decls(access, type_expr, name_tok, tok, specifier)
+        return self._parse_field_decls(
+            access, type_expr, name_tok, tok, specifier, is_state=is_state, decorators=decorators
+        )
 
-    def _parse_field_decls(self, access, type_expr, name_tok, tok, specifier) -> list[FieldDecl]:
+    def _parse_field_decls(
+        self,
+        access,
+        type_expr,
+        name_tok,
+        tok,
+        specifier,
+        *,
+        is_state: bool = False,
+        decorators: list[Decorator] | None = None,
+    ) -> list[FieldDecl]:
         """`public int x, y;` declares one field per declarator, each with its
         own initializer; the access specifier is copied to every one."""
         declarators = self._parse_declarators(type_expr, name_tok, tok, specifier=specifier)
@@ -2211,6 +2477,8 @@ class Parser:
                 type=declarator.type,
                 name=declarator.name,
                 initializer=declarator.initializer,
+                is_state=is_state,
+                decorators=list(decorators or ()),
                 line=declarator.line,
                 col=declarator.col,
                 name_line=declarator.name_line,
@@ -2242,6 +2510,7 @@ class Parser:
         is_alloc_arena: bool = False,
         requires_clauses: list | None = None,
         ensures_clauses: list | None = None,
+        decorators: list[Decorator] | None = None,
     ) -> MethodDecl:
         generic_params, generic_value_params = self._parse_generic_param_list()
         self._expect(TokenKind.LPAREN)
@@ -2275,6 +2544,7 @@ class Parser:
             is_abstract=is_abstract,
             is_override=is_override,
             keep_return=keep_return,
+            decorators=list(decorators or ()),
             line=line,
             col=col,
             name_line=name_line,
@@ -2290,7 +2560,17 @@ class Parser:
         self.pos = save
         return result
 
-    def _parse_property(self, access, type_expr, name, line, col, name_line=0, name_col=0) -> PropertyDecl:
+    def _parse_property(
+        self,
+        access,
+        type_expr,
+        name,
+        line,
+        col,
+        name_line=0,
+        name_col=0,
+        decorators: list[Decorator] | None = None,
+    ) -> PropertyDecl:
         """Parse C#-style property: type name { get; set; } or { get { ... } set { ... } }"""
         self._expect(TokenKind.LBRACE)
         has_getter = False
@@ -2334,6 +2614,7 @@ class Parser:
             has_setter=has_setter,
             getter_body=getter_body,
             setter_body=setter_body,
+            decorators=list(decorators or ()),
             line=line,
             col=col,
             name_line=name_line,
@@ -2342,7 +2623,7 @@ class Parser:
 
     # ---- Enum declaration ----
 
-    def _parse_enum_decl(self) -> EnumDecl:
+    def _parse_enum_decl(self, decorators: list[Decorator] | None = None) -> EnumDecl:
         tok = self._expect(TokenKind.ENUM)
         name = ""
         name_line, name_col = tok.line, tok.col
@@ -2352,7 +2633,15 @@ class Parser:
             name_line, name_col = name_tok.line, name_tok.col
         values = self._parse_enum_values()
         self._expect(TokenKind.SEMICOLON)
-        return EnumDecl(name=name, values=values, line=tok.line, col=tok.col, name_line=name_line, name_col=name_col)
+        return EnumDecl(
+            name=name,
+            values=values,
+            decorators=list(decorators or ()),
+            line=tok.line,
+            col=tok.col,
+            name_line=name_line,
+            name_col=name_col,
+        )
 
     def _parse_enum_values(self) -> list[EnumValue]:
         self._expect(TokenKind.LBRACE)
@@ -2373,7 +2662,7 @@ class Parser:
 
     # ---- Rich enum declaration ----
 
-    def _parse_rich_enum_decl(self) -> RichEnumDecl:
+    def _parse_rich_enum_decl(self, decorators: list[Decorator] | None = None) -> RichEnumDecl:
         """Parse: enum class Name { Variant1(type1 name1), Variant2, ... }"""
         tok = self._expect(TokenKind.ENUM)
         self._expect(TokenKind.CLASS)
@@ -2396,7 +2685,13 @@ class Parser:
                 break
         self._expect(TokenKind.RBRACE)
         return RichEnumDecl(
-            name=name, variants=variants, line=tok.line, col=tok.col, name_line=name_tok.line, name_col=name_tok.col
+            name=name,
+            variants=variants,
+            decorators=list(decorators or ()),
+            line=tok.line,
+            col=tok.col,
+            name_line=name_tok.line,
+            name_col=name_tok.col,
         )
 
     # ---- Typedef declaration ----
@@ -2465,6 +2760,8 @@ class Parser:
         requires_clauses: list | None = None,
         ensures_clauses: list | None = None,
         keep_return: bool = False,
+        is_state: bool = False,
+        decorators: list[Decorator] | None = None,
     ) -> list:
         """Disambiguate function vs variables at top level."""
         start = self._peek()
@@ -2473,7 +2770,7 @@ class Parser:
         has_contract = bool(requires_clauses) or bool(ensures_clauses)
 
         if self._check(TokenKind.VAR):
-            if is_gpu or is_realtime or is_ui or ui_effect or has_effect or has_contract:
+            if is_gpu or is_realtime or is_ui or ui_effect or has_effect or has_contract or decorators:
                 annotation = (
                     "@gpu"
                     if is_gpu
@@ -2495,7 +2792,11 @@ class Parser:
                                         else (
                                             "@alloc"
                                             if is_alloc_arena
-                                            else ("@requires" if requires_clauses else "@ensures")
+                                            else (
+                                                "@requires"
+                                                if requires_clauses
+                                                else ("@ensures" if ensures_clauses else f"@{decorators[0].name}")
+                                            )
                                         )
                                     )
                                 )
@@ -2516,6 +2817,7 @@ class Parser:
                     type=None,
                     name=name,
                     initializer=init,
+                    is_state=is_state,
                     line=start.line,
                     col=start.col,
                     name_line=name_tok.line,
@@ -2530,6 +2832,8 @@ class Parser:
         name = name_tok.value
 
         if self._check(TokenKind.LPAREN) and not function_pointer:
+            if is_state:
+                raise self._error("@state can only be applied to variables or fields")
             self._expect(TokenKind.LPAREN)
             params = self._parse_param_list(allow_unnamed=True)
             self._expect(TokenKind.RPAREN)
@@ -2554,6 +2858,7 @@ class Parser:
                         requires_clauses=list(requires_clauses or ()),
                         ensures_clauses=list(ensures_clauses or ()),
                         keep_return=keep_return,
+                        decorators=list(decorators or ()),
                         line=start.line,
                         col=start.col,
                         name_line=name_tok.line,
@@ -2580,13 +2885,14 @@ class Parser:
                     requires_clauses=list(requires_clauses or ()),
                     ensures_clauses=list(ensures_clauses or ()),
                     keep_return=keep_return,
+                    decorators=list(decorators or ()),
                     line=start.line,
                     col=start.col,
                     name_line=name_tok.line,
                     name_col=name_tok.col,
                 )
             ]
-        if is_gpu or is_realtime or is_ui or ui_effect or has_effect or has_contract:
+        if is_gpu or is_realtime or is_ui or ui_effect or has_effect or has_contract or decorators:
             annotation = (
                 "@gpu"
                 if is_gpu
@@ -2608,7 +2914,11 @@ class Parser:
                                     else (
                                         "@alloc"
                                         if is_alloc_arena
-                                        else ("@requires" if requires_clauses else "@ensures")
+                                        else (
+                                            "@requires"
+                                            if requires_clauses
+                                            else ("@ensures" if ensures_clauses else f"@{decorators[0].name}")
+                                        )
                                     )
                                 )
                             )
@@ -2618,6 +2928,9 @@ class Parser:
             )
             raise self._error(f"{annotation} cannot be applied to variables")
         declarators = self._parse_declarators(type_expr, name_tok, start, specifier=specifier)
+        if is_state:
+            for decl in declarators:
+                decl.is_state = True
         self._expect(TokenKind.SEMICOLON)
         return declarators
 
@@ -2736,7 +3049,7 @@ class Parser:
         """Lookahead to determine if current position starts a variable declaration."""
         tok = self._peek()
 
-        if tok.type == TokenKind.VAR:
+        if tok.type in (TokenKind.VAR, TokenKind.AT_STATE):
             return True
         return self._lookahead_is_var_decl(allow_comma_expr=allow_comma_expr)
 
@@ -2779,6 +3092,7 @@ class Parser:
 
     def _parse_declaration_head(self, tok: Token) -> list[VarDeclStmt]:
         """Parse a block-scope or C-for declaration up to its terminator."""
+        is_state = bool(self._match(TokenKind.AT_STATE))
         if self._check(TokenKind.VAR):
             self._advance()
             name_tok = self._expect(TokenKind.IDENT, "variable name")
@@ -2791,6 +3105,7 @@ class Parser:
                     type=None,
                     name=name,
                     initializer=init,
+                    is_state=is_state,
                     line=tok.line,
                     col=tok.col,
                     name_line=name_tok.line,
@@ -2801,7 +3116,11 @@ class Parser:
         type_expr = self._parse_type_expr()
         specifier = self._declarator_specifier(type_expr)
         name_tok, type_expr = self._parse_declarator_name(type_expr, "variable name")
-        return self._parse_declarators(type_expr, name_tok, tok, specifier=specifier)
+        declarators = self._parse_declarators(type_expr, name_tok, tok, specifier=specifier)
+        if is_state:
+            for decl in declarators:
+                decl.is_state = True
+        return declarators
 
     def _parse_return_stmt(self) -> ReturnStmt:
         tok = self._expect(TokenKind.RETURN)
@@ -3588,11 +3907,41 @@ class Parser:
         for unmatched in groups:
             self._group_arrows[id(unmatched)] = False
 
+    def _parse_lambda_param_list(self) -> list[Param]:
+        """Parse arrow lambda parameters, allowing untyped `(x, y) => ...` bindings."""
+        params: list[Param] = []
+        if self._check(TokenKind.RPAREN):
+            return params
+        if self._check(TokenKind.VOID) and self._peek(1).type == TokenKind.RPAREN:
+            self._advance()
+            return params
+        while True:
+            tok = self._peek()
+            if tok.type == TokenKind.IDENT and self._peek(1).type in (TokenKind.COMMA, TokenKind.RPAREN):
+                self._advance()
+                params.append(
+                    Param(
+                        type=TypeExpr(base="__infer", line=tok.line, col=tok.col),
+                        name=tok.value,
+                        default=None,
+                        keep=False,
+                        line=tok.line,
+                        col=tok.col,
+                        name_line=tok.line,
+                        name_col=tok.col,
+                    )
+                )
+            else:
+                params.append(self._parse_param(allow_unnamed=False))
+            if not self._match(TokenKind.COMMA):
+                break
+        return params
+
     def _parse_arrow_lambda(self) -> LambdaExpr:
         """Parse arrow lambda: (params) => expr  or  (params) => { body }"""
         tok = self._peek()
         self._expect(TokenKind.LPAREN)
-        params = self._parse_param_list()
+        params = self._parse_lambda_param_list()
         self._expect(TokenKind.RPAREN)
         self._expect(TokenKind.FAT_ARROW, "'=>'")
         if self._check(TokenKind.LBRACE):
