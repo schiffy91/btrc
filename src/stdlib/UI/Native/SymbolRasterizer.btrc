@@ -1,0 +1,318 @@
+//! Analytical signed-distance vector icon rasterizer built on `Library.Media.Image` primitives.
+//!
+//! `SymbolRasterizer` draws crisp anti-aliased RGBA icons and circular or
+//! rounded-rectangle badges identically across macOS, Windows, Linux, iOS,
+//! Android and Web without system symbol fonts or third-party graphics
+//! libraries.
+
+import Library.Core.Math;
+import Library.Media.Image;
+import Library.UI.Native.IImageHandle;
+import Library.UI.Native.Native;
+
+/// Portable icon glyphs drawn analytically by `SymbolRasterizer`.
+enum SymbolKind {
+	SYMBOL_SEARCH,
+	SYMBOL_CLOSE,
+	SYMBOL_PLUS,
+	SYMBOL_MINUS,
+	SYMBOL_CHECK,
+	SYMBOL_PLAY,
+	SYMBOL_PAUSE,
+	SYMBOL_STOP,
+	SYMBOL_RECORD,
+	SYMBOL_CHEVRON_LEFT,
+	SYMBOL_CHEVRON_RIGHT,
+	SYMBOL_CHEVRON_UP,
+	SYMBOL_CHEVRON_DOWN,
+	SYMBOL_FOLDER,
+	SYMBOL_FILE,
+	SYMBOL_GEAR,
+	SYMBOL_LOCK,
+	SYMBOL_SHIELD,
+	SYMBOL_GLOBE,
+	SYMBOL_REFRESH,
+	SYMBOL_VOLUME,
+	SYMBOL_MUTE,
+	SYMBOL_SLIDERS,
+	SYMBOL_SUN,
+	SYMBOL_MOON,
+	SYMBOL_INFO,
+	SYMBOL_WARNING
+};
+
+/// Stateless analytical SDF rasterizer for portable UI symbols and badges.
+///
+/// All drawing uses `Image` signed-distance primitives in normalized
+/// coordinates, so symbols stay sharp at 1x, 2x and 3x backing scales on every
+/// target platform.
+///
+/// @example Rasterize an icon and a circular badge
+/// ```btrc
+/// import Library.Media.Image;
+/// import Library.UI.Native.SymbolRasterizer;
+///
+/// var icon = SymbolRasterizer.rasterize(SYMBOL_SEARCH, 32, RGBA(240, 240, 245, 255));
+/// if (icon.width != 32 || icon.height != 32) { return 1; }
+/// var pill = SymbolRasterizer.badge(SYMBOL_CHECK, 32, RGBA(40, 160, 80, 255), RGBA(255, 255, 255, 255));
+/// if (pill.pixel(16, 16).alpha != 255) { return 1; }
+/// ```
+class SymbolRasterizer {
+	private class double resolvedStrokeWidth(double size, double strokeWidth) {
+		if (!Math.isFinite(strokeWidth)) { throw "SymbolRasterizer: strokeWidth must be finite"; }
+		if (strokeWidth > 0.0) { return strokeWidth; }
+		double autoWidth = Math.maxDouble(1.5, size * 0.09);
+		double cap = size * 0.35;
+		return autoWidth > cap ? cap : autoWidth;
+	}
+
+	private class void drawCrescent(Image canvas, double ox, double oy, double s, RGBA color) {
+		double cx = ox + s * 0.50;
+		double cy = oy + s * 0.50;
+		double outerR = s * 0.34;
+		double cutX = cx + outerR * 0.42;
+		double cutY = cy - outerR * 0.24;
+		double cutR = outerR * 0.84;
+		int startX = (int)Math.floorDouble(cx - outerR - 1.0);
+		int endX = (int)Math.ceilDouble(cx + outerR + 1.0);
+		int startY = (int)Math.floorDouble(cy - outerR - 1.0);
+		int endY = (int)Math.ceilDouble(cy + outerR + 1.0);
+		if (startX < 0) { startX = 0; }
+		if (startY < 0) { startY = 0; }
+		if (endX > canvas.width) { endX = canvas.width; }
+		if (endY > canvas.height) { endY = canvas.height; }
+		for (int py = startY; py < endY; py++) {
+			double y = (double)py + 0.5;
+			double dyOuter = y - cy;
+			double dyCut = y - cutY;
+			for (int px = startX; px < endX; px++) {
+				double x = (double)px + 0.5;
+				double dxOuter = x - cx;
+				double dxCut = x - cutX;
+				double dOuter = Math.sqrtDouble(dxOuter * dxOuter + dyOuter * dyOuter) - outerR;
+				double dCut = Math.sqrtDouble(dxCut * dxCut + dyCut * dyCut) - cutR;
+				double sdf = dOuter > -dCut ? dOuter : -dCut;
+				double coverage = 0.5 - sdf;
+				if (coverage > 0.0) {
+					canvas.compositePixel(px, py, color, coverage > 1.0 ? 1.0 : coverage);
+				}
+			}
+		}
+	}
+
+	private class void drawInto(Image canvas, SymbolKind kind, double ox, double oy, double s, RGBA color, double sw) {
+		double cx = ox + s * 0.50;
+		double cy = oy + s * 0.50;
+		double thin = Math.maxDouble(1.0, sw * 0.82);
+		double pi = Math.PIDouble();
+		double tau = Math.TAUDouble();
+		if (kind == SYMBOL_SEARCH) {
+			double lx = ox + s * 0.43;
+			double ly = oy + s * 0.43;
+			double lr = s * 0.24;
+			canvas.strokeCircle(lx, ly, lr, sw, color);
+			double offset = lr * 0.7071067811865475;
+			canvas.drawLine(lx + offset, ly + offset, ox + s * 0.84, oy + s * 0.84, sw, color);
+		} else if (kind == SYMBOL_CLOSE) {
+			canvas.drawLine(ox + s * 0.24, oy + s * 0.24, ox + s * 0.76, oy + s * 0.76, sw, color);
+			canvas.drawLine(ox + s * 0.76, oy + s * 0.24, ox + s * 0.24, oy + s * 0.76, sw, color);
+		} else if (kind == SYMBOL_PLUS) {
+			canvas.drawLine(ox + s * 0.20, cy, ox + s * 0.80, cy, sw, color);
+			canvas.drawLine(cx, oy + s * 0.20, cx, oy + s * 0.80, sw, color);
+		} else if (kind == SYMBOL_MINUS) {
+			canvas.drawLine(ox + s * 0.20, cy, ox + s * 0.80, cy, sw, color);
+		} else if (kind == SYMBOL_CHECK) {
+			canvas.drawLine(ox + s * 0.19, oy + s * 0.53, ox + s * 0.40, oy + s * 0.74, sw, color);
+			canvas.drawLine(ox + s * 0.40, oy + s * 0.74, ox + s * 0.82, oy + s * 0.28, sw, color);
+		} else if (kind == SYMBOL_PLAY) {
+			canvas.fillTriangle(ox + s * 0.30, oy + s * 0.20, ox + s * 0.82, cy, ox + s * 0.30, oy + s * 0.80, color);
+		} else if (kind == SYMBOL_PAUSE) {
+			double barR = Math.maxDouble(1.0, s * 0.045);
+			canvas.fillRoundedRect(ox + s * 0.24, oy + s * 0.20, s * 0.18, s * 0.60, barR, color);
+			canvas.fillRoundedRect(ox + s * 0.58, oy + s * 0.20, s * 0.18, s * 0.60, barR, color);
+		} else if (kind == SYMBOL_STOP) {
+			canvas.fillRoundedRect(ox + s * 0.22, oy + s * 0.22, s * 0.56, s * 0.56, s * 0.09, color);
+		} else if (kind == SYMBOL_RECORD) {
+			canvas.fillCircle(cx, cy, s * 0.30, color);
+		} else if (kind == SYMBOL_CHEVRON_LEFT) {
+			canvas.drawLine(ox + s * 0.62, oy + s * 0.22, ox + s * 0.34, cy, sw, color);
+			canvas.drawLine(ox + s * 0.34, cy, ox + s * 0.62, oy + s * 0.78, sw, color);
+		} else if (kind == SYMBOL_CHEVRON_RIGHT) {
+			canvas.drawLine(ox + s * 0.38, oy + s * 0.22, ox + s * 0.66, cy, sw, color);
+			canvas.drawLine(ox + s * 0.66, cy, ox + s * 0.38, oy + s * 0.78, sw, color);
+		} else if (kind == SYMBOL_CHEVRON_UP) {
+			canvas.drawLine(ox + s * 0.22, oy + s * 0.62, cx, oy + s * 0.34, sw, color);
+			canvas.drawLine(cx, oy + s * 0.34, ox + s * 0.78, oy + s * 0.62, sw, color);
+		} else if (kind == SYMBOL_CHEVRON_DOWN) {
+			canvas.drawLine(ox + s * 0.22, oy + s * 0.38, cx, oy + s * 0.66, sw, color);
+			canvas.drawLine(cx, oy + s * 0.66, ox + s * 0.78, oy + s * 0.38, sw, color);
+		} else if (kind == SYMBOL_FOLDER) {
+			canvas.strokeRoundedRect(ox + s * 0.14, oy + s * 0.30, s * 0.72, s * 0.48, s * 0.08, sw, color);
+			canvas.drawLine(ox + s * 0.14, oy + s * 0.34, ox + s * 0.18, oy + s * 0.22, sw, color);
+			canvas.drawLine(ox + s * 0.18, oy + s * 0.22, ox + s * 0.40, oy + s * 0.22, sw, color);
+			canvas.drawLine(ox + s * 0.40, oy + s * 0.22, ox + s * 0.48, oy + s * 0.30, sw, color);
+		} else if (kind == SYMBOL_FILE) {
+			canvas.drawLine(ox + s * 0.24, oy + s * 0.16, ox + s * 0.24, oy + s * 0.84, sw, color);
+			canvas.drawLine(ox + s * 0.24, oy + s * 0.84, ox + s * 0.76, oy + s * 0.84, sw, color);
+			canvas.drawLine(ox + s * 0.76, oy + s * 0.84, ox + s * 0.76, oy + s * 0.34, sw, color);
+			canvas.drawLine(ox + s * 0.24, oy + s * 0.16, ox + s * 0.58, oy + s * 0.16, sw, color);
+			canvas.drawLine(ox + s * 0.58, oy + s * 0.16, ox + s * 0.76, oy + s * 0.34, sw, color);
+			canvas.drawLine(ox + s * 0.58, oy + s * 0.16, ox + s * 0.58, oy + s * 0.34, thin, color);
+			canvas.drawLine(ox + s * 0.58, oy + s * 0.34, ox + s * 0.76, oy + s * 0.34, thin, color);
+			canvas.drawLine(ox + s * 0.35, oy + s * 0.54, ox + s * 0.65, oy + s * 0.54, thin, color);
+			canvas.drawLine(ox + s * 0.35, oy + s * 0.68, ox + s * 0.56, oy + s * 0.68, thin, color);
+		} else if (kind == SYMBOL_GEAR) {
+			canvas.strokeCircle(cx, cy, s * 0.23, sw, color);
+			canvas.strokeCircle(cx, cy, s * 0.09, thin, color);
+			double innerR = s * 0.26;
+			double outerR = s * 0.38;
+			double toothW = sw * 1.15;
+			for (int i = 0; i < 8; i++) {
+				double angle = (double)i * (pi * 0.25);
+				double dx = Math.cosDouble(angle);
+				double dy = Math.sinDouble(angle);
+				canvas.drawLine(cx + dx * innerR, cy + dy * innerR, cx + dx * outerR, cy + dy * outerR, toothW, color);
+			}
+		} else if (kind == SYMBOL_LOCK) {
+			canvas.strokeRoundedRect(ox + s * 0.22, oy + s * 0.46, s * 0.56, s * 0.38, s * 0.08, sw, color);
+			canvas.strokeArc(cx, oy + s * 0.35, s * 0.16, pi, tau, sw, color);
+			canvas.drawLine(ox + s * 0.34, oy + s * 0.35, ox + s * 0.34, oy + s * 0.46, sw, color);
+			canvas.drawLine(ox + s * 0.66, oy + s * 0.35, ox + s * 0.66, oy + s * 0.46, sw, color);
+			canvas.fillCircle(cx, oy + s * 0.65, Math.maxDouble(1.0, sw * 0.65), color);
+		} else if (kind == SYMBOL_SHIELD) {
+			canvas.drawLine(ox + s * 0.22, oy + s * 0.22, cx, oy + s * 0.15, sw, color);
+			canvas.drawLine(cx, oy + s * 0.15, ox + s * 0.78, oy + s * 0.22, sw, color);
+			canvas.drawLine(ox + s * 0.22, oy + s * 0.22, ox + s * 0.22, oy + s * 0.50, sw, color);
+			canvas.drawLine(ox + s * 0.78, oy + s * 0.22, ox + s * 0.78, oy + s * 0.50, sw, color);
+			canvas.drawLine(ox + s * 0.22, oy + s * 0.50, ox + s * 0.34, oy + s * 0.70, sw, color);
+			canvas.drawLine(ox + s * 0.34, oy + s * 0.70, cx, oy + s * 0.85, sw, color);
+			canvas.drawLine(ox + s * 0.78, oy + s * 0.50, ox + s * 0.66, oy + s * 0.70, sw, color);
+			canvas.drawLine(ox + s * 0.66, oy + s * 0.70, cx, oy + s * 0.85, sw, color);
+		} else if (kind == SYMBOL_GLOBE) {
+			double r = s * 0.34;
+			canvas.strokeCircle(cx, cy, r, sw, color);
+			canvas.drawLine(cx - r, cy, cx + r, cy, thin, color);
+			canvas.drawLine(cx, cy - r, cx, cy + r, thin, color);
+			double shift = s * 0.18;
+			double meridianR = Math.sqrtDouble(shift * shift + r * r);
+			double span = 1.083897092;
+			canvas.strokeArc(cx + shift, cy, meridianR, pi - span, pi + span, thin, color);
+			canvas.strokeArc(cx - shift, cy, meridianR, -span, span, thin, color);
+		} else if (kind == SYMBOL_REFRESH) {
+			double r = s * 0.29;
+			double tipAngle = -0.45;
+			canvas.strokeArc(cx, cy, r, tipAngle, tau - 1.25, sw, color);
+			double tipX = cx + r * Math.cosDouble(tipAngle);
+			double tipY = cy + r * Math.sinDouble(tipAngle);
+			canvas.drawLine(tipX, tipY, tipX + s * 0.04, tipY - s * 0.16, sw, color);
+			canvas.drawLine(tipX, tipY, tipX - s * 0.15, tipY - s * 0.02, sw, color);
+		} else if (kind == SYMBOL_VOLUME) {
+			canvas.fillRoundedRect(ox + s * 0.16, oy + s * 0.39, s * 0.16, s * 0.22, s * 0.03, color);
+			canvas.fillTriangle(ox + s * 0.24, cy, ox + s * 0.50, oy + s * 0.24, ox + s * 0.50, oy + s * 0.76, color);
+			canvas.strokeArc(ox + s * 0.54, cy, s * 0.14, -0.78, 0.78, thin, color);
+			canvas.strokeArc(ox + s * 0.54, cy, s * 0.27, -0.88, 0.88, thin, color);
+		} else if (kind == SYMBOL_MUTE) {
+			canvas.fillRoundedRect(ox + s * 0.16, oy + s * 0.39, s * 0.16, s * 0.22, s * 0.03, color);
+			canvas.fillTriangle(ox + s * 0.24, cy, ox + s * 0.50, oy + s * 0.24, ox + s * 0.50, oy + s * 0.76, color);
+			canvas.drawLine(ox + s * 0.62, oy + s * 0.37, ox + s * 0.84, oy + s * 0.63, sw, color);
+			canvas.drawLine(ox + s * 0.84, oy + s * 0.37, ox + s * 0.62, oy + s * 0.63, sw, color);
+		} else if (kind == SYMBOL_SLIDERS) {
+			double knobR = Math.maxDouble(1.4, s * 0.085);
+			double y0 = oy + s * 0.27;
+			double y1 = cy;
+			double y2 = oy + s * 0.73;
+			canvas.drawLine(ox + s * 0.16, y0, ox + s * 0.84, y0, thin, color);
+			canvas.drawLine(ox + s * 0.16, y1, ox + s * 0.84, y1, thin, color);
+			canvas.drawLine(ox + s * 0.16, y2, ox + s * 0.84, y2, thin, color);
+			canvas.fillCircle(ox + s * 0.35, y0, knobR, color);
+			canvas.fillCircle(ox + s * 0.66, y1, knobR, color);
+			canvas.fillCircle(ox + s * 0.42, y2, knobR, color);
+		} else if (kind == SYMBOL_SUN) {
+			canvas.strokeCircle(cx, cy, s * 0.17, sw, color);
+			double innerR = s * 0.29;
+			double outerR = s * 0.40;
+			for (int i = 0; i < 8; i++) {
+				double angle = (double)i * (pi * 0.25);
+				double dx = Math.cosDouble(angle);
+				double dy = Math.sinDouble(angle);
+				canvas.drawLine(cx + dx * innerR, cy + dy * innerR, cx + dx * outerR, cy + dy * outerR, thin, color);
+			}
+		} else if (kind == SYMBOL_MOON) {
+			SymbolRasterizer.drawCrescent(canvas, ox, oy, s, color);
+		} else if (kind == SYMBOL_INFO) {
+			canvas.strokeCircle(cx, cy, s * 0.36, sw, color);
+			canvas.fillCircle(cx, oy + s * 0.33, Math.maxDouble(1.0, sw * 0.62), color);
+			canvas.drawLine(cx, oy + s * 0.46, cx, oy + s * 0.68, sw, color);
+		} else if (kind == SYMBOL_WARNING) {
+			canvas.drawLine(cx, oy + s * 0.18, ox + s * 0.84, oy + s * 0.80, sw, color);
+			canvas.drawLine(ox + s * 0.84, oy + s * 0.80, ox + s * 0.16, oy + s * 0.80, sw, color);
+			canvas.drawLine(ox + s * 0.16, oy + s * 0.80, cx, oy + s * 0.18, sw, color);
+			canvas.drawLine(cx, oy + s * 0.39, cx, oy + s * 0.58, sw, color);
+			canvas.fillCircle(cx, oy + s * 0.70, Math.maxDouble(1.0, sw * 0.58), color);
+		}
+	}
+
+	/// Rasterizes one portable vector symbol onto a transparent square RGBA8 image.
+	///
+	/// @param kind which glyph to draw
+	/// @param pixelSize width and height of the output raster in pixels, 1 to 4096
+	/// @param color straight-alpha foreground colour
+	/// @param strokeWidth outline thickness in pixels; 0 or less auto-scales from `pixelSize`
+	/// @returns a newly allocated `pixelSize` x `pixelSize` RGBA8 image
+	/// @throws when `pixelSize` is outside 1..4096, `color` is null or `strokeWidth` is not finite
+	class Image rasterize(SymbolKind kind, int pixelSize, RGBA color, double strokeWidth = 0.0) {
+		if (pixelSize <= 0 || pixelSize > 4096) { throw "SymbolRasterizer: pixelSize must be between 1 and 4096"; }
+		if (color == null) { throw "SymbolRasterizer: color is null"; }
+		double s = (double)pixelSize;
+		double sw = SymbolRasterizer.resolvedStrokeWidth(s, strokeWidth);
+		var image = Image(pixelSize, pixelSize);
+		SymbolRasterizer.drawInto(image, kind, 0.0, 0.0, s, color, sw);
+		return image;
+	}
+
+	/// Rasterizes one portable vector symbol and converts it into a native image handle.
+	///
+	/// Safe to call from any thread without initializing `GUI`.
+	///
+	/// @param kind which glyph to draw
+	/// @param pixelSize width and height of the output raster in pixels, 1 to 4096
+	/// @param color straight-alpha foreground colour
+	/// @param strokeWidth outline thickness in pixels; 0 or less auto-scales from `pixelSize`
+	/// @returns a newly created platform image handle holding the rasterized symbol
+	/// @throws when `pixelSize` is outside 1..4096, `color` is null or `strokeWidth` is not finite
+	class IImageHandle rasterizeHandle(SymbolKind kind, int pixelSize, RGBA color, double strokeWidth = 0.0) {
+		var image = SymbolRasterizer.rasterize(kind, pixelSize, color, strokeWidth);
+		return GUI.createImageHandle(image);
+	}
+
+	/// Rasterizes a circular or rounded-rectangle badge with a centered vector symbol.
+	///
+	/// @param kind which glyph to center inside the badge
+	/// @param pixelSize width and height of the output raster in pixels, 1 to 4096
+	/// @param background straight-alpha badge fill colour
+	/// @param foreground straight-alpha symbol colour
+	/// @param cornerRadius rounded-rectangle radius in pixels; negative values draw a circle
+	/// @returns a newly allocated `pixelSize` x `pixelSize` RGBA8 image
+	/// @throws when `pixelSize` is outside 1..4096, a colour is null or `cornerRadius` is not finite
+	class Image badge(SymbolKind kind, int pixelSize, RGBA background, RGBA foreground, double cornerRadius = -1.0) {
+		if (pixelSize <= 0 || pixelSize > 4096) { throw "SymbolRasterizer: pixelSize must be between 1 and 4096"; }
+		if (background == null || foreground == null) { throw "SymbolRasterizer: badge color is null"; }
+		if (!Math.isFinite(cornerRadius)) { throw "SymbolRasterizer: cornerRadius must be finite"; }
+		double s = (double)pixelSize;
+		var image = Image(pixelSize, pixelSize);
+		if (cornerRadius < 0.0) {
+			double radius = Math.maxDouble(0.5, s * 0.5 - 0.5);
+			image.fillCircle(s * 0.5, s * 0.5, radius, background);
+		} else {
+			double inset = s > 2.0 ? 0.5 : 0.0;
+			image.fillRoundedRect(inset, inset, s - 2.0 * inset, s - 2.0 * inset, cornerRadius, background);
+		}
+		double pad = s * 0.18;
+		double inner = s - 2.0 * pad;
+		if (inner > 0.0) {
+			double sw = SymbolRasterizer.resolvedStrokeWidth(inner, 0.0);
+			SymbolRasterizer.drawInto(image, kind, pad, pad, inner, foreground, sw);
+		}
+		return image;
+	}
+}

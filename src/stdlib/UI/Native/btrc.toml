@@ -2,7 +2,7 @@ manifest-version = 1
 
 [package]
 name = "btrc_stdlib_ui_native"
-exports = ["ActionMailbox", "App", "BackgroundDispatch", "ControlEvents", "FilmstripScrubber", "GUICaptureLayer", "IApplication", "IButton", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MediaPagerInteraction", "Menu", "Native", "SharedFrameView", "SliderInteraction", "SliderValue", "TouchGestures", "TouchRecording", "UIWatchdog", "WebView", "ZoomGridInteraction"]
+exports = ["ActionMailbox", "App", "BackgroundDispatch", "ControlEvents", "FilmstripScrubber", "GUICaptureLayer", "IApplication", "IButton", "IContainer", "IDirectoryPicker", "IFilePicker", "IGPUView", "IGrid", "IImageHandle", "IImageView", "ILabel", "ILevelIndicator", "IPanel", "IProgressIndicator", "IScrollView", "ISelect", "ISharedFrameView", "ISlider", "IStack", "ITextField", "IView", "IWebView", "IWindow", "ImageGallery", "ImageGrid", "ImageTileCache", "KeyChords", "MacOS.AppKitText", "MacOS.MacOSRunLoop", "MediaPagerInteraction", "Menu", "Native", "Popover", "SearchField", "SharedFrameView", "SliderInteraction", "SliderValue", "SplitView", "SymbolRasterizer", "TextCache", "TouchGestures", "TouchRecording", "UIWatchdog", "WebView", "ZoomGridInteraction"]
 [dependencies]
 core = { path = "../../Core" }
 gpu = { path = "../../GPU" }

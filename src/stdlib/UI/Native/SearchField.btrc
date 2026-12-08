@@ -1,0 +1,458 @@
+//! Reusable native search bar composed of a styled panel, vector search icon, borderless text field and clear button.
+//!
+//! `SearchField` wraps `IPanel`, `IImageView`, borderless `ITextField` and an
+//! overlay clear `IButton` with optional `GUI.postAfter` debounce coalescing
+//! so rapid keystrokes deliver only the latest query while Enter submits
+//! immediately.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.UI.Native.ControlEvents;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IButton;
+import Library.UI.Native.IImageView;
+import Library.UI.Native.IPanel;
+import Library.UI.Native.ITextField;
+import Library.UI.Native.IView;
+import Library.UI.Native.Native;
+import Library.UI.Native.SymbolRasterizer;
+
+/// Receives search query changes and explicit submissions from a `SearchField`.
+interface ISearchFieldHandler {
+	/// Invoked when the search query changes (after any configured debounce delay) or is cleared.
+	@ui void searchChanged(string query);
+	/// Invoked immediately when the user submits the search query.
+	@ui void searchSubmitted(string query);
+}
+
+/// Scoped subscription handle returned by `SearchField.onSearch`.
+class SearchFieldRegistration implements ICallbackRegistration {
+	private SearchField? _owner;
+	private ISearchFieldHandler? _handler;
+	private bool _open = true;
+
+	/// Binds `handler` to `owner` until cancelled.
+	public SearchFieldRegistration(SearchField owner, ISearchFieldHandler handler) {
+		self._owner = owner;
+		self._handler = handler;
+	}
+
+	/// Returns the active handler while open, or null after cancellation.
+	public ISearchFieldHandler? activeHandler() { return self._open ? self._handler : null; }
+
+	/// Reports whether this subscription is still receiving search callbacks.
+	public bool isOpen() { return self._open; }
+
+	/// Unsubscribes this handler from the search field without waiting.
+	public CallbackCancellation cancel() {
+		if (!self._open) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self._open = false;
+		var owner = self._owner;
+		self._owner = null;
+		self._handler = null;
+		if (owner != null) { owner.removeRegistration(self); }
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports whether cancellation has completed.
+	public CallbackCancellation pollCompletion() { return self._open ? CALLBACK_CANCELLATION_NOT_REQUESTED : CALLBACK_CANCELLATION_COMPLETE; }
+}
+
+/// Cancels any pending debounce timer when the search field's owning `CallbackScope` closes.
+class SearchFieldLifecycle implements ICallbackRegistration {
+	private SearchField? _owner;
+	private bool _open = true;
+
+	/// Tracks `owner` so its pending debounce timer is cancelled on scope shutdown.
+	public SearchFieldLifecycle(SearchField owner) { self._owner = owner; }
+
+	/// Reports whether the search field's lifecycle scope remains open.
+	public bool isOpen() { return self._open; }
+
+	/// Cancels any pending debounce timer and releases the lifecycle reference.
+	public CallbackCancellation cancel() {
+		if (!self._open) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self._open = false;
+		var owner = self._owner;
+		self._owner = null;
+		if (owner != null) { owner.cancelPendingDebounce(); }
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports whether lifecycle cancellation has completed.
+	public CallbackCancellation pollCompletion() { return self._open ? CALLBACK_CANCELLATION_NOT_REQUESTED : CALLBACK_CANCELLATION_COMPLETE; }
+}
+
+/// Routes native `ITextField` draft changes to `SearchField`.
+class SearchFieldDraftAdapter implements ITextControlEventHandler {
+	private SearchField _owner;
+
+	/// Wraps `owner` to receive draft change events.
+	public SearchFieldDraftAdapter(SearchField owner) { self._owner = owner; }
+
+	/// Forwards a live text draft snapshot into `SearchField`.
+	public @ui void textEvent(TextControlEvent event) { self._owner.handleDraft(event.text); }
+}
+
+/// Routes native `ITextField` commit events to `SearchField`.
+class SearchFieldCommitAdapter implements ITextControlEventHandler {
+	private SearchField _owner;
+
+	/// Wraps `owner` to receive commit events.
+	public SearchFieldCommitAdapter(SearchField owner) { self._owner = owner; }
+
+	/// Forwards a committed text snapshot into `SearchField`.
+	public @ui void textEvent(TextControlEvent event) { self._owner.handleCommit(event.text); }
+}
+
+/// Routes clear-button activations to `SearchField.clear`.
+class SearchFieldClearAdapter implements IButtonAction {
+	private SearchField _owner;
+
+	/// Wraps `owner` to handle clear-button clicks.
+	public SearchFieldClearAdapter(SearchField owner) { self._owner = owner; }
+
+	/// Clears the search field when its clear button is activated.
+	public @ui void invoke() { self._owner.clear(); }
+}
+
+/// Delayed UI executor item that delivers one coalesced debounced search query.
+class SearchFieldDebounceWork implements IApplicationWork {
+	private SearchField _owner;
+	private long long _token;
+	private string _query;
+
+	/// Captures the search field, coalescing token and query string for delayed delivery.
+	public SearchFieldDebounceWork(SearchField owner, long long token, string query) {
+		self._owner = owner;
+		self._token = token;
+		self._query = query;
+	}
+
+	/// Delivers the debounced query if no newer edit superseded `token`.
+	public @ui void run() { self._owner.deliverDebounced(self._token, self._query); }
+}
+
+/// Reusable search bar composite with vector search icon, borderless text field, clear button and optional debounce.
+///
+/// Attach `root()` into any container or window, lay it out with `setFrame` or
+/// `layout`, style it with `setAppearance` and subscribe with `onSearch`.
+///
+/// @example Create and configure a debounced search bar
+/// ```btrc no-run
+/// import Library.Interop.Callback;
+/// import Library.Media.Image;
+/// import Library.UI.Native;
+/// import Library.UI.Native.SearchField;
+///
+/// GUI.initialize();
+/// var scope = CallbackScope();
+/// var search = SearchField("Filter tracks", scope, 0.15);
+/// search.setAppearance(RGBA(34, 36, 42, 255), RGBA(70, 74, 84, 255), RGBA(238, 240, 244, 255), RGBA(150, 156, 170, 255));
+/// scope.cancel();
+/// GUI.close();
+/// ```
+class SearchField {
+	private CallbackScope _owner;
+	private IPanel _root;
+	private IImageView _searchIcon;
+	private ITextField _field;
+	private IImageView _clearIcon;
+	private IButton _clearButton;
+	private double _debounceSeconds = 0.0;
+	private long long _debounceToken = 0LL;
+	private ICallbackRegistration? _pendingDebounce = null;
+	private string _query = "";
+	private RGBA _background;
+	private RGBA _border;
+	private RGBA _textColor;
+	private RGBA _iconColor;
+	private double _cornerRadius = 7.0;
+	private Vector<SearchFieldRegistration> _handlers = [];
+
+	/// Builds a search bar with the given placeholder text, callback scope and optional debounce interval.
+	///
+	/// @param placeholder hint shown when the search field is empty
+	/// @param owner callback scope owning internal control subscriptions and debounce timers
+	/// @param debounceSeconds delay in seconds to coalesce rapid keystrokes; 0 delivers immediately
+	/// @throws when `placeholder` or `owner` is null, `owner` is closed or `debounceSeconds` is invalid
+	public SearchField(string placeholder, CallbackScope owner, double debounceSeconds = 0.0) {
+		if (placeholder == null) { throw "SearchField placeholder is missing"; }
+		if (owner == null) { throw "SearchField requires a callback scope"; }
+		owner.requireExecutor();
+		if (!owner.isOpen()) { throw "SearchField callback scope is closing"; }
+		if (!Math.isFinite(debounceSeconds) || debounceSeconds < 0.0) { throw "SearchField debounceSeconds must be finite and non-negative"; }
+		self._owner = owner;
+		self._debounceSeconds = debounceSeconds;
+		self._background = RGBA(242, 242, 247, 255);
+		self._border = RGBA(200, 200, 208, 255);
+		self._textColor = RGBA(28, 28, 30, 255);
+		self._iconColor = RGBA(110, 110, 120, 255);
+		self._root = GUI.createPanel(self._background, self._cornerRadius);
+		self._root.setBorder(self._border, 1.0);
+		self._searchIcon = GUI.createImageView();
+		self._field = GUI.createTextField("", placeholder);
+		self._field.setBorderless(true);
+		self._field.setFont(13.0);
+		self._clearIcon = GUI.createImageView();
+		self._clearButton = GUI.createButton("");
+		self._clearButton.setBordered(false);
+		self._clearButton.setTransparent(true);
+		self._clearButton.setAccessibilityLabel("Clear search");
+		self._clearButton.setToolTip("Clear search");
+		self._root.attach(self._searchIcon);
+		self._root.attach(self._field);
+		self._root.attach(self._clearIcon);
+		self._root.attach(self._clearButton);
+		self.refreshIcons();
+		self.syncClearVisibility();
+		owner.track(SearchFieldLifecycle(self));
+		self._field.onDraftChanged(SearchFieldDraftAdapter(self), owner);
+		self._field.onCommit(SearchFieldCommitAdapter(self), owner);
+		self._clearButton.onAction(SearchFieldClearAdapter(self), owner);
+	}
+
+	private void refreshIcons() {
+		self._searchIcon.setImageHandle(SymbolRasterizer.rasterizeHandle(SYMBOL_SEARCH, 32, self._iconColor));
+		self._clearIcon.setImageHandle(SymbolRasterizer.rasterizeHandle(SYMBOL_CLOSE, 32, self._iconColor));
+	}
+
+	private void syncClearVisibility() {
+		bool visible = !self._query.isEmpty();
+		self._clearIcon.setVisible(visible);
+		self._clearButton.setVisible(visible);
+	}
+
+	/// Cancels any scheduled debounce callback that has not fired yet.
+	public void cancelPendingDebounce() {
+		self._debounceToken++;
+		var pending = self._pendingDebounce;
+		self._pendingDebounce = null;
+		if (pending != null && pending.isOpen()) { pending.cancel(); }
+	}
+
+	private void deliverChanged(string query) {
+		Vector<SearchFieldRegistration> snapshot = [];
+		for reg in self._handlers { snapshot.push(reg); }
+		for reg in snapshot {
+			var handler = reg.activeHandler();
+			if (handler != null) { handler.searchChanged(query); }
+		}
+	}
+
+	private void deliverSubmitted(string query) {
+		Vector<SearchFieldRegistration> snapshot = [];
+		for reg in self._handlers { snapshot.push(reg); }
+		for reg in snapshot {
+			var handler = reg.activeHandler();
+			if (handler != null) { handler.searchSubmitted(query); }
+		}
+	}
+
+	/// Processes a live text draft update, syncing clear-button visibility and scheduling debounce when configured.
+	///
+	/// @param text latest draft text in the search field
+	public void handleDraft(string text) {
+		string value = text == null ? "" : text;
+		self._query = value;
+		self.syncClearVisibility();
+		self.cancelPendingDebounce();
+		if (self._debounceSeconds <= 0.0) {
+			self.deliverChanged(value);
+			return;
+		}
+		long long token = self._debounceToken;
+		self._pendingDebounce = GUI.postAfter(self._debounceSeconds, SearchFieldDebounceWork(self, token, value));
+	}
+
+	/// Processes an explicit Enter/Return submission, cancelling any pending debounce and notifying immediately.
+	///
+	/// @param text committed query text
+	public void handleCommit(string text) {
+		string value = text == null ? "" : text;
+		self._query = value;
+		self.syncClearVisibility();
+		self.cancelPendingDebounce();
+		self.deliverSubmitted(value);
+	}
+
+	/// Delivers a scheduled debounced query if `token` is still current.
+	///
+	/// @param token coalescing generation assigned when the timer was scheduled
+	/// @param query query string captured for that generation
+	public void deliverDebounced(long long token, string query) {
+		if (token != self._debounceToken) { return; }
+		self._pendingDebounce = null;
+		self.deliverChanged(query);
+	}
+
+	/// Removes a cancelled handler registration from this search field.
+	///
+	/// @param registration registration to detach
+	public void removeRegistration(SearchFieldRegistration registration) {
+		for (int i = self._handlers.length - 1; i >= 0; i--) {
+			if (self._handlers.get(i) == registration) {
+				self._handlers.remove(i);
+			}
+		}
+	}
+
+	/// Returns the root `IPanel` view to attach into a parent container or window.
+	///
+	/// @returns the composite root view
+	public IView root() { return self._root; }
+
+	/// Returns the underlying borderless native `ITextField`.
+	///
+	/// @returns the embedded text field
+	public ITextField textField() { return self._field; }
+
+	/// Returns the overlay clear `IButton`.
+	///
+	/// @returns the embedded clear button
+	public IButton clearButton() { return self._clearButton; }
+
+	/// Reports whether the clear button is currently visible.
+	///
+	/// @returns true when the query is non-empty
+	public bool isClearVisible() { return self._clearButton.isVisible(); }
+
+	/// Arranges the search bar's children inside a `(width, height)` box in logical points.
+	///
+	/// @param width inner width in logical points
+	/// @param height inner height in logical points
+	/// @throws when `width` or `height` is negative or not finite
+	public void layout(double width, double height) {
+		if (!Math.isFinite(width) || !Math.isFinite(height) || width < 0.0 || height < 0.0) { throw "SearchField layout dimensions must be finite and non-negative"; }
+		double padX = Math.minDouble(8.0, width * 0.1);
+		double gap = Math.minDouble(6.0, width * 0.08);
+		double iconSize = Math.clampDouble(height * 0.52, 12.0, 18.0);
+		if (iconSize > height) { iconSize = height; }
+		double clearSize = Math.clampDouble(height * 0.56, 14.0, 20.0);
+		if (clearSize > height) { clearSize = height; }
+		double iconY = Math.maxDouble(0.0, (height - iconSize) * 0.5);
+		double clearY = Math.maxDouble(0.0, (height - clearSize) * 0.5);
+		double clearX = Math.maxDouble(padX + iconSize + gap, width - padX - clearSize);
+		if (clearX + clearSize > width) { clearX = Math.maxDouble(0.0, width - clearSize); }
+		double fieldX = padX + iconSize + gap;
+		double fieldW = Math.maxDouble(0.0, clearX - gap - fieldX);
+		double fieldH = Math.clampDouble(height - 6.0, 16.0, 24.0);
+		if (fieldH > height) { fieldH = height; }
+		double fieldY = Math.maxDouble(0.0, (height - fieldH) * 0.5);
+		self._searchIcon.arrange(padX, iconY, iconSize, iconSize);
+		self._field.arrange(fieldX, fieldY, fieldW, fieldH);
+		self._clearIcon.arrange(clearX, clearY, clearSize, clearSize);
+		self._clearButton.arrange(clearX, clearY, clearSize, clearSize);
+	}
+
+	/// Positions the root panel at `(x, y, width, height)` in its parent and lays out all inner controls.
+	///
+	/// @param x horizontal position in logical points
+	/// @param y vertical position in logical points
+	/// @param width outer width in logical points
+	/// @param height outer height in logical points
+	public void setFrame(double x, double y, double width, double height) {
+		self._root.arrange(x, y, width, height);
+		self.layout(width, height);
+	}
+
+	/// Styles the search bar's background, border, dark/light text contrast, vector icons and corner radius.
+	///
+	/// @param background panel fill colour
+	/// @param border panel outline colour
+	/// @param textColor desired foreground text colour used to choose light or dark native control appearance
+	/// @param iconColor foreground colour used to rasterize the search and clear vector symbols
+	/// @param cornerRadius panel corner radius in logical points
+	/// @throws when any colour is null or `cornerRadius` is negative or not finite
+	public void setAppearance(RGBA background, RGBA border, RGBA textColor, RGBA iconColor, double cornerRadius = 7.0) {
+		if (background == null || border == null || textColor == null || iconColor == null) { throw "SearchField appearance color is missing"; }
+		if (!Math.isFinite(cornerRadius) || cornerRadius < 0.0) { throw "SearchField cornerRadius must be finite and non-negative"; }
+		self._background = background;
+		self._border = border;
+		self._textColor = textColor;
+		self._iconColor = iconColor;
+		self._cornerRadius = cornerRadius;
+		self._root.setFill(background);
+		self._root.setBorder(border, 1.0);
+		self._root.setCornerRadius(cornerRadius);
+		double bgLum = 0.299 * (double)background.red + 0.587 * (double)background.green + 0.114 * (double)background.blue;
+		double textLum = 0.299 * (double)textColor.red + 0.587 * (double)textColor.green + 0.114 * (double)textColor.blue;
+		self._root.setDarkAppearance(bgLum < textLum);
+		self.refreshIcons();
+	}
+
+	/// Returns the current search query text.
+	///
+	/// @returns the live search query
+	public string query() { return self._query; }
+
+	/// Replaces the displayed query text and updates clear-button visibility.
+	///
+	/// When `notify` is false (the default), model state updates silently
+	/// without synthesizing a user callback; when true, the update runs through
+	/// the configured debounce and delivery path.
+	///
+	/// @param text replacement query string
+	/// @param notify whether to deliver the update to `onSearch` handlers
+	/// @throws when `text` is null
+	public void setQuery(string text, bool notify = false) {
+		if (text == null) { throw "SearchField query is missing"; }
+		self._field.setText(text);
+		if (notify) {
+			self.handleDraft(text);
+			return;
+		}
+		self.cancelPendingDebounce();
+		self._query = text;
+		self.syncClearVisibility();
+	}
+
+	/// Clears the search text, hides the clear button, cancels pending debounce work and notifies handlers if non-empty.
+	public void clear() {
+		bool hadQuery = !self._query.isEmpty() || self._pendingDebounce != null;
+		self.cancelPendingDebounce();
+		self._query = "";
+		self._field.setText("");
+		self.syncClearVisibility();
+		if (hadQuery) { self.deliverChanged(""); }
+	}
+
+	/// Requests keyboard focus for the embedded text field.
+	public void focus() { self._field.focus(); }
+
+	/// Immediately submits the current query, cancelling any pending debounce timer.
+	public void submit() { self.handleCommit(self._query); }
+
+	/// Sets the debounce interval in seconds for coalescing rapid keystrokes.
+	///
+	/// @param seconds delay in seconds; 0 delivers every change immediately
+	/// @throws when `seconds` is negative or not finite
+	public void setDebounceSeconds(double seconds) {
+		if (!Math.isFinite(seconds) || seconds < 0.0) { throw "SearchField debounceSeconds must be finite and non-negative"; }
+		self._debounceSeconds = seconds;
+	}
+
+	/// Returns the currently configured debounce delay in seconds.
+	///
+	/// @returns debounce interval in seconds
+	public double debounceSeconds() { return self._debounceSeconds; }
+
+	/// Registers a scoped handler for search changes and submissions.
+	///
+	/// @param handler callback receiver invoked on the UI executor
+	/// @param owner scope whose cancellation unsubscribes `handler`
+	/// @returns a cancellation handle for this subscription
+	/// @throws when `handler` or `owner` is null or `owner` is closed
+	public ICallbackRegistration onSearch(ISearchFieldHandler handler, CallbackScope owner) {
+		if (handler == null) { throw "SearchField handler is missing"; }
+		if (owner == null) { throw "SearchField subscription requires a callback scope"; }
+		owner.requireExecutor();
+		if (!owner.isOpen()) { throw "SearchField callback scope is closing"; }
+		var reg = SearchFieldRegistration(self, handler);
+		owner.track(reg);
+		self._handlers.push(reg);
+		return reg;
+	}
+}
