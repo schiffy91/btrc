@@ -1,0 +1,30 @@
+//! Portable system clipboard facade backed by the active GUI application.
+
+import Library.UI.Native.IClipboard;
+import Library.UI.Native.Native;
+
+/// Static convenience facade over the active GUI application's system clipboard.
+///
+/// @example Write and read clipboard text on the UI thread
+/// ```btrc no-run
+/// import Library.UI.Native;
+/// import Library.UI.Native.Clipboard;
+///
+/// GUI.initialize();
+/// Clipboard.setText("hello");
+/// string? text = Clipboard.getText();
+/// GUI.close();
+/// ```
+class Clipboard {
+	/// Reads plain UTF-8 text from the system clipboard, or returns null when no text is available.
+	class string? getText() { return GUI.clipboard().getText(); }
+
+	/// Replaces the system clipboard contents with plain UTF-8 text.
+	///
+	/// @param text UTF-8 string to place on the clipboard
+	/// @returns true when the platform clipboard accepted the text
+	class bool setText(string text) { return GUI.clipboard().setText(text); }
+
+	/// Reports whether plain UTF-8 text is currently available on the system clipboard.
+	class bool hasText() { return GUI.clipboard().hasText(); }
+}

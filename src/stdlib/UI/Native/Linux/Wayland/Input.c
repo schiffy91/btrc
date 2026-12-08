@@ -105,9 +105,18 @@ static bool pointerEvent(void *owner, uint32_t object, unsigned opcode, BtrcWayl
         if (down && s->pointerFocus) { s->pointerFocus->activationSeat = s->object; s->pointerFocus->activationSerial = serial; }
         unsigned button = code == BTN_LEFT ? 1 : code == BTN_MIDDLE ? 2 : code == BTN_RIGHT ? 3 : code == BTN_SIDE ? 4 : code == BTN_EXTRA ? 5 : 0;
         if (down && s->pointerFocus) {
+            uint32_t doubleClickMs = 400u;
+            const char *overrideMs = getenv("BTRC_DOUBLE_CLICK_MS");
+            if (overrideMs && *overrideMs) {
+                char *end = NULL;
+                unsigned long parsed = strtoul(overrideMs, &end, 10);
+                if (end != overrideMs && *end == '\0' && parsed >= 100ul && parsed <= 2000ul) {
+                    doubleClickMs = (uint32_t)parsed;
+                }
+            }
             float dx = s->x - s->clickX;
             float dy = s->y - s->clickY;
-            s->clicks = s->clickButton == button && s->clickWindow == s->pointerFocus->id && time - s->clickTime < 250 && dx*dx + dy*dy <= 25 ? s->clicks + 1 : 1;
+            s->clicks = s->clickButton == button && s->clickWindow == s->pointerFocus->id && time - s->clickTime < doubleClickMs && dx*dx + dy*dy <= 25 ? s->clicks + 1 : 1;
             s->clickTime = time;
             s->clickWindow = s->pointerFocus->id;
             s->clickX = s->x;

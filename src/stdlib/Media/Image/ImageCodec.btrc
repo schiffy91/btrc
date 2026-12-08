@@ -21,6 +21,37 @@
 import Library.Media.Image.FloatImage;
 import Library.Media.Image.Pixels;
 
+/// Identifies which segmentation engine produced a foreground mask.
+enum MaskProvenance {
+	/// Learned ML foreground or person segmentation from Apple Vision.
+	MASK_PROVENANCE_APPLE_VISION = 0,
+	/// Deterministic border-colour and centre-weighted saliency fallback.
+	MASK_PROVENANCE_BORDER_HEURISTIC = 1
+};
+
+/// Foreground segmentation matte paired with its dimensions and engine provenance.
+class ForegroundMask {
+	/// Matte samples, `width * height` bytes, from 0 (background) to 255 (foreground).
+	public Bytes pixels;
+	/// Width of the matte in pixels.
+	public int width;
+	/// Height of the matte in pixels.
+	public int height;
+	/// Engine that produced `pixels`, distinguishing hardware ML from the border heuristic.
+	public MaskProvenance provenance;
+
+	/// Pairs matte bytes with their dimensions and segmentation provenance.
+	public ForegroundMask(Bytes pixels, int width, int height, MaskProvenance provenance) {
+		self.pixels = pixels;
+		self.width = width;
+		self.height = height;
+		self.provenance = provenance;
+	}
+
+	/// Reports whether a learned hardware ML model produced this matte.
+	public bool isHardwareML() { return self.provenance == MASK_PROVENANCE_APPLE_VISION; }
+}
+
 /// The file formats `ImageCodec.encode` writes.
 enum ImageExportFormat {
 	/// Baseline JPEG: 8-bit sRGB, no alpha.
@@ -276,5 +307,22 @@ class ImageCodec {
 		int dstW = outWidth > 0 ? outWidth : image.width;
 		int dstH = outHeight > 0 ? outHeight : image.height;
 		return ImageCodecProvider.segmentForegroundMask(image, dstW, dstH);
+	}
+
+	/// Segments a foreground matte and reports whether hardware ML or the
+	/// fallback border heuristic produced it.
+	///
+	/// @param image straight RGBA in sRGB
+	/// @param outWidth the matte's width; 0 or less uses the image's
+	/// @param outHeight the matte's height; 0 or less uses the image's
+	/// @returns a `ForegroundMask` holding the matte bytes, dimensions and `MaskProvenance`
+	/// @platform linux partial Always reports `MASK_PROVENANCE_BORDER_HEURISTIC`.
+	/// @platform windows partial Always reports `MASK_PROVENANCE_BORDER_HEURISTIC`.
+	/// @platform android partial Always reports `MASK_PROVENANCE_BORDER_HEURISTIC`.
+	@blocking(compute)
+	class ForegroundMask segmentForegroundMaskWithProvenance(Image image, int outWidth = 0, int outHeight = 0) {
+		int dstW = outWidth > 0 ? outWidth : image.width;
+		int dstH = outHeight > 0 ? outHeight : image.height;
+		return ImageCodecProvider.segmentForegroundMaskWithProvenance(image, dstW, dstH);
 	}
 }

@@ -1,0 +1,67 @@
+//! Scoped display-link handler registration with re-entrant-safe cancellation.
+
+import Library.Interop.Callback;
+import Library.UI.Native.IWindow;
+
+/// Package-private notification hook invoked when a window's display-frame registrations change.
+interface IDisplayFrameLifecycle {
+	/// Reconciles the native OS display-link active state after registration changes.
+	void displayFrameHandlersChanged();
+}
+
+/// Scoped display-frame handler registration whose cancellation defers cleanup while a tick is active.
+class DisplayFrameRegistration implements ICallbackRegistration {
+	private IWindowDisplayFrameHandler? _handler;
+	private IDisplayFrameLifecycle? _owner;
+	private bool _open = true;
+	private int _active = 0;
+
+	/// Creates an active display-frame registration owned by `owner`.
+	public DisplayFrameRegistration(IDisplayFrameLifecycle owner, IWindowDisplayFrameHandler handler) {
+		self._owner = owner;
+		self._handler = handler;
+	}
+
+	/// Reports whether this display-frame registration remains open.
+	public bool isOpen() { return self._open; }
+
+	/// Delivers one display-frame event when this registration is still open.
+	public void invoke(DisplayFrameEvent event) {
+		if (!self._open) { return; }
+		var handler = self._handler;
+		if (handler == null) { return; }
+		self._active++;
+		try { handler.displayFrame(event); }
+		finally {
+			self._active--;
+			if (!self._open && self._active == 0) {
+				self._handler = null;
+				self._owner = null;
+			}
+		}
+	}
+
+	/// Cancels this registration, returning pending while a display-frame tick is executing on stack.
+	public CallbackCancellation cancel() {
+		bool wasOpen = self._open;
+		self._open = false;
+		var owner = self._owner;
+		if (self._active > 0) {
+			if (wasOpen && owner != null) { owner.displayFrameHandlersChanged(); }
+			return CALLBACK_CANCELLATION_PENDING;
+		}
+		self._handler = null;
+		self._owner = null;
+		if (wasOpen && owner != null) { owner.displayFrameHandlersChanged(); }
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Polls teardown completion after cancellation was requested.
+	public CallbackCancellation pollCompletion() {
+		if (self._open) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
+		if (self._active > 0) { return CALLBACK_CANCELLATION_PENDING; }
+		self._handler = null;
+		self._owner = null;
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+}

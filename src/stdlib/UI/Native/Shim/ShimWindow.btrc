@@ -7,6 +7,8 @@ import Library.Core.Collections.Vector;
 import Library.UI.Native.App;
 import Library.Media.Image;
 import Library.UI.Native.IWindow;
+import Library.UI.Native.DisplayFrameRegistration;
+import Library.UI.Native.RetiringScopeQueue;
 import Library.UI.Native.IView;
 import Library.UI.Native.UIWatchdog;
 import Library.UI.Native.TouchRecording;
@@ -168,6 +170,7 @@ class ShimKeys {
 interface IShimWindow extends IWindow {
 	unsigned int nativeId();
 	BtrcShimWindow* nativeWindowHandle();
+	void triggerDisplayFrame(unsigned long long timestampNs, unsigned long long targetTimestampNs, int refreshRateMillihertz, double displayScale);
 }
 
 /* A GTK window whose whole content is one GPU driver surface below it. The root view
@@ -175,7 +178,7 @@ interface IShimWindow extends IWindow {
  * hit-testing that tree, and keyboard input goes to window subscriptions,
  * then the focused control. Closing drains the subtree, then the GPU
  * resources, then the native window, in that order. */
-class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget {
+class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget, IDisplayFrameLifecycle {
 	private BtrcShimWindow* _window;
 	private unsigned int _id = 0u;
 	private ShimContext _context;
@@ -240,11 +243,17 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	private int _hoverTopId = 0;
 	private unsigned long long _hoverStart = 0ULL;
 	private int _cursorKind = 0;
+	private IScopeRetirer? _scopeRetirer = null;
+	private CallbackScope? _ownedScope = null;
+	private Vector<DisplayFrameRegistration> _displayFrameHandlers = [];
+	private bool _displayFrameActive = false;
+	private unsigned long long _displayFrameSequence = 0ULL;
 
-	public ShimWindow(ShimContext context, string title, double width, double height) {
+	public ShimWindow(ShimContext context, string title, double width, double height, IScopeRetirer? scopeRetirer = null) {
 		if (!Math.isFinite(width) || !Math.isFinite(height) || width <= 0.0 || height <= 0.0) { throw "Invalid window content size"; }
 		if (title == null) { throw "Native window title is missing"; }
 		self._context = context;
+		self._scopeRetirer = scopeRetirer;
 		self._title = title;
 		self._window = btrcShimWindowCreate(title, (int)Math.ceilDouble(width), (int)Math.ceilDouble(height));
 		if (self._window == null) { throw "Cannot create native window: " + Strings.copy((char*)btrcShimError()); }
@@ -1091,6 +1100,10 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 	public void dispatch(BtrcShimEvent* event) {
 		if (self._window == null || self._closing || self._closed || event == null) { return; }
 		unsigned int type = event->type;
+		if (type == (unsigned int)BTRC_SHIM_EVENT_DISPLAY_FRAME) {
+			self.deliverDisplayFrame(event->frameTimestampNs, event->frameTargetTimestampNs, event->frameRefreshRateMillihertz, event->frameDisplayScale, event->frameSequence);
+			return;
+		}
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_CLOSE_REQUESTED) { self._closeRequested = true; self._host.invalidation.mark(); return; }
 		if (type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_RESIZED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED || type == (unsigned int)BTRC_SHIM_EVENT_WINDOW_EXPOSED) {
 			self.layoutRoot(); self.refreshWindowState();
@@ -1332,6 +1345,96 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		return keys;
 	}
 
+	public CallbackScope scope() {
+		self.requireOpen();
+		var existing = self._ownedScope;
+		if (existing != null) { return existing; }
+		var created = CallbackScope();
+		self._ownedScope = created;
+		return created;
+	}
+
+	private bool hasOpenDisplayFrameHandlers() {
+		for reg in self._displayFrameHandlers {
+			if (reg.isOpen()) { return true; }
+		}
+		return false;
+	}
+
+	private void syncDisplayFrameLink() {
+		if (self._window == null) { return; }
+		bool shouldRun = self.isOpen() && self._displayFrameActive && self.hasOpenDisplayFrameHandlers();
+		btrcShimWindowSetDisplayFrameActive(self._window, shouldRun);
+	}
+
+	public void displayFrameHandlersChanged() {
+		self._context.requireUI();
+		self.syncDisplayFrameLink();
+	}
+
+	private void deliverDisplayFrame(unsigned long long timestampNs, unsigned long long targetTimestampNs, int refreshRateMillihertz, double displayScale, unsigned long long sequence) {
+		if (!self.isOpen() || !self._displayFrameActive) { return; }
+		unsigned long long seq = sequence > self._displayFrameSequence ? sequence : (self._displayFrameSequence + 1ULL);
+		self._displayFrameSequence = seq;
+		double scale = displayScale > 0.0 ? displayScale : self._host.scale;
+		var event = DisplayFrameEvent(timestampNs, targetTimestampNs, refreshRateMillihertz, scale, seq);
+		Vector<DisplayFrameRegistration> snapshot = [];
+		for (int i = self._displayFrameHandlers.length - 1; i >= 0; i--) {
+			var reg = self._displayFrameHandlers.get(i);
+			if (!reg.isOpen()) {
+				if (reg.pollCompletion() == CALLBACK_CANCELLATION_COMPLETE) { self._displayFrameHandlers.remove(i); }
+				continue;
+			}
+			snapshot.push(reg);
+		}
+		for (int i = snapshot.length - 1; i >= 0; i--) {
+			if (!self.isOpen() || !self._displayFrameActive) { break; }
+			var reg = snapshot.get(i);
+			if (reg.isOpen()) { reg.invoke(event); }
+		}
+		self.syncDisplayFrameLink();
+	}
+
+	public ICallbackRegistration onDisplayFrame(IWindowDisplayFrameHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null || owner == null) { throw "Window display-frame handler and owner are required"; }
+		var registration = DisplayFrameRegistration(self, handler);
+		try {
+			owner.track(registration);
+			self._callbacks.track(registration);
+		} catch (string error) {
+			registration.cancel();
+			throw error;
+		}
+		self._displayFrameHandlers.push(registration);
+		self.syncDisplayFrameLink();
+		return registration;
+	}
+
+	public void setDisplayFrameActive(bool active) {
+		self.requireOpen();
+		if (self._displayFrameActive == active) {
+			if (active) { self.syncDisplayFrameLink(); }
+			return;
+		}
+		self._displayFrameActive = active;
+		self.syncDisplayFrameLink();
+	}
+
+	public bool isDisplayFrameActive() {
+		self._context.requireUI();
+		return self.isOpen() && self._displayFrameActive;
+	}
+
+	public void triggerDisplayFrame(unsigned long long timestampNs, unsigned long long targetTimestampNs, int refreshRateMillihertz, double displayScale) {
+		self.requireOpen();
+		if (!self._displayFrameActive) { return; }
+		int mhz = refreshRateMillihertz > 0 ? refreshRateMillihertz : btrcShimWindowRefreshRateMillihertz(self._window);
+		double scale = displayScale > 0.0 ? displayScale : btrcShimWindowPixelDensity(self._window);
+		unsigned long long target = targetTimestampNs > timestampNs ? targetTimestampNs : (timestampNs + (mhz > 0 ? 1000000000000ULL / (unsigned long long)mhz : 16666667ULL));
+		self.deliverDisplayFrame(timestampNs, target, mhz, scale, self._displayFrameSequence + 1ULL);
+	}
+
 	public CallbackCancellation close() {
 		self._context.requireUI();
 		if (self._context.mutationDepth > 0) { throw "Cannot close a window during native tree mutation"; }
@@ -1339,6 +1442,15 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 		if (self._closeFailure != "") { throw self._closeFailure; }
 		if (!self._closing) {
 			self._closing = true; self._closeRequested = false;
+			self._displayFrameActive = false;
+			if (self._window != null) { btrcShimWindowSetDisplayFrameActive(self._window, false); }
+			var ownedScope = self._ownedScope;
+			self._ownedScope = null;
+			if (ownedScope != null) {
+				var retirer = self._scopeRetirer;
+				if (retirer != null) { retirer.retireScope(ownedScope); }
+				else { ownedScope.cancel(); }
+			}
 			var pending = self._transaction;
 			if (pending != null) { pending.resolve(WINDOW_CLOSE_OWNER_LOST); self._transaction = null; }
 			self.refreshInteraction(); self._host.invalidation.mark();
@@ -1370,6 +1482,7 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 			else { callbacks = self._callbacks.pollCompletion(); }
 			if (callbacks != CALLBACK_CANCELLATION_COMPLETE) { return callbacks; }
 			self._keys.clear();
+			self._displayFrameHandlers.clear();
 			var root = self._root;
 			if (root != null) {
 				IShimView closingRoot = root;

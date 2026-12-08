@@ -82,6 +82,8 @@ class MacOSPanelLayout implements IMacOSContainerLayout {
 class MacOSPanel implements IPanel, IMacOSView {
 	private MacOSContainer _container;
 	private MacOSPanelLayout _layout;
+	private bool _darkAppearance = false;
+	private bool _hasCustomAppearance = false;
 
 	public MacOSPanel(RGBA fill, double radius = 0.0) { self._layout = MacOSPanelLayout(fill, radius); self._container = MacOSContainer(self._layout); }
 
@@ -158,9 +160,26 @@ class MacOSPanel implements IPanel, IMacOSView {
 		var appearance = NSAppearance.appearanceNamed(dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua);
 		if (appearance == null) { throw "Native view appearance is unavailable"; }
 		view.setAppearance(appearance);
+		self._darkAppearance = dark;
+		self._hasCustomAppearance = true;
 	}
 
-	public void inheritAppearance() { self.stateNode().requireMutation(); self.nativeView().setAppearance(null); }
+	public void inheritAppearance() {
+		self.stateNode().requireMutation();
+		self.nativeView().setAppearance(null);
+		self._darkAppearance = false;
+		self._hasCustomAppearance = false;
+	}
+
+	public bool darkAppearance() {
+		self.stateNode().requireMutation();
+		return self._darkAppearance;
+	}
+
+	public bool hasCustomAppearance() {
+		self.stateNode().requireMutation();
+		return self._hasCustomAppearance;
+	}
 
 	public CallbackCancellation close() {
 		var state = self._container == null ? CALLBACK_CANCELLATION_COMPLETE : self._container.close();

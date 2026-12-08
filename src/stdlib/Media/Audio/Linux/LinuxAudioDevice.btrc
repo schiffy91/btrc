@@ -89,18 +89,52 @@ class AlsaHardwareDevice {
 
 	public AudioDeviceDescriptor descriptor(bool defaultInput, bool defaultOutput) { return AudioDeviceDescriptor(self._name, self._description, self._inputChannels, self._outputChannels, defaultInput && self._inputChannels > 0, defaultOutput && self._outputChannels > 0, self._capability); }
 
-	class AlsaProbe? probe(string path) {
+	class void readProcHwParams(string procPath, int* liveRate, int* livePeriod) {
+		if (procPath.isEmpty()) { return; }
+		var hw = File(procPath, "r");
+		while (hw.ok() && !hw.eof() && !hw.failed()) {
+			string line = hw.readLine().trim();
+			if (line.startsWith("rate:")) {
+				string rest = line.substring(5, line.length - 5).trim();
+				int space = rest.indexOf(" ");
+				string token = space > 0 ? rest.substring(0, space) : rest;
+				int parsed = Strings.toInt(token);
+				if (parsed >= 8000 && parsed <= 768000 && liveRate != null) { *liveRate = parsed; }
+			} else if (line.startsWith("period_size:")) {
+				string rest = line.substring(12, line.length - 12).trim();
+				int space = rest.indexOf(" ");
+				string token = space > 0 ? rest.substring(0, space) : rest;
+				int parsed = Strings.toInt(token);
+				if (parsed >= 1 && parsed <= 65536 && livePeriod != null) { *livePeriod = parsed; }
+			}
+		}
+		hw.close();
+	}
+
+	class AlsaProbe? probe(string path, string procHwPath = "") {
 		int descriptor = KernelPcm.openPath(path);
 		if (descriptor < 0) { return null; }
 		int channels = 0; int rateMin = 0; int rateMax = 0; int periodMin = 0; int periodMax = 0;
 		int result = KernelPcm.probe(descriptor, &channels, &rateMin, &rateMax, &periodMin, &periodMax);
+		int currentRate = 0; int currentPeriod = 0;
+		if (result >= 0) {
+			AlsaHardwareDevice.readProcHwParams(procHwPath, &currentRate, &currentPeriod);
+			if (currentRate <= 0 || currentPeriod <= 0) {
+				int refinedRate = 0; int refinedPeriod = 0;
+				KernelPcm.probeNegotiated(descriptor, channels, rateMin, rateMax, periodMin, periodMax, &refinedRate, &refinedPeriod);
+				if (currentRate <= 0) { currentRate = refinedRate; }
+				if (currentPeriod <= 0) { currentPeriod = refinedPeriod; }
+			}
+		}
 		KernelPcm.closeDescriptor(descriptor);
-		return result < 0 ? null : AlsaProbe(channels, rateMin, rateMax, periodMin, periodMax);
+		return result < 0 ? null : AlsaProbe(channels, rateMin, rateMax, periodMin, periodMax, currentRate, currentPeriod);
 	}
 
-	class AlsaHardwareDevice? describe(string name, string description, string prefix) {
-		var playback = AlsaHardwareDevice.probe(prefix + "p");
-		var capture = AlsaHardwareDevice.probe(prefix + "c");
+	class AlsaHardwareDevice? describe(string name, string description, string prefix, int card = -1, int device = -1) {
+		string procPlayback = card >= 0 && device >= 0 ? f"/proc/asound/card{card}/pcm{device}p/sub0/hw_params" : "";
+		string procCapture = card >= 0 && device >= 0 ? f"/proc/asound/card{card}/pcm{device}c/sub0/hw_params" : "";
+		var playback = AlsaHardwareDevice.probe(prefix + "p", procPlayback);
+		var capture = AlsaHardwareDevice.probe(prefix + "c", procCapture);
 		if (playback == null && capture == null) { return null; }
 		int outputChannels = playback == null ? 0 : playback.channels;
 		int inputChannels = capture == null ? 0 : capture.channels;
@@ -117,13 +151,17 @@ class AlsaProbe {
 	public int rateMax;
 	public int periodMin;
 	public int periodMax;
+	public int currentRate;
+	public int currentPeriod;
 
-	public AlsaProbe(int channels, int rateMin, int rateMax, int periodMin, int periodMax) {
+	public AlsaProbe(int channels, int rateMin, int rateMax, int periodMin, int periodMax, int currentRate = 0, int currentPeriod = 0) {
 		self.channels = channels;
 		self.rateMin = rateMin;
 		self.rateMax = rateMax;
 		self.periodMin = periodMin;
 		self.periodMax = periodMax;
+		self.currentRate = currentRate;
+		self.currentPeriod = currentPeriod;
 	}
 
 	public AudioStreamCapability capability() {
@@ -132,11 +170,11 @@ class AlsaProbe {
 		int minimumPeriod = self.periodMin < 1 ? 1 : self.periodMin;
 		int maximumPeriod = self.periodMax > 65536 ? 65536 : self.periodMax;
 		if (minimumRate > maximumRate || minimumPeriod > maximumPeriod) { return AudioStreamCapability.unknown(); }
-		int currentRate = 48000 >= minimumRate && 48000 <= maximumRate ? 48000 : (44100 >= minimumRate && 44100 <= maximumRate ? 44100 : minimumRate);
-		int currentPeriod = 256 >= minimumPeriod && 256 <= maximumPeriod ? 256 : minimumPeriod;
+		int resolvedRate = self.currentRate >= minimumRate && self.currentRate <= maximumRate ? self.currentRate : minimumRate;
+		int resolvedPeriod = self.currentPeriod >= minimumPeriod && self.currentPeriod <= maximumPeriod ? self.currentPeriod : minimumPeriod;
 		Vector<AudioSampleRateRange> ranges = [];
 		ranges.push(AudioSampleRateRange(minimumRate, maximumRate));
-		return AudioStreamCapability.available(ranges, currentRate, minimumPeriod, maximumPeriod, currentPeriod);
+		return AudioStreamCapability.available(ranges, resolvedRate, minimumPeriod, maximumPeriod, resolvedPeriod);
 	}
 }
 
@@ -190,7 +228,7 @@ class AlsaHardwareInventory {
 				}
 			}
 			string description = fields.get(1);
-			var entry = cached == null ? AlsaHardwareDevice.describe(name, description.trim(), prefix) : cached;
+			var entry = cached == null ? AlsaHardwareDevice.describe(name, description.trim(), prefix, card, device) : cached;
 			if (entry == null) { continue; }
 			devices.push(entry);
 			if (!cardId.isEmpty()) {
@@ -209,7 +247,10 @@ class AlsaHardwareInventory {
 		if (PulseClient.inventory(&serverInput, &serverOutput, &pipewire, routes) == 0 && (serverInput.channels > 0 || serverOutput.channels > 0)) {
 			Vector<AudioSampleRateRange> ranges = [];
 			ranges.push(AudioSampleRateRange(8000, 768000));
-			var capabilities = AudioStreamCapability.available(ranges, serverOutput.rate > 0 ? serverOutput.rate : serverInput.rate, 1, 65536, 256);
+			int serverRate = serverOutput.rate > 0 ? serverOutput.rate : serverInput.rate;
+			int serverPeriod = serverOutput.bufferFrames > 0 ? serverOutput.bufferFrames : serverInput.bufferFrames;
+			if (serverPeriod < 1 || serverPeriod > 65536) { serverPeriod = 256; }
+			var capabilities = AudioStreamCapability.available(ranges, serverRate, 1, 65536, serverPeriod);
 			var server = AlsaHardwareDevice("pulse", pipewire ? "PipeWire sound server" : "PulseAudio sound server", "pulse", "pulse", serverInput.channels, serverOutput.channels, capabilities);
 			devices.push(server); devices.push(server.named("default"));
 			if (pipewire) { devices.push(server.named("pipewire")); }
@@ -217,14 +258,17 @@ class AlsaHardwareInventory {
 		if (!routes.sink.isEmpty() || !routes.source.isEmpty()) {
 			Vector<AudioSampleRateRange> rates = [];
 			rates.push(AudioSampleRateRange(8000, 768000));
-			var capabilities = AudioStreamCapability.available(rates, routes.rate, 16, 8192, 256);
+			int jackPeriod = routes.bufferFrames >= 16 && routes.bufferFrames <= 8192 ? routes.bufferFrames : (serverOutput.bufferFrames >= 16 && serverOutput.bufferFrames <= 8192 ? serverOutput.bufferFrames : 256);
+			var capabilities = AudioStreamCapability.available(rates, routes.rate, 16, 8192, jackPeriod);
 			string inputPath = routes.source.isEmpty() ? "" : "pulse:" + routes.source;
 			string outputPath = routes.sink.isEmpty() ? "" : "pulse:" + routes.sink;
 			devices.push(AlsaHardwareDevice("jack", "JACK Audio Connection Kit", inputPath, outputPath, routes.inputChannels, routes.outputChannels, capabilities));
 		}
 		var configured = ConfiguredAlsaRoutes.load(PulseSocket.environment("ALSA_CONFIG_PATH"));
 		if (configured != null) {
-			var capability = AlsaProbe(256, 1, 768000, 1, 65536).capability();
+			int fallbackRate = serverOutput.rate > 0 ? serverOutput.rate : (serverInput.rate > 0 ? serverInput.rate : 48000);
+			int fallbackPeriod = serverOutput.bufferFrames > 0 ? serverOutput.bufferFrames : (serverInput.bufferFrames > 0 ? serverInput.bufferFrames : 256);
+			var capability = AlsaProbe(256, 8000, 768000, 1, 65536, fallbackRate, fallbackPeriod).capability();
 			for route in configured {
 				if (!AlsaHardwareInventory.configuredSelectable(route.name)) { continue; }
 				var entry = AlsaHardwareDevice(route.name, route.description, route.path, route.path, 256, 256, capability);

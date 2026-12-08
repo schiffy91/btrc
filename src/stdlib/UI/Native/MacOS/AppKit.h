@@ -7,6 +7,17 @@
 - (void)btrcEndSheet:(NSWindow *)sheet;
 @end
 
+@interface NSWindow (BtrcDisplayLink)
+- (void)btrcSetDisplayFrameActive:(BOOL)active wakeNotification:(NSString *)notificationName;
+- (void)btrcRefreshDisplayFrameScreen;
+- (BOOL)btrcTakeDisplayFrame;
+- (unsigned long long)btrcDisplayFrameTimestampNs;
+- (unsigned long long)btrcDisplayFrameTargetTimestampNs;
+- (int)btrcDisplayFrameRefreshRateMillihertz;
+- (double)btrcDisplayFrameDisplayScale;
+- (unsigned long long)btrcDisplayFrameSequence;
+@end
+
 @interface NSView (BtrcCursor)
 - (BOOL)btrcSetCursorKind:(int)kind;
 - (BOOL)btrcSetPixelCursor:(const unsigned char *)rgba width:(int)width height:(int)height hotX:(int)hotX hotY:(int)hotY;
@@ -30,6 +41,12 @@
 
 @interface NSApplication (BtrcAppName)
 - (void)btrcSetAppName:(NSString *)name;
+@end
+
+@interface NSApplication (BtrcClipboard)
+- (BOOL)btrcClipboardHasText;
+- (NSString *)btrcClipboardGetText;
+- (BOOL)btrcClipboardSetText:(NSString *)text;
 @end
 
 @interface NSImage (BtrcPixels)

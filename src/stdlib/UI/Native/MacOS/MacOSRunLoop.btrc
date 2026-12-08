@@ -248,6 +248,9 @@ class MacOSRunLoopSignal implements IApplicationNativeWake {
 	/// Signals the native run loop to service pending application work.
 	public void wake() { if (!self.requestTurn()) { throw "Native run-loop source is closing"; } }
 
+	/// Returns the internal AppKit notification name used to wake this signal on the main thread.
+	public NSString? notificationName() { self.requireMainThread(); return self._name; }
+
 	/// Stop a running AppKit loop. stop: is observed only after an NSEvent, not
 	/// after a timer or notification callback, so an application-defined event
 	/// wakes the loop. False, with the loop still running, when that event

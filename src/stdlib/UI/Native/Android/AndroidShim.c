@@ -21,6 +21,7 @@ _Static_assert(BTRC_SHIM_EVENT_WINDOW_MOUSE_ENTER == 11 && BTRC_SHIM_EVENT_WINDO
 _Static_assert(BTRC_SHIM_EVENT_KEY_DOWN == 16 && BTRC_SHIM_EVENT_TEXT_INPUT == 19 && BTRC_SHIM_EVENT_MOUSE_MOTION == 20 && BTRC_SHIM_EVENT_MOUSE_WHEEL == 23, "Shim.java's input events");
 _Static_assert(BTRC_SHIM_EVENT_CONTROL_ACTIVATED == 24 && BTRC_SHIM_EVENT_CONTROL_SLIDER_PRESSED == 27 && BTRC_SHIM_EVENT_CONTROL_SELECT_OPENED == 31, "Shim.java's control events");
 _Static_assert(BTRC_SHIM_EVENT_CONTROL_TEXT_CHANGED == 35 && BTRC_SHIM_EVENT_CONTROL_SCROLLBAR_CHANGED == 38 && BTRC_SHIM_EVENT_CONTROL_WEB_NAVIGATION == 40, "Shim.java's control events");
+_Static_assert(BTRC_SHIM_EVENT_DISPLAY_FRAME == 46, "Shim.java's display-frame event");
 _Static_assert(BTRC_SHIM_KEY_ESCAPE == 1 && BTRC_SHIM_KEY_RETURN == 2 && BTRC_SHIM_KEY_SPACE == 4 && BTRC_SHIM_KEY_TAB == 9 && BTRC_SHIM_KEY_END == 13 && BTRC_SHIM_KEY_V == 20, "Shim.java's keys");
 _Static_assert(BTRC_SHIM_KEY_PAGE_UP == 21 && BTRC_SHIM_KEY_PAGE_DOWN == 22, "Shim.java's page keys");
 _Static_assert(BTRC_SHIM_TOUCH_BEGAN == 0 && BTRC_SHIM_TOUCH_MOVED == 1 && BTRC_SHIM_TOUCH_STATIONARY == 2 &&
@@ -160,6 +161,23 @@ void btrcAndroidQueueFilter(bool (*accept)(const BtrcShimEvent* event)) {
 	pthread_mutex_lock(&btrcAndroidQueue.lock);
 	btrcAndroidQueue.accept = accept;
 	pthread_mutex_unlock(&btrcAndroidQueue.lock);
+}
+
+/* Demand-driven Choreographer display-frame event from Android UI thread. */
+JNIEXPORT void JNICALL Java_dev_btrc_shim_Shim_pushDisplayFrame(JNIEnv* env, jclass type, jint window,
+        jlong timestampNs, jlong targetTimestampNs, jint refreshRateMillihertz, jdouble displayScale, jlong sequence) {
+    (void)env;
+    (void)type;
+    BtrcShimEvent event;
+    memset(&event, 0, sizeof event);
+    event.type = BTRC_SHIM_EVENT_DISPLAY_FRAME;
+    event.window = (unsigned int)window;
+    event.frameTimestampNs = timestampNs > 0 ? (unsigned long long)timestampNs : 0ULL;
+    event.frameTargetTimestampNs = targetTimestampNs > 0 ? (unsigned long long)targetTimestampNs : 0ULL;
+    event.frameRefreshRateMillihertz = (int)refreshRateMillihertz;
+    event.frameDisplayScale = (double)displayScale;
+    event.frameSequence = sequence > 0 ? (unsigned long long)sequence : 0ULL;
+    (void)btrcAndroidPush(&event, NULL);
 }
 
 /* Keep every contact of one native frame together. MotionEvent pointer ids span 0..31. */
@@ -502,6 +520,13 @@ long long btrcShimWindowDisplayId(BtrcShimWindow* window) {
 	jlong did = (*env)->CallStaticLongMethod(env, btrcAndroidShim, method, (jint)(window ? window->id : 0u));
 	BTRC_ANDROID_DONE(env);
 	return (long long)did;
+}
+
+void btrcShimWindowSetDisplayFrameActive(BtrcShimWindow* window, bool active) {
+	if (!btrcAndroidShim || !window) { return; }
+	BTRC_ANDROID_CALL(env, "windowSetDisplayFrameActive", "(IZ)V");
+	(*env)->CallStaticVoidMethod(env, btrcAndroidShim, method, (jint)window->id, active ? JNI_TRUE : JNI_FALSE);
+	BTRC_ANDROID_DONE(env);
 }
 
 void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor) {

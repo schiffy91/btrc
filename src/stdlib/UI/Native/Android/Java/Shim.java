@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 import android.os.Environment;
 import android.provider.DocumentsContract;
 import android.view.PointerIcon;
+import android.view.Choreographer;
 import android.view.Display;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -91,6 +92,7 @@ public final class Shim {
     static final int SLIDER_PRESSED = 27, SLIDER_CHANGED = 28, SLIDER_RELEASED = 29, SLIDER_CANCELLED = 30;
     static final int SELECT_OPENED = 31, SELECT_CANDIDATE = 32, SELECT_CHOSEN = 33, SELECT_DISMISSED = 34;
     static final int TEXT_CHANGED = 35, TEXT_ACTIVATED = 36, TEXT_ESCAPED = 37, SCROLLBAR_CHANGED = 38, WEB_MESSAGE = 39, WEB_NAVIGATION = 40;
+    static final int DISPLAY_FRAME = 46;
     static final int KEY_ESCAPE = 1, KEY_RETURN = 2, KEY_SPACE = 4, KEY_LEFT = 5, KEY_RIGHT = 6, KEY_UP_ARROW = 7, KEY_DOWN_ARROW = 8, KEY_TAB = 9;
     static final int KEY_BACKSPACE = 10, KEY_DELETE = 11, KEY_HOME = 12, KEY_END = 13, KEY_A = 18, KEY_C = 19, KEY_V = 20;
     static final int KEY_LSHIFT = 14, KEY_RSHIFT = 15, KEY_LALT = 16, KEY_RALT = 17, KEY_PAGE_UP = 21, KEY_PAGE_DOWN = 22;
@@ -111,6 +113,9 @@ public final class Shim {
 
     /** One event for the program's queue. Safe from any thread. */
     static native void push(int type, int window, int control, float x, float y, float wheelX, float wheelY, int button, int clicks, int scancode, int key, int modifiers, int data1, int data2, int down, double value, String text);
+
+    /** One demand-driven Choreographer display-link frame event. Safe from any thread. */
+    static native void pushDisplayFrame(int window, long timestampNs, long targetTimestampNs, int refreshRateMillihertz, double displayScale, long sequence);
 
     static void attach(ShimActivity host) {
         activity = host;
@@ -220,6 +225,9 @@ public final class Shim {
         int appearanceMode; /* 0 = inherit, 1 = light, 2 = dark */
         Dialog sheetDialog;
         Window sheetParent;
+        boolean displayFrameActive;
+        long displayFrameSeq;
+        Choreographer.FrameCallback frameCallback;
 
         Window(Context context, int id, String title) {
             super(context);
@@ -621,6 +629,7 @@ public final class Shim {
                 if (window == null) {
                     return;
                 }
+                stopDisplayFrameOnUi(window);
                 detachSheet(window, false);
                 shown.remove(window);
                 windows.remove(id);
@@ -888,6 +897,49 @@ public final class Shim {
     static long windowDisplayId(final int id) {
         Display d = activeDisplay();
         return d != null ? (long)d.getDisplayId() : 0L;
+    }
+
+    private static void stopDisplayFrameOnUi(Window window) {
+        if (window == null) { return; }
+        window.displayFrameActive = false;
+        if (window.frameCallback != null) {
+            Choreographer.getInstance().removeFrameCallback(window.frameCallback);
+            window.frameCallback = null;
+        }
+    }
+
+    static void windowSetDisplayFrameActive(final int id, final boolean active) {
+        onUi(new Runnable() {
+            @Override
+            public void run() {
+                final Window window = windows.get(id);
+                if (window == null) { return; }
+                if (!active) {
+                    stopDisplayFrameOnUi(window);
+                    return;
+                }
+                if (window.displayFrameActive && window.frameCallback != null) { return; }
+                window.displayFrameActive = true;
+                window.frameCallback = new Choreographer.FrameCallback() {
+                    @Override
+                    public void doFrame(long frameTimeNanos) {
+                        if (!window.displayFrameActive || windows.get(id) != window) {
+                            window.frameCallback = null;
+                            return;
+                        }
+                        int refreshMhz = windowRefreshRateMillihertz(id);
+                        if (refreshMhz <= 0) { refreshMhz = 60000; }
+                        long periodNs = 1000000000000L / (long)refreshMhz;
+                        window.displayFrameSeq += 1L;
+                        pushDisplayFrame(id, frameTimeNanos, frameTimeNanos + periodNs, refreshMhz, (double)density, window.displayFrameSeq);
+                        if (window.displayFrameActive && windows.get(id) == window) {
+                            Choreographer.getInstance().postFrameCallback(this);
+                        }
+                    }
+                };
+                Choreographer.getInstance().postFrameCallback(window.frameCallback);
+            }
+        });
     }
 
     static void windowSetCursor(final int id, final int kind) {

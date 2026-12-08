@@ -125,6 +125,7 @@ bool btrcShimWindowIsHidden(BtrcShimWindow *w) { return !w->native->visible; }
 bool btrcShimWindowIsMinimized(BtrcShimWindow *w) { return w->native->suspended; }
 int btrcShimWindowRefreshRateMillihertz(BtrcShimWindow *w) { return btrcWaylandWindowRefreshRateMillihertz(w ? w->native : NULL); }
 long long btrcShimWindowDisplayId(BtrcShimWindow *w) { return btrcWaylandWindowDisplayId(w ? w->native : NULL); }
+void btrcShimWindowSetDisplayFrameActive(BtrcShimWindow *w, bool active) { btrcWaylandWindowSetDisplayFrameActive(w ? w->native : NULL, active); }
 void btrcShimWindowSetCursor(BtrcShimWindow *w, int kind) { btrcWaylandWindowCursor(w->native, kind); }
 bool btrcShimWindowSetPixelCursor(BtrcShimWindow *w, const unsigned char *rgba, int width, int height, int hotX, int hotY) {
     return btrcWaylandWindowPixelCursor(w ? w->native : NULL, rgba, width, height, hotX, hotY);
@@ -137,9 +138,9 @@ void btrcShimWindowSetSize(BtrcShimWindow *w, int width, int height) { btrcWayla
 void btrcShimWindowSetMinimumSize(BtrcShimWindow *w, int width, int height) { btrcWaylandWindowMinimum(w->native, width, height); }
 int btrcShimWindowWidth(BtrcShimWindow *w) { return btrcWaylandWindowWidth(w->native); }
 int btrcShimWindowHeight(BtrcShimWindow *w) { return btrcWaylandWindowHeight(w->native); }
-int btrcShimWindowPixelWidth(BtrcShimWindow *w) { return btrcShimWindowWidth(w) * btrcWaylandWindowScale(w->native); }
-int btrcShimWindowPixelHeight(BtrcShimWindow *w) { return btrcShimWindowHeight(w) * btrcWaylandWindowScale(w->native); }
-double btrcShimWindowPixelDensity(BtrcShimWindow *w) { return btrcWaylandWindowScale(w->native); }
+int btrcShimWindowPixelWidth(BtrcShimWindow *w) { return btrcWaylandWindowPixelWidth(w->native); }
+int btrcShimWindowPixelHeight(BtrcShimWindow *w) { return btrcWaylandWindowPixelHeight(w->native); }
+double btrcShimWindowPixelDensity(BtrcShimWindow *w) { return btrcWaylandWindowPixelDensity(w->native); }
 bool btrcShimWindowSupportsSoftware(BtrcShimWindow *w) { return w != NULL; }
 bool btrcShimWindowShowsPictures(BtrcShimWindow *w) { return w->gpu == NULL; }
 

@@ -615,6 +615,7 @@ class CallbackScope implements ICallbackRegistration {
 	private BtrcCallbackThread _executor;
 	private bool _closing = false;
 	private bool _dispatching = false;
+	private bool _reenteredCancel = false;
 	private int _retained = 0;
 
 	/// Makes an open scope owned by the calling thread.
@@ -696,38 +697,53 @@ class CallbackScope implements ICallbackRegistration {
 	private CallbackCancellation advance(bool cancel) {
 		self.requireExecutor();
 		if (cancel) { self._closing = true; }
-		if (self._dispatching) { return CALLBACK_CANCELLATION_PENDING; }
+		if (self._dispatching) {
+			if (cancel) { self._reenteredCancel = true; }
+			return CALLBACK_CANCELLATION_PENDING;
+		}
 		self._dispatching = true;
 		CallbackCancellation result = CALLBACK_CANCELLATION_COMPLETE;
 		string firstError = "";
 		bool raised = false;
 		try {
-			int index = 0;
-			while (index < self._registrations.length) {
-				var registration = self._registrations.get(index);
-				CallbackCancellation status = CALLBACK_CANCELLATION_PENDING;
-				try {
-					status = cancel ? registration.cancel() : registration.pollCompletion();
-					if (self._closing && status == CALLBACK_CANCELLATION_NOT_REQUESTED) { status = registration.cancel(); }
+			bool continuePass = true;
+			while (continuePass) {
+				bool cancelPass = cancel || self._closing;
+				self._reenteredCancel = false;
+				result = CALLBACK_CANCELLATION_COMPLETE;
+				int removed = 0;
+				int index = 0;
+				while (index < self._registrations.length) {
+					var registration = self._registrations.get(index);
+					CallbackCancellation status = CALLBACK_CANCELLATION_PENDING;
+					try {
+						status = cancelPass ? registration.cancel() : registration.pollCompletion();
+						if (self._closing && status == CALLBACK_CANCELLATION_NOT_REQUESTED) { status = registration.cancel(); }
+					}
+					catch (string error) {
+						if (!raised) { firstError = error; raised = true; }
+						try { status = registration.pollCompletion(); }
+						catch (string unavailable) { status = CALLBACK_CANCELLATION_PENDING; }
+					}
+					if (status == CALLBACK_CANCELLATION_COMPLETE) {
+						self._registrations.remove(index);
+						self._retained--;
+						removed++;
+						continue;
+					}
+					if (status == CALLBACK_CANCELLATION_FAILED) { result = status; }
+					else if (result != CALLBACK_CANCELLATION_FAILED) {
+						if (status == CALLBACK_CANCELLATION_RETRYABLE_FAILURE) { result = status; }
+						else if (result != CALLBACK_CANCELLATION_RETRYABLE_FAILURE) { result = CALLBACK_CANCELLATION_PENDING; }
+					}
+					index++;
 				}
-				catch (string error) {
-					if (!raised) { firstError = error; raised = true; }
-					try { status = registration.pollCompletion(); }
-					catch (string unavailable) { status = CALLBACK_CANCELLATION_PENDING; }
-				}
-				if (status == CALLBACK_CANCELLATION_COMPLETE) {
-					self._registrations.remove(index);
-					self._retained--;
-					continue;
-				}
-				if (status == CALLBACK_CANCELLATION_FAILED) { result = status; }
-				else if (result != CALLBACK_CANCELLATION_FAILED) {
-					if (status == CALLBACK_CANCELLATION_RETRYABLE_FAILURE) { result = status; }
-					else if (result != CALLBACK_CANCELLATION_RETRYABLE_FAILURE) { result = CALLBACK_CANCELLATION_PENDING; }
-				}
-				index++;
+				continuePass = self._registrations.length > 0 && ((self._reenteredCancel && !cancelPass) || (self._closing && removed > 0));
 			}
-		} finally { self._dispatching = false; }
+		} finally {
+			self._reenteredCancel = false;
+			self._dispatching = false;
+		}
 		if (raised) { throw firstError; }
 		return self._closing ? result : CALLBACK_CANCELLATION_NOT_REQUESTED;
 	}

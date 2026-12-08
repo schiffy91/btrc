@@ -67,6 +67,36 @@ interface IWebDomView extends IView {
 	bool containsElement(int targetId);
 	/// Closes this view and its descendants during parent teardown.
 	void closeSubtree();
+	/// Delivers a polled DOM pointer event to any registered pointer handler.
+	bool dispatchPointer(AppPointerEvent event);
+	/// Delivers a polled DOM wheel event to any registered scroll handler.
+	bool dispatchScroll(AppScrollEvent event);
+	/// Delivers a polled DOM magnification gesture event to any registered magnify handler.
+	bool dispatchMagnify(AppMagnifyEvent event);
+	/// Delivers a polled DOM touch frame event to any registered touch handler.
+	bool dispatchTouch(AppTouchEvent event);
+	/// Delivers a polled DOM button click event.
+	void dispatchClick();
+	/// Delivers a polled DOM text-input draft change event.
+	void dispatchTextInput(string text);
+	/// Delivers a polled DOM text-input commit event.
+	void dispatchTextCommit(string text);
+	/// Delivers a polled DOM text-input cancel event.
+	void dispatchTextCancel();
+	/// Delivers a polled DOM slider preview event.
+	void dispatchSliderInput(double value);
+	/// Delivers a polled DOM slider commit event.
+	void dispatchSliderCommit(double value);
+	/// Delivers a polled DOM slider default-value reset event.
+	void dispatchSliderReset();
+	/// Delivers a polled DOM select-change event.
+	void dispatchSelectChange(int index);
+	/// Delivers a polled DOM scroll-offset update.
+	void dispatchScrollOffset(double x, double y);
+	/// Delivers a polled DOM iframe JSON message.
+	void dispatchWebMessage(string json);
+	/// Delivers a polled DOM iframe navigation outcome.
+	void dispatchWebNavigation(string url, int outcome);
 }
 
 /// Owned browser image handle exposing its retained RGBA pixel buffer to `WebImageView`.
@@ -77,7 +107,7 @@ interface IWebImageHandle extends IImageHandle {
 
 /// Base browser DOM element implementing `IWebDomView` and DOM event dispatch hooks.
 class WebDomView implements IWebDomView {
-	class Vector<WebDomView>? _registry = null;
+	class Vector<IWebDomView>? _registry = null;
 	private int _elementId = 0;
 	private bool _open = false;
 	private bool _visible = true;
@@ -102,13 +132,19 @@ class WebDomView implements IWebDomView {
 	private WebCallbackRegistration? _touchRegistration = null;
 
 	/// Registers a live view in the element lookup table for DOM event dispatch.
-	class void registerView(WebDomView view) {
+	class void registerView(IWebDomView view) {
 		if (WebDomView._registry == null) {
-			Vector<WebDomView> items = [];
+			Vector<IWebDomView> items = [];
 			WebDomView._registry = items;
 		}
 		var registry = WebDomView._registry;
-		if (registry != null) { registry.push(view); }
+		if (registry != null) {
+			int targetId = view.elementId();
+			for (int index = registry.length - 1; index >= 0; index--) {
+				if (registry.get(index).elementId() == targetId) { registry.remove(index); }
+			}
+			registry.push(view);
+		}
 	}
 
 	/// Removes a closed view from the element lookup table.
@@ -121,7 +157,7 @@ class WebDomView implements IWebDomView {
 	}
 
 	/// Looks up a live view by its browser DOM element identifier.
-	class WebDomView? findById(int elementId) {
+	class IWebDomView? findById(int elementId) {
 		var registry = WebDomView._registry;
 		if (registry == null || elementId <= 0) { return null; }
 		for view in registry {
@@ -357,6 +393,26 @@ class WebDomView implements IWebDomView {
 		return false;
 	}
 
+	/// Delivers a polled DOM magnification gesture event to any registered magnify handler.
+	public bool dispatchMagnify(AppMagnifyEvent event) {
+		var handler = self._magnifyHandler;
+		var registration = self._magnifyRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			return handler.magnify(event);
+		}
+		return false;
+	}
+
+	/// Delivers a polled DOM touch frame event to any registered touch handler.
+	public bool dispatchTouch(AppTouchEvent event) {
+		var handler = self._touchHandler;
+		var registration = self._touchRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			return handler.touches(event);
+		}
+		return false;
+	}
+
 	/// Delivers a polled DOM button click event.
 	public void dispatchClick() {}
 
@@ -374,6 +430,9 @@ class WebDomView implements IWebDomView {
 
 	/// Delivers a polled DOM slider commit event.
 	public void dispatchSliderCommit(double value) {}
+
+	/// Delivers a polled DOM slider default-value reset event (double-click or Option+Click).
+	public void dispatchSliderReset() {}
 
 	/// Delivers a polled DOM select-change event.
 	public void dispatchSelectChange(int index) {}
@@ -431,7 +490,10 @@ class WebContainer extends WebDomView implements IContainer {
 	private long long _treeRevision = 1LL;
 
 	/// Creates a container backed by a browser DOM `<div>` element.
-	public WebContainer() { self.initContainer(); }
+	public WebContainer() {
+		self.initContainer();
+		WebDomView.registerView(self);
+	}
 
 	/// Allocates and adopts the backing `<div>` element for this container or subclass.
 	public void initContainer() { self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_CONTAINER, "")); }
@@ -599,6 +661,7 @@ class WebStack extends WebContainer implements IStack {
 	public WebStack(bool vertical, double spacing) {
 		if (!Math.isFinite(spacing) || spacing < 0.0) { throw "Stack spacing must be finite and nonnegative"; }
 		self.initContainer();
+		WebDomView.registerView(self);
 		self._vertical = vertical;
 		self._spacing = spacing;
 		self.applyFlex();
@@ -663,6 +726,7 @@ class WebPanel extends WebContainer implements IPanel {
 	public WebPanel(RGBA fill, double radius) {
 		if (!Math.isFinite(radius) || radius < 0.0) { throw "Panel corner radius must be finite and nonnegative"; }
 		self.initContainer();
+		WebDomView.registerView(self);
 		self._fill = fill;
 		self._radius = radius;
 		self.applyStyle();
@@ -705,6 +769,18 @@ class WebPanel extends WebContainer implements IPanel {
 		self._appearance = 0;
 		self.applyStyle();
 	}
+
+	/// Reports whether a dark appearance override is currently active on this panel.
+	public bool darkAppearance() {
+		self.requireOpen();
+		return self._appearance == 2;
+	}
+
+	/// Reports whether an explicit light or dark appearance override is set on this panel.
+	public bool hasCustomAppearance() {
+		self.requireOpen();
+		return self._appearance != 0;
+	}
 }
 
 /// Scrollable container backed by a browser DOM overflow-scrolling `<div>`.
@@ -723,6 +799,7 @@ class WebScrollView extends WebContainer implements IScrollView {
 	/// Creates a scrollable browser DOM container.
 	public WebScrollView() {
 		self.initContainer();
+		WebDomView.registerView(self);
 		btrcWebDomElementSetScrollSize(self.elementId(), 0.0, 0.0);
 	}
 
@@ -854,6 +931,7 @@ class WebGrid extends WebDomView implements IGrid {
 			throw "Grid spacing must be finite and nonnegative";
 		}
 		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_CONTAINER, ""));
+		WebDomView.registerView(self);
 		self._columns = columns;
 		self._rows = rows;
 		self._columnSpacing = columnSpacing;
@@ -861,12 +939,46 @@ class WebGrid extends WebDomView implements IGrid {
 		for (int index = 0; index < columns * rows; index++) { self._cells.push(null); }
 		for (int column = 0; column < columns; column++) { self._columnWidths.push(-1.0); self._columnHidden.push(false); }
 		for (int row = 0; row < rows; row++) { self._rowHeights.push(-1.0); self._rowHidden.push(false); }
-		btrcWebDomElementSetGridLayout(self.elementId(), columns, rows, columnSpacing, rowSpacing);
+		self.syncGridDom();
 	}
 
 	private void validateCell(int column, int row) {
 		if (column < 0 || column >= self._columns || row < 0 || row >= self._rows) {
 			throw "Grid cell coordinates are out of range";
+		}
+	}
+
+	private string buildTrackTemplate(Vector<double> sizes, Vector<bool> hidden) {
+		string template = "";
+		for (int index = 0; index < sizes.length; index++) {
+			if (index > 0) { template = template + " "; }
+			if (hidden.get(index)) {
+				template = template + "0px";
+			} else {
+				double size = sizes.get(index);
+				if (size >= 0.0) {
+					template = template + f"{size}px";
+				} else {
+					template = template + "auto";
+				}
+			}
+		}
+		return template;
+	}
+
+	private void syncGridDom() {
+		btrcWebDomElementSetGridLayout(self.elementId(), self._columns, self._rows, self._columnSpacing, self._rowSpacing);
+		string colTemplate = self.buildTrackTemplate(self._columnWidths, self._columnHidden);
+		string rowTemplate = self.buildTrackTemplate(self._rowHeights, self._rowHidden);
+		btrcWebDomElementSetGridTracks(self.elementId(), colTemplate, rowTemplate);
+		for (int row = 0; row < self._rows; row++) {
+			for (int column = 0; column < self._columns; column++) {
+				var child = self._cells.get(row * self._columns + column);
+				if (child != null) {
+					bool cellHidden = self._columnHidden.get(column) || self._rowHidden.get(row);
+					btrcWebDomElementSetGridCell(child.elementId(), column, row, cellHidden);
+				}
+			}
 		}
 	}
 
@@ -905,6 +1017,7 @@ class WebGrid extends WebDomView implements IGrid {
 		webChild.setAttached(true);
 		self._cells.set(slot, webChild);
 		btrcWebDomElementAppendChild(self.elementId(), webChild.elementId());
+		self.syncGridDom();
 	}
 
 	/// Returns the view installed at a grid cell, or null when empty.
@@ -922,7 +1035,7 @@ class WebGrid extends WebDomView implements IGrid {
 		}
 		self._columnSpacing = columnSpacing;
 		self._rowSpacing = rowSpacing;
-		btrcWebDomElementSetGridLayout(self.elementId(), self._columns, self._rows, columnSpacing, rowSpacing);
+		self.syncGridDom();
 	}
 
 	/// Assigns a fixed logical width to the specified column.
@@ -930,6 +1043,7 @@ class WebGrid extends WebDomView implements IGrid {
 		self.requireOpen();
 		if (column < 0 || column >= self._columns || !Math.isFinite(width) || width < 0.0) { throw "Invalid grid column width"; }
 		self._columnWidths.set(column, width);
+		self.syncGridDom();
 	}
 
 	/// Sizes the specified column to fit its contents.
@@ -937,6 +1051,7 @@ class WebGrid extends WebDomView implements IGrid {
 		self.requireOpen();
 		if (column < 0 || column >= self._columns) { throw "Grid column index is out of range"; }
 		self._columnWidths.set(column, -1.0);
+		self.syncGridDom();
 	}
 
 	/// Assigns a fixed logical height to the specified row.
@@ -944,6 +1059,7 @@ class WebGrid extends WebDomView implements IGrid {
 		self.requireOpen();
 		if (row < 0 || row >= self._rows || !Math.isFinite(height) || height < 0.0) { throw "Invalid grid row height"; }
 		self._rowHeights.set(row, height);
+		self.syncGridDom();
 	}
 
 	/// Sizes the specified row to fit its contents.
@@ -951,6 +1067,7 @@ class WebGrid extends WebDomView implements IGrid {
 		self.requireOpen();
 		if (row < 0 || row >= self._rows) { throw "Grid row index is out of range"; }
 		self._rowHeights.set(row, -1.0);
+		self.syncGridDom();
 	}
 
 	/// Shows or hides the selected row.
@@ -958,6 +1075,7 @@ class WebGrid extends WebDomView implements IGrid {
 		self.requireOpen();
 		if (row < 0 || row >= self._rows) { throw "Grid row index is out of range"; }
 		self._rowHidden.set(row, hidden);
+		self.syncGridDom();
 	}
 
 	/// Shows or hides the selected column.
@@ -965,12 +1083,13 @@ class WebGrid extends WebDomView implements IGrid {
 		self.requireOpen();
 		if (column < 0 || column >= self._columns) { throw "Grid column index is out of range"; }
 		self._columnHidden.set(column, hidden);
+		self.syncGridDom();
 	}
 
 	/// Applies grid layout parameters to the DOM container.
 	public void layout() {
 		self.requireOpen();
-		btrcWebDomElementSetGridLayout(self.elementId(), self._columns, self._rows, self._columnSpacing, self._rowSpacing);
+		self.syncGridDom();
 	}
 
 	/// Closes all occupied grid cells before destroying the grid DOM element.
@@ -986,6 +1105,7 @@ class WebGrid extends WebDomView implements IGrid {
 /// Browser DOM `<button>` control implementing `IButton`.
 class WebButton extends WebDomView implements IButton {
 	private string _title;
+	private string _symbolName = "";
 	private ButtonRole _role = BUTTON_ROLE_DEFAULT;
 	private double _fontSize = 14.0;
 	private bool _selected = false;
@@ -1000,6 +1120,7 @@ class WebButton extends WebDomView implements IButton {
 		if (title == null) { throw "Button title is missing"; }
 		self._title = title;
 		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_BUTTON, title));
+		WebDomView.registerView(self);
 	}
 
 	private bool isSupportedSymbol(string name) { return name == "gearshape" || name == "chevron.left" || name == "chevron.right" || name == "play.fill" || name == "pause.fill" || name == "stop.fill" || name == "waveform" || name == "folder" || name == "paintbrush" || name == "metronome" || name == "repeat" || name == "speaker.wave.2.fill" || name == "speaker.slash.fill" || name == "speedometer" || name == "line.3.horizontal.decrease" || name == "xmark" || name == "magnifyingglass" || name == "tuningfork" || name == "quote.bubble" || name == "terminal"; }
@@ -1040,12 +1161,46 @@ class WebButton extends WebDomView implements IButton {
 		btrcWebDomElementSetCentered(self.elementId(), centered);
 	}
 
-	/// Selects a portable system symbol name for the button.
+	private string symbolSvgMarkup(string name) {
+		string head = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">";
+		string tail = "</svg>";
+		if (name == "gearshape") { return head + "<circle cx=\"8\" cy=\"8\" r=\"2.5\"/><path d=\"M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4\"/>" + tail; }
+		if (name == "chevron.left") { return head + "<path d=\"M10 3L5 8l5 5\"/>" + tail; }
+		if (name == "chevron.right") { return head + "<path d=\"M6 3l5 5-5 5\"/>" + tail; }
+		if (name == "play.fill") { return head + "<polygon points=\"4,2.5 13,8 4,13.5\" fill=\"currentColor\" stroke=\"none\"/>" + tail; }
+		if (name == "pause.fill") { return head + "<rect x=\"3.5\" y=\"2.5\" width=\"3\" height=\"11\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"9.5\" y=\"2.5\" width=\"3\" height=\"11\" rx=\"0.6\" fill=\"currentColor\" stroke=\"none\"/>" + tail; }
+		if (name == "stop.fill") { return head + "<rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"1.2\" fill=\"currentColor\" stroke=\"none\"/>" + tail; }
+		if (name == "waveform") { return head + "<path d=\"M2 8v0M4.5 5v6M7 3v10M9.5 5.5v5M12 4v8M14 7v2\"/>" + tail; }
+		if (name == "folder") { return head + "<path d=\"M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12V4.5z\"/>" + tail; }
+		if (name == "paintbrush") { return head + "<path d=\"M13 2.5l-5.5 5.5-1.5-1.5L11.5 1 13 2.5zM6 8c-1.8 0-3 1.2-3 3 0 .8-.5 1.5-1 2 1.2.5 2.8.5 4-.3 1-.7 1.5-1.7 1.5-3.2L6 8z\"/>" + tail; }
+		if (name == "metronome") { return head + "<path d=\"M4 13.5L7 2.5h2l3 11H4zM8 10.5l3.5-5.5\"/>" + tail; }
+		if (name == "repeat") { return head + "<path d=\"M3 6.5V5a2 2 0 0 1 2-2h7.5M10.5 1.5L12.5 3 10.5 4.5M13 9.5V11a2 2 0 0 1-2 2H3.5M5.5 14.5L3.5 13l2-1.5\"/>" + tail; }
+		if (name == "speaker.wave.2.fill") { return head + "<polygon points=\"2,6 5.5,6 9,3 9,13 5.5,10 2,10\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M11 5.5a3.5 3.5 0 0 1 0 5M13 3.5a6.5 6.5 0 0 1 0 9\"/>" + tail; }
+		if (name == "speaker.slash.fill") { return head + "<polygon points=\"2,6 5.5,6 9,3 9,13 5.5,10 2,10\" fill=\"currentColor\" stroke=\"none\"/><path d=\"M11 5.5l3.5 5M14.5 5.5l-3.5 5\"/>" + tail; }
+		if (name == "speedometer") { return head + "<path d=\"M2.5 12a6 6 0 1 1 11 0M8 10.5l3-4\"/><circle cx=\"8\" cy=\"10.5\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>" + tail; }
+		if (name == "line.3.horizontal.decrease") { return head + "<path d=\"M2 4h12M4 8h8M6 12h4\"/>" + tail; }
+		if (name == "xmark") { return head + "<path d=\"M3.5 3.5l9 9M12.5 3.5l-9 9\"/>" + tail; }
+		if (name == "magnifyingglass") { return head + "<circle cx=\"7\" cy=\"7\" r=\"4.2\"/><path d=\"M10.2 10.2L14 14\"/>" + tail; }
+		if (name == "tuningfork") { return head + "<path d=\"M5.5 2v4.5a2.5 2.5 0 0 0 5 0V2M8 9v5\"/>" + tail; }
+		if (name == "quote.bubble") { return head + "<path d=\"M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v6A1.5 1.5 0 0 1 12 11.5H7L4 14v-2.5H4A1.5 1.5 0 0 1 2.5 10V4z\"/>" + tail; }
+		if (name == "terminal") { return head + "<rect x=\"1.5\" y=\"2.5\" width=\"13\" height=\"11\" rx=\"1.5\"/><path d=\"M4.5 6l2.5 2-2.5 2M8.5 10h3\"/>" + tail; }
+		return "";
+	}
+
+	/// Selects a portable system symbol name and renders its inline vector SVG glyph on the button.
 	public void setSystemSymbol(string name) {
 		self.requireOpen();
 		if (name == null || !self.isSupportedSymbol(name)) { throw "Native button system symbol is unavailable"; }
-		btrcWebDomElementSetText(self.elementId(), self._title.isEmpty() ? name : self._title);
+		string svg = self.symbolSvgMarkup(name);
+		self._symbolName = name;
+		btrcWebDomElementSetButtonSymbol(self.elementId(), name, svg);
+		if (self._title.isEmpty() && self.accessibilityLabel().isEmpty()) {
+			self.setAccessibilityLabel(name);
+		}
 	}
+
+	/// Returns the portable system symbol name assigned to this button, or empty when none.
+	public string systemSymbol() { self.requireOpen(); return self._symbolName; }
 
 	/// Sets the button's semantic role for visual emphasis.
 	public void setRole(ButtonRole role) {
@@ -1219,6 +1374,7 @@ class WebTextField extends WebDomView implements ITextField {
 		self._text = text == null ? "" : text;
 		self._baseline = self._text;
 		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_TEXT_INPUT, self._text));
+		WebDomView.registerView(self);
 		if (placeholder != null && !placeholder.isEmpty()) {
 			btrcWebDomElementSetPlaceholder(self.elementId(), placeholder);
 		}
@@ -1526,6 +1682,7 @@ class WebSlider extends WebDomView implements ISlider {
 	public WebSlider(double minimum, double maximum, int intervals) {
 		self._model = SliderValue.fromIntervals(minimum, maximum, intervals);
 		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_SLIDER, ""));
+		WebDomView.registerView(self);
 		self.syncDom();
 	}
 
@@ -1565,6 +1722,7 @@ class WebSlider extends WebDomView implements ISlider {
 		if (self._hasDefault) {
 			var current = self._model.range();
 			self._defaultValue = SliderValue.snap(current.minimum, current.maximum, current.step, Math.maxDouble(current.minimum, Math.minDouble(current.maximum, self._defaultValue)));
+			btrcWebDomElementSetSliderDefault(self.elementId(), true, self._defaultValue);
 		}
 	}
 
@@ -1576,6 +1734,7 @@ class WebSlider extends WebDomView implements ISlider {
 		if (self._hasDefault) {
 			var current = self._model.range();
 			self._defaultValue = SliderValue.snap(current.minimum, current.maximum, current.step, Math.maxDouble(current.minimum, Math.minDouble(current.maximum, self._defaultValue)));
+			btrcWebDomElementSetSliderDefault(self.elementId(), true, self._defaultValue);
 		}
 	}
 
@@ -1635,6 +1794,7 @@ class WebSlider extends WebDomView implements ISlider {
 		SliderValue.validateValue(current.minimum, current.maximum, value);
 		self._defaultValue = SliderValue.snap(current.minimum, current.maximum, current.step, value);
 		self._hasDefault = true;
+		btrcWebDomElementSetSliderDefault(self.elementId(), true, self._defaultValue);
 	}
 
 	/// Clears any configured default reset value.
@@ -1642,6 +1802,7 @@ class WebSlider extends WebDomView implements ISlider {
 		self.requireOpen();
 		self._hasDefault = false;
 		self._defaultValue = 0.0;
+		btrcWebDomElementSetSliderDefault(self.elementId(), false, 0.0);
 	}
 
 	/// Reports whether a default reset value has been configured.
@@ -1691,6 +1852,18 @@ class WebSlider extends WebDomView implements ISlider {
 			handler.sliderEvent(self.makeEvent(CONTROL_PHASE_COMMIT, CONTROL_ORIGIN_USER, CONTROL_CANCEL_NONE));
 		}
 	}
+
+	/// Resets the slider to its configured default value on double-click or Option+Click.
+	public void dispatchSliderReset() {
+		if (!self.isOpen() || !self.localEnabled() || !self._hasDefault) { return; }
+		self._model.setUserValue(self._defaultValue);
+		self.syncDom();
+		var handler = self._commitHandler;
+		var registration = self._commitRegistration;
+		if (handler != null && registration != null && registration.isOpen()) {
+			handler.sliderEvent(self.makeEvent(CONTROL_PHASE_COMMIT, CONTROL_ORIGIN_USER, CONTROL_CANCEL_NONE));
+		}
+	}
 }
 
 /// Browser DOM `<select>` control implementing `ISelect`.
@@ -1709,7 +1882,10 @@ class WebSelect extends WebDomView implements ISelect {
 	private WebCallbackRegistration? _cancelRegistration = null;
 
 	/// Creates an empty browser `<select>` control.
-	public WebSelect() { self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_SELECT, "")); }
+	public WebSelect() {
+		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_SELECT, ""));
+		WebDomView.registerView(self);
+	}
 
 	private int indexForKey(string? key) {
 		if (key == null) { return -1; }
@@ -1937,7 +2113,67 @@ class WebEmbeddedView extends WebDomView implements IWebView {
 	private WebCallbackRegistration? _navigationRegistration = null;
 
 	/// Creates a sandboxed browser `<iframe>` element.
-	public WebEmbeddedView() { self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_IFRAME, "")); }
+	public WebEmbeddedView() {
+		self.adoptElement(btrcWebDomElementCreate(BTRC_WEB_DOM_ELEMENT_IFRAME, ""));
+		WebDomView.registerView(self);
+	}
+
+	private string normalizeOrigin(string origin) {
+		if (origin == null || origin.isEmpty()) { throw "Allowed web origin cannot be empty"; }
+		string lower = origin.toLower();
+		int schemeEnd = lower.indexOf("://");
+		if (schemeEnd <= 0) { throw "Web origin must include scheme and host (for example https://example.com)"; }
+		string scheme = lower.substring(0, schemeEnd);
+		if (scheme != "http" && scheme != "https") { throw "Allowed web origin must use http or https scheme"; }
+		string authority = lower.substring(schemeEnd + 3, lower.length);
+		if (authority.isEmpty()) { throw "Web origin host cannot be empty"; }
+		for (int i = 0; i < authority.length; i++) {
+			char c = authority.charAt(i);
+			if (c == '/' || c == '?' || c == '#' || c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '@') {
+				throw "Web origin must contain only scheme, host and optional port";
+			}
+		}
+		return scheme + "://" + authority;
+	}
+
+	private string extractOrigin(string url) {
+		if (url == null || url.isEmpty()) { return ""; }
+		string lower = url.toLower();
+		int schemeEnd = lower.indexOf("://");
+		if (schemeEnd <= 0) { return ""; }
+		string scheme = lower.substring(0, schemeEnd);
+		string rest = lower.substring(schemeEnd + 3, lower.length);
+		int end = rest.length;
+		for (int i = 0; i < rest.length; i++) {
+			char c = rest.charAt(i);
+			if (c == '/' || c == '?' || c == '#') { end = i; break; }
+		}
+		if (end <= 0) { return ""; }
+		return scheme + "://" + rest.substring(0, end);
+	}
+
+	private void syncAllowedOrigins() {
+		string packed = "";
+		for (int i = 0; i < self._allowedOrigins.length; i++) {
+			if (i > 0) { packed = packed + "\n"; }
+			packed = packed + self._allowedOrigins.get(i);
+		}
+		btrcWebDomElementSetIframeAllowedOrigins(self.elementId(), packed);
+	}
+
+	/// Reports whether `url` targets the local bundle or an explicitly allowed origin.
+	public bool isOriginAllowed(string url) {
+		self.requireOpen();
+		if (url == null || url.isEmpty()) { return false; }
+		string lower = url.toLower();
+		if (lower == "about:blank" || lower == "about:srcdoc" || lower.startsWith("app://bundle/")) { return true; }
+		string extracted = self.extractOrigin(lower);
+		if (extracted.isEmpty()) { return false; }
+		for allowed in self._allowedOrigins {
+			if (allowed == extracted) { return true; }
+		}
+		return false;
+	}
 
 	/// Loads an entry document from an in-memory `WebBundle` into the iframe.
 	public void load(WebBundle bundle, string entryPath) {
@@ -1950,11 +2186,24 @@ class WebEmbeddedView extends WebDomView implements IWebView {
 		btrcWebDomElementSetIframeSrcDoc(self.elementId(), html);
 	}
 
-	/// Records an origin that the embedded frame is permitted to navigate to.
+	/// Records a validated `http://` or `https://` origin that the embedded frame is permitted to access.
 	public void allowOrigin(string origin) {
 		self.requireOpen();
-		if (origin == null || origin.isEmpty()) { throw "Allowed web origin cannot be empty"; }
-		self._allowedOrigins.push(origin);
+		string normalized = self.normalizeOrigin(origin);
+		for existing in self._allowedOrigins {
+			if (existing == normalized) { return; }
+		}
+		self._allowedOrigins.push(normalized);
+		self.syncAllowedOrigins();
+	}
+
+	/// Validates and enforces the origin allowlist for an outbound URL navigation, throwing on disallowed origins.
+	public void checkNavigationAllowed(string url) {
+		self.requireOpen();
+		if (!self.isOriginAllowed(url)) {
+			self.dispatchWebNavigation(url == null ? "" : url, 1);
+			throw "Web view navigation origin is not allowed";
+		}
 	}
 
 	/// Posts a JSON message string into the embedded iframe via `postMessage`.
@@ -1993,14 +2242,20 @@ class WebEmbeddedView extends WebDomView implements IWebView {
 		}
 	}
 
-	/// Delivers a polled navigation outcome from the embedded iframe.
+	/// Delivers a polled navigation outcome from the embedded iframe, enforcing the origin allowlist.
 	public void dispatchWebNavigation(string url, int outcome) {
 		var handler = self._navigationHandler;
 		var registration = self._navigationRegistration;
 		if (handler == null || registration == null || !registration.isOpen()) { return; }
 		var event = WebNavigationEvent();
 		event.url = url;
-		event.outcome = outcome == 0 ? WEB_NAVIGATION_ALLOWED : outcome == 2 ? WEB_NAVIGATION_HANDED_TO_SYSTEM : WEB_NAVIGATION_REFUSED;
+		if (outcome == 2) {
+			event.outcome = WEB_NAVIGATION_HANDED_TO_SYSTEM;
+		} else if (outcome == 0 && self.isOriginAllowed(url)) {
+			event.outcome = WEB_NAVIGATION_ALLOWED;
+		} else {
+			event.outcome = WEB_NAVIGATION_REFUSED;
+		}
 		handler.webNavigation(event);
 	}
 }

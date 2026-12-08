@@ -1,5 +1,6 @@
 import Library.Core.AOP.CallSite;
 import Library.Interop.Callback;
+import Library.Core.Collections.Map;
 import Library.Core.Collections.Vector;
 import Library.UI.Native.IButton;
 import Library.UI.Native.ActionMailbox;
@@ -32,6 +33,8 @@ class MacOSAction implements IMacOSAction, IAppKitButtonAction, IAppKitButtonAdm
 	private Vector<MacOSButtonEntry> _entries = [];
 
 	public MacOSAction(MacOSActionMailbox mailbox, MacOSViewState? state = null, bool admitted = false) { mailbox.requireMainThread(); self._mailbox = mailbox; self._state = state; self._admitted = admitted; }
+
+	public bool isOpen() { return self._open; }
 
 	public void attachState(MacOSViewState state) { self._mailbox.requireMainThread(); if (self._state != null || state == null) { throw "Native action state is already bound or missing"; } self._state = state; }
 
@@ -233,6 +236,7 @@ class MacOSActionMailbox {
  * retain the action/mailbox, never this binding or its scope. */
 class MacOSActionBinding {
 	private NSButton? _control;
+	private long long _controlKey = 0LL;
 	private MacOSAction _action;
 	private CallbackScope _scope;
 	private bool _closing = false;
@@ -244,9 +248,13 @@ class MacOSActionBinding {
 		try {
 			if (control == null) { CGRect frame = {{0.0, 0.0}, {0.0, 0.0}}; control = NSButton.initWithFrame(self._action, self._scope, frame); }
 			if (control == null) { throw "Cannot create native button"; }
-			self._control = control; control.setTarget(self._action, self._scope);
+			self._control = control;
+			self._controlKey = control.btrcObjectIdentity();
+			control.setTarget(self._action, self._scope);
 		} catch (string error) { self.close(); throw error; }
 	}
+
+	public long long controlKey() { return self._controlKey; }
 
 	public bool matches(NSButton control) { return self._control == control; }
 
@@ -295,24 +303,34 @@ class RequireActionQueueOpen {
 class MacOSActionQueue {
 	private MacOSActionMailbox _mailbox;
 	private Vector<MacOSActionBinding> _bindings = [];
+	private Map<long long, int> _bindingIndex = {};
 	private bool _closed = false;
 
 	@RequireMainThread("Native actions require the main thread")
 	public MacOSActionQueue(int capacity = 256, MacOSRunLoopSignal? signal = null) { self._mailbox = MacOSActionMailbox(capacity, signal); }
 
 	private int indexOf(NSButton control) {
-		for (int index = 0; index < self._bindings.length; index++) { if (self._bindings.get(index).matches(control)) { return index; } }
+		long long key = control.btrcObjectIdentity();
+		if (!self._bindingIndex.has(key)) { return -1; }
+		int index = self._bindingIndex.get(key);
+		if (index >= 0 && index < self._bindings.length && self._bindings.get(index).matches(control)) { return index; }
 		return -1;
 	}
 
 	public MacOSActionBinding createButton() {
-		var binding = MacOSActionBinding(null, self._mailbox, null); self._bindings.push(binding); return binding;
+		var binding = MacOSActionBinding(null, self._mailbox, null);
+		int index = self._bindings.length;
+		self._bindings.push(binding);
+		self._bindingIndex.put(binding.controlKey(), index);
+		return binding;
 	}
 
 	public MacOSAction bind(NSButton control, MacOSViewState? state = null) {
 		if (self.indexOf(control) >= 0) { throw "Native control is already bound"; }
 		var binding = MacOSActionBinding(control, self._mailbox, state);
+		int index = self._bindings.length;
 		self._bindings.push(binding);
+		self._bindingIndex.put(binding.controlKey(), index);
 		return binding.action();
 	}
 
@@ -321,6 +339,12 @@ class MacOSActionQueue {
 		int index = self.indexOf(control);
 		if (index < 0) { throw "Native control is not bound"; }
 		return self._bindings.get(index).action().onAction(receiver, scope);
+	}
+
+	public ICallbackRegistration onActionDirect(MacOSAction action, IButtonAction receiver, CallbackScope scope) {
+		if (!self._mailbox.automaticDispatch()) { throw "Button actions require native application dispatch"; }
+		if (!action.isOpen()) { throw "Native control is not bound"; }
+		return action.onAction(receiver, scope);
 	}
 
 	public int pendingCount() { return self._mailbox.pendingCount(); }
@@ -340,7 +364,17 @@ class MacOSActionQueue {
 		var binding = self._bindings.get(index); CallbackCancellation result = CALLBACK_CANCELLATION_PENDING;
 		bool raised = false; string failure = "";
 		try { result = binding.close(); } catch (string error) { raised = true; failure = error; result = binding.pollClose(); }
-		if (result == CALLBACK_CANCELLATION_COMPLETE) { self._bindings.remove(index); }
+		if (result == CALLBACK_CANCELLATION_COMPLETE) {
+			long long removedKey = binding.controlKey();
+			if (self._bindingIndex.has(removedKey)) { self._bindingIndex.remove(removedKey); }
+			int last = self._bindings.length - 1;
+			if (index != last) {
+				var moved = self._bindings.get(last);
+				self._bindings.set(index, moved);
+				self._bindingIndex.put(moved.controlKey(), index);
+			}
+			self._bindings.remove(last);
+		}
 		if (raised) { throw failure; } return result;
 	}
 
@@ -350,6 +384,11 @@ class MacOSActionQueue {
 		int index = self.indexOf(control);
 		if (index < 0) { throw "Native control is not bound"; }
 		self._bindings.get(index).action().discard();
+	}
+
+	public void discardAction(MacOSAction action) {
+		if (!action.isOpen()) { throw "Native control is not bound"; }
+		action.discard();
 	}
 
 	@skip(RequireActionQueueOpen)

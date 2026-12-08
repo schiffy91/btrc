@@ -219,7 +219,7 @@ static wchar_t* btrcWinWebHeaders(const BtrcWinWeb* web, const wchar_t* type) {
 	if (headers == NULL) { return NULL; }
 	wcscpy(headers, L"Content-Type: ");
 	wcscat(headers, type);
-	wcscat(headers, L"\r\nContent-Security-Policy: default-src app://bundle 'unsafe-inline' 'unsafe-eval' data: blob:");
+	wcscat(headers, L"\r\nContent-Security-Policy: default-src app://bundle 'unsafe-inline' data: blob:");
 	for (int index = 0; index < web->originCount; index++) {
 		wchar_t* origin = btrcWinWide(web->origins[index]);
 		if (origin != NULL) { wcscat(headers, L" "); wcscat(headers, origin); free(origin); }
@@ -228,17 +228,12 @@ static wchar_t* btrcWinWebHeaders(const BtrcWinWeb* web, const wchar_t* type) {
 }
 
 static void btrcWinWebDeliver(BtrcWinWeb* web, const char* json) {
-	static const char before[] = "if (window.btrc && typeof window.btrc.onMessage === 'function') { window.btrc.onMessage(";
-	static const char after[] = "); }";
-	size_t length = sizeof before + strlen(json) + sizeof after;
-	char* script = malloc(length);
-	if (script == NULL) { return; }
-	strcpy(script, before);
-	strcat(script, json);
-	strcat(script, after);
-	wchar_t* wide = btrcWinWide(script);
-	if (wide != NULL) { web->view->lpVtbl->ExecuteScript(web->view, wide, NULL); free(wide); }
-	free(script);
+	if (web->view == NULL || json == NULL) { return; }
+	wchar_t* wide = btrcWinWide(json);
+	if (wide != NULL) {
+		web->view->lpVtbl->PostWebMessageAsJson(web->view, wide);
+		free(wide);
+	}
 }
 
 static void btrcWinWebNavigate(BtrcWinWeb* web) {
@@ -294,6 +289,8 @@ static void btrcWinWebAttach(BtrcWinWeb* web, ICoreWebView2Controller* controlle
 	if (bridge == NULL) { btrcWinFail("out of memory"); return; }
 	HRESULT requested = web->view->lpVtbl->AddScriptToExecuteOnDocumentCreated(web->view,
 		L"window.btrc = { onMessage: null, post: function (value) { window.chrome.webview.postMessage(JSON.stringify(value)); } };"
+		L"window.chrome.webview.addEventListener('message', function (event) {"
+		L" if (window.btrc && typeof window.btrc.onMessage === 'function') { window.btrc.onMessage(event.data); } });"
 		L"document.addEventListener('click', function (event) {"
 		L" var link = event.isTrusted && event.target && event.target.closest ? event.target.closest('a[href]') : null;"
 		L" if (link) { window.chrome.webview.postMessage('\\u0001link:' + link.href); } }, true);", (ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler*)bridge);

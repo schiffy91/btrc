@@ -24,6 +24,10 @@ interface IPanel extends IContainer {
 	void setDarkAppearance(bool dark);
 	/// Clears the panel override and uses the surrounding appearance.
 	void inheritAppearance();
+	/// Reports whether a dark appearance override is currently active on the panel.
+	bool darkAppearance();
+	/// Reports whether the panel has an explicit light or dark appearance override.
+	bool hasCustomAppearance();
 	/// Sets the panel's border color and stroke width in logical points; width zero removes the border.
 	void setBorder(RGBA color, double width);
 }

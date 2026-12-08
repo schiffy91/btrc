@@ -5,8 +5,10 @@ import Library.Core.Math;
 import Library.Interop.Callback;
 import Library.Media.Image;
 import Library.UI.Native.App;
+import Library.UI.Native.DisplayFrameRegistration;
 import Library.UI.Native.IView;
 import Library.UI.Native.IWindow;
+import Library.UI.Native.RetiringScopeQueue;
 import Library.UI.Native.Web.WebView;
 
 /// Pending close decision transaction for a `WebWindow`.
@@ -73,7 +75,7 @@ interface IWebWindow extends IWindow {
 }
 
 /// Browser DOM viewport root implementing `IWindow`.
-class WebWindow implements IWebWindow {
+class WebWindow implements IWebWindow, IDisplayFrameLifecycle {
 	private int _elementId;
 	private string _title;
 	private double _width;
@@ -89,6 +91,10 @@ class WebWindow implements IWebWindow {
 	private long long _stateRevision = 1LL;
 	private IWebDomView? _root = null;
 	private WebCloseTransaction? _pendingClose = null;
+	private IScopeRetirer? _scopeRetirer = null;
+	private CallbackScope? _ownedScope = null;
+	private bool _displayFrameActive = false;
+	private Vector<DisplayFrameRegistration> _displayFrameRegistrations = [];
 	private IWindowCloseRequestHandler? _closeHandler = null;
 	private WebCallbackRegistration? _closeRegistration = null;
 	private IWindowStateHandler? _stateHandler = null;
@@ -99,7 +105,7 @@ class WebWindow implements IWebWindow {
 	private WebCallbackRegistration? _keyRegistration = null;
 
 	/// Creates a browser viewport root container and sets `document.title`.
-	public WebWindow(string title, double width, double height) {
+	public WebWindow(string title, double width, double height, IScopeRetirer? scopeRetirer = null) {
 		if (title == null) { throw "Window title is missing"; }
 		if (!Math.isFinite(width) || !Math.isFinite(height) || width <= 0.0 || height <= 0.0) {
 			throw "Window dimensions must be finite and positive";
@@ -109,6 +115,7 @@ class WebWindow implements IWebWindow {
 		self._title = title;
 		self._width = width;
 		self._height = height;
+		self._scopeRetirer = scopeRetirer;
 		btrcWebDomSetDocumentTitle(title);
 		btrcWebDomElementSetRect(self._elementId, 0.0, 0.0, width, height);
 		btrcWebDomElementMountRoot(self._elementId, false);
@@ -183,6 +190,75 @@ class WebWindow implements IWebWindow {
 		self.requestClose(WINDOW_CLOSE_NATIVE_REQUEST);
 	}
 
+	private bool hasLiveDisplayFrameHandlers() {
+		for reg in self._displayFrameRegistrations {
+			if (reg.isOpen()) { return true; }
+		}
+		return false;
+	}
+
+	private void pruneDisplayFrameHandlers() {
+		for (int index = self._displayFrameRegistrations.length - 1; index >= 0; index--) {
+			if (!self._displayFrameRegistrations.get(index).isOpen()) {
+				self._displayFrameRegistrations.remove(index);
+			}
+		}
+	}
+
+	/// Synchronizes the browser `requestAnimationFrame` driver with active demand and live handlers.
+	public void displayFrameHandlersChanged() {
+		if (!self._open || self._elementId <= 0) { return; }
+		self.pruneDisplayFrameHandlers();
+		bool shouldRun = self._displayFrameActive && self.hasLiveDisplayFrameHandlers();
+		btrcWebDomWindowSetDisplayFrameActive(self._elementId, shouldRun);
+	}
+
+	/// Delivers a display-frame tick to all live display-frame handlers on this window.
+	public void handleDisplayFrame(DisplayFrameEvent event) {
+		if (!self._open || !self._displayFrameActive) { return; }
+		Vector<DisplayFrameRegistration> snapshot = [];
+		for reg in self._displayFrameRegistrations {
+			if (reg.isOpen()) { snapshot.push(reg); }
+		}
+		for reg in snapshot {
+			if (!self._open || !self._displayFrameActive) { break; }
+			reg.invoke(event);
+		}
+		self.displayFrameHandlersChanged();
+	}
+
+	/// Returns the lazily created callback scope owned by this window and auto-retired on close.
+	public CallbackScope scope() {
+		self.requireOpen();
+		var existing = self._ownedScope;
+		if (existing != null) { return existing; }
+		var created = CallbackScope();
+		self._ownedScope = created;
+		return created;
+	}
+
+	/// Registers a scoped receiver for display-synchronized `requestAnimationFrame` ticks.
+	public ICallbackRegistration onDisplayFrame(IWindowDisplayFrameHandler handler, CallbackScope owner) {
+		self.requireOpen();
+		if (handler == null) { throw "Window display-frame handler is missing"; }
+		if (owner == null) { throw "Window display-frame registration requires a callback scope"; }
+		var registration = DisplayFrameRegistration(self, handler);
+		owner.track(registration);
+		self._displayFrameRegistrations.push(registration);
+		self.displayFrameHandlersChanged();
+		return registration;
+	}
+
+	/// Enables or disables demand-driven `requestAnimationFrame` ticks for this window (0 Hz when inactive).
+	public void setDisplayFrameActive(bool active) {
+		self.requireOpen();
+		self._displayFrameActive = active;
+		self.displayFrameHandlersChanged();
+	}
+
+	/// Reports whether demand-driven display-frame ticks are active on this window.
+	public bool isDisplayFrameActive() { return self._open && self._displayFrameActive; }
+
 	/// Starts or returns an active close transaction for this window.
 	public IWindowCloseTransaction? requestClose(WindowCloseReason reason) {
 		if (!self._open) { return null; }
@@ -216,7 +292,7 @@ class WebWindow implements IWebWindow {
 		snapshot.height = self._height;
 		double scale = btrcWebDomDevicePixelRatio();
 		snapshot.backingScale = scale > 0.0 ? scale : 1.0;
-		snapshot.refreshRateMillihertz = 60000;
+		snapshot.refreshRateMillihertz = btrcWebDomWindowRefreshRateMillihertz(self._elementId);
 		snapshot.displayId = 1LL;
 		snapshot.requestedVisible = self._visible;
 		snapshot.nativeVisible = self._open && self._visible;
@@ -448,6 +524,14 @@ class WebWindow implements IWebWindow {
 		self._open = false;
 		self._visible = false;
 		self._focused = false;
+		self._displayFrameActive = false;
+		if (self._elementId > 0) {
+			btrcWebDomWindowSetDisplayFrameActive(self._elementId, false);
+		}
+		for (int index = self._displayFrameRegistrations.length - 1; index >= 0; index--) {
+			self._displayFrameRegistrations.get(index).cancel();
+		}
+		self._displayFrameRegistrations.clear();
 		self._pendingClose = null;
 		if (self._closeRegistration != null) { self._closeRegistration.cancel(); }
 		if (self._stateRegistration != null) { self._stateRegistration.cancel(); }
@@ -457,6 +541,13 @@ class WebWindow implements IWebWindow {
 		self._stateHandler = null;
 		self._screenHandler = null;
 		self._keyHandler = null;
+		var owned = self._ownedScope;
+		self._ownedScope = null;
+		if (owned != null) {
+			var retirer = self._scopeRetirer;
+			if (retirer != null) { retirer.retireScope(owned); }
+			else { owned.cancel(); }
+		}
 		var root = self._root;
 		self._root = null;
 		if (root != null) { root.closeSubtree(); }

@@ -79,6 +79,35 @@ class WindowState {
 	public long long stateRevision;
 }
 
+/// Timing and display metadata delivered on each demand-driven OS display-link tick.
+class DisplayFrameEvent {
+	/// Monotonic frame start timestamp in nanoseconds.
+	public unsigned long long timestampNs;
+	/// Predicted monotonic presentation target timestamp in nanoseconds.
+	public unsigned long long targetTimestampNs;
+	/// Active display refresh rate in millihertz (for example 60000, 120000, 144000, or 240000), or 0 when unknown.
+	public int refreshRateMillihertz;
+	/// Physical pixels per logical point on the window's active display.
+	public double displayScale;
+	/// Monotonically increasing display-frame sequence number for this window.
+	public unsigned long long sequence;
+
+	/// Creates a display-frame event payload.
+	public DisplayFrameEvent(unsigned long long timestampNs, unsigned long long targetTimestampNs, int refreshRateMillihertz, double displayScale, unsigned long long sequence) {
+		self.timestampNs = timestampNs;
+		self.targetTimestampNs = targetTimestampNs;
+		self.refreshRateMillihertz = refreshRateMillihertz;
+		self.displayScale = displayScale;
+		self.sequence = sequence;
+	}
+}
+
+/// Receives demand-driven OS display-link frame ticks on the UI thread.
+interface IWindowDisplayFrameHandler {
+	/// Invoked once per active display refresh interval while display frames are enabled for this window.
+	@ui void displayFrame(DisplayFrameEvent event);
+}
+
 /// Synchronous native key routing. True consumes the event; false preserves
 /// the platform's normal editor/command handling. Ownership is scope-bound.
 interface IWindowKeyHandler {
@@ -157,6 +186,14 @@ interface IWindow {
 	int confirm(string title, string message, Vector<string> buttons);
 	/// Registers a scoped receiver for keyboard input.
 	ICallbackRegistration onKey(IWindowKeyHandler handler, CallbackScope owner);
+	/// Returns the window-owned callback scope, created lazily and retired automatically when the window closes.
+	CallbackScope scope();
+	/// Registers a demand-driven OS display-link frame handler under `owner`.
+	ICallbackRegistration onDisplayFrame(IWindowDisplayFrameHandler handler, CallbackScope owner);
+	/// Enables or disables display-link frame delivery for this window; inactive windows idle at 0 Hz.
+	void setDisplayFrameActive(bool active);
+	/// Reports whether display-link frame delivery is currently enabled for this window.
+	bool isDisplayFrameActive();
 	/// Begins teardown of the window and its registrations.
 	CallbackCancellation close();
 	/// Returns the current completion state of pending native teardown.

@@ -1,0 +1,70 @@
+//! Application-owned retiring queue that holds cancelled callback scopes until pending callbacks drain.
+
+import Library.Core.Collections.Vector;
+import Library.Interop.Callback;
+
+/// Package-private hook used by windows to hand off their owned callback scopes on close.
+interface IScopeRetirer {
+	/// Cancels `scope` immediately and retains it until all pending callbacks drain.
+	void retireScope(CallbackScope scope);
+}
+
+/// Holds cancelled `CallbackScope` instances until every in-flight callback drains to `pendingCount() == 0`.
+class RetiringScopeQueue {
+	private Vector<CallbackScope> _scopes = [];
+	private bool _draining = false;
+
+	/// Cancels `scope` immediately and retains it when pending callbacks have not yet unwound.
+	public void retire(CallbackScope scope) {
+		if (scope == null) { throw "Cannot retire a missing callback scope"; }
+		scope.requireExecutor();
+		bool present = false;
+		for existing in self._scopes {
+			if (existing == scope) {
+				present = true;
+				break;
+			}
+		}
+		CallbackCancellation status = scope.isOpen() ? scope.cancel() : scope.pollCompletion();
+		if (status == CALLBACK_CANCELLATION_COMPLETE && scope.pendingCount() == 0) {
+			if (present) {
+				for (int i = self._scopes.length - 1; i >= 0; i--) {
+					if (self._scopes.get(i) == scope) { self._scopes.remove(i); }
+				}
+			}
+			return;
+		}
+		if (!present) { self._scopes.push(scope); }
+	}
+
+	/// Polls all retained retiring scopes, dropping each one once `pendingCount() == 0`.
+	public CallbackCancellation drain() {
+		if (self._draining) { return self._scopes.isEmpty() ? CALLBACK_CANCELLATION_COMPLETE : CALLBACK_CANCELLATION_PENDING; }
+		self._draining = true;
+		CallbackCancellation result = CALLBACK_CANCELLATION_COMPLETE;
+		try {
+			bool progress = true;
+			while (progress && !self._scopes.isEmpty()) {
+				progress = false;
+				result = CALLBACK_CANCELLATION_COMPLETE;
+				for (int i = self._scopes.length - 1; i >= 0; i--) {
+					var scope = self._scopes.get(i);
+					CallbackCancellation status = scope.isOpen() ? scope.cancel() : scope.pollCompletion();
+					if (status == CALLBACK_CANCELLATION_COMPLETE && scope.pendingCount() == 0) {
+						self._scopes.remove(i);
+						progress = true;
+					} else if (status == CALLBACK_CANCELLATION_FAILED) {
+						result = CALLBACK_CANCELLATION_FAILED;
+					} else if (result != CALLBACK_CANCELLATION_FAILED) {
+						if (status == CALLBACK_CANCELLATION_RETRYABLE_FAILURE) { result = CALLBACK_CANCELLATION_RETRYABLE_FAILURE; }
+						else if (result != CALLBACK_CANCELLATION_RETRYABLE_FAILURE) { result = CALLBACK_CANCELLATION_PENDING; }
+					}
+				}
+			}
+		} finally { self._draining = false; }
+		return self._scopes.isEmpty() ? CALLBACK_CANCELLATION_COMPLETE : result;
+	}
+
+	/// Reports whether any retiring callback scopes still have pending registrations.
+	public bool hasPending() { return !self._scopes.isEmpty(); }
+}

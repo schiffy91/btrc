@@ -15,6 +15,14 @@ class PlatformProvider {
 		return Strings.copy(buffer);
 	}
 
+	class int cpuCount() { return btrcPlatformCpuCount(); }
+
+	class unsigned long long totalMemoryBytes() { return (unsigned long long)btrcPlatformTotalMemoryBytes(); }
+
+	class bool openPath(string path) { return btrcPlatformOpenPath(path); }
+
+	class bool revealPath(string path) { return btrcPlatformRevealPath(path); }
+
 	class int setUmask(int mask) { return __btrc_os_set_umask(mask); }
 
 	class bool disableCoreDumps() { return __btrc_posix_disable_core_dumps() != 0; }

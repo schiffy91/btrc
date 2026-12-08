@@ -3767,6 +3767,21 @@ name = "text"
 doc = "The bytes kept so far, as text."
 
 [[members]]
+type = "Clipboard"
+name = "getText"
+doc = "Reads plain UTF-8 text from the system clipboard, or returns null when no text is available."
+
+[[members]]
+type = "Clipboard"
+name = "hasText"
+doc = "Reports whether plain UTF-8 text is currently available on the system clipboard."
+
+[[members]]
+type = "Clipboard"
+name = "setText"
+doc = "Replaces the system clipboard contents with plain UTF-8 text."
+
+[[members]]
 type = "Collective"
 name = "allReduceSum"
 doc = "Every device's buffer becomes the element-wise sum of all the buffers. `buffers[i]` belongs to device `i` and holds at least `elementCount` elements of `type`."
@@ -5375,6 +5390,31 @@ doc = "Moves to the next entry, past \".\" and \"..\"."
 type = "DirectoryStream"
 name = "ok"
 doc = "Whether the directory was opened and the stream is not closed."
+
+[[members]]
+type = "DisplayFrameEvent"
+name = "displayScale"
+doc = "Physical pixels per logical point on the window's active display."
+
+[[members]]
+type = "DisplayFrameEvent"
+name = "refreshRateMillihertz"
+doc = "Active display refresh rate in millihertz (for example 60000, 120000, 144000, or 240000), or 0 when unknown."
+
+[[members]]
+type = "DisplayFrameEvent"
+name = "sequence"
+doc = "Monotonically increasing display-frame sequence number for this window."
+
+[[members]]
+type = "DisplayFrameEvent"
+name = "targetTimestampNs"
+doc = "Predicted monotonic presentation target timestamp in nanoseconds."
+
+[[members]]
+type = "DisplayFrameEvent"
+name = "timestampNs"
+doc = "Monotonic frame start timestamp in nanoseconds."
 
 [[members]]
 type = "DuplexAudioNegotiatedFormat"
@@ -7672,6 +7712,31 @@ name = "load"
 doc = "Loads a scalable font face from the requested file and size."
 
 [[members]]
+type = "ForegroundMask"
+name = "height"
+doc = "Height of the matte in pixels."
+
+[[members]]
+type = "ForegroundMask"
+name = "isHardwareML"
+doc = "Reports whether a learned hardware ML model produced this matte."
+
+[[members]]
+type = "ForegroundMask"
+name = "pixels"
+doc = "Matte samples, `width * height` bytes, from 0 (background) to 255 (foreground)."
+
+[[members]]
+type = "ForegroundMask"
+name = "provenance"
+doc = "Engine that produced `pixels`, distinguishing hardware ML from the border heuristic."
+
+[[members]]
+type = "ForegroundMask"
+name = "width"
+doc = "Width of the matte in pixels."
+
+[[members]]
 type = "GGUFCursor"
 name = "count"
 doc = "A count the file states, which must leave room for `minimumBytesEach` bytes per counted item in what is left of the file."
@@ -9708,6 +9773,11 @@ doc = "Presents a file chooser without blocking the event loop and delivers the 
 
 [[members]]
 type = "GUI"
+name = "clipboard"
+doc = "Returns the platform system clipboard for the active GUI application."
+
+[[members]]
+type = "GUI"
 name = "close"
 doc = "Closes the initialized application on the UI thread."
 
@@ -9850,6 +9920,11 @@ doc = "Rasterizes a text run through the selected provider's text engine."
 type = "GUI"
 name = "requestQuit"
 doc = "Asks the application's event loop to exit."
+
+[[members]]
+type = "GUI"
+name = "retireScope"
+doc = "Cancels `scope` immediately and retains it until all pending native callbacks drain on the event loop."
 
 [[members]]
 type = "GUI"
@@ -11393,6 +11468,11 @@ doc = "Estimates which pixels belong to the photo's foreground subject, as an 8-
 
 [[members]]
 type = "ImageCodec"
+name = "segmentForegroundMaskWithProvenance"
+doc = "Segments a foreground matte and reports whether hardware ML or the fallback border heuristic produced it."
+
+[[members]]
+type = "ImageCodec"
 name = "supportsHEIC"
 doc = "Whether this platform decodes and encodes HEIC."
 
@@ -11503,6 +11583,11 @@ doc = "Starts dismissal of the single-image viewer."
 
 [[members]]
 type = "ImageGallery"
+name = "displayFrame"
+doc = "Receives a display-synchronized frame tick from the window's OS display link."
+
+[[members]]
+type = "ImageGallery"
 name = "frame0OpenMs"
 doc = "Time in milliseconds recorded for opening the viewer's first frame."
 
@@ -11594,7 +11679,7 @@ doc = "Marks the gallery for rendering on the next frame."
 [[members]]
 type = "ImageGallery"
 name = "run"
-doc = "Renders a frame and schedules the next gallery turn through the application executor."
+doc = "Renders the initial frame and drives subsequent animation frames via the window's demand-driven display link."
 
 [[members]]
 type = "ImageGallery"
@@ -14023,6 +14108,11 @@ doc = "Releases the run-loop signal and native registrations."
 
 [[members]]
 type = "MacOSRunLoopSignal"
+name = "notificationName"
+doc = "Returns the internal AppKit notification name used to wake this signal on the main thread."
+
+[[members]]
+type = "MacOSRunLoopSignal"
 name = "now"
 doc = "Returns the monotonic time used by the native run-loop scheduler."
 
@@ -15873,6 +15963,11 @@ doc = "Writes text to the child's standard input."
 
 [[members]]
 type = "Platform"
+name = "cpuCount"
+doc = "The number of logical CPU cores currently online on this machine."
+
+[[members]]
+type = "Platform"
 name = "currentDirectory"
 doc = "The working directory of the process."
 
@@ -15938,6 +16033,11 @@ doc = "Whether the program was compiled for Windows."
 
 [[members]]
 type = "Platform"
+name = "openPath"
+doc = "Opens a local file or directory with the operating system's default handler."
+
+[[members]]
+type = "Platform"
 name = "pathSeparator"
 doc = "The character that separates the directories of a path."
 
@@ -15963,6 +16063,11 @@ doc = "The name the program was started under."
 
 [[members]]
 type = "Platform"
+name = "revealPath"
+doc = "Reveals a local file or directory in the operating system's file manager."
+
+[[members]]
+type = "Platform"
 name = "setEnv"
 doc = "Sets an environment variable of the running process."
 
@@ -15970,6 +16075,11 @@ doc = "Sets an environment variable of the running process."
 type = "Platform"
 name = "setUmask"
 doc = "Replaces the mask that removes permission bits from the files and directories the process creates."
+
+[[members]]
+type = "Platform"
+name = "totalMemoryBytes"
+doc = "Total physical memory installed on this machine, in bytes."
 
 [[members]]
 type = "Platform"

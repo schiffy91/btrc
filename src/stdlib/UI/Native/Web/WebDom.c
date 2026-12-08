@@ -65,7 +65,16 @@ typedef struct BtrcWebDomNode {
 	bool transparent;
 	bool capture;
 	bool webgpuReady;
+	bool canvas2dFallback;
 	bool hdr;
+	bool displayFrameActive;
+	int refreshRateMillihertz;
+	uint64_t displayFrameSequence;
+	bool hasSliderDefault;
+	double sliderDefaultValue;
+	int gridColumn;
+	int gridRow;
+	bool gridHidden;
 	bool monospacedDigits;
 	bool hasTextColor;
 	bool hasPanelFill;
@@ -100,6 +109,11 @@ typedef struct BtrcWebDomNode {
 	char tooltip[BTRC_WEB_DOM_TEXT_CAPACITY];
 	char accessibilityLabel[BTRC_WEB_DOM_TEXT_CAPACITY];
 	char selector[BTRC_WEB_DOM_SELECTOR_CAPACITY];
+	char gridColumns[256];
+	char gridRows[256];
+	char symbolName[64];
+	char symbolSvg[BTRC_WEB_DOM_TEXT_CAPACITY];
+	char allowedOrigins[BTRC_WEB_DOM_TEXT_CAPACITY];
 } BtrcWebDomNode;
 
 typedef struct BtrcWebDomEventRecord {
@@ -114,6 +128,9 @@ typedef struct BtrcWebDomEventRecord {
 	int modifiers;
 	double value;
 	int intData;
+	uint64_t timestampNs;
+	uint64_t targetTimestampNs;
+	uint64_t sequence;
 	char text[BTRC_WEB_DOM_TEXT_CAPACITY];
 } BtrcWebDomEventRecord;
 
@@ -192,6 +209,7 @@ typedef struct BtrcWebDomState {
 	double devicePixelRatio;
 	char documentTitle[BTRC_WEB_DOM_TEXT_CAPACITY];
 	char clipboard[BTRC_WEB_DOM_TEXT_CAPACITY];
+	bool clipboardHasText;
 	BtrcWebDomNode nodes[BTRC_WEB_DOM_MAX_ELEMENTS];
 	BtrcWebDomMenu menus[BTRC_WEB_DOM_MAX_MENUS];
 	BtrcWebDomPickerSlot pickers[BTRC_WEB_DOM_MAX_PICKERS];
@@ -588,6 +606,28 @@ BTRC_WEB_KEEPALIVE void btrcWebDomMenuDismissedFromJs(int menuId) {
 	(void)btrcWebDomPushEvent(BTRC_WEB_DOM_EVENT_MENU_DISMISSED, menu->token, 0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0.0, 0, "");
 }
 
+BTRC_WEB_KEEPALIVE void btrcWebDomDisplayFrameFromJs(
+	int windowId,
+	double timestampMs,
+	double targetTimestampMs,
+	int refreshRateMillihertz,
+	double displayScale
+) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(windowId);
+	if (node == NULL || !node->displayFrameActive) {
+		return;
+	}
+	uint64_t tsNs = timestampMs > 0.0 ? (uint64_t)(timestampMs * 1000000.0) : btrcWebDomMonotonicNowNs();
+	uint64_t targetNs = targetTimestampMs > timestampMs
+		? (uint64_t)(targetTimestampMs * 1000000.0)
+		: (tsNs + 16666667ULL);
+	int mhz = refreshRateMillihertz > 0 ? refreshRateMillihertz : 60000;
+	double scale = displayScale > 0.0 ? displayScale : btrcWebDomDevicePixelRatio();
+	node->refreshRateMillihertz = mhz;
+	node->displayFrameSequence++;
+	(void)btrcWebDomPushDisplayFrame(windowId, tsNs, targetNs, mhz, scale, node->displayFrameSequence);
+}
+
 EM_JS(void, btrcJsInstallStyles, (void), {
 	if (typeof document === "undefined" || document.getElementById("btrc-web-dom-styles")) {
 		return;
@@ -626,6 +666,8 @@ EM_JS(void, btrcJsDomInitState, (void), {
 		menus: Object.create(null),
 		saveHandles: Object.create(null),
 		captureLayers: Object.create(null),
+		displayLinks: Object.create(null),
+		iframeOrigins: Object.create(null),
 		menuBarEl: null,
 		menuBarId: 0,
 		openTopMenu: null,
@@ -742,6 +784,15 @@ EM_JS(void, btrcJsDomInitListeners, (void), {
 		for (var id in w.nodes) {
 			var el = w.nodes[id];
 			if (el && el.tagName === "IFRAME" && el.contentWindow === ev.source) {
+				var allow = w.iframeOrigins[id] || [];
+				var ok = (ev.origin === "null" || ev.origin === "");
+				if (!ok && ev.origin) {
+					var norm = String(ev.origin).toLowerCase();
+					for (var ai = 0; ai < allow.length; ai++) {
+						if (allow[ai] === norm) { ok = true; break; }
+					}
+				}
+				if (!ok) break;
 				var payload = typeof ev.data === "string" ? ev.data : JSON.stringify(ev.data);
 				w.pushEvent(20, parseInt(id, 10), 0, 0, 0, 0, 0, 0, 0, 0, 0, payload);
 				break;
@@ -1153,6 +1204,17 @@ EM_JS(void, btrcJsInstallElementBindings, (void), {
 				w.updateSliderTrack(el);
 				w.pushEvent(17, id, 0, 0, 0, 0, 0, 0, w.modifiers, parseFloat(el.value || "0"), 0, "");
 			});
+			el.addEventListener("dblclick", function() {
+				if (el.dataset.btrcHasDefault === "1") {
+					w.pushEvent(32, id, 0, 0, 0, 0, 0, 0, w.modifiers, parseFloat(el.dataset.btrcDefaultValue || "0"), 0, "");
+				}
+			});
+			el.addEventListener("pointerdown", function(ev) {
+				if (ev.altKey && el.dataset.btrcHasDefault === "1") {
+					ev.preventDefault();
+					w.pushEvent(32, id, 0, 0, 0, 0, 0, 0, w.modifiers, parseFloat(el.dataset.btrcDefaultValue || "0"), 0, "");
+				}
+			});
 		} else if (kind === 11) {
 			el.addEventListener("change", function() { w.pushEvent(18, id, 0, 0, 0, 0, 0, 0, w.modifiers, 0, el.selectedIndex | 0, ""); });
 		} else if (kind === 2) {
@@ -1169,8 +1231,112 @@ EM_JS(void, btrcJsInstallElementBindings, (void), {
 		el.addEventListener("pointerleave", function(ev) { ptr(8, ev); });
 		el.addEventListener("wheel", function(ev) {
 			var r = el.getBoundingClientRect();
-			w.pushEvent(9, id, ev.clientX - r.left, ev.clientY - r.top, ev.deltaX, ev.deltaY, 0, 0, w.modifiers, 0, 0, "");
-		}, { passive: true });
+			var lx = ev.clientX - r.left;
+			var ly = ev.clientY - r.top;
+			if (ev.ctrlKey) {
+				ev.preventDefault();
+				var mag = Math.max(-0.5, Math.min(0.5, -ev.deltaY * 0.01));
+				w.pushEvent(30, id, lx, ly, 0, 0, 0, 0, w.modifiers, mag, 2, "");
+				return;
+			}
+			var precise = ev.deltaMode === 0 ? 1 : 0;
+			w.pushEvent(9, id, lx, ly, ev.deltaX, ev.deltaY, 0, 0, w.modifiers, 0, precise, "");
+		}, { passive: false });
+		if (w.bindGestureEvents) {
+			w.bindGestureEvents(el, id);
+		}
+	};
+});
+
+EM_JS(void, btrcJsInstallGestureBindings, (void), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return;
+	var w = window.__btrcWebDom;
+	if (w.bindGestureEvents) return;
+	w.bindGestureEvents = function(el, id) {
+		var prevScale = 1.0;
+		function emitGesture(phase, ev) {
+			ev.preventDefault();
+			var r = el.getBoundingClientRect();
+			var scale = typeof ev.scale === "number" ? ev.scale : 1.0;
+			var delta = phase === 1 ? 0.0 : (scale - prevScale);
+			prevScale = phase === 3 ? 1.0 : scale;
+			w.pushEvent(30, id, (ev.clientX || 0) - r.left, (ev.clientY || 0) - r.top, 0, 0, 0, 0, w.modifiers, delta, phase, "");
+		}
+		el.addEventListener("gesturestart", function(ev) { emitGesture(1, ev); });
+		el.addEventListener("gesturechange", function(ev) { emitGesture(2, ev); });
+		el.addEventListener("gestureend", function(ev) { emitGesture(3, ev); });
+		function emitTouch(phase, ev) {
+			var r = el.getBoundingClientRect();
+			var changed = Object.create(null);
+			var cl = ev.changedTouches || [];
+			for (var i = 0; i < cl.length; i++) changed[cl[i].identifier] = true;
+			var parts = [];
+			var seen = Object.create(null);
+			var all = ev.touches || [];
+			for (var j = 0; j < all.length; j++) {
+				var t = all[j];
+				seen[t.identifier] = true;
+				var p = changed[t.identifier] ? phase : 2;
+				parts.push(t.identifier + "," + p + "," + (t.clientX - r.left).toFixed(2) + "," + (t.clientY - r.top).toFixed(2));
+			}
+			if (phase === 3 || phase === 4) {
+				for (var k = 0; k < cl.length; k++) {
+					var ct = cl[k];
+					if (!seen[ct.identifier]) {
+						parts.push(ct.identifier + "," + phase + "," + (ct.clientX - r.left).toFixed(2) + "," + (ct.clientY - r.top).toFixed(2));
+					}
+				}
+			}
+			w.pushEvent(31, id, r.width, r.height, 0, 0, 0, 0, w.modifiers, (ev.timeStamp || 0) * 0.001, phase, parts.join(";"));
+		}
+		el.addEventListener("touchstart", function(ev) { emitTouch(0, ev); }, { passive: true });
+		el.addEventListener("touchmove", function(ev) { emitTouch(1, ev); }, { passive: true });
+		el.addEventListener("touchend", function(ev) { emitTouch(3, ev); }, { passive: true });
+		el.addEventListener("touchcancel", function(ev) { emitTouch(4, ev); }, { passive: true });
+	};
+});
+
+EM_JS(void, btrcJsInstallDisplayLink, (void), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return;
+	var w = window.__btrcWebDom;
+	if (w.setDisplayFrameActive) return;
+	w.setDisplayFrameActive = function(windowId, active) {
+		var cur = w.displayLinks[windowId];
+		if (!active) {
+			if (cur) {
+				cur.active = false;
+				if (cur.rafId && typeof window.cancelAnimationFrame === "function") {
+					window.cancelAnimationFrame(cur.rafId);
+				}
+				delete w.displayLinks[windowId];
+			}
+			return;
+		}
+		if (cur && cur.active) return;
+		var state = { active: true, rafId: 0, prevMs: 0, emaDtMs: 16.666667 };
+		w.displayLinks[windowId] = state;
+		function step(nowMs) {
+			if (!state.active) return;
+			if (state.prevMs > 0) {
+				var dt = nowMs - state.prevMs;
+				if (dt >= 2.0 && dt <= 100.0) {
+					state.emaDtMs = state.emaDtMs * 0.8 + dt * 0.2;
+				}
+			}
+			state.prevMs = nowMs;
+			var mhz = Math.max(10000, Math.min(500000, Math.round((1000.0 / state.emaDtMs) * 1000.0)));
+			var targetMs = nowMs + state.emaDtMs;
+			var dpr = window.devicePixelRatio || 1.0;
+			if (typeof Module !== "undefined" && Module._btrcWebDomDisplayFrameFromJs) {
+				Module._btrcWebDomDisplayFrameFromJs(windowId, nowMs, targetMs, mhz, dpr);
+			}
+			if (state.active && typeof window.requestAnimationFrame === "function") {
+				state.rafId = window.requestAnimationFrame(step);
+			}
+		}
+		if (typeof window.requestAnimationFrame === "function") {
+			state.rafId = window.requestAnimationFrame(step);
+		}
 	};
 });
 
@@ -1288,6 +1454,8 @@ static void btrcJsDomInit(void) {
 	btrcJsInstallPickerDownloadHelper();
 	btrcJsInstallMenuPopupBuilder();
 	btrcJsInstallMenuPresenters();
+	btrcJsInstallGestureBindings();
+	btrcJsInstallDisplayLink();
 	btrcJsInstallElementBindings();
 	btrcJsInstallCapturePrimitives();
 	btrcJsInstallCaptureTreeWalker();
@@ -1369,6 +1537,10 @@ EM_JS(void, btrcJsElementDestroy, (int elementId), {
 	if (typeof window === "undefined" || !window.__btrcWebDom) {
 		return;
 	}
+	if (window.__btrcWebDom.setDisplayFrameActive) {
+		window.__btrcWebDom.setDisplayFrameActive(elementId, 0);
+	}
+	delete window.__btrcWebDom.iframeOrigins[elementId];
 	var dlg = window.__btrcWebDom.dialogs[elementId];
 	if (dlg) {
 		if (dlg.open && typeof dlg.close === "function") dlg.close();
@@ -1473,6 +1645,13 @@ EM_JS(void, btrcJsWindowSetAppearance, (int elementId, int appearance), {
 	}
 });
 
+EM_JS(void, btrcJsWindowSetDisplayFrameActive, (int windowId, int active), {
+	if (typeof window === "undefined" || !window.__btrcWebDom || !window.__btrcWebDom.setDisplayFrameActive) {
+		return;
+	}
+	window.__btrcWebDom.setDisplayFrameActive(windowId, active);
+});
+
 EM_JS(void, btrcJsElementInsertChild, (int parentId, int childId, int index), {
 	if (typeof window === "undefined" || !window.__btrcWebDom) {
 		return;
@@ -1567,8 +1746,55 @@ EM_JS(void, btrcJsElementSetText, (int elementId, int kind, const char* textPtr)
 	var text = UTF8ToString(textPtr);
 	if (kind === 5) {
 		el.value = text;
+	} else if (kind === 3 && el.dataset.btrcSymbol) {
+		var lbl = el.querySelector(".btrc-btn-label");
+		if (text) {
+			if (!lbl) {
+				lbl = document.createElement("span");
+				lbl.className = "btrc-btn-label";
+				el.appendChild(lbl);
+			}
+			lbl.textContent = text;
+		} else if (lbl && lbl.parentNode) {
+			lbl.parentNode.removeChild(lbl);
+		}
 	} else {
 		el.textContent = text;
+	}
+});
+
+EM_JS(void, btrcJsElementSetButtonSymbol, (int elementId, const char* namePtr, const char* svgPtr, const char* titlePtr), {
+	if (typeof window === "undefined" || typeof document === "undefined" || !window.__btrcWebDom) return;
+	var el = window.__btrcWebDom.nodes[elementId];
+	if (!el) return;
+	var name = UTF8ToString(namePtr);
+	var svg = UTF8ToString(svgPtr);
+	var title = UTF8ToString(titlePtr);
+	el.dataset.btrcSymbol = name;
+	el.style.display = "inline-flex";
+	el.style.alignItems = "center";
+	el.style.justifyContent = "center";
+	el.style.gap = "5px";
+	while (el.firstChild) el.removeChild(el.firstChild);
+	if (svg) {
+		var icon = document.createElement("span");
+		icon.className = "btrc-btn-icon";
+		icon.setAttribute("aria-hidden", "true");
+		icon.style.display = "inline-flex";
+		icon.style.alignItems = "center";
+		if (typeof DOMParser !== "undefined") {
+			var parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
+			if (parsed && parsed.documentElement && parsed.documentElement.tagName.toLowerCase() === "svg") {
+				icon.appendChild(document.importNode(parsed.documentElement, true));
+			}
+		}
+		el.appendChild(icon);
+	}
+	if (title) {
+		var lbl = document.createElement("span");
+		lbl.className = "btrc-btn-label";
+		lbl.textContent = title;
+		el.appendChild(lbl);
 	}
 });
 
@@ -1840,6 +2066,37 @@ EM_JS(void, btrcJsElementSetGridLayout, (int elementId, int cols, int rows, doub
 	el.style.rowGap = rowGap + "px";
 });
 
+EM_JS(void, btrcJsElementSetGridTracks, (int elementId, const char* colsPtr, const char* rowsPtr), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return;
+	var el = window.__btrcWebDom.nodes[elementId];
+	if (!el) return;
+	var cols = UTF8ToString(colsPtr);
+	var rows = UTF8ToString(rowsPtr);
+	el.style.display = "grid";
+	if (cols) el.style.gridTemplateColumns = cols;
+	if (rows) el.style.gridTemplateRows = rows;
+});
+
+EM_JS(void, btrcJsElementSetGridCell, (int elementId, int column, int row, int hidden), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return;
+	var el = window.__btrcWebDom.nodes[elementId];
+	if (!el) return;
+	el.style.position = "relative";
+	el.style.left = "";
+	el.style.top = "";
+	el.style.gridColumn = String(column + 1);
+	el.style.gridRow = String(row + 1);
+	el.style.display = hidden ? "none" : "";
+});
+
+EM_JS(void, btrcJsElementSetSliderDefault, (int elementId, int hasDefault, double defaultValue), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return;
+	var el = window.__btrcWebDom.nodes[elementId];
+	if (!el) return;
+	el.dataset.btrcHasDefault = hasDefault ? "1" : "0";
+	el.dataset.btrcDefaultValue = String(defaultValue);
+});
+
 EM_JS(void, btrcJsElementSetScrollOffset, (int elementId, double x, double y), {
 	if (typeof window === "undefined" || !window.__btrcWebDom) {
 		return;
@@ -1942,13 +2199,29 @@ EM_JS(void, btrcJsElementSetIframeSrcDoc, (int elementId, const char* htmlPtr), 
 	}
 });
 
+EM_JS(void, btrcJsElementSetIframeAllowedOrigins, (int elementId, const char* packedPtr), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return;
+	var packed = UTF8ToString(packedPtr);
+	var list = [];
+	if (packed) {
+		var parts = packed.split("\n");
+		for (var i = 0; i < parts.length; i++) {
+			var s = parts[i].trim().toLowerCase();
+			if (s) list.push(s);
+		}
+	}
+	window.__btrcWebDom.iframeOrigins[elementId] = list;
+});
+
 EM_JS(void, btrcJsElementPostIframeMessage, (int elementId, const char* jsonPtr), {
 	if (typeof window === "undefined" || !window.__btrcWebDom) {
 		return;
 	}
 	var el = window.__btrcWebDom.nodes[elementId];
 	if (el && el.contentWindow) {
-		el.contentWindow.postMessage(UTF8ToString(jsonPtr), "*");
+		var allow = window.__btrcWebDom.iframeOrigins[elementId] || [];
+		var target = (el.src && allow.length === 1) ? allow[0] : "*";
+		el.contentWindow.postMessage(UTF8ToString(jsonPtr), target);
 	}
 });
 
@@ -2243,14 +2516,45 @@ EM_JS(int, btrcJsCanvasConfigureWebGPU, (int elementId, int pixelWidth, int pixe
 	}
 	canvas.width = pixelWidth > 0 ? pixelWidth : 1;
 	canvas.height = pixelHeight > 0 ? pixelHeight : 1;
-	if (typeof navigator === "undefined" || !navigator.gpu) {
+	if (typeof navigator !== "undefined" && navigator.gpu) {
+		var ctx = canvas.getContext("webgpu");
+		if (ctx) {
+			canvas.dataset.btrcWebgpuHdr = hdr ? "1" : "0";
+			canvas.dataset.btrcCanvasMode = "webgpu";
+			return 2;
+		}
+	}
+	var ctx2d = canvas.getContext("2d");
+	if (!ctx2d) {
 		return 0;
 	}
-	var ctx = canvas.getContext("webgpu");
-	if (!ctx) {
-		return 0;
-	}
-	canvas.dataset.btrcWebgpuHdr = hdr ? "1" : "0";
+	canvas.dataset.btrcWebgpuHdr = "0";
+	canvas.dataset.btrcCanvasMode = "2d";
+	return 1;
+});
+
+EM_JS(int, btrcJsCanvasClearRGBA, (int elementId, int r, int g, int b, int a), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return 0;
+	var canvas = window.__btrcWebDom.nodes[elementId];
+	if (!canvas || canvas.tagName !== "CANVAS") return 0;
+	var ctx = canvas.getContext("2d");
+	if (!ctx) return 1;
+	ctx.clearRect(0, 0, canvas.width, canvas.height);
+	ctx.fillStyle = "rgba(" + r + "," + g + "," + b + "," + (a / 255.0) + ")";
+	ctx.fillRect(0, 0, canvas.width, canvas.height);
+	return 1;
+});
+
+EM_JS(int, btrcJsCanvasPresentRGBA, (int elementId, int width, int height, const unsigned char* pixelsPtr), {
+	if (typeof window === "undefined" || !window.__btrcWebDom) return 0;
+	var canvas = window.__btrcWebDom.nodes[elementId];
+	if (!canvas || canvas.tagName !== "CANVAS" || width <= 0 || height <= 0 || !pixelsPtr) return 0;
+	canvas.width = width;
+	canvas.height = height;
+	var ctx = canvas.getContext("2d");
+	if (!ctx) return 0;
+	var copy = new Uint8ClampedArray(HEAPU8.subarray(pixelsPtr, pixelsPtr + width * height * 4));
+	ctx.putImageData(new ImageData(copy, width, height), 0, 0);
 	return 1;
 });
 
@@ -2624,7 +2928,7 @@ static void btrcHostCompositeSubtree(
 	bool darkTheme
 ) {
 	const BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
-	if (node == NULL || !node->visible) {
+	if (node == NULL || !node->visible || node->gridHidden) {
 		return;
 	}
 	bool nodeDark = darkTheme;
@@ -2938,6 +3242,9 @@ int btrcWebDomElementCreate(int kind, const char* text) {
 	node->scrollBarAutoHide = true;
 	node->fontSize = 14.0;
 	node->selectedIndex = -1;
+	node->refreshRateMillihertz = 60000;
+	node->gridColumn = -1;
+	node->gridRow = -1;
 	btrcWebDomCopyString(node->text, sizeof(node->text), text);
 	if (kind == BTRC_WEB_DOM_ELEMENT_CANVAS) {
 		snprintf(node->selector, sizeof(node->selector), "#btrc-gpu-canvas-%d", id);
@@ -2955,6 +3262,9 @@ void btrcWebDomElementDestroy(int elementId) {
 	}
 	if (node->isSheet) {
 		btrcWebDomWindowDismissSheet(elementId);
+	}
+	if (node->displayFrameActive) {
+		btrcWebDomWindowSetDisplayFrameActive(elementId, false);
 	}
 	if (node->parentId > 0) {
 		btrcWebDomElementRemoveChild(node->parentId, elementId);
@@ -3042,6 +3352,62 @@ void btrcWebDomWindowSetAppearance(int elementId, int appearance) {
 int btrcWebDomWindowAppearance(int elementId) {
 	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
 	return node != NULL ? node->appearance : BTRC_WEB_DOM_APPEARANCE_SYSTEM;
+}
+
+void btrcWebDomWindowSetDisplayFrameActive(int windowId, bool active) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(windowId);
+	if (node == NULL) {
+		return;
+	}
+	if (node->displayFrameActive == active) {
+		return;
+	}
+	node->displayFrameActive = active;
+#ifdef __EMSCRIPTEN__
+	btrcJsWindowSetDisplayFrameActive(windowId, active ? 1 : 0);
+#endif
+}
+
+bool btrcWebDomWindowIsDisplayFrameActive(int windowId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(windowId);
+	return node != NULL && node->displayFrameActive;
+}
+
+int btrcWebDomWindowRefreshRateMillihertz(int windowId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(windowId);
+	if (node != NULL && node->refreshRateMillihertz > 0) {
+		return node->refreshRateMillihertz;
+	}
+	return 60000;
+}
+
+bool btrcWebDomPushDisplayFrame(
+	int windowId,
+	uint64_t timestampNs,
+	uint64_t targetTimestampNs,
+	int refreshRateMillihertz,
+	double displayScale,
+	uint64_t sequence
+) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(windowId);
+	if (node != NULL && refreshRateMillihertz > 0) {
+		node->refreshRateMillihertz = refreshRateMillihertz;
+	}
+	if (gWebDomState.eventCount >= BTRC_WEB_DOM_EVENT_QUEUE_CAPACITY) {
+		return false;
+	}
+	int slot = (gWebDomState.eventHead + gWebDomState.eventCount) % BTRC_WEB_DOM_EVENT_QUEUE_CAPACITY;
+	BtrcWebDomEventRecord* record = &gWebDomState.events[slot];
+	memset(record, 0, sizeof(*record));
+	record->kind = BTRC_WEB_DOM_EVENT_DISPLAY_FRAME;
+	record->targetId = windowId;
+	record->value = displayScale > 0.0 ? displayScale : btrcWebDomDevicePixelRatio();
+	record->intData = refreshRateMillihertz > 0 ? refreshRateMillihertz : 60000;
+	record->timestampNs = timestampNs;
+	record->targetTimestampNs = targetTimestampNs;
+	record->sequence = sequence;
+	gWebDomState.eventCount++;
+	return true;
 }
 
 void btrcWebDomElementAppendChild(int parentId, int childId) {
@@ -3244,6 +3610,28 @@ void btrcWebDomElementSetButtonRole(int elementId, int role) {
 #ifdef __EMSCRIPTEN__
 	btrcJsElementSetButtonRole(elementId, node->buttonRole);
 #endif
+}
+
+void btrcWebDomElementSetButtonSymbol(int elementId, const char* symbolName, const char* svgMarkup) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return;
+	}
+	btrcWebDomCopyString(node->symbolName, sizeof(node->symbolName), symbolName);
+	btrcWebDomCopyString(node->symbolSvg, sizeof(node->symbolSvg), svgMarkup);
+#ifdef __EMSCRIPTEN__
+	btrcJsElementSetButtonSymbol(elementId, node->symbolName, node->symbolSvg, node->text);
+#endif
+}
+
+const char* btrcWebDomElementButtonSymbol(int elementId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	return node != NULL ? node->symbolName : "";
+}
+
+const char* btrcWebDomElementButtonSvg(int elementId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	return node != NULL ? node->symbolSvg : "";
 }
 
 void btrcWebDomElementSetMonospacedDigits(int elementId, bool enabled) {
@@ -3511,17 +3899,72 @@ void btrcWebDomElementSetPanelBorder(int elementId, int red, int green, int blue
 }
 
 void btrcWebDomElementSetGridLayout(int elementId, int columns, int rows, double columnSpacing, double rowSpacing) {
-	if (btrcWebDomNodeLookup(elementId) == NULL) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
 		return;
+	}
+	if (node->gridColumns[0] == '\0' && columns > 0) {
+		snprintf(node->gridColumns, sizeof(node->gridColumns), "repeat(%d, auto)", columns);
+	}
+	if (node->gridRows[0] == '\0' && rows > 0) {
+		snprintf(node->gridRows, sizeof(node->gridRows), "repeat(%d, auto)", rows);
 	}
 #ifdef __EMSCRIPTEN__
 	btrcJsElementSetGridLayout(elementId, columns, rows, columnSpacing, rowSpacing);
 #else
-	(void)columns;
-	(void)rows;
 	(void)columnSpacing;
 	(void)rowSpacing;
 #endif
+}
+
+void btrcWebDomElementSetGridTracks(int elementId, const char* columnTemplate, const char* rowTemplate) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return;
+	}
+	btrcWebDomCopyString(node->gridColumns, sizeof(node->gridColumns), columnTemplate);
+	btrcWebDomCopyString(node->gridRows, sizeof(node->gridRows), rowTemplate);
+#ifdef __EMSCRIPTEN__
+	btrcJsElementSetGridTracks(elementId, node->gridColumns, node->gridRows);
+#endif
+}
+
+void btrcWebDomElementSetGridCell(int elementId, int column, int row, bool hidden) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return;
+	}
+	node->gridColumn = column;
+	node->gridRow = row;
+	node->gridHidden = hidden;
+#ifdef __EMSCRIPTEN__
+	btrcJsElementSetGridCell(elementId, column, row, hidden ? 1 : 0);
+#endif
+}
+
+const char* btrcWebDomElementGridColumns(int elementId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	return node != NULL ? node->gridColumns : "";
+}
+
+const char* btrcWebDomElementGridRows(int elementId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	return node != NULL ? node->gridRows : "";
+}
+
+int btrcWebDomElementGridColumn(int elementId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	return node != NULL ? node->gridColumn : -1;
+}
+
+int btrcWebDomElementGridRow(int elementId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	return node != NULL ? node->gridRow : -1;
+}
+
+bool btrcWebDomElementGridHidden(int elementId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	return node != NULL && node->gridHidden;
 }
 
 void btrcWebDomElementSetScrollSize(int elementId, double width, double height) {
@@ -3580,6 +4023,28 @@ void btrcWebDomElementSetValue(int elementId, double value) {
 #ifdef __EMSCRIPTEN__
 	btrcJsElementSetValue(elementId, value);
 #endif
+}
+
+void btrcWebDomElementSetSliderDefault(int elementId, bool hasDefault, double defaultValue) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return;
+	}
+	node->hasSliderDefault = hasDefault;
+	node->sliderDefaultValue = hasDefault ? defaultValue : 0.0;
+#ifdef __EMSCRIPTEN__
+	btrcJsElementSetSliderDefault(elementId, hasDefault ? 1 : 0, node->sliderDefaultValue);
+#endif
+}
+
+bool btrcWebDomElementHasSliderDefault(int elementId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	return node != NULL && node->hasSliderDefault;
+}
+
+double btrcWebDomElementSliderDefault(int elementId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	return (node != NULL && node->hasSliderDefault) ? node->sliderDefaultValue : 0.0;
 }
 
 void btrcWebDomElementClearOptions(int elementId) {
@@ -3661,6 +4126,22 @@ void btrcWebDomElementSetIframeSrcDoc(int elementId, const char* htmlDocument) {
 #endif
 }
 
+void btrcWebDomElementSetIframeAllowedOrigins(int elementId, const char* packedOrigins) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL) {
+		return;
+	}
+	btrcWebDomCopyString(node->allowedOrigins, sizeof(node->allowedOrigins), packedOrigins);
+#ifdef __EMSCRIPTEN__
+	btrcJsElementSetIframeAllowedOrigins(elementId, node->allowedOrigins);
+#endif
+}
+
+const char* btrcWebDomElementIframeAllowedOrigins(int elementId) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	return node != NULL ? node->allowedOrigins : "";
+}
+
 void btrcWebDomElementPostIframeMessage(int elementId, const char* json) {
 	if (btrcWebDomNodeLookup(elementId) == NULL) {
 		return;
@@ -3674,6 +4155,7 @@ void btrcWebDomElementPostIframeMessage(int elementId, const char* json) {
 
 bool btrcWebDomClipboardWrite(const char* text) {
 	btrcWebDomCopyString(gWebDomState.clipboard, sizeof(gWebDomState.clipboard), text);
+	gWebDomState.clipboardHasText = true;
 #ifdef __EMSCRIPTEN__
 	btrcJsClipboardWrite(gWebDomState.clipboard);
 #endif
@@ -3682,6 +4164,10 @@ bool btrcWebDomClipboardWrite(const char* text) {
 
 const char* btrcWebDomClipboardRead(void) {
 	return gWebDomState.clipboard;
+}
+
+bool btrcWebDomClipboardHasText(void) {
+	return gWebDomState.clipboardHasText || gWebDomState.clipboard[0] != '\0';
 }
 
 void btrcWebDomAlert(const char* title, const char* message) {
@@ -4404,6 +4890,9 @@ bool btrcWebDomPushEvent(
 	record->modifiers = modifiers;
 	record->value = value;
 	record->intData = intData;
+	record->timestampNs = 0ULL;
+	record->targetTimestampNs = 0ULL;
+	record->sequence = 0ULL;
 	btrcWebDomCopyString(record->text, sizeof(record->text), text);
 	gWebDomState.eventCount++;
 	return true;
@@ -4431,6 +4920,9 @@ int btrcWebDomEventModifiers(void) { return gWebDomState.lastEvent.modifiers; }
 double btrcWebDomEventValue(void) { return gWebDomState.lastEvent.value; }
 int btrcWebDomEventIntData(void) { return gWebDomState.lastEvent.intData; }
 const char* btrcWebDomEventText(void) { return gWebDomState.lastEvent.text; }
+uint64_t btrcWebDomEventTimestampNs(void) { return gWebDomState.lastEvent.timestampNs; }
+uint64_t btrcWebDomEventTargetTimestampNs(void) { return gWebDomState.lastEvent.targetTimestampNs; }
+uint64_t btrcWebDomEventSequence(void) { return gWebDomState.lastEvent.sequence; }
 
 /* HTML5 <canvas> WebGPU surface bindings. */
 
@@ -4485,9 +4977,15 @@ bool btrcWebDomCanvasConfigureWebGPU(int elementId, int pixelWidth, int pixelHei
 	node->pixelHeight = pixelHeight > 0 ? pixelHeight : 1;
 	node->hdr = hdr;
 #ifdef __EMSCRIPTEN__
-	node->webgpuReady = btrcJsCanvasConfigureWebGPU(elementId, node->pixelWidth, node->pixelHeight, hdr ? 1 : 0) != 0;
+	int mode = btrcJsCanvasConfigureWebGPU(elementId, node->pixelWidth, node->pixelHeight, hdr ? 1 : 0);
+	node->webgpuReady = mode > 0;
+	node->canvas2dFallback = mode == 1;
+	if (node->canvas2dFallback) {
+		node->hdr = false;
+	}
 #else
 	node->webgpuReady = true;
+	node->canvas2dFallback = false;
 #endif
 	return node->webgpuReady;
 }
@@ -4499,12 +4997,75 @@ bool btrcWebDomCanvasIsWebGPUReady(int elementId) {
 
 bool btrcWebDomCanvasSupportsHDR(int elementId) {
 	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
-	if (node == NULL) {
+	if (node == NULL || node->canvas2dFallback) {
 		return false;
 	}
 #ifdef __EMSCRIPTEN__
 	return btrcJsCanvasSupportsHDR() != 0;
 #else
 	return node->hdr;
+#endif
+}
+
+bool btrcWebDomCanvasClearRGBA(int elementId, int red, int green, int blue, int alpha) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL || node->kind != BTRC_WEB_DOM_ELEMENT_CANVAS) {
+		return false;
+	}
+	int r = btrcWebDomClampByte(red);
+	int g = btrcWebDomClampByte(green);
+	int b = btrcWebDomClampByte(blue);
+	int a = btrcWebDomClampByte(alpha);
+	int w = node->pixelWidth > 0 ? node->pixelWidth : 1;
+	int h = node->pixelHeight > 0 ? node->pixelHeight : 1;
+	if (w > BTRC_WEB_DOM_MAX_RASTER_DIM) w = BTRC_WEB_DOM_MAX_RASTER_DIM;
+	if (h > BTRC_WEB_DOM_MAX_RASTER_DIM) h = BTRC_WEB_DOM_MAX_RASTER_DIM;
+	size_t byteCount = (size_t)w * (size_t)h * 4U;
+	if (node->imagePixels == NULL || node->imagePixelBytes != byteCount) {
+		free(node->imagePixels);
+		node->imagePixels = (unsigned char*)malloc(byteCount);
+		node->imagePixelBytes = node->imagePixels != NULL ? byteCount : 0U;
+	}
+	if (node->imagePixels != NULL) {
+		size_t pixelCount = (size_t)w * (size_t)h;
+		for (size_t i = 0; i < pixelCount; i++) {
+			node->imagePixels[i * 4U] = (unsigned char)r;
+			node->imagePixels[i * 4U + 1U] = (unsigned char)g;
+			node->imagePixels[i * 4U + 2U] = (unsigned char)b;
+			node->imagePixels[i * 4U + 3U] = (unsigned char)a;
+		}
+	}
+	node->pixelWidth = w;
+	node->pixelHeight = h;
+#ifdef __EMSCRIPTEN__
+	return btrcJsCanvasClearRGBA(elementId, r, g, b, a) != 0;
+#else
+	return true;
+#endif
+}
+
+bool btrcWebDomCanvasPresentRGBA(int elementId, int width, int height, const unsigned char* pixels) {
+	BtrcWebDomNode* node = btrcWebDomNodeLookup(elementId);
+	if (node == NULL || node->kind != BTRC_WEB_DOM_ELEMENT_CANVAS) {
+		return false;
+	}
+	if (width <= 0 || height <= 0 || pixels == NULL || width > BTRC_WEB_DOM_MAX_RASTER_DIM || height > BTRC_WEB_DOM_MAX_RASTER_DIM) {
+		return false;
+	}
+	size_t byteCount = (size_t)width * (size_t)height * 4U;
+	unsigned char* copy = (unsigned char*)malloc(byteCount);
+	if (copy == NULL) {
+		return false;
+	}
+	memcpy(copy, pixels, byteCount);
+	free(node->imagePixels);
+	node->imagePixels = copy;
+	node->imagePixelBytes = byteCount;
+	node->pixelWidth = width;
+	node->pixelHeight = height;
+#ifdef __EMSCRIPTEN__
+	return btrcJsCanvasPresentRGBA(elementId, width, height, pixels) != 0;
+#else
+	return true;
 #endif
 }

@@ -1,9 +1,12 @@
 import Library.UI.Native.Shim.Features;
 import Library.Interop.Callback;
 import Library.Core.Math;
+import Library.Core.Text.Strings;
 import Library.Core.Collections.Vector;
 import Library.Media.Image;
 import Library.UI.Native.IApplication;
+import Library.UI.Native.IClipboard;
+import Library.UI.Native.RetiringScopeQueue;
 import Library.UI.Native.IWindow;
 import Library.UI.Native.Menu;
 import Library.UI.Native.IView;
@@ -131,7 +134,31 @@ interface IShimApplication extends IApplication {
 	ShimWindow? windowOwning(IShimView view);
 }
 
-class ShimApplication implements IShimApplication, IShimDialogPump {
+/* System clipboard backed by the portable Shim C contract (Wayland, Win32, iOS, Android). */
+class ShimClipboard implements IClipboard {
+	public string? getText() {
+		if (!btrcShimIsMainThread()) { throw "Native clipboard access requires the main thread"; }
+		if (!btrcShimHasClipboardText()) { return null; }
+		char* raw = btrcShimGetClipboardText();
+		if (raw == null) { return null; }
+		string text = Strings.copy(raw);
+		btrcShimFree(raw);
+		return text;
+	}
+
+	public bool setText(string text) {
+		if (!btrcShimIsMainThread()) { throw "Native clipboard access requires the main thread"; }
+		if (text == null) { return false; }
+		return btrcShimSetClipboardText(text);
+	}
+
+	public bool hasText() {
+		if (!btrcShimIsMainThread()) { throw "Native clipboard access requires the main thread"; }
+		return btrcShimHasClipboardText();
+	}
+}
+
+class ShimApplication implements IShimApplication, IShimDialogPump, IScopeRetirer {
 	class ShimApplication? liveResizeOwner = null;
 	private ShimContext _context;
 	private Vector<ShimWindow> _windows = [];
@@ -163,6 +190,8 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 	private bool _workFailed = false;
 	private string _closeFailure = "";
 	private string _appName = "";
+	private RetiringScopeQueue _retiring = RetiringScopeQueue();
+	private ShimClipboard _clipboard = ShimClipboard();
 
 	public ShimApplication(int workCapacity, int captureCapacity = 16384) {
 		if (workCapacity <= 0 || workCapacity > 65536) { throw "Application work capacity must be between 1 and 65536"; }
@@ -229,6 +258,17 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 		var registration = self.schedule(work, delaySeconds, WORK_SUSPENSION_DEFER, 0LL);
 		if (registration == null) { throw "Application delayed work admission failed"; }
 		return registration;
+	}
+
+	public void retireScope(CallbackScope scope) {
+		self.requireUIThread();
+		self._retiring.retire(scope);
+		if (self._retiring.hasPending()) { self.signalTurn(); }
+	}
+
+	public IClipboard clipboard() {
+		self.requireUIThread();
+		return self._clipboard;
 	}
 
 	public IApplicationPublisher createPublisher(int capacity, IApplicationPublicationHandler handler, CallbackScope owner) {
@@ -312,7 +352,7 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 	/* Windows and roots created here stay owned until they close. */
 	public IWindow createWindow(string title, double width, double height) {
 		self.requireCreation();
-		var window = ShimWindow(self._context, title, width, height);
+		var window = ShimWindow(self._context, title, width, height, self);
 		window.applicationActivity(self._activity);
 		self._windows.push(window);
 		return window;
@@ -617,6 +657,7 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 			}
 			self._rotation = (self._rotation + 1) % 5;
 		} finally { self._turnActive = false; }
+		try { self._retiring.drain(); } catch (string error) { self.failWork(error); }
 		self.updateHostDeadline();
 	}
 
@@ -703,6 +744,8 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 		self.prunePublishers();
 		var views = self.closeViews();
 		if (views != CALLBACK_CANCELLATION_COMPLETE) { return views; }
+		var retired = self._retiring.drain();
+		if (retired != CALLBACK_CANCELLATION_COMPLETE) { return retired; }
 		self._quitCoordinator = null; self._context.setNativeQuitPending(false);
 		try {
 			self._context.actions.close(); self._context.detachedEvents.close(); self._context.semanticWake.host = null;

@@ -67,6 +67,12 @@ typedef struct BtrcShimEvent {
 	double gestureY;
 	double gestureScale;
 	double gestureRotation;
+	/* For BTRC_SHIM_EVENT_DISPLAY_FRAME: monotonic timing, display properties and sequence. */
+	unsigned long long frameTimestampNs;
+	unsigned long long frameTargetTimestampNs;
+	int frameRefreshRateMillihertz;
+	double frameDisplayScale;
+	unsigned long long frameSequence;
 } BtrcShimEvent;
 
 enum BtrcShimEventType {
@@ -129,7 +135,8 @@ enum BtrcShimEventType {
 	BTRC_SHIM_EVENT_MENU_CHOSEN,
 	BTRC_SHIM_EVENT_MENU_DISMISSED,
 	BTRC_SHIM_EVENT_TOUCH_GESTURE,
-	BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED
+	BTRC_SHIM_EVENT_WINDOW_SCREEN_CHANGED,
+	BTRC_SHIM_EVENT_DISPLAY_FRAME
 };
 
 enum BtrcShimTouchPhase {
@@ -263,6 +270,8 @@ int btrcShimWindowPixelHeight(BtrcShimWindow* window);
 double btrcShimWindowPixelDensity(BtrcShimWindow* window);
 int btrcShimWindowRefreshRateMillihertz(BtrcShimWindow* window);
 long long btrcShimWindowDisplayId(BtrcShimWindow* window);
+/* Demand-driven OS display-link toggle (0 Hz idle when false). */
+void btrcShimWindowSetDisplayFrameActive(BtrcShimWindow* window, bool active);
 void btrcShimWindowSetCursor(BtrcShimWindow* window, int cursor);
 /* Install an RGBA8888 pixel cursor (or clear when rgba is NULL); returns false on platforms that forbid bitmap cursors. */
 bool btrcShimWindowSetPixelCursor(BtrcShimWindow* window, const unsigned char* rgba, int width, int height, int hotX, int hotY);

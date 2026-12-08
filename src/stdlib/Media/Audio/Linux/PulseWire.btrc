@@ -84,21 +84,79 @@ class PulseWire {
 		return start < 0 ? "" : Strings.copy((char*)(cursor->data + start));
 	}
 
-	/* JACK bridge modules publish device.api=jack on both sinks and sources. */
-	class bool jackProperties(struct PulseCursor* cursor) {
+	class int parsePositiveDecimal(const unsigned char* data, int length) {
+		int value = 0;
+		bool sawDigit = false;
+		for (int i = 0; i < length; i++) {
+			unsigned char ch = data[i];
+			if (ch == 0u) { break; }
+			if (ch < (unsigned char)'0' || ch > (unsigned char)'9') { return 0; }
+			sawDigit = true;
+			if (value > 10000000) { return 0; }
+			value = value * 10 + (int)(ch - (unsigned char)'0');
+		}
+		return sawDigit ? value : 0;
+	}
+
+	class void parseLatencyFraction(const unsigned char* data, int length, int* frames, int* rate) {
+		int slash = -1;
+		for (int i = 0; i < length; i++) {
+			if (data[i] == 0u) { break; }
+			if (data[i] == (unsigned char)'/') { slash = i; break; }
+		}
+		if (slash <= 0) { return; }
+		int parsedFrames = PulseWire.parsePositiveDecimal(data, slash);
+		int parsedRate = PulseWire.parsePositiveDecimal(data + slash + 1, length - slash - 1);
+		if (parsedFrames > 0 && frames != null) { *frames = parsedFrames; }
+		if (parsedRate > 0 && rate != null) { *rate = parsedRate; }
+	}
+
+	/* Inspect sink/source properties for JACK API and PipeWire quantum/rate hints. */
+	class bool inspectProperties(struct PulseCursor* cursor, bool* isJack, int* quantumFrames, int* propRate) {
+		if (isJack != null) { *isJack = false; }
+		if (quantumFrames != null) { *quantumFrames = 0; }
+		if (propRate != null) { *propRate = 0; }
 		if (!PulseWire.tag(cursor, 'P')) { return false; }
 		bool jack = false;
+		int quantum = 0;
+		int rate = 0;
 		int key = PulseWire.stringStart(cursor);
 		while (key >= 0) {
-			bool deviceApi = cursor->at - key == 11 && memcmp(cursor->data + key, "device.api", (size_t)11) == 0;
+			int keyLen = cursor->at - key;
+			bool deviceApi = keyLen == 11 && memcmp(cursor->data + key, "device.api", (size_t)11) == 0;
+			bool isQuantum = (keyLen == 14 && memcmp(cursor->data + key, "clock.quantum", (size_t)14) == 0) || (keyLen == 19 && memcmp(cursor->data + key, "node.force-quantum", (size_t)19) == 0);
+			bool isLatency = keyLen == 13 && memcmp(cursor->data + key, "node.latency", (size_t)13) == 0;
+			bool isRate = keyLen == 11 && memcmp(cursor->data + key, "audio.rate", (size_t)11) == 0;
 			uint declared = PulseWire.take32(cursor);
 			if (!PulseWire.tag(cursor, 'x') || declared != PulseWire.read32(cursor) || declared > (uint)INT_MAX) { cursor->failed = true; return false; }
 			if (!PulseWire.room(cursor, (int)declared)) { return false; }
-			if (deviceApi && declared == 5u && memcmp(cursor->data + cursor->at, "jack", (size_t)5) == 0) { jack = true; }
+			const unsigned char* val = cursor->data + cursor->at;
+			if (deviceApi && declared == 5u && memcmp(val, "jack", (size_t)5) == 0) { jack = true; }
+			else if (isQuantum) {
+				int parsed = PulseWire.parsePositiveDecimal(val, (int)declared);
+				if (parsed > 0) { quantum = parsed; }
+			} else if (isLatency) {
+				int parsedFrames = 0; int parsedRate = 0;
+				PulseWire.parseLatencyFraction(val, (int)declared, &parsedFrames, &parsedRate);
+				if (parsedFrames > 0) { quantum = parsedFrames; }
+				if (parsedRate > 0 && rate == 0) { rate = parsedRate; }
+			} else if (isRate && rate == 0) {
+				int parsed = PulseWire.parsePositiveDecimal(val, (int)declared);
+				if (parsed > 0) { rate = parsed; }
+			}
 			PulseWire.skip(cursor, (int)declared);
 			key = PulseWire.stringStart(cursor);
 		}
-		return !cursor->failed && jack;
+		if (isJack != null) { *isJack = !cursor->failed && jack; }
+		if (quantumFrames != null) { *quantumFrames = !cursor->failed ? quantum : 0; }
+		if (propRate != null) { *propRate = !cursor->failed ? rate : 0; }
+		return !cursor->failed;
+	}
+
+	/* JACK bridge modules publish device.api=jack on both sinks and sources. */
+	class bool jackProperties(struct PulseCursor* cursor) {
+		bool jack = false;
+		return PulseWire.inspectProperties(cursor, &jack, null, null) && jack;
 	}
 
 	class void spec(struct PulseCursor* cursor, int channels, int rate) {
@@ -135,7 +193,14 @@ class PulseWire {
 		}
 	}
 
-	class void usec(struct PulseCursor* cursor) { if (PulseWire.tag(cursor, 'U')) { PulseWire.skip(cursor, 8); } }
+	class unsigned long long takeUsec(struct PulseCursor* cursor) {
+		if (!PulseWire.tag(cursor, 'U')) { return 0ULL; }
+		unsigned long long value = 0ULL;
+		for (int byte = 0; byte < 8; byte++) { value = (value << 8) | (unsigned long long)PulseWire.next(cursor); }
+		return value;
+	}
+
+	class void usec(struct PulseCursor* cursor) { (void)PulseWire.takeUsec(cursor); }
 
 	class void takeBoolean(struct PulseCursor* cursor) {
 		int tag = PulseWire.next(cursor);

@@ -168,7 +168,7 @@ class ImageGalleryKeyAdapter implements IWindowKeyHandler {
 ///     return 0;
 /// }
 /// ```
-class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGestureHandler {
+class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGestureHandler, IWindowDisplayFrameHandler {
 	private IWindow _window;
 	private IGPUView _view;
 	private CallbackScope? _scope = null;
@@ -236,6 +236,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	private bool _userPinchedGrid = false;
 	private bool _closed = false;
 	private bool _inRenderFrame = false;
+	private bool _frameLoopStarted = false;
 
 	/// Attaches a gallery to the supplied window, GPU view and source. Streaming and capture verification can be configured independently.
 	public ImageGallery(IWindow window, IGPUView view, IImageGridSource source, ImageGridOptions? options = null, bool enableStreaming = true, bool verifyCapture = false) {
@@ -266,6 +267,7 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 			var touch = GUI.touchCapability();
 			if (touch.direct || touch.indirect) { view.onTouch(self, scope); }
 			window.onKey(ImageGalleryKeyAdapter(self), scope);
+			window.onDisplayFrame(self, scope);
 		} catch (string error) {
 			try { scope.cancel(); } catch (string ignored) {}
 			throw error;
@@ -501,9 +503,15 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 
 	private double nowMs() { return (double)self._clock.elapsedMillis(); }
 
+	private void wakeDisplayLink() {
+		if (self._closed || !self._frameLoopStarted || !self._window.isOpen()) { return; }
+		self._window.setDisplayFrameActive(true);
+	}
+
 	private void markInteractive(double durationMs = 250.0) {
 		double until = self.nowMs() + durationMs;
 		if (until > self._activeUntilMs) { self._activeUntilMs = until; }
+		self.wakeDisplayLink();
 	}
 
 	private void rebuildVisiblePosIndex() {
@@ -1066,7 +1074,10 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		if ((ev.modifiers.command || ev.modifiers.control) && (ev.key == APP_KEY_Q || ev.key == APP_KEY_W)) {
 			return false;
 		}
-		if (self._customKeyHandler != null && self._customKeyHandler.handleKey(self, ev)) { return true; }
+		if (self._customKeyHandler != null && self._customKeyHandler.handleKey(self, ev)) {
+			self.markInteractive(200.0);
+			return true;
+		}
 		if (ev.modifiers.command || ev.modifiers.control || ev.modifiers.alt) { return false; }
 		bool isDown = (ev.action == APP_KEY_PRESSED || ev.action == APP_KEY_REPEATED);
 		if (!isDown) { return false; }
@@ -1123,8 +1134,18 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 		}
 	}
 
-	/// Renders a frame and schedules the next gallery turn through the application executor.
-	public void run() { self.renderFrame(true); }
+	/// Renders the initial frame and drives subsequent animation frames via the window's demand-driven display link.
+	public void run() {
+		self._frameLoopStarted = true;
+		self.renderFrame(true);
+	}
+
+	/// Receives a display-synchronized frame tick from the window's OS display link.
+	public void displayFrame(DisplayFrameEvent event) {
+		if (self._closed) { return; }
+		self._frameLoopStarted = true;
+		self.renderFrame(true);
+	}
 
 	private void renderFrame(bool scheduleNext) {
 		if (self._inRenderFrame) { return; }
@@ -1137,9 +1158,6 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 	}
 
 	private void renderFrameBody(bool scheduleNext) {
-		Timer frameTimer = Timer();
-		frameTimer.start();
-
 		if (!self._window.isOpen()) {
 			self.close();
 			GUI.requestQuit();
@@ -1325,12 +1343,10 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 
 		if (!scheduleNext) { return; }
 		double nowCheck = self.nowMs();
-		bool highRate = self._verifyCapture || self._pager.needsFrame() || self._zoomGrid.active || (self.mode == GALLERY_MODE_VIEWER && self._scrubber.needsFrame(nowCheck)) || hasStreamingWork || nowCheck < self._activeUntilMs;
-		double targetPeriod = highRate ? (1.0 / 120.0) : (1.0 / 60.0);
-		double elapsedSec = (double)frameTimer.elapsedMillis() / 1000.0;
-		double delay = targetPeriod - elapsedSec - 0.001;
-		if (delay < 0.001) { delay = 0.001; }
-		GUI.postAfter(delay, self);
+		bool needsMoreFrames = !ready || self._readback != null || self._verifyCapture || self._pager.needsFrame() || self._zoomGrid.active || (self.mode == GALLERY_MODE_VIEWER && self._scrubber.needsFrame(nowCheck)) || hasStreamingWork || nowCheck < self._activeUntilMs || nowCheck < self._scrollQuietUntilMs || (self.mode == GALLERY_MODE_GRID && self._pendingHoverItem >= 0);
+		if (self._window.isOpen()) {
+			self._window.setDisplayFrameActive(needsMoreFrames);
+		}
 	}
 
 	/// Releases the gallery's native registrations, tile pipeline and GPU resources.
@@ -1342,6 +1358,10 @@ class ImageGallery implements IApplicationWork, IViewTouchHandler, IViewTouchGes
 			return;
 		}
 		self._closed = true;
+		self._frameLoopStarted = false;
+		if (self._window.isOpen()) {
+			try { self._window.setDisplayFrameActive(false); } catch (string ignored) {}
+		}
 		if (scope != null) { try { scope.cancel(); } catch (string ignored) {} }
 		self._scope = null;
 		self._customKeyHandler = null;

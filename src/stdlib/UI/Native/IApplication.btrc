@@ -6,6 +6,7 @@ import Library.UI.Native.App;
 import Library.UI.Native.IView;
 import Library.UI.Native.Menu;
 import Library.UI.Native.IWindow;
+import Library.UI.Native.IClipboard;
 import Library.UI.Native.IButton;
 import Library.UI.Native.IDirectoryPicker;
 import Library.UI.Native.IFilePicker;
@@ -157,10 +158,15 @@ interface IApplication {
 	ICallbackRegistration chooseDirectoryAsync(DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner);
 	/// Queues work for a later turn on the application UI executor.
 	void post(IApplicationWork work);
+	/// Queues work after the requested delay in seconds and returns its cancellation registration.
 	/// UI-thread, never inline. Delayed work shares the application capacity,
 	/// may run later than its delay, and is canceled by application shutdown.
 	/// Canceling the returned alias releases work without waiting for the delay.
 	ICallbackRegistration postAfter(double delaySeconds, IApplicationWork work);
+	/// Cancels `scope` immediately and retains it until all pending native callbacks drain on the event loop.
+	void retireScope(CallbackScope scope);
+	/// Returns the platform system clipboard for this application.
+	IClipboard clipboard();
 	/// Reports whether the application's event loop is running.
 	bool isRunning();
 	/// Runs the native application event loop until termination.

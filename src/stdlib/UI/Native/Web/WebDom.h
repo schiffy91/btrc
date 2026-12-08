@@ -71,7 +71,11 @@ enum BtrcWebDomEventKind {
 	BTRC_WEB_DOM_EVENT_MENU_CHOSEN = 25,
 	BTRC_WEB_DOM_EVENT_MENU_DISMISSED = 26,
 	BTRC_WEB_DOM_EVENT_FILE_PICKER_DONE = 27,
-	BTRC_WEB_DOM_EVENT_DIRECTORY_PICKER_DONE = 28
+	BTRC_WEB_DOM_EVENT_DIRECTORY_PICKER_DONE = 28,
+	BTRC_WEB_DOM_EVENT_DISPLAY_FRAME = 29,
+	BTRC_WEB_DOM_EVENT_MAGNIFY = 30,
+	BTRC_WEB_DOM_EVENT_TOUCH = 31,
+	BTRC_WEB_DOM_EVENT_SLIDER_RESET = 32
 };
 
 enum BtrcWebDomModifierMask {
@@ -142,6 +146,17 @@ bool btrcWebDomWindowIsSheet(int windowId);
 int btrcWebDomWindowSheetParent(int windowId);
 void btrcWebDomWindowSetAppearance(int elementId, int appearance);
 int btrcWebDomWindowAppearance(int elementId);
+void btrcWebDomWindowSetDisplayFrameActive(int windowId, bool active);
+bool btrcWebDomWindowIsDisplayFrameActive(int windowId);
+int btrcWebDomWindowRefreshRateMillihertz(int windowId);
+bool btrcWebDomPushDisplayFrame(
+	int windowId,
+	uint64_t timestampNs,
+	uint64_t targetTimestampNs,
+	int refreshRateMillihertz,
+	double displayScale,
+	uint64_t sequence
+);
 
 /* Geometry, appearance, text, cursor and control attributes. */
 void btrcWebDomElementSetRect(int elementId, double x, double y, double width, double height);
@@ -156,6 +171,9 @@ void btrcWebDomElementSetTooltip(int elementId, const char* tooltip);
 void btrcWebDomElementSetAccessibilityLabel(int elementId, const char* label);
 void btrcWebDomElementFocus(int elementId);
 void btrcWebDomElementSetButtonRole(int elementId, int role);
+void btrcWebDomElementSetButtonSymbol(int elementId, const char* symbolName, const char* svgMarkup);
+const char* btrcWebDomElementButtonSymbol(int elementId);
+const char* btrcWebDomElementButtonSvg(int elementId);
 void btrcWebDomElementSetMonospacedDigits(int elementId, bool enabled);
 void btrcWebDomElementSetTextColor(int elementId, bool custom, int red, int green, int blue, int alpha);
 void btrcWebDomElementSetAlignment(int elementId, int alignment);
@@ -180,21 +198,34 @@ void btrcWebDomElementSetPadding(int elementId, double top, double right, double
 void btrcWebDomElementSetPanelStyle(int elementId, int red, int green, int blue, int alpha, double radius, int appearance);
 void btrcWebDomElementSetPanelBorder(int elementId, int red, int green, int blue, int alpha, double width);
 void btrcWebDomElementSetGridLayout(int elementId, int columns, int rows, double columnSpacing, double rowSpacing);
+void btrcWebDomElementSetGridTracks(int elementId, const char* columnTemplate, const char* rowTemplate);
+void btrcWebDomElementSetGridCell(int elementId, int column, int row, bool hidden);
+const char* btrcWebDomElementGridColumns(int elementId);
+const char* btrcWebDomElementGridRows(int elementId);
+int btrcWebDomElementGridColumn(int elementId);
+int btrcWebDomElementGridRow(int elementId);
+bool btrcWebDomElementGridHidden(int elementId);
 void btrcWebDomElementSetScrollSize(int elementId, double width, double height);
 void btrcWebDomElementSetScrollOffset(int elementId, double x, double y);
 void btrcWebDomElementSetScrollBars(int elementId, bool horizontal, bool vertical, bool autoHide);
 void btrcWebDomElementSetRange(int elementId, double minimum, double maximum, double step);
 void btrcWebDomElementSetValue(int elementId, double value);
+void btrcWebDomElementSetSliderDefault(int elementId, bool hasDefault, double defaultValue);
+bool btrcWebDomElementHasSliderDefault(int elementId);
+double btrcWebDomElementSliderDefault(int elementId);
 void btrcWebDomElementClearOptions(int elementId);
 void btrcWebDomElementAddOption(int elementId, const char* key, const char* title, bool enabled);
 void btrcWebDomElementSetSelectedIndex(int elementId, int index);
 void btrcWebDomElementSetImageRGBA(int elementId, int width, int height, const unsigned char* pixels);
 void btrcWebDomElementSetIframeSrcDoc(int elementId, const char* htmlDocument);
+void btrcWebDomElementSetIframeAllowedOrigins(int elementId, const char* packedOrigins);
+const char* btrcWebDomElementIframeAllowedOrigins(int elementId);
 void btrcWebDomElementPostIframeMessage(int elementId, const char* json);
 
 /* Browser clipboard and dialogs. */
 bool btrcWebDomClipboardWrite(const char* text);
 const char* btrcWebDomClipboardRead(void);
+bool btrcWebDomClipboardHasText(void);
 void btrcWebDomAlert(const char* title, const char* message);
 int btrcWebDomConfirm(const char* title, const char* message);
 
@@ -304,6 +335,9 @@ int btrcWebDomEventModifiers(void);
 double btrcWebDomEventValue(void);
 int btrcWebDomEventIntData(void);
 const char* btrcWebDomEventText(void);
+uint64_t btrcWebDomEventTimestampNs(void);
+uint64_t btrcWebDomEventTargetTimestampNs(void);
+uint64_t btrcWebDomEventSequence(void);
 
 /* HTML5 <canvas> WebGPU surface bindings. */
 int btrcWebDomCanvasCreate(double width, double height, bool capture);
@@ -314,5 +348,7 @@ int btrcWebDomCanvasPixelHeight(int elementId);
 bool btrcWebDomCanvasConfigureWebGPU(int elementId, int pixelWidth, int pixelHeight, bool hdr);
 bool btrcWebDomCanvasIsWebGPUReady(int elementId);
 bool btrcWebDomCanvasSupportsHDR(int elementId);
+bool btrcWebDomCanvasClearRGBA(int elementId, int red, int green, int blue, int alpha);
+bool btrcWebDomCanvasPresentRGBA(int elementId, int width, int height, const unsigned char* pixels);
 
 #endif

@@ -1102,6 +1102,7 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("decodeRGBA8", "Image", "method", (("Bytes", "encoded"), ("int", "maxEdge"),), "Decodes a photo to straight 8-bit sRGB RGBA."),
         BuiltinMemberSpec("encode", "Bytes", "method", (("FloatImage", "image"), ("ImageExportFormat", "format"), ("int", "quality"),), "Encodes a linear RGBA32F image as JPEG, HEIC, PNG or 16-bit linear TIFF."),
         BuiltinMemberSpec("segmentForegroundMask", "Bytes", "method", (("Image", "image"), ("int", "outWidth"), ("int", "outHeight"),), "Estimates which pixels belong to the photo's foreground subject, as an 8-bit matte."),
+        BuiltinMemberSpec("segmentForegroundMaskWithProvenance", "ForegroundMask", "method", (("Image", "image"), ("int", "outWidth"), ("int", "outHeight"),), "Segments a foreground matte and reports whether hardware ML or the fallback border heuristic produced it."),
     )),
     ("JPEG", (
         BuiltinMemberSpec("decode", "Image", "method", (("Bytes", "bytes"), ("int", "maxPixels"), ("BufferPool?", "pool"), ("Arena?", "scratch"),), "Decodes a JPEG to an opaque RGBA image in its stored orientation."),
@@ -1477,6 +1478,10 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("euid", "int", "method", (), "The effective user id of the process: the identity its permissions are checked against."),
         BuiltinMemberSpec("isRoot", "bool", "method", (), "Whether the process runs with POSIX root privileges."),
         BuiltinMemberSpec("hostname", "string", "method", (), "The name of the machine."),
+        BuiltinMemberSpec("cpuCount", "int", "method", (), "The number of logical CPU cores currently online on this machine."),
+        BuiltinMemberSpec("totalMemoryBytes", "unsigned long long", "method", (), "Total physical memory installed on this machine, in bytes."),
+        BuiltinMemberSpec("openPath", "bool", "method", (("string", "path"),), "Opens a local file or directory with the operating system's default handler."),
+        BuiltinMemberSpec("revealPath", "bool", "method", (("string", "path"),), "Reveals a local file or directory in the operating system's file manager."),
         BuiltinMemberSpec("setUmask", "int", "method", (("int", "mask"),), "Replaces the mask that removes permission bits from the files and directories the process creates."),
         BuiltinMemberSpec("disableCoreDumps", "bool", "method", (), "Stops the system from writing a core file if the process crashes, so secrets held in memory do not reach the disk."),
         BuiltinMemberSpec("setEnv", "bool", "method", (("string", "name"), ("string", "value"), ("bool", "overwrite"),), "Sets an environment variable of the running process."),
@@ -1668,6 +1673,11 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
     ("GUIBackgroundSlot", (
         BuiltinMemberSpec("shutdown", "void", "method", (), "Tears down the active background dispatcher when `GUI.close()` runs."),
     )),
+    ("Clipboard", (
+        BuiltinMemberSpec("getText", "string?", "method", (), "Reads plain UTF-8 text from the system clipboard, or returns null when no text is available."),
+        BuiltinMemberSpec("setText", "bool", "method", (("string", "text"),), "Replaces the system clipboard contents with plain UTF-8 text."),
+        BuiltinMemberSpec("hasText", "bool", "method", (), "Reports whether plain UTF-8 text is currently available on the system clipboard."),
+    )),
     ("ButtonTypography", (
         BuiltinMemberSpec("borderedMaximumSize", "double", "method", (), "The largest font a bordered button's bezel holds."),
         BuiltinMemberSpec("maximumSize", "double", "method", (), "The largest font any button accepts."),
@@ -1716,6 +1726,8 @@ STDLIB_STATIC_METHODS: tuple[tuple[str, tuple[BuiltinMemberSpec, ...]], ...] = (
         BuiltinMemberSpec("capture", "Image", "method", (("IView", "root"), ("Vector<GUICaptureLayer>", "layers"),), "Captures the requested view or composed layers through the native provider."),
         BuiltinMemberSpec("post", "void", "method", (("IApplicationWork", "work"),), "Queues work for a later turn on the application UI executor."),
         BuiltinMemberSpec("postAfter", "ICallbackRegistration", "method", (("double", "delaySeconds"), ("IApplicationWork", "work"),), "Queues work after the requested delay in seconds and returns its cancellation registration."),
+        BuiltinMemberSpec("retireScope", "void", "method", (("CallbackScope", "scope"),), "Cancels `scope` immediately and retains it until all pending native callbacks drain on the event loop."),
+        BuiltinMemberSpec("clipboard", "IClipboard", "method", (), "Returns the platform system clipboard for the active GUI application."),
         BuiltinMemberSpec("createPublisher", "IApplicationPublisher", "method", (("int", "capacity"), ("IApplicationPublicationHandler", "handler"), ("CallbackScope", "owner"),), "Creates a bounded publisher that delivers snapshots through the handler and callback scope."),
         BuiltinMemberSpec("schedule", "ICallbackRegistration?", "method", (("IApplicationWork", "work"), ("double", "delaySeconds"), ("WorkSuspensionPolicy", "policy"), ("long long", "replacementKey"),), "Queues work with a delay in seconds, suspension policy and replacement key."),
         BuiltinMemberSpec("dispatchBackground", "BackgroundDispatchHandle", "method", (("IBackgroundWork", "work"), ("IBackgroundCompletion", "completion"), ("CallbackScope?", "owner"),), "Runs an `IBackgroundWork` off the UI thread and delivers completion or failure to `@ui` `completion` on the UI executor."),

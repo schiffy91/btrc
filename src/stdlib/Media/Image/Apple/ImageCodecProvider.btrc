@@ -174,15 +174,19 @@ class ImageCodecProvider {
 		return out;
 	}
 
-	class Bytes segmentForegroundMask(Image image, int dstW, int dstH) {
-		if (image == null || image.isEmpty() || dstW <= 0 || dstH <= 0) { return Bytes.zeros(0); }
+	class ForegroundMask segmentForegroundMaskWithProvenance(Image image, int dstW, int dstH) {
+		if (image == null || image.isEmpty() || dstW <= 0 || dstH <= 0) {
+			return ForegroundMask(Bytes.zeros(0), 0, 0, MASK_PROVENANCE_BORDER_HEURISTIC);
+		}
 		var buf = btrcAppleSegmentForegroundMask(image.data, image.width, image.height, dstW, dstH);
 		if (buf != null) {
 			int len = (int)btrcAppleBufferLength(buf);
 			if (len == dstW * dstH) {
-				return ImageCodecProvider.copyBufferToBytes(buf);
+				return ForegroundMask(ImageCodecProvider.copyBufferToBytes(buf), dstW, dstH, MASK_PROVENANCE_APPLE_VISION);
 			}
 		}
-		return ImageCodecProvider.fallbackSaliencyMask(image, dstW, dstH);
+		return ForegroundMask(ImageCodecProvider.fallbackSaliencyMask(image, dstW, dstH), dstW, dstH, MASK_PROVENANCE_BORDER_HEURISTIC);
 	}
+
+	class Bytes segmentForegroundMask(Image image, int dstW, int dstH) { return ImageCodecProvider.segmentForegroundMaskWithProvenance(image, dstW, dstH).pixels; }
 }

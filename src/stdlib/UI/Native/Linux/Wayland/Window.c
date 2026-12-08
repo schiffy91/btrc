@@ -214,6 +214,17 @@ static bool windowEvent(BtrcWaylandWindow *w, unsigned type, int a, int b) {
     return btrcWaylandQueueEvent(w->display, (BtrcShimEvent){.type = type, .window = w->id, .data1 = a, .data2 = b});
 }
 
+static int scaledPixels(const BtrcWaylandWindow *w, int logical) {
+    if (!w || logical <= 0) { return 0; }
+    if (w->fractionalScale120 > 0u && w->viewport != 0u) {
+        uint64_t px = ((uint64_t)logical * (uint64_t)w->fractionalScale120 + 60ULL) / 120ULL;
+        if (px == 0ULL) { px = 1ULL; }
+        if (px > (uint64_t)INT_MAX) { px = (uint64_t)INT_MAX; }
+        return (int)px;
+    }
+    return logical * w->scale;
+}
+
 static bool dimensions(int width, int height, int scale) {
     return width > 0 && height > 0 && scale > 0 &&
            width <= INT_MAX / 4 / scale && height <= INT_MAX / (width * scale * 4) / scale;
@@ -232,10 +243,12 @@ static void freeBuffer(BtrcWaylandBuffer *b) {
 }
 
 static void discardOldBuffers(BtrcWaylandWindow *w) {
+    int wantW = scaledPixels(w, w->width);
+    int wantH = scaledPixels(w, w->height + w->barHeight);
     BtrcWaylandBuffer **where = &w->buffers;
     while (*where) {
         BtrcWaylandBuffer *b = *where;
-        if (!b->busy && (b->width != w->width * w->scale || b->height != (w->height + w->barHeight) * w->scale)) {
+        if (!b->busy && (b->width != wantW || b->height != wantH)) {
             *where = b->next;
             freeBuffer(b);
         } else { where = &b->next; }
@@ -259,21 +272,52 @@ static bool changeSize(BtrcWaylandWindow *w, int width, int height, int scale) {
             if (!btrcWaylandSend(w->display->wire, view->surface, 8, "i", scale)) { return false; }
         }
     }
+    int pxW = scaledPixels(w, width);
+    int pxH = scaledPixels(w, height);
     if (scaled && !windowEvent(w, BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED, scale, 0)) { return false; }
     if (resized && !windowEvent(w, BTRC_SHIM_EVENT_WINDOW_RESIZED, width, height)) { return false; }
-    return windowEvent(w, BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED, width * scale, height * scale);
+    return windowEvent(w, BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED, pxW, pxH);
 }
 
 static bool outputScale(BtrcWaylandWindow *w) {
     int scale = w->preferredScale;
+    if (w->fractionalScale120 > 0u) {
+        scale = (int)((w->fractionalScale120 + 119u) / 120u);
+        if (scale < 1) { scale = 1; }
+    }
     if (!scale) {
         scale = 1;
         for (BtrcWaylandEntered *e = w->entered; e; e = e->next) {
             if (e->output->scale > scale) { scale = e->output->scale; }
         }
     }
-    if (w->display->compositorVersion < 3) { scale = 1; }
+    if (w->display->compositorVersion < 3 && w->fractionalScale120 == 0u) { scale = 1; }
     return changeSize(w, w->width, w->height, scale) && redraw(w);
+}
+
+static bool fractionalScaleEvent(void *owner, uint32_t object, unsigned opcode, BtrcWaylandEvent *event) {
+    (void)object;
+    BtrcWaylandWindow *w = owner;
+    if (opcode != 0u) { return false; }
+    uint32_t scale120 = btrcWaylandUint(event);
+    if (!event->valid || scale120 == 0u) { return true; }
+    if (w->fractionalScale120 == scale120) { return true; }
+    int prevScale = w->scale;
+    w->fractionalScale120 = scale120;
+    int nextScale = (int)((scale120 + 119u) / 120u);
+    if (nextScale < 1) { nextScale = 1; }
+    if (nextScale != prevScale) {
+        return changeSize(w, w->width, w->height, nextScale) && redraw(w);
+    }
+    free(w->pixels);
+    w->pixels = NULL;
+    w->dirty = true;
+    discardOldBuffers(w);
+    int pxW = scaledPixels(w, w->width);
+    int pxH = scaledPixels(w, w->height);
+    if (!windowEvent(w, BTRC_SHIM_EVENT_WINDOW_DISPLAY_SCALE_CHANGED, nextScale, (int)scale120)) { return false; }
+    if (!windowEvent(w, BTRC_SHIM_EVENT_WINDOW_PIXEL_SIZE_CHANGED, pxW, pxH)) { return false; }
+    return redraw(w);
 }
 
 BtrcWaylandWindow *btrcWaylandSurfaceWindow(BtrcWaylandDisplay *d, uint32_t surface) {
@@ -601,6 +645,12 @@ static bool registryEvent(void *owner, uint32_t id, unsigned opcode, BtrcWayland
     if (!strcmp(interface, "wp_cursor_shape_manager_v1") && !d->cursorManager) {
         return (d->cursorManager = bindGlobal(d, name, "wp_cursor_shape_manager_v1", 1, d, NULL)) != 0;
     }
+    if (!strcmp(interface, "wp_fractional_scale_manager_v1") && !d->fractionalScaleManager) {
+        return (d->fractionalScaleManager = bindGlobal(d, name, "wp_fractional_scale_manager_v1", 1, d, NULL)) != 0;
+    }
+    if (!strcmp(interface, "wp_viewporter") && !d->viewporter) {
+        return (d->viewporter = bindGlobal(d, name, "wp_viewporter", 1, d, NULL)) != 0;
+    }
     if (!strcmp(interface,"zwp_pointer_gestures_v1") && !d->gestures) {
         d->gestureVersion = version < 3 ? version : 3;
         d->gesturesName = name;
@@ -725,6 +775,62 @@ static BtrcWaylandBuffer *newBuffer(BtrcWaylandWindow *w, int width, int height)
     return b;
 }
 
+static bool requestDisplayFrame(BtrcWaylandWindow *w);
+
+static bool displayFrameEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEvent *event) {
+    if (opcode) { return false; }
+    (void)btrcWaylandUint(event);
+    BtrcWaylandWindow *w = owner;
+    btrcWaylandRetire(event->wire, id);
+    if (w->displayFrameCallback == id) { w->displayFrameCallback = 0; }
+    if (!w->displayFrameActive || !w->visible) { return true; }
+    unsigned long long nowNs = btrcShimTicksNS();
+    int refreshMhz = btrcWaylandWindowRefreshRateMillihertz(w);
+    unsigned long long periodNs = refreshMhz > 0 ? (1000000000000ULL / (unsigned long long)refreshMhz) : 16666667ULL;
+    double scale = btrcWaylandWindowPixelDensity(w);
+    w->displayFrameSeq += 1ULL;
+    BtrcShimEvent frameEv = {
+        .type = BTRC_SHIM_EVENT_DISPLAY_FRAME,
+        .window = w->id,
+        .frameTimestampNs = nowNs,
+        .frameTargetTimestampNs = nowNs + periodNs,
+        .frameRefreshRateMillihertz = refreshMhz,
+        .frameDisplayScale = scale,
+        .frameSequence = w->displayFrameSeq
+    };
+    if (!btrcWaylandQueueEvent(w->display, frameEv)) { return false; }
+    return requestDisplayFrame(w);
+}
+
+static bool requestDisplayFrame(BtrcWaylandWindow *w) {
+    if (!w || !w->displayFrameActive || !w->visible || w->displayFrameCallback != 0u) { return true; }
+    BtrcWaylandWire *wire = w->display->wire;
+    w->displayFrameCallback = btrcWaylandObject(wire, "wl_callback", w, displayFrameEvent, 0);
+    if (!w->displayFrameCallback) { return false; }
+    if (!btrcWaylandSend(wire, w->surface, 3, "u", w->displayFrameCallback) ||
+        !btrcWaylandSend(wire, w->surface, 6, "")) {
+        btrcWaylandRetire(wire, w->displayFrameCallback);
+        w->displayFrameCallback = 0u;
+        return false;
+    }
+    return true;
+}
+
+void btrcWaylandWindowSetDisplayFrameActive(BtrcWaylandWindow *w, bool active) {
+    if (!w) { return; }
+    if (w->displayFrameActive == active) {
+        if (active && w->visible && !w->displayFrameCallback) { (void)requestDisplayFrame(w); }
+        return;
+    }
+    w->displayFrameActive = active;
+    if (active) {
+        if (w->visible && !w->displayFrameCallback) { (void)requestDisplayFrame(w); }
+    } else if (w->displayFrameCallback) {
+        btrcWaylandRetire(w->display->wire, w->displayFrameCallback);
+        w->displayFrameCallback = 0u;
+    }
+}
+
 static bool frameEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEvent *event) {
     if (opcode) { return false; }
     (void)btrcWaylandUint(event);
@@ -737,8 +843,9 @@ static bool frameEvent(void *owner, uint32_t id, unsigned opcode, BtrcWaylandEve
 
 static bool redraw(BtrcWaylandWindow *w) {
     if (!w->visible || !w->configured || !w->dirty || w->frame) { return true; }
-    int width = w->width * w->scale;
-    int height = (w->height + w->barHeight) * w->scale;
+    int width = scaledPixels(w, w->width);
+    int height = scaledPixels(w, w->height + w->barHeight);
+    int barPx = scaledPixels(w, w->barHeight);
     int count = 0;
     BtrcWaylandBuffer *b = w->buffers;
     while (b && (b->busy || b->width != width || b->height != height)) { ++count; b = b->next; }
@@ -747,8 +854,8 @@ static bool redraw(BtrcWaylandWindow *w) {
         b = newBuffer(w, width, height);
         if (!b) { return false; }
     }
-    size_t header = (size_t)width * w->barHeight * w->scale;
-    if (header && !w->paintBar(w, b->memory, width, w->barHeight*w->scale, w->scale)) return false;
+    size_t header = (size_t)width * (size_t)barPx;
+    if (header && !w->paintBar(w, b->memory, width, barPx, w->scale)) return false;
     uint32_t *content = (uint32_t *)b->memory + header;
     if (w->pixels) { memcpy(content, w->pixels, b->size - header * 4); }
     else {
@@ -756,8 +863,11 @@ static bool redraw(BtrcWaylandWindow *w) {
         for (size_t i = 0; i < b->size / 4 - header; i++) { pixels[i] = 0xff000000u; }
     }
     BtrcWaylandWire *wire = w->display->wire;
+    bool useViewport = w->fractionalScale120 > 0u && w->viewport != 0u;
+    int surfaceScale = useViewport ? 1 : w->scale;
     w->frame = btrcWaylandObject(wire, "wl_callback", w, frameEvent, 0);
-    if (!w->frame || (w->display->compositorVersion >= 3 && !btrcWaylandSend(wire, w->surface, 8, "i", w->scale)) ||
+    if (!w->frame || (w->display->compositorVersion >= 3 && !btrcWaylandSend(wire, w->surface, 8, "i", surfaceScale)) ||
+        (useViewport && !btrcWaylandSend(wire, w->viewport, 2, "ii", w->width, w->height + w->barHeight)) ||
         !btrcWaylandSend(wire, w->xdg, 3, "iiii", 0, 0, w->width, w->height+w->barHeight) ||
         !btrcWaylandSend(wire, w->surface, 1, "uii", b->object, 0, 0) ||
         !btrcWaylandSend(wire, w->surface, 2, "iiii", 0, 0, w->width, w->height+w->barHeight) ||
@@ -852,6 +962,20 @@ BtrcWaylandWindow *btrcWaylandWindowCreate(BtrcWaylandDisplay *d, const char *ti
         btrcWaylandWindowDestroy(w);
         return NULL;
     }
+    if (d->fractionalScaleManager) {
+        w->fractionalScaleObj = btrcWaylandObject(wire, "wp_fractional_scale_v1", w, fractionalScaleEvent, 0);
+        if (w->fractionalScaleObj && !btrcWaylandSend(wire, d->fractionalScaleManager, 1, "uu", w->fractionalScaleObj, w->surface)) {
+            btrcWaylandRetire(wire, w->fractionalScaleObj);
+            w->fractionalScaleObj = 0u;
+        }
+    }
+    if (d->viewporter) {
+        w->viewport = btrcWaylandObject(wire, "wp_viewport", w, NULL, 0);
+        if (w->viewport && !btrcWaylandSend(wire, d->viewporter, 1, "uu", w->viewport, w->surface)) {
+            btrcWaylandRetire(wire, w->viewport);
+            w->viewport = 0u;
+        }
+    }
     return w;
 }
 
@@ -910,6 +1034,7 @@ bool btrcWaylandWindowShow(BtrcWaylandWindow *w) {
         !btrcWaylandSend(wire, w->surface, 6, "")) { return false; }
     w->visible = true;
     w->dirty = true;
+    if (w->displayFrameActive && !w->displayFrameCallback) { (void)requestDisplayFrame(w); }
     return true;
 }
 
@@ -919,6 +1044,7 @@ bool btrcWaylandWindowHide(BtrcWaylandWindow *w) {
     w->activated = w->configuredActivated = false;
     w->visible = w->configured = false;
     if (w->frame) { btrcWaylandRetire(w->display->wire, w->frame); w->frame = 0; }
+    if (w->displayFrameCallback) { btrcWaylandRetire(w->display->wire, w->displayFrameCallback); w->displayFrameCallback = 0; }
     if (!btrcWaylandSend(w->display->wire, w->surface, 1, "uii", 0u, 0, 0) || !btrcWaylandSend(w->display->wire, w->surface, 6, "")) { return false; }
     if (w->mapped) {
         w->mapped = false;
@@ -935,7 +1061,9 @@ bool btrcWaylandWindowResize(BtrcWaylandWindow *w, int width, int height) {
 }
 
 bool btrcWaylandWindowPaint(BtrcWaylandWindow *w, const uint32_t *pixels, int width, int height, size_t stride) {
-    if (!pixels || width != w->width * w->scale || height != w->height * w->scale ||
+    int wantW = scaledPixels(w, w->width);
+    int wantH = scaledPixels(w, w->height);
+    if (!pixels || width != wantW || height != wantH ||
         stride < (size_t)width * 4 || (height > 1 && stride > (SIZE_MAX - (size_t)width * 4) / (size_t)(height-1))) { return false; }
     if (!w->pixels) { w->pixels = malloc((size_t)width * height * 4); }
     if (!w->pixels) { return false; }
@@ -947,6 +1075,13 @@ bool btrcWaylandWindowPaint(BtrcWaylandWindow *w, const uint32_t *pixels, int wi
 int btrcWaylandWindowWidth(const BtrcWaylandWindow *w) { return w->width; }
 int btrcWaylandWindowHeight(const BtrcWaylandWindow *w) { return w->height; }
 int btrcWaylandWindowScale(const BtrcWaylandWindow *w) { return w->scale; }
+double btrcWaylandWindowPixelDensity(const BtrcWaylandWindow *w) {
+    if (!w) { return 1.0; }
+    if (w->fractionalScale120 > 0u) { return (double)w->fractionalScale120 / 120.0; }
+    return (double)(w->scale > 0 ? w->scale : 1);
+}
+int btrcWaylandWindowPixelWidth(const BtrcWaylandWindow *w) { return scaledPixels(w, w ? w->width : 0); }
+int btrcWaylandWindowPixelHeight(const BtrcWaylandWindow *w) { return scaledPixels(w, w ? w->height : 0); }
 uint32_t btrcWaylandWindowId(const BtrcWaylandWindow *w) { return w->id; }
 unsigned btrcWaylandWindowFrames(const BtrcWaylandWindow *w) { return w->frames; }
 void btrcWaylandWindowTextInput(BtrcWaylandWindow *w, bool active) {
@@ -1263,7 +1398,11 @@ void btrcWaylandWindowDestroy(BtrcWaylandWindow *w) {
     while (w->exports) { revokeExport(w->exports); }
     while (w->gpuViews) { btrcWaylandGPUViewDestroy(w->gpuViews); }
     btrcWaylandSeatForget(d, w);
+    w->displayFrameActive = false;
+    if (w->displayFrameCallback) { btrcWaylandRetire(d->wire, w->displayFrameCallback); w->displayFrameCallback = 0u; }
     if (w->frame) { btrcWaylandRetire(d->wire, w->frame); }
+    destroyRequest(d->wire, w->fractionalScaleObj, 0);
+    destroyRequest(d->wire, w->viewport, 0);
     destroyRequest(d->wire, w->dialog, 0);
     destroyRequest(d->wire, w->toplevel, 0);
     destroyRequest(d->wire, w->xdg, 0);
@@ -1280,6 +1419,8 @@ void btrcWaylandDisplayClose(BtrcWaylandDisplay *d) {
     while (d->windows) { btrcWaylandWindowDestroy(d->windows); }
     while (d->outputs) { removeOutput(d, d->outputs->name); }
     destroyRequest(d->wire, d->colorManager, 0);
+    destroyRequest(d->wire, d->fractionalScaleManager, 0);
+    destroyRequest(d->wire, d->viewporter, 0);
     btrcWaylandSeatsClose(d);
     btrcWaylandClipboardStop(d);
     BtrcShimEvent event;

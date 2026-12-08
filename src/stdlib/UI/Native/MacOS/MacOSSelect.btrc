@@ -145,6 +145,7 @@ class MacOSSelect implements ISelect, IMacOSView, IMacOSViewEligibility, IAppKit
 	private MacOSSelectAdmission? _admission;
 	private Vector<MacOSSelectEntry> _entries = [];
 	private bool _publishingModel = false;
+	private double _cachedNaturalHeight = -1.0;
 
 	public MacOSSelect() {
 		if (!NSThread.isMainThread()) { throw "Native selections require the main thread"; }
@@ -482,16 +483,25 @@ class MacOSSelect implements ISelect, IMacOSView, IMacOSViewEligibility, IAppKit
 
 	public bool isOpen() { return self._view.isOpen(); }
 
+	private double naturalHeight() {
+		if (self._cachedNaturalHeight <= 0.0) {
+			self._cachedNaturalHeight = self.control().btrcIntrinsicHeight();
+		}
+		return self._cachedNaturalHeight;
+	}
+
 	public double fittingWidth() { return self._view.fittingWidth(); }
 
-	public double fittingHeight() { return self._view.fittingHeight(); }
+	public double fittingHeight() { return self.naturalHeight(); }
 
 	/* A pop-up button's bezel has one height, and in a taller frame it sits
 	 * at the top: a click lower down would open the menu with the pointer over
 	 * the wrong item. The control keeps its own height, centred in the frame
-	 * it is given, and stays centred when that frame's parent resizes. */
+	 * it is given, and stays centred when that frame's parent resizes.
+	 * Measure the cell directly instead of [NSView fittingSize] so arranging
+	 * a popup never initializes AppKit's NSISEngine AutoLayout solver. */
 	public void arrange(double x, double y, double width, double height) {
-		double natural = self._view.fittingHeight();
+		double natural = self.naturalHeight();
 		if (natural > 0.0 && height > natural) { y = y + (height - natural) / 2.0; height = natural; }
 		self._view.arrange(x, y, width, height);
 		var button = self.nativeView();
@@ -675,6 +685,7 @@ class MacOSSelect implements ISelect, IMacOSView, IMacOSViewEligibility, IAppKit
 		if (size > SelectTypography.maximumSize()) { throw "Native selections support font sizes up to 20 points"; }
 		button.setControlSize(size > 13.0 ? NSControlSizeLarge : NSControlSizeRegular);
 		button.setFont(NSFont.systemFontOfSize(size));
+		self._cachedNaturalHeight = -1.0;
 	}
 
 	public bool isEnabled() { return self.control().isEnabled(); }

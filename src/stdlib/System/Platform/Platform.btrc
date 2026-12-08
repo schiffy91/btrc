@@ -112,6 +112,42 @@ class Platform {
 	/// @returns the host name, or "" when it cannot be read
 	class string hostname() { return PlatformProvider.hostname(); }
 
+	/// The number of logical CPU cores currently online on this machine.
+	///
+	/// @returns a positive logical processor count
+	class int cpuCount() { return PlatformProvider.cpuCount(); }
+
+	/// Total physical memory installed on this machine, in bytes.
+	///
+	/// @returns total physical RAM in bytes, or 0 when unavailable
+	class unsigned long long totalMemoryBytes() { return PlatformProvider.totalMemoryBytes(); }
+
+	/// Opens a local file or directory with the operating system's default handler.
+	///
+	/// Passes the path directly to native OS APIs without invoking a shell.
+	///
+	/// @param path existing file or directory path to open
+	/// @returns true when the desktop handler accepted the open request
+	/// @platform ios partial Always false: iOS has no desktop file launcher.
+	/// @platform android partial Always false: Android requires scoped Activity intents.
+	class bool openPath(string path) {
+		if (path == null || path.isEmpty()) { return false; }
+		return PlatformProvider.openPath(path);
+	}
+
+	/// Reveals a local file or directory in the operating system's file manager.
+	///
+	/// Passes the path directly to native OS APIs without invoking a shell.
+	///
+	/// @param path existing file or directory path to select in the file manager
+	/// @returns true when the file manager accepted the reveal request
+	/// @platform ios partial Always false: iOS has no desktop file manager.
+	/// @platform android partial Always false: Android has no desktop file manager.
+	class bool revealPath(string path) {
+		if (path == null || path.isEmpty()) { return false; }
+		return PlatformProvider.revealPath(path);
+	}
+
 	/// Replaces the mask that removes permission bits from the files and
 	/// directories the process creates.
 	///
