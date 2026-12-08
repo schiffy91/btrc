@@ -23,7 +23,7 @@ enum GPUFenceState { GPU_FENCE_PENDING, GPU_FENCE_SIGNALED, GPU_FENCE_FAILED };
 /// fence.wait(1000);
 /// fence.close();
 /// ```
-@must_close(close, wait, driverAwait)
+@resource(close, wait, driverAwait)
 class GPUFence {
 	private GPUDevice _device;
 	private BtrcGpuFence* _fence = null;
@@ -66,7 +66,8 @@ class GPUFence {
 	}
 
 	/// Blocks for at most the limit. GPU_FENCE_PENDING means the time ran out.
-	public @blocking(gpu_wait) GPUFenceState wait(long timeoutMilliseconds = 30000) {
+	@blocking(gpuWait)
+	public GPUFenceState wait(long timeoutMilliseconds = 30000) {
 		if (timeoutMilliseconds != 0L) { BlockingGuard.check("GPUFence.wait"); }
 		if (self._final != GPU_FENCE_PENDING || self._fence == null) { return self._final; }
 		BtrcGpuError error = GPUDriver.noError();
@@ -78,7 +79,8 @@ class GPUFence {
 
 	/// For the blocking methods of Library.GPU: wait, and throw the timeout or
 	/// failure message of the package.
-	public @blocking(gpu_wait) void driverAwait(long timeoutMilliseconds) {
+	@blocking(gpuWait)
+	public void driverAwait(long timeoutMilliseconds) {
 		var reached = self.wait(timeoutMilliseconds);
 		if (reached == GPU_FENCE_SIGNALED) { return; }
 		if (reached == GPU_FENCE_PENDING) { throw GPUDriver.timeoutMessage(timeoutMilliseconds); }

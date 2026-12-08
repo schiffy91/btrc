@@ -93,7 +93,8 @@ class Gzip {
 	/// `maximum`
 	/// @throws a message naming the problem when a member header, the DEFLATE
 	/// data, a checksum or a size is invalid, or the input ends early
-	class @blocking(heavy_compute) Bytes decode(Bytes input, int maximum, BufferPool? pool = null) {
+	@blocking(compute)
+	class Bytes decode(Bytes input, int maximum, BufferPool? pool = null) {
 		if (input == null || input.length == 0 || maximum < 0) { throw "Invalid gzip input"; }
 		Vector<int> range = [0, input.length];
 		var stream = DeflateStream(input, range, pool);

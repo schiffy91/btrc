@@ -148,7 +148,7 @@ class GPURenderPass {
 		btrc_gpu_batch_set_stencil_reference(self.open(), (uint32_t)reference);
 	}
 
-	/// The buffer feeds the `index`th `@vertex_input` parameter.
+	/// The buffer feeds the `index`th `@vertexInput` parameter.
 	public void setVertexBuffer(int index, IGPUBuffer buffer, long byteOffset = 0) {
 		if (index < 0 || index >= 8 || byteOffset < 0L) { throw "GPU vertex buffer index must be 0 to 7 and its offset non-negative"; }
 		btrc_gpu_batch_set_vertex_buffer(self.open(), (uint32_t)index, buffer.driverBuffer(), (unsigned long long)byteOffset);

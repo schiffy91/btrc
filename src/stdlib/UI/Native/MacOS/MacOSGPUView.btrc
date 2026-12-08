@@ -1,3 +1,4 @@
+import Library.Core.AOP.CallSite;
 import Library.UI.Native.MacOS.MacOSViewState;
 import Library.Interop.Callback;
 import Library.Core.Collections.Vector;
@@ -11,10 +12,32 @@ import Library.UI.Native.MacOS.MacOSGPUSurface;
 
 interface IMacOSGPUView extends IGPUView { MacOSGPUSurface captureSurface(); }
 
+/// Compile-time guard aspect verifying a `MacOSGPUView` is still open on its executor.
+@aspect
+class RequireGPUViewOpen {
+	private CallbackScope work;
+	private bool closing;
+	private bool closed;
+
+	/// Captures the view's callback scope and close flags for entry validation.
+	public RequireGPUViewOpen(CallbackScope work, bool closing, bool closed) {
+		self.work = work;
+		self.closing = closing;
+		self.closed = closed;
+	}
+
+	/// Throws when called off the executor or after the GPU view has started closing.
+	public void enter(CallSite call) {
+		self.work.isOpen();
+		if (self.closing || self.closed) { throw "GPU view is closing or closed"; }
+	}
+}
+
 /* Construction publishes no GPU work. The first poll() opens a Metal device
  * for the view's layer and the renderer that presents on it. The existing
  * CallbackScope owns readbacks, the pipeline list closes before the device,
  * and the native subtree owns this view throughout shutdown. */
+@RequireGPUViewOpen(self._work, self._closing, self._closed)
 class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 	private MacOSGPUSurface _target = MacOSGPUSurface();
 	private MacOSView _view;
@@ -35,71 +58,79 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 
 	private void requireExecutor() { self._work.isOpen(); }
 
-	private void requireOpen() { self.requireExecutor(); if (self._closing || self._closed) { throw "GPU view is closing or closed"; } }
-
+	@skip(RequireGPUViewOpen)
 	public MacOSViewState stateNode() { return self._view.stateNode(); }
 
+	@skip(RequireGPUViewOpen)
 	public ViewInteractionState interactionState() { return self._view.interactionState(); }
 
+	@skip(RequireGPUViewOpen)
 	public ICallbackRegistration onInteractionStateChanged(IViewInteractionStateHandler handler, CallbackScope owner) { return self._view.onInteractionStateChanged(handler, owner); }
 
-	public NSView nativeView() { self.requireOpen(); return self._view.nativeView(); }
+	public NSView nativeView() { return self._view.nativeView(); }
 
-	public MacOSGPUSurface captureSurface() { self.requireOpen(); return self._target; }
+	public MacOSGPUSurface captureSurface() { return self._target; }
 
-	public void attachTo(NSView parent) { self.requireOpen(); self._view.attachTo(parent); }
+	public void attachTo(NSView parent) { self._view.attachTo(parent); }
 
-	public void detachFrom(NSView parent) { self.requireOpen(); self._view.detachFrom(parent); }
+	public void detachFrom(NSView parent) { self._view.detachFrom(parent); }
 
+	@skip(RequireGPUViewOpen)
 	public bool isOpen() { self.requireExecutor(); return !self._closing && !self._closed; }
 
-	public double fittingWidth() { self.requireOpen(); return self._view.fittingWidth(); }
+	public double fittingWidth() { return self._view.fittingWidth(); }
 
-	public double fittingHeight() { self.requireOpen(); return self._view.fittingHeight(); }
+	public double fittingHeight() { return self._view.fittingHeight(); }
 
 	/* The layer follows the frame at once, so a resize never shows a stretched drawable. */
 	public void arrange(double x, double y, double width, double height) {
-		self.requireOpen();
 		self._view.arrange(x, y, width, height);
 		self._target.refreshBackingSize();
 	}
 
-	public bool isVisible() { self.requireOpen(); return self._view.isVisible(); }
+	public bool isVisible() { return self._view.isVisible(); }
 
-	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { self.requireOpen(); return self._view.onPointer(handler, owner); }
+	public ICallbackRegistration onPointer(IViewPointerHandler handler, CallbackScope owner) { return self._view.onPointer(handler, owner); }
 
-	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { self.requireOpen(); return self._view.onScroll(handler, owner); }
+	public ICallbackRegistration onScroll(IViewScrollHandler handler, CallbackScope owner) { return self._view.onScroll(handler, owner); }
 
-	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { self.requireOpen(); return self._view.onMagnify(handler, owner); }
+	public ICallbackRegistration onMagnify(IViewMagnifyHandler handler, CallbackScope owner) { return self._view.onMagnify(handler, owner); }
 
-	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { self.requireOpen(); return self._view.onTouch(handler, owner); }
+	public ICallbackRegistration onTouch(IViewTouchHandler handler, CallbackScope owner) { return self._view.onTouch(handler, owner); }
 
+	@skip(RequireGPUViewOpen)
 	public void cancelPointerCapture() { self._view.cancelPointerCapture(); }
 
-	public void setVisible(bool visible) { self.requireOpen(); self._view.setVisible(visible); }
+	public void setVisible(bool visible) { self._view.setVisible(visible); }
 
+	@skip(RequireGPUViewOpen)
 	public void setCursor(ViewCursorKind kind) { self._view.setCursor(kind); }
 
+	@skip(RequireGPUViewOpen)
 	public bool setPixelCursor(CursorImage? image) { return self._view.setPixelCursor(image); }
 
+	@skip(RequireGPUViewOpen)
 	public void setAccessibilityLabel(string label) { self._view.setAccessibilityLabel(label); }
 
+	@skip(RequireGPUViewOpen)
 	public string accessibilityLabel() { return self._view.accessibilityLabel(); }
 
+	@skip(RequireGPUViewOpen)
 	public void setToolTip(string text) { self._view.setToolTip(text); }
 
+	@skip(RequireGPUViewOpen)
 	public string toolTip() { return self._view.toolTip(); }
 
-	public double backingScale() { self.requireOpen(); self._target.refreshBackingSize(); return self._target.backingScale(); }
+	public double backingScale() { self._target.refreshBackingSize(); return self._target.backingScale(); }
 
-	public int pixelWidth() { self.requireOpen(); self._target.refreshBackingSize(); return self._target.pixelWidth(); }
+	public int pixelWidth() { self._target.refreshBackingSize(); return self._target.pixelWidth(); }
 
-	public int pixelHeight() { self.requireOpen(); self._target.refreshBackingSize(); return self._target.pixelHeight(); }
+	public int pixelHeight() { self._target.refreshBackingSize(); return self._target.pixelHeight(); }
 
+	@skip(RequireGPUViewOpen)
 	public string error() { self.requireExecutor(); return self._error; }
 
 	public bool poll() {
-		self.requireOpen();
 		if (!self._error.isEmpty()) { return false; }
 		self._work.pollCompletion();
 		try {
@@ -123,11 +154,11 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 	}
 
 	public GPUSurfaceRenderer frameRenderer() {
-		self.requireOpen();
 		if (self._renderer == null) { throw "GPU view is not ready"; }
 		return self._renderer;
 	}
 
+	@skip(RequireGPUViewOpen)
 	public GPUFrameAvailability beginFrame(double red, double green, double blue, double alpha = 1.0) {
 		var renderer = self.frameRenderer();
 		self._target.refreshBackingSize();
@@ -138,6 +169,7 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 		return renderer.beginFrame(red, green, blue, alpha);
 	}
 
+	@skip(RequireGPUViewOpen)
 	public GPURenderPipeline createPipeline(GPUVertexShader vertex, GPUPixelShader pixel, GPURenderState state) {
 		var renderer = self.frameRenderer();
 		var pipeline = GPURenderPipeline.create(renderer.device(), vertex, pixel, state);
@@ -146,14 +178,12 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 	}
 
 	public void requestCapture() {
-		self.requireOpen();
 		var renderer = self._renderer;
 		if (renderer == null) { self._captureRequestPending = true; return; }
 		renderer.requestCapture();
 	}
 
 	public void setExtendedDynamicRange(bool enabled) {
-		self.requireOpen();
 		self._preferHDR = enabled;
 		if (self._renderer != null && self._renderer.isHDR()) {
 			self._target.setExtendedDynamicRange(enabled);
@@ -163,17 +193,18 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 	}
 
 	public bool isHDR() {
-		self.requireOpen();
 		var renderer = self._renderer;
 		return renderer != null && renderer.isHDR();
 	}
 
-	public double currentEdrHeadroom() { self.requireOpen(); return self._target.currentEdrHeadroom(); }
+	public double currentEdrHeadroom() { return self._target.currentEdrHeadroom(); }
 
-	public double potentialEdrHeadroom() { self.requireOpen(); return self._target.potentialEdrHeadroom(); }
+	public double potentialEdrHeadroom() { return self._target.potentialEdrHeadroom(); }
 
+	@skip(RequireGPUViewOpen)
 	public GPUReadback readback(int maximumPixels = 16777216) { return GPUReadback.create(self.frameRenderer(), maximumPixels, self._work); }
 
+	@skip(RequireGPUViewOpen)
 	public CallbackCancellation close() {
 		self.requireExecutor();
 		if (self._closed) { return CALLBACK_CANCELLATION_COMPLETE; }
@@ -203,6 +234,7 @@ class MacOSGPUView implements IMacOSGPUView, IMacOSView {
 		self._closeFailed = true;
 	}
 
+	@skip(RequireGPUViewOpen)
 	public CallbackCancellation pollClose() {
 		self.requireExecutor();
 		if (self._closed) { return CALLBACK_CANCELLATION_COMPLETE; }

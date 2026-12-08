@@ -51,15 +51,12 @@ class MacOSMenuSession implements ICallbackRegistration {
 		self._deliveries.track(self._application.postAfter(0.0, MacOSMenuDelivery(self, id)));
 	}
 
+	@Watchdog("IMenuHandler.menuItemChosen")
+	private void invokeHandler(IMenuHandler handler, int id) { handler.menuItemChosen(id); }
+
 	public void deliver(int id) {
 		var handler = self._handler;
-		if (self._open && handler != null) {
-			long long watchdogStart = UIWatchdog.enter("IMenuHandler.menuItemChosen");
-			bool watchdogCompleted = false;
-			try { handler.menuItemChosen(id); watchdogCompleted = true; }
-			finally { if (!watchdogCompleted) { UIWatchdog.abort(); } }
-			UIWatchdog.leave("IMenuHandler.menuItemChosen", watchdogStart);
-		}
+		if (self._open && handler != null) { self.invokeHandler(handler, id); }
 	}
 
 	/* Queue work for the next executor turn under this session's cancellation. */

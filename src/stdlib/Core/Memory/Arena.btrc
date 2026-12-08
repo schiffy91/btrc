@@ -73,7 +73,9 @@ class Arena {
 	/// @param chunkBytes minimum size in bytes of each backing chunk (must be positive)
 	/// @param maxBytes hard total capacity cap in bytes, or 0 for unbounded
 	/// @throws "Arena chunk size must be positive" or "Arena maxBytes must be non-negative"
-	public @requires(chunkBytes > 0 && maxBytes >= 0) @ensures(self._usedBytes == (size_t)0 && self._capacityBytes == (size_t)0) Arena(int chunkBytes = 65536, int maxBytes = 0) {
+	@requires(chunkBytes > 0 && maxBytes >= 0)
+	@ensures(self._usedBytes == (size_t)0 && self._capacityBytes == (size_t)0)
+	public Arena(int chunkBytes = 65536, int maxBytes = 0) {
 		if (chunkBytes <= 0) { throw "Arena chunk size must be positive"; }
 		if (maxBytes < 0) { throw "Arena maxBytes must be non-negative"; }
 		self._defaultChunkBytes = (size_t)chunkBytes;
@@ -179,7 +181,8 @@ class Arena {
 	/// Rewinds all chunks to empty in O(1) while retaining allocated backing memory.
 	///
 	/// Invalidates every previously issued `ArenaMark`, `ArenaBytes` and `ArenaSlice<T>`.
-	public @ensures(self._usedBytes == (size_t)0 && self._epoch > 0u) void reset() {
+	@ensures(self._usedBytes == (size_t)0 && self._epoch > 0u)
+	public void reset() {
 		for (int i = 0; i < self._chunkCount; i++) {
 			self._chunks[i].used = (size_t)0;
 		}
@@ -240,7 +243,9 @@ class Arena {
 	/// @param byteCount non-negative byte count
 	/// @param alignment power-of-two byte alignment up to 64
 	/// @returns an epoch-tagged `ArenaBytes` view backed by this arena
-	public @requires(byteCount >= 0 && alignment > 0 && alignment <= 64) @ensures(result.length == byteCount && result.epoch == self._epoch) ArenaBytes allocBytes(int byteCount, int alignment = 8) {
+	@requires(byteCount >= 0 && alignment > 0 && alignment <= 64)
+	@ensures(result.length == byteCount && result.epoch == self._epoch)
+	public ArenaBytes allocBytes(int byteCount, int alignment = 8) {
 		if (byteCount < 0) { throw "Arena byte count must be non-negative"; }
 		if (alignment <= 0) { throw "Arena alignment must be a power of two up to 64"; }
 		int chunkIndex = 0;
@@ -342,7 +347,9 @@ class Arena {
 	/// Releases idle trailing chunks beyond `retainChunks` without disturbing live allocations.
 	///
 	/// @param retainChunks minimum number of chunks to keep allocated (at least 0)
-	public @requires(retainChunks >= 0) @ensures(self._chunkCount >= 0) void trim(int retainChunks = 1) {
+	@requires(retainChunks >= 0)
+	@ensures(self._chunkCount >= 0)
+	public void trim(int retainChunks = 1) {
 		if (retainChunks < 0) { retainChunks = 0; }
 		int keepCount = retainChunks;
 		int liveChunks = self._usedBytes == (size_t)0 ? 0 : self._activeChunk + 1;
@@ -362,7 +369,8 @@ class Arena {
 	}
 
 	/// Frees all backing chunks immediately and invalidates all outstanding slices and marks.
-	public @ensures(self._chunkCount == 0 && self._usedBytes == (size_t)0 && self._capacityBytes == (size_t)0) void free() {
+	@ensures(self._chunkCount == 0 && self._usedBytes == (size_t)0 && self._capacityBytes == (size_t)0)
+	public void free() {
 		for (int i = 0; i < self._chunkCount; i++) {
 			free(self._chunks[i].data);
 		}

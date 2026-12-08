@@ -308,7 +308,7 @@ class HKDF {
 /// Password-Based Key Derivation Function 2 (RFC 2898) over HMAC-SHA256 or HMAC-SHA384.
 ///
 /// Key stretching intentionally performs many iterated PRF rounds and is tagged
-/// `@blocking(heavy_compute)` so UI and realtime paths run it off the main thread.
+/// `@blocking(compute)` so UI and realtime paths run it off the main thread.
 ///
 /// @see HMAC
 class PBKDF2 {
@@ -321,7 +321,8 @@ class PBKDF2 {
 	/// @param useSHA384 true for HMAC-SHA384, false for HMAC-SHA256
 	/// @returns a new `Bytes` of `keyLength` bytes
 	/// @throws when parameters are null or out of range
-	class @blocking(heavy_compute) Bytes deriveBytes(Bytes password, Bytes salt, int iterations, int keyLength, bool useSHA384 = false) {
+	@blocking(compute)
+	class Bytes deriveBytes(Bytes password, Bytes salt, int iterations, int keyLength, bool useSHA384 = false) {
 		if (password == null || salt == null || iterations < 1 || keyLength < 1 || keyLength > 1024) {
 			throw "Invalid PBKDF2 parameters";
 		}

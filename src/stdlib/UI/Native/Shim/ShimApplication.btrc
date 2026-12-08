@@ -510,15 +510,14 @@ class ShimApplication implements IShimApplication, IShimDialogPump {
 		}
 	}
 
+	@Watchdog("IButtonAction.invoke")
+	private void dispatchOneAction() { self._context.actions.dispatchOne(); }
+
 	private void dispatchActions() {
 		unsigned long long deadline = btrcShimTicksNS() + 2000000ULL;
 		int count = self._context.actions.pendingCount();
 		for (int index = 0; index < count && index < 64 && !self._quitRequested && btrcShimTicksNS() < deadline; index++) {
-			long long watchdogStart = UIWatchdog.enter("IButtonAction.invoke");
-			bool watchdogCompleted = false;
-			try { self._context.actions.dispatchOne(); watchdogCompleted = true; }
-			finally { if (!watchdogCompleted) { UIWatchdog.abort(); } }
-			UIWatchdog.leave("IButtonAction.invoke", watchdogStart);
+			self.dispatchOneAction();
 		}
 	}
 

@@ -114,7 +114,8 @@ class MPSCQueues {
 	}
 
 	/// Realtime bounded-retry push from any producer thread.
-	class @realtime MPSCQueuePushKind tryPushBorrowedStatus(struct MPSCQueueStorage* queue, const void* value) {
+	@realtime
+	class MPSCQueuePushKind tryPushBorrowedStatus(struct MPSCQueueStorage* queue, const void* value) {
 		if (queue == null || value == null) { return MPSC_PUSH_INVALID; }
 		uint mask = queue->ringMask;
 		uint maxAttempts = 4096u;
@@ -138,10 +139,12 @@ class MPSCQueues {
 	}
 
 	/// Realtime boolean wrapper over `tryPushBorrowedStatus`.
-	class @realtime bool tryPushBorrowed(struct MPSCQueueStorage* queue, const void* value) { return MPSCQueues.tryPushBorrowedStatus(queue, value) == MPSC_PUSH_OK; }
+	@realtime
+	class bool tryPushBorrowed(struct MPSCQueueStorage* queue, const void* value) { return MPSCQueues.tryPushBorrowedStatus(queue, value) == MPSC_PUSH_OK; }
 
 	/// Wait-free single-consumer pop usable from `@realtime` callbacks.
-	class @realtime bool tryPopBorrowed(struct MPSCQueueStorage* queue, void* output) {
+	@realtime
+	class bool tryPopBorrowed(struct MPSCQueueStorage* queue, void* output) {
 		if (queue == null || output == null) { return false; }
 		uint mask = queue->ringMask;
 		uint pos = queue->cursors[MPSC_READY_DEQUEUE].load(MemoryOrder.RELAXED);

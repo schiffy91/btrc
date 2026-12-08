@@ -1,3 +1,4 @@
+import Library.Core.AOP.CallSite;
 import Library.Interop.Callback;
 import Library.Core.Math;
 import Library.Core.Collections.Vector;
@@ -225,59 +226,65 @@ class ShimViewInput implements ICallbackRegistration {
 
 	private void leave() { var context = self._context; if (context != null) { context.leave(); context.pollCompletion(); } }
 
+	@Watchdog("IViewPointerHandler.pointer")
+	private bool invokePointer(IViewPointerHandler handler, AppPointerEvent event) {
+		bool consumed = false;
+		try { consumed = handler.pointer(event); }
+		finally { self.leave(); }
+		return consumed;
+	}
+
 	public bool deliverPointer(AppPointerEvent event) {
 		var handler = self._pointer;
 		if (handler == null || !self.admitted()) { return false; }
+		return self.invokePointer(handler, event);
+	}
+
+	@Watchdog("IViewScrollHandler.scroll")
+	private bool invokeScroll(IViewScrollHandler handler, AppScrollEvent event) {
 		bool consumed = false;
-		long long watchdogStart = UIWatchdog.enter("IViewPointerHandler.pointer");
-		bool watchdogCompleted = false;
-		try { consumed = handler.pointer(event); watchdogCompleted = true; }
-		finally { self.leave(); if (!watchdogCompleted) { UIWatchdog.abort(); } }
-		UIWatchdog.leave("IViewPointerHandler.pointer", watchdogStart);
+		try { consumed = handler.scroll(event); }
+		finally { self.leave(); }
 		return consumed;
 	}
 
 	public bool deliverScroll(AppScrollEvent event) {
 		var handler = self._scroll;
 		if (handler == null || !self.admitted()) { return false; }
+		return self.invokeScroll(handler, event);
+	}
+
+	@Watchdog("IViewMagnifyHandler.magnify")
+	private bool invokeMagnify(IViewMagnifyHandler handler, AppMagnifyEvent event) {
 		bool consumed = false;
-		long long watchdogStart = UIWatchdog.enter("IViewScrollHandler.scroll");
-		bool watchdogCompleted = false;
-		try { consumed = handler.scroll(event); watchdogCompleted = true; }
-		finally { self.leave(); if (!watchdogCompleted) { UIWatchdog.abort(); } }
-		UIWatchdog.leave("IViewScrollHandler.scroll", watchdogStart);
+		try { consumed = handler.magnify(event); }
+		finally { self.leave(); }
 		return consumed;
 	}
 
 	public bool deliverMagnify(AppMagnifyEvent event) {
 		var handler = self._magnify;
 		if (handler == null || !self.admitted()) { return false; }
-		bool consumed = false;
-		long long watchdogStart = UIWatchdog.enter("IViewMagnifyHandler.magnify");
-		bool watchdogCompleted = false;
-		try { consumed = handler.magnify(event); watchdogCompleted = true; }
-		finally { self.leave(); if (!watchdogCompleted) { UIWatchdog.abort(); } }
-		UIWatchdog.leave("IViewMagnifyHandler.magnify", watchdogStart);
-		return consumed;
+		return self.invokeMagnify(handler, event);
 	}
 
-	public bool deliverTouches(AppTouchEvent event) {
-		var handler = self._touch;
-		if (handler == null || !self.admitted()) { return false; }
+	@Watchdog("IViewTouchHandler.touches")
+	private bool invokeTouches(IViewTouchHandler handler, AppTouchEvent event) {
 		bool consumed = false;
-		long long watchdogStart = UIWatchdog.enter("IViewTouchHandler.touches");
-		bool watchdogCompleted = false;
 		try {
 			if (event.gesture == null) { consumed = handler.touches(event); }
 			else {
 				var gestures = (IViewTouchGestureHandler?)handler;
 				if (gestures != null) { consumed = gestures.touchGesture(event); }
 			}
-			watchdogCompleted = true;
-		}
-		finally { self.leave(); if (!watchdogCompleted) { UIWatchdog.abort(); } }
-		UIWatchdog.leave("IViewTouchHandler.touches", watchdogStart);
+		} finally { self.leave(); }
 		return consumed;
+	}
+
+	public bool deliverTouches(AppTouchEvent event) {
+		var handler = self._touch;
+		if (handler == null || !self.admitted()) { return false; }
+		return self.invokeTouches(handler, event);
 	}
 
 	/* Leave a captured or hovered state without a native event (detach, focus loss). */
@@ -719,4 +726,16 @@ class ShimNodeView implements IShimView {
 	public CallbackCancellation close() { return self._node.close(); }
 
 	public CallbackCancellation pollClose() { return self._node.pollClose(); }
+}
+
+/// Compile-time guard aspect verifying a `ShimViewNode` is still open before executing a view operation.
+@aspect
+class RequireNodeOpen {
+	private ShimViewNode node;
+
+	/// Captures the view node to check on entry.
+	public RequireNodeOpen(ShimViewNode node) { self.node = node; }
+
+	/// Throws when the captured node is closing or closed.
+	public void enter(CallSite call) { self.node.requireOpen(); }
 }

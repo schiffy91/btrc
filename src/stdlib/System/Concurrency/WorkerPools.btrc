@@ -268,13 +268,15 @@ class InlineWorkerPool implements IWorkerPool {
 	/// @returns `READY` or `RAISED` for worker 0; `EMPTY` when nothing was
 	/// sent; `FAILED` with "worker pool is not open" after `close` or
 	/// `terminate`
-	public @blocking(thread_wait) WorkerReply awaitReply(int timeoutMilliseconds = -1) { return self.pollReply(); }
+	@blocking(threadWait)
+	public WorkerReply awaitReply(int timeoutMilliseconds = -1) { return self.pollReply(); }
 
 	/// Closes the pool; an answer not yet collected is dropped.
 	///
 	/// @returns false when an answer was not collected or the pool was
 	/// already closed
-	public @blocking(thread_wait) bool close() {
+	@blocking(threadWait)
+	public bool close() {
 		bool clean = !self.busy && !self.closed;
 		self.closed = true;
 		return clean;

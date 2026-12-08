@@ -55,14 +55,11 @@ class ShimAsyncDirectoryPicker implements ICallbackRegistration, IApplicationWor
 		var handler = self._handler;
 		self._handler = null;
 		if (!failure.isEmpty()) { throw failure; }
-		if (handler != null) {
-			long long watchdogStart = UIWatchdog.enter("IDirectoryPickerHandler.directoryPickerCompleted");
-			bool watchdogCompleted = false;
-			try { handler.directoryPickerCompleted(chosen); watchdogCompleted = true; }
-			finally { if (!watchdogCompleted) { UIWatchdog.abort(); } }
-			UIWatchdog.leave("IDirectoryPickerHandler.directoryPickerCompleted", watchdogStart);
-		}
+		if (handler != null) { self.notifyHandler(handler, chosen); }
 	}
+
+	@Watchdog("IDirectoryPickerHandler.directoryPickerCompleted")
+	private void notifyHandler(IDirectoryPickerHandler handler, string? chosen) { handler.directoryPickerCompleted(chosen); }
 
 	public bool isOpen() { return self._open; }
 
@@ -101,14 +98,8 @@ class ShimDirectoryPicker implements IDirectoryPicker {
 
 	class ICallbackRegistration modalAsync(ShimWindow? parent, IShimDialogPump pump, IApplication application, DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner) { return DirectoryPickerProvider.chooseAsync(parent, pump, application, request, handler, owner, ShimDirectoryPicker(parent, pump, application)); }
 
-	public string? chooseDirectory(DirectoryPickerRequest request) {
-		if (request == null || !request.isValid()) { throw "invalid directory picker request"; }
-		if (self._pump.isDispatching()) { throw "Native event dispatch is already active"; }
-		var parent = self._parent;
-		if (parent != null && !parent.isOpen()) { return null; }
-		var dialog = btrcShimFolderDialogOpen(parent == null ? null : parent.nativeWindow(), request.initialDirectory, request.title);
-		if (dialog == null) { throw "directory picker is unavailable"; }
-		UIWatchdog.enterBlocking();
+	@AllowUIBlocking
+	private string? runDialog(BtrcShimFolderDialog* dialog) {
 		try {
 			while (btrcShimFolderDialogState(dialog) == 0) { self._pump.pumpOnce(50); }
 			int state = btrcShimFolderDialogState(dialog);
@@ -117,7 +108,17 @@ class ShimDirectoryPicker implements IDirectoryPicker {
 			if (state == 1) { return directory; }
 			if (state == 2) { return null; }
 			throw "directory picker failed: " + Strings.copy((char*)btrcShimError());
-		} finally { UIWatchdog.leaveBlocking(); btrcShimFolderDialogRelease(dialog); }
+		} finally { btrcShimFolderDialogRelease(dialog); }
+	}
+
+	public string? chooseDirectory(DirectoryPickerRequest request) {
+		if (request == null || !request.isValid()) { throw "invalid directory picker request"; }
+		if (self._pump.isDispatching()) { throw "Native event dispatch is already active"; }
+		var parent = self._parent;
+		if (parent != null && !parent.isOpen()) { return null; }
+		var dialog = btrcShimFolderDialogOpen(parent == null ? null : parent.nativeWindow(), request.initialDirectory, request.title);
+		if (dialog == null) { throw "directory picker is unavailable"; }
+		return self.runDialog(dialog);
 	}
 
 	public ICallbackRegistration chooseDirectoryAsync(DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner) {

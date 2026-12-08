@@ -1132,7 +1132,8 @@ class BackgroundJobQueue implements INativeWorkerBody {
 	///
 	/// @returns the result, as `BackgroundJobExecutor.awaitCompletion`
 	/// describes it
-	public @blocking(thread_wait) BackgroundJobPoll awaitCompletion() {
+	@blocking(threadWait)
+	public BackgroundJobPoll awaitCompletion() {
 		if (btrcSyncMutexLock(self.mutex) != 0) { return BackgroundJobPoll.Closed("background job synchronization failed"); }
 		for (;;) {
 			int index = self.completed.pop();
@@ -1488,7 +1489,8 @@ class BackgroundJobExecutor {
 	/// once when no job is outstanding; `CLOSED` when a worker failed
 	/// ("background job worker failed"), synchronization failed or the
 	/// executor is closed; `NOT_OWNER` on another thread
-	public @blocking(thread_wait) BackgroundJobPoll awaitCompletion() {
+	@blocking(threadWait)
+	public BackgroundJobPoll awaitCompletion() {
 		if (!self.onOwner()) { return BackgroundJobPoll.NotOwner("background job waiting requires its owner thread"); }
 		if (!self.isOpen()) { return BackgroundJobPoll.Closed("background job executor is closed"); }
 		return self.queue.awaitCompletion();
@@ -1508,7 +1510,8 @@ class BackgroundJobExecutor {
 	/// `WORKER_FAILED` when the executor closed but a worker had failed;
 	/// `ALREADY_CLOSED`, `NOT_OWNER`, `INVALID_MODE`, `JOIN_FAILED` or
 	/// `SYNC_FAILED` otherwise
-	public @blocking(thread_wait) BackgroundJobsClose close(BackgroundJobsCloseMode mode = BACKGROUND_JOBS_CANCEL_PENDING) {
+	@blocking(threadWait)
+	public BackgroundJobsClose close(BackgroundJobsCloseMode mode = BACKGROUND_JOBS_CANCEL_PENDING) {
 		if (!self.onOwner()) { return BackgroundJobsClose.NotOwner("background job close requires its owner thread"); }
 		if (self.closed) { return BackgroundJobsClose.AlreadyClosed(); }
 		if ((mode != BACKGROUND_JOBS_DRAIN && mode != BACKGROUND_JOBS_CANCEL_PENDING) || (self.closingMode >= 0 && self.closingMode != (int)mode)) {

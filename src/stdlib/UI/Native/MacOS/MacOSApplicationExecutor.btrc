@@ -11,6 +11,7 @@ import Library.UI.Native.MacOS.MacOSViewState;
 /* AppKit's main-thread work owner. The application calls one bounded turn
  * from its common-mode source; native input and window teardown stay with
  * their existing owners. Publishers retain the source through worker drain. */
+@RequireMainThread("Application work requires the main thread")
 class MacOSApplicationExecutor implements IControlEventWake {
 	private ApplicationScheduler _scheduler;
 	private MacOSRunLoopSignal _signal;
@@ -25,16 +26,14 @@ class MacOSApplicationExecutor implements IControlEventWake {
 	private bool _closed = false;
 	private IApplicationHost? _host;
 
+	@RequireMainThread("Application work requires the main thread")
 	public MacOSApplicationExecutor(int capacity, MacOSRunLoopSignal signal, MacOSNativeFailure? failure = null) {
-		self.requireMainThread(); self._scheduler = ApplicationScheduler(capacity); self._signal = signal; self._failure = failure == null ? MacOSNativeFailure() : failure;
+		self._scheduler = ApplicationScheduler(capacity); self._signal = signal; self._failure = failure == null ? MacOSNativeFailure() : failure;
 	}
-
-	private void requireMainThread() { if (!NSThread.isMainThread()) { throw "Application work requires the main thread"; } }
 
 	class unsigned long long now() { return MacOSRunLoopSignal.now(); }
 
 	public ICallbackRegistration? schedule(IApplicationWork work, double delaySeconds, WorkSuspensionPolicy policy, long long replacementKey) {
-		self.requireMainThread();
 		if (self._failure.failed()) { throw "Application is closed"; }
 		var result = self._scheduler.schedule(work, MacOSApplicationExecutor.now(), delaySeconds, policy, replacementKey);
 		if (result != null) { self.updateDeadline(); if (!self.requestTurn()) { throw "Application wake failed"; } }
@@ -42,7 +41,6 @@ class MacOSApplicationExecutor implements IControlEventWake {
 	}
 
 	public IApplicationPublisher createPublisher(int capacity, IApplicationPublicationHandler handler, CallbackScope owner) {
-		self.requireMainThread();
 		if (capacity <= 0 || capacity > 65536 || handler == null || owner == null) { throw "Publisher requires bounded capacity, receiver and owner"; }
 		if (self._closing || self._failure.failed()) { throw "Application is closed"; }
 		self.prunePublishers();
@@ -67,7 +65,6 @@ class MacOSApplicationExecutor implements IControlEventWake {
 	/* The caller installs its scoped host attachment before committing this
 	 * route. A racing worker refuses the change without replacing any route. */
 	public bool installHost(IApplicationHost host) {
-		self.requireMainThread();
 		if (host == null || self._closing || self._host != null || self._servicing) { return false; }
 		int locked = 0;
 		while (locked < self._publishers.length && self._publishers.get(locked).beginHostChange()) { locked++; }
@@ -90,7 +87,6 @@ class MacOSApplicationExecutor implements IControlEventWake {
 	private void recordFailure(string error) { self._failure.record(error); self.sealFailedWork(); }
 
 	public bool requestTurn() {
-		self.requireMainThread();
 		if (self._failure.failed()) { self.sealFailedWork(); return self._signal.requestTurn(); }
 		if (!self._signal.requestTurn()) { self.recordFailure("Application native wake failed"); return false; }
 		var host = self._host; if (host == null) { return true; }
@@ -100,7 +96,6 @@ class MacOSApplicationExecutor implements IControlEventWake {
 	}
 
 	public void updateDeadline() {
-		self.requireMainThread();
 		unsigned long long deadline = self._scheduler.nextDeadline();
 		self._signal.scheduleDeadline(deadline);
 		if (self._failure.failed()) { self.sealFailedWork(); return; }
@@ -112,7 +107,7 @@ class MacOSApplicationExecutor implements IControlEventWake {
 	}
 
 	public void suspend(bool suspended) {
-		self.requireMainThread(); if (self._closing) { return; }
+		if (self._closing) { return; }
 		self._suspended = suspended; self._scheduler.suspend(suspended);
 		for publisher in self._publishers { publisher.suspend(suspended); }
 		self.updateDeadline(); if (!self.requestTurn()) { throw "Application wake failed"; }
@@ -136,37 +131,37 @@ class MacOSApplicationExecutor implements IControlEventWake {
 		self.prunePublishers();
 	}
 
-	public void serviceTurn() {
-		self.requireMainThread();
-		if (self._servicing) { throw "Application work dispatch cannot re-enter"; }
-		if (self._closing) { return; }
-		self._failure.check(); self._servicing = true;
-		long long watchdogStart = UIWatchdog.enter("MacOSApplicationExecutor.serviceTurn");
-		bool watchdogCompleted = false;
+	@Watchdog("MacOSApplicationExecutor.serviceTurn")
+	private void runServiceTurn() {
 		try {
 			self._scheduler.beginRound();
 			if (self._publisherFirst) { self.runPublishers(); self.runScheduled(); }
 			else { self.runScheduled(); self.runPublishers(); }
 			self._publisherFirst = !self._publisherFirst;
-			watchdogCompleted = true;
-		} finally { self._servicing = false; if (!watchdogCompleted) { UIWatchdog.abort(); } }
-		UIWatchdog.leave("MacOSApplicationExecutor.serviceTurn", watchdogStart);
+		} finally { self._servicing = false; }
+	}
+
+	public void serviceTurn() {
+		if (self._servicing) { throw "Application work dispatch cannot re-enter"; }
+		if (self._closing) { return; }
+		self._failure.check(); self._servicing = true;
+		self.runServiceTurn();
 		self.updateDeadline(); if (self.runnable() && !self.requestTurn()) { throw "Application wake failed"; }
 	}
 
 	public bool runnable() {
-		self.requireMainThread(); if (self._closing || self._failure.failed()) { return false; }
+		if (self._closing || self._failure.failed()) { return false; }
 		if (self._scheduler.runnable(MacOSApplicationExecutor.now())) { return true; }
 		for publisher in self._publishers { if (publisher.pending()) { return true; } }
 		return false;
 	}
 
-	public bool servicing() { self.requireMainThread(); return self._servicing; }
+	public bool servicing() { return self._servicing; }
 
-	public int pendingWork() { self.requireMainThread(); return self._scheduler.pendingCount(); }
+	public int pendingWork() { return self._scheduler.pendingCount(); }
 
 	public CallbackCancellation close() {
-		self.requireMainThread(); if (self._closed) { return CALLBACK_CANCELLATION_COMPLETE; }
+		if (self._closed) { return CALLBACK_CANCELLATION_COMPLETE; }
 		self._closing = true; self._scheduler.close();
 		for publisher in self._publishers { publisher.cancel(); }
 		try { self.updateDeadline(); } catch (string error) { self.recordFailure(error); }
@@ -174,7 +169,7 @@ class MacOSApplicationExecutor implements IControlEventWake {
 	}
 
 	public CallbackCancellation pollClose() {
-		self.requireMainThread(); if (self._closed) { return CALLBACK_CANCELLATION_COMPLETE; }
+		if (self._closed) { return CALLBACK_CANCELLATION_COMPLETE; }
 		if (!self._closing) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }
 		if (self._servicing || self._scheduler.pollClose() != CALLBACK_CANCELLATION_COMPLETE) { return CALLBACK_CANCELLATION_PENDING; }
 		for publisher in self._publishers {

@@ -707,7 +707,10 @@ def test_web_wasm32_transpiles_web_fixture_verifies_bindings_and_links_asyncify(
             is_public_member = stripped.startswith("public ")
             is_public_static = stripped.startswith("class ") and not is_top_type and " _" not in stripped
             if is_top_type or is_public_member or is_public_static:
-                prev = lines[idx - 1].strip() if idx > 0 else ""
+                prev_idx = idx - 1
+                while prev_idx >= 0 and lines[prev_idx].strip().startswith("@"):
+                    prev_idx -= 1
+                prev = lines[prev_idx].strip() if prev_idx >= 0 else ""
                 assert prev.startswith("///"), f"{btrc_path.name}:{idx + 1} missing /// doc: {stripped}"
 
     # 3. Transpile a web-wasm32 program and build its schema-5 plan linking real WebDom.c -> verify -sASYNCIFY.

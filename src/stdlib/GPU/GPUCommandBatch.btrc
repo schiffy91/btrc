@@ -1,11 +1,57 @@
 //! Records compute, draw and copy commands for one device. Submit a batch once and use its fence to observe completion.
 
+import Library.Core.AOP.CallSite;
 import Library.GPU.Driver;
 import Library.GPU.GPUBuffer;
 import Library.GPU.GPUDevice;
 import Library.GPU.GPUFence;
 import Library.GPU.GPURenderPass;
 import Library.GPU.GPUTexture;
+
+/// Compile-time guard aspect verifying a GPU command batch is still open for recording.
+@aspect
+class RequireBatchRecording {
+	private BtrcGpuBatch* batch;
+	private bool submitted;
+
+	/// Captures the batch handle and submission state checked on entry.
+	public RequireBatchRecording(BtrcGpuBatch* batch, bool submitted) {
+		self.batch = batch;
+		self.submitted = submitted;
+	}
+
+	/// Throws when the batch has already been submitted or closed.
+	public void enter(CallSite call) {
+		if (self.batch == null) { throw self.submitted ? "GPU command batch was already submitted" : "GPU command batch is closed"; }
+	}
+}
+
+/// Compile-time guard aspect verifying a GPU command batch is recording and has no open render pass.
+@aspect
+class RequireOutsideRenderPass {
+	private BtrcGpuBatch* batch;
+	private bool submitted;
+	private GPURenderPass? pass;
+	private string command;
+
+	/// Captures the batch state and optional command label (defaulting to `call.methodName`).
+	public RequireOutsideRenderPass(BtrcGpuBatch* batch, bool submitted, GPURenderPass? pass, string command = "") {
+		self.batch = batch;
+		self.submitted = submitted;
+		self.pass = pass;
+		self.command = command;
+	}
+
+	/// Throws when the batch is closed/submitted or when a render pass is open.
+	public void enter(CallSite call) {
+		if (self.batch == null) { throw self.submitted ? "GPU command batch was already submitted" : "GPU command batch is closed"; }
+		var activePass = self.pass;
+		if (activePass != null && activePass.isOpen()) {
+			string label = self.command.isEmpty() ? call.methodName : self.command;
+			throw f"GPU {label} cannot be recorded while a render pass is open; end the pass first";
+		}
+	}
+}
 
 /// An ordered list of GPU commands, executed in that order once submitted.
 /// Barriers, layouts and host synchronization follow from what each command
@@ -25,7 +71,7 @@ import Library.GPU.GPUTexture;
 /// batch.copyBufferToBuffer(src, 0, dst, 0, 16);
 /// batch.submitAndWait();
 /// ```
-@must_close(submit, submitAndWait, close)
+@resource(submit, submitAndWait, close)
 class GPUCommandBatch {
 	private GPUDevice _device;
 	private BtrcGpuBatch* _batch = null;
@@ -42,40 +88,30 @@ class GPUCommandBatch {
 	/// Starts recording commands for the device. The batch must be submitted before they execute.
 	class GPUCommandBatch begin(GPUDevice device) { return GPUCommandBatch(device); }
 
-	private void requireRecording() {
-		if (self._batch == null) { throw self._submitted ? "GPU command batch was already submitted" : "GPU command batch is closed"; }
-	}
-
-	private void requireOutsidePass(string command) {
-		self.requireRecording();
-		var pass = self._pass;
-		if (pass != null && pass.isOpen()) { throw f"GPU {command} cannot be recorded while a render pass is open; end the pass first"; }
-	}
-
 	private void recorded(bool succeeded, BtrcGpuError error) { if (!succeeded) { throw GPUDriver.describe(error); } }
 
 	/// Typed GPU calls (gpu-native.md, 2.10): the arguments after the declared
 	/// ones bind the kernel's parameters, and the compiler packs `kernel` into
 	/// `arguments`, where the driver front checks it. `count` elements of an
 	/// ElementIndex kernel.
+	@RequireOutsideRenderPass(self._batch, self._submitted, self._pass)
 	public void dispatch(GPUComputeShader kernel, int count, GPUArguments arguments) {
-		self.requireOutsidePass("dispatch");
 		if (count <= 0) { throw f"GPU dispatch of {count} elements; at least one is required"; }
 		BtrcGpuError error = GPUDriver.noError();
 		self.recorded(btrc_gpu_batch_dispatch_elements(self._batch, &arguments, (unsigned long long)count, &error), error);
 	}
 
 	/// `width` by `height` pixels of a PixelCoordinate kernel.
+	@RequireOutsideRenderPass(self._batch, self._submitted, self._pass)
 	public void dispatch2D(GPUComputeShader kernel, int width, int height, GPUArguments arguments) {
-		self.requireOutsidePass("dispatch2D");
 		if (width <= 0 || height <= 0) { throw f"GPU dispatch2D over {width} x {height} pixels; both must be at least 1"; }
 		BtrcGpuError error = GPUDriver.noError();
 		self.recorded(btrc_gpu_batch_dispatch_pixels(self._batch, &arguments, (uint32_t)width, (uint32_t)height, &error), error);
 	}
 
 	/// Workgroup counts of a WorkgroupPosition kernel.
+	@RequireOutsideRenderPass(self._batch, self._submitted, self._pass)
 	public void dispatchGroups(GPUComputeShader kernel, int groupsX, int groupsY, int groupsZ, GPUArguments arguments) {
-		self.requireOutsidePass("dispatchGroups");
 		if (groupsX <= 0 || groupsY <= 0 || groupsZ <= 0) { throw f"GPU dispatchGroups of {groupsX} x {groupsY} x {groupsZ} workgroups; each must be at least 1"; }
 		BtrcGpuError error = GPUDriver.noError();
 		self.recorded(btrc_gpu_batch_dispatch_groups(self._batch, &arguments, (uint32_t)groupsX, (uint32_t)groupsY, (uint32_t)groupsZ, &error), error);
@@ -83,16 +119,16 @@ class GPUCommandBatch {
 
 	/// Workgroup counts read by the GPU from three uint words at `byteOffset`
 	/// of `groups`, a buffer created with GPU_BUFFER_USE_INDIRECT.
+	@RequireOutsideRenderPass(self._batch, self._submitted, self._pass)
 	public void dispatchIndirect(GPUComputeShader kernel, IGPUBuffer groups, long byteOffset, GPUArguments arguments) {
-		self.requireOutsidePass("dispatchIndirect");
 		if (byteOffset < 0L) { throw "GPU dispatchIndirect offset must not be negative"; }
 		BtrcGpuError error = GPUDriver.noError();
 		self.recorded(btrc_gpu_batch_dispatch_indirect(self._batch, &arguments, groups.driverBuffer(), (unsigned long long)byteOffset, &error), error);
 	}
 
 	/// Records a copy between byte ranges. Both buffers must belong to the batch's device.
+	@RequireOutsideRenderPass(self._batch, self._submitted, self._pass, "buffer copy")
 	public void copyBufferToBuffer(IGPUBuffer source, long sourceByteOffset, IGPUBuffer destination, long destinationByteOffset, long byteCount) {
-		self.requireOutsidePass("buffer copy");
 		if (sourceByteOffset < 0L || destinationByteOffset < 0L || byteCount <= 0L) { throw "GPU buffer copy needs non-negative offsets and a positive byte count"; }
 		BtrcGpuError error = GPUDriver.noError();
 		self.recorded(btrc_gpu_batch_copy_buffer(self._batch, source.driverBuffer(), (unsigned long long)sourceByteOffset, destination.driverBuffer(), (unsigned long long)destinationByteOffset, (unsigned long long)byteCount, &error), error);
@@ -100,8 +136,8 @@ class GPUCommandBatch {
 
 	/// A `width` by `height` region of mip level 0. The source needs
 	/// GPU_TEXTURE_USE_COPY_SOURCE; the formats must agree.
+	@RequireOutsideRenderPass(self._batch, self._submitted, self._pass, "texture copy")
 	public void copyTextureToTexture(GPUTexture2D source, int sourceX, int sourceY, GPUTexture2D destination, int destinationX, int destinationY, int width, int height) {
-		self.requireOutsidePass("texture copy");
 		if (sourceX < 0 || sourceY < 0 || destinationX < 0 || destinationY < 0 || width <= 0 || height <= 0) { throw "GPU texture copy needs non-negative origins and a positive size"; }
 		var from = GPUDriver.region(source.driverTexture(), sourceX, sourceY, 0, width, height, 1);
 		var to = GPUDriver.region(destination.driverTexture(), destinationX, destinationY, 0, width, height, 1);
@@ -110,8 +146,8 @@ class GPUCommandBatch {
 	}
 
 	/// One whole layer of one array into a layer of another (or the same).
+	@RequireOutsideRenderPass(self._batch, self._submitted, self._pass, "texture layer copy")
 	public void copyTextureLayer(GPUTexture2DArray source, int sourceLayer, GPUTexture2DArray destination, int destinationLayer) {
-		self.requireOutsidePass("texture layer copy");
 		if (sourceLayer < 0 || destinationLayer < 0) { throw "GPU texture layer copy needs non-negative layers"; }
 		if (source.width() != destination.width() || source.height() != destination.height()) { throw "GPU texture layer copy needs two arrays of one size"; }
 		var from = GPUDriver.region(source.driverTexture(), 0, 0, sourceLayer, source.width(), source.height(), 1);
@@ -122,8 +158,8 @@ class GPUCommandBatch {
 
 	/// Opens the batch's one render pass; end it before the next compute or
 	/// copy command.
+	@RequireOutsideRenderPass(self._batch, self._submitted, self._pass, "render pass")
 	public GPURenderPass beginRenderPass(GPURenderTargets targets) {
-		self.requireOutsidePass("render pass");
 		var pass = GPURenderPass.driverBegin(self._device, self._batch, targets);
 		self._pass = pass;
 		return pass;
@@ -131,8 +167,8 @@ class GPUCommandBatch {
 
 	/// Hands the batch to the GPU. The batch is consumed either way; a
 	/// discarded result fence is legal.
+	@RequireBatchRecording(self._batch, self._submitted)
 	public GPUFence submit() {
-		self.requireRecording();
 		var pass = self._pass;
 		if (pass != null) { pass.end(); }
 		self._pass = null;
@@ -156,7 +192,8 @@ class GPUCommandBatch {
 	/// Submits and blocks until the work finished. Throws "GPU work did not
 	/// finish within <n> ms" when the time runs out (the work continues) and
 	/// "GPU work failed: <message>" when it failed.
-	public @blocking(gpu_wait) void submitAndWait(long timeoutMilliseconds = 30000) {
+	@blocking(gpuWait)
+	public void submitAndWait(long timeoutMilliseconds = 30000) {
 		var fence = self.submit();
 		try {
 			fence.driverAwait(timeoutMilliseconds);
@@ -191,10 +228,8 @@ class GPUCommandBatch {
 	public bool isSubmitted() { return self._submitted; }
 
 	/// Borrows the native command batch used to encode work.
-	public BtrcGpuBatch* driverBatch() {
-		self.requireRecording();
-		return self._batch;
-	}
+	@RequireBatchRecording(self._batch, self._submitted)
+	public BtrcGpuBatch* driverBatch() { return self._batch; }
 
 	/// For GPUReadback: the fence of the submitted batch; null before.
 	public GPUFence? driverFence() { return self._fence; }

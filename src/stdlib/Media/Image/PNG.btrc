@@ -70,7 +70,8 @@ class PNG {
 	/// @throws another message, such as "Invalid PNG signature", "PNG chunk fails
 	/// its CRC" or "Unknown critical PNG chunk", when the file is malformed,
 	/// truncated or uses a critical chunk this reader does not know
-	class @blocking(heavy_compute) Image decode(Bytes bytes, int maxPixels = 64000000, BufferPool? pool = null, Arena? scratch = null) { return PNGReader(bytes, maxPixels, pool, scratch).decode(); }
+	@blocking(compute)
+	class Image decode(Bytes bytes, int maxPixels = 64000000, BufferPool? pool = null, Arena? scratch = null) { return PNGReader(bytes, maxPixels, pool, scratch).decode(); }
 
 	/// Decodes a PNG to 8-bit RGBA for display, as `SystemImageDecoder` does on
 	/// Linux, Windows and Android.
@@ -88,7 +89,8 @@ class PNG {
 	/// @param scratch optional owner-thread `Arena` for scanline scratch buffers
 	/// @returns a new image
 	/// @throws the same messages as `decode`
-	class @blocking(heavy_compute) Image decodeForDisplay(Bytes bytes, int maxPixels, BufferPool? pool = null, Arena? scratch = null) { return PNGReader(bytes, maxPixels, pool, scratch).decode(true); }
+	@blocking(compute)
+	class Image decodeForDisplay(Bytes bytes, int maxPixels, BufferPool? pool = null, Arena? scratch = null) { return PNGReader(bytes, maxPixels, pool, scratch).decode(true); }
 
 	/// Encodes an image as a non-interlaced 8-bit PNG.
 	///
@@ -99,7 +101,8 @@ class PNG {
 	/// @returns the file's bytes
 	/// @throws "Cannot encode an empty image as PNG" when `image` is null or empty
 	/// @throws "Could not allocate PNG encode buffer" when memory runs out
-	class @blocking(heavy_compute) Bytes encode(Image image) { return PNGWriter().encode(image); }
+	@blocking(compute)
+	class Bytes encode(Image image) { return PNGWriter().encode(image); }
 }
 
 /// The fields of a PNG's `IHDR` chunk, read and CRC-checked without reading

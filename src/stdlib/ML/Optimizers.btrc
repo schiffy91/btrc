@@ -108,7 +108,8 @@ class AdamW implements IOptimizer {
 	public int stepCount() { return self._steps; }
 
 	/// Updates first and second moments and applies bias correction and decoupled weight decay.
-	public @blocking(heavy_compute) void step(GPUCommandBatch batch) {
+	@blocking(compute)
+	public void step(GPUCommandBatch batch) {
 		self._steps = self._steps + 1;
 		AdamSettings settings = {0};
 		settings.learningRate = self._learningRate;
@@ -154,7 +155,8 @@ class SGD implements IOptimizer {
 	}
 
 	/// Applies one stochastic gradient update to the tracked weights.
-	public @blocking(heavy_compute) void step(GPUCommandBatch batch) {
+	@blocking(compute)
+	public void step(GPUCommandBatch batch) {
 		for (int index = 0; index < self._parameters.length; index++) {
 			Parameter parameter = self._parameters[index];
 			Tensor weights = OptimizerWeights.of(parameter, "SGD");

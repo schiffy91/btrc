@@ -278,7 +278,8 @@ class ForkedWorkerPool implements IWorkerPool {
 		return true;
 	}
 
-	public @ui(blocking) WorkerReply pollReply() {
+	@ui(allowBlocking)
+	public WorkerReply pollReply() {
 		if (self.failed || self.closed) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_FAILED, -1, "", "worker pool is not open"); }
 		struct pollfd ready[64];
 		int watched[64];
@@ -327,7 +328,8 @@ class ForkedWorkerPool implements IWorkerPool {
 		return WorkerReply(WorkerReplyKind.WORKER_REPLY_TIMEOUT, -1, "", "no complete worker reply yet");
 	}
 
-	public @blocking(thread_wait) WorkerReply awaitReply(int timeoutMilliseconds = -1) {
+	@blocking(threadWait)
+	public WorkerReply awaitReply(int timeoutMilliseconds = -1) {
 		if (self.failed || self.closed) { return WorkerReply(WorkerReplyKind.WORKER_REPLY_FAILED, -1, "", "worker pool is not open"); }
 		while (true) {
 			struct pollfd ready[64];
@@ -380,7 +382,8 @@ class ForkedWorkerPool implements IWorkerPool {
 		return WorkerReply(WorkerReplyKind.WORKER_REPLY_FAILED, -1, "", "unreachable");
 	}
 
-	public @blocking(thread_wait) bool close() {
+	@blocking(threadWait)
+	public bool close() {
 		if (self.closed) { return !self.failed; }
 		for state in self.workers {
 			if (state.busy) {

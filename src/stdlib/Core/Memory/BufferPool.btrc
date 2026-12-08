@@ -70,7 +70,9 @@ class BufferPool {
 	/// @param maxTotalBytes maximum retained backing bytes across all classes (default 64 MiB)
 	/// @param maxPerClass maximum idle buffers retained per size class and type (default 8)
 	/// @param maxBucketBytes largest buffer capacity eligible for pooling, up to 64 MiB (default 16 MiB)
-	public @requires(maxTotalBytes >= 0L && maxPerClass >= 0 && maxBucketBytes >= 4096 && maxBucketBytes <= 67108864) @ensures(self._retainedBytes == 0L) BufferPool(long maxTotalBytes = 67108864L, int maxPerClass = 8, int maxBucketBytes = 16777216) {
+	@requires(maxTotalBytes >= 0L && maxPerClass >= 0 && maxBucketBytes >= 4096 && maxBucketBytes <= 67108864)
+	@ensures(self._retainedBytes == 0L)
+	public BufferPool(long maxTotalBytes = 67108864L, int maxPerClass = 8, int maxBucketBytes = 16777216) {
 		if (maxTotalBytes < 0L) { throw "BufferPool maxTotalBytes must be non-negative"; }
 		if (maxPerClass < 0) { throw "BufferPool maxPerClass must be non-negative"; }
 		if (maxBucketBytes < 4096 || maxBucketBytes > 67108864) {
@@ -156,7 +158,9 @@ class BufferPool {
 	}
 
 	/// Acquires an empty `Bytes` buffer with pre-reserved capacity of at least `minBytes`.
-	public @requires(minBytes >= 0 && minBytes <= 2147483646) @ensures(result.length == 0) Bytes acquireBytes(int minBytes) {
+	@requires(minBytes >= 0 && minBytes <= 2147483646)
+	@ensures(result.length == 0)
+	public Bytes acquireBytes(int minBytes) {
 		if (minBytes < 0 || minBytes > 2147483646) { throw "BufferPool byte count out of range"; }
 		if (minBytes == 0) { return Bytes(); }
 		if (minBytes > self._maxBucketBytes) {
@@ -214,7 +218,9 @@ class BufferPool {
 	///
 	/// @param count requested element count
 	/// @param zeroFill whether to zero the active elements before returning
-	public @requires(count >= 0 && count <= 536870911) @ensures(result.length == count) Array<float> acquireFloats(int count, bool zeroFill = false) {
+	@requires(count >= 0 && count <= 536870911)
+	@ensures(result.length == count)
+	public Array<float> acquireFloats(int count, bool zeroFill = false) {
 		if (count < 0 || count > 536870911) { throw "BufferPool float count out of range"; }
 		if (count == 0) { return new Array<float>(0); }
 		long needBytes = (long)count * (long)sizeof(float);
@@ -270,7 +276,9 @@ class BufferPool {
 	///
 	/// @param count requested element count
 	/// @param zeroFill whether to zero the active elements before returning
-	public @requires(count >= 0 && count <= 536870911) @ensures(result.length == count) Array<int> acquireInts(int count, bool zeroFill = false) {
+	@requires(count >= 0 && count <= 536870911)
+	@ensures(result.length == count)
+	public Array<int> acquireInts(int count, bool zeroFill = false) {
 		if (count < 0 || count > 536870911) { throw "BufferPool int count out of range"; }
 		if (count == 0) { return new Array<int>(0); }
 		long needBytes = (long)count * (long)sizeof(int);
@@ -333,10 +341,13 @@ class BufferPool {
 	}
 
 	/// Evicts and frees the largest idle buffers until `retainedBytes <= targetBytes`.
-	public @requires(targetBytes >= 0L) @ensures(self._retainedBytes >= 0L && self._retainedBytes <= targetBytes) void trim(long targetBytes = 0L) { self.evictToFit(targetBytes); }
+	@requires(targetBytes >= 0L)
+	@ensures(self._retainedBytes >= 0L && self._retainedBytes <= targetBytes)
+	public void trim(long targetBytes = 0L) { self.evictToFit(targetBytes); }
 
 	/// Frees every idle pooled buffer immediately.
-	public @ensures(self._retainedBytes == 0L) void clear() { self.evictToFit(0L); }
+	@ensures(self._retainedBytes == 0L)
+	public void clear() { self.evictToFit(0L); }
 
 	public void __del__() { self.clear(); }
 }

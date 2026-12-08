@@ -73,14 +73,11 @@ class ShimAsyncFilePicker implements ICallbackRegistration, IApplicationWork {
 		var handler = self._handler;
 		self._handler = null;
 		if (!failure.isEmpty()) { throw failure; }
-		if (handler != null) {
-			long long watchdogStart = UIWatchdog.enter("IFilePickerHandler.filePickerCompleted");
-			bool watchdogCompleted = false;
-			try { handler.filePickerCompleted(paths); watchdogCompleted = true; }
-			finally { if (!watchdogCompleted) { UIWatchdog.abort(); } }
-			UIWatchdog.leave("IFilePickerHandler.filePickerCompleted", watchdogStart);
-		}
+		if (handler != null) { self.notifyHandler(handler, paths); }
 	}
+
+	@Watchdog("IFilePickerHandler.filePickerCompleted")
+	private void notifyHandler(IFilePickerHandler handler, Vector<string>? paths) { handler.filePickerCompleted(paths); }
 
 	public bool isOpen() { return self._open; }
 
@@ -112,17 +109,8 @@ class ShimFilePicker implements IFilePicker {
 		self._application = application;
 	}
 
-	public Vector<string>? chooseFile(FilePickerRequest request) {
-		if (request == null || !request.isValid()) { throw "invalid file picker request"; }
-		if (self._pump.isDispatching()) { throw "Native event dispatch is already active"; }
-		var parent = self._parent;
-		if (parent != null && !parent.isOpen()) { return null; }
-		var dialog = btrcShimFileDialogOpen(parent == null ? null : parent.nativeWindow(), (int)request.mode, request.title, request.initialDirectory == null ? "" : request.initialDirectory, request.defaultName == null ? "" : request.defaultName, request.encodedFilters(), request.canCreateDirectories);
-		if (dialog == null) {
-			string detail = Strings.copy((char*)btrcShimError());
-			throw detail.isEmpty() ? "file picker is unavailable" : detail;
-		}
-		UIWatchdog.enterBlocking();
+	@AllowUIBlocking
+	private Vector<string>? runDialog(BtrcShimFileDialog* dialog, FilePickerRequest request) {
 		try {
 			while (btrcShimFileDialogState(dialog) == 0) {
 				if (self._pump.quitRequested()) { return null; }
@@ -151,7 +139,20 @@ class ShimFilePicker implements IFilePicker {
 				string detail = Strings.copy((char*)btrcShimError());
 				throw detail.isEmpty() ? "file picker failed" : "file picker failed: " + detail;
 			}
-		} finally { UIWatchdog.leaveBlocking(); btrcShimFileDialogRelease(dialog); }
+		} finally { btrcShimFileDialogRelease(dialog); }
+	}
+
+	public Vector<string>? chooseFile(FilePickerRequest request) {
+		if (request == null || !request.isValid()) { throw "invalid file picker request"; }
+		if (self._pump.isDispatching()) { throw "Native event dispatch is already active"; }
+		var parent = self._parent;
+		if (parent != null && !parent.isOpen()) { return null; }
+		var dialog = btrcShimFileDialogOpen(parent == null ? null : parent.nativeWindow(), (int)request.mode, request.title, request.initialDirectory == null ? "" : request.initialDirectory, request.defaultName == null ? "" : request.defaultName, request.encodedFilters(), request.canCreateDirectories);
+		if (dialog == null) {
+			string detail = Strings.copy((char*)btrcShimError());
+			throw detail.isEmpty() ? "file picker is unavailable" : detail;
+		}
+		return self.runDialog(dialog, request);
 	}
 
 	public ICallbackRegistration chooseFileAsync(FilePickerRequest request, IFilePickerHandler handler, CallbackScope owner) {

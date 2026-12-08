@@ -291,7 +291,8 @@ class GPUBuffer<T> implements IGPUBuffer {
 	/// Copies `count` elements, from `sourceIndex`, into `destination` at
 	/// `destinationIndex`. A negative count means to the end of the buffer.
 	/// Blocks until submitted work that may write the buffer has completed.
-	public @blocking(gpu_wait) void read(Array<T> destination, int sourceIndex = 0, int destinationIndex = 0, int count = -1, long timeoutMilliseconds = 30000) {
+	@blocking(gpuWait)
+	public void read(Array<T> destination, int sourceIndex = 0, int destinationIndex = 0, int count = -1, long timeoutMilliseconds = 30000) {
 		self.requireOpen();
 		int resolved = GPUBufferRanges.resolve("read", self._length, sourceIndex, count);
 		GPUBufferRanges.requireRoom("read", destination.length, destinationIndex, resolved);

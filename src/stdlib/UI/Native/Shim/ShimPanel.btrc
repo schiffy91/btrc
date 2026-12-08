@@ -13,6 +13,7 @@ import Library.UI.Native.Shim.ShimControls;
  * corner radius shapes only the fill. GTK has one colour scheme for the
  * whole application, so a panel's own dark or light appearance is kept and
  * changes nothing its controls show. */
+@RequireNodeOpen(self.node())
 class ShimPanel extends ShimContainerView implements IPanel {
 	private BtrcShimControl* _control;
 	private RGBA _fill;
@@ -33,40 +34,38 @@ class ShimPanel extends ShimContainerView implements IPanel {
 
 	private void show() { btrcShimFillSet(self.control(), self._fill.red, self._fill.green, self._fill.blue, self._fill.alpha, self._radius); }
 
+	@skip(RequireNodeOpen)
 	public void paint(ShimPlacer painter, double x, double y) {
 		painter.place(self.control(), x, y, self.node().width, self.node().height);
 		ShimComposite.paintChildren(self.node(), painter, x, y);
 	}
 
 	public void setFill(RGBA fill) {
-		self.node().requireOpen();
 		if (fill == null) { throw "Native panel fill is missing"; }
 		self._fill = fill;
 		self.show();
 	}
 
 	public void setCornerRadius(double radius) {
-		self.node().requireOpen();
 		if (!Math.isFinite(radius) || radius < 0.0 || radius > 4096.0) { throw "Invalid native panel corner radius"; }
 		self._radius = radius;
 		self.show();
 	}
 
-	public void setDarkAppearance(bool dark) { self.node().requireOpen(); self._appearance = dark ? 2 : 1; self.node().invalidate(); }
+	public void setDarkAppearance(bool dark) { self._appearance = dark ? 2 : 1; self.node().invalidate(); }
 
-	public void inheritAppearance() { self.node().requireOpen(); self._appearance = 0; self.node().invalidate(); }
+	public void inheritAppearance() { self._appearance = 0; self.node().invalidate(); }
 
 	public void setBorder(RGBA color, double width) {
-		self.node().requireOpen();
 		if (color == null) { throw "Native panel border color is missing"; }
 		if (!Math.isFinite(width) || width < 0.0 || width > 128.0) { throw "Invalid native panel border width"; }
 		btrcShimFillSetBorder(self.control(), color.red, color.green, color.blue, color.alpha, width);
 		self.node().invalidate();
 	}
 
-	public void setToolTip(string text) { self.node().requireOpen(); self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
+	public void setToolTip(string text) { self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
 
-	public void setAccessibilityLabel(string label) { self.node().requireOpen(); self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
+	public void setAccessibilityLabel(string label) { self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
 
 	public void __del__() {
 		if (self.node() != null && self.close() != CALLBACK_CANCELLATION_COMPLETE) { throw "Native panel destroyed before subtree cleanup completed"; }

@@ -1,3 +1,4 @@
+import Library.Core.AOP.CallSite;
 import Library.Core.Math;
 import Library.Media.Image;
 import Library.UI.Native.ControlEventQueue;
@@ -43,43 +44,64 @@ class ShimSemanticWake implements IControlEventWake {
 	public bool requestTurn() { if (!btrcShimPushWake()) { return false; } return self.host == null || self.host.requestTurn(); }
 }
 
+/// Compile-time guard aspect asserting the current thread is the native shim UI thread.
+@aspect
+class RequireShimUIThread {
+	private string message;
+
+	/// Configures the exception message thrown when called off the UI thread.
+	public RequireShimUIThread(string message = "Native window operations require the UI thread") { self.message = message; }
+
+	/// Throws `self.message` when not executing on the shim UI thread.
+	public void enter(CallSite call) {
+		if (!btrcShimIsMainThread()) { throw self.message; }
+	}
+}
+
 /* Application-wide services every drawn view shares. Views retain it; it
  * retains no view. */
 class ShimContext implements IApplicationNativeWake {
 	public bool requestTurn() { return btrcShimPushWake(); }
 
 	private bool _nativeQuitPending = false;
-	public bool nativeQuitPending() { self.requireUI(); return self._nativeQuitPending; }
+	@RequireShimUIThread
+	public bool nativeQuitPending() { return self._nativeQuitPending; }
 
-	public void setNativeQuitPending(bool pending) { self.requireUI(); self._nativeQuitPending = pending; }
+	@RequireShimUIThread
+	public void setNativeQuitPending(bool pending) { self._nativeQuitPending = pending; }
 
 	public int mutationDepth = 0;
 	private int _routePreparations = 0;
-	public void enterRoutePreparation() { self.requireUI(); self._routePreparations++; }
+	@RequireShimUIThread
+	public void enterRoutePreparation() { self._routePreparations++; }
 
-	public void leaveRoutePreparation() { self.requireUI(); if (self._routePreparations <= 0) { throw "Native route preparation underflow"; } self._routePreparations--; }
+	@RequireShimUIThread
+	public void leaveRoutePreparation() { if (self._routePreparations <= 0) { throw "Native route preparation underflow"; } self._routePreparations--; }
 
-	public void requireSemanticRegistration() { self.requireUI(); if (self.mutationDepth > 0 || self._routePreparations > 0) { throw "Cannot register semantic input during native tree mutation"; } }
+	@RequireShimUIThread
+	public void requireSemanticRegistration() { if (self.mutationDepth > 0 || self._routePreparations > 0) { throw "Cannot register semantic input during native tree mutation"; } }
 	private int _closeDecisions = 0;
 
-	public void requireUI() { if (!btrcShimIsMainThread()) { throw "Native window operations require the UI thread"; } }
+	@RequireShimUIThread
+	public void requireUI() {}
 
-	public void requireMutationAllowed() { self.requireUI(); if (self.mutationDepth > 0) { throw "Cannot admit window close during native tree mutation"; } }
+	@RequireShimUIThread
+	public void requireMutationAllowed() { if (self.mutationDepth > 0) { throw "Cannot admit window close during native tree mutation"; } }
 
+	@RequireShimUIThread
 	public void enterCloseDecision() {
-		self.requireUI();
 		if (self._closeDecisions == 2147483647) { throw "Close decision callback admission is exhausted"; }
 		self._closeDecisions++;
 	}
 
+	@RequireShimUIThread
 	public void leaveCloseDecision() {
-		self.requireUI();
 		if (self._closeDecisions <= 0) { throw "Close decision callback admission underflow"; }
 		self._closeDecisions--;
 	}
 
+	@RequireShimUIThread
 	public void requireNoCloseDecision() {
-		self.requireUI();
 		if (self._closeDecisions != 0) { throw "Nested modal operations are forbidden inside close-decision callbacks"; }
 	}
 	public ControlEventTerminalPool terminalPool;

@@ -45,8 +45,8 @@ class MacOSView implements IMacOSView, IMacOSViewEligibility {
 	private bool _closing = false;
 	private CallbackScope _input = CallbackScope();
 
+	@RequireMainThread("Native views require the main thread")
 	public MacOSView(NSView? view = null) {
-		if (!NSThread.isMainThread()) { throw "Native views require the main thread"; }
 		self._view = view == null ? NSView.new() : view;
 		if (self._view == null) { throw "Cannot create native view"; }
 		self._state = MacOSViewState(self._eligibility);
@@ -62,24 +62,22 @@ class MacOSView implements IMacOSView, IMacOSViewEligibility {
 
 	public void eligibilityLost() { self._eligibility.eligibilityLost(); }
 
+	@RequireMainThread("Native views require the main thread")
 	public NSView nativeView() {
-		if (!NSThread.isMainThread()) { throw "Native views require the main thread"; }
 		if (self._view == null || self._closing) { throw "Native view is closed"; }
 		return self._view;
 	}
 
-	public bool isOpen() {
-		if (!NSThread.isMainThread()) { throw "Native views require the main thread"; }
-		return self._view != null && !self._closing;
-	}
+	@RequireMainThread("Native views require the main thread")
+	public bool isOpen() { return self._view != null && !self._closing; }
 
+	@RequireMainThread("Native views require the main thread")
 	public void requireDetached() {
-		if (!NSThread.isMainThread()) { throw "Native views require the main thread"; }
 		if (self._attached) { throw "Detach the view from its container before closing it"; }
 	}
 
+	@RequireMainThread("Native views require the main thread")
 	class void validateAttachment(NSView child, NSView parent) {
-		if (!NSThread.isMainThread()) { throw "Native views require the main thread"; }
 		if (parent == null || child == null || child.superview() != null || parent.isDescendantOf(child)) { throw "Native child is already attached or creates a cycle"; }
 	}
 
@@ -95,16 +93,16 @@ class MacOSView implements IMacOSView, IMacOSViewEligibility {
 		}
 	}
 
+	@RequireMainThread("Native views require the main thread")
 	class void detachNative(NSView child, NSView parent) {
-		if (!NSThread.isMainThread()) { throw "Native views require the main thread"; }
 		if (parent == null || child == null || child.superview() != parent) { throw "View does not belong to this native parent"; }
 		child.removeFromSuperview();
 	}
 
 	/* Reinsert within the same native parent. Removing first ends field editing
 	 * and loses marked text even when the logical owner has not changed. */
+	@RequireMainThread("Native views require the main thread")
 	class void moveNative(NSView child, NSView parent, NSView? sibling, bool after) {
-		if (!NSThread.isMainThread()) { throw "Native views require the main thread"; }
 		if (parent == null || child == null || child.superview() != parent) { throw "View does not belong to this native parent"; }
 		if (sibling != null && (sibling == child || sibling.superview() != parent)) { throw "Native ordering requires a different sibling in the same parent"; }
 		parent.addSubview(child, after ? NSWindowAbove : NSWindowBelow, sibling);
@@ -207,8 +205,8 @@ class MacOSView implements IMacOSView, IMacOSViewEligibility {
 
 	/* Provider-only projection shared by controls that already own an NSView
 	 * subtype. It does not allocate another BTRC owner for the same native view. */
+	@RequireMainThread("Native views require the main thread")
 	class void arrangeNative(NSView view, double x, double y, double width, double height) {
-		if (!NSThread.isMainThread()) { throw "Native views require the main thread"; }
 		if (!Math.isFinite(x) || !Math.isFinite(y) || !Math.isFinite(width) || !Math.isFinite(height) || width < 0.0 || height < 0.0) { throw "Invalid native view frame"; }
 		var parent = view.superview();
 		if (parent == null) { throw "Attach a native view before arranging it"; }
@@ -227,8 +225,8 @@ class MacOSView implements IMacOSView, IMacOSViewEligibility {
 
 	public void setHidden(bool hidden) { self._state.requireMutation(); var view = self.nativeView(); bool previous = !view.isHidden(); self._state.setVisible(!hidden); try { view.setHidden(hidden); } catch (string error) { self._state.setVisible(previous); throw error; } }
 
+	@RequireMainThread("Native views require the main thread")
 	public CallbackCancellation pollClose() {
-		if (!NSThread.isMainThread()) { throw "Native views require the main thread"; }
 		var view = self._view;
 		if (view == null) { return CALLBACK_CANCELLATION_COMPLETE; }
 		if (!self._closing) { return CALLBACK_CANCELLATION_NOT_REQUESTED; }

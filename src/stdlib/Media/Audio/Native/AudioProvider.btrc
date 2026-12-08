@@ -44,7 +44,8 @@ class NativeAudioReceiver implements INativeAudioRender {
 
 	public bool opened() { return self._inputMap.opened() && self._outputMap.opened() && self._input.opened() && self._output.opened(); }
 
-	public @realtime int invoke(NativeAudioInvocation invocation, const BtrcAudioPeriod* period) {
+	@realtime
+	public int invoke(NativeAudioInvocation invocation, const BtrcAudioPeriod* period) {
 		int ins = self._ins;
 		int outs = self._outs;
 		int frames = period->frames;

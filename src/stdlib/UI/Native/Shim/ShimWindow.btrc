@@ -44,18 +44,20 @@ class ShimWindowKeys implements ICallbackRegistration {
 
 	class bool unregister(ShimWindowKeys keys) { keys._open = false; keys._handler = null; return true; }
 
+	@Watchdog("IWindowKeyHandler.key")
+	private bool invokeKey(CallbackContext<ShimWindowKeys, ShimWindowKeys> context, IWindowKeyHandler handler, AppKeyboardEvent event) {
+		bool consumed = false;
+		try { consumed = handler.key(event); }
+		finally { context.leave(); context.pollCompletion(); }
+		return consumed;
+	}
+
 	public bool deliver(AppKeyboardEvent event) {
 		var context = self._context;
 		var handler = self._handler;
 		if (context == null || handler == null || !self._open) { return false; }
 		if (context.enter() == null) { return false; }
-		bool consumed = false;
-		long long watchdogStart = UIWatchdog.enter("IWindowKeyHandler.key");
-		bool watchdogCompleted = false;
-		try { consumed = handler.key(event); watchdogCompleted = true; }
-		finally { context.leave(); context.pollCompletion(); if (!watchdogCompleted) { UIWatchdog.abort(); } }
-		UIWatchdog.leave("IWindowKeyHandler.key", watchdogStart);
-		return consumed;
+		return self.invokeKey(context, handler, event);
 	}
 
 	public bool isOpen() { return self._open; }
@@ -1298,29 +1300,27 @@ class ShimWindow implements IShimWindow, IShimDevicePoller, IControlEventTarget 
 
 	public bool isFocused() { return self.isOpen() && self._focused; }
 
-	public @blocking(thread_wait) void showAlert(string title, string message) {
+	@AllowUIBlocking
+	@ui(allowBlocking)
+	@blocking(threadWait)
+	public void showAlert(string title, string message) {
 		self.requireOpen(); self._context.requireNoCloseDecision();
-		UIWatchdog.enterBlocking();
-		try { ShimFeatures.showAlert(self._window, title, message); } finally { UIWatchdog.leaveBlocking(); }
+		ShimFeatures.showAlert(self._window, title, message);
 	}
 
-	public @blocking(thread_wait) int confirm(string title, string message, Vector<string> buttons) {
+	@AllowUIBlocking
+	@ui(allowBlocking)
+	@blocking(threadWait)
+	public int confirm(string title, string message, Vector<string> buttons) {
 		self.requireOpen(); self._context.requireNoCloseDecision();
 		int count = buttons == null ? 0 : buttons.length;
-		int chosen = -1;
-		UIWatchdog.enterBlocking();
-		try {
-			if (count <= 0) { chosen = btrcShimWindowConfirm(self._window, title, message, "OK", 1); }
-			else {
-				string packed = "";
-				for (int index = 0; index < count; index++) {
-					if (index > 0) { packed = packed + "\x1f"; }
-					packed = packed + buttons.get(index);
-				}
-				chosen = btrcShimWindowConfirm(self._window, title, message, packed, count);
-			}
-		} finally { UIWatchdog.leaveBlocking(); }
-		return chosen;
+		if (count <= 0) { return btrcShimWindowConfirm(self._window, title, message, "OK", 1); }
+		string packed = "";
+		for (int index = 0; index < count; index++) {
+			if (index > 0) { packed = packed + "\x1f"; }
+			packed = packed + buttons.get(index);
+		}
+		return btrcShimWindowConfirm(self._window, title, message, packed, count);
 	}
 
 	public ICallbackRegistration onKey(IWindowKeyHandler handler, CallbackScope owner) {

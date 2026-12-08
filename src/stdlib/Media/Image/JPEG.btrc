@@ -180,17 +180,20 @@ class JPEG {
 	/// @throws another message, such as "Invalid JPEG signature", "Unsupported
 	/// JPEG coding process" or "Missing JPEG end marker", when the data is
 	/// malformed, truncated or in a coding process this reader lacks
-	class @blocking(heavy_compute) Image decode(Bytes bytes, int maxPixels = 64000000, BufferPool? pool = null, Arena? scratch = null) { return JPEGReader(bytes, maxPixels, pool, scratch).decode(); }
+	@blocking(compute)
+	class Image decode(Bytes bytes, int maxPixels = 64000000, BufferPool? pool = null, Arena? scratch = null) { return JPEGReader(bytes, maxPixels, pool, scratch).decode(); }
 
 	/// Decodes at full, quarter or eighth resolution, keeping the long edge at least maxEdge when possible.
 	///
 	/// @param pool optional owner-thread `BufferPool` for reusing temporary quantization buffers
 	/// @param scratch optional owner-thread `Arena` for reusing coefficient and sample planes
-	class @blocking(heavy_compute) Image decodeScaled(Bytes bytes, int maxEdge, int maxPixels = 64000000, BufferPool? pool = null, Arena? scratch = null) { return JPEGReader(bytes, maxPixels, pool, scratch).decodeScaled(maxEdge); }
+	@blocking(compute)
+	class Image decodeScaled(Bytes bytes, int maxEdge, int maxPixels = 64000000, BufferPool? pool = null, Arena? scratch = null) { return JPEGReader(bytes, maxPixels, pool, scratch).decodeScaled(maxEdge); }
 
 	/// Decodes sequential, progressive or arithmetic 8-bit JPEG entropy streams into quantized zig-zag DCT blocks, without the CPU inverse transform or color conversion.
 	/// A JPEG decoded to quantized DCT blocks, one `JPEGDctComponent` per color component.
-	class @blocking(heavy_compute) JPEGDctImage decodeDctBlocks(Bytes bytes, int maxPixels = 64000000) {
+	@blocking(compute)
+	class JPEGDctImage decodeDctBlocks(Bytes bytes, int maxPixels = 64000000) {
 		var reader = JPEGReader(bytes, maxPixels);
 		reader.prepareDct();
 		Vector<JPEGComponent> planes = reader.dctPlanes();
@@ -218,7 +221,8 @@ class JPEG {
 	/// pixels
 	/// @throws another message, as `decode` does, when the data is malformed or
 	/// truncated
-	class @blocking(heavy_compute) JPEGLosslessPlane decodeLossless16(Bytes bytes, int maxPixels = 100000000) { return JPEGReader(bytes, maxPixels).decodeLossless16(); }
+	@blocking(compute)
+	class JPEGLosslessPlane decodeLossless16(Bytes bytes, int maxPixels = 100000000) { return JPEGReader(bytes, maxPixels).decodeLossless16(); }
 
 	/// Encodes raw samples as a lossless Huffman JPEG (`SOF3`) with predictor 1
 	/// and no point transform.
@@ -246,7 +250,8 @@ class JPEG {
 	///     var plane = JPEG.decodeLossless16(tile);
 	///     if (plane.width != 3 || plane.height != 2 || plane.components != 1 || plane.precision != 16) { return 1; }
 	///     for (int i = 0; i < 6; i++) { if (plane.samples.get(i) != samples.get(i)) { return 1; } }
-	class @blocking(heavy_compute) Bytes encodeLossless16(int width, int height, int components, int precision, Array<unsigned short> samples) { return JPEGLosslessWriter.encode16(width, height, components, precision, samples); }
+	@blocking(compute)
+	class Bytes encodeLossless16(int width, int height, int components, int precision, Array<unsigned short> samples) { return JPEGLosslessWriter.encode16(width, height, components, precision, samples); }
 
 	/// Encodes an image as a baseline JPEG, dropping its alpha.
 	///
@@ -260,7 +265,8 @@ class JPEG {
 	/// range
 	/// @throws "Invalid JPEG image dimensions" when `image` is null or empty or a
 	/// side is above 65,535
-	class @blocking(heavy_compute) Bytes encode(Image image, int quality = 82) { return JPEGWriter(quality).encode(image); }
+	@blocking(compute)
+	class Bytes encode(Image image, int quality = 82) { return JPEGWriter(quality).encode(image); }
 }
 
 /// A JPEG's display dimensions, EXIF orientation and ICC profile, read without
@@ -450,7 +456,8 @@ class JPEGPhoto {
 	/// @throws "Could not allocate JPEG thumbnail" when memory runs out
 	/// @throws "JPEG quality must be between 1 and 100" when `quality` is out of
 	/// range
-	public @blocking(heavy_compute) Bytes thumbnail(int maxWidth, int maxHeight, int quality = 82) {
+	@blocking(compute)
+	public Bytes thumbnail(int maxWidth, int maxHeight, int quality = 82) {
 		if (maxWidth < 1 || maxHeight < 1) { throw "Invalid JPEG thumbnail bounds"; }
 		var width = self.header.width;
 		var height = self.header.height;

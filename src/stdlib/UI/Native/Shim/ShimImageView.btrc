@@ -61,6 +61,7 @@ class ShimImageHandle implements IShimImageHandle {
 }
 
 /* Aspect-preserving presentation of one image handle: a GTK picture. */
+@RequireNodeOpen(self.node())
 class ShimImageView extends ShimNodeView implements IImageView {
 	private BtrcShimControl* _control;
 	private IShimImageHandle? _handle = null;
@@ -74,20 +75,19 @@ class ShimImageView extends ShimNodeView implements IImageView {
 
 	private BtrcShimControl* control() { if (self._control == null) { throw "Native image view is closed"; } return self._control; }
 
+	@skip(RequireNodeOpen)
 	public void paint(ShimPlacer painter, double x, double y) { painter.place(self.control(), x, y, self.node().width, self.node().height); }
 
-	public double fittingWidth() { self.node().requireOpen(); var pixels = self._pixels; return pixels == null ? 0.0 : (double)pixels.width; }
+	public double fittingWidth() { var pixels = self._pixels; return pixels == null ? 0.0 : (double)pixels.width; }
 
-	public double fittingHeight() { self.node().requireOpen(); var pixels = self._pixels; return pixels == null ? 0.0 : (double)pixels.height; }
+	public double fittingHeight() { var pixels = self._pixels; return pixels == null ? 0.0 : (double)pixels.height; }
 
 	public void setImage(Image? pixels, int maximumPixels = 16777216) {
-		self.node().requireOpen();
 		if (pixels == null) { self.setImageHandle(null); return; }
 		self.setImageHandle(ShimImageHandle.create(pixels, maximumPixels));
 	}
 
 	public void setImageHandle(IImageHandle? handle) {
-		self.node().requireOpen();
 		if (handle == null) { self._handle = null; self._pixels = null; btrcShimPictureSet(self.control(), null, 0, 0); self.node().invalidate(); return; }
 		IShimImageHandle? native = (IShimImageHandle?)handle;
 		if (native == null) { throw "Native image view requires an image handle of this provider"; }
@@ -100,17 +100,19 @@ class ShimImageView extends ShimNodeView implements IImageView {
 		self.node().invalidate();
 	}
 
-	public void setToolTip(string text) { self.node().requireOpen(); self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
+	public void setToolTip(string text) { self.node().toolTip = text == null ? "" : text; btrcShimControlSetToolTip(self.control(), self.node().toolTip); }
 
-	public void setAccessibilityLabel(string label) { self.node().requireOpen(); self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
+	public void setAccessibilityLabel(string label) { self.node().accessibilityLabel = label == null ? "" : label; btrcShimControlSetAccessibilityLabel(self.control(), self.node().accessibilityLabel); }
 
 	private void releaseNative() {
 		self._handle = null; self._pixels = null;
 		if (self._control != null) { btrcShimControlDestroy(self._control); self._control = null; }
 	}
 
+	@skip(RequireNodeOpen)
 	public CallbackCancellation close() { var state = self.node().close(); if (state == CALLBACK_CANCELLATION_COMPLETE) { self.releaseNative(); } return state; }
 
+	@skip(RequireNodeOpen)
 	public CallbackCancellation pollClose() { var state = self.node().pollClose(); if (state == CALLBACK_CANCELLATION_COMPLETE) { self.releaseNative(); } return state; }
 
 	public void __del__() { self.releaseNative(); }

@@ -75,7 +75,8 @@ class GPUStagingSlab {
 	}
 
 	/// Releases the driver upload buffer and resets slab tracking state.
-	public @nothrow void close() {
+	@noThrow
+	public void close() {
 		self.mapped = null;
 		if (self.buffer == null) { return; }
 		btrc_gpu_buffer_destroy(self.buffer);
@@ -498,7 +499,8 @@ class GPUStagingPool {
 	}
 
 	/// Non-blocking poll that reclaims all completed head submissions and returns how many completed.
-	public @nothrow int reclaim() {
+	@noThrow
+	public int reclaim() {
 		if (!self._open) { return 0; }
 		int reclaimed = 0;
 		try {
@@ -526,7 +528,8 @@ class GPUStagingPool {
 	}
 
 	/// Releases all pending submissions, overflow buffers, retired resources and upload slabs. Idempotent.
-	public @nothrow void close() {
+	@noThrow
+	public void close() {
 		if (!self._open) { return; }
 		self.reclaim();
 		try {
