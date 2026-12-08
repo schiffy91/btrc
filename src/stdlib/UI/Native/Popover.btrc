@@ -1,0 +1,492 @@
+//! Anchored floating overlay popover with automatic edge flipping, viewport clamping, backdrop dismissal and Escape dismissal.
+//!
+//! Attach `overlay()` once at the top z-order of a window or host container,
+//! keep its size updated with `setHostSize`, optionally connect Escape-key
+//! dismissal with `bindEscapeKey`, and present it relative to any anchor
+//! rectangle with `showAt` or `toggleAt`.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.UI.Native.App;
+import Library.UI.Native.IPanel;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.Native;
+
+/// Preferred side of an anchor rectangle on which a `Popover` opens.
+enum PopoverEdge {
+	POPOVER_BOTTOM,
+	POPOVER_TOP,
+	POPOVER_LEADING,
+	POPOVER_TRAILING
+};
+
+/// Observes dismissal of a `Popover` from outside clicks, Escape or explicit `dismiss()`.
+interface IPopoverHandler {
+	/// Invoked on the UI executor when an open popover is dismissed.
+	@ui void popoverDismissed();
+}
+
+/// Scoped subscription handle returned by `Popover.onDismissed`.
+class PopoverRegistration implements ICallbackRegistration {
+	private Popover? _owner;
+	private IPopoverHandler? _handler;
+	private bool _open = true;
+
+	/// Binds `handler` to `owner` until cancelled.
+	public PopoverRegistration(Popover owner, IPopoverHandler handler) {
+		self._owner = owner;
+		self._handler = handler;
+	}
+
+	/// Returns the active handler while open, or null after cancellation.
+	public IPopoverHandler? activeHandler() { return self._open ? self._handler : null; }
+
+	/// Reports whether this subscription is still receiving dismissal notifications.
+	public bool isOpen() { return self._open; }
+
+	/// Unsubscribes this handler from the popover without waiting.
+	public CallbackCancellation cancel() {
+		if (!self._open) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self._open = false;
+		var owner = self._owner;
+		self._owner = null;
+		self._handler = null;
+		if (owner != null) { owner.removeRegistration(self); }
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports whether cancellation has completed.
+	public CallbackCancellation pollCompletion() { return self._open ? CALLBACK_CANCELLATION_NOT_REQUESTED : CALLBACK_CANCELLATION_COMPLETE; }
+}
+
+/// Routes backdrop pointer clicks into `Popover.handleOverlayPointer`.
+class PopoverOverlayPointerAdapter implements IViewPointerHandler {
+	private Popover _owner;
+
+	/// Wraps `owner` to intercept clicks outside the floating card.
+	public PopoverOverlayPointerAdapter(Popover owner) { self._owner = owner; }
+
+	/// Forwards backdrop pointer events into `Popover.handleOverlayPointer`.
+	public @ui bool pointer(AppPointerEvent event) { return self._owner.handleOverlayPointer(event); }
+}
+
+/// Binds overlay pointer dismissal automatically once attached to a window.
+class PopoverAttachmentAdapter implements IViewInteractionStateHandler {
+	private Popover _owner;
+
+	/// Wraps `owner` to observe overlay attachment transitions.
+	public PopoverAttachmentAdapter(Popover owner) { self._owner = owner; }
+
+	/// Attempts lazy overlay pointer subscription whenever interaction state changes.
+	public @ui void interactionChanged(ViewInteractionState state) { self._owner.ensurePointerBound(); }
+}
+
+/// Routes window keyboard events into `Popover.handleKey` for Escape dismissal.
+class PopoverEscapeKeyAdapter implements IWindowKeyHandler {
+	private Popover _owner;
+
+	/// Wraps `owner` to dismiss on Escape key press.
+	public PopoverEscapeKeyAdapter(Popover owner) { self._owner = owner; }
+
+	/// Consumes Escape key presses while the popover is visible.
+	public @ui bool key(AppKeyboardEvent event) { return self._owner.handleKey(event); }
+}
+
+/// Reusable floating overlay card anchored to a rectangle with automatic edge flipping and viewport clamping.
+///
+/// @example Present an anchored popover and dismiss it
+/// ```btrc no-run
+/// import Library.Interop.Callback;
+/// import Library.UI.Native;
+/// import Library.UI.Native.Popover;
+///
+/// GUI.initialize();
+/// var scope = CallbackScope();
+/// var popover = Popover(scope, 240.0, 140.0);
+/// popover.setContent(GUI.createLabel("Quick settings"), 12.0);
+/// popover.setHostSize(800.0, 600.0);
+/// popover.showAt(360.0, 40.0, 80.0, 28.0);
+/// popover.dismiss();
+/// scope.cancel();
+/// GUI.close();
+/// ```
+class Popover {
+	private CallbackScope _owner;
+	private IPanel _overlay;
+	private IPanel _card;
+	private IView? _content = null;
+	private double _width;
+	private double _height;
+	private double _padding = 10.0;
+	private double _hostWidth = 0.0;
+	private double _hostHeight = 0.0;
+	private double _cardX = 0.0;
+	private double _cardY = 0.0;
+	private double _lastAnchorX = 0.0;
+	private double _lastAnchorY = 0.0;
+	private double _lastAnchorW = 0.0;
+	private double _lastAnchorH = 0.0;
+	private double _lastMargin = 8.0;
+	private PopoverEdge _preferredEdge = POPOVER_BOTTOM;
+	private PopoverEdge _resolvedEdge = POPOVER_BOTTOM;
+	private bool _visible = false;
+	private bool _pointerBound = false;
+	private RGBA _background;
+	private RGBA _border;
+	private double _cornerRadius = 10.0;
+	private Vector<PopoverRegistration> _handlers = [];
+
+	/// Builds a hidden popover overlay with a floating card of size `(width, height)`.
+	///
+	/// @param owner callback scope owning overlay pointer and optional key subscriptions
+	/// @param width card width in logical points; must be finite and positive
+	/// @param height card height in logical points; must be finite and positive
+	/// @throws when `owner` is null or closed, or `width` or `height` is invalid
+	public Popover(CallbackScope owner, double width = 260.0, double height = 180.0) {
+		if (owner == null) { throw "Popover requires a callback scope"; }
+		owner.requireExecutor();
+		if (!owner.isOpen()) { throw "Popover callback scope is closing"; }
+		if (!Math.isFinite(width) || width <= 0.0 || !Math.isFinite(height) || height <= 0.0) { throw "Popover dimensions must be finite and positive"; }
+		self._owner = owner;
+		self._width = width;
+		self._height = height;
+		self._background = RGBA(248, 248, 252, 255);
+		self._border = RGBA(196, 198, 208, 255);
+		self._overlay = GUI.createPanel(RGBA(0, 0, 0, 0), 0.0);
+		self._overlay.setVisible(false);
+		self._card = GUI.createPanel(self._background, self._cornerRadius);
+		self._card.setBorder(self._border, 1.0);
+		self._overlay.attach(self._card);
+		self._overlay.onInteractionStateChanged(PopoverAttachmentAdapter(self), owner);
+	}
+
+	/// Lazily binds outside-click dismissal on the backdrop overlay once attached to a window.
+	public void ensurePointerBound() {
+		if (self._pointerBound || !self._owner.isOpen() || !self._overlay.isOpen()) { return; }
+		try {
+			self._overlay.onPointer(PopoverOverlayPointerAdapter(self), self._owner);
+			self._pointerBound = true;
+		} catch (string ignored) {
+			/* Overlay is not attached to a window yet; retried on attachment or showAt. */
+		}
+	}
+
+	private void arrangeOverlayIfAttached() {
+		if (self._hostWidth <= 0.0 || self._hostHeight <= 0.0) { return; }
+		try {
+			self._overlay.arrange(0.0, 0.0, self._hostWidth, self._hostHeight);
+		} catch (string ignored) {
+			/* Overlay has not been attached to a parent container yet. */
+		}
+	}
+
+	private void layoutContent() {
+		var content = self._content;
+		if (content == null) { return; }
+		double innerW = Math.maxDouble(0.0, self._width - 2.0 * self._padding);
+		double innerH = Math.maxDouble(0.0, self._height - 2.0 * self._padding);
+		content.arrange(self._padding, self._padding, innerW, innerH);
+	}
+
+	private class double clampAxis(double pos, double size, double hostSize, double margin) {
+		if (hostSize <= 0.0) { return pos; }
+		if (size + 2.0 * margin <= hostSize) {
+			return Math.clampDouble(pos, margin, hostSize - margin - size);
+		}
+		if (size <= hostSize) {
+			return Math.clampDouble(pos, 0.0, hostSize - size);
+		}
+		return 0.0;
+	}
+
+	private void placeCard(double anchorX, double anchorY, double anchorWidth, double anchorHeight, PopoverEdge preferredEdge, double margin) {
+		double w = self._width;
+		double h = self._height;
+		double hostW = self._hostWidth;
+		double hostH = self._hostHeight;
+		double m = margin < 0.0 ? 0.0 : margin;
+		double x = 0.0;
+		double y = 0.0;
+		PopoverEdge edge = preferredEdge;
+		if (preferredEdge == POPOVER_BOTTOM) {
+			x = anchorX + (anchorWidth - w) * 0.5;
+			y = anchorY + anchorHeight + m;
+			if (hostH > 0.0 && y + h > hostH - m) {
+				double yFlip = anchorY - m - h;
+				double spaceAbove = anchorY - m;
+				double spaceBelow = hostH - (anchorY + anchorHeight) - m;
+				if (yFlip >= m || spaceAbove > spaceBelow) {
+					y = yFlip;
+					edge = POPOVER_TOP;
+				}
+			}
+		} else if (preferredEdge == POPOVER_TOP) {
+			x = anchorX + (anchorWidth - w) * 0.5;
+			y = anchorY - m - h;
+			if (hostH > 0.0 && y < m) {
+				double yFlip = anchorY + anchorHeight + m;
+				double spaceAbove = anchorY - m;
+				double spaceBelow = hostH - (anchorY + anchorHeight) - m;
+				if (yFlip + h <= hostH - m || spaceBelow > spaceAbove) {
+					y = yFlip;
+					edge = POPOVER_BOTTOM;
+				}
+			}
+		} else if (preferredEdge == POPOVER_TRAILING) {
+			x = anchorX + anchorWidth + m;
+			y = anchorY + (anchorHeight - h) * 0.5;
+			if (hostW > 0.0 && x + w > hostW - m) {
+				double xFlip = anchorX - m - w;
+				double spaceLeft = anchorX - m;
+				double spaceRight = hostW - (anchorX + anchorWidth) - m;
+				if (xFlip >= m || spaceLeft > spaceRight) {
+					x = xFlip;
+					edge = POPOVER_LEADING;
+				}
+			}
+		} else {
+			x = anchorX - m - w;
+			y = anchorY + (anchorHeight - h) * 0.5;
+			if (hostW > 0.0 && x < m) {
+				double xFlip = anchorX + anchorWidth + m;
+				double spaceLeft = anchorX - m;
+				double spaceRight = hostW - (anchorX + anchorWidth) - m;
+				if (xFlip + w <= hostW - m || spaceRight > spaceLeft) {
+					x = xFlip;
+					edge = POPOVER_TRAILING;
+				}
+			}
+		}
+		x = Popover.clampAxis(x, w, hostW, m);
+		y = Popover.clampAxis(y, h, hostH, m);
+		self._cardX = x;
+		self._cardY = y;
+		self._resolvedEdge = edge;
+		self._card.arrange(x, y, w, h);
+		self.layoutContent();
+	}
+
+	private void deliverDismissed() {
+		Vector<PopoverRegistration> snapshot = [];
+		for reg in self._handlers { snapshot.push(reg); }
+		for reg in snapshot {
+			var handler = reg.activeHandler();
+			if (handler != null) { handler.popoverDismissed(); }
+		}
+	}
+
+	/// Removes a cancelled dismissal handler registration from this popover.
+	///
+	/// @param registration registration to detach
+	public void removeRegistration(PopoverRegistration registration) {
+		for (int i = self._handlers.length - 1; i >= 0; i--) {
+			if (self._handlers.get(i) == registration) {
+				self._handlers.remove(i);
+			}
+		}
+	}
+
+	/// Returns the full-host transparent backdrop panel to attach at top z-order.
+	///
+	/// @returns the overlay root view
+	public IView overlay() { return self._overlay; }
+
+	/// Returns the floating card panel inside the overlay.
+	///
+	/// @returns the styled card panel
+	public IPanel card() { return self._card; }
+
+	/// Installs or replaces the single padded content view inside `card()`.
+	///
+	/// @param content view to mount inside the card, or null to detach current content
+	/// @param padding uniform inset in logical points around `content`
+	/// @throws when `padding` is negative or not finite
+	public void setContent(IView? content, double padding = 10.0) {
+		if (!Math.isFinite(padding) || padding < 0.0) { throw "Popover padding must be finite and non-negative"; }
+		self._padding = padding;
+		var existing = self._content;
+		if (existing != content) {
+			if (existing != null) {
+				self._card.detach(existing);
+				self._content = null;
+			}
+			if (content != null) {
+				self._card.attach(content);
+				self._content = content;
+			}
+		}
+		self.layoutContent();
+	}
+
+	/// Sets the floating card's fill colour, border colour and corner radius.
+	///
+	/// @param background card fill colour
+	/// @param border card outline colour
+	/// @param cornerRadius card corner radius in logical points
+	/// @throws when either colour is null or `cornerRadius` is negative or not finite
+	public void setStyle(RGBA background, RGBA border, double cornerRadius = 10.0) {
+		if (background == null || border == null) { throw "Popover style color is missing"; }
+		if (!Math.isFinite(cornerRadius) || cornerRadius < 0.0) { throw "Popover cornerRadius must be finite and non-negative"; }
+		self._background = background;
+		self._border = border;
+		self._cornerRadius = cornerRadius;
+		self._card.setFill(background);
+		self._card.setBorder(border, 1.0);
+		self._card.setCornerRadius(cornerRadius);
+	}
+
+	/// Updates the host viewport bounds used to size the backdrop and clamp card placement.
+	///
+	/// @param hostWidth host container width in logical points
+	/// @param hostHeight host container height in logical points
+	/// @throws when `hostWidth` or `hostHeight` is negative or not finite
+	public void setHostSize(double hostWidth, double hostHeight) {
+		if (!Math.isFinite(hostWidth) || !Math.isFinite(hostHeight) || hostWidth < 0.0 || hostHeight < 0.0) { throw "Popover host dimensions must be finite and non-negative"; }
+		self._hostWidth = hostWidth;
+		self._hostHeight = hostHeight;
+		self.arrangeOverlayIfAttached();
+		if (self._visible) {
+			self.placeCard(self._lastAnchorX, self._lastAnchorY, self._lastAnchorW, self._lastAnchorH, self._preferredEdge, self._lastMargin);
+		}
+	}
+
+	/// Shows the popover anchored to `(anchorX, anchorY, anchorWidth, anchorHeight)`, flipping and clamping to stay inside the host viewport.
+	///
+	/// @param anchorX anchor left edge in host logical points
+	/// @param anchorY anchor top edge in host logical points
+	/// @param anchorWidth anchor width in logical points
+	/// @param anchorHeight anchor height in logical points
+	/// @param preferredEdge preferred side of the anchor on which to open
+	/// @param margin gap from the anchor and inset from viewport edges in logical points
+	/// @throws when any coordinate is not finite or `anchorWidth`, `anchorHeight` or `margin` is negative
+	public void showAt(double anchorX, double anchorY, double anchorWidth, double anchorHeight, PopoverEdge preferredEdge = POPOVER_BOTTOM, double margin = 8.0) {
+		if (!Math.isFinite(anchorX) || !Math.isFinite(anchorY) || !Math.isFinite(anchorWidth) || !Math.isFinite(anchorHeight) || !Math.isFinite(margin)) { throw "Popover anchor coordinates must be finite"; }
+		if (anchorWidth < 0.0 || anchorHeight < 0.0 || margin < 0.0) { throw "Popover anchor size and margin must be non-negative"; }
+		self._lastAnchorX = anchorX;
+		self._lastAnchorY = anchorY;
+		self._lastAnchorW = anchorWidth;
+		self._lastAnchorH = anchorHeight;
+		self._preferredEdge = preferredEdge;
+		self._lastMargin = margin;
+		self.arrangeOverlayIfAttached();
+		self.placeCard(anchorX, anchorY, anchorWidth, anchorHeight, preferredEdge, margin);
+		self._overlay.setVisible(true);
+		self._visible = true;
+		self.ensurePointerBound();
+	}
+
+	/// Dismisses the popover if visible, or opens it at the supplied anchor if hidden.
+	///
+	/// @param anchorX anchor left edge in host logical points
+	/// @param anchorY anchor top edge in host logical points
+	/// @param anchorWidth anchor width in logical points
+	/// @param anchorHeight anchor height in logical points
+	/// @param preferredEdge preferred side of the anchor on which to open
+	/// @param margin gap from the anchor and inset from viewport edges in logical points
+	public void toggleAt(double anchorX, double anchorY, double anchorWidth, double anchorHeight, PopoverEdge preferredEdge = POPOVER_BOTTOM, double margin = 8.0) {
+		if (self._visible) {
+			self.dismiss();
+			return;
+		}
+		self.showAt(anchorX, anchorY, anchorWidth, anchorHeight, preferredEdge, margin);
+	}
+
+	/// Hides the popover overlay and notifies registered `IPopoverHandler` receivers once per open session.
+	public void dismiss() {
+		if (!self._visible) { return; }
+		self._visible = false;
+		self._overlay.setVisible(false);
+		self.deliverDismissed();
+	}
+
+	/// Reports whether the popover is currently visible.
+	///
+	/// @returns true while the popover overlay is shown
+	public bool isVisible() { return self._visible; }
+
+	/// Horizontal position of the floating card in host logical points.
+	///
+	/// @returns clamped card x coordinate
+	public double cardX() { return self._cardX; }
+
+	/// Vertical position of the floating card in host logical points.
+	///
+	/// @returns clamped card y coordinate
+	public double cardY() { return self._cardY; }
+
+	/// Width of the floating card in logical points.
+	///
+	/// @returns card width
+	public double cardWidth() { return self._width; }
+
+	/// Height of the floating card in logical points.
+	///
+	/// @returns card height
+	public double cardHeight() { return self._height; }
+
+	/// Actual edge selected by the last `showAt` placement after any automatic flip.
+	///
+	/// @returns the resolved edge
+	public PopoverEdge resolvedEdge() { return self._resolvedEdge; }
+
+	/// Subscribes to Escape key presses on `window` so pressing Escape dismisses this popover.
+	///
+	/// @param window host window delivering keyboard input
+	/// @returns cancellation handle for the window key subscription
+	/// @throws when `window` is null
+	public ICallbackRegistration bindEscapeKey(IWindow window) {
+		if (window == null) { throw "Popover bindEscapeKey requires a window"; }
+		return window.onKey(PopoverEscapeKeyAdapter(self), self._owner);
+	}
+
+	/// Handles a keyboard event, dismissing the popover and consuming Escape while visible.
+	///
+	/// @param event keyboard event from the host window
+	/// @returns true when the popover consumed the key event
+	public bool handleKey(AppKeyboardEvent event) {
+		if (!self._visible) { return false; }
+		if (event.action == APP_KEY_PRESSED && event.key == APP_KEY_ESCAPE) {
+			self.dismiss();
+			return true;
+		}
+		return false;
+	}
+
+	/// Handles a pointer event on the backdrop overlay, dismissing on presses outside the floating card.
+	///
+	/// Presses inside the card bounds return false so controls inside `card()`
+	/// receive normal native event dispatch.
+	///
+	/// @param event overlay-local pointer event
+	/// @returns true when an outside click dismissed the popover and was consumed
+	public bool handleOverlayPointer(AppPointerEvent event) {
+		if (!self._visible) { return false; }
+		bool insideCard = event.logicalX >= self._cardX && event.logicalX <= self._cardX + self._width && event.logicalY >= self._cardY && event.logicalY <= self._cardY + self._height;
+		if (insideCard) { return false; }
+		if (event.action == APP_POINTER_PRESSED) {
+			self.dismiss();
+			return true;
+		}
+		return false;
+	}
+
+	/// Registers a scoped handler notified whenever the popover is dismissed.
+	///
+	/// @param handler callback receiver invoked on the UI executor
+	/// @param owner scope whose cancellation unsubscribes `handler`
+	/// @returns a cancellation handle for this subscription
+	/// @throws when `handler` or `owner` is null or `owner` is closed
+	public ICallbackRegistration onDismissed(IPopoverHandler handler, CallbackScope owner) {
+		if (handler == null) { throw "Popover handler is missing"; }
+		if (owner == null) { throw "Popover subscription requires a callback scope"; }
+		owner.requireExecutor();
+		if (!owner.isOpen()) { throw "Popover callback scope is closing"; }
+		var reg = PopoverRegistration(self, handler);
+		owner.track(reg);
+		self._handlers.push(reg);
+		return reg;
+	}
+}

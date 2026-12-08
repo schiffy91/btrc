@@ -1,0 +1,489 @@
+//! Resizable horizontal or vertical split-pane composite with interactive divider dragging, clamping and pane collapse.
+//!
+//! `SplitView` composes primary and secondary pane hosts with an interactive
+//! resize divider panel carrying the appropriate `ViewCursorKind`, live drag
+//! updates, minimum pane size enforcement and collapsible primary pane support.
+
+import Library.Core.Collections.Vector;
+import Library.Core.Math;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.UI.Native.App;
+import Library.UI.Native.IContainer;
+import Library.UI.Native.IPanel;
+import Library.UI.Native.IView;
+import Library.UI.Native.Native;
+
+/// Selects whether a `SplitView` arranges its panes left-to-right or top-to-bottom.
+enum SplitOrientation {
+	SPLIT_HORIZONTAL,
+	SPLIT_VERTICAL
+};
+
+/// Observes changes to a `SplitView`'s effective primary pane extent in logical points.
+interface ISplitViewHandler {
+	/// Invoked on the UI executor whenever the primary pane size changes.
+	@ui void splitPositionChanged(double primarySize);
+}
+
+/// Scoped subscription handle returned by `SplitView.onPositionChanged`.
+class SplitViewRegistration implements ICallbackRegistration {
+	private SplitView? _owner;
+	private ISplitViewHandler? _handler;
+	private bool _open = true;
+
+	/// Binds `handler` to `owner` until cancelled.
+	public SplitViewRegistration(SplitView owner, ISplitViewHandler handler) {
+		self._owner = owner;
+		self._handler = handler;
+	}
+
+	/// Returns the active handler while open, or null after cancellation.
+	public ISplitViewHandler? activeHandler() { return self._open ? self._handler : null; }
+
+	/// Reports whether this subscription is still receiving split-position updates.
+	public bool isOpen() { return self._open; }
+
+	/// Unsubscribes this handler from the split view without waiting.
+	public CallbackCancellation cancel() {
+		if (!self._open) { return CALLBACK_CANCELLATION_COMPLETE; }
+		self._open = false;
+		var owner = self._owner;
+		self._owner = null;
+		self._handler = null;
+		if (owner != null) { owner.removeRegistration(self); }
+		return CALLBACK_CANCELLATION_COMPLETE;
+	}
+
+	/// Reports whether cancellation has completed.
+	public CallbackCancellation pollCompletion() { return self._open ? CALLBACK_CANCELLATION_NOT_REQUESTED : CALLBACK_CANCELLATION_COMPLETE; }
+}
+
+/// Routes pointer hover and drag events on the divider handle into `SplitView`.
+class SplitViewDividerPointerAdapter implements IViewPointerHandler {
+	private SplitView _owner;
+
+	/// Wraps `owner` to receive divider pointer events.
+	public SplitViewDividerPointerAdapter(SplitView owner) { self._owner = owner; }
+
+	/// Forwards divider pointer events to `SplitView.handleDividerPointer`.
+	public @ui bool pointer(AppPointerEvent event) { return self._owner.handleDividerPointer(event); }
+}
+
+/// Binds divider pointer input automatically once the split view is attached to a window.
+class SplitViewAttachmentAdapter implements IViewInteractionStateHandler {
+	private SplitView _owner;
+
+	/// Wraps `owner` to observe attachment eligibility transitions.
+	public SplitViewAttachmentAdapter(SplitView owner) { self._owner = owner; }
+
+	/// Attempts lazy divider pointer subscription whenever view eligibility changes.
+	public @ui void interactionChanged(ViewInteractionState state) { self._owner.ensurePointerBound(); }
+}
+
+/// Two-pane split container with a draggable divider, resize cursor, minimum clamping and collapse toggle.
+///
+/// Attach `root()` to a window or parent container, assign panes with
+/// `setPrimary` and `setSecondary`, and drive layout via `layout` or
+/// `setFrame`.
+///
+/// @example Create a horizontal split pane with minimum bounds
+/// ```btrc no-run
+/// import Library.Interop.Callback;
+/// import Library.UI.Native;
+/// import Library.UI.Native.SplitView;
+///
+/// GUI.initialize();
+/// var scope = CallbackScope();
+/// var split = SplitView(SPLIT_HORIZONTAL, scope, 240.0, 120.0, 160.0);
+/// split.setPrimary(GUI.createLabel("Sidebar"));
+/// split.setSecondary(GUI.createLabel("Content"));
+/// split.layout(800.0, 600.0);
+/// scope.cancel();
+/// GUI.close();
+/// ```
+class SplitView {
+	private SplitOrientation _orientation;
+	private CallbackScope _owner;
+	private IContainer _root;
+	private IContainer _primaryHost;
+	private IContainer _secondaryHost;
+	private IPanel _divider;
+	private IView? _primaryView = null;
+	private IView? _secondaryView = null;
+	private double _primarySize;
+	private double _savedPrimarySize;
+	private double _secondarySize = 0.0;
+	private double _dividerOffset = 0.0;
+	private double _minPrimarySize;
+	private double _minSecondarySize;
+	private double _dividerThickness;
+	private double _width = 0.0;
+	private double _height = 0.0;
+	private bool _hasLayout = false;
+	private bool _collapsed = false;
+	private bool _hovered = false;
+	private bool _dragging = false;
+	private double _dragGrabOffset = 0.0;
+	private bool _pointerBound = false;
+	private RGBA _dividerColor;
+	private RGBA _dividerHoverColor;
+	private Vector<SplitViewRegistration> _handlers = [];
+
+	/// Builds a split view with the requested orientation, scope, initial primary extent and minimum limits.
+	///
+	/// @param orientation `SPLIT_HORIZONTAL` for left/right panes or `SPLIT_VERTICAL` for top/bottom panes
+	/// @param owner callback scope owning divider pointer and interaction-state registrations
+	/// @param initialPrimarySize starting extent of the primary pane in logical points
+	/// @param minPrimarySize minimum extent enforced on the primary pane while expanded
+	/// @param minSecondarySize minimum extent enforced on the secondary pane while expanded
+	/// @param dividerThickness thickness of the interactive divider handle in logical points
+	/// @throws when `owner` is null or closed, or any geometric parameter is invalid
+	public SplitView(SplitOrientation orientation, CallbackScope owner, double initialPrimarySize = 240.0, double minPrimarySize = 120.0, double minSecondarySize = 160.0, double dividerThickness = 6.0) {
+		if (owner == null) { throw "SplitView requires a callback scope"; }
+		owner.requireExecutor();
+		if (!owner.isOpen()) { throw "SplitView callback scope is closing"; }
+		if (!Math.isFinite(initialPrimarySize) || initialPrimarySize < 0.0) { throw "SplitView initialPrimarySize must be finite and non-negative"; }
+		if (!Math.isFinite(minPrimarySize) || minPrimarySize < 0.0) { throw "SplitView minPrimarySize must be finite and non-negative"; }
+		if (!Math.isFinite(minSecondarySize) || minSecondarySize < 0.0) { throw "SplitView minSecondarySize must be finite and non-negative"; }
+		if (!Math.isFinite(dividerThickness) || dividerThickness <= 0.0) { throw "SplitView dividerThickness must be finite and positive"; }
+		self._orientation = orientation;
+		self._owner = owner;
+		self._minPrimarySize = minPrimarySize;
+		self._minSecondarySize = minSecondarySize;
+		self._dividerThickness = dividerThickness;
+		double initial = initialPrimarySize < minPrimarySize ? minPrimarySize : initialPrimarySize;
+		self._primarySize = initial;
+		self._savedPrimarySize = initial;
+		self._dividerColor = RGBA(128, 128, 136, 90);
+		self._dividerHoverColor = RGBA(96, 144, 224, 190);
+		self._root = GUI.createContainer();
+		self._primaryHost = GUI.createContainer();
+		self._secondaryHost = GUI.createContainer();
+		self._divider = GUI.createPanel(self._dividerColor, 0.0);
+		self._divider.setCursor(orientation == SPLIT_HORIZONTAL ? VIEW_CURSOR_RESIZE_EW : VIEW_CURSOR_RESIZE_NS);
+		self._divider.setAccessibilityLabel(orientation == SPLIT_HORIZONTAL ? "Resize horizontal split" : "Resize vertical split");
+		self._root.attach(self._primaryHost);
+		self._root.attach(self._secondaryHost);
+		self._root.attach(self._divider);
+		self._divider.onInteractionStateChanged(SplitViewAttachmentAdapter(self), owner);
+	}
+
+	/// Lazily binds native pointer events on the divider once attached to a window.
+	public void ensurePointerBound() {
+		if (self._pointerBound || !self._owner.isOpen() || !self._divider.isOpen()) { return; }
+		try {
+			self._divider.onPointer(SplitViewDividerPointerAdapter(self), self._owner);
+			self._pointerBound = true;
+		} catch (string ignored) {
+			/* View is not attached to a window yet; retried on attachment or layout. */
+		}
+	}
+
+	private void updateDividerFill() { self._divider.setFill(self._dragging || self._hovered ? self._dividerHoverColor : self._dividerColor); }
+
+	private double totalAxisExtent() { return self._orientation == SPLIT_HORIZONTAL ? self._width : self._height; }
+
+	private double clampExpandedSize(double desired) {
+		double minP = self._minPrimarySize;
+		double minS = self._minSecondarySize;
+		if (!self._hasLayout) {
+			return desired < minP ? minP : desired;
+		}
+		double total = self.totalAxisExtent();
+		double available = Math.maxDouble(0.0, total - self._dividerThickness);
+		if (available <= 0.0) { return 0.0; }
+		if (minP + minS <= available) {
+			double maxP = available - minS;
+			return Math.clampDouble(desired, minP, maxP);
+		}
+		double sumMin = minP + minS;
+		if (sumMin > 0.0) {
+			return available * (minP / sumMin);
+		}
+		return Math.clampDouble(desired, 0.0, available);
+	}
+
+	private void applyLayout(bool notify) {
+		double previousVisible = self._collapsed ? 0.0 : self._primarySize;
+		double nextVisible = previousVisible;
+		if (self._collapsed) {
+			self._primaryHost.setVisible(false);
+			self._divider.setVisible(false);
+			self._dividerOffset = 0.0;
+			self._secondarySize = self._hasLayout ? self.totalAxisExtent() : 0.0;
+			nextVisible = 0.0;
+			if (self._hasLayout) {
+				self._secondaryHost.arrange(0.0, 0.0, self._width, self._height);
+				var secondary = self._secondaryView;
+				if (secondary != null) { secondary.arrange(0.0, 0.0, self._width, self._height); }
+			}
+		} else {
+			double clamped = self.clampExpandedSize(self._primarySize);
+			self._primarySize = clamped;
+			self._savedPrimarySize = clamped;
+			nextVisible = clamped;
+			self._primaryHost.setVisible(true);
+			self._divider.setVisible(true);
+			if (self._hasLayout) {
+				double total = self.totalAxisExtent();
+				double div = Math.minDouble(self._dividerThickness, total);
+				double secondaryExtent = Math.maxDouble(0.0, total - clamped - div);
+				self._dividerOffset = clamped;
+				self._secondarySize = secondaryExtent;
+				if (self._orientation == SPLIT_HORIZONTAL) {
+					self._primaryHost.arrange(0.0, 0.0, clamped, self._height);
+					self._divider.arrange(clamped, 0.0, div, self._height);
+					self._secondaryHost.arrange(clamped + div, 0.0, secondaryExtent, self._height);
+					var primary = self._primaryView;
+					if (primary != null) { primary.arrange(0.0, 0.0, clamped, self._height); }
+					var secondary = self._secondaryView;
+					if (secondary != null) { secondary.arrange(0.0, 0.0, secondaryExtent, self._height); }
+				} else {
+					self._primaryHost.arrange(0.0, 0.0, self._width, clamped);
+					self._divider.arrange(0.0, clamped, self._width, div);
+					self._secondaryHost.arrange(0.0, clamped + div, self._width, secondaryExtent);
+					var primary = self._primaryView;
+					if (primary != null) { primary.arrange(0.0, 0.0, self._width, clamped); }
+					var secondary = self._secondaryView;
+					if (secondary != null) { secondary.arrange(0.0, 0.0, self._width, secondaryExtent); }
+				}
+			}
+		}
+		if (notify && Math.absDouble(nextVisible - previousVisible) > 1e-6) {
+			self.deliverPositionChanged(nextVisible);
+		}
+	}
+
+	private void deliverPositionChanged(double primarySize) {
+		Vector<SplitViewRegistration> snapshot = [];
+		for reg in self._handlers { snapshot.push(reg); }
+		for reg in snapshot {
+			var handler = reg.activeHandler();
+			if (handler != null) { handler.splitPositionChanged(primarySize); }
+		}
+	}
+
+	/// Removes a cancelled handler registration from this split view.
+	///
+	/// @param registration registration to detach
+	public void removeRegistration(SplitViewRegistration registration) {
+		for (int i = self._handlers.length - 1; i >= 0; i--) {
+			if (self._handlers.get(i) == registration) {
+				self._handlers.remove(i);
+			}
+		}
+	}
+
+	/// Handles divider pointer hover, drag start, live drag resize and drag end.
+	///
+	/// @param event divider-local pointer event
+	/// @returns true when the split view consumed the event
+	public bool handleDividerPointer(AppPointerEvent event) {
+		if (event.action == APP_POINTER_ENTERED) {
+			self._hovered = true;
+			self.updateDividerFill();
+			return false;
+		}
+		if (event.action == APP_POINTER_EXITED) {
+			self._hovered = false;
+			self.updateDividerFill();
+			return false;
+		}
+		if (event.action == APP_POINTER_PRESSED) {
+			if (event.button != APP_POINTER_BUTTON_PRIMARY || self._collapsed) { return false; }
+			self._dragging = true;
+			self._dragGrabOffset = self._orientation == SPLIT_HORIZONTAL ? event.logicalX : event.logicalY;
+			self.updateDividerFill();
+			return true;
+		}
+		if (event.action == APP_POINTER_DRAGGED) {
+			if (!self._dragging || self._collapsed) { return false; }
+			double localCoord = self._orientation == SPLIT_HORIZONTAL ? event.logicalX : event.logicalY;
+			double desired = self._dividerOffset + (localCoord - self._dragGrabOffset);
+			double before = self._primarySize;
+			self._primarySize = self.clampExpandedSize(desired);
+			self._savedPrimarySize = self._primarySize;
+			self.applyLayout(false);
+			if (Math.absDouble(self._primarySize - before) > 1e-6) {
+				self.deliverPositionChanged(self._primarySize);
+			}
+			return true;
+		}
+		if (event.action == APP_POINTER_RELEASED || event.action == APP_POINTER_CANCELLED) {
+			if (!self._dragging) { return false; }
+			self._dragging = false;
+			self.updateDividerFill();
+			return true;
+		}
+		return false;
+	}
+
+	/// Returns the root container view to attach into a window or parent container.
+	///
+	/// @returns the split view's root view
+	public IView root() { return self._root; }
+
+	/// Returns the interactive divider panel view.
+	///
+	/// @returns the divider view
+	public IView divider() { return self._divider; }
+
+	/// Returns this split view's layout orientation.
+	///
+	/// @returns `SPLIT_HORIZONTAL` or `SPLIT_VERTICAL`
+	public SplitOrientation orientation() { return self._orientation; }
+
+	/// Installs or replaces the primary pane view (left in horizontal splits, top in vertical splits).
+	///
+	/// @param view view to place in the primary pane, or null to detach the current primary view
+	public void setPrimary(IView? view) {
+		var existing = self._primaryView;
+		if (existing == view) { return; }
+		if (existing != null) {
+			self._primaryHost.detach(existing);
+			self._primaryView = null;
+		}
+		if (view != null) {
+			self._primaryHost.attach(view);
+			self._primaryView = view;
+		}
+		if (self._hasLayout) { self.applyLayout(false); }
+	}
+
+	/// Installs or replaces the secondary pane view (right in horizontal splits, bottom in vertical splits).
+	///
+	/// @param view view to place in the secondary pane, or null to detach the current secondary view
+	public void setSecondary(IView? view) {
+		var existing = self._secondaryView;
+		if (existing == view) { return; }
+		if (existing != null) {
+			self._secondaryHost.detach(existing);
+			self._secondaryView = null;
+		}
+		if (view != null) {
+			self._secondaryHost.attach(view);
+			self._secondaryView = view;
+		}
+		if (self._hasLayout) { self.applyLayout(false); }
+	}
+
+	/// Sets the resting and hover/active fill colours of the resize divider handle.
+	///
+	/// @param color resting divider fill colour
+	/// @param hoverColor fill colour used while hovered or actively dragged
+	/// @throws when either colour is null
+	public void setDividerColor(RGBA color, RGBA hoverColor) {
+		if (color == null || hoverColor == null) { throw "SplitView divider color is missing"; }
+		self._dividerColor = color;
+		self._dividerHoverColor = hoverColor;
+		self.updateDividerFill();
+	}
+
+	/// Returns the current visible primary pane extent in logical points, or 0 while collapsed.
+	///
+	/// @returns effective primary pane size
+	public double primarySize() { return self._collapsed ? 0.0 : self._primarySize; }
+
+	/// Returns the current laid-out secondary pane extent in logical points.
+	///
+	/// @returns effective secondary pane size
+	public double secondarySize() { return self._secondarySize; }
+
+	/// Returns the divider handle's origin along the split axis in logical points.
+	///
+	/// @returns divider offset from the split root's leading edge
+	public double dividerPosition() { return self._dividerOffset; }
+
+	/// Sets the primary pane extent in logical points, clamped to valid pane limits.
+	///
+	/// @param size requested primary pane extent
+	/// @throws when `size` is negative or not finite
+	public void setPrimarySize(double size) {
+		if (!Math.isFinite(size) || size < 0.0) { throw "SplitView primarySize must be finite and non-negative"; }
+		if (self._collapsed) {
+			self._savedPrimarySize = size < self._minPrimarySize ? self._minPrimarySize : size;
+			return;
+		}
+		double before = self._primarySize;
+		self._primarySize = self.clampExpandedSize(size);
+		self._savedPrimarySize = self._primarySize;
+		self.applyLayout(false);
+		if (Math.absDouble(self._primarySize - before) > 1e-6) {
+			self.deliverPositionChanged(self._primarySize);
+		}
+	}
+
+	/// Collapses or restores the primary pane while preserving its pre-collapse size.
+	///
+	/// @param collapsed true to collapse the primary pane so the secondary fills the full extent
+	public void setPrimaryCollapsed(bool collapsed) {
+		if (self._collapsed == collapsed) { return; }
+		double before = self.primarySize();
+		self._collapsed = collapsed;
+		if (collapsed) {
+			self._dragging = false;
+			self._hovered = false;
+			self.updateDividerFill();
+		} else {
+			self._primarySize = self.clampExpandedSize(self._savedPrimarySize);
+		}
+		self.applyLayout(false);
+		double after = self.primarySize();
+		if (Math.absDouble(after - before) > 1e-6) {
+			self.deliverPositionChanged(after);
+		}
+	}
+
+	/// Reports whether the primary pane is currently collapsed.
+	///
+	/// @returns true when the primary pane is collapsed
+	public bool isPrimaryCollapsed() { return self._collapsed; }
+
+	/// Arranges both panes and the divider inside a `(width, height)` box, clamping the split position to fit.
+	///
+	/// @param width available width in logical points
+	/// @param height available height in logical points
+	/// @throws when `width` or `height` is negative or not finite
+	public void layout(double width, double height) {
+		if (!Math.isFinite(width) || !Math.isFinite(height) || width < 0.0 || height < 0.0) { throw "SplitView layout dimensions must be finite and non-negative"; }
+		double before = self.primarySize();
+		self._width = width;
+		self._height = height;
+		self._hasLayout = true;
+		self.applyLayout(false);
+		self.ensurePointerBound();
+		double after = self.primarySize();
+		if (Math.absDouble(after - before) > 1e-6) {
+			self.deliverPositionChanged(after);
+		}
+	}
+
+	/// Positions the split root at `(x, y, width, height)` inside its parent container and lays out both panes.
+	///
+	/// @param x horizontal position in logical points
+	/// @param y vertical position in logical points
+	/// @param width outer width in logical points
+	/// @param height outer height in logical points
+	public void setFrame(double x, double y, double width, double height) {
+		self._root.arrange(x, y, width, height);
+		self.layout(width, height);
+	}
+
+	/// Registers a scoped handler notified whenever the effective primary pane size changes.
+	///
+	/// @param handler callback receiver invoked on the UI executor
+	/// @param owner scope whose cancellation unsubscribes `handler`
+	/// @returns a cancellation handle for this subscription
+	/// @throws when `handler` or `owner` is null or `owner` is closed
+	public ICallbackRegistration onPositionChanged(ISplitViewHandler handler, CallbackScope owner) {
+		if (handler == null) { throw "SplitView handler is missing"; }
+		if (owner == null) { throw "SplitView subscription requires a callback scope"; }
+		owner.requireExecutor();
+		if (!owner.isOpen()) { throw "SplitView callback scope is closing"; }
+		var reg = SplitViewRegistration(self, handler);
+		owner.track(reg);
+		self._handlers.push(reg);
+		return reg;
+	}
+}

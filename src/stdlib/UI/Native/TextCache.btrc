@@ -1,0 +1,266 @@
+//! Bounded LRU cache of rasterized text images and native image handles.
+//!
+//! `TextCache` avoids redundant per-frame text shaping and upload by keying
+//! rasterized lines on text, typography, colour and backing scale, promoting
+//! hits to most-recently-used and evicting the least-recently-used entry at
+//! capacity.
+
+import Library.Core.Collections.Map;
+import Library.Core.Math;
+import Library.Media.Image;
+import Library.UI.Fonts.TextRun;
+import Library.UI.Native.IImageHandle;
+import Library.UI.Native.Native;
+
+/// One cached rasterized text line and its optional lazily created native handle.
+class CachedText {
+	/// Straight-alpha RGBA8 raster tinted to the requested colour.
+	public Image image;
+	/// Platform image handle created on demand by `TextCache.getHandle`, or null before first handle lookup.
+	public IImageHandle? handle;
+	/// Width of `image` in backing pixels.
+	public int width;
+	/// Height of `image` in backing pixels.
+	public int height;
+
+	/// Records a rasterized text image and optional native handle.
+	public CachedText(Image image, IImageHandle? handle = null) {
+		self.image = image;
+		self.handle = handle;
+		self.width = image.width;
+		self.height = image.height;
+	}
+}
+
+/// Doubly-linked LRU list node stored inside `TextCache`.
+class TextCacheNode {
+	/// Lookup key identifying this cached text entry.
+	public string key;
+	/// Cached raster and optional native image handle.
+	public CachedText value;
+	/// Previous node toward the most-recently-used head, or null at the head.
+	public TextCacheNode? prev = null;
+	/// Next node toward the least-recently-used tail, or null at the tail.
+	public TextCacheNode? next = null;
+
+	/// Pairs a cache key with its stored `CachedText` value.
+	public TextCacheNode(string key, CachedText value) {
+		self.key = key;
+		self.value = value;
+	}
+}
+
+/// Bounded LRU cache of tinted text rasters and lazily created native image handles.
+///
+/// By default misses rasterize through `GUI.rasterizeText`; callers may supply
+/// a custom `TextRunRasterizer` with `setRasterizer` for offscreen or custom
+/// font rendering.
+///
+/// @example Cache and evict rasterized lines with a custom rasterizer
+/// ```btrc
+/// import Library.Media.Image;
+/// import Library.UI.Fonts.TextRun;
+/// import Library.UI.Native.TextCache;
+///
+/// class StubRasterizer {
+///     class void render(TextRasterization request) {
+///         var img = Image(12, request.run().lineHeight());
+///         img.fill(RGBA(255, 255, 255, 255));
+///         request.complete(img);
+///     }
+/// }
+///
+/// int main() {
+///     var cache = TextCache(2);
+///     cache.setRasterizer(StubRasterizer.render);
+///     var white = RGBA(255, 255, 255, 255);
+///     cache.get("Alpha", 13.0, white);
+///     cache.get("Beta", 13.0, white);
+///     cache.get("Alpha", 13.0, white);
+///     cache.get("Gamma", 13.0, white);
+///     if (cache.length() != 2 || cache.hits() != 1 || cache.misses() != 3) { return 1; }
+///     return 0;
+/// }
+/// ```
+class TextCache {
+	private int _capacity;
+	private Map<string, TextCacheNode> _entries = {};
+	private TextCacheNode? _head = null;
+	private TextCacheNode? _tail = null;
+	private int _hits = 0;
+	private int _misses = 0;
+	private TextRunRasterizer _rasterizer;
+
+	/// Creates an empty text cache holding up to `capacity` entries.
+	///
+	/// @param capacity maximum number of cached entries; must be at least 1
+	/// @throws when `capacity` is less than 1
+	public TextCache(int capacity = 256) {
+		if (capacity < 1) { throw "TextCache capacity must be at least 1"; }
+		self._capacity = capacity;
+		self._rasterizer = GUI.rasterizeText;
+	}
+
+	/// Replaces the text rasterizer callback used on cache misses.
+	///
+	/// @param rasterizer callback completing `TextRasterization` requests
+	/// @throws when `rasterizer` is null
+	public void setRasterizer(TextRunRasterizer rasterizer) {
+		if (rasterizer == (TextRunRasterizer)null) { throw "TextCache rasterizer is missing"; }
+		self._rasterizer = rasterizer;
+	}
+
+	/// Maximum number of entries this cache retains before evicting the least-recently-used entry.
+	///
+	/// @returns the configured capacity
+	public int capacity() { return self._capacity; }
+
+	/// Current number of cached entries.
+	///
+	/// @returns the number of resident entries
+	public int length() { return self._entries.length; }
+
+	/// Cumulative number of cache hits across `get` and `getHandle`.
+	///
+	/// @returns total hits since creation
+	public int hits() { return self._hits; }
+
+	/// Cumulative number of cache misses across `get` and `getHandle`.
+	///
+	/// @returns total misses since creation
+	public int misses() { return self._misses; }
+
+	/// Removes every cached entry while preserving cumulative hit and miss counters.
+	public void clear() {
+		TextCacheNode? cursor = self._head;
+		while (cursor != null) {
+			TextCacheNode? next = cursor.next;
+			cursor.prev = null;
+			cursor.next = null;
+			cursor = next;
+		}
+		self._head = null;
+		self._tail = null;
+		self._entries.clear();
+	}
+
+	private class string cacheKey(string text, double fontSize, RGBA color, bool bold, double backingScale) {
+		int sizeCenti = (int)Math.floorDouble(fontSize * 100.0 + 0.5);
+		int scaleMilli = (int)Math.floorDouble(backingScale * 1000.0 + 0.5);
+		int boldFlag = bold ? 1 : 0;
+		int r = RGBA.channel(color.red);
+		int g = RGBA.channel(color.green);
+		int b = RGBA.channel(color.blue);
+		int a = RGBA.channel(color.alpha);
+		return f"{sizeCenti}|{scaleMilli}|{boldFlag}|{r}|{g}|{b}|{a}:{text}";
+	}
+
+	private void attachFront(TextCacheNode node) {
+		node.prev = null;
+		node.next = self._head;
+		var oldHead = self._head;
+		if (oldHead != null) { oldHead.prev = node; }
+		else { self._tail = node; }
+		self._head = node;
+	}
+
+	private void unlinkNode(TextCacheNode node) {
+		var prev = node.prev;
+		var next = node.next;
+		if (prev != null) { prev.next = next; }
+		else { self._head = next; }
+		if (next != null) { next.prev = prev; }
+		else { self._tail = prev; }
+		node.prev = null;
+		node.next = null;
+	}
+
+	private void moveToFront(TextCacheNode node) {
+		if (self._head == node) { return; }
+		self.unlinkNode(node);
+		self.attachFront(node);
+	}
+
+	private void evictTail() {
+		var victim = self._tail;
+		if (victim == null) { return; }
+		self.unlinkNode(victim);
+		if (self._entries.has(victim.key)) { self._entries.remove(victim.key); }
+	}
+
+	private Image rasterizeTinted(string text, double fontSize, RGBA color, bool bold, double backingScale) {
+		if (text.isEmpty()) { return Image.empty(); }
+		int pixelFont = (int)Math.floorDouble(fontSize * backingScale + 0.5);
+		if (pixelFont < 8) { pixelFont = 8; }
+		if (pixelFont > 256) { pixelFont = 256; }
+		int lineHeight = (int)Math.ceilDouble((double)pixelFont * 1.25);
+		if (lineHeight < pixelFont) { lineHeight = pixelFont; }
+		if (lineHeight > 512) { lineHeight = 512; }
+		int weight = bold ? 700 : 400;
+		var run = TextRun(text, pixelFont, lineHeight, weight);
+		var request = TextRasterization(run);
+		self._rasterizer(request);
+		var image = request.image();
+		int r = RGBA.channel(color.red);
+		int g = RGBA.channel(color.green);
+		int b = RGBA.channel(color.blue);
+		int a = RGBA.channel(color.alpha);
+		if (!image.isEmpty() && (r != 255 || g != 255 || b != 255 || a != 255)) {
+			image.tintCoverage(RGBA(r, g, b, a));
+		}
+		return image;
+	}
+
+	/// Looks up or rasterizes a tinted text image, promoting hits to most-recently-used.
+	///
+	/// @param text single-line UTF-8 text to render
+	/// @param fontSize logical font size in points; must be finite and positive
+	/// @param color straight-alpha text colour
+	/// @param bold true for bold weight (700), false for regular weight (400)
+	/// @param backingScale physical pixels per logical point; must be finite and positive
+	/// @returns the cached entry holding the tinted `Image` and its dimensions
+	/// @throws when `text` or `color` is null, or `fontSize` or `backingScale` is not finite and positive
+	public CachedText get(string text, double fontSize, RGBA color, bool bold = false, double backingScale = 1.0) {
+		if (text == null) { throw "TextCache: text is null"; }
+		if (color == null) { throw "TextCache: color is null"; }
+		if (!Math.isFinite(fontSize) || fontSize <= 0.0) { throw "TextCache: fontSize must be finite and positive"; }
+		if (!Math.isFinite(backingScale) || backingScale <= 0.0) { throw "TextCache: backingScale must be finite and positive"; }
+		string key = TextCache.cacheKey(text, fontSize, color, bold, backingScale);
+		if (self._entries.has(key)) {
+			var existing = self._entries.get(key);
+			self._hits++;
+			self.moveToFront(existing);
+			return existing.value;
+		}
+		self._misses++;
+		var image = self.rasterizeTinted(text, fontSize, color, bold, backingScale);
+		var entry = CachedText(image, null);
+		var node = TextCacheNode(key, entry);
+		self.attachFront(node);
+		self._entries.put(key, node);
+		while (self._entries.length > self._capacity) { self.evictTail(); }
+		return entry;
+	}
+
+	/// Returns a cached native `IImageHandle` for the requested text, creating it lazily on first use.
+	///
+	/// @param text non-empty single-line UTF-8 text to render
+	/// @param fontSize logical font size in points; must be finite and positive
+	/// @param color straight-alpha text colour
+	/// @param bold true for bold weight (700), false for regular weight (400)
+	/// @param backingScale physical pixels per logical point; must be finite and positive
+	/// @returns an open platform image handle retained in the cache
+	/// @throws when `text` is empty or invalid, or when handle creation fails
+	public IImageHandle getHandle(string text, double fontSize, RGBA color, bool bold = false, double backingScale = 1.0) {
+		var entry = self.get(text, fontSize, color, bold, backingScale);
+		if (entry.image.isEmpty()) { throw "TextCache.getHandle: cannot create image handle for empty text"; }
+		var existing = entry.handle;
+		if (existing != null && existing.isOpen()) { return existing; }
+		var created = GUI.createImageHandle(entry.image);
+		entry.handle = created;
+		return created;
+	}
+
+	/// Breaks doubly-linked list cycles before destruction so nodes release deterministically.
+	public void __del__() { self.clear(); }
+}
