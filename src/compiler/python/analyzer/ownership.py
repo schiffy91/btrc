@@ -559,6 +559,8 @@ class OwnershipAnalyzer:
         for name, ci in self.index.class_table.items():
             field_types: set[str] = set()
             for _storage_name, fd in ci.instance_storage:
+                if getattr(fd, "is_weak", False):
+                    continue
                 field_types.update(self._runtime_managed_names(fd.type))
             refs[name] = field_types
         for name in refs:
@@ -574,12 +576,91 @@ class OwnershipAnalyzer:
                     break
                 stack.extend(refs.get(cur, set()))
 
+    def validate_weak_type(self, type_expr, line: int, col: int, *, active_type_params=frozenset()) -> bool:
+        """Validate that a weak field or variable has a nullable ARC class or interface type."""
+        canonical = self.types.canonical_type(type_expr)
+        if canonical is None:
+            return False
+        if canonical.is_extern or canonical.is_register:
+            self.session.error("weak reference cannot be 'extern' or 'register'", line, col)
+            return False
+        if not canonical.is_nullable:
+            self.session.error("weak reference must have a nullable type (use 'T?')", line, col)
+            return False
+        depth = canonical.pointer_depth - int(self.types.nullable_collapses_reference_layer(canonical))
+        if canonical.is_array or depth > 1 or canonical.nullable_outer_depth > 0:
+            self.session.error("weak reference requires a nullable class or interface type", line, col)
+            return False
+        if canonical.base in active_type_params:
+            return True
+        cls_info = self.index.class_table.get(canonical.base)
+        iface_info = self.index.interface_table.get(canonical.base)
+        if (cls_info is None or bool(cls_info.native_language)) and iface_info is None:
+            self.session.error("weak reference requires a nullable class or interface type", line, col)
+            return False
+        self.session.weak_target_bases.add(canonical.base)
+        return True
+
+    def is_weak_expression(self, expression) -> bool:
+        """Whether an lvalue expression names a weak variable or weak field."""
+        if isinstance(expression, Identifier):
+            symbol = self.session.scope.lookup(expression.name)
+            return bool(symbol is not None and symbol.is_weak)
+        if isinstance(expression, FieldAccessExpr):
+            if isinstance(expression.obj, GenericTypeRef):
+                cls = self.index.class_table.get(expression.obj.type.base)
+                field = cls.static_fields.get(expression.field) if cls is not None else None
+                return bool(field is not None and getattr(field, "is_weak", False))
+            if (
+                isinstance(expression.obj, Identifier)
+                and self.session.scope.lookup(expression.obj.name) is None
+                and expression.obj.name in self.index.class_table
+            ):
+                cls = self.index.class_table[expression.obj.name]
+                field = cls.static_fields.get(expression.field)
+                return bool(field is not None and getattr(field, "is_weak", False))
+            obj_type = self.types.canonical_type(self.session.node_types.get(id(expression.obj)))
+            if obj_type is None and isinstance(expression.obj, SelfExpr):
+                sym = self.session.scope.lookup("self")
+                obj_type = self.types.canonical_type(sym.type) if sym is not None else None
+            if obj_type is not None and obj_type.base in self.index.class_table:
+                cls = self.index.class_table[obj_type.base]
+                field = cls.fields.get(expression.field)
+                return bool(field is not None and getattr(field, "is_weak", False))
+        return False
+
     def validate_generic_type_facts(self) -> None:
         """Validate resolved specialization types discovered by GenericAnalyzer."""
         for type_expr, line, col in self.session.generic_resolved_type_facts:
             self._validate_mutex_payloads_in_type(type_expr, line=line, col=col)
         self._validate_generic_static_members()
+        self._validate_generic_weak_fields()
         self._validate_generic_lambdas_and_spawns()
+
+    def _validate_generic_weak_fields(self) -> None:
+        for base_name, instances in self.session.generic_instances.items():
+            cls = self.index.class_table.get(base_name)
+            if cls is None or not cls.generic_params:
+                continue
+            param_names = tuple(cls.generic_params)
+            weak_fields = [
+                field
+                for table in (cls.fields, cls.static_fields)
+                for field_name, field in table.items()
+                if cls.field_owners.get(field_name, base_name) == base_name
+                and getattr(field, "is_weak", False)
+                and self.types.type_references_names(field.type, param_names)
+            ]
+            if not weak_fields:
+                continue
+            for arguments in instances:
+                if len(arguments) != len(cls.generic_params):
+                    continue
+                subs = dict(zip(cls.generic_params, arguments))
+                for field in weak_fields:
+                    resolved = self.types.substitute_type_quietly(field.type, subs)
+                    if resolved is not None:
+                        self.validate_weak_type(resolved, field.line, field.col)
 
     def _validate_generic_static_members(self) -> None:
         for base_name, instances in self.session.generic_instances.items():

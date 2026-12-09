@@ -180,7 +180,13 @@ class CycleSemantics {
 
 	private void collectResolvedFieldTypes(string className, Vector<Node> classArgs, Vector<Node> output, Map<string, bool> visited) {
 		Vector<Node> members = [];
-		self.collectResolvedClassFieldsSeen(className, classArgs, members, output, visited);
+		Vector<Node> allTypes = [];
+		self.collectResolvedClassFieldsSeen(className, classArgs, members, allTypes, visited);
+		int index = 0;
+		while (index < members.length) {
+			if (!members.get(index).isWeak) { output.push(allTypes.get(index)); }
+			index = index + 1;
+		}
 	}
 
 	private void appendCollectionStorageRefs(Node typeExpr, Vector<Node> output) {

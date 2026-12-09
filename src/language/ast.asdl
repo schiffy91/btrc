@@ -36,7 +36,7 @@ module Btrc {
                      type_expr* parent_generic_args,
                      identifier* interfaces, bool is_abstract,
                      bool must_close, string must_close_methods,
-                     bool is_aspect, decorator* decorators,
+                     bool is_aspect, bool is_ui, decorator* decorators,
                      int name_line, int name_col)
          | InterfaceDecl(identifier name, method_sig* methods,
                          identifier? parent, identifier* generic_params,
@@ -130,7 +130,7 @@ module Btrc {
     class_member = FieldDecl(string access, bool is_private_static,
                              type_expr type,
                              identifier name, expr? initializer,
-                             bool is_state, decorator* decorators,
+                             bool is_state, bool is_weak, decorator* decorators,
                              int name_line, int name_col)
                  | MethodDecl(string access, bool is_private_static,
                               type_expr return_type,
@@ -184,7 +184,7 @@ module Btrc {
             attributes(int line, int col)
 
     stmt = VarDeclStmt(type_expr? type, identifier name,
-                       expr? initializer, bool is_state, int name_line, int name_col)
+                       expr? initializer, bool is_state, bool is_weak, int name_line, int name_col)
          | ReturnStmt(expr? value)
          | IfStmt(expr condition, block then_block,
                   if_else? else_block)

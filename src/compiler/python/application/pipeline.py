@@ -125,6 +125,8 @@ class StdlibArchiveAdapter:
                     "__btrc_suspect_capacity",
                     "__btrc_arc_reverse_state",
                     "__btrc_cycle_collector_state",
+                    "__btrc_weak_state",
+                    "__btrc_ui_destroy_state",
                 }
             ),
             "string_registry": frozenset(
@@ -180,6 +182,16 @@ class StdlibArchiveAdapter:
                     "__btrc_arc_topology_begin",
                     "__btrc_arc_topology_complete",
                     "__btrc_arc_topology_cleanup",
+                    "btrc_weak_retain",
+                    "btrc_weak_release",
+                    "btrc_weak_load",
+                    "__btrc_weak_load_slot",
+                    "btrc_weak_store",
+                    "__btrc_weak_detach",
+                    "btrc_current_thread_token",
+                    "btrc_register_ui_destructor_dispatcher",
+                    "btrc_clear_ui_destructor_dispatcher",
+                    "btrc_destroy_on_ui_thread",
                 }
             ),
             "string_registry": frozenset({"__btrc_string_retain", "__btrc_string_release", "__btrc_string_live_count"}),

@@ -50,6 +50,9 @@ class AnnotationBundle {
 	/// Reports whether any function-only annotation is present in the bundle.
 	public bool hasFunctionAnnotations() { return self.gpu != null || self.isRealtime || self.isUi || !self.uiEffect.isEmpty() || self.isNothrow || self.isNoalloc || self.isAllocArena || self.requiresClauses.length > 0 || self.ensuresClauses.length > 0; }
 
+	/// Reports whether any annotation disallowed on a class declaration is present.
+	public bool hasNonClassAnnotations() { return self.gpu != null || self.isRealtime || self.uiBlocking || !self.uiEffect.isEmpty() || self.isNothrow || self.isNoalloc || self.isAllocArena || self.requiresClauses.length > 0 || self.ensuresClauses.length > 0; }
+
 	/// Returns the spelling of the first function-only annotation in the bundle.
 	public string firstFunctionAnnotationName() {
 		if (self.gpu != null) { return "@gpu"; }
@@ -701,8 +704,10 @@ class Parser {
 		}
 
 		bool noFnAnn = !bundle.hasFunctionAnnotations() && !keepReturn && !bundle.isState;
+		bool noClassDisallowed = !bundle.hasNonClassAnnotations() && !keepReturn && !bundle.isState;
 		if (bundle.mustClose || bundle.isAspect) {
-			if (!noFnAnn) {
+			if (!noClassDisallowed) {
+				if (bundle.uiBlocking) { self.failAt("@ui(blocking) cannot be applied to class declarations", tok); }
 				string ann = bundle.mustClose ? "@must_close" : "@aspect";
 				self.failAt(ann + " cannot be combined with function annotations", tok);
 			}
@@ -711,6 +716,7 @@ class Parser {
 				cls.mustClose = bundle.mustClose;
 				cls.mustCloseMethods = bundle.mustCloseMethods;
 				cls.isAspect = bundle.isAspect;
+				cls.isUi = bundle.isUi;
 				Parser.attachDecorators(cls, bundle.decorators);
 				declarations.push(cls);
 				return;
@@ -720,6 +726,7 @@ class Parser {
 				cls.mustClose = bundle.mustClose;
 				cls.mustCloseMethods = bundle.mustCloseMethods;
 				cls.isAspect = bundle.isAspect;
+				cls.isUi = bundle.isUi;
 				Parser.attachDecorators(cls, bundle.decorators);
 				declarations.push(cls);
 				return;
@@ -735,20 +742,24 @@ class Parser {
 			return;
 		}
 
-		if (tok.type == "ABSTRACT" && noFnAnn) {
-			if (self.peekAt(1).type == "CLASS") {
+		if (tok.type == "ABSTRACT" && self.peekAt(1).type == "CLASS") {
+			if (bundle.uiBlocking) { self.failAt("@ui(blocking) cannot be applied to class declarations", tok); }
+			if (noClassDisallowed) {
 				Node cls = self.parseClassDecl(true);
+				cls.isUi = bundle.isUi;
 				Parser.attachDecorators(cls, bundle.decorators);
 				declarations.push(cls);
 				return;
 			}
 		}
 
-		if (tok.type == "CLASS" && noFnAnn) {
-			if (self.peekAt(1).type == "IDENT") {
-				string after = self.peekAt(2).type;
-				if (after == "LBRACE" || after == "LT" || after == "EXTENDS" || after == "IMPLEMENTS") {
+		if (tok.type == "CLASS" && self.peekAt(1).type == "IDENT") {
+			string after = self.peekAt(2).type;
+			if (after == "LBRACE" || after == "LT" || after == "EXTENDS" || after == "IMPLEMENTS") {
+				if (bundle.uiBlocking) { self.failAt("@ui(blocking) cannot be applied to class declarations", tok); }
+				if (noClassDisallowed) {
 					Node cls = self.parseClassDecl(false);
+					cls.isUi = bundle.isUi;
 					Parser.attachDecorators(cls, bundle.decorators);
 					declarations.push(cls);
 					return;
@@ -1008,9 +1019,18 @@ class Parser {
 			self.advance();
 		}
 
+		bool isWeak = false;
+		if (self.isWeakDeclStart(false, true)) {
+			isWeak = true;
+			Token weakTok = self.advance();
+			if (bundle.isState) { self.failAt("weak cannot be combined with @state", weakTok); }
+			if (keepReturn) { self.failAt("weak cannot be combined with 'keep'", weakTok); }
+		}
+
 		Node typeExpr = self.parseType();
 
 		if (self.isFunctionPointerDeclarator(self.pos)) {
+			if (isWeak) { self.failAt("weak can only be applied to fields or variables", self.peek()); }
 			if (isOverride) { self.failAt("override can only be applied to non-constructor methods", self.peek()); }
 			if (bundle.hasFunctionAnnotations()) {
 				self.failAt(bundle.firstFunctionAnnotationName() + " cannot be applied to fields or properties", self.peek());
@@ -1028,6 +1048,7 @@ class Parser {
 		}
 		// Constructor: next is '(' -> the "type" is the name.
 		if (self.check("LPAREN")) {
+			if (isWeak) { self.failAt("weak can only be applied to fields or variables", self.peek()); }
 			if (isOverride) { self.failAt("override can only be applied to non-constructor methods", self.peek()); }
 			if (bundle.isState) { self.failAt("@state can only be applied to variables or fields", self.peek()); }
 			Node constructor = self.parseMethodRest(access, typeExpr, typeExpr.base, bundle.gpu, bundle.isRealtime, bundle.isUi, bundle.uiBlocking, bundle.uiEffect, bundle.isNothrow, bundle.isNoalloc, bundle.isAllocArena, bundle.requiresClauses, bundle.ensuresClauses, tok.line, tok.col, typeExpr.line, typeExpr.col, isAbstractMethod, isOverride, keepReturn);
@@ -1041,6 +1062,7 @@ class Parser {
 		string name = nameTok.value;
 
 		if (self.check("LT") || self.check("LPAREN")) {
+			if (isWeak) { self.failAt("weak can only be applied to fields or variables", nameTok); }
 			if (bundle.isState) { self.failAt("@state can only be applied to variables or fields", nameTok); }
 			Node method = self.parseMethodRest(access, typeExpr, name, bundle.gpu, bundle.isRealtime, bundle.isUi, bundle.uiBlocking, bundle.uiEffect, bundle.isNothrow, bundle.isNoalloc, bundle.isAllocArena, bundle.requiresClauses, bundle.ensuresClauses, tok.line, tok.col, nameTok.line, nameTok.col, isAbstractMethod, isOverride, keepReturn);
 			Parser.attachDecorators(method, bundle.decorators);
@@ -1054,6 +1076,7 @@ class Parser {
 		Node specifier = Parser.declaratorSpecifier(typeExpr);
 		self.parseDeclaratorArraySuffix(typeExpr);
 		if (self.check("LBRACE") && self.isPropertyStart()) {
+			if (isWeak) { self.failAt("weak can only be applied to fields or variables", nameTok); }
 			if (bundle.isState) { self.failAt("@state can only be applied to variables or fields", nameTok); }
 			Node prop = self.parseProperty(access, typeExpr, name, tok.line, tok.col, nameTok.line, nameTok.col);
 			Parser.attachDecorators(prop, bundle.decorators);
@@ -1065,6 +1088,7 @@ class Parser {
 		for (int i = before; i < members.length; i++) {
 			Node f = members.get(i);
 			f.isState = bundle.isState;
+			f.isWeak = isWeak;
 			Parser.attachDecorators(f, bundle.decorators);
 		}
 	}
@@ -1711,8 +1735,16 @@ class Parser {
 	public void parseFunctionOrVarDeclInto(Vector<Node> declarations, AnnotationBundle bundle, bool keepReturn) {
 		Token start = self.peek();
 		Node? gpu = bundle.gpu;
+		bool isWeak = false;
+		if (self.isWeakDeclStart(false, true)) {
+			isWeak = true;
+			Token weakTok = self.advance();
+			if (bundle.isState) { self.failAt("weak cannot be combined with @state", weakTok); }
+			if (keepReturn) { self.failAt("weak cannot be combined with 'keep'", weakTok); }
+		}
 
 		if (self.check("VAR")) {
+			if (isWeak) { self.failAt("weak cannot be combined with 'var'; specify an explicit nullable type", self.peek()); }
 			if (bundle.hasFunctionAnnotations() || bundle.decorators.length > 0) {
 				string ann = bundle.hasFunctionAnnotations() ? bundle.firstFunctionAnnotationName() : ("@" + bundle.decorators.get(0).name);
 				self.failAt(ann + " cannot be applied to variables", start);
@@ -1745,6 +1777,7 @@ class Parser {
 		Token nameTok = Parser.declaratorNameToken(declarator);
 
 		if (self.check("LPAREN") && !functionPointer) {
+			if (isWeak) { self.failAt("weak can only be applied to fields or variables", start); }
 			if (bundle.isState) { self.failAt("@state can only be applied to variables or fields", start); }
 			self.expect("LPAREN");
 			Vector<Node> params = self.parseParamList(true);
@@ -1794,6 +1827,11 @@ class Parser {
 		if (bundle.isState) {
 			for (int i = before; i < declarations.length; i++) {
 				declarations.get(i).isState = true;
+			}
+		}
+		if (isWeak) {
+			for (int i = before; i < declarations.length; i++) {
+				declarations.get(i).isWeak = true;
 			}
 		}
 		self.expect("SEMICOLON");
@@ -3079,7 +3117,31 @@ class Parser {
 	/// Reports whether lookahead begins a local variable declaration.
 	public bool isVarDeclStart(bool allowCommaExpr = false) {
 		if (self.check("VAR") || self.check("AT_STATE")) { return true; }
+		if (self.isWeakDeclStart(allowCommaExpr, false)) { return true; }
 		return self.lookaheadIsVarDecl(allowCommaExpr);
+	}
+
+	/// Reports whether lookahead begins a contextual `weak` variable or member declaration.
+	public bool isWeakDeclStart(bool allowCommaExpr = false, bool allowMemberForms = false) {
+		Token tok = self.peek();
+		if (tok.type != "IDENT" || tok.value != "weak") { return false; }
+		int nextPos = self.pos + 1;
+		if (nextPos >= self.tokens.length) { return false; }
+		string nextKind = self.tokens.get(nextPos).type;
+		if (nextKind == "VAR" || nextKind == "AT_STATE") { return true; }
+		int typeEnd = self.scanTypeEnd(nextPos);
+		if (typeEnd < 0 || typeEnd >= self.tokens.length) { return false; }
+		if (self.isFunctionPointerDeclarator(typeEnd)) {
+			return allowMemberForms || self.isFunctionPointerDeclaration(typeEnd, allowCommaExpr);
+		}
+		if (self.tokenTypeAt(typeEnd) != "IDENT") {
+			string follower = self.tokenTypeAt(typeEnd + 1);
+			return self.isReservedName(typeEnd) && (follower == "EQ" || follower == "SEMICOLON" || follower == "LBRACKET" || follower == "COMMA");
+		}
+		if (self.deferredCSpecifierMessage(self.tokens.get(typeEnd).value) != "") { return true; }
+		string afterName = self.tokenTypeAt(typeEnd + 1);
+		if (afterName == "EQ" || afterName == "SEMICOLON" || afterName == "LBRACKET" || afterName == "COMMA") { return true; }
+		return allowMemberForms && (afterName == "LPAREN" || afterName == "LT" || afterName == "LBRACE");
 	}
 
 	/// Uses non-mutating type lookahead to distinguish declarations from expressions.
@@ -3110,8 +3172,15 @@ class Parser {
 	public void parseVarDeclStmtsInto(Vector<Node> statements) {
 		Token tok = self.peek();
 		bool isState = self.matchTok("AT_STATE");
+		bool isWeak = false;
+		if (self.isWeakDeclStart(false, false)) {
+			isWeak = true;
+			Token weakTok = self.advance();
+			if (isState || self.check("AT_STATE")) { self.failAt("weak cannot be combined with @state", weakTok); }
+		}
 
 		if (self.check("VAR")) {
+			if (isWeak) { self.failAt("weak cannot be combined with 'var'; specify an explicit nullable type", self.peek()); }
 			self.advance();
 			Token nameTok = self.expect("IDENT");
 			self.expect("EQ");
@@ -3138,6 +3207,11 @@ class Parser {
 		if (isState) {
 			for (int i = before; i < statements.length; i++) {
 				statements.get(i).isState = true;
+			}
+		}
+		if (isWeak) {
+			for (int i = before; i < statements.length; i++) {
+				statements.get(i).isWeak = true;
 			}
 		}
 	}

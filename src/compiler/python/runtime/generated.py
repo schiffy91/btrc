@@ -14611,6 +14611,297 @@ RUNTIME_HELPER_ROWS: tuple[GeneratedRuntimeHelperRow, ...] = (
         source_visible=True,
         realtime_effect='blocking',
     ),
+    GeneratedRuntimeHelperRow(
+        category='weak',
+        name='__btrc_weak_state',
+        c_source=(
+            '/* Thread-safe, lock-free-load zeroing weak reference side table.\n * Obj'
+            'ects that never acquire a weak reference pay zero extra header bytes\n * '
+            'and hit a single atomic zero check on destruction. */\n#define __BTRC_WEA'
+            'K_SHARDS 64u\n#define __BTRC_WEAK_BUCKETS 16u\n#define __BTRC_WEAK_SLOT_LO'
+            'CKS 64u\n#define __BTRC_WEAK_DEAD_BIT 0x80000000u\n\ntypedef struct __btrc_'
+            'weak_box {\n    /* Bit 31: object detached/dying; bits 0..30: active btrc'
+            '_weak_load readers. */\n    _Atomic unsigned int load_state;\n    /* Weak-'
+            'slot references plus 1 while registered in the shard table. */\n    _Atom'
+            'ic int weak_rc;\n    void* target;\n    struct __btrc_weak_box* next;\n} __'
+            'btrc_weak_box;\n\ntypedef struct __btrc_weak_shard {\n    _Alignas(128) _At'
+            'omic int lock;\n    __btrc_weak_box* buckets[__BTRC_WEAK_BUCKETS];\n} __bt'
+            'rc_weak_shard;\n\ntypedef struct __btrc_weak_slot_lock {\n    _Alignas(128)'
+            ' _Atomic int word;\n} __btrc_weak_slot_lock;\n\ntypedef struct __btrc_weak_'
+            'registry {\n    __btrc_weak_shard shards[__BTRC_WEAK_SHARDS];\n    __btrc_'
+            'weak_slot_lock slot_locks[__BTRC_WEAK_SLOT_LOCKS];\n    _Alignas(128) _At'
+            'omic int active_boxes;\n} __btrc_weak_registry;\n\nstatic __btrc_weak_regis'
+            'try __btrc_weak_table;'
+        ),
+        depends_on=(),
+        required_headers=('stdatomic.h', 'stdint.h'),
+        provided_types=('__btrc_weak_box', '__btrc_weak_shard', '__btrc_weak_slot_lock', '__btrc_weak_registry'),
+        provided_objects=('__btrc_weak_table',),
+        source_visible=False,
+        realtime_effect='arc',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='weak',
+        name='btrc_weak_retain',
+        c_source=(
+            'static inline void* btrc_weak_retain(void* object) {\n    if (!object) re'
+            'turn NULL;\n    __btrc_arc_header* header = __btrc_arc_header_of(object);'
+            '\n    if (atomic_load_explicit(&header->state, memory_order_acquire) != _'
+            '_BTRC_ARC_LIVE\n            || atomic_load_explicit(&header->rc, memory_o'
+            'rder_acquire) <= 0)\n        return NULL;\n    size_t hash = __btrc_ptr_ha'
+            'sh(object);\n    size_t shard_idx = hash & (__BTRC_WEAK_SHARDS - 1u);\n   '
+            ' size_t bucket_idx = (hash >> 6) & (__BTRC_WEAK_BUCKETS - 1u);\n    __btr'
+            'c_weak_shard* shard = &__btrc_weak_table.shards[shard_idx];\n    __btrc_a'
+            'rc_spin_lock(&shard->lock);\n    if (atomic_load_explicit(&header->state,'
+            ' memory_order_acquire) != __BTRC_ARC_LIVE\n            || atomic_load_exp'
+            'licit(&header->rc, memory_order_acquire) <= 0) {\n        __btrc_arc_spin'
+            '_unlock(&shard->lock);\n        return NULL;\n    }\n    for (__btrc_weak_b'
+            'ox* cur = shard->buckets[bucket_idx]; cur; cur = cur->next) {\n        if'
+            ' (cur->target == object) {\n            int prev = atomic_fetch_add_expli'
+            'cit(&cur->weak_rc, 1, memory_order_relaxed);\n            if (prev == INT'
+            '_MAX) {\n                __btrc_arc_spin_unlock(&shard->lock);\n          '
+            '      fprintf(stderr, "btrc: weak reference count overflow\\n");\n        '
+            '        exit(1);\n            }\n            __btrc_arc_spin_unlock(&shard'
+            '->lock);\n            return (void*)cur;\n        }\n    }\n    __btrc_weak_'
+            'box* box = (__btrc_weak_box*)__btrc_safe_calloc(1, sizeof(__btrc_weak_bo'
+            'x));\n    atomic_store_explicit(&box->load_state, 0u, memory_order_relaxe'
+            'd);\n    atomic_store_explicit(&box->weak_rc, 2, memory_order_relaxed);\n '
+            '   box->target = object;\n    box->next = shard->buckets[bucket_idx];\n   '
+            ' shard->buckets[bucket_idx] = box;\n    atomic_fetch_add_explicit(&__btrc'
+            '_weak_table.active_boxes, 1, memory_order_release);\n    __btrc_arc_spin_'
+            'unlock(&shard->lock);\n    return (void*)box;\n}'
+        ),
+        depends_on=('__btrc_weak_state', '__btrc_arc_header_of', '__btrc_arc_lock_state', '__btrc_ptr_hash', '__btrc_safe_calloc'),
+        required_headers=('limits.h', 'stdatomic.h', 'stddef.h', 'stdio.h', 'stdlib.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='arc',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='weak',
+        name='btrc_weak_release',
+        c_source=(
+            'static inline void btrc_weak_release(void* weak_handle) {\n    if (!weak_'
+            'handle) return;\n    __btrc_weak_box* box = (__btrc_weak_box*)weak_handle'
+            ';\n    int prev = atomic_fetch_sub_explicit(&box->weak_rc, 1, memory_orde'
+            'r_acq_rel);\n    if (prev <= 0) {\n        fprintf(stderr, "btrc: weak ref'
+            'erence count underflow\\n");\n        exit(1);\n    }\n    if (prev == 1) fr'
+            'ee(box);\n}'
+        ),
+        depends_on=('__btrc_weak_state',),
+        required_headers=('stdatomic.h', 'stdio.h', 'stdlib.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='arc',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='weak',
+        name='btrc_weak_load',
+        c_source=(
+            'static inline void* btrc_weak_load(void* weak_handle) {\n    if (!weak_ha'
+            'ndle) return NULL;\n    __btrc_weak_box* box = (__btrc_weak_box*)weak_han'
+            'dle;\n    unsigned int st = atomic_load_explicit(&box->load_state, memory'
+            '_order_acquire);\n    for (;;) {\n        if (st & __BTRC_WEAK_DEAD_BIT) r'
+            'eturn NULL;\n        if (atomic_compare_exchange_weak_explicit(\n         '
+            '       &box->load_state, &st, st + 1u,\n                memory_order_acqu'
+            'ire, memory_order_acquire))\n            break;\n    }\n    void* obj = box'
+            '->target;\n    void* result = NULL;\n    if (obj) {\n        size_t stripe '
+            '= __btrc_arc_my_stripe();\n        __btrc_arc_mutator_enter(stripe);\n    '
+            '    __btrc_arc_header* header = __btrc_arc_header_of(obj);\n        const'
+            ' __btrc_arc_type* arc_type = header->type;\n        int obj_locked = !arc'
+            '_type || arc_type->visit != NULL;\n        if (obj_locked) __btrc_arc_obj'
+            '_lock(obj);\n        if (atomic_load_explicit(&header->state, memory_orde'
+            'r_acquire) == __BTRC_ARC_LIVE) {\n            int rc = atomic_load_explic'
+            'it(&header->rc, memory_order_acquire);\n            while (rc > 0) {\n    '
+            '            if (rc == INT_MAX) {\n                    if (obj_locked) __b'
+            'trc_arc_obj_unlock(obj);\n                    __btrc_arc_mutator_leave(st'
+            'ripe);\n                    atomic_fetch_sub_explicit(&box->load_state, 1'
+            'u, memory_order_release);\n                    fprintf(stderr, "btrc: ref'
+            'erence count overflow\\n");\n                    exit(1);\n                '
+            '}\n                if (atomic_compare_exchange_weak_explicit(\n           '
+            '             &header->rc, &rc, rc + 1,\n                        memory_or'
+            'der_acq_rel, memory_order_acquire)) {\n                    if (obj_locked'
+            ') {\n                        void* witness = atomic_load_explicit(&header'
+            '->live_witness, memory_order_relaxed);\n                        if (witne'
+            'ss == obj) {\n                            atomic_compare_exchange_strong_'
+            'explicit(\n                                &header->live_witness, &witnes'
+            's, NULL,\n                                memory_order_relaxed, memory_or'
+            'der_relaxed);\n                        }\n                    }\n          '
+            '          result = obj;\n                    break;\n                }\n   '
+            '         }\n        }\n        if (obj_locked) __btrc_arc_obj_unlock(obj);'
+            '\n        __btrc_arc_mutator_leave(stripe);\n    }\n    atomic_fetch_sub_ex'
+            'plicit(&box->load_state, 1u, memory_order_release);\n    return result;\n}'
+        ),
+        depends_on=('__btrc_weak_state', '__btrc_arc_header_of', '__btrc_arc_lock_state', '__btrc_arc_mutation_lock'),
+        required_headers=('limits.h', 'stdatomic.h', 'stddef.h', 'stdio.h', 'stdlib.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='arc',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='weak',
+        name='__btrc_weak_load_slot',
+        c_source=(
+            'static inline void* __btrc_weak_load_slot(void** slot) {\n    if (!slot) '
+            'return NULL;\n    size_t lock_idx = __btrc_ptr_hash(slot) & (__BTRC_WEAK_'
+            'SLOT_LOCKS - 1u);\n    __btrc_arc_spin_lock(&__btrc_weak_table.slot_locks'
+            '[lock_idx].word);\n    __btrc_weak_box* box = (__btrc_weak_box*)(*slot);\n'
+            '    if (!box) {\n        __btrc_arc_spin_unlock(&__btrc_weak_table.slot_l'
+            'ocks[lock_idx].word);\n        return NULL;\n    }\n    if (atomic_load_exp'
+            'licit(&box->load_state, memory_order_acquire) & __BTRC_WEAK_DEAD_BIT) {\n'
+            '        *slot = NULL;\n        __btrc_arc_spin_unlock(&__btrc_weak_table.'
+            'slot_locks[lock_idx].word);\n        btrc_weak_release(box);\n        retu'
+            'rn NULL;\n    }\n    atomic_fetch_add_explicit(&box->weak_rc, 1, memory_or'
+            'der_relaxed);\n    __btrc_arc_spin_unlock(&__btrc_weak_table.slot_locks[l'
+            'ock_idx].word);\n    void* obj = btrc_weak_load(box);\n    btrc_weak_relea'
+            'se(box);\n    return obj;\n}'
+        ),
+        depends_on=('__btrc_weak_state', '__btrc_arc_lock_state', '__btrc_ptr_hash', 'btrc_weak_load', 'btrc_weak_release'),
+        required_headers=('stdatomic.h', 'stddef.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='arc',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='weak',
+        name='btrc_weak_store',
+        c_source=(
+            'static inline void btrc_weak_store(void** slot, void* new_strong_obj) {\n'
+            '    if (!slot) return;\n    void* new_box = new_strong_obj ? btrc_weak_re'
+            'tain(new_strong_obj) : NULL;\n    size_t lock_idx = __btrc_ptr_hash(slot)'
+            ' & (__BTRC_WEAK_SLOT_LOCKS - 1u);\n    __btrc_arc_spin_lock(&__btrc_weak_'
+            'table.slot_locks[lock_idx].word);\n    void* old_box = *slot;\n    *slot ='
+            ' new_box;\n    __btrc_arc_spin_unlock(&__btrc_weak_table.slot_locks[lock_'
+            'idx].word);\n    if (old_box) btrc_weak_release(old_box);\n}'
+        ),
+        depends_on=('__btrc_weak_state', '__btrc_arc_lock_state', '__btrc_ptr_hash', 'btrc_weak_retain', 'btrc_weak_release'),
+        required_headers=('stddef.h',),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='arc',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='weak',
+        name='__btrc_weak_detach',
+        c_source=(
+            'static inline void __btrc_weak_detach(void* object) {\n    if (!object) r'
+            'eturn;\n    if (atomic_load_explicit(&__btrc_weak_table.active_boxes, mem'
+            'ory_order_acquire) == 0)\n        return;\n    size_t hash = __btrc_ptr_ha'
+            'sh(object);\n    size_t shard_idx = hash & (__BTRC_WEAK_SHARDS - 1u);\n   '
+            ' size_t bucket_idx = (hash >> 6) & (__BTRC_WEAK_BUCKETS - 1u);\n    __btr'
+            'c_weak_shard* shard = &__btrc_weak_table.shards[shard_idx];\n    __btrc_a'
+            'rc_spin_lock(&shard->lock);\n    __btrc_weak_box** link = &shard->buckets'
+            '[bucket_idx];\n    __btrc_weak_box* found = NULL;\n    while (*link) {\n   '
+            '     if ((*link)->target == object) {\n            found = *link;\n       '
+            '     *link = found->next;\n            found->next = NULL;\n            br'
+            'eak;\n        }\n        link = &(*link)->next;\n    }\n    if (found)\n     '
+            '   atomic_fetch_sub_explicit(&__btrc_weak_table.active_boxes, 1, memory_'
+            'order_release);\n    __btrc_arc_spin_unlock(&shard->lock);\n    if (!found'
+            ') return;\n    atomic_fetch_or_explicit(&found->load_state, __BTRC_WEAK_D'
+            'EAD_BIT, memory_order_acq_rel);\n    while ((atomic_load_explicit(&found-'
+            '>load_state, memory_order_acquire) & ~__BTRC_WEAK_DEAD_BIT) != 0u)\n     '
+            '   __btrc_arc_lock_relax();\n    found->target = NULL;\n    btrc_weak_rele'
+            'ase(found);\n}'
+        ),
+        depends_on=('__btrc_weak_state', '__btrc_arc_lock_state', '__btrc_ptr_hash', 'btrc_weak_release'),
+        required_headers=('stdatomic.h', 'stddef.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=False,
+        realtime_effect='arc',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='arc',
+        name='__btrc_ui_destroy_state',
+        c_source=(
+            '/* Optional main-thread destructor affinity dispatcher for @ui classes. '
+            '*/\ntypedef void (*BtrcUiDestroyDispatcher)(void (*destroy_fn)(void*), vo'
+            'id* obj);\nstatic _Atomic(BtrcUiDestroyDispatcher) __btrc_ui_destroy_disp'
+            'atcher;\nstatic _Atomic uint64_t __btrc_ui_destroy_thread_token;'
+        ),
+        depends_on=(),
+        required_headers=('stdatomic.h', 'stdint.h'),
+        provided_types=('BtrcUiDestroyDispatcher',),
+        provided_objects=('__btrc_ui_destroy_dispatcher', '__btrc_ui_destroy_thread_token'),
+        source_visible=False,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='arc',
+        name='btrc_current_thread_token',
+        c_source=(
+            'static inline uint64_t btrc_current_thread_token(void) {\n#if defined(__E'
+            'MSCRIPTEN__)\n    return 1ULL;\n#else\n    pthread_t current = pthread_self'
+            '();\n    uint64_t token = 0ULL;\n    size_t copy_bytes = sizeof(current) <'
+            ' sizeof(token) ? sizeof(current) : sizeof(token);\n    memcpy(&token, &cu'
+            'rrent, copy_bytes);\n    return token == 0ULL ? 1ULL : token;\n#endif\n}'
+        ),
+        depends_on=(),
+        required_headers=('pthread.h', 'stddef.h', 'stdint.h', 'string.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='arc',
+        name='btrc_register_ui_destructor_dispatcher',
+        c_source=(
+            'static inline void btrc_register_ui_destructor_dispatcher(\n        BtrcU'
+            'iDestroyDispatcher fn, uint64_t ui_thread_token) {\n    uint64_t token = '
+            'ui_thread_token != 0ULL ? ui_thread_token : btrc_current_thread_token();'
+            '\n    atomic_store_explicit(&__btrc_ui_destroy_thread_token, token, memor'
+            'y_order_release);\n    atomic_store_explicit(&__btrc_ui_destroy_dispatche'
+            'r, fn, memory_order_release);\n}'
+        ),
+        depends_on=('__btrc_ui_destroy_state', 'btrc_current_thread_token'),
+        required_headers=('stdatomic.h', 'stdint.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='runtime',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='arc',
+        name='btrc_clear_ui_destructor_dispatcher',
+        c_source=(
+            'static inline void btrc_clear_ui_destructor_dispatcher(void) {\n    atomi'
+            'c_store_explicit(\n        &__btrc_ui_destroy_dispatcher, (BtrcUiDestroyD'
+            'ispatcher)0, memory_order_release);\n    atomic_store_explicit(&__btrc_ui'
+            '_destroy_thread_token, 0ULL, memory_order_release);\n}'
+        ),
+        depends_on=('__btrc_ui_destroy_state',),
+        required_headers=('stdatomic.h', 'stdint.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='safe',
+    ),
+    GeneratedRuntimeHelperRow(
+        category='arc',
+        name='btrc_destroy_on_ui_thread',
+        c_source=(
+            'static inline void btrc_destroy_on_ui_thread(\n        void (*destroy_fn)'
+            '(void*), void* obj) {\n    if (!destroy_fn) return;\n    BtrcUiDestroyDisp'
+            'atcher fn = atomic_load_explicit(\n        &__btrc_ui_destroy_dispatcher,'
+            ' memory_order_acquire);\n    if (!fn) {\n        destroy_fn(obj);\n        '
+            'return;\n    }\n    uint64_t ui_token = atomic_load_explicit(\n        &__b'
+            'trc_ui_destroy_thread_token, memory_order_acquire);\n    if (ui_token != '
+            '0ULL && btrc_current_thread_token() != ui_token) {\n        fn(destroy_fn'
+            ', obj);\n        return;\n    }\n    destroy_fn(obj);\n}'
+        ),
+        depends_on=('__btrc_ui_destroy_state', 'btrc_current_thread_token'),
+        required_headers=('stdatomic.h', 'stdint.h'),
+        provided_types=(),
+        provided_objects=(),
+        source_visible=True,
+        realtime_effect='arc',
+    ),
 )
 
 INTRINSIC_EFFECT_ROWS: tuple[GeneratedIntrinsicEffectRow, ...] = (

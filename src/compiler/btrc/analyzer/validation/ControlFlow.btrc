@@ -462,6 +462,7 @@ class ControlFlowValidator {
 		Map<string, bool> previousParameterNames = self.types.cloneFlags(self.state.parameterNames);
 		Map<string, bool> previousBorrowedBindings = self.types.cloneFlags(self.state.borrowedBindings);
 		Map<string, bool> previousLocalBindings = self.types.cloneFlags(self.state.localBindings);
+		Map<string, bool> previousWeakBindings = self.types.cloneFlags(self.state.weakBindings);
 		Map<string, string> previousActiveBorrows = self.types.cloneActiveBorrows();
 		Map<string, Vector<string>> previousBorrowerTargets = self.types.cloneBorrowerTargets();
 		Map<string, int> previousBindingOrders = self.types.cloneBindingOrders();
@@ -473,6 +474,7 @@ class ControlFlowValidator {
 		self.state.parameterNames = {};
 		self.state.borrowedBindings = self.types.cloneFlags(plan.borrowedBindings);
 		self.state.localBindings = self.types.cloneFlags(plan.localBindings);
+		self.state.weakBindings = {};
 		self.state.activeBorrows = {};
 		self.state.borrowerTargets = {};
 		self.state.bindingOrders = {};
@@ -503,6 +505,7 @@ class ControlFlowValidator {
 		self.state.parameterNames = previousParameterNames;
 		self.state.borrowedBindings = previousBorrowedBindings;
 		self.state.localBindings = previousLocalBindings;
+		self.state.weakBindings = previousWeakBindings;
 		self.state.activeBorrows = previousActiveBorrows;
 		self.state.borrowerTargets = previousBorrowerTargets;
 		self.state.bindingOrders = previousBindingOrders;
@@ -887,10 +890,12 @@ class ControlFlowValidator {
 		self.flow.bind(statement.varName);
 		Map<string, bool> previousBorrowedBindings = self.types.cloneFlags(self.state.borrowedBindings);
 		Map<string, bool> previousLocalBindings = self.types.cloneFlags(self.state.localBindings);
+		Map<string, bool> previousWeakBindings = self.types.cloneFlags(self.state.weakBindings);
 		Map<string, string> previousActiveBorrows = self.types.cloneActiveBorrows();
 		Map<string, Vector<string>> previousBorrowerTargets = self.types.cloneBorrowerTargets();
 		Map<string, int> previousBindingOrders = self.types.cloneBindingOrders();
 		self.state.localBindings.put(statement.varName, true);
+		self.state.weakBindings.remove(statement.varName);
 		self.types.clearShadowedBorrow(statement.varName);
 		if (self.ownership.managedOwnershipType(first) && !protocolOwnsFirst) {
 			self.state.borrowedBindings.put(statement.varName, true);
@@ -919,6 +924,7 @@ class ControlFlowValidator {
 			self.flow.bind(valueName);
 			self.state.borrowedBindings.remove(valueName);
 			self.state.localBindings.put(valueName, true);
+			self.state.weakBindings.remove(valueName);
 			self.types.clearShadowedBorrow(valueName);
 		}
 
@@ -931,6 +937,7 @@ class ControlFlowValidator {
 		self.validateLoopBody(statement.bodyNode, bodyVars, none, [], null);
 		self.state.borrowedBindings = previousBorrowedBindings;
 		self.state.localBindings = previousLocalBindings;
+		self.state.weakBindings = previousWeakBindings;
 		self.state.activeBorrows = previousActiveBorrows;
 		self.state.borrowerTargets = previousBorrowerTargets;
 		self.state.bindingOrders = previousBindingOrders;
@@ -944,6 +951,8 @@ class ControlFlowValidator {
 	 * `backEdge` (a do-while condition) could kill is dropped first. `entry`
 	 * is the flow before the loop when its head was already narrowed. */
 	private void validateLoopBody(Node? body, Map<string, Node> vars, Map<string, bool> proven, Vector<Node> backEdge, NullableFlowState? entry) {
+		Map<string, Node>? previousFlowVars = self.flow.activeVars;
+		self.flow.activeVars = vars;
 		NullableFlowState before = self.flow.snapshot();
 		if (entry != null) { before = entry; }
 		Vector<Node> parts = [];
@@ -956,6 +965,7 @@ class ControlFlowValidator {
 		NullableFlowState iteration = self.flow.snapshot();
 		self.flow.restore(head);
 		self.flow.replaceFacts(iteration.reachable ? NullableFlow.intersect(before.facts, iteration.facts) : before.facts);
+		self.flow.activeVars = previousFlowVars;
 	}
 
 	public void validateLoop(Node statement, Map<string, Node> vars) {
@@ -1006,6 +1016,7 @@ class ControlFlowValidator {
 			Map<string, string> previousFlowBindings = self.flow.saveBindings();
 			Map<string, Node> caseVars = TypeValidator.cloneTypes(vars);
 			Map<string, bool> previousCaseLocals = self.types.cloneFlags(self.state.localBindings);
+			Map<string, bool> previousCaseWeak = self.types.cloneFlags(self.state.weakBindings);
 			Map<string, bool> previousCaseBorrowed = self.types.cloneFlags(self.state.borrowedBindings);
 			Map<string, string> previousCaseActiveBorrows = self.types.cloneActiveBorrows();
 			Map<string, Vector<string>> previousCaseBorrowerTargets = self.types.cloneBorrowerTargets();
@@ -1028,6 +1039,7 @@ class ControlFlowValidator {
 			self.flow.restore(caseEntry);
 			self.flow.restoreBindings(previousFlowBindings);
 			self.state.localBindings = previousCaseLocals;
+			self.state.weakBindings = previousCaseWeak;
 			self.state.borrowedBindings = previousCaseBorrowed;
 			self.state.activeBorrows = previousCaseActiveBorrows;
 			self.state.borrowerTargets = previousCaseBorrowerTargets;
@@ -1058,6 +1070,7 @@ class ControlFlowValidator {
 		if (block == null) { return; }
 		Map<string, bool> previousBorrowedBindings = self.types.cloneFlags(self.state.borrowedBindings);
 		Map<string, bool> previousLocalBindings = self.types.cloneFlags(self.state.localBindings);
+		Map<string, bool> previousWeakBindings = self.types.cloneFlags(self.state.weakBindings);
 		Map<string, string> previousActiveBorrows = self.types.cloneActiveBorrows();
 		Map<string, Vector<string>> previousBorrowerTargets = self.types.cloneBorrowerTargets();
 		Map<string, int> previousBindingOrders = self.types.cloneBindingOrders();
@@ -1066,6 +1079,8 @@ class ControlFlowValidator {
 		Map<string, bool> noReservedNames = {};
 		self.names.validateDirectLocalNames(block, noReservedNames);
 		Map<string, Node> vars = TypeValidator.cloneTypes(outerVars);
+		Map<string, Node>? previousFlowVars = self.flow.activeVars;
+		self.flow.activeVars = vars;
 		Map<string, string> previousFlowBindings = self.flow.saveBindings();
 		bool terminal = false;
 		int index = 0;
@@ -1079,9 +1094,11 @@ class ControlFlowValidator {
 			terminal = self.directTerminal(statement);
 			index = index + 1;
 		}
+		self.flow.activeVars = previousFlowVars;
 		self.flow.restoreBindings(previousFlowBindings);
 		self.state.borrowedBindings = previousBorrowedBindings;
 		self.state.localBindings = previousLocalBindings;
+		self.state.weakBindings = previousWeakBindings;
 		self.state.activeBorrows = previousActiveBorrows;
 		self.state.borrowerTargets = previousBorrowerTargets;
 		self.state.bindingOrders = previousBindingOrders;
@@ -1173,8 +1190,10 @@ class ControlFlowValidator {
 		self.state.borrowedBindings.remove(declaration.name);
 		if (self.state.owner != "") {
 			self.state.localBindings.put(declaration.name, true);
+			if (declaration.isWeak) { self.state.weakBindings.put(declaration.name, true); }
+			else { self.state.weakBindings.remove(declaration.name); }
 			self.flow.bind(declaration.name);
-			self.flow.declared(declaration.name, declared, declaration.initializer, vars);
+			if (!declaration.isWeak) { self.flow.declared(declaration.name, declared, declaration.initializer, vars); }
 		}
 		if (!isGlobal) {
 			self.types.clearShadowedBorrow(declaration.name);
@@ -1213,11 +1232,14 @@ class ControlFlowValidator {
 
 	public void validateCFor(Node statement, Map<string, Node> vars) {
 		Map<string, bool> previousLocalBindings = self.types.cloneFlags(self.state.localBindings);
+		Map<string, bool> previousWeakBindings = self.types.cloneFlags(self.state.weakBindings);
 		Map<string, string> previousActiveBorrows = self.types.cloneActiveBorrows();
 		Map<string, Vector<string>> previousBorrowerTargets = self.types.cloneBorrowerTargets();
 		Map<string, int> previousBindingOrders = self.types.cloneBindingOrders();
 		Map<string, string> previousFlowBindings = self.flow.saveBindings();
 		Map<string, Node> loopVars = TypeValidator.cloneTypes(vars);
+		Map<string, Node>? previousFlowVars = self.flow.activeVars;
+		self.flow.activeVars = loopVars;
 		if (statement.init != null) {
 			if (statement.init.kind == NK_FOR_INIT_VAR) {
 				Map<string, bool> initNames = {};
@@ -1266,9 +1288,11 @@ class ControlFlowValidator {
 		self.state.loopDepth = previousLoop;
 		self.state.breakDepth = previousBreak;
 		self.state.localBindings = previousLocalBindings;
+		self.state.weakBindings = previousWeakBindings;
 		self.state.activeBorrows = previousActiveBorrows;
 		self.state.borrowerTargets = previousBorrowerTargets;
 		self.state.bindingOrders = previousBindingOrders;
+		self.flow.activeVars = previousFlowVars;
 		self.flow.restoreBindings(previousFlowBindings);
 	}
 
@@ -1281,6 +1305,7 @@ class ControlFlowValidator {
 		if (statement.catchBlock != null) {
 			Map<string, string> previousFlowBindings = self.flow.saveBindings();
 			Map<string, bool> previousCatchLocals = self.types.cloneFlags(self.state.localBindings);
+			Map<string, bool> previousCatchWeak = self.types.cloneFlags(self.state.weakBindings);
 			Map<string, string> previousCatchBorrows = self.types.cloneActiveBorrows();
 			Map<string, Vector<string>> previousCatchTargets = self.types.cloneBorrowerTargets();
 			Map<string, int> previousCatchOrders = self.types.cloneBindingOrders();
@@ -1299,12 +1324,14 @@ class ControlFlowValidator {
 				catchNames.put(statement.catchVar, true);
 				catchVars.put(statement.catchVar, catchType);
 				self.state.localBindings.put(statement.catchVar, true);
+				self.state.weakBindings.remove(statement.catchVar);
 				self.types.clearShadowedBorrow(statement.catchVar);
 				self.flow.bind(statement.catchVar);
 			}
 			self.names.validateDirectLocalNames(statement.catchBlock, catchNames);
 			self.validateBlock(statement.catchBlock,  catchVars);
 			self.state.localBindings = previousCatchLocals;
+			self.state.weakBindings = previousCatchWeak;
 			self.state.activeBorrows = previousCatchBorrows;
 			self.state.borrowerTargets = previousCatchTargets;
 			self.state.bindingOrders = previousCatchOrders;
@@ -1461,6 +1488,7 @@ class NullableFlow {
 	private Map<Node, NullableFlowState> jumpFlows = {};
 	/* The declared type a `return` in the body being validated stores into. */
 	public Node? returnTarget = null;
+	public Map<string, Node>? activeVars = null;
 
 	public NullableFlow(SemanticValidationState state, TypeValidator types, HostedAbiRepository hostedAbi) {
 		self.state = state;
@@ -1578,7 +1606,8 @@ class NullableFlow {
 	/* ---- access paths ---- */
 
 	public string path(Node? expression) {
-		if (expression == null || expression.kind != NK_FIELD_ACCESS_EXPR) { return self.bindingPath(expression); }
+		if (expression == null) { return ""; }
+		if (expression.kind != NK_FIELD_ACCESS_EXPR) { return self.bindingPath(expression); }
 		Vector<string> fields = [];
 		Node? root = expression;
 		while (root != null && root.kind == NK_FIELD_ACCESS_EXPR) {
@@ -1587,15 +1616,62 @@ class NullableFlow {
 		}
 		string binding = self.bindingPath(root);
 		if (binding.isEmpty()) { return ""; }
-		fields.push(binding);
 		fields.reverse();
-		return fields.join(".");
+		if (self.pathTraversesWeakFields(root, fields)) { return ""; }
+		return binding + "." + fields.join(".");
+	}
+
+	private bool pathTraversesWeakFields(Node? root, Vector<string> fields) {
+		if (root == null || fields.length == 0) { return false; }
+		Analyzed analyzed = self.state.analyzed;
+		Node? currentType = null;
+		bool isClassRoot = false;
+		string currentBase = "";
+		if (root.kind == NK_SELF_EXPR) {
+			Map<string, Node>? activeVars = self.activeVars;
+			if (activeVars != null && activeVars.has("self")) { currentType = activeVars.get("self"); }
+		} else if (root.kind == NK_IDENTIFIER) {
+			if (self.bindings.has(root.name)) {
+				Map<string, Node>? activeVars = self.activeVars;
+				if (activeVars != null && activeVars.has(root.name)) { currentType = activeVars.get(root.name); }
+			} else if (analyzed.globalVarTypes.has(root.name)) {
+				currentType = analyzed.globalVarTypes.get(root.name);
+			} else if (analyzed.isClass(root.name) || analyzed.isGenericClass(root.name)) {
+				isClassRoot = true;
+				currentBase = root.name;
+			}
+		}
+		int i = 0;
+		while (i < fields.length) {
+			string fieldName = fields.get(i);
+			if (isClassRoot) {
+				Node? member = analyzed.isGenericClass(currentBase) ? SemanticTypeSystem.genericMember(analyzed, currentBase, fieldName) : analyzed.classMember(currentBase, fieldName);
+				isClassRoot = false;
+				if (member == null || member.kind != NK_FIELD_DECL || member.access != "class") { return false; }
+				if (member.isWeak) { return true; }
+				currentType = self.types.resolveAliases(member.type);
+			} else {
+				if (currentType == null) { return false; }
+				Node? resolved = self.types.resolveAliases(currentType);
+				if (resolved == null || !analyzed.isAnyClass(resolved.base)) { return false; }
+				Node? member = DeclarationRegistry.instanceMemberForType(analyzed, resolved, fieldName);
+				if (member == null || member.kind != NK_FIELD_DECL || member.access == "class") { return false; }
+				if (member.isWeak) { return true; }
+				currentType = member.type;
+			}
+			i = i + 1;
+		}
+		return false;
 	}
 
 	private string bindingPath(Node? expression) {
 		if (expression == null) { return ""; }
 		if (expression.kind == NK_IDENTIFIER) {
-			if (self.bindings.has(expression.name)) { return self.bindings.get(expression.name); }
+			if (self.bindings.has(expression.name)) {
+				if (self.state.weakBindings.has(expression.name)) { return ""; }
+				return self.bindings.get(expression.name);
+			}
+			if (self.state.analyzed.weakGlobals.has(expression.name)) { return ""; }
 			if (self.state.analyzed.globalVarTypes.has(expression.name)) { return "g:" + expression.name; }
 			/* A class's static storage is global storage any call can change. */
 			if (self.state.analyzed.isClass(expression.name) || self.state.analyzed.isGenericClass(expression.name)) { return "g:@" + expression.name; }

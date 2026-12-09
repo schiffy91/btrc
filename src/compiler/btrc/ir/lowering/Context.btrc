@@ -91,6 +91,7 @@ class LoweringContext {
 		}
 	}
 	public Map<string, bool> borrowedLocalBindings;
+	public Map<string, bool> weakLocalBindings;
 	public Map<string, string> sourceLexicalBindings;
 	public Map<string, IRNode> arrayCapacities;
 	public int tryDepth;
@@ -149,6 +150,7 @@ class LoweringContext {
 		self.hostedConversions = {};
 		self.packAlignments = {};
 		self.borrowedLocalBindings = {};
+		self.weakLocalBindings = {};
 		self.sourceLexicalBindings = {};
 		self.arrayCapacities = {};
 		self.tryDepth = 0;
@@ -399,7 +401,33 @@ class LoweringContext {
 		}
 	}
 
-	public OwnershipOperandEnvironment ownershipEnvironment(Map<string, Node> variableTypes) { return OwnershipOperandEnvironment(variableTypes, self.activeTypeMap, self.sourceLexicalBindings, self.genericBody || self.callDefaultTypeDepth > 0, self.callDefaultTypeDepth > 0, self.currentPropertyBacking); }
+	public Vector<string> snapshotWeakBindings() {
+		Vector<string> snapshot = [];
+		Vector<string> names = self.weakLocalBindings.keys();
+		int index = 0;
+		while (index < names.length) {
+			snapshot.push(names.get(index));
+			index = index + 1;
+		}
+		return snapshot;
+	}
+
+	public void restoreWeakBindings(Vector<string> snapshot) {
+		Vector<string> names = self.weakLocalBindings.keys();
+		int index = 0;
+		while (index < names.length) {
+			self.weakLocalBindings.remove(names.get(index));
+			index = index + 1;
+		}
+		index = 0;
+		while (index < snapshot.length) {
+			self.weakLocalBindings.put(snapshot.get(index), true);
+			index = index + 1;
+		}
+		self.ownershipEpoch = self.ownershipEpoch + 1;
+	}
+
+	public OwnershipOperandEnvironment ownershipEnvironment(Map<string, Node> variableTypes) { return OwnershipOperandEnvironment(variableTypes, self.activeTypeMap, self.sourceLexicalBindings, self.weakLocalBindings, self.genericBody || self.callDefaultTypeDepth > 0, self.callDefaultTypeDepth > 0, self.currentPropertyBacking); }
 
 	public void referenceHelper(string name) { self.helperReferences.put(name, true); }
 

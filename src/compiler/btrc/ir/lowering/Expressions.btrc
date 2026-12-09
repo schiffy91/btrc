@@ -367,7 +367,10 @@ class ExpressionLowerer {
 		IRNode lowered = self.lowerFieldAccessCore(expression, varTypes, callableFlow);
 		boundary.restore();
 		Node? resultType = self.operandPlanner.expressionStorageType(expression, environment);
-		return boundary.finish(lowered, resultType, self.managedValues.isManaged(self.cTypes.resolveBodyType(resultType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0)) && !self.ownershipSemantics.customPropertyGetterProjection(expression, environment));
+		bool ownedProjection = self.ownershipSemantics.customPropertyGetterProjection(expression, environment) || self.ownershipSemantics.isWeakFieldAccess(expression, environment);
+		bool managedResult = self.managedValues.isManaged(self.cTypes.resolveBodyType(resultType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0));
+		boundary.resultOwned = managedResult && ownedProjection;
+		return boundary.finish(lowered, resultType, managedResult && !ownedProjection);
 	}
 
 	public IRNode lowerOwnedIndex(Node expression, Map<string, Node> varTypes, CallableFlowState callableFlow) {
@@ -1270,8 +1273,15 @@ class ExpressionLowerer {
 				return IRNode.dereference(address);
 			}
 			if (varTypes.has(node.name)) {
+				string cName = self.context.sourceCName(node.name);
+				if (self.context.sourceLexicalBindings.has(node.name) ? self.context.weakLocalBindings.has(node.name) : self.analyzed.weakGlobals.has(node.name)) {
+					return self.lowerWeakSlotLoad(IRNode.variable(cName), self.resolvedExpressionType(node, varTypes));
+				}
 				Node bindingType = varTypes.get(node.name);
-				return IRNode.recordArrayValue(IRNode.variable(self.context.sourceCName(node.name)), bindingType != null && bindingType.isArray);
+				return IRNode.recordArrayValue(IRNode.variable(cName), bindingType != null && bindingType.isArray);
+			}
+			if (self.analyzed.weakGlobals.has(node.name)) {
+				return self.lowerWeakSlotLoad(IRNode.variable(node.name), self.resolvedExpressionType(node, varTypes));
 			}
 			return IRNode.variable(node.name);
 		}
@@ -2399,6 +2409,9 @@ class ExpressionLowerer {
      * stored through or have its address taken. Ordering for a target's own
      * operands belongs to the enclosing assignment/update boundary. */
 	public IRNode lowerStorageTarget(Node target, Map<string, Node> varTypes, CallableFlowState callableFlow) {
+		if (target.kind == NK_IDENTIFIER && self.ownershipSemantics.isWeakBinding(target.name)) {
+			return IRNode.variable(self.context.sourceLexicalBindings.has(target.name) ? self.context.sourceCName(target.name) : target.name);
+		}
 		if (target.kind == NK_INDEX_EXPR) {
 			return self.lowerIndexCore(target, varTypes, callableFlow);
 		}
@@ -3604,6 +3617,16 @@ class ExpressionLowerer {
 		return node.field;
 	}
 
+	private IRNode lowerWeakSlotLoad(IRNode slot, Node? resultType) {
+		self.context.referenceHelper("__btrc_weak_load_slot");
+		string cType = resultType != null ? self.cTypes.lower(resultType) : "void*";
+		IRNode call = IRNode.call("__btrc_weak_load_slot", [IRNode.addressOf(slot)]);
+		((IRCallPayload)call.payload).helperRef = "__btrc_weak_load_slot";
+		IRNode cast = IRNode.cast(cType, call);
+		self.recordValueType(cast, resultType);
+		return cast;
+	}
+
 	public IRNode lowerFieldAccessCore(Node node, Map<string, Node> varTypes, CallableFlowState callableFlow) {
 		/* `Class.entry` names a static entry point: its descriptor's address. */
 		IRNode? shader = self.gpu.entryValue(node, varTypes);
@@ -3640,7 +3663,11 @@ class ExpressionLowerer {
 				self.recordValueType(getter, self.resolvedExpressionType(node, varTypes));
 				return getter;
 			}
-			if (self.classStaticField(node) != null) {
+			Node? genericStaticFld = self.classStaticField(node);
+			if (genericStaticFld != null) {
+				if (genericStaticFld.isWeak) {
+					return self.lowerWeakSlotLoad(IRNode.variable(prefix + "_" + node.field), self.resolvedExpressionType(node, varTypes));
+				}
 				return IRNode.variable(prefix + "_" + node.field);
 			}
 			Node? staticMethod = self.analyzed.isGenericClass(ownerType.base) ? self.analyzed.genericClassMethod(ownerType.base, node.field) : self.analyzed.classMethod(ownerType.base, node.field);
@@ -3661,7 +3688,11 @@ class ExpressionLowerer {
 			self.recordValueType(getter, self.resolvedExpressionType(node, varTypes));
 			return getter;
 		}
-		if (!lexicalReceiver && self.classStaticField(node) != null) {
+		Node? namedStaticFld = lexicalReceiver ? null : self.classStaticField(node);
+		if (namedStaticFld != null) {
+			if (namedStaticFld.isWeak) {
+				return self.lowerWeakSlotLoad(IRNode.variable(self.classStaticFieldName(node)), self.resolvedExpressionType(node, varTypes));
+			}
 			return IRNode.variable(self.classStaticFieldName(node));
 		}
 		/* A static method used as a value is its lowered free-function symbol,
@@ -3716,6 +3747,7 @@ class ExpressionLowerer {
          * Keeping both the guard and access on the temp is essential: a call,
          * update, or other side-effecting receiver must execute exactly once.
          * Property getters use the same guarded receiver path. */
+		bool isWeakInstance = property != null && property.kind == NK_FIELD_DECL && property.isWeak;
 		if (node.optional) {
 			string receiverName = self.context.freshTemporary("__btrc_optional");
 			string receiverType = "void*";
@@ -3730,7 +3762,8 @@ class ExpressionLowerer {
 				string prefix = DeclarationRegistry.instanceFunctionPrefix(self.analyzed, ot);
 				access = IRNode.call(prefix + "_get_" + node.field, getterArgs);
 			} else {
-				access = IRNode.fieldAccess(receiver, fieldName, true);
+				IRNode fieldExpr = IRNode.fieldAccess(receiver, fieldName, true);
+				access = isWeakInstance ? self.lowerWeakSlotLoad(fieldExpr, self.resolvedExpressionType(node, varTypes)) : fieldExpr;
 			}
 			Vector<IRNode> declarations = [];
 			declarations.push(IRNode.variableDeclaration(receiverType, receiverName, null));
@@ -3759,6 +3792,9 @@ class ExpressionLowerer {
 			arrow = true;
 		}
 		IRNode access = IRNode.fieldAccess(obj, fieldName, arrow);
+		if (isWeakInstance) {
+			return self.lowerWeakSlotLoad(access, self.resolvedExpressionType(node, varTypes));
+		}
 		Node? resultType = self.resolvedExpressionType(node, varTypes);
 		return IRNode.recordArrayProjection(access, resultType != null && resultType.isArray);
 	}

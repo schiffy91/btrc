@@ -35,6 +35,8 @@ class SemanticValidationState {
      * analysis: whether the currently resolved name is local rather than the
      * same-spelled global. Scope entry/exit snapshots preserve shadowing. */
 	public Map<string, bool> localBindings;
+	/* Lexical `weak` local bindings currently in scope. */
+	public Map<string, bool> weakBindings;
 	/* Partially evaluated simple-enum constants, keyed by `Enum.member`.
      * The known map distinguishes a legitimate unknown macro-derived value
      * from a missing/invalid member. */
@@ -81,6 +83,7 @@ class SemanticValidationState {
 		self.parameterNames = {};
 		self.borrowedBindings = {};
 		self.localBindings = {};
+		self.weakBindings = {};
 		self.enumConstantValues = {};
 		self.enumConstantKnown = {};
 		self.generatedSymbols = {};
@@ -713,6 +716,61 @@ class TypeValidator implements IGpuArgumentRules {
 		if (role == "return") {
 			TypeValidator.fail(subject + " cannot be nonescaping struct '" + structName + "'; " + TypeValidator.nonescapingStructReason(), site);
 		}
+	}
+
+	public bool validateWeakType(Node? typeExpr, Node site) {
+		Node? canonical = self.resolveAliases(typeExpr);
+		if (canonical == null) { return false; }
+		if (canonical.isExtern || canonical.isRegister) {
+			TypeValidator.fail("weak reference cannot be 'extern' or 'register'", site);
+			return false;
+		}
+		if (!canonical.isNullable) {
+			TypeValidator.fail("weak reference must have a nullable type (use 'T?')", site);
+			return false;
+		}
+		int depth = canonical.pointerDepth - (TypeComposition.nullableCollapsesReferenceLayer(canonical, false) ? 1 : 0);
+		if (canonical.isArray || depth > 1 || canonical.nullableOuterDepth > 0) {
+			TypeValidator.fail("weak reference requires a nullable class or interface type", site);
+			return false;
+		}
+		if (self.state.typeParams.has(canonical.base)) { return true; }
+		Analyzed analyzed = self.state.analyzed;
+		bool isArcClass = analyzed.isAnyClass(canonical.base) && analyzed.nativeClassLanguage(canonical.base) == "";
+		bool isIface = analyzed.isInterface(canonical.base);
+		if (!isArcClass && !isIface) {
+			TypeValidator.fail("weak reference requires a nullable class or interface type", site);
+			return false;
+		}
+		analyzed.weakTargetBases.put(canonical.base, true);
+		return true;
+	}
+
+	public bool isWeakExpression(Node? expression, Map<string, Node> vars) {
+		if (expression == null) { return false; }
+		if (expression.kind == NK_IDENTIFIER) {
+			if (self.state.localBindings.has(expression.name)) { return self.state.weakBindings.has(expression.name); }
+			return self.state.analyzed.weakGlobals.has(expression.name);
+		}
+		if (expression.kind == NK_FIELD_ACCESS_EXPR) {
+			Analyzed analyzed = self.state.analyzed;
+			if (expression.obj != null && expression.obj.kind == NK_GENERIC_TYPE_REF && expression.obj.type != null) {
+				string base = expression.obj.type.base;
+				Node? member = analyzed.isGenericClass(base) ? SemanticTypeSystem.genericMember(analyzed, base, expression.field) : analyzed.classMember(base, expression.field);
+				return member != null && member.kind == NK_FIELD_DECL && member.access == "class" && member.isWeak;
+			}
+			if (expression.obj != null && expression.obj.kind == NK_IDENTIFIER && !self.state.localBindings.has(expression.obj.name) && analyzed.isAnyClass(expression.obj.name)) {
+				string base = expression.obj.name;
+				Node? member = analyzed.isGenericClass(base) ? SemanticTypeSystem.genericMember(analyzed, base, expression.field) : analyzed.classMember(base, expression.field);
+				return member != null && member.kind == NK_FIELD_DECL && member.access == "class" && member.isWeak;
+			}
+			Node? objType = self.resolveAliases(self.inferType(expression.obj, vars));
+			if (objType != null && analyzed.isAnyClass(objType.base)) {
+				Node? member = DeclarationRegistry.instanceMemberForType(analyzed, objType, expression.field);
+				return member != null && member.kind == NK_FIELD_DECL && member.access != "class" && member.isWeak;
+			}
+		}
+		return false;
 	}
 
 	class string accessPath(Node? expression) {

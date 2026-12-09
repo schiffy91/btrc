@@ -27,6 +27,7 @@ from src.compiler.python.ir.nodes import (
     IRFunctionPointerTypedef,
     IRFunctionRef,
     IRGlobalDecl,
+    IRIf,
     IRIndex,
     IRInitializerList,
     IRLiteral,
@@ -52,6 +53,7 @@ from src.compiler.python.syntax.ast.generated import (
     ListLiteral,
     MapLiteral,
     MethodDecl,
+    NullLiteral,
     PropertyDecl,
     SelfExpr,
     StructDecl,
@@ -538,6 +540,36 @@ class ClassLowerer:
         )
         value = prepared.value
         value = self._types.upcast_class_pointer(member.type, prepared.effective_type, value)
+        if getattr(member, "is_weak", False):
+            if not isinstance(member.initializer, NullLiteral):
+                self._session.require_helper("btrc_weak_store")
+                if prepared.owned:
+                    init_name = self._session.fresh_temp("__btrc_weak_init")
+                    field_stmts.append(
+                        IRVarDecl(c_type=CType(text=self._types.render(member.type)), name=init_name, init=value)
+                    )
+                    init_var = IRVar(name=init_name)
+                    field_stmts.append(
+                        IRExprStmt(
+                            expr=IRCall(
+                                callee="btrc_weak_store",
+                                args=[IRAddressOf(expr=target), IRCast(target_type=CType(text="void*"), expr=init_var)],
+                                helper_ref="btrc_weak_store",
+                            )
+                        )
+                    )
+                    field_stmts.append(IRExprStmt(expr=self._lifetime.release_value(init_var, member.type)))
+                else:
+                    field_stmts.append(
+                        IRExprStmt(
+                            expr=IRCall(
+                                callee="btrc_weak_store",
+                                args=[IRAddressOf(expr=target), IRCast(target_type=CType(text="void*"), expr=value)],
+                                helper_ref="btrc_weak_store",
+                            )
+                        )
+                    )
+            return field_stmts
         if self._values.is_arc(member.type):
             field_stmts.append(
                 IRExprStmt(
@@ -817,9 +849,48 @@ class ClassLowerer:
             )
         return declarations
 
+    def _class_is_ui(self, cls_info: ClassInfo) -> bool:
+        seen: set[str] = set()
+        current: ClassInfo | None = cls_info
+        while current is not None and current.name not in seen:
+            seen.add(current.name)
+            if current.is_ui:
+                return True
+            dtor = current.methods.get("__del__")
+            if dtor is not None and dtor.is_ui:
+                return True
+            current = self._analyzed.class_table.get(current.parent) if current.parent else None
+        return False
+
+    def _class_needs_weak_detach(self, cls_info: ClassInfo) -> bool:
+        targets = self._analyzed.weak_target_bases
+        if not targets:
+            return False
+        seen: set[str] = set()
+        pending: list[str] = [cls_info.name]
+        while pending:
+            cur = pending.pop()
+            if cur in seen:
+                continue
+            seen.add(cur)
+            if cur in targets:
+                return True
+            info = self._analyzed.class_table.get(cur)
+            if info is not None:
+                if info.parent:
+                    pending.append(info.parent)
+                pending.extend(info.interfaces)
+            else:
+                iface = self._analyzed.interface_table.get(cur)
+                if iface is not None and iface.parent:
+                    pending.append(iface.parent)
+        return False
+
     def emit_destructor(self, decl: ClassDecl, cls_info: ClassInfo) -> str | None:
         """Emit ClassName_destroy(self) which frees internal resources."""
         name = decl.name
+        is_ui_class = self._class_is_ui(cls_info)
+        needs_weak_detach = self._class_needs_weak_detach(cls_info)
         dtor = cls_info.methods.get("__del__")
         hook = None
         if dtor and dtor.body:
@@ -868,18 +939,72 @@ class ClassLowerer:
                 self._session.current_return_owned = previous_return_owned
             hook.role = "destructor_hook"
             self._session.module.function_defs.append(hook)
-        body_stmts = [
+        body_stmts: list[IRStmt] = [
             IRVarDecl(
                 c_type=CType(text=f"{name}*"),
                 name="self",
                 init=IRCast(target_type=CType(text=f"{name}*"), expr=IRVar(name="object")),
             )
         ]
+        if is_ui_class and hook is not None:
+            self._session.require_helper("__btrc_arc_hook_guard")
+            suppress_field = IRFieldAccess(
+                obj=IRFieldAccess(obj=IRVar(name="self"), field="__arc", arrow=True),
+                field="suppress_hook",
+                arrow=False,
+            )
+            body_stmts.append(
+                IRIf(
+                    condition=IRBinOp(left=suppress_field, op="==", right=IRLiteral(text="0")),
+                    then_block=IRBlock(
+                        stmts=[
+                            IRExprStmt(
+                                expr=IRCall(
+                                    callee="__btrc_arc_hook_guard",
+                                    args=[
+                                        IRFunctionRef(name=hook.name),
+                                        IRVar(name="object"),
+                                        IRLiteral(text="NULL"),
+                                        IRLiteral(text="0"),
+                                    ],
+                                    helper_ref="__btrc_arc_hook_guard",
+                                )
+                            )
+                        ]
+                    ),
+                )
+            )
+        if needs_weak_detach and not is_ui_class:
+            self._session.require_helper("__btrc_weak_detach")
+            body_stmts.append(
+                IRExprStmt(
+                    expr=IRCall(
+                        callee="__btrc_weak_detach",
+                        args=[IRVar(name="object")],
+                        helper_ref="__btrc_weak_detach",
+                    )
+                )
+            )
         # A destroy function's retains would take the try form too (section
         # 2.8); its field releases make none (D10).
         self._session.destructor_body = True
         try:
             for fname, fd in cls_info.instance_storage:
+                if getattr(fd, "is_weak", False):
+                    self._session.require_helper("btrc_weak_store")
+                    body_stmts.append(
+                        IRExprStmt(
+                            expr=IRCall(
+                                callee="btrc_weak_store",
+                                args=[
+                                    IRAddressOf(expr=IRFieldAccess(obj=IRVar(name="self"), field=fname, arrow=True)),
+                                    IRLiteral(text="NULL"),
+                                ],
+                                helper_ref="btrc_weak_store",
+                            )
+                        )
+                    )
+                    continue
                 resolved_ft = fd.type
                 if self._session.active_specialization is not None:
                     resolved_ft = self._session.active_specialization.substitution.resolve(resolved_ft) or resolved_ft
@@ -928,6 +1053,51 @@ class ClassLowerer:
         finally:
             self._session.destructor_body = False
         body_stmts.append(IRExprStmt(expr=IRCall(callee="free", args=[IRVar(name="self")])))
+        if is_ui_class:
+            impl_name = f"{name}_destroy_impl"
+            self._session.module.function_defs.append(
+                IRFunctionDef(
+                    name=impl_name,
+                    return_type=CType(text="void"),
+                    params=[IRParam(c_type=CType(text="void*"), name="object")],
+                    body=IRBlock(stmts=body_stmts),
+                    is_static=True,
+                    role=("destroy"),
+                )
+            )
+            trampoline_stmts: list[IRStmt] = []
+            if needs_weak_detach:
+                self._session.require_helper("__btrc_weak_detach")
+                trampoline_stmts.append(
+                    IRExprStmt(
+                        expr=IRCall(
+                            callee="__btrc_weak_detach",
+                            args=[IRVar(name="object")],
+                            helper_ref="__btrc_weak_detach",
+                        )
+                    )
+                )
+            self._session.require_helper("btrc_destroy_on_ui_thread")
+            trampoline_stmts.append(
+                IRExprStmt(
+                    expr=IRCall(
+                        callee="btrc_destroy_on_ui_thread",
+                        args=[IRFunctionRef(name=impl_name), IRVar(name="object")],
+                        helper_ref="btrc_destroy_on_ui_thread",
+                    )
+                )
+            )
+            self._session.module.function_defs.append(
+                IRFunctionDef(
+                    name=f"{name}_destroy",
+                    return_type=CType(text="void"),
+                    params=[IRParam(c_type=CType(text="void*"), name="object")],
+                    body=IRBlock(stmts=trampoline_stmts),
+                    is_static=self._specialized_linkage(),
+                    role=("destroy"),
+                )
+            )
+            return None
         self._session.module.function_defs.append(
             IRFunctionDef(
                 name=f"{name}_destroy",
@@ -1338,6 +1508,16 @@ class ClassLowerer:
             if not isinstance(member, FieldDecl) or member.access != "class":
                 continue
             field = member
+            if getattr(field, "is_weak", False):
+                self._session.module.global_decls.append(
+                    IRGlobalDecl(
+                        c_type=CType(text="void*"),
+                        name=f"{declaration.name}_{field.name}",
+                        init=IRLiteral(text="NULL"),
+                        is_static=True,
+                    )
+                )
+                continue
             provenance = CallableProvenance(
                 self._analyzed, self._session, self._types, self._signatures, self._expressions
             )
@@ -1455,6 +1635,8 @@ class ClassLowerer:
         else:
             specialization = self._session.active_specialization
             for field_name, field_decl in storage:
+                if getattr(field_decl, "is_weak", False):
+                    continue
                 field_type = getattr(field_decl, "type", None)
                 if field_type is None:
                     continue
@@ -1682,13 +1864,16 @@ class ClassLowerer:
         fields: list[IRStructField] = []
         fields.append(self._ownership.arc_header_field())
         for storage_name, member in cls_info.instance_storage:
-            fields.append(
-                self.lower_instance_storage_field(
-                    storage_name,
-                    member.type,
-                    provenance,
+            if getattr(member, "is_weak", False):
+                fields.append(IRStructField(c_type=CType(text="void*"), name=storage_name))
+            else:
+                fields.append(
+                    self.lower_instance_storage_field(
+                        storage_name,
+                        member.type,
+                        provenance,
+                    )
                 )
-            )
         self._session.module.struct_defs.append(
             IRStructDef(
                 name=decl.name,

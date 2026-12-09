@@ -525,6 +525,7 @@ def test_runtime_snapshot_reader_preserves_pinned_v1_rows(tmp_path: Path) -> Non
         encoding="utf-8",
     )
     for asset in (
+        "arc.c",
         "collections.c",
         "cycles.c",
         "mutex.c",

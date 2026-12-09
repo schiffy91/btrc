@@ -778,6 +778,7 @@ class BoundaryManifest:
             )
         helper_names = current_names | baseline_names
         assets = {
+            "asset.arc_c",
             "asset.btrc_rt_h",
             "asset.collections_c",
             "asset.core_c",
@@ -1278,6 +1279,7 @@ class _BoundaryCaptureSession:
 
     def _runtime_boundary(self, capability: BoundaryCapability) -> dict[str, bytes]:
         assets = {
+            "asset.arc_c": "arc.c",
             "asset.btrc_rt_h": "btrc_rt.h",
             "asset.collections_c": "collections.c",
             "asset.core_c": "core.c",
@@ -1311,6 +1313,7 @@ class _BoundaryCaptureSession:
                     b""
                     if channel
                     in {
+                        "asset.arc_c",
                         "asset.collections_c",
                         "asset.errors_c",
                         "asset.os_c",
@@ -1412,6 +1415,8 @@ class _BoundaryCaptureSession:
             asset_names += ("errors.c",)
         if (root / "os.c").is_file():
             asset_names += ("os.c",)
+        if (root / "arc.c").is_file():
+            asset_names += ("arc.c",)
         if RuntimeManifest._resolve_asset_path(root, "windows_daemon_image.h").is_file():
             asset_names += ("windows_daemon_image.h",)
         source_by_name = {}

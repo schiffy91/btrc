@@ -77,8 +77,10 @@ class AstCanonicalRenderer:
             # The side table renders only when it holds a block, so a program
             # without doc comments keeps its text; an identity never holds it.
             return self._positions and bool(node.doc_comments)
-        if name in {"decorators", "is_aspect", "is_state"}:
+        if name in {"decorators", "is_aspect", "is_state", "is_weak"}:
             return bool(getattr(node, name))
+        if name == "is_ui" and isinstance(node, generated_ast.ClassDecl):
+            return bool(node.is_ui)
         return self._positions or name not in self._POSITIONS
 
     def _field(self, node: Any, name: str, depth: int, template: bool) -> str:

@@ -355,6 +355,10 @@ class CycleBoundaryLowerer {
 			int memberIndex = 0;
 			while (memberIndex < members.length) {
 				Node member = members.get(memberIndex);
+				if (member.isWeak) {
+					memberIndex = memberIndex + 1;
+					continue;
+				}
 				string storageName = DeclarationRegistry.instanceStorageName(member);
 				if (storageName != "") {
 					Node resolved = resolvedTypes.get(memberIndex);

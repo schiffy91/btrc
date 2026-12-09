@@ -219,6 +219,78 @@
           }
         },
         {
+          "comment": "@noThrow and the words the grammar lets follow it",
+          "match": "(@noThrow)\\s+(weak)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
+          "comment": "@noalloc and the words the grammar lets follow it",
+          "match": "(@noalloc)\\s+(weak)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
+          "comment": "@nothrow and the words the grammar lets follow it",
+          "match": "(@nothrow)\\s+(weak)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
+          "comment": "@realtime and the words the grammar lets follow it",
+          "match": "(@realtime)\\s+(weak)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
+          "comment": "@state and the words the grammar lets follow it",
+          "match": "(@state)\\s+(weak)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
+          "comment": "@ui and the words the grammar lets follow it",
+          "match": "(@ui)\\s+(weak)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.annotation.btrc"
+            },
+            "2": {
+              "name": "storage.modifier.annotation.stage.btrc"
+            }
+          }
+        },
+        {
           "comment": "@ui(...) and the words the grammar lets open its clause",
           "match": "(@ui)\\s*(\\()\\s*(allowBlocking|blocking)\\b",
           "captures": {

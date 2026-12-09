@@ -917,6 +917,9 @@ class ExpressionValidator implements ICallInitializerValidator {
 			if (expression.operand.kind == NK_IDENTIFIER && vars.has(expression.operand.name) && vars.get(expression.operand.name).isRegister) {
 				TypeValidator.fail("Cannot take the address of register object '" + expression.operand.name + "'", expression);
 			}
+			if (self.types.isWeakExpression(expression.operand, vars)) {
+				TypeValidator.fail("cannot take address of weak reference", expression);
+			}
 			string flexibleMember = self.storage.flexibleArrayTarget(expression.operand, vars);
 			if (flexibleMember != "") {
 				TypeValidator.fail("Cannot take the address of flexible array member '" + flexibleMember + "'; use the member itself or an element's address", expression);
@@ -1316,6 +1319,9 @@ class ExpressionValidator implements ICallInitializerValidator {
 			string name = names.get(captureIndex);
 			if (vars.has(name) && self.state.localBindings.has(name)) {
 				if (vars.get(name).isRegister) { TypeValidator.fail("Cannot capture register object '" + name + "'", expression); }
+				if (self.state.weakBindings.has(name)) {
+					TypeValidator.fail("A lambda cannot capture weak variable '" + name + "'; promote it to a local or store it in a class field", expression);
+				}
 				/* Lifted environment fields are non-owning copies.  Model them as
                  * borrowed lexical proxies even when the enclosing local owns its
                  * slot, so rebind/release validation matches generated code. */
@@ -1374,11 +1380,13 @@ class ExpressionValidator implements ICallInitializerValidator {
 		Map<string, bool> previousBorrowedBindings = self.types.cloneFlags(self.state.borrowedBindings);
 		Map<string, bool> previousParameterNames = self.types.cloneFlags(self.state.parameterNames);
 		Map<string, bool> previousLocalBindings = self.types.cloneFlags(self.state.localBindings);
+		Map<string, bool> previousWeakBindings = self.types.cloneFlags(self.state.weakBindings);
 		Map<string, string> previousActiveBorrows = self.types.cloneActiveBorrows();
 		Map<string, Vector<string>> previousBorrowerTargets = self.types.cloneBorrowerTargets();
 		Map<string, int> previousBindingOrders = self.types.cloneBindingOrders();
 		self.state.borrowedBindings = self.types.cloneFlags(plan.borrowedBindings);
 		self.state.localBindings = self.types.cloneFlags(plan.localBindings);
+		self.state.weakBindings = {};
 		self.state.activeBorrows = {};
 		self.state.borrowerTargets = {};
 		self.state.bindingOrders = {};
@@ -1420,6 +1428,7 @@ class ExpressionValidator implements ICallInitializerValidator {
 		self.state.borrowedBindings = previousBorrowedBindings;
 		self.state.parameterNames = previousParameterNames;
 		self.state.localBindings = previousLocalBindings;
+		self.state.weakBindings = previousWeakBindings;
 		self.state.activeBorrows = previousActiveBorrows;
 		self.state.borrowerTargets = previousBorrowerTargets;
 		self.state.bindingOrders = previousBindingOrders;

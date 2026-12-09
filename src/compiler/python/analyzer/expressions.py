@@ -360,6 +360,9 @@ class ExpressionAnalyzer:
                 f"Cannot take the address of register object '{operand.name}'", expression.line, expression.col
             )
             return
+        if self.ownership.is_weak_expression(operand):
+            self.session.error("cannot take address of weak reference", expression.line, expression.col)
+            return
         flexible_member = self.aggregates.flexible_array_target(operand)
         if flexible_member is not None:
             self.session.error(

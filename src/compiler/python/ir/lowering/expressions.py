@@ -242,6 +242,7 @@ class PreparedProjectionStorage:
 class OptionalAccessPlan:
     field: str | None = None
     callee: str | None = None
+    is_weak_field: bool = False
 
 
 class ExpressionLowerer:
@@ -2234,7 +2235,12 @@ class ExpressionLowerer:
             self._session.consult_source(self._default_arguments.positioned_source(node))
             return IRLiteral(text=predefined)
         if self._session.local_is_declared(name):
-            return self._source_identifier_var(node, self._ownership.source_binding_c_name(name, provenance))
+            c_name = self._ownership.source_binding_c_name(name, provenance)
+            if self._ownership.is_weak_binding(name, provenance):
+                return self._lower_weak_slot_load(IRVar(name=c_name), self.resolved_expression_type(node))
+            return self._source_identifier_var(node, c_name)
+        if name in self._analyzed.weak_globals:
+            return self._lower_weak_slot_load(IRVar(name=name), self.resolved_expression_type(node))
         if name in self._analyzed.native_owned_globals:
             prefix = "__btrc_objc_read_" if name in self._objective_c_globals else "__btrc_native_read_"
             call = IRCall(callee=prefix + name, args=[])
@@ -2493,15 +2499,15 @@ class ExpressionLowerer:
             self._analyzed.class_table, self._session.type_of(node.obj), node.field
         )
         dependencies = self._ownership.borrowed_projection_owner_operands(node.obj, provenance)
+        owned_projection = self._ownership.projection_is_owned_call(node) or self._ownership.is_weak_field_access(node)
         sequenced = self._sequence_operands(
             [*dependencies, node.obj],
             provenance,
             materialization=FieldAccessMaterialization(node),
             result_type=result_type,
             pin_nodes=[node.obj] if custom_getter else [],
-            promote_result=bool(
-                self._values.is_managed(result_type) and (not self._ownership.projection_is_owned_call(node))
-            ),
+            promote_result=bool(self._values.is_managed(result_type) and (not owned_projection)),
+            result_owned=bool(self._values.is_managed(result_type) and owned_projection),
         )
         if sequenced is not None:
             return sequenced
@@ -2671,6 +2677,13 @@ class ExpressionLowerer:
                 lowered_receiver=self.lower_expr(target.obj, provenance),
                 ownership_operation=ownership_operation,
             )
+        if plan.is_weak and isinstance(target, Identifier):
+            c_name = (
+                self._ownership.source_binding_c_name(target.name, provenance)
+                if self._session.local_is_declared(target.name)
+                else target.name
+            )
+            return self._storage.materialize_target(plan, lowered_target=IRVar(name=c_name))
         return self._storage.materialize_target(
             plan,
             lowered_target=self.lower_expr(target, provenance),
@@ -2749,6 +2762,9 @@ class ExpressionLowerer:
             symbol = f"{prefix}_{node.field}"
             if method is not None and method.access == "class":
                 return IRFunctionRef(name=self._cleanup_scope.foreign_entry(symbol))
+            static_field = class_info.static_fields.get(node.field)
+            if static_field is not None and getattr(static_field, "is_weak", False):
+                return self._lower_weak_slot_load(IRVar(name=symbol), self.resolved_expression_type(node))
             return IRVar(name=symbol)
         if isinstance(node.obj, Identifier) and node.obj.name == "MemoryOrder":
             names = {
@@ -2842,6 +2858,9 @@ class ExpressionLowerer:
             symbol = f"{node.obj.name}_{node.field}"
             if method is not None and method.access == "class":
                 return IRFunctionRef(name=self._cleanup_scope.foreign_entry(symbol))
+            static_field = class_info.static_fields.get(node.field)
+            if static_field is not None and getattr(static_field, "is_weak", False):
+                return self._lower_weak_slot_load(IRVar(name=symbol), self.resolved_expression_type(node))
             return IRVar(name=symbol)
         if obj_type and obj_type.base in self._analyzed.class_table:
             cls_info = self._analyzed.class_table[obj_type.base]
@@ -2861,15 +2880,30 @@ class ExpressionLowerer:
                 getter = IRCall(callee=f"{callee_prefix}_get_{node.field}", args=[obj])
                 self._record_value_type(getter, result_type)
                 return getter
+        is_weak_instance = self._ownership.is_weak_field_access(node)
         if node.optional:
             return self._lower_optional_access(
                 obj,
                 obj_type,
                 self.resolved_expression_type(node),
-                OptionalAccessPlan(field=field_name),
+                OptionalAccessPlan(field=field_name, is_weak_field=is_weak_instance),
             )
         field = IRFieldAccess(obj=obj, field=field_name, arrow=self.receiver_uses_arrow(obj_type, explicit=node.arrow))
+        if is_weak_instance:
+            return self._lower_weak_slot_load(field, self.resolved_expression_type(node))
         return field.record_array_projection(self._session.type_of(node))
+
+    def _lower_weak_slot_load(self, slot: IRExpr, result_type: TypeExpr | None) -> IRExpr:
+        self._session.require_helper("__btrc_weak_load_slot")
+        c_type = self._types.render(result_type) if result_type is not None else "void*"
+        call = IRCall(
+            callee="__btrc_weak_load_slot",
+            args=[IRAddressOf(expr=slot)],
+            helper_ref="__btrc_weak_load_slot",
+        )
+        cast = IRCast(target_type=CType(text=c_type), expr=call)
+        self._record_value_type(cast, result_type)
+        return cast
 
     def receiver_uses_arrow(self, receiver_type, *, explicit: bool = False) -> bool:
         """Choose C member syntax from the receiver's concrete storage shape."""
@@ -2892,7 +2926,8 @@ class ExpressionLowerer:
         if plan.callee is not None:
             access = IRCall(callee=plan.callee, args=[temporary])
         elif plan.field is not None:
-            access = IRFieldAccess(obj=temporary, field=plan.field, arrow=True)
+            field_expr = IRFieldAccess(obj=temporary, field=plan.field, arrow=True)
+            access = self._lower_weak_slot_load(field_expr, result_type) if plan.is_weak_field else field_expr
         else:
             raise ValueError("optional access plan requires a field or callee")
         conditional = IRTernary(

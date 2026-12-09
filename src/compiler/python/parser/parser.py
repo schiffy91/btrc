@@ -235,6 +235,19 @@ class AnnotationBundle:
             or bool(self.ensures_clauses)
         )
 
+    def has_non_class_annotations(self) -> bool:
+        return (
+            self.gpu is not None
+            or self.is_realtime
+            or self.ui_blocking
+            or bool(self.ui_effect)
+            or self.is_nothrow
+            or self.is_noalloc
+            or self.is_alloc_arena
+            or bool(self.requires_clauses)
+            or bool(self.ensures_clauses)
+        )
+
     def first_function_annotation_name(self) -> str:
         if self.gpu is not None:
             return "@gpu"
@@ -1763,8 +1776,11 @@ class Parser:
             tok = self._peek()
 
         no_fn_ann = not bundle.has_function_annotations() and not keep_return and not bundle.is_state
+        no_class_disallowed = not bundle.has_non_class_annotations() and not keep_return and not bundle.is_state
         if bundle.must_close or bundle.is_aspect:
-            if not no_fn_ann:
+            if not no_class_disallowed:
+                if bundle.ui_blocking:
+                    raise self._error("@ui(blocking) cannot be applied to class declarations")
                 ann = "@must_close" if bundle.must_close else "@aspect"
                 raise self._error(f"{ann} cannot be combined with function annotations")
             if tok.type == TokenKind.ABSTRACT and self._peek(1).type == TokenKind.CLASS:
@@ -1774,6 +1790,7 @@ class Parser:
                         must_close=bundle.must_close,
                         must_close_methods=bundle.must_close_methods,
                         is_aspect=bundle.is_aspect,
+                        is_ui=bundle.is_ui,
                         decorators=bundle.decorators,
                     )
                 ]
@@ -1783,6 +1800,7 @@ class Parser:
                         must_close=bundle.must_close,
                         must_close_methods=bundle.must_close_methods,
                         is_aspect=bundle.is_aspect,
+                        is_ui=bundle.is_ui,
                         decorators=bundle.decorators,
                     )
                 ]
@@ -1791,19 +1809,23 @@ class Parser:
 
         if tok.type == TokenKind.INTERFACE and no_fn_ann:
             return [self._parse_interface_decl(decorators=bundle.decorators)]
-        if tok.type == TokenKind.ABSTRACT and no_fn_ann:
-            if self._peek(1).type == TokenKind.CLASS:
-                return [self._parse_class_decl(is_abstract=True, decorators=bundle.decorators)]
-        if tok.type == TokenKind.CLASS and no_fn_ann:
-            if self._peek(1).type == TokenKind.IDENT:
-                after = self._peek(2)
-                if after.type in (
-                    TokenKind.LBRACE,
-                    TokenKind.LT,
-                    TokenKind.EXTENDS,
-                    TokenKind.IMPLEMENTS,
-                ):
-                    return [self._parse_class_decl(decorators=bundle.decorators)]
+        if tok.type == TokenKind.ABSTRACT and self._peek(1).type == TokenKind.CLASS:
+            if bundle.ui_blocking:
+                raise self._error("@ui(blocking) cannot be applied to class declarations")
+            if no_class_disallowed:
+                return [self._parse_class_decl(is_abstract=True, is_ui=bundle.is_ui, decorators=bundle.decorators)]
+        if tok.type == TokenKind.CLASS and self._peek(1).type == TokenKind.IDENT:
+            after = self._peek(2)
+            if after.type in (
+                TokenKind.LBRACE,
+                TokenKind.LT,
+                TokenKind.EXTENDS,
+                TokenKind.IMPLEMENTS,
+            ):
+                if bundle.ui_blocking:
+                    raise self._error("@ui(blocking) cannot be applied to class declarations")
+                if no_class_disallowed:
+                    return [self._parse_class_decl(is_ui=bundle.is_ui, decorators=bundle.decorators)]
         if tok.type in (TokenKind.STRUCT, TokenKind.UNION) and no_fn_ann:
             next_tok = self._peek(1)
             if next_tok.type == TokenKind.IDENT:
@@ -2240,6 +2262,7 @@ class Parser:
         must_close: bool = False,
         must_close_methods: str = "",
         is_aspect: bool = False,
+        is_ui: bool = False,
         decorators: list[Decorator] | None = None,
     ) -> ClassDecl:
         if is_abstract:
@@ -2286,6 +2309,7 @@ class Parser:
             must_close=must_close,
             must_close_methods=must_close_methods,
             is_aspect=is_aspect,
+            is_ui=is_ui,
             decorators=list(decorators or ()),
             line=tok.line,
             col=tok.col,
@@ -2354,9 +2378,19 @@ class Parser:
         is_state = bundle.is_state
         decorators = bundle.decorators
         keep_return = bool(self._match(TokenKind.KEEP))
+        is_weak = False
+        if self._is_weak_decl_start(allow_member_forms=True):
+            is_weak = True
+            self._advance()
+            if is_state:
+                raise self._error("weak cannot be combined with @state")
+            if keep_return:
+                raise self._error("weak cannot be combined with 'keep'")
         type_expr = self._parse_type_expr()
 
         if self._is_function_pointer_declarator(self.pos):
+            if is_weak:
+                raise self._error("weak can only be applied to fields or variables")
             if is_override:
                 raise self._error("override can only be applied to non-constructor methods")
             if bundle.has_function_annotations():
@@ -2370,6 +2404,8 @@ class Parser:
                 access, type_expr, name_tok, tok, specifier, is_state=is_state, decorators=decorators
             )
         if self._check(TokenKind.LPAREN):
+            if is_weak:
+                raise self._error("weak can only be applied to fields or variables")
             if is_override:
                 raise self._error("override can only be applied to non-constructor methods")
             if is_state:
@@ -2403,6 +2439,8 @@ class Parser:
         name_tok = self._expect(TokenKind.IDENT, "member name")
         name = name_tok.value
         if self._check(TokenKind.LT, TokenKind.LPAREN):
+            if is_weak:
+                raise self._error("weak can only be applied to fields or variables")
             if is_state:
                 raise self._error("@state can only be applied to variables or fields")
             return [
@@ -2437,6 +2475,8 @@ class Parser:
         specifier = self._declarator_specifier(type_expr)
         self._parse_declarator_array_suffix(type_expr)
         if self._check(TokenKind.LBRACE) and self._is_property_start():
+            if is_weak:
+                raise self._error("weak can only be applied to fields or variables")
             if is_state:
                 raise self._error("@state can only be applied to variables or fields")
             return [
@@ -2453,7 +2493,7 @@ class Parser:
             ]
 
         return self._parse_field_decls(
-            access, type_expr, name_tok, tok, specifier, is_state=is_state, decorators=decorators
+            access, type_expr, name_tok, tok, specifier, is_state=is_state, is_weak=is_weak, decorators=decorators
         )
 
     def _parse_field_decls(
@@ -2465,6 +2505,7 @@ class Parser:
         specifier,
         *,
         is_state: bool = False,
+        is_weak: bool = False,
         decorators: list[Decorator] | None = None,
     ) -> list[FieldDecl]:
         """`public int x, y;` declares one field per declarator, each with its
@@ -2478,6 +2519,7 @@ class Parser:
                 name=declarator.name,
                 initializer=declarator.initializer,
                 is_state=is_state,
+                is_weak=is_weak,
                 decorators=list(decorators or ()),
                 line=declarator.line,
                 col=declarator.col,
@@ -2768,8 +2810,18 @@ class Parser:
         is_gpu = gpu is not None
         has_effect = is_nothrow or is_noalloc or is_alloc_arena
         has_contract = bool(requires_clauses) or bool(ensures_clauses)
+        is_weak = False
+        if self._is_weak_decl_start(allow_member_forms=True):
+            is_weak = True
+            self._advance()
+            if is_state:
+                raise self._error("weak cannot be combined with @state")
+            if keep_return:
+                raise self._error("weak cannot be combined with 'keep'")
 
         if self._check(TokenKind.VAR):
+            if is_weak:
+                raise self._error("weak cannot be combined with 'var'; specify an explicit nullable type")
             if is_gpu or is_realtime or is_ui or ui_effect or has_effect or has_contract or decorators:
                 annotation = (
                     "@gpu"
@@ -2832,6 +2884,8 @@ class Parser:
         name = name_tok.value
 
         if self._check(TokenKind.LPAREN) and not function_pointer:
+            if is_weak:
+                raise self._error("weak can only be applied to fields or variables")
             if is_state:
                 raise self._error("@state can only be applied to variables or fields")
             self._expect(TokenKind.LPAREN)
@@ -2931,6 +2985,9 @@ class Parser:
         if is_state:
             for decl in declarators:
                 decl.is_state = True
+        if is_weak:
+            for decl in declarators:
+                decl.is_weak = True
         self._expect(TokenKind.SEMICOLON)
         return declarators
 
@@ -3051,7 +3108,54 @@ class Parser:
 
         if tok.type in (TokenKind.VAR, TokenKind.AT_STATE):
             return True
+        if self._is_weak_decl_start(allow_comma_expr=allow_comma_expr):
+            return True
         return self._lookahead_is_var_decl(allow_comma_expr=allow_comma_expr)
+
+    def _is_weak_decl_start(
+        self,
+        *,
+        allow_comma_expr: bool = False,
+        allow_member_forms: bool = False,
+    ) -> bool:
+        """Recognize contextual 'weak' before a variable or class member declaration."""
+        tok = self._peek()
+        if tok.type != TokenKind.IDENT or tok.value != "weak":
+            return False
+        next_pos = self.pos + 1
+        if next_pos >= len(self.tokens):
+            return False
+        next_kind = self.tokens[next_pos].type
+        if next_kind in (TokenKind.VAR, TokenKind.AT_STATE):
+            return True
+        type_end = self._scan_type_expr(next_pos)
+        if type_end is None or type_end >= len(self.tokens):
+            return False
+        if self._is_function_pointer_declarator(type_end):
+            return allow_member_forms or self._is_function_pointer_declaration(
+                type_end, allow_comma_expr=allow_comma_expr
+            )
+        if self.tokens[type_end].type != TokenKind.IDENT:
+            return self._is_reserved_name(type_end) and self._token_kind_at(type_end + 1) in (
+                TokenKind.EQ,
+                TokenKind.SEMICOLON,
+                TokenKind.LBRACKET,
+                TokenKind.COMMA,
+            )
+        if self.tokens[type_end].value in self._DEFERRED_C_SPECIFIERS:
+            return True
+        after_name = type_end + 1
+        if after_name >= len(self.tokens):
+            return False
+        terminators = (
+            TokenKind.EQ,
+            TokenKind.SEMICOLON,
+            TokenKind.LBRACKET,
+            TokenKind.COMMA,
+        )
+        if allow_member_forms:
+            terminators = (*terminators, TokenKind.LPAREN, TokenKind.LT, TokenKind.LBRACE)
+        return self.tokens[after_name].type in terminators
 
     def _lookahead_is_var_decl(self, *, allow_comma_expr: bool = False) -> bool:
         """Recognize a complete type, name, and declaration boundary."""
@@ -3093,7 +3197,15 @@ class Parser:
     def _parse_declaration_head(self, tok: Token) -> list[VarDeclStmt]:
         """Parse a block-scope or C-for declaration up to its terminator."""
         is_state = bool(self._match(TokenKind.AT_STATE))
+        is_weak = False
+        if self._is_weak_decl_start():
+            is_weak = True
+            self._advance()
+            if is_state or self._check(TokenKind.AT_STATE):
+                raise self._error("weak cannot be combined with @state")
         if self._check(TokenKind.VAR):
+            if is_weak:
+                raise self._error("weak cannot be combined with 'var'; specify an explicit nullable type")
             self._advance()
             name_tok = self._expect(TokenKind.IDENT, "variable name")
             name = name_tok.value
@@ -3120,6 +3232,9 @@ class Parser:
         if is_state:
             for decl in declarators:
                 decl.is_state = True
+        if is_weak:
+            for decl in declarators:
+                decl.is_weak = True
         return declarators
 
     def _parse_return_stmt(self) -> ReturnStmt:

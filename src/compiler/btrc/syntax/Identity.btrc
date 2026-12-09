@@ -223,6 +223,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "must_close=" + self.canonBool(node.mustClose);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "must_close_methods=" + self.canonStr(node.mustCloseMethods);
 			if (node.isAspect) { out = out + "\n" + self.spaces(2 * (d + 1)) + "is_aspect=" + self.canonBool(node.isAspect); }
+			if (node.isUi) { out = out + "\n" + self.spaces(2 * (d + 1)) + "is_ui=" + self.canonBool(node.isUi); }
 			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
@@ -409,6 +410,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "initializer=" + self.canonNode(node.initializer, d + 1);
 			if (node.isState) { out = out + "\n" + self.spaces(2 * (d + 1)) + "is_state=" + self.canonBool(node.isState); }
+			if (node.isWeak) { out = out + "\n" + self.spaces(2 * (d + 1)) + "is_weak=" + self.canonBool(node.isWeak); }
 			if (node.decorators().length > 0) { out = out + "\n" + self.spaces(2 * (d + 1)) + "decorators=" + self.canonNodeList(node.decorators(), d + 1); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
@@ -520,6 +522,7 @@ class AstCanonicalRenderer {
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "name=" + self.canonStr(node.name);
 			out = out + "\n" + self.spaces(2 * (d + 1)) + "initializer=" + self.canonNode(node.initializer, d + 1);
 			if (node.isState) { out = out + "\n" + self.spaces(2 * (d + 1)) + "is_state=" + self.canonBool(node.isState); }
+			if (node.isWeak) { out = out + "\n" + self.spaces(2 * (d + 1)) + "is_weak=" + self.canonBool(node.isWeak); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_line=" + self.canonInt(node.nameLine); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "name_col=" + self.canonInt(node.nameCol); }
 			if (self.positions) { out = out + "\n" + self.spaces(2 * (d + 1)) + "line=" + self.canonInt(node.line); }

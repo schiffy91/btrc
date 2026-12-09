@@ -132,6 +132,7 @@ class StatementLowerer implements ITryBodyLowering {
 		Map<string, IRNode> enclosingCapacities = self.snapshotArrayCapacities();
 		CallableFlowSnapshot enclosingCallables = callableFlow.beginScope();
 		Vector<string> borrowedBindings = self.context.snapshotBorrowedBindings();
+		Vector<string> weakBindings = self.context.snapshotWeakBindings();
 		Vector<string> sourceBindings = self.context.snapshotSourceBindings();
 		Vector<IRNode> stmts = [];
 		self.managedLifetime.pushCleanupScope();
@@ -161,11 +162,15 @@ class StatementLowerer implements ITryBodyLowering {
 						stmts.push(IRNode.expressionStatement(self.managedLifetime.retainValue(IRNode.variable(declaration.name), resolvedBindingType)));
 					}
 					self.context.borrowedLocalBindings.remove(sourceName);
+					self.context.weakLocalBindings.remove(sourceName);
 					string runtimeType = self.managedValues.runtimeType(resolvedBindingType);
 					self.managedLifetime.registerManaged(sourceName, self.context.sourceCName(sourceName), runtimeType, bindingType, ((IRDeclarationPayload)declaration.payload).cType);
 					self.managedLifetime.declareNamedSlot(declaration.name, runtimeType, stmts);
 				} else if (self.managedValues.isManaged(resolvedBindingType)) {
 					self.context.borrowedLocalBindings.put(sourceName, true);
+					self.context.weakLocalBindings.remove(sourceName);
+				} else {
+					self.context.weakLocalBindings.remove(sourceName);
 				}
 			}
 			binding = binding + 1;
@@ -212,6 +217,7 @@ class StatementLowerer implements ITryBodyLowering {
 		self.managedLifetime.popCleanupScope();
 		callableFlow.finishScope(enclosingCallables);
 		self.context.restoreBorrowedBindings(borrowedBindings);
+		self.context.restoreWeakBindings(weakBindings);
 		self.context.restoreSourceBindings(sourceBindings);
 		self.context.restoreArrayCapacities(enclosingCapacities);
 		return StatementLowerer.placeArrayPads(IRStatementSequence(stmts).lexicalBlock(), arrayPads);
@@ -498,6 +504,17 @@ class StatementLowerer implements ITryBodyLowering {
 				Vector<IRNode> args = [];
 				args.push(self.concurrency.consumeThreadHandle(IRNode.variable(mv.cName)));
 				out.push(IRNode.expressionStatement(IRNode.call("__btrc_thread_free", args)));
+			} else if (mv.cleanupKind == "weak") {
+				self.context.referenceHelper("btrc_weak_release");
+				string valueName = self.context.freshTemporary("__btrc_scope_released");
+				string ownerCName = mv.cName;
+				IRNode weakTmp = IRNode.variableDeclaration("void*", valueName, IRNode.variable(ownerCName));
+				self.context.recordLocal(weakTmp);
+				out.push(weakTmp);
+				out.push(IRNode.assignment(IRNode.variable(ownerCName), IRNode.literal("NULL")));
+				IRNode relCall = IRNode.call("btrc_weak_release", [IRNode.variable(valueName)]);
+				((IRCallPayload)relCall.payload).helperRef = "btrc_weak_release";
+				out.push(IRNode.expressionStatement(relCall));
 			} else {
 				string valueName = self.context.freshTemporary("__btrc_scope_released");
 				string ownerCName = mv.cName;
@@ -619,6 +636,7 @@ class StatementLowerer implements ITryBodyLowering {
 				}
 				if (node.type != null) { varTypes.put(node.name, node.type); }
 				self.context.borrowedLocalBindings.remove(node.name);
+				self.context.weakLocalBindings.remove(node.name);
 				self.context.activateSourceName(node.name, self.lexicalBindingCName(node.name));
 				string arrayCName = self.context.sourceCName(node.name);
 				IRNode arrayDecl = IRNode.arrayDeclaration(baseC, arrayCName, localArraySize, ainit);
@@ -745,6 +763,45 @@ class StatementLowerer implements ITryBodyLowering {
              * has been lowered does this owned source local shadow a borrowed
              * lambda/synthetic binding of the same name. */
 			self.context.borrowedLocalBindings.remove(node.name);
+			if (node.isWeak) {
+				self.context.weakLocalBindings.put(node.name, true);
+				self.context.activateSourceName(node.name, self.lexicalBindingCName(node.name));
+				string weakCName = self.context.sourceCName(node.name);
+				IRNode weakDecl = IRNode.variableDeclaration("void*", weakCName, IRNode.literal("NULL"));
+				if (node.type != null) {
+					((IRDeclarationPayload)weakDecl.payload).isStatic = node.type.isStatic;
+					((IRDeclarationPayload)weakDecl.payload).isExtern = node.type.isExtern;
+					((IRDeclarationPayload)weakDecl.payload).isRegister = node.type.isRegister;
+					((IRDeclarationPayload)weakDecl.payload).isVolatile = SemanticTypeSystem.typeVolatileQualifiesObject(node.type, self.analyzed);
+					((IRDeclarationPayload)weakDecl.payload).effectiveIsVolatile = SemanticTypeSystem.typeEffectiveOuterVolatile(declType, self.analyzed);
+				}
+				self.context.recordLocal(weakDecl);
+				out.push(weakDecl);
+				callableFlow.declare(node.name);
+				self.managedLifetime.registerWeak(node.name, weakCName);
+				self.context.referenceHelper("btrc_weak_release");
+				self.managedLifetime.declareNamedDirectSlot(weakCName, "btrc_weak_release", out);
+				if (node.initializer != null && init != null && node.initializer.kind != NK_NULL_LITERAL) {
+					self.context.referenceHelper("btrc_weak_store");
+					if (initializerOwned && declType != null) {
+						string initName = self.context.freshTemporary("__btrc_weak_init");
+						IRNode initDecl = IRNode.variableDeclaration(ct, initName, init);
+						self.context.recordLocal(initDecl);
+						out.push(initDecl);
+						IRNode initVar = IRNode.variable(initName);
+						IRNode storeCall = IRNode.call("btrc_weak_store", [IRNode.addressOf(IRNode.variable(weakCName)), IRNode.cast("void*", initVar)]);
+						((IRCallPayload)storeCall.payload).helperRef = "btrc_weak_store";
+						out.push(IRNode.expressionStatement(storeCall));
+						out.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(initVar, declType)));
+					} else {
+						IRNode storeCall = IRNode.call("btrc_weak_store", [IRNode.addressOf(IRNode.variable(weakCName)), IRNode.cast("void*", init)]);
+						((IRCallPayload)storeCall.payload).helperRef = "btrc_weak_store";
+						out.push(IRNode.expressionStatement(storeCall));
+					}
+				}
+				return;
+			}
+			self.context.weakLocalBindings.remove(node.name);
 			self.context.activateSourceName(node.name, self.lexicalBindingCName(node.name));
 			string bindingCName = self.context.sourceCName(node.name);
 			IRNode vdecl = IRNode.variableDeclaration(ct, bindingCName, init);
@@ -1382,6 +1439,7 @@ class StatementLowerer implements ITryBodyLowering {
 			CallableFlowSnapshot enclosingCase = callableFlow.beginScope();
 			Map<string, Node> caseTypes = TypeValidator.cloneTypes(varTypes);
 			Vector<string> caseBorrowedBindings = self.context.snapshotBorrowedBindings();
+			Vector<string> caseWeakBindings = self.context.snapshotWeakBindings();
 			Vector<string> caseSourceBindings = self.context.snapshotSourceBindings();
 			self.managedLifetime.pushCleanupScope();
 			IRNode? caseVal = null;
@@ -1414,6 +1472,7 @@ class StatementLowerer implements ITryBodyLowering {
 			if (fallsThrough) { self.controlFlow.markTailLabels(body); }
 			self.managedLifetime.popCleanupScope();
 			self.context.restoreBorrowedBindings(caseBorrowedBindings);
+			self.context.restoreWeakBindings(caseWeakBindings);
 			self.context.restoreSourceBindings(caseSourceBindings);
 			callableFlow.finishScope(enclosingCase);
 			CallableFlowSnapshot caseFlow = callableFlow.snapshot();
@@ -1488,6 +1547,7 @@ class StatementLowerer implements ITryBodyLowering {
 	public IRNode lowerCFor(Node node, Map<string, Node> varTypes, CallableFlowState callableFlow) {
 		CallableFlowSnapshot enclosingCallables = callableFlow.beginScope();
 		Vector<string> borrowedBindings = self.context.snapshotBorrowedBindings();
+		Vector<string> weakBindings = self.context.snapshotWeakBindings();
 		Vector<string> sourceBindings = self.context.snapshotSourceBindings();
 		Map<string, Node> loopTypes = TypeValidator.cloneTypes(varTypes);
 		Vector<IRNode> prefix = [];
@@ -1561,6 +1621,7 @@ class StatementLowerer implements ITryBodyLowering {
 			lowered = IRNode.block(scopedStatements);
 		}
 		self.context.restoreBorrowedBindings(borrowedBindings);
+		self.context.restoreWeakBindings(weakBindings);
 		self.context.restoreSourceBindings(sourceBindings);
 		callableFlow.finishScope(enclosingCallables);
 		return lowered;

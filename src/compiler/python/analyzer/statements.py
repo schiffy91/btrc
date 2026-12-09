@@ -395,6 +395,9 @@ class StatementAnalyzer:
         if isinstance(statement, (DeleteStmt, ReleaseStmt)):
             if self.expressions.reject_borrowed_owner_mutation(expression, operation, statement.line, statement.col):
                 return
+        if self.ownership.is_weak_expression(expression):
+            self.session.error(f"cannot {operation} weak reference", statement.line, statement.col)
+            return
         indirect = self.storage.is_virtual_projection(expression)
         if indirect:
             self.session.error(
@@ -505,6 +508,13 @@ class StatementAnalyzer:
             role="object",
             active_type_params=self.storage.active_type_parameters(),
         )
+        if declaration.is_weak:
+            self.ownership.validate_weak_type(
+                type_expr,
+                declaration.line,
+                declaration.col,
+                active_type_params=self.storage.active_type_parameters(),
+            )
         canonical = self.types.canonical_type(type_expr)
         if canonical and canonical.base == "Span" and canonical.pointer_depth == 0:
             if is_global or canonical.is_static or canonical.is_extern:
@@ -691,6 +701,13 @@ class StatementAnalyzer:
         else:
             self._validate_array_bound(field.type, subject, context)
         canonical = self.types.canonical_type(field.type)
+        if field.is_weak:
+            self.ownership.validate_weak_type(
+                field.type,
+                field.line,
+                field.col,
+                active_type_params=set(class_decl.generic_params),
+            )
         if canonical and canonical.is_array and (canonical.array_size is not None):
             element = self.types.strip_outer_storage(canonical, array=True)
             potentially_managed = element.base in set(class_decl.generic_params) and not class_decl.generic_value_params
@@ -1129,6 +1146,13 @@ class StatementAnalyzer:
                 expr.col,
             )
         for name, capture_type in captures.items():
+            captured_symbol = self.session.scope.lookup(name)
+            if captured_symbol is not None and captured_symbol.is_weak:
+                self.session.error(
+                    f"A lambda cannot capture weak variable '{name}'; promote it to a local or store it in a class field",
+                    expr.line,
+                    expr.col,
+                )
             canonical_capture = self.types.canonical_type(capture_type)
             if canonical_capture is not None and canonical_capture.base == "Span":
                 self.session.error(
@@ -2886,14 +2910,21 @@ class StatementAnalyzer:
             if not is_global:
                 self.expressions.clear_shadowed_borrow(stmt.name)
                 self.expressions.record_local_borrow(stmt.name, stmt.type, stmt.initializer)
-                if self._is_nullable_binding(stmt.type) and self._stores_nonnull(stmt.initializer):
+                if not stmt.is_weak and self._is_nullable_binding(stmt.type) and self._stores_nonnull(stmt.initializer):
                     self.flow.record_nonnull_binding(self.session.scope.lookup(stmt.name))
 
     def _var_symbol(self, stmt: VarDeclStmt) -> SymbolInfo:
         """SymbolInfo for a local var decl, pinned to its name token span."""
         nl = stmt.name_line or stmt.line
         nc = stmt.name_col or stmt.col
-        symbol = self.session.local_symbol(stmt.name, self.aggregates.array_value_type(stmt.type), "variable", nl, nc)
+        symbol = self.session.local_symbol(
+            stmt.name,
+            self.aggregates.array_value_type(stmt.type),
+            "variable",
+            nl,
+            nc,
+            is_weak=bool(stmt.is_weak),
+        )
         symbol.captures_environment = self.expressions.value_requires_environment(stmt.initializer)
         return symbol
 

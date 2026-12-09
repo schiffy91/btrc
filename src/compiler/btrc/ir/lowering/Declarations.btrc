@@ -593,6 +593,13 @@ class DeclarationLowerer {
 			bool unsafe = callableFlow.persistentStorageUnsafe(d.type, d.initializer, self.callableValues, callableContext);
 			self.callableBoundaries.rejectPersistentStorage(d.type, d.initializer, callableContext, unsafe, "global storage");
 		}
+		if (d.isWeak) {
+			IRGlobalDecl weakGlobal = IRGlobalDecl("void*", d.name);
+			weakGlobal.init = IRNode.literal("NULL");
+			weakGlobal.isStatic = !forceExternal;
+			m.globalDecls.push(weakGlobal);
+			return;
+		}
 		bool inferredArray = d.initializer != null && (d.initializer.kind == NK_LIST_LITERAL || d.initializer.kind == NK_BRACE_INITIALIZER);
 		/* An unsized char array takes its extent from its string constant. */
 		bool stringArray = StringConstant.isNode(d.initializer);
@@ -1048,16 +1055,25 @@ class DeclarationLowerer {
          * explicit in the isolated __del__ hook. An ordinary method named free
          * has no compiler meaning; terminal destruction always detaches every
          * compiler-owned managed field before freeing the instance struct. */
-		IRFunction dFn = IRFunction();
-		dFn.name = mangled + "_destroy";
-		dFn.returnType = "void";
-		dFn.isStatic = true;
-		dFn.params.push(IRParam("void*", "object"));
+		bool genericUiClass = self.classIsUi(inst.base);
+		bool genericWeakDetach = self.classNeedsWeakDetach(inst.base);
 		Vector<IRNode> dbody = [];
 		dbody.push(IRNode.variableDeclaration(mangled + "*", "self", IRNode.cast(mangled + "*", IRNode.variable("object"))));
+		if (genericUiClass && hasDestructorHook) {
+			self.context.referenceHelper("__btrc_arc_hook_guard");
+			IRNode suppressField = IRNode.fieldAccess(IRNode.fieldAccess(IRNode.variable("self"), "__arc", true), "suppress_hook", false);
+			IRNode guardCall = IRNode.call("__btrc_arc_hook_guard", [IRNode.functionReference(GenericSpecializer.destructorHookName(mangled)), IRNode.variable("object"), IRNode.literal("NULL"), IRNode.literal("0")]);
+			((IRCallPayload)guardCall.payload).helperRef = "__btrc_arc_hook_guard";
+			dbody.push(IRNode.ifStatement(IRNode.binary(suppressField, "==", IRNode.literal("0")), IRNode.block([IRNode.expressionStatement(guardCall)]), null));
+		}
+		if (genericWeakDetach && !genericUiClass) {
+			self.context.referenceHelper("__btrc_weak_detach");
+			IRNode detachCall = IRNode.call("__btrc_weak_detach", [IRNode.variable("object")]);
+			((IRCallPayload)detachCall.payload).helperRef = "__btrc_weak_detach";
+			dbody.push(IRNode.expressionStatement(detachCall));
+		}
 		/* A destroy function's retains would take the try form too (section
 		 * 2.8); its field releases make none (D10). */
-		dFn.role = "destroy";
 		Map<string, IRNode> arrayFieldBounds = self.lowerGenericArrayFieldBounds(inst);
 		self.managedLifetime.destructorBody = true;
 		if (!foreign) { self.functions.emitGenericFieldReleases(inst, arrayFieldBounds, dbody); }
@@ -1065,8 +1081,46 @@ class DeclarationLowerer {
 		Vector<IRNode> freeArgs = [];
 		freeArgs.push(IRNode.variable("self"));
 		dbody.push(IRNode.expressionStatement(IRNode.call("free", freeArgs)));
-		dFn.body = IRNode.block(dbody);
-		m.functions.push(dFn);
+		if (genericUiClass) {
+			string implName = mangled + "_destroy_impl";
+			IRFunction implFn = IRFunction();
+			implFn.name = implName;
+			implFn.returnType = "void";
+			implFn.isStatic = true;
+			implFn.role = "destroy";
+			implFn.params.push(IRParam("void*", "object"));
+			implFn.body = IRNode.block(dbody);
+			m.functions.push(implFn);
+			Vector<IRNode> trampolineStmts = [];
+			if (genericWeakDetach) {
+				self.context.referenceHelper("__btrc_weak_detach");
+				IRNode detachCall = IRNode.call("__btrc_weak_detach", [IRNode.variable("object")]);
+				((IRCallPayload)detachCall.payload).helperRef = "__btrc_weak_detach";
+				trampolineStmts.push(IRNode.expressionStatement(detachCall));
+			}
+			self.context.referenceHelper("btrc_destroy_on_ui_thread");
+			IRNode uiCall = IRNode.call("btrc_destroy_on_ui_thread", [IRNode.functionReference(implName), IRNode.variable("object")]);
+			((IRCallPayload)uiCall.payload).helperRef = "btrc_destroy_on_ui_thread";
+			trampolineStmts.push(IRNode.expressionStatement(uiCall));
+			IRFunction dFn = IRFunction();
+			dFn.name = mangled + "_destroy";
+			dFn.returnType = "void";
+			dFn.isStatic = true;
+			dFn.role = "destroy";
+			dFn.params.push(IRParam("void*", "object"));
+			dFn.body = IRNode.block(trampolineStmts);
+			m.functions.push(dFn);
+			hasDestructorHook = false;
+		} else {
+			IRFunction dFn = IRFunction();
+			dFn.name = mangled + "_destroy";
+			dFn.returnType = "void";
+			dFn.isStatic = true;
+			dFn.role = "destroy";
+			dFn.params.push(IRParam("void*", "object"));
+			dFn.body = IRNode.block(dbody);
+			m.functions.push(dFn);
+		}
 		self.cycleBoundaries.emitGenericVisitor(inst, decl, typeMap, arrayFieldBounds, m);
 		int interfaceCount = self.emitInterfaceBindings(mangled, decl, m);
 		self.managedTypes.emitDescriptor(m, mangled, self.cycles.genericInstanceNeedsVisitor(inst), hasDestructorHook, interfaceCount);
@@ -1601,17 +1655,53 @@ class DeclarationLowerer {
 		return vt;
 	}
 
+	private bool classIsUi(string className) {
+		Map<string, bool> seen = {};
+		string current = className;
+		while (current != "" && !seen.has(current)) {
+			seen.put(current, true);
+			Node? decl = self.analyzed.classDecl(current);
+			if (decl == null) { break; }
+			if (decl.isUi) { return true; }
+			Node? dtor = self.analyzed.isGenericClass(current) ? self.analyzed.genericClassMethod(current, "__del__") : self.analyzed.classMethod(current, "__del__");
+			if (dtor != null && dtor.isUi) { return true; }
+			current = DeclarationRegistry.parentName(decl);
+		}
+		return false;
+	}
+
+	private bool classNeedsWeakDetach(string className) {
+		if (self.analyzed.weakTargetBases.length == 0) { return false; }
+		Map<string, bool> seen = {};
+		Vector<string> pending = [className];
+		while (pending.length > 0) {
+			string cur = pending.pop();
+			if (seen.has(cur)) { continue; }
+			seen.put(cur, true);
+			if (self.analyzed.weakTargetBases.has(cur)) { return true; }
+			Node? decl = self.analyzed.classDecl(cur);
+			if (decl != null) {
+				string par = DeclarationRegistry.parentName(decl);
+				if (par != "") { pending.push(par); }
+				for iface in decl.interfaces() { pending.push(iface); }
+			} else if (self.analyzed.interfaceTable.has(cur)) {
+				Node ifaceDecl = self.analyzed.interfaceTable.get(cur);
+				if (ifaceDecl.parent != null && ifaceDecl.parent != "") { pending.push(ifaceDecl.parent); }
+			}
+		}
+		return false;
+	}
+
 	/* Emit an isolated source __del__ hook followed by X_destroy(self), whose
      * field detachment and free cannot be bypassed by a source return. */
 	public bool emitDestructor(Node decl, IRModule m) {
 		string name = decl.name;
-		IRFunction fn = IRFunction();
-		fn.name = name + "_destroy";
-		fn.returnType = "void";
-		fn.params.push(IRParam("void*", "object"));
+		bool isUiClass = self.classIsUi(name);
+		bool needsWeakDetach = self.classNeedsWeakDetach(name);
 		Vector<IRNode> body = [];
 		body.push(IRNode.variableDeclaration(name + "*", "self", IRNode.cast(name + "*", IRNode.variable("object"))));
 		Node? dtor = self.analyzed.classMethod(name, "__del__");
+		bool hasHook = dtor != null && dtor.kind == NK_METHOD_DECL && dtor.bodyNode != null;
 		if (dtor != null && dtor.kind == NK_METHOD_DECL && dtor.bodyNode != null) {
 			/* The hook copies the nearest `__del__`'s body, an ancestor's when
 			 * the class has none of its own. */
@@ -1666,9 +1756,21 @@ class DeclarationLowerer {
 			}
 			m.functions.push(self.buildDestructorHook(name, hookBody, dtorSelfSym));
 		}
+		if (isUiClass && hasHook) {
+			self.context.referenceHelper("__btrc_arc_hook_guard");
+			IRNode suppressField = IRNode.fieldAccess(IRNode.fieldAccess(IRNode.variable("self"), "__arc", true), "suppress_hook", false);
+			IRNode guardCall = IRNode.call("__btrc_arc_hook_guard", [IRNode.functionReference(GenericSpecializer.destructorHookName(name)), IRNode.variable("object"), IRNode.literal("NULL"), IRNode.literal("0")]);
+			((IRCallPayload)guardCall.payload).helperRef = "__btrc_arc_hook_guard";
+			body.push(IRNode.ifStatement(IRNode.binary(suppressField, "==", IRNode.literal("0")), IRNode.block([IRNode.expressionStatement(guardCall)]), null));
+		}
+		if (needsWeakDetach && !isUiClass) {
+			self.context.referenceHelper("__btrc_weak_detach");
+			IRNode detachCall = IRNode.call("__btrc_weak_detach", [IRNode.variable("object")]);
+			((IRCallPayload)detachCall.payload).helperRef = "__btrc_weak_detach";
+			body.push(IRNode.expressionStatement(detachCall));
+		}
 		/* Release class-instance fields (own + inherited), in source order;
 		 * a class another group defines shares only the signature. */
-		fn.role = "destroy";
 		self.managedLifetime.destructorBody = true;
 		if (!self.context.foreignBody) { self.emitFieldReleases(name, body); }
 		self.managedLifetime.destructorBody = false;
@@ -1676,6 +1778,44 @@ class DeclarationLowerer {
 		Vector<IRNode> fargs = [];
 		fargs.push(IRNode.variable("self"));
 		body.push(IRNode.expressionStatement(IRNode.call("free", fargs)));
+		if (isUiClass) {
+			string implName = name + "_destroy_impl";
+			IRFunction implFn = IRFunction();
+			implFn.name = implName;
+			implFn.returnType = "void";
+			implFn.isStatic = true;
+			implFn.role = "destroy";
+			implFn.params.push(IRParam("void*", "object"));
+			implFn.body = IRNode.block(body);
+			m.functions.push(implFn);
+			Vector<IRNode> trampolineStmts = [];
+			if (needsWeakDetach) {
+				self.context.referenceHelper("__btrc_weak_detach");
+				IRNode detachCall = IRNode.call("__btrc_weak_detach", [IRNode.variable("object")]);
+				((IRCallPayload)detachCall.payload).helperRef = "__btrc_weak_detach";
+				trampolineStmts.push(IRNode.expressionStatement(detachCall));
+			}
+			self.context.referenceHelper("btrc_destroy_on_ui_thread");
+			IRNode uiCall = IRNode.call("btrc_destroy_on_ui_thread", [IRNode.functionReference(implName), IRNode.variable("object")]);
+			((IRCallPayload)uiCall.payload).helperRef = "btrc_destroy_on_ui_thread";
+			trampolineStmts.push(IRNode.expressionStatement(uiCall));
+			IRFunction fn = IRFunction();
+			fn.name = name + "_destroy";
+			fn.returnType = "void";
+			fn.role = "destroy";
+			fn.params.push(IRParam("void*", "object"));
+			fn.body = IRNode.block(trampolineStmts);
+			m.functions.push(fn);
+			if (self.cycles.classNeedsVisitor(name)) {
+				self.emitVisitor(name, m);
+			}
+			return false;
+		}
+		IRFunction fn = IRFunction();
+		fn.name = name + "_destroy";
+		fn.returnType = "void";
+		fn.role = "destroy";
+		fn.params.push(IRParam("void*", "object"));
 		fn.body = IRNode.block(body);
 		m.functions.push(fn);
 		/* ARC: cycle-detection visitor for cyclable classes (after the dtor so
@@ -1684,7 +1824,7 @@ class DeclarationLowerer {
 		if (self.cycles.classNeedsVisitor(name)) {
 			self.emitVisitor(name, m);
 		}
-		return dtor != null && dtor.kind == NK_METHOD_DECL && dtor.bodyNode != null;
+		return hasHook;
 	}
 
 	/* Emit an exactly type-erased `X_visit(void*, callback)` which calls fn on
@@ -1722,6 +1862,10 @@ class DeclarationLowerer {
 		int i = 0;
 		while (i < fields.length) {
 			Node fd = fields.get(i);
+			if (fd.isWeak) {
+				i = i + 1;
+				continue;
+			}
 			Node ft = resolvedTypes.get(i);
 			if (ft != null) {
 				IRNode field = IRNode.fieldAccess(IRNode.variable("self"), DeclarationRegistry.instanceStorageName(fd), true);
@@ -1765,6 +1909,14 @@ class DeclarationLowerer {
 		int i = 0;
 		while (i < fields.length) {
 			Node fd = fields.get(i);
+			if (fd.isWeak) {
+				self.context.referenceHelper("btrc_weak_store");
+				IRNode storeCall = IRNode.call("btrc_weak_store", [IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("self"), DeclarationRegistry.instanceStorageName(fd), true)), IRNode.literal("NULL")]);
+				((IRCallPayload)storeCall.payload).helperRef = "btrc_weak_store";
+				body.push(IRNode.expressionStatement(storeCall));
+				i = i + 1;
+				continue;
+			}
 			Node ft = resolvedTypes.get(i);
 			Node resolved = self.cTypes.resolveBodyType(ft, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0);
 			if (resolved.isArray && resolved.arraySize != null) {
@@ -2977,6 +3129,26 @@ class DeclarationLowerer {
 				self.callableBoundaries.rejectPersistentStorage(fieldType, field.initializer, callableContext, unsafe, "instance field storage");
 				PreparedValue prepared = self.expressions.prepareTargetValue(field.initializer, fieldType, variables, callableFlow);
 				IRNode target = IRNode.fieldAccess(IRNode.variable("self"), storage, true);
+				if (field.isWeak) {
+					if (field.initializer.kind != NK_NULL_LITERAL) {
+						self.context.referenceHelper("btrc_weak_store");
+						if (prepared.owned) {
+							string initName = self.context.freshTemporary("__btrc_weak_init");
+							body.push(IRNode.variableDeclaration(self.cTypes.lower(fieldType), initName, prepared.value));
+							IRNode initVar = IRNode.variable(initName);
+							IRNode storeCall = IRNode.call("btrc_weak_store", [IRNode.addressOf(target), IRNode.cast("void*", initVar)]);
+							((IRCallPayload)storeCall.payload).helperRef = "btrc_weak_store";
+							body.push(IRNode.expressionStatement(storeCall));
+							body.push(IRNode.expressionStatement(self.managedLifetime.releaseValue(initVar, fieldType)));
+						} else {
+							IRNode storeCall = IRNode.call("btrc_weak_store", [IRNode.addressOf(target), IRNode.cast("void*", prepared.value)]);
+							((IRCallPayload)storeCall.payload).helperRef = "btrc_weak_store";
+							body.push(IRNode.expressionStatement(storeCall));
+						}
+					}
+					index = index + 1;
+					continue;
+				}
 				if (self.managedValues.isArc(self.cTypes.resolveBodyType(fieldType, self.context.activeTypeMap, self.context.genericBody || self.context.callDefaultTypeDepth > 0))) {
 					body.push(IRNode.expressionStatement(self.managedLifetime.replaceEdge(target, prepared.value, fieldType, IRNode.variable("self"), prepared.owned)));
 				} else if (self.managedTypes.tupleHasManagedLeaves(fieldType)) {
@@ -3306,6 +3478,14 @@ class DeclarationLowerer {
 			}
 			if (member.kind == NK_FIELD_DECL && member.access == "class") {
 				Node field = member;
+				if (field.isWeak) {
+					IRGlobalDecl weakStatic = IRGlobalDecl("void*", emittedName + "_" + field.name);
+					weakStatic.init = IRNode.literal("NULL");
+					weakStatic.isStatic = true;
+					module.globalDecls.push(weakStatic);
+					index = index + 1;
+					continue;
+				}
 				Node fieldType = generic ? SemanticTypeSystem.resolveGenericType(field.type, typeMap, self.analyzed) : field.type;
 				Node storageType = fieldType;
 				IRGlobalDecl global;
@@ -3342,11 +3522,13 @@ class DeclarationLowerer {
 	}
 
 	private IRStructField field(Node member, string storage) {
+		if (member.kind == NK_FIELD_DECL && member.isWeak) { return IRStructField("void*", storage); }
 		Map<string, Node> noTypeMap = {};
 		return self.resolvedField(member.type, storage, false, noTypeMap);
 	}
 
 	private IRStructField genericField(Node member, string storage, Map<string, Node> typeMap) {
+		if (member.kind == NK_FIELD_DECL && member.isWeak) { return IRStructField("void*", storage); }
 		Node fieldType = SemanticTypeSystem.resolveGenericType(member.type, typeMap, self.analyzed);
 		return self.resolvedField(fieldType, storage, true, typeMap);
 	}

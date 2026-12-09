@@ -350,6 +350,7 @@ class CycleMetadata:
             return any(
                 (
                     field.type is not None
+                    and not getattr(field, "is_weak", False)
                     and self._type_has_visit_action(self._substitute_type(field.type, substitutions), seen)
                     for _name, field in info.instance_storage
                 )
@@ -470,7 +471,9 @@ class CycleMetadata:
             return self.generic_instance_needs_visitor(type_expr.base, list(type_expr.generic_args), seen)
         return any(
             (
-                getattr(field, "type", None) is not None and self._type_has_visit_action(field.type, set())
+                getattr(field, "type", None) is not None
+                and not getattr(field, "is_weak", False)
+                and self._type_has_visit_action(field.type, set())
                 for _name, field in info.instance_storage
             )
         )
@@ -542,10 +545,14 @@ class CycleMetadata:
             [
                 self._substitute_type(field.type, substitutions)
                 for _name, field in info.instance_storage
-                if field.type is not None
+                if field.type is not None and not getattr(field, "is_weak", False)
             ]
             if substitutions
-            else [field.type for _name, field in info.instance_storage if field.type is not None]
+            else [
+                field.type
+                for _name, field in info.instance_storage
+                if field.type is not None and not getattr(field, "is_weak", False)
+            ]
         )
         outgoing = []
         for candidate in candidates:
@@ -1528,6 +1535,28 @@ class ManagedLifetimeLowerer:
                     )
                 )
                 continue
+            if local.cleanup_kind == "weak":
+                self._session.require_helper("btrc_weak_release")
+                weak_tmp = IRVarDecl(
+                    c_type=CType(text="void*"),
+                    name=self._session.fresh_temp("__btrc_scope_released"),
+                    init=IRVar(name=local_c_name),
+                )
+                self._session.record_declaration(weak_tmp)
+                statements.extend(
+                    [
+                        weak_tmp,
+                        IRAssign(target=IRVar(name=local_c_name), value=IRLiteral(text="NULL")),
+                        IRExprStmt(
+                            expr=IRCall(
+                                callee="btrc_weak_release",
+                                args=[IRVar(name=weak_tmp.name)],
+                                helper_ref="btrc_weak_release",
+                            )
+                        ),
+                    ]
+                )
+                continue
             value_decl = IRVarDecl(
                 c_type=CType(text=self._values.emitted_value_c_type(local.type_name)),
                 name=self._session.fresh_temp("__btrc_scope_released"),
@@ -2043,6 +2072,8 @@ class OwnershipLowerer:
     ) -> bool:
         """Whether evaluating ``expression`` produces caller-owned +1."""
         if isinstance(expression, Identifier):
+            if self.is_weak_binding(expression.name, provenance):
+                return True
             return expression.name in self._analyzed.native_owned_globals and not self._session.local_is_declared(
                 expression.name
             )
@@ -2068,6 +2099,8 @@ class OwnershipLowerer:
         if isinstance(expression, AssignExpr):
             return self._assignment_owns_result(expression, provenance)
         if isinstance(expression, (FieldAccessExpr, IndexExpr)):
+            if isinstance(expression, FieldAccessExpr) and self.is_weak_field_access(expression):
+                return True
             result_type = self._session.type_of(expression)
             custom_getter = self._custom_getter(expression)
             return bool(
@@ -2231,10 +2264,14 @@ class OwnershipLowerer:
         return self._values.is_managed(self._types.canonical_type(self._session.type_of(target)))
 
     def _virtual_assignment_target(self, target) -> bool:
+        if isinstance(target, Identifier) and self.is_weak_binding(target.name):
+            return True
         if isinstance(target, IndexExpr):
             return self._index_protocols.class_info(self._session.type_of(target.obj), method="set") is not None
         if not isinstance(target, FieldAccessExpr):
             return False
+        if self.is_weak_field_access(target):
+            return True
         if isinstance(target.obj, GenericTypeRef):
             owner_type = self._types.resolve_active_type(target.obj.type)
             class_info = self._analyzed.class_table.get(owner_type.base) if owner_type is not None else None
@@ -2624,6 +2661,53 @@ class OwnershipLowerer:
                     cleanup_kind="thread",
                 )
             )
+
+    def register_weak_var(self, var_name: str, provenance: CallableBodyFacts) -> None:
+        """Register one zeroing weak local slot for structured scope cleanup."""
+        if self._managed_vars_stack:
+            self._managed_vars_stack[-1].append(
+                ManagedLocal(
+                    var_name,
+                    "",
+                    False,
+                    c_name=self.source_binding_c_name(var_name, provenance),
+                    cleanup_kind="weak",
+                )
+            )
+
+    def is_weak_binding(self, name: str, provenance: CallableBodyFacts | None = None) -> bool:
+        """Whether ``name`` resolves to a weak local slot or weak global variable."""
+        if self._session.local_is_declared(name):
+            if provenance is not None:
+                return self.local_cleanup_kind(name, provenance) == "weak"
+            for scope in reversed(self._managed_vars_stack):
+                for local in reversed(scope):
+                    if local.name == name:
+                        return local.cleanup_kind == "weak"
+            return False
+        return name in self._analyzed.weak_globals
+
+    def is_weak_field_access(self, expression: FieldAccessExpr) -> bool:
+        """Whether ``expression`` reads or writes a weak static or instance class field."""
+        if isinstance(expression.obj, GenericTypeRef):
+            owner_type = self._types.resolve_active_type(expression.obj.type)
+            class_info = self._analyzed.class_table.get(owner_type.base) if owner_type is not None else None
+            field = class_info.static_fields.get(expression.field) if class_info is not None else None
+            return bool(field is not None and getattr(field, "is_weak", False))
+        if (
+            isinstance(expression.obj, Identifier)
+            and not self._session.local_is_declared(expression.obj.name)
+            and expression.obj.name in self._analyzed.class_table
+        ):
+            class_info = self._analyzed.class_table[expression.obj.name]
+            field = class_info.static_fields.get(expression.field)
+            return bool(field is not None and getattr(field, "is_weak", False))
+        receiver = self._canonical_receiver_type(self._session.type_of(expression.obj))
+        if receiver is not None and receiver.base in self._analyzed.class_table:
+            class_info = self._analyzed.class_table[receiver.base]
+            field = class_info.fields.get(expression.field)
+            return bool(field is not None and getattr(field, "is_weak", False))
+        return False
 
     def local_cleanup_kind(self, var_name: str, provenance: CallableBodyFacts) -> str | None:
         c_name = self.source_binding_c_name(var_name, provenance)
@@ -3086,6 +3170,8 @@ class OwnershipLowerer:
             return self._receiver_operands(target.obj, provenance)
         if isinstance(target, IndexExpr):
             return [*self._receiver_operands(target.obj, provenance), target.index]
+        if isinstance(target, Identifier) and self.is_weak_binding(target.name, provenance):
+            return []
         return [target]
 
     def borrowed_projection_owner_operands(
@@ -3313,6 +3399,8 @@ class OwnershipLowerer:
             if isinstance(node, Identifier):
                 if self._enum_constant_identifier(node):
                     continue
+                if self.is_weak_binding(node.name):
+                    return True
                 if node.name in self._analyzed.native_owned_globals and not self._session.local_is_declared(node.name):
                     return True
                 if self._session.type_of(node) is None:
@@ -3356,7 +3444,13 @@ class OwnershipLowerer:
                     continue
                 if not node.optional and isinstance(node.obj, GenericTypeRef):
                     class_info = self._analyzed.class_table.get(node.obj.type.base)
-                    if class_info is not None and node.field in class_info.static_properties:
+                    if class_info is not None and (
+                        node.field in class_info.static_properties
+                        or (
+                            node.field in class_info.static_fields
+                            and getattr(class_info.static_fields[node.field], "is_weak", False)
+                        )
+                    ):
                         return True
                     continue
                 if (
@@ -3366,7 +3460,10 @@ class OwnershipLowerer:
                     and node.obj.name in self._analyzed.class_table
                 ):
                     class_info = self._analyzed.class_table[node.obj.name]
-                    if node.field in class_info.static_properties:
+                    if node.field in class_info.static_properties or (
+                        node.field in class_info.static_fields
+                        and getattr(class_info.static_fields[node.field], "is_weak", False)
+                    ):
                         return True
                     continue
                 if node.optional:
@@ -3387,7 +3484,10 @@ class OwnershipLowerer:
                     return True
             else:
                 owner = self._analyzed.class_table.get(receiver.base)
-                if owner is not None and node.field in owner.properties:
+                if owner is not None and (
+                    node.field in owner.properties
+                    or (node.field in owner.fields and getattr(owner.fields[node.field], "is_weak", False))
+                ):
                     return True
         return False
 

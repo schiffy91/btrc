@@ -549,6 +549,7 @@ class TopLevelRegistrar:
                 decl_line=declaration.name_line or declaration.line,
                 decl_col=declaration.name_col or declaration.col,
                 decl_file=self.session.current_source_file,
+                is_weak=bool(getattr(chosen, "is_weak", False)),
             ),
         )
 
@@ -2358,6 +2359,7 @@ class DeclarationRegistry:
             interfaces=declaration.interfaces,
             is_abstract=declaration.is_abstract,
             is_aspect=declaration.is_aspect,
+            is_ui=declaration.is_ui,
         )
         fields: set[str] = set()
         methods: set[str] = set()
