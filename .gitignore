@@ -1,4 +1,5 @@
-bin/
+bin/*
+!/bin/btrc-drive
 __pycache__/
 .pytest_cache/
 .ruff_cache/

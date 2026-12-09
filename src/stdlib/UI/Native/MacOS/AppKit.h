@@ -37,3 +37,4 @@
 @end
 
 #import "AppKitControls.h"
+#import "AppKitTelemetry.h"

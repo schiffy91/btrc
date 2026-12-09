@@ -1,0 +1,1003 @@
+//! Live in-process Unix-domain socket app driver for automated UI verification.
+//!
+//! When `BTRC_DRIVER_SOCK=<path>` is set, `MacOSApplication` starts a
+//! non-blocking Unix domain socket listener whose background reader thread
+//! forwards newline-delimited JSON-RPC commands safely onto the UI executor
+//! (`GUI.post`). Every command (`ping`, `inspect`, `click`, `double_click`,
+//! `drag`, `mouse_burst`, `trackpad_scroll`, `trackpad_two_finger_swipe`,
+//! `trackpad_pinch`, `key`, `resize_sweep`, `screenshot`, `telemetry`,
+//! `telemetry_reset`, `quit`) drives the live window and view tree without
+//! blocking the main thread or imposing overhead when `BTRC_DRIVER_SOCK` is
+//! unset.
+//!
+//! Gesture and pointer stream commands accept an optional `inputHz` parameter
+//! so suites can reproduce 60 Hz, 120 Hz trackpad gestures, or 1000-8000 Hz
+//! high-DPI mouse storms.
+//!
+//! @example Handle a live JSON-RPC ping command
+//! ```btrc
+//! import Library.Core.Data.JSON;
+//! import Library.UI.Native.UIAppDriver;
+//!
+//! int main() {
+//! 	string reply = UIAppDriver.executeJsonCommand("{\"id\":7,\"method\":\"ping\",\"params\":{}}");
+//! 	var doc = JSONValue.parse(reply);
+//! 	if (doc.isError() || !doc.get("ok").asBool() || doc.get("id").asInt() != 7) { return 1; }
+//! 	return doc.has("pid") ? 0 : 1;
+//! }
+//! ```
+
+import Library.Core.Collections.Vector;
+import Library.Core.Data.JSON;
+import Library.Core.Math;
+import Library.Core.Text.Strings;
+import Library.Interop.Callback;
+import Library.Media.Image;
+import Library.System.Platform;
+import Library.UI.Native.GUICaptureLayer;
+import Library.UI.Native.IApplication;
+import Library.UI.Native.IView;
+import Library.UI.Native.IWindow;
+import Library.UI.Native.UITelemetry;
+
+/// Supplies optional composed GPU readback layers when `UIAppDriver` captures a window screenshot.
+interface IUIAppDriverCaptureProvider {
+	/// Returns any `GUICaptureLayer` overlays to composite into `window` during capture.
+	///
+	/// @param window target window being captured
+	/// @returns list of GPU capture layers, or an empty vector
+	@ui Vector<GUICaptureLayer> captureLayersForWindow(IWindow window);
+}
+
+/// Application-owned adapter connecting `UIAppDriver` to the active event loop and windows.
+interface IUIAppDriverHost {
+	/// Returns currently open windows owned by the application.
+	@ui Vector<IWindow> openWindows();
+	/// Queues work to run on a subsequent UI executor turn.
+	@ui void post(IApplicationWork work);
+	/// Schedules work after `delaySeconds` on the UI executor.
+	@ui ICallbackRegistration postAfter(double delaySeconds, IApplicationWork work);
+	/// Requests clean termination of the application event loop.
+	@ui void requestQuit();
+	/// Reports whether application quit has already been requested.
+	@ui bool isQuitting();
+	/// Captures the live RGBA pixels of the window at `windowIndex`, compositing `layers`.
+	@ui Image? captureWindow(int windowIndex, Vector<GUICaptureLayer> layers);
+}
+
+/// Internal UI work item that pumps the next pending `UIAppDriver` socket request.
+class UIAppDriverPumpWork implements IApplicationWork {
+	/// Creates a work item that services one pending driver request.
+	public UIAppDriverPumpWork() {}
+
+	/// Dispatches the pending driver request on the UI executor.
+	public void run() { UIAppDriver.servicePending(); }
+}
+
+/// Internal UI work item driving timed pointer drag and high-polling-rate mouse bursts.
+class UIAppDriverDragWork implements IApplicationWork {
+	private IUIAppDriverHost _host;
+	private int _reqId;
+	private bool _hasId;
+	private int _windowIndex;
+	private int _button;
+	private bool _dragMode;
+	private double _x1;
+	private double _y1;
+	private double _x2;
+	private double _y2;
+	private int _totalEvents;
+	private int _eventsPerTick;
+	private double _tickDelaySec;
+	private double _eventStepSec;
+	private double _startTs;
+	private double _inputHz;
+	private double _durationMs;
+	private unsigned int _modifiers;
+	private int _sent;
+	private int _ticks;
+	private bool _pressed;
+	private bool _consumed;
+	private bool _isBurst;
+
+	/// Initializes a timed pointer drag or mouse burst state machine.
+	public UIAppDriverDragWork(IUIAppDriverHost host, int reqId, bool hasId, int windowIndex, int button, bool dragMode, double x1, double y1, double x2, double y2, int totalEvents, int eventsPerTick, double tickDelaySec, double eventStepSec, double startTs, double inputHz, double durationMs, unsigned int modifiers, bool isBurst) {
+		self._host = host;
+		self._reqId = reqId;
+		self._hasId = hasId;
+		self._windowIndex = windowIndex;
+		self._button = button;
+		self._dragMode = dragMode;
+		self._x1 = x1;
+		self._y1 = y1;
+		self._x2 = x2;
+		self._y2 = y2;
+		self._totalEvents = totalEvents;
+		self._eventsPerTick = eventsPerTick;
+		self._tickDelaySec = tickDelaySec;
+		self._eventStepSec = eventStepSec;
+		self._startTs = startTs;
+		self._inputHz = inputHz;
+		self._durationMs = durationMs;
+		self._modifiers = modifiers;
+		self._sent = 0;
+		self._ticks = 0;
+		self._pressed = false;
+		self._consumed = false;
+		self._isBurst = isBurst;
+	}
+
+	/// Advances one pointer drag or mouse burst tick on the UI executor.
+	public void run() {
+		if (!UIAppDriver.isRunning() || self._host.isQuitting()) { return; }
+		self._ticks = self._ticks + 1;
+		int batch = 0;
+		while (self._sent < self._totalEvents && batch < self._eventsPerTick) {
+			double t = self._totalEvents <= 1 ? 1.0 : (double)self._sent / (double)(self._totalEvents - 1);
+			double x = self._x1 + (self._x2 - self._x1) * t;
+			double y = self._y1 + (self._y2 - self._y1) * t;
+			double ts = self._startTs + (double)self._sent * self._eventStepSec;
+			bool hit = false;
+			if (self._dragMode) {
+				if (!self._pressed) {
+					self._pressed = true;
+					hit = UIAppDriver.injectPointerNative(self._windowIndex, 1, self._button, self._x1, self._y1, 1, self._modifiers, ts);
+				} else {
+					hit = UIAppDriver.injectPointerNative(self._windowIndex, 5, self._button, x, y, 1, self._modifiers, ts);
+				}
+			} else {
+				hit = UIAppDriver.injectPointerNative(self._windowIndex, 0, 0, x, y, 0, self._modifiers, ts);
+			}
+			if (hit) { self._consumed = true; }
+			self._sent = self._sent + 1;
+			batch = batch + 1;
+		}
+		if (self._sent < self._totalEvents) {
+			self._host.postAfter(self._tickDelaySec, self);
+			return;
+		}
+		if (self._dragMode && self._pressed) {
+			double endTs = self._startTs + (double)self._totalEvents * self._eventStepSec;
+			if (UIAppDriver.injectPointerNative(self._windowIndex, 2, self._button, self._x2, self._y2, 1, self._modifiers, endTs)) {
+				self._consumed = true;
+			}
+		}
+		var reply = UIAppDriver.makeOkReply(self._reqId, self._hasId);
+		reply.set("steps", JSONValue.makeInt(self._totalEvents));
+		reply.set("eventsSent", JSONValue.makeInt(self._sent));
+		reply.set("ticks", JSONValue.makeInt(self._ticks));
+		reply.set("inputHz", JSONValue.makeFloat(self._inputHz));
+		reply.set("durationMs", JSONValue.makeFloat(self._durationMs));
+		reply.set("consumed", JSONValue.makeBool(self._consumed));
+		if (self._isBurst) { reply.set("mode", JSONValue.makeString("mouse_burst")); }
+		UIAppDriver.completeJson(reply.stringify());
+	}
+}
+
+/// Internal UI work item driving timed trackpad scroll and paired two-finger swipe streams.
+class UIAppDriverScrollWork implements IApplicationWork {
+	private IUIAppDriverHost _host;
+	private int _reqId;
+	private bool _hasId;
+	private int _windowIndex;
+	private double _x;
+	private double _y;
+	private double _dx;
+	private double _dy;
+	private int _directSteps;
+	private int _momentumSteps;
+	private int _eventsPerTick;
+	private double _tickDelaySec;
+	private double _eventStepSec;
+	private double _startTs;
+	private double _inputHz;
+	private unsigned int _modifiers;
+	private bool _twoFinger;
+	private long long _touchId1;
+	private long long _touchId2;
+	private int _index;
+	private double _sentDx;
+	private double _sentDy;
+	private int _touchEventsSent;
+	private int _scrollEventsSent;
+	private bool _consumed;
+
+	/// Initializes a timed trackpad scroll or two-finger swipe state machine.
+	public UIAppDriverScrollWork(IUIAppDriverHost host, int reqId, bool hasId, int windowIndex, double x, double y, double dx, double dy, int directSteps, int momentumSteps, int eventsPerTick, double tickDelaySec, double eventStepSec, double startTs, double inputHz, unsigned int modifiers, bool twoFinger, long long touchId1, long long touchId2) {
+		self._host = host;
+		self._reqId = reqId;
+		self._hasId = hasId;
+		self._windowIndex = windowIndex;
+		self._x = x;
+		self._y = y;
+		self._dx = dx;
+		self._dy = dy;
+		self._directSteps = directSteps;
+		self._momentumSteps = momentumSteps;
+		self._eventsPerTick = eventsPerTick;
+		self._tickDelaySec = tickDelaySec;
+		self._eventStepSec = eventStepSec;
+		self._startTs = startTs;
+		self._inputHz = inputHz;
+		self._modifiers = modifiers;
+		self._twoFinger = twoFinger;
+		self._touchId1 = touchId1;
+		self._touchId2 = touchId2;
+		self._index = 0;
+		self._sentDx = 0.0;
+		self._sentDy = 0.0;
+		self._touchEventsSent = 0;
+		self._scrollEventsSent = 0;
+		self._consumed = false;
+	}
+
+	private class double clampUnit(double value) {
+		if (value < 0.06) { return 0.06; }
+		if (value > 0.94) { return 0.94; }
+		return value;
+	}
+
+	/// Advances one trackpad scroll or two-finger swipe tick on the UI executor.
+	public void run() {
+		if (!UIAppDriver.isRunning() || self._host.isQuitting()) { return; }
+		int totalSteps = self._directSteps + self._momentumSteps;
+		int batch = 0;
+		while (self._index < totalSteps && batch < self._eventsPerTick) {
+			double ts = self._startTs + (double)self._index * self._eventStepSec;
+			if (self._index < self._directSteps) {
+				int step = self._index;
+				bool isFirst = step == 0;
+				bool isLast = step == self._directSteps - 1;
+				int scrollPhase = isFirst ? 1 : (isLast ? 3 : 2);
+				double stepDx = isLast ? (self._dx - self._sentDx) : (self._dx / (double)self._directSteps);
+				double stepDy = isLast ? (self._dy - self._sentDy) : (self._dy / (double)self._directSteps);
+				self._sentDx = self._sentDx + stepDx;
+				self._sentDy = self._sentDy + stepDy;
+
+				if (self._twoFinger) {
+					double progress = self._directSteps <= 1 ? 1.0 : (double)step / (double)(self._directSteps - 1);
+					double spanX = self._dx / 360.0;
+					double spanY = self._dy / 260.0;
+					if (spanX > 0.36) { spanX = 0.36; }
+					if (spanX < -0.36) { spanX = -0.36; }
+					if (spanY > 0.36) { spanY = 0.36; }
+					if (spanY < -0.36) { spanY = -0.36; }
+					double cx = 0.50 - spanX * 0.5 + spanX * progress;
+					double cy = 0.50 - spanY * 0.5 + spanY * progress;
+					bool horizontalDominant = Math.absDouble(self._dx) >= Math.absDouble(self._dy);
+					double offX = horizontalDominant ? 0.0 : 0.05;
+					double offY = horizontalDominant ? 0.06 : 0.0;
+					int touchPhase = isFirst ? 0 : (isLast ? 3 : 1);
+					bool touchHit = UIAppDriver.injectTwoFingerTouchNative(self._windowIndex, touchPhase, self._touchId1, UIAppDriverScrollWork.clampUnit(cx - offX), UIAppDriverScrollWork.clampUnit(cy - offY), self._touchId2, UIAppDriverScrollWork.clampUnit(cx + offX), UIAppDriverScrollWork.clampUnit(cy + offY), 160.0, 110.0, self._modifiers, ts);
+					self._touchEventsSent = self._touchEventsSent + 1;
+					if (touchHit) { self._consumed = true; }
+				}
+
+				bool scrollHit = UIAppDriver.injectScrollNative(self._windowIndex, self._x, self._y, stepDx, stepDy, true, scrollPhase, 0, self._modifiers, ts);
+				self._scrollEventsSent = self._scrollEventsSent + 1;
+				if (scrollHit) { self._consumed = true; }
+			} else {
+				int mIdx = self._index - self._directSteps;
+				bool isFirst = mIdx == 0;
+				bool isLast = mIdx == self._momentumSteps - 1;
+				int momPhase = isFirst ? 1 : (isLast ? 3 : 2);
+				double decay = 0.0;
+				if (!isLast) {
+					decay = 1.0;
+					for (int k = 0; k <= mIdx; k++) {
+						decay = decay * 0.78;
+					}
+				}
+				double baseScale = 0.25 / (double)(self._directSteps > 0 ? self._directSteps : 1);
+				double mDx = self._dx * baseScale * decay;
+				double mDy = self._dy * baseScale * decay;
+				bool scrollHit = UIAppDriver.injectScrollNative(self._windowIndex, self._x, self._y, mDx, mDy, true, 0, momPhase, self._modifiers, ts);
+				self._scrollEventsSent = self._scrollEventsSent + 1;
+				if (scrollHit) { self._consumed = true; }
+			}
+			self._index = self._index + 1;
+			batch = batch + 1;
+		}
+		if (self._index < totalSteps) {
+			self._host.postAfter(self._tickDelaySec, self);
+			return;
+		}
+		var reply = UIAppDriver.makeOkReply(self._reqId, self._hasId);
+		reply.set("steps", JSONValue.makeInt(self._directSteps));
+		reply.set("momentumSteps", JSONValue.makeInt(self._momentumSteps));
+		reply.set("inputHz", JSONValue.makeFloat(self._inputHz));
+		reply.set("scrollEventsSent", JSONValue.makeInt(self._scrollEventsSent));
+		reply.set("eventsSent", JSONValue.makeInt(self._scrollEventsSent + self._touchEventsSent));
+		if (self._twoFinger) {
+			reply.set("touchEventsSent", JSONValue.makeInt(self._touchEventsSent));
+		}
+		reply.set("consumed", JSONValue.makeBool(self._consumed));
+		UIAppDriver.completeJson(reply.stringify());
+	}
+}
+
+/// Internal UI work item driving timed trackpad pinch magnification streams.
+class UIAppDriverPinchWork implements IApplicationWork {
+	private IUIAppDriverHost _host;
+	private int _reqId;
+	private bool _hasId;
+	private int _windowIndex;
+	private double _x;
+	private double _y;
+	private double _magnification;
+	private int _steps;
+	private int _eventsPerTick;
+	private double _tickDelaySec;
+	private double _eventStepSec;
+	private double _startTs;
+	private double _inputHz;
+	private unsigned int _modifiers;
+	private int _index;
+	private double _sentMag;
+	private bool _consumed;
+
+	/// Initializes a timed trackpad pinch state machine.
+	public UIAppDriverPinchWork(IUIAppDriverHost host, int reqId, bool hasId, int windowIndex, double x, double y, double magnification, int steps, int eventsPerTick, double tickDelaySec, double eventStepSec, double startTs, double inputHz, unsigned int modifiers) {
+		self._host = host;
+		self._reqId = reqId;
+		self._hasId = hasId;
+		self._windowIndex = windowIndex;
+		self._x = x;
+		self._y = y;
+		self._magnification = magnification;
+		self._steps = steps;
+		self._eventsPerTick = eventsPerTick;
+		self._tickDelaySec = tickDelaySec;
+		self._eventStepSec = eventStepSec;
+		self._startTs = startTs;
+		self._inputHz = inputHz;
+		self._modifiers = modifiers;
+		self._index = 0;
+		self._sentMag = 0.0;
+		self._consumed = false;
+	}
+
+	/// Advances one trackpad pinch magnification tick on the UI executor.
+	public void run() {
+		if (!UIAppDriver.isRunning() || self._host.isQuitting()) { return; }
+		int batch = 0;
+		while (self._index < self._steps && batch < self._eventsPerTick) {
+			bool isFirst = self._index == 0;
+			bool isLast = self._index == self._steps - 1;
+			int phase = isFirst ? 1 : (isLast ? 3 : 2);
+			double delta = isLast ? (self._magnification - self._sentMag) : (self._magnification / (double)self._steps);
+			self._sentMag = self._sentMag + delta;
+			double ts = self._startTs + (double)self._index * self._eventStepSec;
+			if (UIAppDriver.injectMagnifyNative(self._windowIndex, self._x, self._y, delta, phase, self._modifiers, ts)) {
+				self._consumed = true;
+			}
+			self._index = self._index + 1;
+			batch = batch + 1;
+		}
+		if (self._index < self._steps) {
+			self._host.postAfter(self._tickDelaySec, self);
+			return;
+		}
+		var reply = UIAppDriver.makeOkReply(self._reqId, self._hasId);
+		reply.set("steps", JSONValue.makeInt(self._steps));
+		reply.set("inputHz", JSONValue.makeFloat(self._inputHz));
+		reply.set("magnification", JSONValue.makeFloat(self._magnification));
+		reply.set("consumed", JSONValue.makeBool(self._consumed));
+		UIAppDriver.completeJson(reply.stringify());
+	}
+}
+
+/// Internal UI work item driving smooth live window resize sweeps.
+class UIAppDriverResizeWork implements IApplicationWork {
+	private IUIAppDriverHost _host;
+	private int _reqId;
+	private bool _hasId;
+	private int _windowIndex;
+	private double _startW;
+	private double _startH;
+	private double _endW;
+	private double _endH;
+	private int _steps;
+	private double _tickDelaySec;
+	private int _index;
+
+	/// Initializes a live window resize sweep state machine.
+	public UIAppDriverResizeWork(IUIAppDriverHost host, int reqId, bool hasId, int windowIndex, double startW, double startH, double endW, double endH, int steps, double tickDelaySec) {
+		self._host = host;
+		self._reqId = reqId;
+		self._hasId = hasId;
+		self._windowIndex = windowIndex;
+		self._startW = startW;
+		self._startH = startH;
+		self._endW = endW;
+		self._endH = endH;
+		self._steps = steps;
+		self._tickDelaySec = tickDelaySec;
+		self._index = 0;
+	}
+
+	/// Advances one window resize step on the UI executor.
+	public void run() {
+		if (!UIAppDriver.isRunning() || self._host.isQuitting()) { return; }
+		var windows = self._host.openWindows();
+		if (windows.length == 0) {
+			UIAppDriver.completeJson(UIAppDriver.makeErrorReply(self._reqId, self._hasId, "no open window for resize_sweep"));
+			return;
+		}
+		int idx = self._windowIndex >= 0 && self._windowIndex < windows.length ? self._windowIndex : 0;
+		var win = windows.get(idx);
+		double t = self._steps <= 1 ? 1.0 : (double)self._index / (double)(self._steps - 1);
+		double w = self._startW + (self._endW - self._startW) * t;
+		double h = self._startH + (self._endH - self._startH) * t;
+		if (w < 64.0) { w = 64.0; }
+		if (h < 64.0) { h = 64.0; }
+		if (win.isOpen()) {
+			win.setContentSize(w, h);
+		}
+		self._index = self._index + 1;
+		if (self._index < self._steps) {
+			self._host.postAfter(self._tickDelaySec, self);
+			return;
+		}
+		var reply = UIAppDriver.makeOkReply(self._reqId, self._hasId);
+		reply.set("steps", JSONValue.makeInt(self._steps));
+		reply.set("width", JSONValue.makeFloat(w));
+		reply.set("height", JSONValue.makeFloat(h));
+		UIAppDriver.completeJson(reply.stringify());
+	}
+}
+
+/// Live in-process JSON-RPC app driver over a non-blocking Unix domain socket.
+class UIAppDriver {
+	private class IUIAppDriverHost? _host = null;
+	private class IUIAppDriverCaptureProvider? _captureProvider = null;
+	private class long long _nextTouchId = 100LL;
+
+	/// Starts the Unix domain socket app-driver listener at `socketPath`, bound to `host`.
+	///
+	/// @param socketPath Unix domain socket filesystem path
+	/// @param host application host adapter that schedules UI work and exposes open windows
+	/// @returns true when the listener started successfully
+	class bool start(string socketPath, IUIAppDriverHost host) {
+		if (socketPath == null || socketPath.isEmpty() || host == null) { return false; }
+		UIAppDriver._host = host;
+#if defined(__APPLE__) && TARGET_OS_OSX
+		if (!btrcDriverStart(socketPath, UIAppDriver.wakeFromNative)) {
+			UIAppDriver._host = null;
+			return false;
+		}
+		return true;
+#else
+		return false;
+#endif
+	}
+
+	/// Reads `BTRC_DRIVER_SOCK` from the process environment and starts the driver when set.
+	///
+	/// @param host application host adapter
+	/// @returns true when a driver socket was configured and started
+	class bool configureFromEnvironment(IUIAppDriverHost host) {
+		string sock = Environment.get("BTRC_DRIVER_SOCK", "");
+		if (sock.isEmpty()) { return false; }
+		return UIAppDriver.start(sock, host);
+	}
+
+	/// Stops the driver listener thread, unlinks the socket path, and detaches the host.
+	class void stop() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		btrcDriverStop();
+#endif
+		UIAppDriver._host = null;
+	}
+
+	/// Stops the driver if `host` is the currently attached application host.
+	///
+	/// @param host host instance being torn down
+	class void detachHost(IUIAppDriverHost host) {
+		if (UIAppDriver._host == host) {
+			UIAppDriver.stop();
+		}
+	}
+
+	/// Reports whether the Unix domain socket app driver is currently listening.
+	///
+	/// @returns true while the driver listener is active
+	class bool isRunning() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcDriverIsRunning();
+#else
+		return false;
+#endif
+	}
+
+	/// Registers or clears an optional GPU capture-layer provider used by the `screenshot` command.
+	///
+	/// @param provider capture provider, or null to clear
+	class void setCaptureProvider(IUIAppDriverCaptureProvider? provider) { UIAppDriver._captureProvider = provider; }
+
+	/// Native main-thread wake bridge that queues one driver command turn via `host.post`.
+	class void wakeFromNative() {
+		var host = UIAppDriver._host;
+		if (host == null || host.isQuitting()) {
+			UIAppDriver.completeJson("{\"ok\":false,\"error\":\"application is quitting\"}");
+			return;
+		}
+		try {
+			host.post(UIAppDriverPumpWork());
+		} catch (string error) {
+			UIAppDriver.completeJson(UIAppDriver.makeErrorReply(0, false, error));
+		}
+	}
+
+	/// Builds a passing JSON-RPC response object with optional `id`.
+	///
+	/// @param reqId request identifier when `hasId` is true
+	/// @param hasId true to include `id` on the response
+	/// @returns mutable `JSONValue` object initialized with `"ok": true`
+	class JSONValue makeOkReply(int reqId, bool hasId) {
+		var obj = JSONValue.makeObject();
+		if (hasId) { obj.set("id", JSONValue.makeInt(reqId)); }
+		obj.set("ok", JSONValue.makeBool(true));
+		return obj;
+	}
+
+	/// Formats a failing JSON-RPC response string with optional `id` and error detail.
+	///
+	/// @param reqId request identifier when `hasId` is true
+	/// @param hasId true to include `id` on the response
+	/// @param message diagnostic error message
+	/// @returns serialized JSON error payload
+	class string makeErrorReply(int reqId, bool hasId, string message) {
+		var obj = JSONValue.makeObject();
+		if (hasId) { obj.set("id", JSONValue.makeInt(reqId)); }
+		obj.set("ok", JSONValue.makeBool(false));
+		obj.set("error", JSONValue.makeString(message == null ? "driver command failed" : message));
+		return obj.stringify();
+	}
+
+	/// Completes the active socket request with `jsonResponse`.
+	///
+	/// @param jsonResponse serialized JSON reply line
+	class void completeJson(string jsonResponse) {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		btrcDriverCompleteResponse(jsonResponse);
+#endif
+	}
+
+	/// Injects one low-level pointer sample into the live native window.
+	class bool injectPointerNative(int windowIndex, int action, int button, double x, double y, int clickCount, unsigned int modifiers, double timestampSec) {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcDriverInjectPointer(windowIndex, action, button, x, y, clickCount, modifiers, timestampSec);
+#else
+		return false;
+#endif
+	}
+
+	/// Injects one low-level trackpad scroll sample into the live native window.
+	class bool injectScrollNative(int windowIndex, double x, double y, double deltaX, double deltaY, bool precise, int phase, int momentumPhase, unsigned int modifiers, double timestampSec) {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcDriverInjectScroll(windowIndex, x, y, deltaX, deltaY, precise, phase, momentumPhase, modifiers, timestampSec);
+#else
+		return false;
+#endif
+	}
+
+	/// Injects one low-level magnification gesture sample into the live native window.
+	class bool injectMagnifyNative(int windowIndex, double x, double y, double magnification, int phase, unsigned int modifiers, double timestampSec) {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcDriverInjectMagnify(windowIndex, x, y, magnification, phase, modifiers, timestampSec);
+#else
+		return false;
+#endif
+	}
+
+	/// Injects one two-finger indirect trackpad touch frame into the live native window.
+	class bool injectTwoFingerTouchNative(int windowIndex, int touchPhase, long long id1, double normX1, double normY1, long long id2, double normX2, double normY2, double surfaceWidth, double surfaceHeight, unsigned int modifiers, double timestampSec) {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcDriverInjectTwoFingerTouch(windowIndex, touchPhase, id1, normX1, normY1, id2, normX2, normY2, surfaceWidth, surfaceHeight, modifiers, timestampSec);
+#else
+		return false;
+#endif
+	}
+
+	private class double monotonicNowSec() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcDriverMonotonicSeconds();
+#else
+		return 0.0;
+#endif
+	}
+
+	private class int processPid() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		return btrcTelemetryProcessId();
+#else
+		return 0;
+#endif
+	}
+
+	private class double numberParam(JSONValue params, string key, double fallback) {
+		if (!params.isObject() || !params.has(key)) { return fallback; }
+		var v = params.get(key);
+		if (!v.isNumber()) { return fallback; }
+		double d = v.asFloat();
+		return Math.isFinite(d) ? d : fallback;
+	}
+
+	private class int intParam(JSONValue params, string key, int fallback) {
+		if (!params.isObject() || !params.has(key)) { return fallback; }
+		var v = params.get(key);
+		if (!v.isNumber()) { return fallback; }
+		return v.asInt();
+	}
+
+	private class bool boolParam(JSONValue params, string key, bool fallback) {
+		if (!params.isObject() || !params.has(key)) { return fallback; }
+		var v = params.get(key);
+		if (!v.isBool()) { return fallback; }
+		return v.asBool();
+	}
+
+	private class string stringParam(JSONValue params, string key, string fallback) {
+		if (!params.isObject() || !params.has(key)) { return fallback; }
+		var v = params.get(key);
+		if (!v.isString()) { return fallback; }
+		return v.asString();
+	}
+
+	private class int parseButton(JSONValue params) {
+		if (!params.isObject() || !params.has("button")) { return 1; }
+		var v = params.get("button");
+		if (v.isNumber()) {
+			int b = v.asInt();
+			return (b >= 1 && b <= 3) ? b : 1;
+		}
+		if (v.isString()) {
+			string s = v.asString();
+			if (s == "secondary" || s == "right") { return 2; }
+			if (s == "middle") { return 3; }
+		}
+		return 1;
+	}
+
+	private class unsigned int parseModifiers(JSONValue params) {
+		if (!params.isObject() || !params.has("modifiers")) { return 0u; }
+		var m = params.get("modifiers");
+		unsigned int mask = 0u;
+		if (m.isNumber()) { return (unsigned int)m.asInt(); }
+		if (m.isObject()) {
+			if (m.has("shift") && m.get("shift").isBool() && m.get("shift").asBool()) { mask = mask | 1u; }
+			if (m.has("control") && m.get("control").isBool() && m.get("control").asBool()) { mask = mask | 2u; }
+			if (m.has("ctrl") && m.get("ctrl").isBool() && m.get("ctrl").asBool()) { mask = mask | 2u; }
+			if (m.has("alt") && m.get("alt").isBool() && m.get("alt").asBool()) { mask = mask | 4u; }
+			if (m.has("option") && m.get("option").isBool() && m.get("option").asBool()) { mask = mask | 4u; }
+			if (m.has("command") && m.get("command").isBool() && m.get("command").asBool()) { mask = mask | 8u; }
+			if (m.has("cmd") && m.get("cmd").isBool() && m.get("cmd").asBool()) { mask = mask | 8u; }
+			return mask;
+		}
+		if (m.isArray()) {
+			for (int i = 0; i < m.length; i++) {
+				var item = m.at(i);
+				if (!item.isString()) { continue; }
+				string s = item.asString();
+				if (s == "shift") { mask = mask | 1u; }
+				else if (s == "control" || s == "ctrl") { mask = mask | 2u; }
+				else if (s == "alt" || s == "option") { mask = mask | 4u; }
+				else if (s == "command" || s == "cmd" || s == "meta" || s == "super") { mask = mask | 8u; }
+			}
+		}
+		return mask;
+	}
+
+	private class string inspectWindowsJson() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		var buffer = btrcDriverInspectWindowsJson();
+		if (buffer == null) { return "[]"; }
+		string out = "[]";
+		try {
+			out = Strings.copy((char*)btrcTelemetryBufferText(buffer));
+		} finally {
+			btrcTelemetryBufferRelease(buffer);
+		}
+		return out.isEmpty() ? "[]" : out;
+#else
+		return "[]";
+#endif
+	}
+
+	/// Executes one synchronous or asynchronous JSON-RPC command on the UI thread.
+	///
+	/// Synchronous commands return their JSON reply directly; multi-step timed
+	/// gestures schedule onto the host and return empty string when `asyncAllowed`
+	/// is true (completing via `completeJson` on the final step).
+	///
+	/// @param requestJson newline-free JSON-RPC command object
+	/// @param asyncAllowed true when running from the live socket driver loop
+	/// @returns serialized JSON response, or empty string if deferred asynchronously
+	class string executeJsonCommand(string requestJson, bool asyncAllowed = false) {
+		var doc = JSONValue.parse(requestJson);
+		if (doc.isError() || !doc.isObject()) {
+			return UIAppDriver.makeErrorReply(0, false, "invalid JSON-RPC request");
+		}
+		bool hasId = doc.has("id") && doc.get("id").isNumber();
+		int reqId = hasId ? doc.get("id").asInt() : 0;
+		string method = "";
+		if (doc.has("method") && doc.get("method").isString()) {
+			method = doc.get("method").asString();
+		} else if (doc.has("cmd") && doc.get("cmd").isString()) {
+			method = doc.get("cmd").asString();
+		}
+		var params = (doc.has("params") && doc.get("params").isObject()) ? doc.get("params") : doc;
+
+		if (method == "ping") {
+			var reply = UIAppDriver.makeOkReply(reqId, hasId);
+			reply.set("pid", JSONValue.makeInt(UIAppDriver.processPid()));
+			return reply.stringify();
+		}
+
+		if (method == "telemetry") {
+			var snap = JSONValue.parse(UITelemetry.snapshotJson());
+			var reply = UIAppDriver.makeOkReply(reqId, hasId);
+			reply.set("telemetry", snap.isError() ? JSONValue.makeObject() : snap);
+			return reply.stringify();
+		}
+
+		if (method == "telemetry_reset") {
+			UITelemetry.reset();
+			return UIAppDriver.makeOkReply(reqId, hasId).stringify();
+		}
+
+		if (method == "inspect") {
+			var windowsArr = JSONValue.parse(UIAppDriver.inspectWindowsJson());
+			var reply = UIAppDriver.makeOkReply(reqId, hasId);
+			reply.set("windows", windowsArr.isError() ? JSONValue.makeArray() : windowsArr);
+			return reply.stringify();
+		}
+
+		if (method == "quit") {
+			var host = UIAppDriver._host;
+			string ack = UIAppDriver.makeOkReply(reqId, hasId).stringify();
+			if (asyncAllowed) {
+				UIAppDriver.completeJson(ack);
+				if (host != null) { host.requestQuit(); }
+				return "";
+			}
+			if (host != null) { host.requestQuit(); }
+			return ack;
+		}
+
+		int winIdx = UIAppDriver.intParam(params, "windowIndex", 0);
+		unsigned int mods = UIAppDriver.parseModifiers(params);
+
+		if (method == "click" || method == "double_click") {
+			double x = UIAppDriver.numberParam(params, "x", 0.0);
+			double y = UIAppDriver.numberParam(params, "y", 0.0);
+			int button = UIAppDriver.parseButton(params);
+			int clickCount = method == "double_click" ? 2 : UIAppDriver.intParam(params, "clickCount", 1);
+			if (clickCount < 1) { clickCount = 1; }
+			if (clickCount > 3) { clickCount = 3; }
+			bool consumed = false;
+			double ts = UIAppDriver.monotonicNowSec();
+			for (int c = 1; c <= clickCount; c++) {
+				if (UIAppDriver.injectPointerNative(winIdx, 1, button, x, y, c, mods, ts + (double)(c - 1) * 0.01)) {
+					consumed = true;
+				}
+				if (UIAppDriver.injectPointerNative(winIdx, 2, button, x, y, c, mods, ts + (double)(c - 1) * 0.01 + 0.004)) {
+					consumed = true;
+				}
+			}
+			var reply = UIAppDriver.makeOkReply(reqId, hasId);
+			reply.set("x", JSONValue.makeFloat(x));
+			reply.set("y", JSONValue.makeFloat(y));
+			reply.set("clickCount", JSONValue.makeInt(clickCount));
+			reply.set("consumed", JSONValue.makeBool(consumed));
+			return reply.stringify();
+		}
+
+		if (method == "key") {
+			string keyName = UIAppDriver.stringParam(params, "key", "");
+			string text = UIAppDriver.stringParam(params, "text", "");
+			bool consumed = false;
+#if defined(__APPLE__) && TARGET_OS_OSX
+			consumed = btrcDriverInjectKey(winIdx, keyName, mods, text);
+#endif
+			var reply = UIAppDriver.makeOkReply(reqId, hasId);
+			reply.set("key", JSONValue.makeString(keyName));
+			reply.set("consumed", JSONValue.makeBool(consumed));
+			return reply.stringify();
+		}
+
+		if (method == "screenshot") {
+			string path = UIAppDriver.stringParam(params, "path", "");
+			if (path.isEmpty()) {
+				return UIAppDriver.makeErrorReply(reqId, hasId, "screenshot requires a non-empty path");
+			}
+			var host = UIAppDriver._host;
+			if (host == null) {
+				return UIAppDriver.makeErrorReply(reqId, hasId, "screenshot requires an active application host");
+			}
+			var windows = host.openWindows();
+			if (windows.length == 0) {
+				return UIAppDriver.makeErrorReply(reqId, hasId, "no open window for screenshot");
+			}
+			int idx = winIdx >= 0 && winIdx < windows.length ? winIdx : 0;
+			var targetWin = windows.get(idx);
+			Vector<GUICaptureLayer> layers = [];
+			var provider = UIAppDriver._captureProvider;
+			if (provider != null) {
+				layers = provider.captureLayersForWindow(targetWin);
+			}
+			Image? captured = host.captureWindow(idx, layers);
+			if (captured == null || captured.isEmpty() || captured.data == null) {
+				return UIAppDriver.makeErrorReply(reqId, hasId, "failed to capture window pixels");
+			}
+#if defined(__APPLE__) && TARGET_OS_OSX
+			if (asyncAllowed) {
+				btrcDriverCompleteScreenshotResponse(reqId, hasId, path, captured.data, captured.width, captured.height);
+				return "";
+			}
+#endif
+			var reply = UIAppDriver.makeOkReply(reqId, hasId);
+			reply.set("path", JSONValue.makeString(path));
+			reply.set("width", JSONValue.makeInt(captured.width));
+			reply.set("height", JSONValue.makeInt(captured.height));
+			return reply.stringify();
+		}
+
+		if (method == "drag" || method == "mouse_burst") {
+			bool isBurst = method == "mouse_burst";
+			double x1 = UIAppDriver.numberParam(params, "x1", UIAppDriver.numberParam(params, "x", 0.0));
+			double y1 = UIAppDriver.numberParam(params, "y1", UIAppDriver.numberParam(params, "y", 0.0));
+			double x2 = UIAppDriver.numberParam(params, "x2", x1 + 100.0);
+			double y2 = UIAppDriver.numberParam(params, "y2", y1);
+			int button = UIAppDriver.parseButton(params);
+			bool dragMode = isBurst ? UIAppDriver.boolParam(params, "drag", false) : true;
+			double durationMs = UIAppDriver.numberParam(params, "durationMs", isBurst ? 160.0 : 120.0);
+			if (durationMs < 0.0) { durationMs = 0.0; }
+			double inputHz = UIAppDriver.numberParam(params, "inputHz", isBurst ? 1000.0 : 0.0);
+			int reqSteps = UIAppDriver.intParam(params, "steps", isBurst ? 0 : 12);
+			int totalEvents = reqSteps;
+			if (inputHz > 0.0) {
+				double durSec = durationMs > 0.0 ? durationMs / 1000.0 : 0.16;
+				totalEvents = (int)Math.roundDouble(inputHz * durSec);
+			}
+			if (totalEvents < 1) { totalEvents = 1; }
+			if (totalEvents > 40000) { totalEvents = 40000; }
+			double effHz = inputHz > 0.0 ? inputHz : (durationMs > 0.0 ? ((double)totalEvents * 1000.0 / durationMs) : 120.0);
+			if (effHz < 1.0) { effHz = 1.0; }
+			double eventStepSec = 1.0 / effHz;
+			int eventsPerTick = 1;
+			double tickDelaySec = eventStepSec;
+			if (effHz > 240.0) {
+				tickDelaySec = 0.008;
+				eventsPerTick = (int)Math.ceilDouble(effHz * tickDelaySec);
+				if (eventsPerTick < 1) { eventsPerTick = 1; }
+			} else if (durationMs <= 0.0) {
+				tickDelaySec = 0.0;
+				eventsPerTick = totalEvents;
+			}
+			var host = UIAppDriver._host;
+			if (!asyncAllowed || host == null) {
+				return UIAppDriver.makeErrorReply(reqId, hasId, f"{method} requires an active application host");
+			}
+			var work = UIAppDriverDragWork(host, reqId, hasId, winIdx, button, dragMode, x1, y1, x2, y2, totalEvents, eventsPerTick, tickDelaySec, eventStepSec, UIAppDriver.monotonicNowSec(), effHz, durationMs, mods, isBurst);
+			work.run();
+			return "";
+		}
+
+		if (method == "trackpad_scroll" || method == "trackpad_two_finger_swipe") {
+			bool twoFinger = method == "trackpad_two_finger_swipe";
+			double x = UIAppDriver.numberParam(params, "x", 100.0);
+			double y = UIAppDriver.numberParam(params, "y", 100.0);
+			double dx = UIAppDriver.numberParam(params, "dx", 0.0);
+			double dy = UIAppDriver.numberParam(params, "dy", 0.0);
+			double inputHz = UIAppDriver.numberParam(params, "inputHz", 120.0);
+			if (inputHz < 10.0) { inputHz = 10.0; }
+			double durationMs = UIAppDriver.numberParam(params, "durationMs", twoFinger ? 150.0 : 133.0);
+			int directSteps = UIAppDriver.intParam(params, "steps", 0);
+			if (directSteps <= 0) {
+				directSteps = (int)Math.roundDouble(inputHz * (durationMs > 0.0 ? durationMs : 120.0) / 1000.0);
+			}
+			if (directSteps < 2) { directSteps = 2; }
+			if (directSteps > 8000) { directSteps = 8000; }
+			int momentumSteps = UIAppDriver.intParam(params, "momentumSteps", twoFinger ? 8 : 10);
+			if (momentumSteps < 0) { momentumSteps = 0; }
+			if (momentumSteps > 240) { momentumSteps = 240; }
+			double eventStepSec = 1.0 / inputHz;
+			int eventsPerTick = 1;
+			double tickDelaySec = eventStepSec;
+			if (inputHz > 240.0) {
+				tickDelaySec = 0.008;
+				eventsPerTick = (int)Math.ceilDouble(inputHz * tickDelaySec);
+				if (eventsPerTick < 1) { eventsPerTick = 1; }
+			}
+			var host = UIAppDriver._host;
+			if (!asyncAllowed || host == null) {
+				return UIAppDriver.makeErrorReply(reqId, hasId, f"{method} requires an active application host");
+			}
+			long long id1 = UIAppDriver._nextTouchId;
+			long long id2 = id1 + 1LL;
+			UIAppDriver._nextTouchId = id1 + 2LL;
+			var work = UIAppDriverScrollWork(host, reqId, hasId, winIdx, x, y, dx, dy, directSteps, momentumSteps, eventsPerTick, tickDelaySec, eventStepSec, UIAppDriver.monotonicNowSec(), inputHz, mods, twoFinger, id1, id2);
+			work.run();
+			return "";
+		}
+
+		if (method == "trackpad_pinch") {
+			double x = UIAppDriver.numberParam(params, "x", 100.0);
+			double y = UIAppDriver.numberParam(params, "y", 100.0);
+			double mag = UIAppDriver.numberParam(params, "magnification", 0.25);
+			double inputHz = UIAppDriver.numberParam(params, "inputHz", 120.0);
+			if (inputHz < 10.0) { inputHz = 10.0; }
+			double durationMs = UIAppDriver.numberParam(params, "durationMs", 133.0);
+			int steps = UIAppDriver.intParam(params, "steps", 0);
+			if (steps <= 0) {
+				steps = (int)Math.roundDouble(inputHz * (durationMs > 0.0 ? durationMs : 120.0) / 1000.0);
+			}
+			if (steps < 2) { steps = 2; }
+			if (steps > 4000) { steps = 4000; }
+			double eventStepSec = 1.0 / inputHz;
+			int eventsPerTick = 1;
+			double tickDelaySec = eventStepSec;
+			if (inputHz > 240.0) {
+				tickDelaySec = 0.008;
+				eventsPerTick = (int)Math.ceilDouble(inputHz * tickDelaySec);
+				if (eventsPerTick < 1) { eventsPerTick = 1; }
+			}
+			var host = UIAppDriver._host;
+			if (!asyncAllowed || host == null) {
+				return UIAppDriver.makeErrorReply(reqId, hasId, "trackpad_pinch requires an active application host");
+			}
+			var work = UIAppDriverPinchWork(host, reqId, hasId, winIdx, x, y, mag, steps, eventsPerTick, tickDelaySec, eventStepSec, UIAppDriver.monotonicNowSec(), inputHz, mods);
+			work.run();
+			return "";
+		}
+
+		if (method == "resize_sweep") {
+			double startW = UIAppDriver.numberParam(params, "startW", 640.0);
+			double startH = UIAppDriver.numberParam(params, "startH", 420.0);
+			double endW = UIAppDriver.numberParam(params, "endW", 840.0);
+			double endH = UIAppDriver.numberParam(params, "endH", 540.0);
+			int steps = UIAppDriver.intParam(params, "steps", 12);
+			if (steps < 1) { steps = 1; }
+			double durationMs = UIAppDriver.numberParam(params, "durationMs", 150.0);
+			double tickDelaySec = steps > 1 && durationMs > 0.0 ? (durationMs / 1000.0) / (double)(steps - 1) : 0.008;
+			if (tickDelaySec < 0.004) { tickDelaySec = 0.004; }
+			var host = UIAppDriver._host;
+			if (!asyncAllowed || host == null) {
+				return UIAppDriver.makeErrorReply(reqId, hasId, "resize_sweep requires an active application host");
+			}
+			var work = UIAppDriverResizeWork(host, reqId, hasId, winIdx, startW, startH, endW, endH, steps, tickDelaySec);
+			work.run();
+			return "";
+		}
+
+		return UIAppDriver.makeErrorReply(reqId, hasId, f"unknown driver method: {method}");
+	}
+
+	/// Dequeues and dispatches the pending JSON-RPC command from the driver socket on the UI thread.
+	class void servicePending() {
+#if defined(__APPLE__) && TARGET_OS_OSX
+		var buffer = btrcDriverTakePendingRequest();
+		if (buffer == null) { return; }
+		string request = "";
+		try {
+			request = Strings.copy((char*)btrcTelemetryBufferText(buffer));
+		} finally {
+			btrcTelemetryBufferRelease(buffer);
+		}
+		if (request.isEmpty()) {
+			UIAppDriver.completeJson("{\"ok\":false,\"error\":\"empty request\"}");
+			return;
+		}
+		try {
+			string reply = UIAppDriver.executeJsonCommand(request, true);
+			if (!reply.isEmpty()) {
+				UIAppDriver.completeJson(reply);
+			}
+		} catch (string error) {
+			UIAppDriver.completeJson(UIAppDriver.makeErrorReply(0, false, error));
+		}
+#endif
+	}
+}
