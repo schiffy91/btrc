@@ -558,6 +558,7 @@ class WebDriverHost implements IUIAppDriverHost, IUIAppDriverNativeHost {
 	}
 
 	/// Captures the live composed RGBA pixels of the window at `windowIndex`.
+	@ui(allowBlocking)
 	public Image? captureWindow(int windowIndex, Vector<GUICaptureLayer> layers) {
 		var app = self._application;
 		if (app == null) { return null; }

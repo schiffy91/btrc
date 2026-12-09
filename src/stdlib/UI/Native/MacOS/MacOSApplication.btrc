@@ -434,6 +434,7 @@ class MacOSDriverHost implements IUIAppDriverHost {
 		return app == null || app.quitRequested();
 	}
 
+	@ui(allowBlocking)
 	public Image? captureWindow(int windowIndex, Vector<GUICaptureLayer> layers) {
 		var app = self._application;
 		if (app == null) { return null; }
