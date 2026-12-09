@@ -602,6 +602,11 @@ def test_weak_references_multithreaded_asan_and_tsan_stress(
             "Non-optional access",
         ),
         (
+            "no_narrow_weak_ternary",
+            "class A { public int x = 1; }\nint main() { A a = A(); A b = A(); weak A? w = a; A chosen = w != null ? w : b; return chosen.x; }\n",
+            "Possibly-null value",
+        ),
+        (
             "capture_weak_local",
             "class A {}\nint main() { A a = A(); weak A? w = a; var f = () => { return w != null ? 1 : 0; }; return f(); }\n",
             "weak",

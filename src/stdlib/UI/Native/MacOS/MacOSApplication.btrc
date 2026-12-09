@@ -497,6 +497,7 @@ class MacOSApplication implements IMacOSApplication {
 		self._events = MacOSApplicationEvents(self._executor, self._viewContext, self._actions, self._windows, self._views, self._shutdown);
 		self._callbacks = CallbackScope();
 		try {
+			btrc_register_ui_destructor_dispatcher(MacOSApplication.dispatchUiDestroy, btrc_current_thread_token());
 			self._signal.subscribe(self._events, self._callbacks, self._events);
 			if (Environment.has("BTRC_DRIVER_SOCK")) {
 				var driverHost = MacOSDriverHost(self);
@@ -508,6 +509,8 @@ class MacOSApplication implements IMacOSApplication {
 			}
 		} catch (string error) { self.close(); throw error; }
 	}
+
+	private class void dispatchUiDestroy(BtrcMacOSUiDestroyFn destroyFn, void* obj) { btrcMacOSUiDestroyDispatch(destroyFn, obj); }
 
 	public Vector<IWindow> driverWindows() {
 		Vector<IWindow> out = [];
@@ -839,6 +842,7 @@ class MacOSApplication implements IMacOSApplication {
 		release self._views;
 		self._actions.close(); self._viewContext.close();
 		self._closed = true;
+		btrc_clear_ui_destructor_dispatcher();
 		var attachment = self._attachment; self._attachment = null;
 		if (attachment != null) { attachment.applicationClosed(self._events.workFailed()); }
 		return CALLBACK_CANCELLATION_COMPLETE;

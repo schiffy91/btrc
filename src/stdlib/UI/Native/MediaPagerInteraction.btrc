@@ -724,8 +724,14 @@ class MediaPagerInteraction {
 			}
 			return true;
 		}
-		double dx = (cluster.centroidX - previous.centroidX) * scale;
-		double dy = (cluster.centroidY - previous.centroidY) * scale;
+		double gainX = scale;
+		double gainY = scale;
+		if (!direct && gesture == null && event.surfaceWidth > 1.0 && event.surfaceHeight > 1.0) {
+			gainX = MediaPagerInteraction.clampDouble((stageW * 1.15) / event.surfaceWidth, scale, scale * 6.0);
+			gainY = MediaPagerInteraction.clampDouble((stageH * 1.15) / event.surfaceHeight, scale, scale * 6.0);
+		}
+		double dx = (cluster.centroidX - previous.centroidX) * gainX;
+		double dy = (cluster.centroidY - previous.centroidY) * gainY;
 		double factor = before > 0.0 && measured > 0.0 ? measured / before : 1.0;
 		if (!self._touchZoom && self._initialSpread > 0.0) {
 			double cumulative = measured / self._initialSpread;

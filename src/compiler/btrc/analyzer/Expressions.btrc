@@ -29,6 +29,8 @@ class ExpressionTypeResolver {
 	private Map<Node, Node> memoValues;
 	private Map<Node, bool> rawKnown;
 	private Map<Node, Node> rawValues;
+	public Map<string, bool>? activeWeakBindings;
+	public Map<string, bool>? activeLocalBindings;
 
 	public ExpressionTypeResolver(Analyzed analyzed, HostedAbiRepository hostedAbi, OperatorSemantics operators, SemanticTypeSystem types, DeclarationRegistry declarations, GpuTypedCalls gpuCalls) {
 		self.analyzed = analyzed;
@@ -43,6 +45,8 @@ class ExpressionTypeResolver {
 		self.memoValues = {};
 		self.rawKnown = {};
 		self.rawValues = {};
+		self.activeWeakBindings = null;
+		self.activeLocalBindings = null;
 	}
 
 	private Node? richEnumVariant(string enumName, string variantName, Analyzed analyzed) {
@@ -325,7 +329,63 @@ class ExpressionTypeResolver {
 		return kept;
 	}
 
-	private Map<string, bool> ternaryConditionNonnullPaths(Node? root, bool truth, Analyzed a) {
+	private bool ternaryPathHasWeak(Node? expr, Analyzed a, Map<string, Node> varTypes) {
+		if (expr == null) { return false; }
+		Vector<string> fields = [];
+		Node? cur = expr;
+		while (cur != null && cur.kind == NK_FIELD_ACCESS_EXPR) {
+			fields.push(cur.field);
+			cur = cur.obj;
+		}
+		if (cur == null) { return false; }
+		Node? currentType = null;
+		bool isClassRoot = false;
+		string currentBase = "";
+		if (cur.kind == NK_SELF_EXPR) {
+			if (varTypes.has("self")) { currentType = varTypes.get("self"); }
+		} else if (cur.kind == NK_IDENTIFIER) {
+			Map<string, bool>? locals = self.activeLocalBindings;
+			Map<string, bool>? weaks = self.activeWeakBindings;
+			bool isLocal = locals != null ? locals.has(cur.name) : varTypes.has(cur.name);
+			if (isLocal) {
+				if (weaks != null && weaks.has(cur.name)) { return true; }
+				if (varTypes.has(cur.name)) { currentType = varTypes.get(cur.name); }
+			} else if (a.weakGlobals.has(cur.name)) {
+				return true;
+			} else if (a.globalVarTypes.has(cur.name)) {
+				currentType = a.globalVarTypes.get(cur.name);
+			} else if (a.isClass(cur.name) || a.isGenericClass(cur.name)) {
+				isClassRoot = true;
+				currentBase = cur.name;
+			}
+		} else {
+			return false;
+		}
+		fields.reverse();
+		int i = 0;
+		while (i < fields.length) {
+			string fieldName = fields.get(i);
+			if (isClassRoot) {
+				Node? member = a.isGenericClass(currentBase) ? SemanticTypeSystem.genericMember(a, currentBase, fieldName) : a.classMember(currentBase, fieldName);
+				isClassRoot = false;
+				if (member == null || member.kind != NK_FIELD_DECL || member.access != "class") { return false; }
+				if (member.isWeak) { return true; }
+				currentType = SemanticTypeSystem.resolveOuterTypedefType(member.type, a.typedefTable);
+			} else {
+				if (currentType == null) { return false; }
+				Node? resolved = SemanticTypeSystem.resolveOuterTypedefType(currentType, a.typedefTable);
+				if (resolved == null || !a.isAnyClass(resolved.base)) { return false; }
+				Node? member = DeclarationRegistry.instanceMemberForType(a, resolved, fieldName);
+				if (member == null || member.kind != NK_FIELD_DECL || member.access == "class") { return false; }
+				if (member.isWeak) { return true; }
+				currentType = member.type;
+			}
+			i = i + 1;
+		}
+		return false;
+	}
+
+	private Map<string, bool> ternaryConditionNonnullPaths(Node? root, bool truth, Analyzed a, Map<string, Node> varTypes) {
 		if (root == null || (root.kind != NK_BINARY_EXPR && root.kind != NK_UNARY_EXPR)) { return {}; }
 		Vector<Node> pending = [root];
 		Vector<bool> outcomes = [truth];
@@ -352,10 +412,13 @@ class ExpressionTypeResolver {
 			} else {
 				Map<string, bool> facts = {};
 				if (expr.kind == NK_BINARY_EXPR && (expr.op == "==" || expr.op == "!=") && (expr.op == "!=") == outcome) {
-					string compared = "";
-					if (ExpressionTypeResolver.ternaryIsNullLiteral(expr.left)) { compared = ExpressionTypeResolver.ternaryStablePath(expr.right); }
-					else if (ExpressionTypeResolver.ternaryIsNullLiteral(expr.right)) { compared = ExpressionTypeResolver.ternaryStablePath(expr.left); }
-					if (!compared.isEmpty()) { facts.put(compared, true); }
+					Node? targetExpr = null;
+					if (ExpressionTypeResolver.ternaryIsNullLiteral(expr.left)) { targetExpr = expr.right; }
+					else if (ExpressionTypeResolver.ternaryIsNullLiteral(expr.right)) { targetExpr = expr.left; }
+					if (targetExpr != null && !self.ternaryPathHasWeak(targetExpr, a, varTypes)) {
+						string compared = ExpressionTypeResolver.ternaryStablePath(targetExpr);
+						if (!compared.isEmpty()) { facts.put(compared, true); }
+					}
 				}
 				answers.push(facts);
 			}
@@ -390,8 +453,8 @@ class ExpressionTypeResolver {
 	private Node? inferTernaryTypeWithNarrowing(Node node, Map<string, bool> narrowedPaths, Analyzed a, OperatorSemantics operators, Map<string, Node> varTypes) {
 		Map<string, bool> surviving = {};
 		if (narrowedPaths.length > 0) { surviving = self.ternaryPathsSurviving(narrowedPaths, node.condition, a); }
-		Map<string, bool> trueNarrowed = ExpressionTypeResolver.ternaryUnitePaths(surviving, self.ternaryConditionNonnullPaths(node.condition, true, a));
-		Map<string, bool> falseNarrowed = ExpressionTypeResolver.ternaryUnitePaths(surviving, self.ternaryConditionNonnullPaths(node.condition, false, a));
+		Map<string, bool> trueNarrowed = ExpressionTypeResolver.ternaryUnitePaths(surviving, self.ternaryConditionNonnullPaths(node.condition, true, a, varTypes));
+		Map<string, bool> falseNarrowed = ExpressionTypeResolver.ternaryUnitePaths(surviving, self.ternaryConditionNonnullPaths(node.condition, false, a, varTypes));
 		Node? trueType = self.inferTernaryBranchType(node.trueExpr, trueNarrowed, a, operators, varTypes);
 		Node? falseType = self.inferTernaryBranchType(node.falseExpr, falseNarrowed, a, operators, varTypes);
 		if (trueType == null || falseType == null) { return trueType != null ? trueType : falseType; }

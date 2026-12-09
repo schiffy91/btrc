@@ -739,9 +739,9 @@ class ImageGrid {
 				float top = self._docY.get(pos);
 				float bot = top + self._docH.get(pos);
 				float margin = self.gap * 2.0f;
-				if (top < self.scrollY + margin) {
+				if (top < self.scrollY) {
 					self.scrollY = top - margin;
-				} else if (bot > self.scrollY + viewportH - margin) {
+				} else if (bot > self.scrollY + viewportH) {
 					self.scrollY = bot - viewportH + margin;
 				}
 				break;

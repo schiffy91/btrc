@@ -1909,6 +1909,8 @@ bool btrcDriverInjectMagnify(
 
 bool btrcDriverInjectTwoFingerTouch(
 	int windowIndex,
+	double x,
+	double y,
 	int touchPhase,
 	long long id1,
 	double normX1,
@@ -1954,7 +1956,10 @@ bool btrcDriverInjectTwoFingerTouch(
 		BtrcDriverEvent* ev = [[BtrcDriverEvent alloc] init];
 		ev.type = NSEventTypeGesture;
 		ev.window = win;
-		ev.locationInWindow = btrcDriverTopLeftToWindowPoint(win, 0.0, 0.0);
+		NSRect contentBounds = win.contentView.bounds;
+		double locX = x >= 0.0 ? x : (double)contentBounds.size.width * 0.5;
+		double locY = y >= 0.0 ? y : (double)contentBounds.size.height * 0.5;
+		ev.locationInWindow = btrcDriverTopLeftToWindowPoint(win, locX, locY);
 		ev.modifierFlags = btrcDriverModifierFlags(modifiers);
 		ev.timestamp = timestampSec > 0.0 ? timestampSec : CACurrentMediaTime();
 		ev.syntheticTouches = [NSSet setWithObjects:t1, t2, nil];
@@ -2686,4 +2691,11 @@ void btrcDriverCompleteScreenshotResponse(
 	gDriver.responseReady = true;
 	pthread_cond_broadcast(&gDriver.responseCond);
 	pthread_mutex_unlock(&gDriver.lock);
+}
+
+void btrcMacOSUiDestroyDispatch(BtrcMacOSUiDestroyFn destroyFn, void* obj) {
+	if (destroyFn == NULL) { return; }
+	dispatch_async(dispatch_get_main_queue(), ^{
+		destroyFn(obj);
+	});
 }

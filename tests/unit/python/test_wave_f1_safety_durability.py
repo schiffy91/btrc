@@ -42,6 +42,8 @@ def _transpile(
     strict_imports: bool = True,
     target: str | None = None,
     no_stdlib: bool = False,
+    extra_env: dict[str, str] | None = None,
+    plan_path: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     cmd = [sys.executable, "-m", "src.compiler.python.main", str(source_path), "--no-cache", "-o", str(out_c)]
     if strict_imports:
@@ -50,7 +52,10 @@ def _transpile(
         cmd.extend(["--target", target])
     if no_stdlib:
         cmd.append("--no-stdlib")
-    return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=BTRC_TRANSPILE_TIMEOUT)
+    if plan_path is not None:
+        cmd.extend(["--emit-link-plan", str(plan_path)])
+    run_env = {**os.environ, **extra_env} if extra_env else None
+    return subprocess.run(cmd, cwd=ROOT, env=run_env, capture_output=True, text=True, timeout=BTRC_TRANSPILE_TIMEOUT)
 
 
 def _compile_and_run_btrc(
@@ -447,6 +452,7 @@ import Library.UI.Native.App;
 import Library.UI.Native.BackgroundDispatch;
 import Library.UI.Native.IApplication;
 import Library.UI.Native.IButton;
+import Library.UI.Native.IClipboard;
 import Library.UI.Native.IContainer;
 import Library.UI.Native.IDirectoryPicker;
 import Library.UI.Native.IFilePicker;
@@ -577,6 +583,8 @@ class HeadlessApp implements IApplication {
     public ICallbackRegistration chooseDirectoryAsync(DirectoryPickerRequest request, IDirectoryPickerHandler handler, CallbackScope owner) { throw "unused"; }
     public void post(IApplicationWork work) { throw "unused"; }
     public ICallbackRegistration postAfter(double delaySeconds, IApplicationWork work) { throw "unused"; }
+    public void retireScope(CallbackScope scope) { scope.cancel(); }
+    public IClipboard clipboard() { throw "unused"; }
     public bool isRunning() { return true; }
     public void run() {}
     public void requestQuit() {}
@@ -792,7 +800,13 @@ int main() {{
     mac_c = tmp_path / "FsSyncProbe_mac.c"
     lin_c = tmp_path / "FsSyncProbe_lin.c"
     assert _transpile(probe_src, mac_c, target="macos-aarch64").returncode == 0
-    assert _transpile(probe_src, lin_c, target="linux-x86_64").returncode == 0
+    lin_res = _transpile(
+        probe_src,
+        lin_c,
+        target="linux-x86_64",
+        extra_env={"BTRC_NATIVE_TARGET": "x86_64-unknown-linux-gnu"},
+    )
+    assert lin_res.returncode == 0, lin_res.stderr
     mac_text = mac_c.read_text(encoding="utf-8")
     lin_text = lin_c.read_text(encoding="utf-8")
     assert "F_FULLFSYNC" in mac_text
@@ -1168,3 +1182,73 @@ int main() {
     run = _compile_and_run_btrc(tmp_path, "WsolaAndXruns", btrc_code, no_stdlib=True)
     assert run.returncode == 0, run.stderr
     assert "PASS_WSOLA_AND_XRUNS" in run.stdout
+
+
+def test_qa_report_and_idle_check_respect_ui_watchdog(tmp_path: Path) -> None:
+    """QAReport.writeJson and QASuite.idleCheck waive BlockingGuard so UI test drivers do not falsely trip BTRC_UI_WATCHDOG_FAIL=1."""
+    report_path = (tmp_path / "qa_report.json").as_posix()
+    btrc_code = f"""import Library.Core.Time.Timer;
+import Library.System.FileSystem;
+import Library.Testing.QA;
+import Library.UI.Native.UIWatchdog;
+
+int main() {{
+    UIWatchdog.resetMetrics();
+    UIWatchdog.setFailOnBlocking(true);
+    long long start = UIWatchdog.enter("qa_driver_turn");
+    bool unwaivedBlocked = false;
+    try {{
+        FileSystem.writeText("{report_path}.forbidden", "nope");
+    }} catch (string err) {{
+        unwaivedBlocked = err.contains("UI watchdog blocking call");
+    }}
+    if (!unwaivedBlocked) {{
+        UIWatchdog.leave("qa_driver_turn", start);
+        UIWatchdog.setFailOnBlocking(false);
+        return 1;
+    }}
+    int violationsBefore = UIWatchdog.blockingViolationCount();
+
+    @state int count = 0;
+    var report = QASuite("WatchdogFriendly")
+        .budget(QABudget().maxStallMs(500.0).maxP95Ms(500.0).maxIdleCpuPct(100.0).requireFullEdgeCoverage(false))
+        .state("idle", () => count >= 0)
+        .transition("idle", "idle", "bump", () => {{ count = count + 1; }})
+        .idleCheck("brief_idle", 10)
+        .run();
+    report.writeJson("{report_path}");
+    int violationsAfter = UIWatchdog.blockingViolationCount();
+
+    UIWatchdog.leave("qa_driver_turn", start);
+    UIWatchdog.setFailOnBlocking(false);
+    if (violationsAfter != violationsBefore) {{ return 2; }}
+    if (!report.idleChecked || !report.passed) {{ return 3; }}
+    print("PASS_QA_WATCHDOG_FRIENDLY");
+    return 0;
+}}
+"""
+    from src.runtime.link_plan.native_plan import NativePlanBuilder
+
+    src = tmp_path / "QaWatchdogFriendly.btrc"
+    out_c = tmp_path / "QaWatchdogFriendly.c"
+    plan_path = tmp_path / "QaWatchdogFriendly.link.json"
+    exe = tmp_path / "QaWatchdogFriendly"
+    src.write_text(btrc_code, encoding="utf-8")
+    transpiled = _transpile(src, out_c, plan_path=plan_path)
+    assert transpiled.returncode == 0, f"transpile failed:\n{transpiled.stderr}"
+    cc = _sanitizer_cc()
+    cc_env = _host_env() if cc == "/usr/bin/clang" else None
+
+    def runner(command, **kwargs):
+        return subprocess.run(command, env=cc_env, **kwargs)
+
+    NativePlanBuilder(runner=runner).build(
+        plan_path=plan_path,
+        generated_c=out_c,
+        output=exe,
+        cc=cc,
+    )
+    run = subprocess.run([str(exe)], cwd=ROOT, env=_host_env(), capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr
+    assert "PASS_QA_WATCHDOG_FRIENDLY" in run.stdout
+    assert (tmp_path / "qa_report.json").exists()

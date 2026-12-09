@@ -2163,6 +2163,16 @@ doc = "Runs the installed blocking checker, if any, for `operation`."
 
 [[members]]
 type = "BlockingGuard"
+name = "enterAllowed"
+doc = "Enters a scoped waiver allowing intentional blocking operations (such as QA report I/O or idle observation windows)."
+
+[[members]]
+type = "BlockingGuard"
+name = "leaveAllowed"
+doc = "Leaves a scoped waiver previously opened by `enterAllowed`."
+
+[[members]]
+type = "BlockingGuard"
 name = "setChecker"
 doc = "Installs or clears the callback invoked before blocking operations."
 
@@ -11753,6 +11763,11 @@ doc = "Receives a display-synchronized frame tick from the window's OS display l
 
 [[members]]
 type = "ImageGallery"
+name = "displayPeriodMs"
+doc = "Current display refresh period in milliseconds derived from the window's live screen state."
+
+[[members]]
+type = "ImageGallery"
 name = "frame0OpenMs"
 doc = "Time in milliseconds recorded for opening the viewer's first frame."
 
@@ -11803,16 +11818,6 @@ doc = "Mode selected for this operation."
 
 [[members]]
 type = "ImageGallery"
-name = "onDelayedFrame"
-doc = "Delayed frame callback invoked by `ImageGalleryFrameTimer`."
-
-[[members]]
-type = "ImageGallery"
-name = "onIdleProbe"
-doc = "Low-frequency idle check invoked when the gallery is dormant at 0 Hz."
-
-[[members]]
-type = "ImageGallery"
 name = "onKey"
 doc = "Handles gallery navigation keys and any registered client key handler."
 
@@ -11828,8 +11833,18 @@ doc = "Routes native pointer input through the current gallery mode."
 
 [[members]]
 type = "ImageGallery"
+name = "onScreenChanged"
+doc = "Updates cached display refresh cadence from a window state snapshot."
+
+[[members]]
+type = "ImageGallery"
 name = "onScroll"
 doc = "Routes scroll input to the grid, scrubber or active viewer."
+
+[[members]]
+type = "ImageGallery"
+name = "onWindowStateChanged"
+doc = "Wakes the display link when window dimensions or scale change while dormant at 0 Hz."
 
 [[members]]
 type = "ImageGallery"
@@ -11840,6 +11855,11 @@ doc = "Opens the single-image viewer at a source item index."
 type = "ImageGallery"
 name = "options"
 doc = "Returns the configuration used by this gallery."
+
+[[members]]
+type = "ImageGallery"
+name = "presentedFrames"
+doc = "Number of GPU frames presented by this gallery."
 
 [[members]]
 type = "ImageGallery"
@@ -12002,14 +12022,14 @@ name = "viewerZoom"
 doc = "Returns the zoom factor of the current viewer image."
 
 [[members]]
-type = "ImageGalleryFrameTimer"
-name = "run"
-doc = "Invokes the gallery's scheduled frame turn."
+type = "ImageGallery"
+name = "visibleThumbLoadedCount"
+doc = "Number of currently visible grid tiles that have a decoded thumbnail resident."
 
 [[members]]
-type = "ImageGalleryIdleProbe"
-name = "run"
-doc = "Invokes the gallery's idle check on the application executor."
+type = "ImageGallery"
+name = "visibleTileCount"
+doc = "Number of grid tiles laid out in the current viewport."
 
 [[members]]
 type = "ImageGalleryKeyAdapter"
@@ -12027,9 +12047,19 @@ name = "pointer"
 doc = "Forwards the pointer event to its gallery and reports whether it was consumed."
 
 [[members]]
+type = "ImageGalleryScreenAdapter"
+name = "screenChanged"
+doc = "Updates display refresh pacing when the window moves screens or changes refresh rate."
+
+[[members]]
 type = "ImageGalleryScrollAdapter"
 name = "scroll"
 doc = "Forwards scrolling to its gallery and reports whether it was consumed."
+
+[[members]]
+type = "ImageGalleryStateAdapter"
+name = "stateChanged"
+doc = "Wakes display-link rendering when the gallery viewport changes while idle."
 
 [[members]]
 type = "ImageGrid"
@@ -24257,6 +24287,111 @@ name = "window"
 doc = "Creates a declarative window specification with title and logical content dimensions."
 
 [[members]]
+type = "UIAppDriver"
+name = "completeJson"
+doc = "Completes the active socket request with `jsonResponse`."
+
+[[members]]
+type = "UIAppDriver"
+name = "configureFromEnvironment"
+doc = "Reads `BTRC_DRIVER_SOCK` from the process environment and starts the driver when set."
+
+[[members]]
+type = "UIAppDriver"
+name = "detachHost"
+doc = "Stops the driver if `host` is the currently attached application host."
+
+[[members]]
+type = "UIAppDriver"
+name = "executeJsonCommand"
+doc = "Executes one synchronous or asynchronous JSON-RPC command on the UI thread."
+
+[[members]]
+type = "UIAppDriver"
+name = "injectMagnifyNative"
+doc = "Injects one low-level magnification gesture sample into the live native window."
+
+[[members]]
+type = "UIAppDriver"
+name = "injectPointerNative"
+doc = "Injects one low-level pointer sample into the live native window."
+
+[[members]]
+type = "UIAppDriver"
+name = "injectScrollNative"
+doc = "Injects one low-level trackpad scroll sample into the live native window."
+
+[[members]]
+type = "UIAppDriver"
+name = "injectTwoFingerTouchNative"
+doc = "Injects one two-finger indirect trackpad touch frame into the live native window."
+
+[[members]]
+type = "UIAppDriver"
+name = "isRunning"
+doc = "Reports whether the Unix domain socket app driver is currently listening."
+
+[[members]]
+type = "UIAppDriver"
+name = "makeErrorReply"
+doc = "Formats a failing JSON-RPC response string with optional `id` and error detail."
+
+[[members]]
+type = "UIAppDriver"
+name = "makeOkReply"
+doc = "Builds a passing JSON-RPC response object with optional `id`."
+
+[[members]]
+type = "UIAppDriver"
+name = "servicePending"
+doc = "Dequeues and dispatches the pending JSON-RPC command from the driver socket on the UI thread."
+
+[[members]]
+type = "UIAppDriver"
+name = "setCaptureProvider"
+doc = "Registers or clears an optional GPU capture-layer provider used by the `screenshot` command."
+
+[[members]]
+type = "UIAppDriver"
+name = "start"
+doc = "Starts the Unix domain socket app-driver listener at `socketPath`, bound to `host`."
+
+[[members]]
+type = "UIAppDriver"
+name = "stop"
+doc = "Stops the driver listener thread, unlinks the socket path, and detaches the host."
+
+[[members]]
+type = "UIAppDriver"
+name = "wakeFromNative"
+doc = "Native main-thread wake bridge that queues one driver command turn via `host.post`."
+
+[[members]]
+type = "UIAppDriverDragWork"
+name = "run"
+doc = "Advances one pointer drag or mouse burst tick on the UI executor."
+
+[[members]]
+type = "UIAppDriverPinchWork"
+name = "run"
+doc = "Advances one trackpad pinch magnification tick on the UI executor."
+
+[[members]]
+type = "UIAppDriverPumpWork"
+name = "run"
+doc = "Dispatches the pending driver request on the UI executor."
+
+[[members]]
+type = "UIAppDriverResizeWork"
+name = "run"
+doc = "Advances one window resize step on the UI executor."
+
+[[members]]
+type = "UIAppDriverScrollWork"
+name = "run"
+doc = "Advances one trackpad scroll or two-finger swipe tick on the UI executor."
+
+[[members]]
 type = "UIBuildContext"
 name = "addIdentity"
 doc = "Registers an element ID and detects duplicate identities in a frame."
@@ -27780,6 +27915,116 @@ doc = "Adds a named class rule to the stylesheet and records invalid or duplicat
 type = "UIStyleSheet"
 name = "ruleCount"
 doc = "Number of named class rules in the sheet."
+
+[[members]]
+type = "UITelemetry"
+name = "configureFromEnvironment"
+doc = "Reads `BTRC_TELEMETRY` and `BTRC_TELEMETRY_OUT` and starts telemetry when enabled."
+
+[[members]]
+type = "UITelemetry"
+name = "displayRefreshHz"
+doc = "Returns the live display refresh rate in Hertz used for dynamic vsync budgeting."
+
+[[members]]
+type = "UITelemetry"
+name = "finishApplicationSession"
+doc = "Flushes `BTRC_TELEMETRY_OUT` if configured and stops telemetry when it was auto-started by the environment."
+
+[[members]]
+type = "UITelemetry"
+name = "flushOutput"
+doc = "Writes the current telemetry snapshot to `BTRC_TELEMETRY_OUT` when configured."
+
+[[members]]
+type = "UITelemetry"
+name = "frameCount"
+doc = "Returns the total number of Metal frames presented since start or reset."
+
+[[members]]
+type = "UITelemetry"
+name = "gpuAllocatedMb"
+doc = "Returns the latest Metal device allocated memory in megabytes."
+
+[[members]]
+type = "UITelemetry"
+name = "gpuErrorCount"
+doc = "Returns the total number of Metal command buffer errors recorded since start or reset."
+
+[[members]]
+type = "UITelemetry"
+name = "hitches100ms"
+doc = "Returns the number of main-thread hitches exceeding 100 ms."
+
+[[members]]
+type = "UITelemetry"
+name = "hitches16ms"
+doc = "Returns the number of main-thread hitches exceeding 16.67 ms."
+
+[[members]]
+type = "UITelemetry"
+name = "hitches33ms"
+doc = "Returns the number of main-thread hitches exceeding 33.33 ms."
+
+[[members]]
+type = "UITelemetry"
+name = "hitches500ms"
+doc = "Returns the number of main-thread hitches exceeding 500 ms."
+
+[[members]]
+type = "UITelemetry"
+name = "inputEventsReceived"
+doc = "Returns the total number of input events observed since start or reset."
+
+[[members]]
+type = "UITelemetry"
+name = "isRunning"
+doc = "Reports whether the telemetry watchdog and GPU frame hooks are active."
+
+[[members]]
+type = "UITelemetry"
+name = "maxHitchMillis"
+doc = "Returns the longest main-thread hitch observed since start or reset, in milliseconds."
+
+[[members]]
+type = "UITelemetry"
+name = "physicalFootprintMb"
+doc = "Returns the process physical memory footprint in megabytes (`phys_footprint` on macOS)."
+
+[[members]]
+type = "UITelemetry"
+name = "recordInputEvent"
+doc = "Records `count` delivered pointer, scroll, touch, or keyboard input events for coalescing telemetry."
+
+[[members]]
+type = "UITelemetry"
+name = "reset"
+doc = "Resets all hitch buckets, stack samples, frame pacing rings, and input counters."
+
+[[members]]
+type = "UITelemetry"
+name = "snapshotJson"
+doc = "Captures a complete JSON snapshot of hitch counts, stack samples, Metal frame pacing, input coalescing, memory pressure, and process CPU usage."
+
+[[members]]
+type = "UITelemetry"
+name = "start"
+doc = "Starts the background 5 ms hitch watchdog and Metal telemetry hooks."
+
+[[members]]
+type = "UITelemetry"
+name = "stop"
+doc = "Stops the background hitch watchdog and releases its resources cleanly."
+
+[[members]]
+type = "UITelemetry"
+name = "updateDisplayRefresh"
+doc = "Updates the live display refresh rate used for dynamic dropped-vsync classification."
+
+[[members]]
+type = "UITelemetry"
+name = "writeSnapshot"
+doc = "Writes the current telemetry JSON snapshot to `path`."
 
 [[members]]
 type = "UITemplate"

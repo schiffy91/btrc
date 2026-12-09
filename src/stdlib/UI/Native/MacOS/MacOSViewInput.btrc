@@ -303,7 +303,10 @@ class MacOSViewInput implements IAppKitEventMonitor, ICallbackRegistration, IMac
 			self._modifiers = AppKeyModifiers((flags & NSEventModifierFlagShift) != 0UL, (flags & NSEventModifierFlagControl) != 0UL, (flags & NSEventModifierFlagOption) != 0UL, (flags & NSEventModifierFlagCommand) != 0UL);
 		}
 		var type = native.type();
-		if (type == NSEventTypeGesture) { return self.dispatchTouches(native, view); }
+		if (type == NSEventTypeGesture) {
+			if (!matching || (!inside && self._activeTouches.isEmpty())) { return native; }
+			return self.dispatchTouches(native, view);
+		}
 		if (type == NSEventTypeScrollWheel) {
 			var handler = self._scroll;
 			if (!inside || handler == null) { return native; }

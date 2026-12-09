@@ -268,7 +268,7 @@ class UIAppDriverScrollWork implements IApplicationWork {
 					double offX = horizontalDominant ? 0.0 : 0.05;
 					double offY = horizontalDominant ? 0.06 : 0.0;
 					int touchPhase = isFirst ? 0 : (isLast ? 3 : 1);
-					bool touchHit = UIAppDriver.injectTwoFingerTouchNative(self._windowIndex, touchPhase, self._touchId1, UIAppDriverScrollWork.clampUnit(cx - offX), UIAppDriverScrollWork.clampUnit(cy - offY), self._touchId2, UIAppDriverScrollWork.clampUnit(cx + offX), UIAppDriverScrollWork.clampUnit(cy + offY), 160.0, 110.0, self._modifiers, ts);
+					bool touchHit = UIAppDriver.injectTwoFingerTouchNative(self._windowIndex, self._x, self._y, touchPhase, self._touchId1, UIAppDriverScrollWork.clampUnit(cx - offX), UIAppDriverScrollWork.clampUnit(cy - offY), self._touchId2, UIAppDriverScrollWork.clampUnit(cx + offX), UIAppDriverScrollWork.clampUnit(cy + offY), 160.0, 110.0, self._modifiers, ts);
 					self._touchEventsSent = self._touchEventsSent + 1;
 					if (touchHit) { self._consumed = true; }
 				}
@@ -592,9 +592,9 @@ class UIAppDriver {
 	}
 
 	/// Injects one two-finger indirect trackpad touch frame into the live native window.
-	class bool injectTwoFingerTouchNative(int windowIndex, int touchPhase, long long id1, double normX1, double normY1, long long id2, double normX2, double normY2, double surfaceWidth, double surfaceHeight, unsigned int modifiers, double timestampSec) {
+	class bool injectTwoFingerTouchNative(int windowIndex, double x, double y, int touchPhase, long long id1, double normX1, double normY1, long long id2, double normX2, double normY2, double surfaceWidth, double surfaceHeight, unsigned int modifiers, double timestampSec) {
 #if defined(__APPLE__) && TARGET_OS_OSX
-		return btrcDriverInjectTwoFingerTouch(windowIndex, touchPhase, id1, normX1, normY1, id2, normX2, normY2, surfaceWidth, surfaceHeight, modifiers, timestampSec);
+		return btrcDriverInjectTwoFingerTouch(windowIndex, x, y, touchPhase, id1, normX1, normY1, id2, normX2, normY2, surfaceWidth, surfaceHeight, modifiers, timestampSec);
 #else
 		return false;
 #endif

@@ -350,10 +350,16 @@ class TypeValidator implements IGpuArgumentRules {
 			Node? objectType = self.inferType(expression.obj,  vars);
 			return self.resolveAliases(self.indexResultType(objectType));
 		}
+		self.expressionTypes.activeWeakBindings = self.state.weakBindings;
+		self.expressionTypes.activeLocalBindings = self.state.localBindings;
 		return self.resolveAliases(self.expressionTypes.infer(expression, vars));
 	}
 
-	public Node? inferRaw(Node? expression, Map<string, Node> vars) { return self.expressionTypes.inferRaw(expression, vars); }
+	public Node? inferRaw(Node? expression, Map<string, Node> vars) {
+		self.expressionTypes.activeWeakBindings = self.state.weakBindings;
+		self.expressionTypes.activeLocalBindings = self.state.localBindings;
+		return self.expressionTypes.inferRaw(expression, vars);
+	}
 
 	/* What a bare call is under section 2.4's resolution rule (GpuValueSemantics.callForm). */
 	public string gpuCallForm(Node call, Map<string, Node> vars) { return self.expressionTypes.gpuCallForm(call, vars); }

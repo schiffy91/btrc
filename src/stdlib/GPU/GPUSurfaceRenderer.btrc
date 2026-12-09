@@ -45,7 +45,7 @@ class GPUSurfaceRenderer {
 	private bool _captureRequested = false;
 	private bool _configured = false;
 	private bool _needsConfigure = false;
-	private bool _immediate = true;
+	private bool _immediate = false;
 	private bool _backendChoosesFormat = false;
 	private bool _closed = false;
 	private int _width = 0;

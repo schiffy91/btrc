@@ -694,9 +694,17 @@ class QAReport {
 	///
 	/// @param path destination file path for the JSON report
 	/// @throws when `path` is empty or the file cannot be written
+	@ui(allowBlocking)
 	public void writeJson(string path) {
 		if (path == null || path.isEmpty()) { throw "QAReport.writeJson requires a non-empty path"; }
-		if (!FileSystem.writeText(path, self.toJson())) {
+		BlockingGuard.enterAllowed();
+		bool ok = false;
+		try {
+			ok = FileSystem.writeText(path, self.toJson());
+		} finally {
+			BlockingGuard.leaveAllowed();
+		}
+		if (!ok) {
 			throw f"QAReport.writeJson failed to write report to '{path}'";
 		}
 	}
@@ -1347,11 +1355,17 @@ class QASuite {
 		}
 	}
 
+	@ui(allowBlocking)
 	private void runIdleChecks(QAReport report) {
 		for spec in self._idleChecks {
 			long long cpuBefore = QAProcessMetrics.cpuNanos();
 			long long wallBefore = MonotonicClock.nanoseconds();
-			Timer.sleepMillis(spec.durationMs);
+			BlockingGuard.enterAllowed();
+			try {
+				Timer.sleepMillis(spec.durationMs);
+			} finally {
+				BlockingGuard.leaveAllowed();
+			}
 			long long wallAfter = MonotonicClock.nanoseconds();
 			long long cpuAfter = QAProcessMetrics.cpuNanos();
 			self.sampleRss(report);

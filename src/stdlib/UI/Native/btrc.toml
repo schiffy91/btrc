@@ -1819,6 +1819,14 @@ read-only-borrows = [
 ]
 os = ["macos"]
 
+[[native.bindings]]
+module = "MacOS.MacOSApplication"
+header = "MacOS/AppKitTelemetry.h"
+language = "c"
+standard = "c11"
+symbols = ["BtrcMacOSUiDestroyFn", "btrcMacOSUiDestroyDispatch"]
+os = ["macos"]
+
 [[native.sources]]
 modules = ["UITelemetry", "UIAppDriver", "MacOS.MacOSApplication"]
 path = "MacOS/AppKitTelemetry.m"

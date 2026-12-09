@@ -1935,6 +1935,48 @@ class ExpressionAnalyzer:
             kept.add(fact)
         return frozenset(kept)
 
+    def _ternary_path_has_weak(self, expression) -> bool:
+        fields: list[str] = []
+        current = expression
+        while isinstance(current, FieldAccessExpr):
+            fields.append(current.field)
+            current = current.obj
+        is_class_root = False
+        current_type = None
+        if isinstance(current, Identifier):
+            symbol = self.session.scope.lookup(current.name)
+            if symbol is not None:
+                if symbol.is_weak:
+                    return True
+                current_type = symbol.type
+            elif current.name in self.index.class_table:
+                is_class_root = True
+                current_type = TypeExpr(base=current.name)
+            else:
+                return False
+        elif isinstance(current, SelfExpr):
+            symbol = self.session.scope.lookup("self")
+            if symbol is None:
+                return False
+            current_type = symbol.type
+        else:
+            return False
+        for field_name in reversed(fields):
+            if current_type is None:
+                return False
+            canonical = self.types.canonical_type(current_type) or current_type
+            cls = self.index.class_table.get(canonical.base)
+            if cls is None:
+                return False
+            field_decl = cls.static_fields.get(field_name) if is_class_root else cls.fields.get(field_name)
+            is_class_root = False
+            if field_decl is None:
+                return False
+            if getattr(field_decl, "is_weak", False):
+                return True
+            current_type = field_decl.type
+        return False
+
     def _ternary_condition_nonnull_paths(self, expression, truth: bool) -> frozenset[str]:
         if expression is None:
             return frozenset()
@@ -1956,11 +1998,14 @@ class ExpressionAnalyzer:
             elif isinstance(node, BinaryExpr) and node.op in ("&&", "||"):
                 pending.extend(((node, outcome, True), (node.right, outcome, False), (node.left, outcome, False)))
             elif isinstance(node, BinaryExpr) and node.op in ("==", "!=") and (node.op == "!=") == outcome:
-                path: str | None = None
+                target_expr = None
                 if self._ternary_is_null_literal(node.left):
-                    path = self._ternary_stable_path(node.right)
+                    target_expr = node.right
                 elif self._ternary_is_null_literal(node.right):
-                    path = self._ternary_stable_path(node.left)
+                    target_expr = node.left
+                path: str | None = None
+                if target_expr is not None and not self._ternary_path_has_weak(target_expr):
+                    path = self._ternary_stable_path(target_expr)
                 answers.append(frozenset((path,)) if path is not None else frozenset())
             else:
                 answers.append(frozenset())

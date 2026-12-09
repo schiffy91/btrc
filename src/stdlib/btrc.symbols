@@ -1,4 +1,4 @@
-btrc-symbols 1 f85cede5-4171764-284
+btrc-symbols 1 c69b199f-4278759-286
 AESBlock	Crypto/Primitives/AESGCM.btrc
 AESGCM	Crypto/Primitives/AESGCM.btrc
 APPLICATION_ACTIVITY_ACTIVE	UI/Native/IWindow.btrc
@@ -258,6 +258,7 @@ BUTTON_ROLE_PRIMARY	UI/Native/IButton.btrc
 BUTTON_ROLE_SUBTLE	UI/Native/IButton.btrc
 BackgroundDispatchHandle	UI/Native/BackgroundDispatch.btrc
 BackgroundDispatchJob	UI/Native/BackgroundDispatch.btrc
+BackgroundDispatchWakeState	UI/Native/BackgroundDispatch.btrc
 BackgroundJobAction	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundJobCancel	System/Concurrency/BackgroundJobExecutor.btrc
 BackgroundJobCancelKind	System/Concurrency/BackgroundJobExecutor.btrc
@@ -783,7 +784,9 @@ GUI	UI/Native/Native.btrc
 GUIBackgroundDispatcher	UI/Native/BackgroundDispatch.btrc
 GUIBackgroundSlot	UI/Native/BackgroundDispatch.btrc
 GUIBackgroundValueAction	UI/Native/BackgroundDispatch.btrc
+GUIBackgroundValueUICompletion	UI/Native/BackgroundDispatch.btrc
 GUIBackgroundWorkAction	UI/Native/BackgroundDispatch.btrc
+GUIBackgroundWorkUICompletion	UI/Native/BackgroundDispatch.btrc
 GUICaptureLayer	UI/Native/GUICaptureLayer.btrc
 GUIHostAttachment	UI/Native/Native.btrc
 GUIInt	UI/Fonts/GUIInt.btrc
@@ -856,6 +859,7 @@ IAudioSessionBackend	Media/Audio/AudioDevice.btrc
 IBackgroundCompletion	UI/Native/BackgroundDispatch.btrc
 IBackgroundDispatchAction	UI/Native/BackgroundDispatch.btrc
 IBackgroundErrorHandler	UI/Native/BackgroundDispatch.btrc
+IBackgroundUICompletion	UI/Native/BackgroundDispatch.btrc
 IBackgroundWork	UI/Native/BackgroundDispatch.btrc
 IBinaryDigest	Crypto/Hash/SHA256.btrc
 IBluetoothPairing	Hardware/Bluetooth/BluetoothPairing.btrc
@@ -974,6 +978,8 @@ ITextField	UI/Native/ITextField.btrc
 ITouchGestureRecognizer	UI/Native/TouchGestures.btrc
 ITray	UI/Native/Tray/ITray.btrc
 IUIAction	UI/Declarative/UIBindings.btrc
+IUIAppDriverCaptureProvider	UI/Native/UIAppDriver.btrc
+IUIAppDriverHost	UI/Native/UIAppDriver.btrc
 IUIDisposable	UI/Declarative/UIBindings.btrc
 IUINode	UI/Declarative/UINode.btrc
 IUIStringItemBuilder	UI/Declarative/UINode.btrc
@@ -1020,7 +1026,9 @@ ImageGalleryKeyAdapter	UI/Native/ImageGallery.btrc
 ImageGalleryMagnifyAdapter	UI/Native/ImageGallery.btrc
 ImageGalleryMode	UI/Native/ImageGallery.btrc
 ImageGalleryPointerAdapter	UI/Native/ImageGallery.btrc
+ImageGalleryScreenAdapter	UI/Native/ImageGallery.btrc
 ImageGalleryScrollAdapter	UI/Native/ImageGallery.btrc
+ImageGalleryStateAdapter	UI/Native/ImageGallery.btrc
 ImageGrid	UI/Native/ImageGrid.btrc
 ImageGridFit	UI/Native/ImageGrid.btrc
 ImageGridLayout	UI/Native/ImageGrid.btrc
@@ -1567,6 +1575,8 @@ SYMBOL_CHEVRON_LEFT	UI/Native/SymbolRasterizer.btrc
 SYMBOL_CHEVRON_RIGHT	UI/Native/SymbolRasterizer.btrc
 SYMBOL_CHEVRON_UP	UI/Native/SymbolRasterizer.btrc
 SYMBOL_CLOSE	UI/Native/SymbolRasterizer.btrc
+SYMBOL_DISPLAY	UI/Native/SymbolRasterizer.btrc
+SYMBOL_ELLIPSIS	UI/Native/SymbolRasterizer.btrc
 SYMBOL_FILE	UI/Native/SymbolRasterizer.btrc
 SYMBOL_FOLDER	UI/Native/SymbolRasterizer.btrc
 SYMBOL_GEAR	UI/Native/SymbolRasterizer.btrc
@@ -1586,6 +1596,7 @@ SYMBOL_SHIELD	UI/Native/SymbolRasterizer.btrc
 SYMBOL_SLIDERS	UI/Native/SymbolRasterizer.btrc
 SYMBOL_STOP	UI/Native/SymbolRasterizer.btrc
 SYMBOL_SUN	UI/Native/SymbolRasterizer.btrc
+SYMBOL_TERMINAL	UI/Native/SymbolRasterizer.btrc
 SYMBOL_VOLUME	UI/Native/SymbolRasterizer.btrc
 SYMBOL_WARNING	UI/Native/SymbolRasterizer.btrc
 SafetensorsEntry	ML/SafetensorsHeader.btrc
@@ -1858,12 +1869,19 @@ TouchGestureState	UI/Native/TouchGestures.btrc
 TouchRecording	UI/Native/TouchRecording.btrc
 TouchVelocity	UI/Native/TouchGestures.btrc
 Tray	UI/Native/Tray/TrayModel.btrc
+TrayCommand	UI/Native/Tray/TrayModel.btrc
 TrayItem	UI/Native/Tray/TrayModel.btrc
 TraySignal	UI/Native/Tray/TrayModel.btrc
 TrustedKey	Crypto/Keys/TrustedKeys.btrc
 TrustedKeys	Crypto/Keys/TrustedKeys.btrc
 TrustedKeysLine	Crypto/Keys/TrustedKeys.btrc
 UI	UI/Declarative/UI.btrc
+UIAppDriver	UI/Native/UIAppDriver.btrc
+UIAppDriverDragWork	UI/Native/UIAppDriver.btrc
+UIAppDriverPinchWork	UI/Native/UIAppDriver.btrc
+UIAppDriverPumpWork	UI/Native/UIAppDriver.btrc
+UIAppDriverResizeWork	UI/Native/UIAppDriver.btrc
+UIAppDriverScrollWork	UI/Native/UIAppDriver.btrc
 UIBuildContext	UI/Canvas/Render.btrc
 UIButton	UI/Declarative/UINode.btrc
 UIButtonActionAdapter	UI/Declarative/UIBindings.btrc
@@ -1940,6 +1958,7 @@ UIStyleDeclarations	UI/Canvas/Element.btrc
 UIStyleError	UI/Canvas/Element.btrc
 UIStyleErrorCode	UI/Canvas/Element.btrc
 UIStyleSheet	UI/Canvas/Element.btrc
+UITelemetry	UI/Native/UITelemetry.btrc
 UITemplate	UI/Declarative/UITemplate.btrc
 UITemplateBindings	UI/Declarative/UITemplate.btrc
 UITemplateBoolCellProvider	UI/Declarative/UITemplate.btrc
@@ -2286,6 +2305,7 @@ attentionForward	ML/Kernels.btrc
 audioDeviceStatusMessage	Media/Audio/AudioDevice.btrc
 bfloat16ToFloat	ML/Kernels.btrc
 broadcastBinary	ML/Kernels.btrc
+btrcBlockingGuardAllowedDepth	Core/Time/Timer.btrc
 btrcOwnExactFileSystemHandle	System/FileSystem/FileSystemTypes.btrc
 btrcOwnedExactFileSystemHandles	System/FileSystem/FileSystemTypes.btrc
 btrcRealtimeAudioRouterApplyGain	Media/Audio/RealtimeAudioRouter.btrc
@@ -2296,6 +2316,14 @@ btrcRealtimeAudioRouterSameRoute	Media/Audio/RealtimeAudioRouter.btrc
 btrcRealtimeAudioRouterSelect	Media/Audio/RealtimeAudioRouter.btrc
 btrcRealtimeAudioRouterSlotGate	Media/Audio/RealtimeAudioRouter.btrc
 btrcReleaseExactFileSystemHandle	System/FileSystem/FileSystemTypes.btrc
+btrcUiWatchdogAllowBlockingDepth	UI/Native/UIWatchdog.btrc
+btrcUiWatchdogBlockingViolationCount	UI/Native/UIWatchdog.btrc
+btrcUiWatchdogDispatchDepth	UI/Native/UIWatchdog.btrc
+btrcUiWatchdogFailOnBlocking	UI/Native/UIWatchdog.btrc
+btrcUiWatchdogFailOnStall	UI/Native/UIWatchdog.btrc
+btrcUiWatchdogInitialized	UI/Native/UIWatchdog.btrc
+btrcUiWatchdogStallCount	UI/Native/UIWatchdog.btrc
+btrcUiWatchdogThreadToken	UI/Native/UIWatchdog.btrc
 callbackBackoff	Interop/Callback/Callback.btrc
 callbackGateCloseAdmission	Interop/Callback/Callback.btrc
 callbackGateDrain	Interop/Callback/Callback.btrc

@@ -679,3 +679,109 @@ def test_live_appkit_metal_driver_healthy_freeze_and_mcp(native_project, native_
     assert inspect_payload["ok"] is True and len(inspect_payload["windows"]) >= 1
     quit_payload = json.loads(mcp_replies[4]["result"]["content"][0]["text"])
     assert quit_payload["ok"] is True and quit_payload["exit_code"] == 0
+
+
+@pytest.mark.macos_gui
+def test_macos_application_dispatches_ui_destructor_to_main_thread(native_project, native_compile) -> None:
+    """Verify @ui class dropped on a worker thread inside MacOSApplication runs __del__ on the AppKit main thread."""
+    source_code = """import Library.Core.Time.Timer;
+import Library.UI.Native;
+
+static Atomic<int> gDestroyed;
+static unsigned long long gDestroyThread = 0ULL;
+static unsigned long long gWorkerThread = 0ULL;
+static Atomic<int> gReady;
+static Atomic<int> gGo;
+
+@ui
+class AppKitUiNode {
+	public int id;
+
+	public AppKitUiNode(int id) { self.id = id; }
+
+	public void __del__() {
+		gDestroyThread = (unsigned long long)btrc_current_thread_token();
+		gDestroyed.store(1, MemoryOrder.RELEASE);
+	}
+}
+
+class QuitPollWork implements IApplicationWork {
+	private int _ticks = 0;
+
+	public void run() {
+		if (self._ticks == 0) {
+			gGo.store(1, MemoryOrder.RELEASE);
+		}
+		self._ticks = self._ticks + 1;
+		if (gDestroyed.load(MemoryOrder.ACQUIRE) != 0 || self._ticks > 200) {
+			GUI.requestQuit();
+			return;
+		}
+		GUI.postAfter(0.01, self);
+	}
+}
+
+int main() {
+	gDestroyed.init(0);
+	gDestroyThread = 0ULL;
+	gWorkerThread = 0ULL;
+	gReady.init(0);
+	gGo.init(0);
+	GUI.initialize();
+	unsigned long long mainTok = (unsigned long long)btrc_current_thread_token();
+	var win = GUI.createWindow("UI Destructor Affinity Test", 240.0, 120.0);
+	win.attachRoot(GUI.createLabel("Running"));
+	win.show();
+
+	AppKitUiNode? node = AppKitUiNode(7);
+	Thread<int> worker = spawn(() => {
+		AppKitUiNode? held = node;
+		gWorkerThread = (unsigned long long)btrc_current_thread_token();
+		gReady.store(1, MemoryOrder.RELEASE);
+		while (gGo.load(MemoryOrder.ACQUIRE) == 0) { Timer.sleepMillis(1); }
+		int id = held != null ? held.id : -1;
+		held = null;
+		return id;
+	});
+	while (gReady.load(MemoryOrder.ACQUIRE) == 0) { Timer.sleepMillis(1); }
+	node = null;
+	GUI.postAfter(0.01, QuitPollWork());
+	GUI.run();
+	int workerId = worker.join();
+	if (workerId != 7) { return 9; }
+
+	if (gDestroyed.load(MemoryOrder.ACQUIRE) != 1) { return 10; }
+	unsigned long long delTok = gDestroyThread;
+	unsigned long long workTok = gWorkerThread;
+	if (workTok == 0ULL || workTok == mainTok) { return 11; }
+	if (delTok != mainTok) { return 12; }
+	print("MACOS_UI_DESTRUCTOR_AFFINITY_OK");
+	return 0;
+}
+"""
+    source, _sdk, _triple = native_project
+    root = source.parent.parent
+    source.write_text(source_code, encoding="utf-8")
+    plan = root / "UiDestructorAffinity.link.json"
+    compiled = native_compile(source, plan_path=plan)
+    assert compiled.successful, (compiled.failure, [str(d) for d in compiled.diagnostics])
+    generated = root / "UiDestructorAffinity.c"
+    generated.write_text(compiled.c_source, encoding="utf-8")
+
+    def runner(command, **kwargs):
+        flags = ["-O2"] if Path(command[0]).name in {"clang", "clang++"} else []
+        return subprocess.run([command[0], *flags, *command[1:]], env=apple_environment(), **kwargs)
+
+    executable = root / "ui_destructor_affinity_app"
+    NativePlanBuilder(runner=runner).build(
+        plan_path=plan,
+        generated_c=generated,
+        output=executable,
+        cc="/usr/bin/clang",
+        cxx="/usr/bin/clang++",
+    )
+    env = apple_environment()
+    env["BTRC_GUI_BACKGROUND"] = "1"
+    proc = subprocess.run([str(executable)], env=env, capture_output=True, text=True, check=False, timeout=30)
+    assert proc.returncode == 0, f"stdout={proc.stdout!r} stderr={proc.stderr!r}"
+    assert "MACOS_UI_DESTRUCTOR_AFFINITY_OK" in proc.stdout

@@ -92,6 +92,8 @@ bool btrcDriverInjectMagnify(
 );
 bool btrcDriverInjectTwoFingerTouch(
 	int windowIndex,
+	double x,
+	double y,
 	int touchPhase,
 	long long id1,
 	double normX1,
@@ -111,5 +113,9 @@ bool btrcDriverInjectKey(
 	const char* text
 );
 double btrcDriverMonotonicSeconds(void);
+
+/* Main-queue @ui class destructor affinity trampoline for MacOSApplication. */
+typedef void (*BtrcMacOSUiDestroyFn)(void*);
+void btrcMacOSUiDestroyDispatch(BtrcMacOSUiDestroyFn destroyFn, void* obj);
 
 #endif

@@ -116,6 +116,9 @@ class MonotonicClock {
 	class bool before(long long deadline) { return MonotonicClock.remaining(deadline) > 0LL; }
 }
 
+/// Atomic nesting depth of scopes where `BlockingGuard` waives dynamic blocking checks.
+static Atomic<int> btrcBlockingGuardAllowedDepth;
+
 /// Process-wide hook allowing runtime watchdogs (such as `UIWatchdog`) to
 /// reject synchronous blocking operations dynamically on protected threads
 /// without introducing reverse dependencies into `Library.Core`.
@@ -130,10 +133,28 @@ class BlockingGuard {
 	/// @param checker callback receiving the blocking operation name, or null to disable
 	class void setChecker(CFunction<void, string>? checker) { BlockingGuard._checker = checker; }
 
+	/// Enters a scoped waiver allowing intentional blocking operations (such as QA report I/O or idle observation windows).
+	@noThrow
+	@alloc(none)
+	class void enterAllowed() { btrcBlockingGuardAllowedDepth.fetchAdd(1, MemoryOrder.ACQ_REL); }
+
+	/// Leaves a scoped waiver previously opened by `enterAllowed`.
+	@noThrow
+	@alloc(none)
+	class void leaveAllowed() {
+		int depth = btrcBlockingGuardAllowedDepth.load(MemoryOrder.ACQUIRE);
+		if (depth > 0) {
+			btrcBlockingGuardAllowedDepth.fetchSub(1, MemoryOrder.ACQ_REL);
+		}
+	}
+
 	/// Runs the installed blocking checker, if any, for `operation`.
 	///
 	/// @param operation descriptive label of the blocking stdlib operation
 	class void check(string operation) {
+		if (btrcBlockingGuardAllowedDepth.load(MemoryOrder.ACQUIRE) > 0) {
+			return;
+		}
 		var checker = BlockingGuard._checker;
 		if (checker != null) {
 			checker(operation);
