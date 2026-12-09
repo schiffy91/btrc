@@ -46,6 +46,7 @@ class ClassDecl:
     must_close: bool = False
     must_close_methods: str = ""
     is_aspect: bool = False
+    is_ui: bool = False
     decorators: list[Decorator] = _dc_field(default_factory=list)
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
@@ -249,6 +250,7 @@ class FieldDecl:
     name: str = ""
     initializer: Optional[expr] = None
     is_state: bool = False
+    is_weak: bool = False
     decorators: list[Decorator] = _dc_field(default_factory=list)
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
@@ -366,6 +368,7 @@ class VarDeclStmt:
     name: str = ""
     initializer: Optional[expr] = None
     is_state: bool = False
+    is_weak: bool = False
     name_line: int = _dc_field(default=0, compare=False)
     name_col: int = _dc_field(default=0, compare=False)
     line: int = _dc_field(default=0, compare=False)

@@ -121,6 +121,7 @@ def test_intrinsic_effect_manifest_rejects_malformed_input(
 def test_runtime_assets_are_cohesive_domains_with_no_behavior_outside_markers() -> None:
     manifest = RuntimeManifest.load(MANIFEST_PATH)
     assert {helper.asset for helper in manifest.helpers} == {
+        "arc.c",
         "core.c",
         "cycles.c",
         "errors.c",

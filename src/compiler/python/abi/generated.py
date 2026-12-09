@@ -1470,6 +1470,34 @@ HOSTED_FUNCTION_ROWS: tuple[GeneratedHostedFunctionRow, ...] = (
         callback_capable=True,
     ),
     GeneratedHostedFunctionRow(
+        name='btrc_clear_ui_destructor_dispatcher',
+        origin='runtime',
+        result=GeneratedAbiTypeRow('void', 0, False, ()),
+        parameters=(),
+        realtime_effect='safe',
+    ),
+    GeneratedHostedFunctionRow(
+        name='btrc_current_thread_token',
+        origin='runtime',
+        result=GeneratedAbiTypeRow('uint64_t', 0, False, ()),
+        parameters=(),
+        realtime_effect='safe',
+    ),
+    GeneratedHostedFunctionRow(
+        name='btrc_destroy_on_ui_thread',
+        origin='runtime',
+        result=GeneratedAbiTypeRow('void', 0, False, ()),
+        parameters=(GeneratedHostedParameterRow(GeneratedAbiTypeRow('CFunction', 0, False, (GeneratedAbiTypeRow('void', 0, False, ()), GeneratedAbiTypeRow('void', 1, False, ()),)), 'value', 'during_call'), GeneratedHostedParameterRow(GeneratedAbiTypeRow('void', 1, False, ()), 'mutate', None),),
+        realtime_effect='arc',
+    ),
+    GeneratedHostedFunctionRow(
+        name='btrc_register_ui_destructor_dispatcher',
+        origin='runtime',
+        result=GeneratedAbiTypeRow('void', 0, False, ()),
+        parameters=(GeneratedHostedParameterRow(GeneratedAbiTypeRow('CFunction', 0, False, (GeneratedAbiTypeRow('void', 0, False, ()), GeneratedAbiTypeRow('CFunction', 0, False, (GeneratedAbiTypeRow('void', 0, False, ()), GeneratedAbiTypeRow('void', 1, False, ()),)), GeneratedAbiTypeRow('void', 1, False, ()),)), 'value', 'stored_until_unregister'), GeneratedHostedParameterRow(GeneratedAbiTypeRow('uint64_t', 0, False, ()), 'value', None),),
+        realtime_effect='runtime',
+    ),
+    GeneratedHostedFunctionRow(
         name='calloc',
         origin='stdlib',
         result=GeneratedAbiTypeRow('void', 1, False, ()),
@@ -3551,6 +3579,10 @@ HOSTED_FUNCTION_NAMES: tuple[str, ...] = (
     'bsd_signal',
     'bsearch',
     'bsearch_b',
+    'btrc_clear_ui_destructor_dispatcher',
+    'btrc_current_thread_token',
+    'btrc_destroy_on_ui_thread',
+    'btrc_register_ui_destructor_dispatcher',
     'calloc',
     'cbrt',
     'cbrtf',
@@ -18445,7 +18477,7 @@ HOSTED_PLATFORM_TARGETS: MappingProxyType[str, GeneratedPlatformTargetRow] = Map
 HOSTED_STDLIB_SOURCE_MARKER = 'compiler:stdlib'
 HOSTED_USER_SOURCE_MARKER = 'compiler:user'
 HOSTED_GENERIC_ARGUMENT_NESTING_LIMIT = 32
-HOSTED_ABI_FINGERPRINT = '04f19c4c6da18785127ed5d962e9891fc213fbdd57d16c0c515b693a80ed6075'
+HOSTED_ABI_FINGERPRINT = 'c3c862cb764db0379a434419c2bafa35a56c87c7f135b9edcbda0dd1effd4cf9'
 
 TARGET_ROWS: tuple[GeneratedTargetRow, ...] = (
     GeneratedTargetRow(

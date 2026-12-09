@@ -19,6 +19,8 @@ ARCHIVE = CompilationPipeline().stdlib_archive
 SHARED = ARCHIVE
 RUNTIME_CATALOG = RuntimeHelperCatalog()
 CYCLES = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("cycles")}
+WEAK = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("weak")}
+ARC = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("arc")}
 STRING_OWNERSHIP = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("string_ownership")}
 ERRORS = {helper.name: helper for helper in RUNTIME_CATALOG.definitions_in_category("errors")}
 
@@ -109,6 +111,8 @@ def test_mutable_helper_groups_have_complete_ownership():
                 "__btrc_suspect_capacity",
                 "__btrc_arc_reverse_state",
                 "__btrc_cycle_collector_state",
+                "__btrc_weak_state",
+                "__btrc_ui_destroy_state",
             }
         ),
         "string_registry": frozenset(
@@ -165,7 +169,7 @@ def test_mutable_helper_groups_have_complete_ownership():
 
 
 def test_all_cross_tu_runtime_storage_has_one_explicit_owner_group():
-    runtime_families = (CYCLES, ERRORS, STRING_OWNERSHIP)
+    runtime_families = (CYCLES, WEAK, ARC, ERRORS, STRING_OWNERSHIP)
     mutable_helpers = set()
     for helpers in runtime_families:
         for name, helper in helpers.items():
@@ -179,9 +183,10 @@ def test_all_cross_tu_runtime_storage_has_one_explicit_owner_group():
                     mutable_helpers.add(name)
 
     assert mutable_helpers <= SHARED.HELPER_NAMES
+    arc_family = {**CYCLES, **WEAK, **ARC}
     assert {
         name
-        for name, helper in CYCLES.items()
+        for name, helper in arc_family.items()
         if any(
             unit.lstrip().startswith("static ")
             and not unit.lstrip().startswith("static const ")

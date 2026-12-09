@@ -87,6 +87,7 @@ class ArcElisionPass {
 	private Map<string, bool> opaqueFuncs;
 	private Map<string, bool> closedOpaque;
 	private Map<string, bool> destructorReachable;
+	private Map<string, bool> uiDestroyFns;
 
 	public ArcElisionPass(IRModule module) {
 		self.module = module;
@@ -96,6 +97,7 @@ class ArcElisionPass {
 		self.opaqueFuncs = {};
 		self.closedOpaque = {};
 		self.destructorReachable = {};
+		self.uiDestroyFns = {};
 	}
 
 	class bool isArcRetainHelper(string name) { return name == "__btrc_arc_retain" || name == "__btrc_arc_retain_nonnull" || name == "__btrc_arc_retain_local"; }
@@ -202,7 +204,7 @@ class ArcElisionPass {
 		return ArcElisionPass.releaseExprVar(stmt.expr);
 	}
 
-	class bool arcReleaseIsHookFree(IRNode call) {
+	private bool arcReleaseIsHookFree(IRNode call) {
 		if (call.args().length < 2) { return false; }
 		IRNode? desc = ArcElisionPass.unwrapCast(call.args().get(1));
 		if (desc != null && desc.kind == IRK_ADDRESS_OF) {
@@ -214,20 +216,24 @@ class ArcElisionPass {
 		if (fnames == null) { return false; }
 		Vector<IRNode> values = desc.args();
 		int limit = fnames.length < values.length ? fnames.length : values.length;
+		bool hookNull = false;
 		for (int i = 0; i < limit; i++) {
-			if (fnames.get(i) == "hook") {
-				return ArcElisionPass.isNullLiteral(values.get(i));
+			if (fnames.get(i) == "destroy") {
+				IRNode fv = values.get(i);
+				if (fv.kind == IRK_FUNCTION_REF && self.uiDestroyFns.has(fv.name)) { return false; }
+			} else if (fnames.get(i) == "hook") {
+				hookNull = ArcElisionPass.isNullLiteral(values.get(i));
 			}
 		}
-		return false;
+		return hookNull;
 	}
 
-	class bool isNonMutatingHelper(string callee, IRNode call) {
+	private bool isNonMutatingHelper(string callee, IRNode call) {
 		if (ArcElisionPass.isArcRetainHelper(callee) || ArcElisionPass.isStringRetainHelper(callee) || ArcElisionPass.isStringReleaseHelper(callee)) {
 			return true;
 		}
 		if (ArcElisionPass.isArcReleaseHelper(callee)) {
-			return ArcElisionPass.arcReleaseIsHookFree(call);
+			return self.arcReleaseIsHookFree(call);
 		}
 		return ArcElisionPass.isPureBtrcHelper(callee);
 	}
@@ -280,7 +286,7 @@ class ArcElisionPass {
 	}
 
 	private bool isHookOrDestructor(IRFunction fn) {
-		if (fn.name.endsWith("_destroy") || fn.name.endsWith("___del__") || fn.name.endsWith("_destructor_hook") || fn.name.contains("__btrc_arc_")) { return true; }
+		if (fn.name.endsWith("_destroy") || fn.name.endsWith("_destroy_impl") || fn.name.endsWith("___del__") || fn.name.endsWith("_destructor_hook") || fn.name.contains("__btrc_arc_")) { return true; }
 		if (fn.body == null) { return false; }
 		Vector<IRNode> stack = [fn.body];
 		while (stack.length > 0) {
@@ -301,6 +307,11 @@ class ArcElisionPass {
 			if (fn.body != null) {
 				defined.put(fn.name, true);
 				reverseCallees.put(fn.name, []);
+			}
+		}
+		for fn in self.module.functions {
+			if (fn.name.endsWith("_destroy") && defined.has(fn.name + "_impl")) {
+				self.uiDestroyFns.put(fn.name, true);
 			}
 		}
 		for fn in self.module.functions {
@@ -343,7 +354,7 @@ class ArcElisionPass {
 					string callee = ((IRCallPayload)cur.payload).callee;
 					if (callee.isEmpty()) {
 						opaque = true;
-					} else if (!ArcElisionPass.isNonMutatingHelper(callee, cur)) {
+					} else if (!self.isNonMutatingHelper(callee, cur)) {
 						if (defined.has(callee)) {
 							if (!fnCalls.has(callee)) {
 								fnCalls.put(callee, true);
@@ -432,7 +443,7 @@ class ArcElisionPass {
 	private bool callMayModifyField(IRNode call, string fieldName) {
 		string callee = ((IRCallPayload)call.payload).callee;
 		if (callee.isEmpty()) { return true; }
-		if (ArcElisionPass.isNonMutatingHelper(callee, call)) { return false; }
+		if (self.isNonMutatingHelper(callee, call)) { return false; }
 		if (!self.closedFields.has(callee)) { return true; }
 		if (self.closedOpaque.has(callee)) { return true; }
 		Map<string, bool> cf = self.closedFields.get(callee);
@@ -1691,6 +1702,10 @@ class ArcElisionPass {
 				while (dwalk.length > 0) {
 					IRNode cur = dwalk.pop();
 					if (cur.kind == IRK_RETURN) { destroyBad = true; break; }
+					if (cur.kind == IRK_CALL) {
+						string dcallee = ((IRCallPayload)cur.payload).callee;
+						if (dcallee == "__btrc_weak_detach" || dcallee == "btrc_weak_store" || dcallee == "btrc_destroy_on_ui_thread") { destroyBad = true; break; }
+					}
 					if (cur.kind == IRK_CALL && ((IRCallPayload)cur.payload).callee == "free" && cur.args().length == 1) {
 						IRNode? fa = ArcElisionPass.unwrapCast(cur.args().get(0));
 						if (fa != null && fa.kind == IRK_VAR && fa.name == "self") { destroyBad = true; break; }
@@ -2315,7 +2330,24 @@ class ArcElisionPass {
 				Vector<IRNode> elems = gInit.args();
 				if (ArcElisionPass.isNullLiteral(elems.get(0)) && elems.get(6).kind == IRK_LITERAL && elems.get(6).text == "0") {
 					string clsName = g.name.substring(7, g.name.length - 16);
-					if (ArcElisionPass.isCIdent(clsName)) { candidates.put(clsName, true); }
+					if (ArcElisionPass.isCIdent(clsName) && !definedFns.has(clsName + "_destroy_impl")) {
+						bool hasWeakOrUi = false;
+						if (definedFns.has(clsName + "_destroy")) {
+							IRFunction fnD = definedFns.get(clsName + "_destroy");
+							if (fnD.body != null) {
+								Vector<IRNode> dwalk = [fnD.body];
+								while (dwalk.length > 0) {
+									IRNode cur = dwalk.pop();
+									if (cur.kind == IRK_CALL) {
+										string dc = ((IRCallPayload)cur.payload).callee;
+										if (dc == "__btrc_weak_detach" || dc == "btrc_destroy_on_ui_thread") { hasWeakOrUi = true; break; }
+									}
+									for ch in cur.children() { dwalk.push(ch); }
+								}
+							}
+						}
+						if (!hasWeakOrUi) { candidates.put(clsName, true); }
+					}
 				}
 			}
 		}

@@ -590,6 +590,9 @@ class OwnershipValidator {
 		if (statement.kind == NK_DELETE_STMT || statement.kind == NK_RELEASE_STMT) {
 			self.types.rejectBorrowedOwnerMutation(statement.expr, operation, statement);
 		}
+		if (self.types.isWeakExpression(statement.expr, vars)) {
+			TypeValidator.fail("cannot " + operation + " weak reference", statement);
+		}
 		Node? operand = self.types.inferType(statement.expr,  vars);
 		if (operand == null) {
 			TypeValidator.fail("Cannot determine operand type for " + operation, statement);
@@ -1217,8 +1220,38 @@ class OwnershipValidator {
 		self.state.typeParams = {};
 		self.validateConcreteMutexInstances();
 		self.validateGenericStaticMembers();
+		self.validateGenericWeakFields();
 		self.validateGenericLambdasAndSpawns();
 		self.state.typeParams = previousParams;
+	}
+
+	private void validateGenericWeakFields() {
+		Analyzed analyzed = self.state.analyzed;
+		int instanceIndex = 0;
+		while (instanceIndex < analyzed.genericInstances.length) {
+			GenInstance inst = analyzed.genericInstances.get(instanceIndex);
+			if (analyzed.genericClassTable.has(inst.base)) {
+				Node declaration = analyzed.genericClassTable.get(inst.base);
+				if (declaration.genericParams().length == inst.args.length) {
+					Map<string, Node> subs = {};
+					Map<string, bool> paramSet = {};
+					int p = 0;
+					while (p < declaration.genericParams().length) {
+						string pname = declaration.genericParams().get(p);
+						subs.put(pname, inst.args.get(p));
+						paramSet.put(pname, true);
+						p = p + 1;
+					}
+					for member in declaration.members() {
+						if (member.kind == NK_FIELD_DECL && member.isWeak && self.types.typeContainsParams(member.type, paramSet)) {
+							Node resolved = SemanticTypeSystem.resolveGenericType(member.type, subs, analyzed);
+							self.types.validateWeakType(resolved, member);
+						}
+					}
+				}
+			}
+			instanceIndex = instanceIndex + 1;
+		}
 	}
 
 	private void validateGenericStaticMembers() {

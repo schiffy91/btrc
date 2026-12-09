@@ -21,20 +21,24 @@ class OwnershipOperandEnvironment {
 	private Map<string, Node> variableTypes;
 	private Map<string, Node> typeParameters;
 	private Map<string, string> localBindings;
+	private Map<string, bool> weakBindings;
 	private bool resolvesTypeParameters;
 	private bool defaultsWithoutMemo;
 	private string propertyBacking;
 
-	public OwnershipOperandEnvironment(Map<string, Node> variableTypes, Map<string, Node> typeParameters, Map<string, string> localBindings, bool resolvesTypeParameters, bool defaultsWithoutMemo, string propertyBacking) {
+	public OwnershipOperandEnvironment(Map<string, Node> variableTypes, Map<string, Node> typeParameters, Map<string, string> localBindings, Map<string, bool> weakBindings, bool resolvesTypeParameters, bool defaultsWithoutMemo, string propertyBacking) {
 		self.variableTypes = variableTypes;
 		self.typeParameters = typeParameters;
 		self.localBindings = localBindings;
+		self.weakBindings = weakBindings;
 		self.resolvesTypeParameters = resolvesTypeParameters;
 		self.defaultsWithoutMemo = defaultsWithoutMemo;
 		self.propertyBacking = propertyBacking;
 	}
 
 	public bool hasLocalBinding(string name) { return self.localBindings.has(name); }
+
+	public bool isWeakLocal(string name) { return self.weakBindings.has(name); }
 
 	/* The tables are shared, not copied: type inference and call-target
 	 * resolution only read them, and every boundary context is built fresh
@@ -119,6 +123,7 @@ class OwnershipOperandPlanner {
 			int kind = node.kind;
 			if (kind == NK_IDENTIFIER) {
 				if (self.analyzed.isEnumValue(node.name) && !environment.hasLocalBinding(node.name)) { continue; }
+				if (environment.hasLocalBinding(node.name) ? environment.isWeakLocal(node.name) : self.analyzed.weakGlobals.has(node.name)) { return true; }
 				if (self.analyzed.nativeGlobalReturnsOwned(node.name) && !environment.hasLocalBinding(node.name)) { return true; }
 				if (!environment.hasLocalBinding(node.name) && self.analyzed.funcTable.has(node.name)) { continue; }
 				if (self.expressionType(node, environment) == null) { return true; }
@@ -143,12 +148,12 @@ class OwnershipOperandPlanner {
 				if (!node.optional && node.obj != null && node.obj.kind == NK_IDENTIFIER && node.obj.name == "MemoryOrder" && !environment.hasLocalBinding("MemoryOrder")) { continue; }
 				if (!node.optional && node.obj != null && node.obj.kind == NK_GENERIC_TYPE_REF && node.obj.type != null) {
 					Node? member = self.analyzed.isGenericClass(node.obj.type.base) ? SemanticTypeSystem.genericMember(self.analyzed, node.obj.type.base, node.field) : self.analyzed.classMember(node.obj.type.base, node.field);
-					if (member != null && member.kind == NK_PROPERTY_DECL && member.access == "class") { return true; }
+					if (member != null && ((member.kind == NK_PROPERTY_DECL && member.access == "class") || (member.kind == NK_FIELD_DECL && member.access == "class" && member.isWeak))) { return true; }
 					continue;
 				}
 				if (!node.optional && node.obj != null && node.obj.kind == NK_IDENTIFIER && !environment.hasLocalBinding(node.obj.name) && self.analyzed.isClass(node.obj.name)) {
 					Node? member = self.analyzed.classMember(node.obj.name, node.field);
-					if (member != null && member.kind == NK_PROPERTY_DECL && member.access == "class") { return true; }
+					if (member != null && ((member.kind == NK_PROPERTY_DECL && member.access == "class") || (member.kind == NK_FIELD_DECL && member.access == "class" && member.isWeak))) { return true; }
 					continue;
 				}
 				if (node.optional) { return true; }
@@ -168,7 +173,7 @@ class OwnershipOperandPlanner {
 				if (!StorageValidator.rawIndexedPointer(receiverType, self.analyzed) && StorageValidator.validIndexedGetter(StorageValidator.indexedMethod(receiverType, "get", self.analyzed))) { return true; }
 			} else {
 				Node? member = DeclarationRegistry.instanceMemberForType(self.analyzed, receiverType, node.field);
-				if (member != null && member.kind == NK_PROPERTY_DECL) { return true; }
+				if (member != null && (member.kind == NK_PROPERTY_DECL || (member.kind == NK_FIELD_DECL && member.isWeak))) { return true; }
 			}
 		}
 		return false;

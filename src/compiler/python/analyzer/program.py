@@ -116,6 +116,7 @@ class ClassInfo:
     interfaces: list[str] = field(default_factory=list)
     is_abstract: bool = False
     is_aspect: bool = False
+    is_ui: bool = False
     is_cyclable: bool = False
 
 
@@ -187,6 +188,7 @@ class SymbolInfo:
     captures_environment: bool = False
     owned_storage: bool = False
     const_generic: bool = False
+    is_weak: bool = False
 
 
 @dataclass
@@ -499,6 +501,8 @@ class AnalyzedProgram:
     # Each global's initializer, which completes an unsized array's extent.
     global_initializers: dict[str, object] = field(default_factory=dict)
     defined_global_names: frozenset[str] = frozenset()
+    weak_globals: frozenset[str] = frozenset()
+    weak_target_bases: frozenset[str] = frozenset()
     native_owned_globals: frozenset[str] = frozenset()
     native_type_spellings: dict[str, str] = field(default_factory=dict)
     hosted_call_ids: set[int] = field(default_factory=set)
@@ -625,6 +629,7 @@ class AnalysisSession(AnalysisContext):
         self.binding_orders: dict[str, int] = {}
         self.next_binding_order: int = 2
         self.unmodeled_include_files: set[object] = set()
+        self.weak_target_bases: set[str] = set()
 
     def declaration_reached(self, declaration) -> bool:
         """Whether a top-level declaration or class is reached by stdlib pruning."""
@@ -667,6 +672,7 @@ class AnalysisSession(AnalysisContext):
         self.binding_orders = {}
         self.next_binding_order = 2
         self.unmodeled_include_files = set()
+        self.weak_target_bases = set()
         self._declaration_type_parameters = frozenset()
         self._initializing_variable = None
 
@@ -719,7 +725,15 @@ class AnalysisSession(AnalysisContext):
             self._initializing_variable = previous
 
     def local_symbol(
-        self, name: str, type_: TypeExpr, kind: str, line: int = 0, col: int = 0, *, owned_storage: bool = False
+        self,
+        name: str,
+        type_: TypeExpr,
+        kind: str,
+        line: int = 0,
+        col: int = 0,
+        *,
+        owned_storage: bool = False,
+        is_weak: bool = False,
     ) -> SymbolInfo:
         """SymbolInfo for a locally-defined symbol, stamped with its def site.
 
@@ -734,6 +748,7 @@ class AnalysisSession(AnalysisContext):
             decl_col=col,
             decl_file=self.current_source_file,
             owned_storage=owned_storage,
+            is_weak=is_weak,
         )
 
     @property

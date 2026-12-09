@@ -760,3 +760,15 @@ __btrc_posix_online_cpus
 __btrc_posix_dir_open
 __btrc_posix_dir_fdopen
 __btrc_posix_flock
+__btrc_weak_state
+btrc_weak_retain
+btrc_weak_release
+btrc_weak_load
+__btrc_weak_load_slot
+btrc_weak_store
+__btrc_weak_detach
+__btrc_ui_destroy_state
+btrc_current_thread_token
+btrc_register_ui_destructor_dispatcher
+btrc_clear_ui_destructor_dispatcher
+btrc_destroy_on_ui_thread

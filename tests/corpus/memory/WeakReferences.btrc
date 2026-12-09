@@ -1,0 +1,50 @@
+interface IWeakObserver {
+	int id();
+}
+
+class WeakParent implements IWeakObserver {
+	public int tag;
+	public WeakChild? child = null;
+
+	public WeakParent(int tag) { self.tag = tag; }
+
+	public int id() { return self.tag; }
+
+	public void __del__() { gWeakParentDestroyed = gWeakParentDestroyed + 1; }
+}
+
+class WeakChild {
+	public weak WeakParent? owner = null;
+	public weak IWeakObserver? observer = null;
+
+	public WeakChild(WeakParent parent) {
+		self.owner = parent;
+		self.observer = parent;
+	}
+
+	public void __del__() { gWeakChildDestroyed = gWeakChildDestroyed + 1; }
+}
+
+int gWeakParentDestroyed = 0;
+int gWeakChildDestroyed = 0;
+
+int main() {
+	WeakChild? child = null;
+	{
+		WeakParent parent = WeakParent(42);
+		child = WeakChild(parent);
+		parent.child = child;
+		WeakParent? promoted = child.owner;
+		if (promoted == null || promoted.tag != 42) { return 1; }
+		IWeakObserver? obs = child.observer;
+		if (obs == null || obs.id() != 42) { return 2; }
+		if ((child.owner?.tag ?? -1) != 42) { return 3; }
+	}
+	if (gWeakParentDestroyed != 1 || gWeakChildDestroyed != 0) { return 4; }
+	if (child == null || child.owner != null || child.observer != null) { return 5; }
+	if ((child.owner?.tag ?? -99) != -99) { return 6; }
+	child = null;
+	if (gWeakChildDestroyed != 1) { return 7; }
+	print("WeakReferences: PASS");
+	return 0;
+}

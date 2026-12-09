@@ -199,10 +199,12 @@ class FieldModSummary:
     closed_fields: dict[str, set[str]] = field(default_factory=dict)
     closed_opaque: set[str] = field(default_factory=set)
     destructor_reachable: set[str] = field(default_factory=set)
+    ui_destroy_fns: set[str] = field(default_factory=set)
 
     @staticmethod
-    def _arc_release_is_hook_free(call: IRCall) -> bool:
-        """True only when an ARC release explicitly carries a descriptor with ``hook == NULL``."""
+    def _arc_release_is_hook_free(call: IRCall, ui_destroy_fns: set[str] = frozenset()) -> bool:
+        """True only when an ARC release explicitly carries a descriptor with ``hook == NULL``
+        and a destroy function that does not dispatch a deferred UI destructor."""
         if len(call.args) < 2:
             return False
         desc = ArcElisionPass.unwrap_cast(call.args[1])
@@ -210,17 +212,21 @@ class FieldModSummary:
             desc = ArcElisionPass.unwrap_cast(desc.expr)
         if not isinstance(desc, IRCompoundLiteral):
             return False
+        hook_null = False
         for field_name, field_value in desc.fields:
-            if field_name == "hook":
-                return ArcElisionPass.is_null_literal(field_value)
-        return False
+            if field_name == "destroy":
+                if isinstance(field_value, IRFunctionRef) and field_value.name in ui_destroy_fns:
+                    return False
+            elif field_name == "hook":
+                hook_null = ArcElisionPass.is_null_literal(field_value)
+        return hook_null
 
     @classmethod
-    def _is_non_mutating_helper(cls, callee: str, call: IRCall) -> bool:
+    def _is_non_mutating_helper(cls, callee: str, call: IRCall, ui_destroy_fns: set[str] = frozenset()) -> bool:
         if callee in _RETAIN_HELPERS or callee in _STRING_RELEASE_HELPERS:
             return True
         if callee in _ARC_RELEASE_HELPERS:
-            return cls._arc_release_is_hook_free(call)
+            return cls._arc_release_is_hook_free(call, ui_destroy_fns)
         if callee in _PURE_BTRC_HELPERS:
             return True
         return callee.startswith(("__btrc_div", "__btrc_mod"))
@@ -229,6 +235,9 @@ class FieldModSummary:
     def build(cls, module: IRModule) -> FieldModSummary:
         summary = cls()
         defined = {fn.name for fn in module.function_defs if fn.body is not None}
+        for fn in module.function_defs:
+            if fn.name.endswith("_destroy") and f"{fn.name}_impl" in defined:
+                summary.ui_destroy_fns.add(fn.name)
         reverse_callees: dict[str, set[str]] = {name: set() for name in defined}
 
         for fn in module.function_defs:
@@ -267,7 +276,7 @@ class FieldModSummary:
                     if not isinstance(callee, str):
                         opaque = True
                         continue
-                    if cls._is_non_mutating_helper(callee, node):
+                    if cls._is_non_mutating_helper(callee, node, summary.ui_destroy_fns):
                         continue
                     if callee in defined:
                         calls.add(callee)
@@ -327,7 +336,7 @@ class FieldModSummary:
         callee = call.callee
         if not isinstance(callee, str):
             return True
-        if self._is_non_mutating_helper(callee, call):
+        if self._is_non_mutating_helper(callee, call, self.ui_destroy_fns):
             return False
         if callee not in self.closed_fields:
             return True
@@ -615,6 +624,7 @@ class ArcElisionPass:
     def _is_hook_or_destructor(fn: IRFunctionDef) -> bool:
         if (
             fn.name.endswith("_destroy")
+            or fn.name.endswith("_destroy_impl")
             or fn.name.endswith("___del__")
             or fn.name.endswith("_destructor_hook")
             or "__btrc_arc_" in fn.name
@@ -2625,6 +2635,13 @@ class ArcElisionPass:
                     if isinstance(node, IRReturn):
                         destroy_bad = True
                         break
+                    if isinstance(node, IRCall) and node.callee in (
+                        "__btrc_weak_detach",
+                        "btrc_weak_store",
+                        "btrc_destroy_on_ui_thread",
+                    ):
+                        destroy_bad = True
+                        break
                     if (
                         isinstance(node, IRCall)
                         and node.callee == "free"
@@ -3320,8 +3337,18 @@ class ArcElisionPass:
                 and g.init.elements[6].text == "0"
             ):
                 cls_name = g.name[len("__btrc_") : -len("_arc_type")]
-                if self._is_c_ident(cls_name):
-                    candidates.add(cls_name)
+                if self._is_c_ident(cls_name) and f"{cls_name}_destroy_impl" not in defined_fns:
+                    fn_destroy = defined_fns.get(f"{cls_name}_destroy")
+                    has_weak_or_ui = (
+                        fn_destroy is not None
+                        and fn_destroy.body is not None
+                        and any(
+                            isinstance(n, IRCall) and n.callee in ("__btrc_weak_detach", "btrc_destroy_on_ui_thread")
+                            for n in IRNode.walk_value(fn_destroy.body)
+                        )
+                    )
+                    if not has_weak_or_ui:
+                        candidates.add(cls_name)
         if not candidates:
             return
 

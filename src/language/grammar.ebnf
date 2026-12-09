@@ -261,7 +261,7 @@
   -- Class declaration
   -- ----------------------------------------------------------------
 
-  class_decl  = { must_close_annotation | "@aspect" | decorator }
+  class_decl  = { must_close_annotation | "@ui" | "@aspect" | decorator }
                 [ "abstract" ] "class" IDENT [ "<" generic_param_list ">" ]
                 [ "extends" IDENT [ generic_args ] ]
                 [ "implements" ident_list ]
@@ -323,14 +323,17 @@
                              closed, returned, or stored in a field on all control-flow paths. *) ;
 
   member_body = [ "abstract" ] [ "override" ] [ gpu_annotation ] [ "@realtime" ]
-                [ ui_annotation ] { effect_annotation } { contract_annotation } [ "keep" ] method_or_field_or_property
+                [ ui_annotation ] { effect_annotation } { contract_annotation } [ "keep" ] [ "weak" ] method_or_field_or_property
                 (* Modifier order is fixed as shown. "abstract" is only
                    accepted inside an abstract class. "override" applies only
                    to non-constructor methods and requires a compatible method
                    inherited from a parent class; dispatch remains static.
                    @gpu cannot be combined with @realtime, @ui, @blocking,
                    @nothrow, @noalloc, @alloc, @requires or @ensures.
-                   "keep" marks the return value as keep-retained. *) ;
+                   "keep" marks the return value as keep-retained.
+                   "weak" is a contextual modifier (an IDENT when followed by
+                   a field type and name, not a reserved keyword) marking a
+                   nullable class or interface field as a zeroing weak reference. *) ;
 
   method_or_field_or_property
               = type_expr IDENT method_rest        (* method: has ( *)
@@ -651,10 +654,14 @@
             | release_stmt
             | expr_stmt ;
 
-  var_decl_stmt = [ "@state" ] ( "var" IDENT "=" expr
+  var_decl_stmt = [ "@state" ] [ "weak" ] ( "var" IDENT "=" expr
                   | type_expr first_declarator [ "=" expr ] { "," init_declarator }
                   ) ";"
                   (* Disambiguation: "var" keyword is unambiguous.
+                     "weak" is a contextual modifier (an IDENT followed by a
+                     variable declaration, not a reserved keyword) declaring a
+                     zeroing weak reference of nullable class or interface type;
+                     it cannot be combined with "@state" or "var".
                      For typed declarations, parser uses lookahead to check
                      if the token sequence matches "type_expr IDENT" pattern
                      vs an expression statement. "T (*name)(...)" declares

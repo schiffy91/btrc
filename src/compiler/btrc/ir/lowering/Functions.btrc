@@ -36,6 +36,7 @@ class ScopeSnapshot {
 	public int trycatchDepth;
 	public bool destructorBody = false;
 	public Vector<string> borrowedLocalBindings;
+	public Vector<string> weakLocalBindings;
 	public Vector<string> sourceLexicalBindings;
 	public Map<string, IRNode> arrayCapacities;
 	/* COPIES of the func-var-decl accumulator (the IRNode handles), so a lambda
@@ -52,6 +53,7 @@ class ScopeSnapshot {
 		self.tryDepth = 0;
 		self.trycatchDepth = 0;
 		self.borrowedLocalBindings = [];
+		self.weakLocalBindings = [];
 		self.sourceLexicalBindings = [];
 		self.arrayCapacities = {};
 		self.funcVarDecls = [];
@@ -155,6 +157,12 @@ class FunctionLowerer {
 			snap.borrowedLocalBindings.push(borrowed.get(borrowedIndex));
 			borrowedIndex = borrowedIndex + 1;
 		}
+		Vector<string> weakBindings = self.context.snapshotWeakBindings();
+		int weakIndex = 0;
+		while (weakIndex < weakBindings.length) {
+			snap.weakLocalBindings.push(weakBindings.get(weakIndex));
+			weakIndex = weakIndex + 1;
+		}
 		Vector<string> sourceBindings = self.context.snapshotSourceBindings();
 		int sourceBindingIndex = 0;
 		while (sourceBindingIndex < sourceBindings.length) {
@@ -165,6 +173,8 @@ class FunctionLowerer {
 		self.statements.resetArrayCapacities();
 		Vector<string> noBorrowedBindings = [];
 		self.context.restoreBorrowedBindings(noBorrowedBindings);
+		Vector<string> noWeakBindings = [];
+		self.context.restoreWeakBindings(noWeakBindings);
 		Vector<string> noSourceBindings = [];
 		self.context.restoreSourceBindings(noSourceBindings);
 		self.context.tryDepth = 0;
@@ -187,6 +197,7 @@ class FunctionLowerer {
 		self.statements.restoreTryJumps(snap.tryJumps);
 		self.context.restoreFunctionLocals(snap.funcVarDecls);
 		self.context.restoreBorrowedBindings(snap.borrowedLocalBindings);
+		self.context.restoreWeakBindings(snap.weakLocalBindings);
 		self.context.restoreSourceBindings(snap.sourceLexicalBindings);
 		self.context.restoreArrayCapacities(snap.arrayCapacities);
 		self.context.currentReturnCType = snap.retC;
@@ -412,6 +423,14 @@ class FunctionLowerer {
 			Node mem = members.get(i);
 			string storage = DeclarationRegistry.instanceStorageName(mem);
 			if (storage != "") {
+				if (mem.isWeak) {
+					self.context.referenceHelper("btrc_weak_store");
+					IRNode storeCall = IRNode.call("btrc_weak_store", [IRNode.addressOf(IRNode.fieldAccess(IRNode.variable("self"), storage, true)), IRNode.literal("NULL")]);
+					((IRCallPayload)storeCall.payload).helperRef = "btrc_weak_store";
+					body.push(IRNode.expressionStatement(storeCall));
+					i = i + 1;
+					continue;
+				}
 				Node rt = resolvedTypes.get(i);
 				if (rt.isArray && rt.arraySize != null && arrayBounds.has(storage)) {
 					Node elemType = TypeShape.withoutOuterArray(rt);

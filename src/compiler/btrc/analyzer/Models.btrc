@@ -489,6 +489,10 @@ class Analyzed {
      * IR generation suppresses redundant extern redeclarations when the same
      * composed translation unit already owns the definition. */
 	public Map<string, bool> globalHasDefinition;
+	/* Module-level `weak` globals by name. */
+	public Map<string, bool> weakGlobals;
+	/* Base class/interface names targeted by any `weak` field or variable. */
+	public Map<string, bool> weakTargetBases;
 	/* user typedef alias -> original TypeExpr; inference canonicalizes through
      * this table while IR declarations preserve source alias spelling. */
 	public Map<string, Node> typedefTable;
@@ -577,6 +581,8 @@ class Analyzed {
 		self.globalVarTypes = {};
 		self.globalInitializers = {};
 		self.globalHasDefinition = {};
+		self.weakGlobals = {};
+		self.weakTargetBases = {};
 		self.typedefTable = {};
 		self.structTable = {};
 		self.memberIndexReady = false;

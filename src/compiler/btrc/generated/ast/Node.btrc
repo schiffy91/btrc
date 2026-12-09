@@ -302,8 +302,8 @@ class Node {
 	public bool isAbstract;
 	public bool mustClose;
 	public bool isAspect;
-	public bool isRealtime;
 	public bool isUi;
+	public bool isRealtime;
 	public bool uiBlocking;
 	public bool isNothrow;
 	public bool isNoalloc;
@@ -324,6 +324,7 @@ class Node {
 	public bool specialize;
 	public bool isPrivateStatic;
 	public bool isState;
+	public bool isWeak;
 	public bool isConstructor;
 	public bool isOverride;
 	public bool hasGetter;
@@ -365,10 +366,10 @@ class Node {
 		self.mustClose = false;
 		self.mustCloseMethods = "";
 		self.isAspect = false;
+		self.isUi = false;
 		self.nameLine = 0;
 		self.nameCol = 0;
 		self.isRealtime = false;
-		self.isUi = false;
 		self.uiBlocking = false;
 		self.uiEffect = "";
 		self.isNothrow = false;
@@ -399,6 +400,7 @@ class Node {
 		self.access = "";
 		self.isPrivateStatic = false;
 		self.isState = false;
+		self.isWeak = false;
 		self.isConstructor = false;
 		self.isOverride = false;
 		self.hasGetter = false;

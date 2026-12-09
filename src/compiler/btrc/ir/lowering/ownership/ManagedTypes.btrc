@@ -76,6 +76,7 @@ class ManagedInstanceFieldStorePlan {
 	public Node fieldType;
 	public string storageCType;
 	public string storageName;
+	public bool isWeak;
 
 	public ManagedInstanceFieldStorePlan(Node receiverType, string receiverCType, Node fieldType, string storageCType, string storageName) {
 		self.receiverType = receiverType;
@@ -83,6 +84,7 @@ class ManagedInstanceFieldStorePlan {
 		self.fieldType = fieldType;
 		self.storageCType = storageCType;
 		self.storageName = storageName;
+		self.isWeak = false;
 	}
 }
 
@@ -107,11 +109,13 @@ class ManagedStaticFieldStorePlan {
 	public Node fieldType;
 	public string storageCType;
 	public string storageName;
+	public bool isWeak;
 
 	public ManagedStaticFieldStorePlan(Node fieldType, string storageCType, string storageName) {
 		self.fieldType = fieldType;
 		self.storageCType = storageCType;
 		self.storageName = storageName;
+		self.isWeak = false;
 	}
 }
 
@@ -119,11 +123,13 @@ class ManagedIdentifierStorePlan {
 	public Node valueType;
 	public string storageCType;
 	public string storageName;
+	public bool isWeak;
 
 	public ManagedIdentifierStorePlan(Node valueType, string storageCType, string storageName) {
 		self.valueType = valueType;
 		self.storageCType = storageCType;
 		self.storageName = storageName;
+		self.isWeak = false;
 	}
 }
 
@@ -370,7 +376,9 @@ class ManagedTypeLowerer {
 			Node physicalField = ownerSubs.length > 0 ? SemanticTypeSystem.resolveGenericType(member.type, ownerSubs, self.analyzed) : self.bodyStorageType(member.type);
 			Node concreteField = self.canonicalStorageType(physicalField);
 			if (!self.managedValues.isManaged(concreteField)) { return null; }
-			return ManagedStaticFieldStorePlan(concreteField, self.cTypes.lower(physicalField), storageName);
+			ManagedStaticFieldStorePlan staticPlan = ManagedStaticFieldStorePlan(concreteField, self.cTypes.lower(physicalField), storageName);
+			staticPlan.isWeak = member.kind == NK_FIELD_DECL && member.isWeak;
+			return staticPlan;
 		}
 		if (target.obj.kind != NK_IDENTIFIER || variableTypes.has(target.obj.name) || !self.analyzed.isClass(target.obj.name)) {
 			return null;
@@ -392,7 +400,9 @@ class ManagedTypeLowerer {
 		if (!self.managedValues.isManaged(concreteField)) {
 			return null;
 		}
-		return ManagedStaticFieldStorePlan(concreteField, self.cTypes.lower(physicalField), storageName);
+		ManagedStaticFieldStorePlan namedPlan = ManagedStaticFieldStorePlan(concreteField, self.cTypes.lower(physicalField), storageName);
+		namedPlan.isWeak = member.kind == NK_FIELD_DECL && member.isWeak;
+		return namedPlan;
 	}
 
 	public ManagedStaticFieldStorePlan? planStaticFieldStore(Node assignment, Map<string, Node> variableTypes) {
@@ -411,6 +421,14 @@ class ManagedTypeLowerer {
 		}
 		string sourceName = target.name;
 		string storageName = self.context.sourceCName(sourceName);
+		if (self.context.sourceLexicalBindings.has(sourceName) && self.context.weakLocalBindings.has(sourceName)) {
+			if (targetType == null) { return null; }
+			Node physicalWeak = self.bodyStorageType(targetType);
+			Node concreteWeak = self.canonicalStorageType(physicalWeak);
+			ManagedIdentifierStorePlan weakPlan = ManagedIdentifierStorePlan(concreteWeak, self.cTypes.lower(physicalWeak), storageName);
+			weakPlan.isWeak = true;
+			return weakPlan;
+		}
 		Node? registeredType = self.lifetime.managedLocalValueType(storageName);
 		if (registeredType != null) {
 			Node concreteRegistered = self.canonicalStorageType(registeredType);
@@ -426,6 +444,13 @@ class ManagedTypeLowerer {
 			return ManagedIdentifierStorePlan(concreteRegistered, storageCType, storageName);
 		}
 		if (targetType == null) { return null; }
+		if (!self.context.sourceCNameActive(storageName) && self.analyzed.weakGlobals.has(sourceName) && self.analyzed.globalVarTypes.has(sourceName)) {
+			Node physicalWeakGlobal = self.bodyStorageType(self.analyzed.globalVarTypes.get(sourceName));
+			Node concreteWeakGlobal = self.canonicalStorageType(physicalWeakGlobal);
+			ManagedIdentifierStorePlan weakGlobalPlan = ManagedIdentifierStorePlan(concreteWeakGlobal, self.cTypes.lower(physicalWeakGlobal), storageName);
+			weakGlobalPlan.isWeak = true;
+			return weakGlobalPlan;
+		}
 		bool definedGlobal = !self.context.sourceCNameActive(storageName) && self.analyzed.globalVarTypes.has(sourceName) && self.analyzed.globalHasDefinition.has(sourceName);
 		if (!definedGlobal) { return null; }
 		Node physicalType = self.bodyStorageType(self.analyzed.globalVarTypes.get(sourceName));
@@ -474,11 +499,45 @@ class ManagedTypeLowerer {
 		return IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
 	}
 
+	private IRNode materializeWeakStore(Vector<IRNode> declarations, IRNode slot, Node valueType, string valueCType, IRNode loweredValue, bool valueOwned) {
+		string valueName = self.context.freshTemporary("__btrc_weak_value");
+		IRNode valueDecl = IRNode.variableDeclaration(valueCType, valueName, null);
+		self.context.recordLocal(valueDecl);
+		declarations.push(valueDecl);
+		IRNode valueVar = IRNode.variable(valueName);
+		self.context.referenceHelper("btrc_weak_store");
+		IRNode storeCall = IRNode.call("btrc_weak_store", [IRNode.addressOf(slot), IRNode.cast("void*", valueVar)]);
+		((IRCallPayload)storeCall.payload).helperRef = "btrc_weak_store";
+		Vector<IRNode> sequence = [
+			IRNode.binary(valueVar, "=", loweredValue),
+			storeCall
+		];
+		if (!valueOwned) {
+			sequence.push(self.lifetime.retainValue(valueVar, valueType));
+		}
+		sequence.push(valueVar);
+		return IRNode.commaExpression(sequence);
+	}
+
 	private IRNode materializeStrongSlotStore(Node valueType, string storageCType, string storageName, IRNode loweredValue, bool valueOwned) { return self.replaceManagedSlot(IRNode.variable(storageName), valueType, storageCType, loweredValue, valueOwned); }
 
-	public IRNode materializeIdentifierStore(ManagedIdentifierStorePlan plan, IRNode loweredValue, bool valueOwned) { return self.materializeStrongSlotStore(plan.valueType, plan.storageCType, plan.storageName, loweredValue, valueOwned); }
+	public IRNode materializeIdentifierStore(ManagedIdentifierStorePlan plan, IRNode loweredValue, bool valueOwned) {
+		if (plan.isWeak) {
+			Vector<IRNode> declarations = [];
+			IRNode store = self.materializeWeakStore(declarations, IRNode.variable(plan.storageName), plan.valueType, plan.storageCType, loweredValue, valueOwned);
+			return IRNode.statementExpression(declarations, store);
+		}
+		return self.materializeStrongSlotStore(plan.valueType, plan.storageCType, plan.storageName, loweredValue, valueOwned);
+	}
 
-	public IRNode materializeStaticFieldStore(ManagedStaticFieldStorePlan plan, IRNode loweredValue, bool valueOwned) { return self.materializeStrongSlotStore(plan.fieldType, plan.storageCType, plan.storageName, loweredValue, valueOwned); }
+	public IRNode materializeStaticFieldStore(ManagedStaticFieldStorePlan plan, IRNode loweredValue, bool valueOwned) {
+		if (plan.isWeak) {
+			Vector<IRNode> declarations = [];
+			IRNode store = self.materializeWeakStore(declarations, IRNode.variable(plan.storageName), plan.fieldType, plan.storageCType, loweredValue, valueOwned);
+			return IRNode.statementExpression(declarations, store);
+		}
+		return self.materializeStrongSlotStore(plan.fieldType, plan.storageCType, plan.storageName, loweredValue, valueOwned);
+	}
 
 	private string activePropertyBacking() { return self.context.currentPropertyBacking; }
 
@@ -513,7 +572,9 @@ class ManagedTypeLowerer {
 		if (!self.managedValues.isManaged(concreteField)) {
 			return null;
 		}
-		return ManagedInstanceFieldStorePlan(concreteReceiver, self.cTypes.lower(physicalReceiver), concreteField, self.cTypes.lower(physicalField), storageName);
+		ManagedInstanceFieldStorePlan instancePlan = ManagedInstanceFieldStorePlan(concreteReceiver, self.cTypes.lower(physicalReceiver), concreteField, self.cTypes.lower(physicalField), storageName);
+		instancePlan.isWeak = member.kind == NK_FIELD_DECL && member.isWeak;
+		return instancePlan;
 	}
 
 	public ManagedInstanceFieldStorePlan? planInstanceFieldStore(Node assignment, Node? receiverType) {
@@ -530,17 +591,17 @@ class ManagedTypeLowerer {
 			return null;
 		}
 		ManagedIdentifierStorePlan? identifier = self.identifierStorePlan(assignment.target, targetType);
-		if (identifier != null) {
+		if (identifier != null && !identifier.isWeak) {
 			ManagedIdentifierStorePlan concreteIdentifier = identifier;
 			return ManagedCompoundStorePlan(MANAGED_COMPOUND_OWNED_SLOT, concreteIdentifier.valueType, concreteIdentifier.storageCType, concreteIdentifier.storageName, null, "");
 		}
 		ManagedStaticFieldStorePlan? staticField = self.staticFieldStorePlan(assignment.target, variableTypes);
-		if (staticField != null) {
+		if (staticField != null && !staticField.isWeak) {
 			ManagedStaticFieldStorePlan concreteStatic = staticField;
 			return ManagedCompoundStorePlan(MANAGED_COMPOUND_STATIC_FIELD, concreteStatic.fieldType, concreteStatic.storageCType, concreteStatic.storageName, null, "");
 		}
 		ManagedInstanceFieldStorePlan? instanceField = self.instanceFieldStorePlan(assignment.target, receiverType);
-		if (instanceField != null) {
+		if (instanceField != null && !instanceField.isWeak) {
 			ManagedInstanceFieldStorePlan concreteInstance = instanceField;
 			return ManagedCompoundStorePlan(MANAGED_COMPOUND_INSTANCE_FIELD, concreteInstance.fieldType, concreteInstance.storageCType, concreteInstance.storageName, concreteInstance.receiverType, concreteInstance.receiverCType);
 		}
@@ -612,6 +673,11 @@ class ManagedTypeLowerer {
 		Vector<IRNode> sequence = target.sequence;
 		IRNode receiver = target.receiver;
 		IRNode slot = target.slot;
+		if (plan.isWeak) {
+			IRNode store = self.materializeWeakStore(declarations, slot, plan.fieldType, plan.storageCType, loweredValue, valueOwned);
+			sequence.push(store);
+			return IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));
+		}
 		if (!self.managedValues.isArc(plan.fieldType)) {
 			sequence.push(self.replaceManagedSlot(slot, plan.fieldType, plan.storageCType, loweredValue, valueOwned));
 			return IRNode.statementExpression(declarations, IRNode.commaExpression(sequence));

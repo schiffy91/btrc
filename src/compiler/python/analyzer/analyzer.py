@@ -231,6 +231,12 @@ class SemanticAnalyzer:
                 if getattr(declaration, "initializer", None) is not None
             },
             defined_global_names=frozenset(self.index.global_definitions),
+            weak_globals=frozenset(
+                name
+                for name, declaration in self.index.global_declarations.items()
+                if getattr(declaration, "is_weak", False)
+            ),
+            weak_target_bases=frozenset(state.weak_target_bases),
             native_type_spellings={
                 declaration.alias: declaration.source_file.type_spelling
                 for declaration in program.declarations

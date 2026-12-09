@@ -246,6 +246,7 @@ class RuntimeManifest:
     )
     _CATALOGS = ("python", "btrc")
     _ASSETS = (
+        "arc.c",
         "core.c",
         "cycles.c",
         "mutex.c",

@@ -554,6 +554,12 @@ class ManagedLifetimeLowerer {
 		self.managedStack.push(owner);
 	}
 
+	public void registerWeak(string sourceName, string cName) {
+		Managed owner = Managed(sourceName, cName, "", null, "void*");
+		owner.cleanupKind = "weak";
+		self.managedStack.push(owner);
+	}
+
 	public string localCleanupKind(string cName) {
 		int index = self.managedStack.length - 1;
 		while (index >= 0) {
@@ -1005,7 +1011,7 @@ class ManagedLifetimeLowerer {
 		int index = 0;
 		while (index < managed.length) {
 			Managed owner = managed.get(index);
-			if (owner.cleanupKind != "thread" && self.cycles.runtimeTypeMayCycle(owner.cls)) {
+			if (owner.cleanupKind != "thread" && owner.cleanupKind != "weak" && self.cycles.runtimeTypeMayCycle(owner.cls)) {
 				return true;
 			}
 			index = index + 1;

@@ -655,7 +655,30 @@ class ControlFlowAnalyzer:
             symbol = self.session.scope.lookup("self")
         else:
             return None
-        return AccessPath(symbol, tuple(reversed(fields))) if symbol is not None else None
+        if symbol is None or symbol.is_weak:
+            return None
+        ordered_fields = tuple(reversed(fields))
+        if ordered_fields and self._path_traverses_weak_field(symbol, ordered_fields):
+            return None
+        return AccessPath(symbol, ordered_fields)
+
+    def _path_traverses_weak_field(self, root: SymbolInfo, fields: tuple[str, ...]) -> bool:
+        current_type = root.type
+        is_class_root = root.kind == "class"
+        for field_name in fields:
+            if current_type is None:
+                return False
+            cls = self.index.class_table.get(current_type.base)
+            if cls is None:
+                return False
+            field_decl = cls.static_fields.get(field_name) if is_class_root else cls.fields.get(field_name)
+            is_class_root = False
+            if field_decl is None:
+                return False
+            if getattr(field_decl, "is_weak", False):
+                return True
+            current_type = field_decl.type
+        return False
 
     def _class_root(self, name: str) -> SymbolInfo:
         """The root of `C.field` paths: a class's static storage, which any call can change."""
@@ -734,6 +757,8 @@ class ControlFlowAnalyzer:
 
     def record_nonnull_binding(self, symbol: SymbolInfo | None) -> None:
         """A local initialized with a value known to be non-null starts non-null."""
+        if symbol is not None and symbol.is_weak:
+            return
         self._record_nonnull_path(AccessPath(symbol) if symbol is not None else None)
 
     def _record_nonnull_path(self, path: AccessPath | None) -> None:

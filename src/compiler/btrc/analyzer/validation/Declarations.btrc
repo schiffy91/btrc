@@ -816,6 +816,7 @@ class DeclarationValidator {
 			if (member.kind == NK_FIELD_DECL) {
 				Map<string, Node> activeFieldVars = member.access == "class" ? staticFieldVars : fieldVars;
 				self.types.validateDeclaredType(member.type, "Field '" + declaration.name + "." + member.name + "'", "stable_field", member);
+				if (member.isWeak) { self.types.validateWeakType(member.type, member); }
 				self.types.rejectRuntimeInterfaceType(member.type, member);
 				self.controlFlow.validateArrayBound(member.type, "Field '" + declaration.name + "." + member.name + "'", member.access == "class" ? "static" : "field", member, activeFieldVars);
 				Node? canonicalField = self.types.resolveAliases(member.type);
@@ -1007,6 +1008,7 @@ class DeclarationValidator {
 		Map<string, bool> previousParameterNames = self.types.cloneFlags(self.state.parameterNames);
 		Map<string, bool> previousBorrowedBindings = self.types.cloneFlags(self.state.borrowedBindings);
 		Map<string, bool> previousLocalBindings = self.types.cloneFlags(self.state.localBindings);
+		Map<string, bool> previousWeakBindings = self.types.cloneFlags(self.state.weakBindings);
 		Map<string, string> previousActiveBorrows = self.types.cloneActiveBorrows();
 		Map<string, Vector<string>> previousBorrowerTargets = self.types.cloneBorrowerTargets();
 		Map<string, int> previousBindingOrders = self.types.cloneBindingOrders();
@@ -1075,6 +1077,7 @@ class DeclarationValidator {
 		self.state.parameterNames = self.types.cloneFlags(parameterNames);
 		self.state.borrowedBindings = self.types.cloneFlags(parameterNames);
 		self.state.localBindings = self.types.cloneFlags(parameterNames);
+		self.state.weakBindings = {};
 		self.state.activeBorrows = {};
 		self.state.borrowerTargets = {};
 		self.state.bindingOrders = {};
@@ -1109,6 +1112,7 @@ class DeclarationValidator {
 		self.state.parameterNames = previousParameterNames;
 		self.state.borrowedBindings = previousBorrowedBindings;
 		self.state.localBindings = previousLocalBindings;
+		self.state.weakBindings = previousWeakBindings;
 		self.state.activeBorrows = previousActiveBorrows;
 		self.state.borrowerTargets = previousBorrowerTargets;
 		self.state.bindingOrders = previousBindingOrders;
@@ -1124,6 +1128,7 @@ class DeclarationValidator {
 		Map<string, bool> previousParameterNames = self.types.cloneFlags(self.state.parameterNames);
 		Map<string, bool> previousBorrowedBindings = self.types.cloneFlags(self.state.borrowedBindings);
 		Map<string, bool> previousLocalBindings = self.types.cloneFlags(self.state.localBindings);
+		Map<string, bool> previousWeakBindings = self.types.cloneFlags(self.state.weakBindings);
 		Map<string, string> previousActiveBorrows = self.types.cloneActiveBorrows();
 		Map<string, Vector<string>> previousBorrowerTargets = self.types.cloneBorrowerTargets();
 		Map<string, int> previousBindingOrders = self.types.cloneBindingOrders();
@@ -1136,6 +1141,7 @@ class DeclarationValidator {
 			self.state.parameterNames = self.types.cloneFlags(parameterNames);
 			self.state.borrowedBindings = self.types.cloneFlags(parameterNames);
 			self.state.localBindings = self.types.cloneFlags(parameterNames);
+			self.state.weakBindings = {};
 			self.state.activeBorrows = {};
 			self.state.borrowerTargets = {};
 			self.state.bindingOrders = {};
@@ -1151,6 +1157,7 @@ class DeclarationValidator {
 		self.state.parameterNames = previousParameterNames;
 		self.state.borrowedBindings = previousBorrowedBindings;
 		self.state.localBindings = previousLocalBindings;
+		self.state.weakBindings = previousWeakBindings;
 		self.state.activeBorrows = previousActiveBorrows;
 		self.state.borrowerTargets = previousBorrowerTargets;
 		self.state.bindingOrders = previousBindingOrders;

@@ -7869,3 +7869,163 @@ headers = ["errno.h", "sys/file.h"]
 source_visible = true
 realtime_effect = "blocking"
 order = { python = 761, btrc = 761 }
+
+[[helpers]]
+name = "__btrc_weak_state"
+category = "weak"
+asset = "arc.c"
+dependencies = []
+headers = ["stdatomic.h", "stdint.h"]
+provided_types = [
+  "__btrc_weak_box",
+  "__btrc_weak_shard",
+  "__btrc_weak_slot_lock",
+  "__btrc_weak_registry",
+]
+provided_objects = ["__btrc_weak_table"]
+source_visible = false
+realtime_effect = "arc"
+order = { python = 762, btrc = 762 }
+
+[[helpers]]
+name = "btrc_weak_retain"
+category = "weak"
+asset = "arc.c"
+dependencies = [
+  "__btrc_weak_state",
+  "__btrc_arc_header_of",
+  "__btrc_arc_lock_state",
+  "__btrc_ptr_hash",
+  "__btrc_safe_calloc",
+]
+headers = ["limits.h", "stdatomic.h", "stddef.h", "stdio.h", "stdlib.h"]
+source_visible = false
+realtime_effect = "arc"
+order = { python = 763, btrc = 763 }
+
+[[helpers]]
+name = "btrc_weak_release"
+category = "weak"
+asset = "arc.c"
+dependencies = ["__btrc_weak_state"]
+headers = ["stdatomic.h", "stdio.h", "stdlib.h"]
+source_visible = false
+realtime_effect = "arc"
+order = { python = 764, btrc = 764 }
+
+[[helpers]]
+name = "btrc_weak_load"
+category = "weak"
+asset = "arc.c"
+dependencies = [
+  "__btrc_weak_state",
+  "__btrc_arc_header_of",
+  "__btrc_arc_lock_state",
+  "__btrc_arc_mutation_lock",
+]
+headers = ["limits.h", "stdatomic.h", "stddef.h", "stdio.h", "stdlib.h"]
+source_visible = false
+realtime_effect = "arc"
+order = { python = 765, btrc = 765 }
+
+[[helpers]]
+name = "__btrc_weak_load_slot"
+category = "weak"
+asset = "arc.c"
+dependencies = [
+  "__btrc_weak_state",
+  "__btrc_arc_lock_state",
+  "__btrc_ptr_hash",
+  "btrc_weak_load",
+  "btrc_weak_release",
+]
+headers = ["stdatomic.h", "stddef.h"]
+source_visible = false
+realtime_effect = "arc"
+order = { python = 766, btrc = 766 }
+
+[[helpers]]
+name = "btrc_weak_store"
+category = "weak"
+asset = "arc.c"
+dependencies = [
+  "__btrc_weak_state",
+  "__btrc_arc_lock_state",
+  "__btrc_ptr_hash",
+  "btrc_weak_retain",
+  "btrc_weak_release",
+]
+headers = ["stddef.h"]
+source_visible = false
+realtime_effect = "arc"
+order = { python = 767, btrc = 767 }
+
+[[helpers]]
+name = "__btrc_weak_detach"
+category = "weak"
+asset = "arc.c"
+dependencies = [
+  "__btrc_weak_state",
+  "__btrc_arc_lock_state",
+  "__btrc_ptr_hash",
+  "btrc_weak_release",
+]
+headers = ["stdatomic.h", "stddef.h"]
+source_visible = false
+realtime_effect = "arc"
+order = { python = 768, btrc = 768 }
+
+[[helpers]]
+name = "__btrc_ui_destroy_state"
+category = "arc"
+asset = "arc.c"
+dependencies = []
+headers = ["stdatomic.h", "stdint.h"]
+provided_types = ["BtrcUiDestroyDispatcher"]
+provided_objects = [
+  "__btrc_ui_destroy_dispatcher",
+  "__btrc_ui_destroy_thread_token",
+]
+source_visible = false
+realtime_effect = "safe"
+order = { python = 769, btrc = 769 }
+
+[[helpers]]
+name = "btrc_current_thread_token"
+category = "arc"
+asset = "arc.c"
+dependencies = []
+headers = ["pthread.h", "stddef.h", "stdint.h", "string.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 770, btrc = 770 }
+
+[[helpers]]
+name = "btrc_register_ui_destructor_dispatcher"
+category = "arc"
+asset = "arc.c"
+dependencies = ["__btrc_ui_destroy_state", "btrc_current_thread_token"]
+headers = ["stdatomic.h", "stdint.h"]
+source_visible = true
+realtime_effect = "runtime"
+order = { python = 771, btrc = 771 }
+
+[[helpers]]
+name = "btrc_clear_ui_destructor_dispatcher"
+category = "arc"
+asset = "arc.c"
+dependencies = ["__btrc_ui_destroy_state"]
+headers = ["stdatomic.h", "stdint.h"]
+source_visible = true
+realtime_effect = "safe"
+order = { python = 772, btrc = 772 }
+
+[[helpers]]
+name = "btrc_destroy_on_ui_thread"
+category = "arc"
+asset = "arc.c"
+dependencies = ["__btrc_ui_destroy_state", "btrc_current_thread_token"]
+headers = ["stdatomic.h", "stdint.h"]
+source_visible = true
+realtime_effect = "arc"
+order = { python = 773, btrc = 773 }

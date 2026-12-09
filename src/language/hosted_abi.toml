@@ -250,6 +250,10 @@ functions = [
   "bsd_signal",
   "bsearch",
   "bsearch_b",
+  "btrc_clear_ui_destructor_dispatcher",
+  "btrc_current_thread_token",
+  "btrc_destroy_on_ui_thread",
+  "btrc_register_ui_destructor_dispatcher",
   "calloc",
   "cbrt",
   "cbrtf",
@@ -9605,6 +9609,50 @@ return_effect = "alias"
 return_alias_parameter = 1
 return_alias_shape = "interior"
 callback_capable = true
+
+[[functions]]
+name = "btrc_clear_ui_destructor_dispatcher"
+origin = "runtime"
+result = { base = "void", pointer_depth = 0, is_const = false }
+parameters = []
+realtime_effect = "safe"
+
+[[functions]]
+name = "btrc_current_thread_token"
+origin = "runtime"
+result = { base = "uint64_t", pointer_depth = 0, is_const = false }
+parameters = []
+realtime_effect = "safe"
+
+[[functions]]
+name = "btrc_destroy_on_ui_thread"
+origin = "runtime"
+result = { base = "void", pointer_depth = 0, is_const = false }
+parameters = [
+  { base = "CFunction", pointer_depth = 0, is_const = false, generic_args = [
+      { base = "void", pointer_depth = 0, is_const = false },
+      { base = "void", pointer_depth = 1, is_const = false },
+    ], effect = "value", callback_lifetime = "during_call" },
+  { base = "void", pointer_depth = 1, is_const = false, effect = "mutate" },
+]
+realtime_effect = "arc"
+
+[[functions]]
+name = "btrc_register_ui_destructor_dispatcher"
+origin = "runtime"
+result = { base = "void", pointer_depth = 0, is_const = false }
+parameters = [
+  { base = "CFunction", pointer_depth = 0, is_const = false, generic_args = [
+      { base = "void", pointer_depth = 0, is_const = false },
+      { base = "CFunction", pointer_depth = 0, is_const = false, generic_args = [
+          { base = "void", pointer_depth = 0, is_const = false },
+          { base = "void", pointer_depth = 1, is_const = false },
+        ] },
+      { base = "void", pointer_depth = 1, is_const = false },
+    ], effect = "value", callback_lifetime = "stored_until_unregister" },
+  { base = "uint64_t", pointer_depth = 0, is_const = false, effect = "value" },
+]
+realtime_effect = "runtime"
 
 [[functions]]
 name = "calloc"

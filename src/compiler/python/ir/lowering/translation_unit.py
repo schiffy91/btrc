@@ -20,6 +20,7 @@ from src.compiler.python.ir.nodes import (
     IRGlobalDecl,
     IRHelperDecl,
     IRInclude,
+    IRLiteral,
     IRMacroDef,
     IRMacroUndef,
     IRParam,
@@ -797,6 +798,16 @@ class TranslationUnitLowerer:
                 "global storage",
                 provenance,
             )
+        if getattr(declaration, "is_weak", False):
+            self._session.module.global_decls.append(
+                IRGlobalDecl(
+                    c_type=CType(text="void*"),
+                    name=declaration.name,
+                    init=IRLiteral(text="NULL"),
+                    is_static=not force_external,
+                )
+            )
+            return
         if TranslationUnitLowerer._materialized_array(declaration):
             self._emit_array_global(declaration, force_external, provenance)
             return

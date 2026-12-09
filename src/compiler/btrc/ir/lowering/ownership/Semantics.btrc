@@ -149,6 +149,28 @@ class OwnershipSemantics {
 		return (leftOwned || rightOwned) && leftPromotable && rightPromotable;
 	}
 
+	public bool isWeakBinding(string name) {
+		if (self.context.sourceLexicalBindings.has(name)) { return self.context.weakLocalBindings.has(name); }
+		return self.analyzed.weakGlobals.has(name);
+	}
+
+	public bool isWeakFieldAccess(Node? expression, OwnershipOperandEnvironment environment) {
+		if (expression == null || expression.kind != NK_FIELD_ACCESS_EXPR || expression.obj == null) { return false; }
+		if (expression.obj.kind == NK_GENERIC_TYPE_REF && expression.obj.type != null) {
+			Node ownerType = self.resolveType(expression.obj.type, environment);
+			if (!self.analyzed.isAnyClass(ownerType.base)) { return false; }
+			Node? member = self.analyzed.isGenericClass(ownerType.base) ? SemanticTypeSystem.genericMember(self.analyzed, ownerType.base, expression.field) : self.analyzed.classMember(ownerType.base, expression.field);
+			return member != null && member.kind == NK_FIELD_DECL && member.access == "class" && member.isWeak;
+		}
+		if (expression.obj.kind == NK_IDENTIFIER && !environment.hasLocalBinding(expression.obj.name) && self.analyzed.isClass(expression.obj.name)) {
+			Node? member = self.analyzed.classMember(expression.obj.name, expression.field);
+			return member != null && member.kind == NK_FIELD_DECL && member.access == "class" && member.isWeak;
+		}
+		Node? receiverType = self.expressionType(expression.obj, environment);
+		Node? member = DeclarationRegistry.instanceMemberForType(self.analyzed, receiverType, expression.field);
+		return member != null && member.kind == NK_FIELD_DECL && member.isWeak;
+	}
+
 	public bool expressionOwnsResult(Node? expression, OwnershipOperandEnvironment environment, CallableFlowState callableFlow) {
 		if (expression == null) { return false; }
 		self.syncOwnershipMemo(environment);
@@ -164,7 +186,7 @@ class OwnershipSemantics {
 			}
 			int kind = node.kind;
 			if (kind == NK_IDENTIFIER) {
-				outcome = !self.context.sourceLexicalBindings.has(node.name) && self.analyzed.nativeGlobalReturnsOwned(node.name);
+				outcome = self.isWeakBinding(node.name) || (!self.context.sourceLexicalBindings.has(node.name) && self.analyzed.nativeGlobalReturnsOwned(node.name));
 				if (canMemo) { self.ownsResultMemo.put(node, outcome); }
 				break;
 			}
@@ -194,6 +216,11 @@ class OwnershipSemantics {
 				continue;
 			}
 			if (kind == NK_FIELD_ACCESS_EXPR || kind == NK_INDEX_EXPR) {
+				if (kind == NK_FIELD_ACCESS_EXPR && self.isWeakFieldAccess(node, environment)) {
+					outcome = true;
+					if (canMemo) { self.ownsResultMemo.put(node, outcome); }
+					break;
+				}
 				if (!managedResult) {
 					outcome = false;
 					if (canMemo) { self.ownsResultMemo.put(node, outcome); }
@@ -343,6 +370,9 @@ class OwnershipSemantics {
 
 	public Node? virtualAssignmentValueType(Node? target, OwnershipOperandEnvironment environment, string currentPropertyBacking) {
 		if (target == null) { return null; }
+		if (target.kind == NK_IDENTIFIER && self.isWeakBinding(target.name)) {
+			return self.expressionType(target, environment);
+		}
 		if (target.kind == NK_INDEX_EXPR) {
 			Node? receiver = self.expressionType(target.obj, environment);
 			if (receiver == null || StorageValidator.rawIndexedPointer(receiver, self.analyzed)) {
@@ -356,6 +386,9 @@ class OwnershipSemantics {
 			return StorageValidator.resolvedIndexedType(concreteSetter.params().get(1).type, receiver, "set", self.analyzed);
 		}
 		if (target.kind != NK_FIELD_ACCESS_EXPR) { return null; }
+		if (self.isWeakFieldAccess(target, environment)) {
+			return self.expressionType(target, environment);
+		}
 		Node? staticProp = self.staticPropertyMember(target, environment);
 		if (staticProp != null) {
 			if (self.staticPropertyUsesBacking(target, staticProp, environment, currentPropertyBacking)) { return null; }

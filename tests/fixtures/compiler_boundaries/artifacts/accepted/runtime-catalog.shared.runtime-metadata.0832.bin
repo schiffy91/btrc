@@ -1,0 +1,1 @@
+{"asset":"arc.c","btrc_order":770,"category":"arc","dependencies":[],"headers":["pthread.h","stddef.h","stdint.h","string.h"],"name":"btrc_current_thread_token","provided_objects":[],"provided_types":[],"python_order":770,"realtime_effect":"safe","source_sha256":"9c846609b5b9246ef54f628787144d4066ca53e99d22646546add0e083223552","source_size":357,"source_visible":true}

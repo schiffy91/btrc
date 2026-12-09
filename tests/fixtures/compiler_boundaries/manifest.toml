@@ -190,6 +190,7 @@ channels = [
   "asset.windows_daemon_image_h",
   "asset.errors_c",
   "asset.os_c",
+  "asset.arc_c",
 ]
 
 [[capabilities]]
@@ -1022,6 +1023,18 @@ channels = [
   "helper.__btrc_win_pipe_wait",
   "helper.__btrc_win_pipe_write",
   "helper.__btrc_win_preferred_languages",
+  "helper.__btrc_weak_state",
+  "helper.btrc_weak_retain",
+  "helper.btrc_weak_release",
+  "helper.btrc_weak_load",
+  "helper.__btrc_weak_load_slot",
+  "helper.btrc_weak_store",
+  "helper.__btrc_weak_detach",
+  "helper.__btrc_ui_destroy_state",
+  "helper.btrc_current_thread_token",
+  "helper.btrc_register_ui_destructor_dispatcher",
+  "helper.btrc_clear_ui_destructor_dispatcher",
+  "helper.btrc_destroy_on_ui_thread",
 ]
 
 [[capabilities]]
@@ -5284,7 +5297,7 @@ channel = "python"
 baseline_path = "baseline/runtime-catalog.shared.runtime-order.python.bin"
 baseline_sha256 = "37e2442001713cb436302de380466e70ae4d1c6123368fbd0b4e30f5021b422a"
 accepted_path = "accepted/runtime-catalog.shared.runtime-order.python.bin"
-accepted_sha256 = "4838004e8856483206123c903ee1eb23210416680df8c3b290d7d9a9aa7b1568"
+accepted_sha256 = "c6fb9b96aa786fdd3e11119dd4f5eacd6ed4df5c7865c70651b60a372e6699da"
 reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
 regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
@@ -5298,7 +5311,7 @@ channel = "btrc"
 baseline_path = "baseline/runtime-catalog.shared.runtime-order.btrc.bin"
 baseline_sha256 = "213371cc7e12185e6643930ec91b4a3016d51ab6add711a63cd7d41b6c85dea2"
 accepted_path = "accepted/runtime-catalog.shared.runtime-order.btrc.bin"
-accepted_sha256 = "4838004e8856483206123c903ee1eb23210416680df8c3b290d7d9a9aa7b1568"
+accepted_sha256 = "c6fb9b96aa786fdd3e11119dd4f5eacd6ed4df5c7865c70651b60a372e6699da"
 reason = "Stage 5 ARC optimization suite adds stack promotion with synchronous __btrc_arc_release_stack, thread-local non-atomic ARC helpers, and sound retain/release elision in both compilers."
 regressions = ["tests/unit/python/test_arc_elision.py", "tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py"]
 
@@ -13857,3 +13870,185 @@ accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0823.bin"
 accepted_sha256 = "035a9f3186f0021a46ed20570a149da0687ee189a39e5ad8db01120b279c8476"
 reason = "Move bootstrap OS primitives (Process, Concurrency, FileSystem, IO, Platform, Locale, Trash, and UTF-8 fopen) into runtime core (os.c, process.c) and windows_os.h/windows_os.c so compiler entrypoints stay reader-free with no stdlib C splice shims or extern declarations."
 regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_windows_filesystem_handles.py", "tests/unit/python/test_windows_launch_seam.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-source.asset.arc_c"
+fixture = "runtime-catalog"
+capability = "shared.runtime-source"
+compiler = "shared"
+boundary = "runtime-helper-source"
+channel = "asset.arc_c"
+baseline_path = "baseline/runtime-catalog.shared.runtime-source.asset.arc_c.bin"
+baseline_sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+accepted_path = "accepted/runtime-catalog.shared.runtime-source.asset.arc_c.bin"
+accepted_sha256 = "6ed834af9406ac877e447fa174bddcf5e3a2fd875bc02e9dde5ba3ba9d1ab815"
+reason = "Add lock-free zeroing weak-reference ARC runtime helpers and main-thread @ui destructor affinity hooks in src/runtime/core/arc.c."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_weak_refs_and_ui_affinity_parity.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0824"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_weak_state"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0824.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0824.bin"
+accepted_sha256 = "d889049e9ea2889a4155099e576744d1d550a616b6afdba6b33125aea2eb3e9a"
+reason = "Add lock-free zeroing weak-reference ARC runtime helpers and main-thread @ui destructor affinity hooks in src/runtime/core/arc.c."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_weak_refs_and_ui_affinity_parity.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0825"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.btrc_weak_retain"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0825.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0825.bin"
+accepted_sha256 = "08580e56003bfc38eed2e8b6ac38863f219770d31710c8bc1fc2f68b3fdad4b3"
+reason = "Add lock-free zeroing weak-reference ARC runtime helpers and main-thread @ui destructor affinity hooks in src/runtime/core/arc.c."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_weak_refs_and_ui_affinity_parity.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0826"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.btrc_weak_release"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0826.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0826.bin"
+accepted_sha256 = "4b0d8eef9c3b9dc5253940a202f5581ac5c57ff161877fac1bc301ba559d87fc"
+reason = "Add lock-free zeroing weak-reference ARC runtime helpers and main-thread @ui destructor affinity hooks in src/runtime/core/arc.c."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_weak_refs_and_ui_affinity_parity.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0827"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.btrc_weak_load"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0827.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0827.bin"
+accepted_sha256 = "39a5037b423acc1faa12dec139924efdf7680002c73fdcfa9ed1133c676be228"
+reason = "Add lock-free zeroing weak-reference ARC runtime helpers and main-thread @ui destructor affinity hooks in src/runtime/core/arc.c."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_weak_refs_and_ui_affinity_parity.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0828"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_weak_load_slot"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0828.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0828.bin"
+accepted_sha256 = "947e77247cc964ca186db730e0deb96b49aa74948fad594733839f2327814bb8"
+reason = "Add lock-free zeroing weak-reference ARC runtime helpers and main-thread @ui destructor affinity hooks in src/runtime/core/arc.c."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_weak_refs_and_ui_affinity_parity.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0829"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.btrc_weak_store"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0829.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0829.bin"
+accepted_sha256 = "f50cbecee9153a145adc217e7b2d21c79107db32b731a34bf2829aac45e8255d"
+reason = "Add lock-free zeroing weak-reference ARC runtime helpers and main-thread @ui destructor affinity hooks in src/runtime/core/arc.c."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_weak_refs_and_ui_affinity_parity.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0830"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_weak_detach"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0830.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0830.bin"
+accepted_sha256 = "5b08d7754dd6a3177071d3091c119252226ccf4c4727284921e040dc1da043b6"
+reason = "Add lock-free zeroing weak-reference ARC runtime helpers and main-thread @ui destructor affinity hooks in src/runtime/core/arc.c."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_weak_refs_and_ui_affinity_parity.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0831"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.__btrc_ui_destroy_state"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0831.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0831.bin"
+accepted_sha256 = "fbd7be820656cd061504d05ff1830230b680b96e099bba332543253aba709604"
+reason = "Add lock-free zeroing weak-reference ARC runtime helpers and main-thread @ui destructor affinity hooks in src/runtime/core/arc.c."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_weak_refs_and_ui_affinity_parity.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0832"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.btrc_current_thread_token"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0832.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0832.bin"
+accepted_sha256 = "70a1ef1699b4e00cac9169f19486670f4547d081cda90b379f3bf67dfd061e46"
+reason = "Add lock-free zeroing weak-reference ARC runtime helpers and main-thread @ui destructor affinity hooks in src/runtime/core/arc.c."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_weak_refs_and_ui_affinity_parity.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0833"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.btrc_register_ui_destructor_dispatcher"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0833.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0833.bin"
+accepted_sha256 = "afd1090e9d47e4cc8b96138ef8908dc2b0ee08210b0d1e40fb92f96ec6af84d3"
+reason = "Add lock-free zeroing weak-reference ARC runtime helpers and main-thread @ui destructor affinity hooks in src/runtime/core/arc.c."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_weak_refs_and_ui_affinity_parity.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0834"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.btrc_clear_ui_destructor_dispatcher"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0834.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0834.bin"
+accepted_sha256 = "edf91ff0bcaa758640b8e4d96bab7fbb6a8ae2088216a0c8f6ae90c014d3afa5"
+reason = "Add lock-free zeroing weak-reference ARC runtime helpers and main-thread @ui destructor affinity hooks in src/runtime/core/arc.c."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_weak_refs_and_ui_affinity_parity.py"]
+
+[[records]]
+id = "runtime-catalog.shared.runtime-metadata.0835"
+fixture = "runtime-catalog"
+capability = "shared.runtime-metadata"
+compiler = "shared"
+boundary = "runtime-helper-metadata"
+channel = "helper.btrc_destroy_on_ui_thread"
+baseline_path = "baseline/runtime-catalog.shared.runtime-metadata.0835.bin"
+baseline_sha256 = "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+accepted_path = "accepted/runtime-catalog.shared.runtime-metadata.0835.bin"
+accepted_sha256 = "68efbd9c1bbb5f17caf22596010137d8e76a053a763c786f34c2c02251d2d553"
+reason = "Add lock-free zeroing weak-reference ARC runtime helpers and main-thread @ui destructor affinity hooks in src/runtime/core/arc.c."
+regressions = ["tests/unit/python/test_runtime_helper_registry.py", "tests/unit/python/test_boundary_manifest.py", "tests/unit/python/test_stdlib_archive_shared_state.py", "tests/unit/btrc/test_weak_refs_and_ui_affinity_parity.py"]

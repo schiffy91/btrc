@@ -14,6 +14,7 @@ from src.compiler.python.ir.nodes import (
     IRAssign,
     IRBinOp,
     IRCall,
+    IRCast,
     IRCommaExpr,
     IRDeref,
     IRExpr,
@@ -35,6 +36,7 @@ from src.compiler.python.syntax.ast.generated import (
     Identifier,
     IndexExpr,
     LambdaExpr,
+    NullLiteral,
     SelfExpr,
     TypeExpr,
     VarDeclStmt,
@@ -92,6 +94,7 @@ class StoragePlan:
     owner_expr: object | None = None
     index_expr: object | None = None
     tuple_path: tuple[str, ...] = ()
+    is_weak: bool = False
 
 
 class StorageKind(Enum):
@@ -188,13 +191,17 @@ class StorageLowerer:
         owner_expr = None
         index_expr = None
         tuple_path: tuple[str, ...] = ()
+        is_weak = False
         kind = StorageKind.DIRECT
 
-        if isinstance(target, FieldAccessExpr) and not target.optional:
+        if isinstance(target, Identifier) and self._ownership.is_weak_binding(target.name, provenance):
+            is_weak = True
+        elif isinstance(target, FieldAccessExpr) and not target.optional:
             static_symbol = self._static_field_symbol(target)
             if static_symbol is not None:
                 kind = StorageKind.STATIC_FIELD
                 storage_field = static_symbol
+                is_weak = self._ownership.is_weak_field_access(target)
             else:
                 static_prop = self._static_property_target(target)
                 if static_prop is not None:
@@ -240,14 +247,23 @@ class StorageLowerer:
                         setter = f"{prefix}_set_{target.field}"
                     else:
                         field_decl = class_info.fields.get(target.field) if class_info is not None else None
+                        weak_instance_field = bool(
+                            field_decl is not None
+                            and field_decl.access != "class"
+                            and getattr(field_decl, "is_weak", False)
+                        )
                         managed_instance_field = bool(
-                            self._values.is_managed(target_type)
-                            and class_info is not None
-                            and (backing_property or (field_decl is not None and field_decl.access != "class"))
+                            weak_instance_field
+                            or (
+                                self._values.is_managed(target_type)
+                                and class_info is not None
+                                and (backing_property or (field_decl is not None and field_decl.access != "class"))
+                            )
                         )
                         if managed_instance_field:
                             kind = StorageKind.INSTANCE_FIELD
                             storage_field = f"_prop_{target.field}" if backing_property else target.field
+                            is_weak = weak_instance_field
 
         elif isinstance(target, IndexExpr):
             receiver_type = self._types.resolve_active_type(
@@ -272,9 +288,11 @@ class StorageLowerer:
                     or index_type
                 )
 
-        managed_value_type = self._owned_identifier_slot(target, target_type, provenance)
+        managed_value_type = None if is_weak else self._owned_identifier_slot(target, target_type, provenance)
         if managed_value_type is not None:
             kind = StorageKind.OWNED_SLOT
+        elif is_weak:
+            managed_value_type = None
         elif kind is StorageKind.STATIC_FIELD:
             managed_value_type = target_type if self._values.is_managed(target_type) else None
         elif kind is StorageKind.INSTANCE_FIELD:
@@ -316,6 +334,7 @@ class StorageLowerer:
             owner_expr=owner_expr,
             index_expr=index_expr,
             tuple_path=tuple_path,
+            is_weak=is_weak,
         )
 
     def _resolve_class_owned_storage(
@@ -545,6 +564,12 @@ class StorageLowerer:
         """Perform one simple store and yield the language assignment value."""
         plan = target.plan
         self._reject_owned_shallow_store(plan, value_owned=value_owned)
+        if plan.is_weak:
+            assert target.target is not None
+            return self._wrap_target(
+                target,
+                [self._materialize_weak_store(target, lowered_value, value_owned=value_owned)],
+            )
         if (
             plan.kind in {StorageKind.OWNED_SLOT, StorageKind.STATIC_FIELD, StorageKind.DIRECT}
             and plan.managed_value_type is not None
@@ -583,6 +608,32 @@ class StorageLowerer:
             assert target.target is not None
             stored = IRBinOp(left=target.target, op="=", right=lowered_value)
         return self._wrap_target(target, [stored])
+
+    def _materialize_weak_store(
+        self,
+        target: MaterializedStorageTarget,
+        lowered_value: IRExpr,
+        *,
+        value_owned: bool,
+    ) -> IRExpr:
+        assert target.target is not None and target.plan.target_type is not None
+        value_type = target.plan.target_type
+        value_decl = self._temporary(value_type, "__btrc_weak_value")
+        target.declarations.append(value_decl)
+        value_var = IRVar(name=value_decl.name)
+        self._session.require_helper("btrc_weak_store")
+        sequence: list[IRExpr] = [
+            IRBinOp(left=value_var, op="=", right=lowered_value),
+            IRCall(
+                callee="btrc_weak_store",
+                args=[IRAddressOf(expr=target.target), IRCast(target_type=CType(text="void*"), expr=value_var)],
+                helper_ref="btrc_weak_store",
+            ),
+        ]
+        if not value_owned:
+            sequence.append(self._lifetime.retain_value(value_var, value_type))
+        sequence.append(value_var)
+        return IRCommaExpr(expressions=sequence)
 
     @staticmethod
     def _tuple_slot(base: IRExpr, path: tuple[str, ...]) -> IRExpr:
@@ -695,6 +746,7 @@ class StorageLowerer:
         """Keep caller-owned values out of physical storage that cannot retain them."""
         if (
             not value_owned
+            or plan.is_weak
             or plan.kind is not StorageKind.DIRECT
             or not self._values.is_managed(plan.target_type)
             or not self._is_shallow_projection(plan)
@@ -1067,7 +1119,7 @@ class StorageLowerer:
         return VariableDeclarationPlan(
             source=node,
             c_name=c_name,
-            c_type=self._types.render(node.type) if node.type is not None else "int",
+            c_type="void*" if node.is_weak else (self._types.render(node.type) if node.type is not None else "int"),
             element_c_type=element_c_type,
             initializer=node.initializer,
             array_size=node.type.array_size if node.type is not None and node.type.is_array else None,
@@ -1094,6 +1146,64 @@ class StorageLowerer:
         )
         if captured_callable is not None:
             return captured_callable
+        if source.is_weak:
+            declaration = IRVarDecl(
+                c_type=CType(text="void*"),
+                name=plan.c_name,
+                init=IRLiteral(text="NULL"),
+                **plan.storage,
+            )
+            self._session.record_declaration(declaration)
+            self.declare_c_binding(source.name, is_array=False, logical_length=None)
+            self._ownership.declare_local_ownership(source.name, provenance, c_name=plan.c_name)
+            provenance.bind_local(source.name, source.type, source.initializer)
+            result: list[IRStmt] = [declaration]
+            self._ownership.register_weak_var(source.name, provenance)
+            self._session.require_helper("btrc_weak_release")
+            self._lifetime.declare_named_direct_slot(plan.c_name, "btrc_weak_release", result)
+            if (
+                source.initializer is not None
+                and initializer is not None
+                and not isinstance(source.initializer, NullLiteral)
+            ):
+                self._session.require_helper("btrc_weak_store")
+                owns_initializer = (
+                    initializer_owned
+                    if initializer_owned is not None
+                    else bool(self._ownership.lowered_result_is_owned(source.initializer, provenance=provenance))
+                )
+                if owns_initializer:
+                    init_decl = self._temporary(source.type, "__btrc_weak_init")
+                    init_decl.init = initializer
+                    init_var = IRVar(name=init_decl.name)
+                    result.append(init_decl)
+                    result.append(
+                        IRExprStmt(
+                            expr=IRCall(
+                                callee="btrc_weak_store",
+                                args=[
+                                    IRAddressOf(expr=IRVar(name=plan.c_name)),
+                                    IRCast(target_type=CType(text="void*"), expr=init_var),
+                                ],
+                                helper_ref="btrc_weak_store",
+                            )
+                        )
+                    )
+                    result.append(IRExprStmt(expr=self._lifetime.release_value(init_var, source.type)))
+                else:
+                    result.append(
+                        IRExprStmt(
+                            expr=IRCall(
+                                callee="btrc_weak_store",
+                                args=[
+                                    IRAddressOf(expr=IRVar(name=plan.c_name)),
+                                    IRCast(target_type=CType(text="void*"), expr=initializer),
+                                ],
+                                helper_ref="btrc_weak_store",
+                            )
+                        )
+                    )
+            return result
         external = bool(source.type and source.type.is_extern and source.initializer is None)
         is_array = bool(source.type and source.type.is_array)
         canonical_source = self._types.canonical_type(source.type)
